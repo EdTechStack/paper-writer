@@ -1,0 +1,66 @@
+% !TEX program = pdflatex
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{acl}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{hyperref}
+
+\title{Sparse and Dense Retrieval: A Short Study}
+\author{Ada Example \and Ben Sample}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Retrieval systems rank documents for a question. Sparse methods match exact words, while dense methods compare learned vectors. We compare both families on three small collections and report when each one wins.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+Search engines must find useful passages quickly. Classical sparse retrieval builds an inverted index and scores documents with term weights \citep{fenwick2009weighted}. Dense retrieval embeds questions and passages with a neural encoder and searches the nearest vectors \citep{ballard2020twotower}. Both approaches have strengths, and the best choice depends on the collection and the latency budget.
+
+\section{Method}
+\label{sec:method}
+We index every passage once. For sparse retrieval we use BM25 with default parameters. For dense retrieval we train a dual encoder with a contrastive objective:
+\begin{equation}
+\mathcal{L} = -\log \frac{\exp(s(q, p^+))}{\sum_{p \in \mathcal{P}} \exp(s(q, p))}.
+\label{eq:loss}
+\end{equation}
+Equation~\eqref{eq:loss} pushes the question close to its positive passage and far from the negatives. We use a batch of sixty-four questions and mine hard negatives every second epoch.
+
+The pipeline has three stages:
+\begin{itemize}
+\item tokenise the collection and build the index;
+\item encode questions and passages;
+\item rank the top one hundred candidates.
+\end{itemize}
+
+\section{Experiments}
+\label{sec:experiments}
+Table~\ref{tab:results} reports mean reciprocal rank. Sparse retrieval is strong on rare names, while dense retrieval handles paraphrases better. The difference is small on the first collection and larger on the third.
+
+\begin{table}[t]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Collection & Sparse & Dense \\
+\midrule
+Small & 0.41 & 0.44 \\
+Medium & 0.38 & 0.40 \\
+Large & 0.35 & 0.42 \\
+\bottomrule
+\end{tabular}
+\caption{Mean reciprocal rank on the three collections.}
+\label{tab:results}
+\end{table}
+
+\section{Conclusion}
+\label{sec:conclusion}
+Sparse and dense retrieval complement each other. A practical system can run both and merge their ranked lists. Future work should study latency and index size on larger collections.
+
+\bibliographystyle{acl_natbib}
+\bibliography{refs}
+\end{document}

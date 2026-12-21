@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="160" viewBox="0 0 600 160">
+  <!-- Neutral placeholder used when the university logo could not be downloaded. -->
+  <rect x="1" y="1" width="598" height="158" rx="14" fill="none" stroke="#B0B3BA" stroke-width="2" stroke-dasharray="10 8"/>
+  <g fill="none" stroke="#B0B3BA" stroke-width="4" stroke-linejoin="round">
+    <path d="M70 112 L110 48 L150 112 Z"/>
+    <circle cx="175" cy="62" r="12"/>
+  </g>
+  <g fill="#B0B3BA">
+    <rect x="230" y="58" width="300" height="14" rx="7"/>
+    <rect x="230" y="88" width="200" height="14" rx="7"/>
+  </g>
+</svg>

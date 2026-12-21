@@ -1,0 +1,37 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--c-bg);
+  box-shadow: inset 0 0 0 1.5px var(--c-text-5);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.checked {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.mark {
+  display: inline-flex;
+}
+.label {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text);
+}
+.disabled {
+  opacity: 0.45;
+}
+.box:focus-visible {
+  box-shadow: var(--sh-focus);
+}

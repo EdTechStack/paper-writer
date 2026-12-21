@@ -1,0 +1,9 @@
+---
+/** Contract placeholder: holds a section's slot at its design height until the slice fills it. */
+interface Props { name: string; height: number; id?: string; tone?: "light" | "dark" }
+const { name, height, id, tone = "light" } = Astro.props;
+---
+<section id={id} data-section={id} data-nav={tone} data-stub
+  style={`height:${height}px;display:grid;place-items:center;background:${tone === "dark" ? "#000" : "#f5f5f7"};color:#86868b;border-bottom:1px dashed #d2d2d7`}>
+  {name} (stub, {height} px)
+</section>

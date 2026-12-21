@@ -1,0 +1,24 @@
+.zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px dashed var(--c-dropzone-border);
+  border-radius: var(--r-tile);
+  background: var(--c-dropzone-bg);
+  transition:
+    background-color var(--fade-fast),
+    border-color var(--fade-fast);
+}
+.zone:hover {
+  border-color: var(--c-accent-tint-1);
+}
+.active {
+  border: 1.5px dashed var(--c-accent);
+  border-radius: var(--r-card);
+  background: var(--c-dropzone-active-bg);
+}
+.zone:focus-visible {
+  box-shadow: var(--sh-focus);
+}

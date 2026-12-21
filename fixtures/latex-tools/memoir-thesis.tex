@@ -1,0 +1,86 @@
+% !TEX program = pdflatex
+\documentclass[12pt,a4paper]{memoir}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{natbib}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\title{Learning to Rank with Limited Labels}
+\author{ Dana Student }
+\date{October 2026}
+
+\begin{document}
+\frontmatter
+\maketitle
+\begin{abstract}
+This thesis studies learning to rank when only a few relevance labels are available. We combine weak supervision from click logs with a small set of expert judgements. The resulting ranker is stable across collections and needs less annotation than a fully supervised model.
+\end{abstract}
+\tableofcontents
+
+\mainmatter
+\chapter{Introduction}
+\label{ch:intro}
+Ranking models place the most useful items first. Modern systems learn such orders from examples \citep{liu2009ltr}. Labels are expensive, however, and most collections have far more items than judgements. This thesis asks how far weak signals can replace expert labels.
+
+The main contributions are three. First, we describe a training scheme that mixes clicks and judgements. Second, we measure its sensitivity to noise. Third, we release a small benchmark so that others can repeat the experiments.\footnote{The benchmark contains only synthetic queries and public documents.}
+
+\chapter{Related Work}
+\label{ch:related}
+Learning to rank has a long history. Pointwise methods predict a score for each item, pairwise methods compare two items, and listwise methods optimise the whole order \citep{burges2010ranknet}. Click models provide weak labels but suffer from position bias \citep{joachims2017unbiased}.
+
+Dense retrieval is a newer line of work. It encodes questions and passages into vectors and searches with approximate nearest neighbours \citep{ballard2020twotower}. We use a dense encoder as one feature rather than as the whole ranker.
+
+\chapter{Method}
+\label{ch:method}
+We define the loss over a batch of queries. For a query $q$ with positive item $i^+$ and negative set $N$, the pairwise margin loss is
+\begin{equation}
+\mathcal{L}(q) = \sum_{i^- \in N} \max\left(0, m - s(q,i^+) + s(q,i^-)\right),
+\label{eq:margin}
+\end{equation}
+where $m$ is a positive margin. The score function $s$ is a small neural network with two hidden layers. We train with Adam for twenty epochs and select the best checkpoint on a validation split.
+
+Click labels enter through a separate term. A click is treated as a weak positive only when the item appeared above the fold. This rule removes much of the position bias, although it also removes many examples. We weight each weak example by a confidence value that decreases with rank.
+
+\section{Data}
+\label{sec:data}
+The experiments use three collections. The first is small and fully judged. The second has clicks for every query but no expert labels. The third has both signals for a random subset. Table~\ref{tab:data} summarises their sizes.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Collection & Queries & Documents & Labels \\
+\midrule
+Small & 1,200 & 18,000 & 9,600 \\
+Clicks & 8,400 & 220,000 & 0 \\
+Mixed & 3,100 & 95,000 & 4,200 \\
+\bottomrule
+\end{tabular}
+\caption{Collection sizes and label counts.}
+\label{tab:data}
+\end{table}
+
+\section{Training}
+\label{sec:training}
+We first train on expert labels alone. We then add weak examples with a small weight and increase the weight slowly. This schedule avoids the model ignoring the clean signal early in training. A fixed random seed makes every run repeatable.
+
+\chapter{Results}
+\label{ch:results}
+The mixed model is close to the fully supervised model on the small collection and clearly better than the click-only model on the mixed collection. The gain is largest for queries with many clicks and few judgements.
+
+\section{Ablation}
+\label{sec:ablation}
+Removing the confidence weight costs four points of nDCG. Removing the dense feature costs two points. Removing both costs more than the sum of the two, which suggests that the signals are complementary.
+
+\chapter{Conclusion}
+\label{ch:conclusion}
+Weak labels are useful when they are combined with a small clean set. The schedule and the confidence weight matter more than the exact network size. Future work should test the method on live traffic and on collections with stronger position bias.
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}

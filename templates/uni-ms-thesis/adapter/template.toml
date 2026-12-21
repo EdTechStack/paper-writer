@@ -1,0 +1,270 @@
+# Template package metadata + config schema (Issue 1 §6.1). Parsed by
+# `crates/templates` (`TemplateManifest`). Keep in sync with adapter/lib.typ.
+schema = 1
+id = "uni-ms-thesis"
+version = "0.1.0+tw.2"
+name = "Uni Münster"
+engine = "typst"
+min_typst = "0.13.1"
+unofficial = true
+credit = "Florian Bohlken · MIT · github.com/Flibbo/uni-ms-tt"
+disclaimer = "Community template, not endorsed by the University of Münster. Check your examination office's requirements."
+university = "University of Münster"
+universities = [
+  "University of Münster",
+  "Universität Münster",
+  "Uni Münster",
+  "WWU Münster",
+  "WWU",
+  "Westfälische Wilhelms-Universität",
+  "Westfälische Wilhelms-Universität Münster",
+]
+match_label = "Münster template available"
+
+[[variants]]   # one gallery card per variant (00D)
+id = "master"
+name = "Uni Münster: Master's Thesis"
+kinds = ["masters-thesis"]
+badge = "Default"
+
+[[variants]]
+id = "bachelor"
+name = "Uni Münster: Bachelor's Thesis"
+kinds = ["bachelors-thesis"]
+badge = "University"
+
+[[variants]]
+id = "expose"
+name = "Uni Münster: Exposé"
+kinds = ["expose"]
+badge = "University"
+
+# Drives the Document Settings form (Issue 2, 04A). `key` = key in `config`.
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+
+[[fields]]
+key = "email"
+label = "Email"
+type = "email"
+icon = "at"
+from_profile = "email"
+
+[[fields]]
+key = "matric"
+label = "Student ID"
+type = "text"
+icon = "id"
+
+[[fields]]
+key = "degree"
+label = "Degree"
+type = "select"
+icon = "cap"
+options = ["Bachelor of Science", "Master of Science", "Bachelor of Arts", "Master of Arts", "Master of Education"]
+
+[[fields]]
+key = "supervisor"
+label = "Supervisor"
+type = "text"
+icon = "people"
+optional = true
+
+[[fields]]
+key = "first-assessor"
+label = "First assessor"
+type = "text"
+icon = "people"
+
+[[fields]]
+key = "second-assessor"
+label = "Second assessor"
+type = "text"
+icon = "people"
+
+[[fields]]
+key = "university"
+label = "University"
+type = "fixed"
+value = "University of Münster"
+icon = "building"
+
+[[fields]]
+key = "location"
+label = "Location"
+type = "text"
+default = "Münster"
+icon = "pin"
+
+[[fields]]
+key = "submission"
+label = "Submission"
+type = "date"
+icon = "calendar"
+
+[[fields]]
+key = "logo"
+label = "Logo"
+type = "image"
+default = "extras/logo.svg"
+icon = "image"
+
+# Document parts (04A "DOCUMENT PARTS"), in default reading order. `default` =
+# on/off (`config.front-matter.<key>`); `placement` = where the part may go:
+# "before" / "after" the main text or "either" (`side` = its default side,
+# "before" when absent); `movable = false` rows have no drag handle. The order
+# is kept in `config.parts-before` / `config.parts-after` (overview §5.2).
+[[front_matter]]
+key = "abstract"
+label = "Abstract"
+default = true
+movable = false
+placement = "before"
+options = { languages = ["en", "de"] }
+
+[[front_matter]]
+key = "toc"
+label = "Table of contents"
+default = true
+movable = false
+placement = "before"
+options = { depth = [1, 2, 3], default_depth = 2 }
+
+[[front_matter]]
+key = "list-of-figures"
+label = "List of figures"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "list-of-tables"
+label = "List of tables"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "acknowledgements"
+label = "Acknowledgements"
+default = false
+movable = true
+placement = "either"
+
+# `#bibliography(…)` in main.typ; always the first part after the main text.
+[[front_matter]]
+key = "bibliography"
+label = "Bibliography"
+default = true
+movable = false
+placement = "after"
+
+# `config.appendix` (`include "appendix.typ"`, created when switched on).
+[[front_matter]]
+key = "appendix"
+label = "Appendix"
+default = false
+movable = true
+placement = "after"
+
+[[front_matter]]
+key = "declaration"
+label = "Declaration of academic integrity"
+default = true
+movable = true
+placement = "either"
+side = "after"
+
+
+[typography]
+body_font = ["New Computer Modern", "New Computer Modern Sans", "Libertinus Serif"]
+body_size = [10, 11, 12]
+citation_styles = ["ieee", "apa", "chicago-author-date"]
+fonts_required = ["New Computer Modern", "New Computer Modern Sans", "FreeMono"]
+
+[rules]
+# No page limit is known for Münster; the user can set one in thesis.toml.
+
+# Files copied into a new project (from `scaffold/<lang>/`, falling back to
+# `scaffold/en/`, then `scaffold/`). `main.typ` and `template.typ` are generated
+# by `scaffold_project` from the config so the single `config` dictionary is
+# always well-formed.
+[scaffold]
+files = ["abstract.typ", "acknowledgements.typ", "refs.bib", "figures/.gitkeep"]
+
+[[scaffold.chapters]]
+file = "chapters/01-introduction.typ"
+title = { en = "Introduction", de = "Einleitung" }
+target_words = 2500
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/02-background.typ"
+title = { en = "Background", de = "Grundlagen" }
+target_words = 4000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/03-methodology.typ"
+title = { en = "Methodology", de = "Methodik" }
+target_words = 5000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/04-results.typ"
+title = { en = "Results", de = "Ergebnisse" }
+target_words = 4000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/05-discussion.typ"
+title = { en = "Discussion", de = "Diskussion" }
+target_words = 3000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/06-conclusion.typ"
+title = { en = "Conclusion", de = "Fazit" }
+target_words = 1500
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/01-motivation.typ"
+title = { en = "Motivation", de = "Motivation" }
+target_words = 600
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/02-research-question.typ"
+title = { en = "Research Question", de = "Forschungsfrage" }
+target_words = 500
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/03-related-work.typ"
+title = { en = "Related Work", de = "Verwandte Arbeiten" }
+target_words = 800
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/04-approach.typ"
+title = { en = "Approach", de = "Vorgehen" }
+target_words = 800
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/05-timeline.typ"
+title = { en = "Timeline", de = "Zeitplan" }
+target_words = 300
+variants = ["expose"]

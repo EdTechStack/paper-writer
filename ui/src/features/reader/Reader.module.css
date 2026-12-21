@@ -1,0 +1,820 @@
+/* Reader 02A/02B (Paper IF2-0): full window, 52 px toolbar, 330 | column | 330. */
+.reader {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--c-bg);
+}
+
+/* ── Toolbar ──────────────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 14px;
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 0.5px solid var(--c-separator);
+  font-size: 12px;
+  line-height: 16px;
+}
+.toolbarLeft,
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 14px;
+}
+.toolbarRight {
+  justify-content: flex-end;
+  gap: 12px;
+}
+.lights {
+  flex-shrink: 0;
+  width: 52px;
+  height: 12px;
+}
+.sidebarToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: none;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.sidebarToggle:hover {
+  background: var(--c-fill-hover);
+}
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 2px;
+}
+.title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subtitle {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+.subKey {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.subMeta {
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+}
+
+/* ── Open papers (02A/02C): title popup, no "‹ 1 of N ›" stepper ── */
+.titleButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+}
+.titleChevron {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.openMenu {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+.openHeader {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 4px 10px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.openRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.openRow:hover {
+  background: var(--c-fill-hover);
+}
+.openRowOn,
+.openRowOn:hover {
+  background: var(--c-accent-soft);
+}
+.openThumb {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 22px;
+  height: 28px;
+  padding: 4px 3px;
+  border-radius: 2px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-paper-thumb);
+}
+.openThumb > i {
+  height: 1px;
+  background: var(--c-text-5);
+}
+.openThumb > i:first-child {
+  width: 11px;
+  height: 2px;
+  background: var(--c-text);
+}
+.openThumb > i.openThumbHl {
+  background: var(--c-hl-yellow);
+}
+.openText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.openTitle {
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.openRowOn .openTitle {
+  font-weight: var(--w-semibold);
+}
+.openMeta {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.openCheck {
+  flex-shrink: 0;
+  color: var(--c-accent);
+  opacity: 0;
+}
+.openRowOn .openCheck {
+  opacity: 1;
+}
+.openFooter {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px 4px;
+  border-top: 0.5px solid var(--c-hairline);
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.openKeys {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+}
+
+/* Paper | Highlights 14 */
+.modeSwitch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 2px;
+  border-radius: 15px;
+  background: var(--c-fill-segmented);
+}
+.segThumb {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-thumb);
+}
+.seg {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.segOn {
+  color: var(--c-text);
+  font-weight: 600;
+}
+.segCount {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}
+
+/* ── Body (02A / 02C) ─────────────────────────────────────────────
+   White reading area across the whole window; the paper note and the margin
+   notes float above it as cards, the page scrolls under them. */
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  background: var(--c-bg);
+}
+.columnWrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+.noText {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--glass-pill-bg);
+  box-shadow: var(--sh-glass-pill);
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* ── Paper note (left): floating card, 02A "Paper Info" 318 wide, 12 from the edges ── */
+.notePanel {
+  position: absolute;
+  z-index: 3;
+  left: 12px;
+  top: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  width: 318px;
+  padding: 22px 24px 0;
+  border-radius: 14px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-glass-menu);
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 16px;
+}
+.noteEyebrow {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.headlineWrap {
+  padding: 6px 0 18px;
+}
+.headline {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+}
+.headline::placeholder {
+  color: var(--c-text-5);
+}
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 0.5px solid var(--c-separator);
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.metaField {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.metaLabel {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chipMuted {
+  background: var(--c-fill-search);
+  color: var(--c-text-3);
+}
+.citeAs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.citeKey {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 12px;
+  line-height: 16px;
+}
+.copy {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-4);
+  cursor: pointer;
+}
+.copy:hover {
+  color: var(--c-text-2);
+}
+
+/* ── Margin notes (right): floating cards over the reading area (02A "Margin Notes") ── */
+.margin {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: 330px;
+  padding: 30px 32px 0 0;
+  /* The page under the empty margin stays selectable; only the cards take the pointer. */
+  pointer-events: none;
+}
+.marginHeader {
+  position: relative;
+  z-index: 1;
+  /* Readable over a page scrolled under it (02C). */
+  align-self: flex-start;
+  width: 100%;
+  padding: 2px 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c-bg) 86%, transparent);
+  display: flex;
+  justify-content: space-between;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.marginViewport {
+  position: absolute;
+  inset: 0 32px 0 0;
+  clip-path: inset(56px -40px 0 -40px);
+}
+.marginLayer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  will-change: transform;
+}
+.cardSlot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  pointer-events: auto;
+}
+.leaders {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+  z-index: 1;
+}
+/* 02A note card: white, radius 12, padding 12/14, glass-menu shadow. */
+.card {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-glass-menu);
+}
+.cardSelected .cardMeta {
+  color: var(--c-text-2);
+}
+.cardBar {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+}
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  padding: 1px 0 2px;
+}
+.cardMeta {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.cardNote {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+}
+.cardQuote {
+  display: -webkit-box;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  color: var(--c-text-3);
+  font: inherit;
+  font-family: var(--f-serif);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  cursor: text;
+}
+.cardCite {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.cardFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+.usedIn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+  cursor: pointer;
+}
+.cardEdited {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.noteField,
+.composerField {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+}
+.noteField {
+  padding: 4px 6px;
+  margin: -1px -6px;
+  border-radius: 6px;
+  box-shadow: var(--sh-field-focus);
+  width: calc(100% + 12px);
+}
+.composer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  padding: 1px 0 2px;
+}
+.composerMeta {
+  color: var(--c-accent);
+  font-size: 11px;
+  line-height: 14px;
+}
+.composerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px 9px;
+  border-radius: 10px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+/* Inline fields sit in their own focus frame (or are plain text): no global focus ring. */
+.composerField:focus-visible,
+.headline:focus-visible,
+.findInput:focus-visible {
+  box-shadow: none;
+}
+.noteField:focus-visible {
+  box-shadow: var(--sh-field-focus);
+}
+.composerField::placeholder {
+  color: var(--c-text-4);
+}
+.composerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.composerHints {
+  color: var(--c-text-4);
+  font-family: var(--f-code);
+  font-size: 11px;
+  line-height: 14px;
+}
+.composerSave {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* ── ⌘F find bar ──────────────────────────────────────────────── */
+.find {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 300px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: 18px;
+  background: var(--glass-pill-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pill);
+  transform-origin: top right;
+}
+.findIcon {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+.findInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  outline: none;
+}
+.findCount {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+  font-size: 11.5px;
+  line-height: 14px;
+  font-feature-settings: "tnum";
+}
+.findStep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.findStep:hover {
+  background: var(--c-fill-hover);
+}
+
+/* ── Sidebar overlay ──────────────────────────────────────────── */
+.sidebarOverlay {
+  position: absolute;
+  top: var(--window-inset);
+  bottom: var(--window-inset);
+  left: var(--window-inset);
+  z-index: 10;
+  display: flex;
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-glass-menu);
+}
+
+/* 02E: "This is a different version of the PDF…" notice above the page. */
+.versionNotice {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 660px;
+  padding: 8px 10px 8px 12px;
+  border: 0.5px solid var(--c-separator);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-bg) 94%, transparent);
+  box-shadow: var(--sh-glass-menu);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+  transform: translateX(-50%);
+}
+.versionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--c-text-4);
+  border-radius: 50%;
+  color: var(--c-text-4);
+  font-size: 10px;
+  font-weight: var(--w-semibold);
+}
+.versionCount {
+  color: var(--c-warning-text);
+}
+.versionOk {
+  padding: 2px 8px;
+  border: 0.5px solid var(--c-separator);
+  border-radius: 6px;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: inherit;
+  font-weight: var(--w-semibold);
+  cursor: default;
+}
+
+/* 02D: placeholder in the page column (the side panels stay visible). */
+.missingPdf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(620px, calc(100% - 48px));
+  height: calc(100% - 92px);
+  min-height: 420px;
+  margin: 32px auto 0;
+  padding: 32px;
+  border-radius: 12px;
+  background: var(--c-canvas);
+  text-align: center;
+}
+.missingPdfIcon {
+  color: var(--c-text-5);
+}
+.missingPdfTitle {
+  margin: 4px 0 0;
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: var(--w-semibold);
+  line-height: 22px;
+}
+.missingPdfText {
+  max-width: 390px;
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+}
+.missingPdfActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.missingPdfSource {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+/* 02E "Not found in this PDF" card actions. */
+.cardActions {
+  display: flex;
+  gap: 12px;
+  padding-top: 2px;
+}
+.cardAction {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+  cursor: default;
+}
+
+/* 02D: margin-note cards are a plain list without a PDF geometry. */
+.missingMarginList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+  pointer-events: auto;
+}
+.missingMarginCard {
+  width: 100%;
+}
+
+/* Landmark for the page/paper content without changing the flex layout. */
+.mainRole {
+  display: contents;
+}

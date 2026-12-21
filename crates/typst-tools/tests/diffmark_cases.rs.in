@@ -1,0 +1,127 @@
+// Shared diffmark corpus: (name, base, target). Included by
+// `typst-tools/tests/diffmark.rs` (insta snapshots of the marked source) and
+// `typst-engine/tests/diffmark.rs` (every marked source must compile, change markers
+// must be found). Sources must compile standalone (no template, no bibliography).
+
+pub const CASES: &[(&str, &str, &str)] = &[
+    (
+        "word_insert",
+        "Retrieval helps models stay grounded.\n",
+        "Retrieval helps language models stay grounded in evidence.\n",
+    ),
+    (
+        "word_replace",
+        "Retrieval-augmented models differ in how often they consult the retriever.\n",
+        "Retrieval-augmented models differ in the granularity at which they consult the retriever.\n",
+    ),
+    (
+        "word_delete",
+        "Early systems retrieve once per query and never again, which is cheap.\n",
+        "Early systems retrieve once per query, which is cheap.\n",
+    ),
+    (
+        "paragraph_added",
+        "First paragraph.\n\nThird paragraph.\n",
+        "First paragraph.\n\nA brand new second paragraph with *strong* text.\n\nThird paragraph.\n",
+    ),
+    (
+        "paragraph_removed",
+        "Keep this.\n\nThis is discussed further below.\n\nAnd this.\n",
+        "Keep this.\n\nAnd this.\n",
+    ),
+    (
+        "table_added",
+        "== Sequence- vs. token-level retrieval\n\nWhile Lattice-Sequence commits to one passage.\n",
+        "== Sequence- vs. token-level retrieval\n\n#figure(\n  table(\n    columns: 3,\n    [*Model*], [*Granularity*], [*Critique*],\n    [Lattice-Seq], [sequence], [no],\n    [Tessera], [segment], [yes],\n  ),\n  caption: [Retrieval granularity by model.],\n) <tab:granularity>\n\nWhile Lattice-Sequence commits to one passage.\n",
+    ),
+    (
+        "table_changed",
+        "#figure(\n  table(columns: 2, [a], [b]),\n  caption: [Old caption.],\n) <tab:x>\n\nSee @tab:x.\n",
+        "#figure(\n  table(columns: 2, [a], [b], [c], [d]),\n  caption: [New caption.],\n) <tab:x>\n\nSee @tab:x.\n",
+    ),
+    (
+        "table_removed",
+        "Intro.\n\n#figure(\n  table(columns: 1, [x]),\n  caption: [Retrieval granularity by model.],\n) <tab:old>\n\nOutro.\n",
+        "Intro.\n\nOutro.\n",
+    ),
+    (
+        "math_block_changed",
+        "#set math.equation(numbering: \"(1)\")\nThe loss is\n\n$ L = sum_i log p(y_i) $ <eq:loss>\n\nas usual. See @eq:loss.\n",
+        "#set math.equation(numbering: \"(1)\")\nThe loss is\n\n$ L = -sum_i log p(y_i | x) $ <eq:loss>\n\nas usual. See @eq:loss.\n",
+    ),
+    (
+        "inline_math",
+        "#set math.equation(numbering: none)\nWe set $k = 5$ passages here.\n",
+        "#set math.equation(numbering: none)\nWe set $k = 10$ passages per query here.\n",
+    ),
+    (
+        "list_items",
+        "- retrieve once\n- retrieve per token\n",
+        "- retrieve once\n- retrieve per segment\n- retrieve on demand\n",
+    ),
+    (
+        "enum_items",
+        "+ Draft the chapter.\n+ Send it.\n",
+        "+ Draft the chapter carefully.\n+ Ask a colleague.\n+ Send it.\n",
+    ),
+    (
+        "citations",
+        "RAG @rag commits to one passage #cite(<realm>).\n",
+        "RAG @rag and Tessera @selfrag decide per segment.\n",
+    ),
+    (
+        "heading_changed",
+        "#set heading(numbering: \"1.1\")\n= Retrieval <ch:retrieval>\n\n== Sequence vs. token\n\nText.\n",
+        "#set heading(numbering: \"1.1\")\n#outline()\n= Retrieval Strategies <ch:retrieval>\n\n== Sequence- vs. token-level retrieval\n\nText, see @ch:retrieval.\n",
+    ),
+    (
+        "heading_added",
+        "= Chapter\n\nText.\n",
+        "= Chapter\n\nText.\n\n== Critique and filtering\n\nRetrieving is only half of the problem.\n",
+    ),
+    (
+        "code_and_strings",
+        "#let note(body) = text(fill: gray, body)\n#note[Old remark about \"quotes\".]\n\nA #link(\"https://example.org\")[link] here.\n",
+        "#let note(body) = text(fill: gray, body)\n#note[New remark about \"quotes\" and more.]\n\nA #link(\"https://example.org/x\")[better link] here.\n",
+    ),
+    (
+        "raw_block",
+        "Code:\n\n```python\nprint(1)\n```\n\nDone.\n",
+        "Code:\n\n```python\nprint(2)\nprint(3)\n```\n\nDone.\n",
+    ),
+    (
+        "let_set_never_wrapped",
+        "#set par(justify: true)\n#let x = 1\nValue #x here.\n",
+        "#set par(justify: false)\n#let x = 2\n#let y = 3\nValue #x and #y here.\n",
+    ),
+    (
+        "label_reference_removed",
+        "#figure(rect(), caption: [A]) <fig:a>\n\nAs @fig:a shows, it works.\n",
+        "As shown, it works.\n",
+    ),
+    (
+        "list_marker_like_text",
+        "Ranges are 1 to 3.\n",
+        "Ranges are - 1 to 3 = small. 2. thing\n",
+    ),
+    (
+        "new_file",
+        "",
+        "= Evaluation <ch:evaluation>\n\nWe evaluate on two datasets.\n\n- NQ\n- TriviaQA\n",
+    ),
+    (
+        "comments_ignored",
+        "Text one.\n// a comment\nText two.\n",
+        "Text one.\n// another comment\nText two changed.\n",
+    ),
+    (
+        "nested_list",
+        "- outer\n  - inner one\n",
+        "- outer\n  - inner two\n  - inner three\n",
+    ),
+    (
+        "linebreak_and_shorthand",
+        "First line \\\nsecond -- line...\n",
+        "First new line \\\nsecond --- line...\n",
+    ),
+];

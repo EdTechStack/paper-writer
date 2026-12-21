@@ -1,0 +1,35 @@
+--- a/0.1.0/src/common.typ	2026-11-13 14:35:45
++++ b/0.1.0/src/common.typ	2026-11-13 14:35:45
+@@ -173,6 +173,8 @@
+   // Outline
+   if draw-outline {
+     show outline.entry: outrageous.show-entry.with(
++      // The preset asks for "Noto Sans", which isn't shipped: use the header font.
++      font: ("New Computer Modern Sans", auto),
+       vspace: (2em, 1em),
+       gap: (1em,),
+       page-transform: (level, page) => {
+--- a/0.1.0/src/styles.typ	2026-11-13 14:35:45
++++ b/0.1.0/src/styles.typ	2026-11-13 14:35:45
+@@ -9,8 +9,8 @@
+ /// Bold parts on title page use `text-fonts`
+ #let header-fonts = (
+   // "Fira Sans",
+-  "Source Sans 3",  // Used in AIS Template
+-  "New Computer Modern Sans"
++  // "Source Sans 3",  // Used in AIS Template (not shipped by Paper Writer)
++  "New Computer Modern Sans",
+ )
+ 
+ /// Collection of fonts for text blocks\
+@@ -19,8 +19,8 @@
+ /// [XCharter](https://ctan.org/pkg/xcharter)
+ #let text-fonts = (
+   // "EB Garamond",
+-  "XCharter",  // Used in AIS Template
+-  "New Computer Modern"
++  // "XCharter",  // Used in AIS Template (not shipped by Paper Writer)
++  "New Computer Modern",
+ )
+ 
+ //// Text elements ////

@@ -1,0 +1,108 @@
+/* 03A Body: padding-left 8 · Editor (--editor-w, 610 in design) · handle 12 · pane (flex, 630). */
+.view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.body {
+  --editor-w: 610px;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding-left: 8px;
+}
+.editorCol {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--editor-w);
+  min-width: 0;
+  min-height: 0;
+}
+.paneSwap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.paneLeaving {
+  pointer-events: none;
+}
+/* 05a rule 7: keep the last code line clear of the floating status pill. */
+.editorCol :global(.cm-content) {
+  padding-bottom: 60px;
+}
+.handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip {
+  width: 4px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--c-handle);
+  transition: background-color var(--fade-fast);
+}
+.handle:hover .grip,
+.resizing .grip {
+  background: var(--c-text-5);
+}
+:global(body).resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.unavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  border-radius: var(--r-card);
+  color: var(--c-text-4);
+  background: var(--c-canvas);
+  font-size: 13px;
+  line-height: 16px;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  color: var(--c-text-4);
+  font-size: 13px;
+}
+.empty p {
+  margin: 0;
+}
+.emptyAction {
+  color: var(--c-accent);
+  font-size: 13px;
+}
+/* Captures ⌥-click on the Preview segment (preview window); no box of its own. */
+.paneWrap {
+  display: contents;
+}
+.paneGroup {
+  flex-shrink: 0;
+}
+.export {
+  flex-shrink: 0;
+}

@@ -1,0 +1,85 @@
+name: Bench
+
+# Criterion baselines (Issue 5 §3.1): nightly on main, every PR labelled `perf`,
+# and by hand (Issue 7 §3.4 re-enables the schedule now that runners are free).
+# Fails when a benchmark is more than 20 % slower than
+# `bench/baselines/criterion.json` (measured on the owner's M1 Pro 16 GB).
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  criterion:
+    name: Criterion benches (macOS)
+    runs-on: macos-latest
+    # PR runs only when the `perf` label is on the pull request.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'perf')
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: PDFium (pinned, sha256-checked)
+        run: scripts/fetch-pdfium.sh
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Bench harness compiles
+        run: cargo bench --workspace --no-run
+
+      - name: Criterion benches
+        # typst-engine prints a hint and exits when the thesis components are not
+        # installed (they are downloaded at runtime); other crates always run.
+        run: |
+          cargo bench -p pdf -p search -p store -p typst-tools -p vcs
+          cargo bench -p typst-engine || echo "typst-engine bench skipped (components not installed)"
+
+      - name: LaTeX fast-preview bench
+        # Needs a TeX Live (TW_TEX_ROOT) with pdfLaTeX/biber/mylatexformat. The
+        # runner has none, so the bench prints a reason and exits 0. Run it by
+        # hand on a machine with TeX, or with `workflow_dispatch` plus env.
+        run: cargo bench -p latex-host --bench preview
+
+      - name: Compare with baseline (> 20 % = fail)
+        run: python3 bench/baselines/compare.py | tee bench-report.txt
+
+      - name: Upload criterion results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: criterion-${{ github.run_id }}
+          path: |
+            target/criterion
+            bench-report.txt
+          retention-days: 14
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: UI micro-benchmarks (vitest bench)
+        run: pnpm -C ui exec vitest bench --run

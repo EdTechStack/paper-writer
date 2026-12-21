@@ -1,0 +1,94 @@
+document	document	Whole document
+abstract	abstract	Abstract
+titlepage	titlepage	Title page
+center	center	Centred block
+flushleft	flushleft	Left-aligned block
+flushright	flushright	Right-aligned block
+quote	quote	Quotation
+quotation	quotation	Quotation with paragraph indents
+verse	verse	Poetry
+minipage	minipage	Mini page
+multicols	multicols	Multiple columns
+multicols*	multicols*	Unbalanced multiple columns
+enumerate	enumerate	Numbered list
+itemize	itemize	Bullet list
+description	description	Description list
+list	list	Custom list
+figure	figure	Figure float
+figure*	figure*	Wide figure float
+table	table	Table float
+table*	table*	Wide table float
+tabular	tabular	Table
+tabular*	tabular*	Stretched table
+tabularx	tabularx	Full-width table
+tabulary	tabulary	Balanced-width table
+longtable	longtable	Multi-page table
+tabbing	tabbing	Tabbing layout
+array	array	Math array
+matrix	matrix	Matrix
+pmatrix	pmatrix	Parenthesised matrix
+bmatrix	bmatrix	Bracketed matrix
+Bmatrix	Bmatrix	Brace matrix
+vmatrix	vmatrix	Determinant matrix
+Vmatrix	Vmatrix	Double-bar matrix
+smallmatrix	smallmatrix	Small matrix
+cases	cases	Cases
+split	split	Split equation
+aligned	aligned	Aligned equations
+alignedat	alignedat	Aligned equations with columns
+gathered	gathered	Gathered equations
+equation	equation	Numbered equation
+equation*	equation*	Unnumbered equation
+align	align	Aligned equations
+align*	align*	Unnumbered aligned equations
+alignat	alignat	Aligned equations with columns
+alignat*	alignat*	Unnumbered aligned equations with columns
+gather	gather	Gathered equations
+gather*	gather*	Unnumbered gathered equations
+multline	multline	Multi-line equation
+multline*	multline*	Unnumbered multi-line equation
+eqnarray	eqnarray	Legacy aligned equations
+eqnarray*	eqnarray*	Unnumbered legacy aligned equations
+displaymath	displaymath	Display math
+math	math	Inline math
+theorem	theorem	Theorem
+lemma	lemma	Lemma
+proposition	proposition	Proposition
+corollary	corollary	Corollary
+definition	definition	Definition
+remark	remark	Remark
+example	example	Example
+proof	proof	Proof
+thebibliography	thebibliography	Bibliography
+appendix	appendix	Appendix
+verbatim	verbatim	Verbatim text
+verbatim*	verbatim*	Verbatim text with visible spaces
+Verbatim	Verbatim	Verbatim text (fancyvrb)
+Verbatim*	Verbatim*	Verbatim text with visible spaces
+lstlisting	lstlisting	Source code listing
+minted	minted	Highlighted source code
+comment	comment	Ignored block
+filecontents	filecontents	Write a file
+filecontents*	filecontents*	Write a file without a header
+tikzpicture	tikzpicture	TikZ picture
+axis	axis	pgfplots axis
+scope	scope	TikZ scope
+picture	picture	Picture environment
+frame	frame	Beamer frame
+block	block	Beamer block
+alertblock	alertblock	Beamer alert block
+exampleblock	exampleblock	Beamer example block
+columns	columns	Beamer columns
+column	column	Beamer column
+landscape	landscape	Landscape page
+theindex	theindex	Index
+glossary	glossary	Glossary
+acronym	acronym	Acronym list
+spacing	spacing	Line spacing
+singlespace	singlespace	Single spacing
+onehalfspace	onehalfspace	One-and-a-half spacing
+doublespace	doublespace	Double spacing
+flushbottom	flushbottom	Flush page bottoms
+raggedbottom	raggedbottom	Ragged page bottoms
+sloppypar	sloppypar	Sloppy paragraph
+sloppypar*	sloppypar*	Sloppy paragraph

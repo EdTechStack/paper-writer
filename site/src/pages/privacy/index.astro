@@ -1,0 +1,59 @@
+---
+/** Privacy (fine print): docs layout without left nav, text only. */
+import BaseLayout from "~/layouts/BaseLayout.astro";
+import DocsLayout from "~/components/docs/DocsLayout.astro";
+
+const githubPrivacy = "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement";
+---
+<BaseLayout title="Privacy — Paper Writer" description="How the Paper Writer website handles data: no cookies, no analytics, no third-party requests." clientRouter>
+  <DocsLayout title="Privacy" slug="privacy" plain section="privacy">
+    <p>
+      This website is a static site. It sets no cookies, runs no analytics and makes no requests to
+      third parties. Your visit is not tracked.
+    </p>
+
+    <h2 id="cookies">Cookies</h2>
+    <p>
+      This website sets no cookies. The footer says “Cookies (there are none)” because that is
+      true. The site uses no local storage, no session storage, no fingerprinting and no advertising
+      identifiers. Nothing is saved in your browser by the site.
+    </p>
+
+    <h2>Search</h2>
+    <p>
+      The docs search runs entirely in your browser with Pagefind. The search index is served from
+      this website; no search service is contacted. What you type stays in the open browser tab,
+      is not sent anywhere and is not stored. Closing the dialog or the tab discards it.
+    </p>
+
+    <h2>Fonts and media</h2>
+    <p>
+      Fonts, images and styles are served from this website. There are no CDN links, no embedded
+      videos, no social plugins and no third-party fonts. A link to another site, such as GitHub,
+      Typst or the LaTeX project, only contacts that site when you click it.
+    </p>
+
+    <h2>Hosting on GitHub Pages</h2>
+    <p>
+      This site is hosted on GitHub Pages. When you open a page, GitHub receives the technical data
+      your browser sends with any web request, including your IP address, browser type and version,
+      operating system, referring page, the requested URL and the date and time. GitHub uses this
+      information to deliver the site, keep it secure and prevent abuse. We do not receive or store
+      these server logs. GitHub’s own privacy statement applies to its processing: <a href={githubPrivacy} target="_blank" rel="noopener noreferrer">GitHub Privacy Statement</a>.
+    </p>
+
+    <h2>The desktop app</h2>
+    <p>
+      The Paper Writer Mac app has no telemetry and no crash reporting. It only uses the network for
+      what you start: metadata lookups, paper downloads, component and update downloads, GitHub
+      backup that you connect, and Typst packages a document needs. The website and the app share
+      no tracking identifiers.
+    </p>
+
+    <h2>Your rights</h2>
+    <p>
+      Because this website stores no personal data and we receive no visitor logs, there is no
+      stored data to access, correct or delete. For questions about this website or the app, see <a href={`${import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`}impressum/`}>Impressum</a>.
+    </p>
+  </DocsLayout>
+</BaseLayout>

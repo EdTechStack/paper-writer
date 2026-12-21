@@ -1,0 +1,46 @@
+/* Paper 11A "Features": 380 wide, rows gap 18; 32×32 tile radius 9; 14/19 semibold + 13/18 muted. */
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 380px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tile {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-row);
+  background: var(--c-accent-soft);
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.featureTitle {
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: var(--w-semibold);
+}
+.featureBody {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.note {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 18px;
+}

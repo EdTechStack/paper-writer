@@ -1,0 +1,25 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -164,6 +164,8 @@
+   // (an array = one page per language)
+   if abstract != none {
+     let abstracts = if std.type(abstract) == array { abstract } else { (abstract,) }
++    // Paper Writer: first page of the part (Document Settings maps page → part)
++    [#metadata("abstract") <tw-part:abstract>]
+     for a in abstracts {
+       align(horizon, a)
+       pagebreak()
+@@ -181,6 +183,13 @@
+         [#text(font: "FreeMono", page)]
+       },
+     )
++    // Paper Writer: first page of the part. Break to the odd page the
++    // heading of the outline would break to, so the label lands on it.
++    {
++      set page(numbering: none)
++      pagebreak(weak: true, to: "odd")
++    }
++    [#metadata("toc") <tw-part:toc>]
+     outline(depth: outline-depth)
+     pagebreak(to: "odd")
+   }

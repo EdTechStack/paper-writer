@@ -1,0 +1,286 @@
+---
+/** Docs page frame (board node a2V6U) and fine-print frame (no sidebars). */
+import "~/styles/tokens.css";
+import Search from "~/components/Search/Search";
+import { product } from "~/data/product";
+import {
+  docsNav,
+  editUrl,
+  extraCardsFor,
+  feedbackUrl,
+  groupFor,
+  neighbors,
+  type DocsNavItem,
+} from "./nav";
+import { tocLabel } from "./markdown";
+import styles from "./DocsLayout.module.css";
+
+interface Props {
+  title: string;
+  description?: string;
+  slug: string;
+  /** "5 min read" (already formatted) for docs pages. */
+  readingTime?: string;
+  headings?: { id: string; text: string }[];
+  /** Rendered docs Markdown HTML. */
+  html?: string;
+  /** Fine print: docs header, one text column, no sidebar or ToC. */
+  plain?: boolean;
+  section?: string;
+}
+
+const {
+  title,
+  description,
+  slug,
+  readingTime = "1 min read",
+  headings = [],
+  html,
+  plain = false,
+  section,
+} = Astro.props;
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const group = groupFor(slug);
+const { prev, next } = neighbors(slug);
+const extras = extraCardsFor(slug);
+const macos = `macOS ${Number(product.macosMinimum)} or later`;
+const feedbackYes = feedbackUrl(title, slug, "Yes");
+const feedbackNo = feedbackUrl(title, slug, "No");
+const editHref = editUrl(slug);
+
+const cardHref = (item: DocsNavItem) => `${base}docs/${item.slug}/`;
+---
+
+<div class={styles.page} data-section={plain ? (section ?? "docs") : "docs"}>
+  <header class={styles.docsHeader} transition:persist="docs-header">
+    <div class={styles.headerInner}>
+      <a class={styles.docsTitle} href={`${base}docs/`}>Docs</a>
+      <Search client:visible variant="button" />
+    </div>
+  </header>
+
+  {plain ? (
+    <div class={styles.plainBody}>
+      <article class={styles.plainArticle}>
+        <h1 class={styles.h1}>{title}</h1>
+        <div class={`${styles.prose} ${styles.plainProse}`}><slot /></div>
+      </article>
+    </div>
+  ) : (
+    <div class={styles.body}>
+      <div class={styles.columns}>
+        <nav class={styles.sidebar} transition:persist="docs-sidebar" aria-label="Docs" data-docs-sidebar>
+          <button
+            type="button"
+            class={styles.menuToggle}
+            aria-expanded="false"
+            aria-controls="docs-nav-list"
+            data-docs-menu-toggle
+          >
+            <span>Menu</span>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M2.5 5L7 9.5L11.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div id="docs-nav-list" class={styles.navList}>
+            {docsNav.map((navGroup) => (
+              <div class={styles.navGroup}>
+                <div class={styles.navLabel}>{navGroup.label}</div>
+                <div class={styles.navItems}>
+                  {navGroup.items.map((item) => {
+                    const active = item.slug === slug;
+                    return (
+                      <a
+                        class={styles.navLink}
+                        data-active={active ? "true" : undefined}
+                        aria-current={active ? "page" : undefined}
+                        href={cardHref(item)}
+                      >
+                        {item.title}
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
+
+        <article class={styles.article} data-pagefind-body>
+          <nav class={styles.breadcrumb} aria-label="Breadcrumb" data-pagefind-ignore>
+            <a href={`${base}docs/`}>Docs</a>
+            <span class={styles.separator} aria-hidden="true">›</span>
+            <span>{group?.label ?? "Docs"}</span>
+          </nav>
+
+          <div class={styles.titleWrap}>
+            <h1 class={styles.h1} data-pagefind-meta="title">{title}</h1>
+          </div>
+
+          {description && <p class={styles.lead}>{description}</p>}
+
+          <div class={styles.meta} data-pagefind-ignore>
+            <span>{readingTime}</span>
+            <span>{macos}</span>
+            <a href={editHref} target="_blank" rel="noopener noreferrer">Edit this page on GitHub</a>
+          </div>
+
+          <div class={styles.prose}>
+            {html ? <Fragment set:html={html} /> : <slot />}
+          </div>
+
+          <footer class={styles.articleFooter} data-pagefind-ignore>
+            {(prev || next || extras.length > 0) && (
+              <div class={styles.cards}>
+                {prev && (
+                  <a class={styles.card} href={cardHref(prev)}>
+                    <span class={styles.cardEyebrow}>Previous</span>
+                    <span class={styles.cardLink}>← {prev.title}</span>
+                  </a>
+                )}
+                {next && (
+                  <a class={styles.card} href={cardHref(next)}>
+                    <span class={styles.cardEyebrow}>Next</span>
+                    <span class={styles.cardLink}>{next.title} →</span>
+                  </a>
+                )}
+                {extras.map((extra) => (
+                  <a class={styles.card} href={`${base}docs/${extra.slug}/`}>
+                    <span class={styles.cardEyebrow}>{extra.eyebrow}</span>
+                    <span class={styles.cardLink}>{extra.label}</span>
+                  </a>
+                ))}
+              </div>
+            )}
+
+            <div class={styles.helpful}>
+              <span class={styles.helpfulText}>Was this page helpful?</span>
+              <a class={styles.helpfulButton} href={feedbackYes} target="_blank" rel="noopener noreferrer">Yes</a>
+              <a class={styles.helpfulButton} href={feedbackNo} target="_blank" rel="noopener noreferrer">No</a>
+            </div>
+          </footer>
+        </article>
+
+        {headings.length > 0 && (
+          <aside class={styles.toc} aria-label="On this page" data-docs-toc>
+            <div class={styles.tocHead}>
+              <div class={styles.tocLabel}>On this page</div>
+            </div>
+            {headings.map((heading, index) => (
+              <a
+                class={styles.tocItem}
+                href={`#${heading.id}`}
+                data-toc-link={heading.id}
+                data-active={index === 0 ? "true" : undefined}
+                aria-current={index === 0 ? "location" : undefined}
+              >
+                {tocLabel(heading.text)}
+              </a>
+            ))}
+          </aside>
+        )}
+      </div>
+    </div>
+  )}
+</div>
+
+<script>
+  // Runs once per full load; re-syncs on every client navigation (ClientRouter).
+  const setSidebarOpen = (sidebar: HTMLElement, open: boolean) => {
+    sidebar.dataset.open = open ? "true" : "false";
+    const toggle = sidebar.querySelector<HTMLButtonElement>("[data-docs-menu-toggle]");
+    toggle?.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+
+  const syncSidebar = () => {
+    const sidebar = document.querySelector<HTMLElement>("[data-docs-sidebar]");
+    if (!sidebar) return;
+    const path = window.location.pathname;
+    for (const link of sidebar.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+      let active = false;
+      try {
+        active = new URL(link.href, window.location.href).pathname === path;
+      } catch {}
+      if (active) {
+        link.dataset.active = "true";
+        link.setAttribute("aria-current", "page");
+      } else {
+        delete link.dataset.active;
+        link.removeAttribute("aria-current");
+      }
+    }
+    if (sidebar.dataset.open === "true") setSidebarOpen(sidebar, false);
+  };
+
+  let tocEntries: Array<{ link: HTMLAnchorElement; heading: HTMLElement }> = [];
+  let tocTicking = false;
+
+  const updateToc = () => {
+    tocTicking = false;
+    if (tocEntries.length === 0) return;
+    let current = tocEntries[0]!;
+    for (const entry of tocEntries) {
+      if (entry.heading.getBoundingClientRect().top <= 96) current = entry;
+    }
+    for (const entry of tocEntries) {
+      if (entry === current) {
+        entry.link.dataset.active = "true";
+        entry.link.setAttribute("aria-current", "location");
+      } else {
+        delete entry.link.dataset.active;
+        entry.link.removeAttribute("aria-current");
+      }
+    }
+  };
+
+  const scheduleToc = () => {
+    if (tocEntries.length === 0 || tocTicking) return;
+    tocTicking = true;
+    requestAnimationFrame(updateToc);
+  };
+
+  const syncToc = () => {
+    const toc = document.querySelector<HTMLElement>("[data-docs-toc]");
+    tocEntries = toc
+      ? Array.from(toc.querySelectorAll<HTMLAnchorElement>("[data-toc-link]"))
+          .map((link) => ({ link, heading: document.getElementById(link.dataset.tocLink ?? "") }))
+          .filter((entry): entry is { link: HTMLAnchorElement; heading: HTMLElement } => entry.heading !== null)
+      : [];
+    updateToc();
+  };
+
+  const syncDocs = () => {
+    syncSidebar();
+    syncToc();
+  };
+
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const toggle = target.closest<HTMLButtonElement>("[data-docs-menu-toggle]");
+    if (toggle) {
+      const sidebar = toggle.closest<HTMLElement>("[data-docs-sidebar]");
+      if (sidebar) setSidebarOpen(sidebar, sidebar.dataset.open !== "true");
+      return;
+    }
+    if (target.closest("[data-docs-sidebar] a")) {
+      const sidebar = target.closest<HTMLElement>("[data-docs-sidebar]");
+      if (sidebar) setSidebarOpen(sidebar, false);
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const sidebar = document.querySelector<HTMLElement>('[data-docs-sidebar][data-open="true"]');
+    if (!sidebar) return;
+    event.preventDefault();
+    setSidebarOpen(sidebar, false);
+    sidebar.querySelector<HTMLButtonElement>("[data-docs-menu-toggle]")?.focus();
+  });
+
+  window.addEventListener("scroll", scheduleToc, { passive: true });
+  window.addEventListener("resize", scheduleToc);
+  document.addEventListener("astro:page-load", syncDocs);
+  syncDocs();
+</script>

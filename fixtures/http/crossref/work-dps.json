@@ -1,0 +1,49 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "type": "proceedings-article",
+    "title": [
+      "Two-Tower Models for Open-Domain Passage Search"
+    ],
+    "DOI": "10.5555/2020.1857",
+    "publisher": "Northgate Academic Press",
+    "author": [
+      {
+        "given": "Rosa",
+        "family": "Ballard",
+        "sequence": "first"
+      },
+      {
+        "given": "Caspar",
+        "family": "Rothwell",
+        "sequence": "first"
+      },
+      {
+        "given": "Nina",
+        "family": "Underhill",
+        "sequence": "first"
+      },
+      {
+        "given": "Ada",
+        "family": "Whitlock",
+        "sequence": "first"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "container-title": [
+      "Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)"
+    ],
+    "page": "6372-6384",
+    "volume": "32",
+    "article-number": "",
+    "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+  }
+}

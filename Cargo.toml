@@ -1,0 +1,112 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "fixtures/demo"]
+default-members = ["crates/*", "fixtures/demo"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/EdTechStack/paper-writer"
+homepage = "https://edtechstack.github.io/paper-writer/"
+publish = false
+
+[workspace.dependencies]
+# internal
+tw-core = { path = "crates/core" }
+store = { path = "crates/store" }
+components = { path = "crates/components" }
+engine-protocol = { path = "crates/engine-protocol" }
+engine-host = { path = "crates/engine-host" }
+typst-tools = { path = "crates/typst-tools" }
+latex-tools = { path = "crates/latex-tools" }
+doc-tools = { path = "crates/doc-tools" }
+latex-host = { path = "crates/latex-host" }
+templates = { path = "crates/templates" }
+library = { path = "crates/library" }
+pdf = { path = "crates/pdf" }
+notes = { path = "crates/notes" }
+vcs = { path = "crates/vcs" }
+github = { path = "crates/github" }
+search = { path = "crates/search" }
+spell = { path = "crates/spell" }
+tw-demo = { path = "fixtures/demo" }
+
+# external
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+toml_edit = "0.25"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "process", "io-util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"
+specta = { version = "=2.0.0-rc.26", features = ["derive", "chrono"] }
+specta-typescript = "0.0.13"
+tauri = { version = "2.12", features = [] }
+tauri-build = { version = "2.7", features = [] }
+tauri-specta = { version = "=2.0.0-rc.26", features = ["derive", "typescript"] }
+chrono = { version = "0.4", features = ["serde"] }
+ulid = { version = "1", features = ["serde"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2", "gzip", "brotli", "json", "stream"] }
+sha2 = "0.10"
+hex = "0.4"
+minisign-verify = "0.2"
+postcard = { version = "1", features = ["use-std"] }
+nucleo-matcher = "0.3"
+# vendored-openssl: link OpenSSL statically. Without it the release binary links
+# Homebrew's libssl dynamically and fails to launch on Macs without Homebrew.
+git2 = { version = "0.20", default-features = false, features = ["https", "vendored-libgit2", "vendored-openssl"] }
+keyring = { version = "3", features = ["apple-native", "windows-native"] }
+notify = "8"
+notify-debouncer-full = "0.5"
+tempfile = "3"
+wiremock = "0.6"
+flate2 = "1"
+insta = "1"
+zstd = "0.13"
+tar = "0.4"
+dirs = "6"
+slug = "0.1"
+futures-util = "0.3"
+url = "2"
+typst-syntax = "=0.15.1"
+proptest = { version = "1", default-features = false, features = ["std"] }
+spellbook = "0.4"
+pulldown-cmark = { version = "0.13", default-features = false }
+similar = "2"
+
+[profile.dev]
+# keep debug builds snappy for agents
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# The demo seed generates ~300 placeholder PDFs; keep `--demo --fresh` fast in dev builds.
+[profile.dev.package.tw-demo]
+opt-level = 2
+
+[profile.release]
+# Release size/speed profile (Issue 5 §3.2): fat LTO + one codegen unit + stripped
+# symbols. `opt-level = "z"` keeps the binary/DMG inside the release budget
+# (33 MB → 20 MB / DMG 21 MB → 16.1 MB); the Typst compiler runs in the sidecar.
+# `panic = "unwind"` stays: the PDFium worker isolates panics with `catch_unwind`
+# (crates/pdf/src/engine.rs).
+lto = "fat"
+codegen-units = 1
+strip = true
+opt-level = "z"
+panic = "unwind"
+
+# Engine sidecar: `cargo build -p typst-engine --profile release-engine`
+# The engine inherits the size-optimized release profile, but Typst compilation is
+# the hot path: keep `opt-level = 3` here (fat LTO + `panic = "abort"` still apply).
+[profile.release-engine]
+inherits = "release"
+panic = "abort"
+opt-level = 3

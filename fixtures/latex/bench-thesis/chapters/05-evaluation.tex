@@ -1,0 +1,59 @@
+\section{Evaluation}\label{sec:evaluation}
+
+Comparing retrieval families is harder than it looks. A number is only
+meaningful together with the corpus, the queries, the relevance judgements and
+the budget. Papers often change one of these and report the result as if it were
+a property of the method. This section describes the practices that make a
+comparison reproducible and the pitfalls that make it misleading.
+
+\subsection{Effectiveness}\label{sec:effectiveness}
+
+Recall at \(k\) measures how often a relevant passage appears in the top \(k\).
+Mean reciprocal rank and normalised discounted cumulative gain weigh the position
+of the first relevant result and the order of the whole list. For
+retrieval-augmented generation the metric that matters is answer quality, which
+is measured by exact match, token overlap or a learned judge. Answer quality can
+improve while retrieval recall stays flat, because the generator ignores most of
+what it receives.
+
+\subsection{Efficiency}\label{sec:efficiency}
+
+Latency has two parts: the encoder or scorer and the index. A dense retriever
+moves work from query time to index time, so its query latency looks good while
+its build time and memory do not appear in the table. A fair comparison reports
+both, at the same corpus size and the same recall. Throughput under batching and
+the cost of a hardware upgrade are part of the result, not an appendix.
+
+\subsection{Robustness}\label{sec:robustness}
+
+A retriever that is strong on the test set can fail on a new domain. Lexical
+retrieval degrades when the vocabulary shifts; dense retrieval degrades when the
+domain was never seen during training. Adversarial queries with distractors show
+the difference clearly: lexical retrieval ignores a distractor that shares no
+terms, while a dense encoder may place it close.
+
+\subsection{Reproducibility}\label{sec:reproducibility}
+
+The minimum for a reproducible result is a public corpus snapshot, public
+queries, the exact model checkpoint and the preprocessing script. Without the
+last one, tokenisation and passage length silently change the index. A result
+that cannot be reproduced is still a data point, but it should not anchor a
+comparison.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Method & Recall@100 & nDCG@10 & Query latency \\
+\midrule
+BM25 & 0.81 & 0.47 & 12 ms \\
+SPLADE & 0.88 & 0.52 & 21 ms \\
+Dense & 0.86 & 0.50 & 18 ms \\
+Hybrid & 0.91 & 0.55 & 31 ms \\
+\bottomrule
+\end{tabular}
+\caption{Illustrative numbers on one corpus; not a ranking of the families.}
+\label{tab:comparison}
+\end{table}
+
+\foreach \i in {1,...,17}{\surveyfiller\par}

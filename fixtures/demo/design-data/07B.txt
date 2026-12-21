@@ -1,0 +1,78 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g12] LH
+[g12] Lena Hoffmann
+[g13] Notes
+[g13] 46 notes · 31 linked to papers
+[g14] New Note
+[g15] granularity
+[g16] All
+[g16] 46
+[g17] On papers
+[g17] Ideas
+[g17] Supervisor
+[g3] 3 notes
+[g18] Sequence vs. token retrieval
+[g18] 2h
+[g3] …Granularity decides when the retriever is called — exactly what RQ2 asks.
+[g19] Retrieval-Grounded Generation
+[g19] @abernathy2020selecting
+[g19] Ch 3
+[g20] Tessera reflection tokens
+[g20] Tue
+[g3] Decides per segment — a third granularity between Sequence and Token.
+[g21] Tessera
+[g21] @corrigan2024segmentlevel
+[g22] Chunk granularity in Dune
+[g22] Oct 28
+[g3] Dune indexes 100-word passages. Finer chunks lift recall@20 but cost index size.
+[g23] Dense Passage Retrieval
+[g23] @ballard2020twotower
+[g23] Ch 3
+[g24] 1 of 2 matches
+[g3] Pinned · edited 2h ago
+[g3] Sequence vs. token retrieval
+[g25] Source
+[g25] Retrieval-Grounded Generation · Abernathy et al. 2020, p. 4
+[g25] @abernathy2020selecting
+[g26] Used in
+[g26] Ch 3 · §3.1, line 42
+[g3] Lattice-Sequence commits to one retrieved passage for the whole output, while Lattice-Token can switch passages for every generated token. That difference is the cleanest way to motivate adaptive retrieval in Chapter 3.
+[g27] “The Lattice-Sequence model uses the same retrieved document to generate the complete sequence.”
+[g27] Highlight · Abernathy et al. 2020, p. 4\n@abernathy2020selecting
+[g3] Why it matters for RQ2
+[g28] •
+[g28] Granularity decides when the retriever is called — exactly what RQ2 asks.
+[g29] •
+[g29] Tessera adds a third option: decide per segment, then critique @corrigan2024segmentlevel.
+[g30] Add Table 3.1 comparing granularity
+[g31] Ask Prof. Weber whether Lattice-Token belongs in the baseline set
+[g32] Linked from
+[g32] Tessera reflection tokens
+[g32] ·
+[g32] 03-retrieval.typ:42
+[g33] B
+[g33] I
+[g33] H
+[g33] @ cite
+[g33] [[ link
+[g34] Saved

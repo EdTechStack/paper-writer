@@ -1,0 +1,194 @@
+//! Scaffold → compile every LaTeX template and variant (Issue 6 §5).
+//! Skips with a printed reason when no TeX distribution is available.
+//!
+//! `TW_WRITE_PREVIEWS=1 cargo test -p templates --test latex_compile -- --ignored`
+//! also renders `templates/<id>/previews/<variant>.png` from page 1.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use templates::{Scaffold, ScaffoldRequest, scaffold_project};
+use tw_core::profile::{Degree, Profile};
+use tw_core::project::{CreateProjectParams, EngineKind, Language, LatexSpec, ProjectKind};
+
+fn tex_bin() -> Option<PathBuf> {
+    let arches = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin"];
+    if let Ok(root) = std::env::var("TW_TEX_ROOT") {
+        for arch in arches {
+            let dir = Path::new(&root).join("bin").join(arch);
+            if dir.join("lualatex").is_file() {
+                return Some(dir);
+            }
+        }
+    }
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).find(|dir| dir.join("lualatex").is_file())
+}
+
+fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Language) -> ScaffoldRequest {
+    ScaffoldRequest {
+        params: CreateProjectParams {
+            title: "Sparse vs Dense Retrieval: A Survey".into(),
+            kind,
+            engine: EngineKind::Latex,
+            template_id: id.into(),
+            template_variant: variant.map(Into::into),
+            field: Some("Computer Science".into()),
+            due: chrono::NaiveDate::from_ymd_opt(2027, 2, 14),
+            language,
+            location: None,
+            github: None,
+        },
+        profile: Profile {
+            name: Some("Lena Hoffmann".into()),
+            university: Some("University of Münster".into()),
+            degree: Some(Degree::Master),
+            email: Some("lena@uni-muenster.de".into()),
+            ..Default::default()
+        },
+        components_dir: PathBuf::from("/nonexistent-components"),
+    }
+}
+
+fn write(scaffold: &Scaffold, dir: &Path) {
+    for file in &scaffold.files {
+        let path = dir.join(&file.path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, &file.contents).unwrap();
+    }
+}
+
+fn run(bin: &Path, dir: &Path, program: &str, args: &[&str]) -> Output {
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    Command::new(bin.join(program))
+        .args(args)
+        .current_dir(dir)
+        .env("PATH", path)
+        .output()
+        .unwrap_or_else(|e| panic!("{program} did not start: {e}"))
+}
+
+fn compile(bin: &Path, dir: &Path, spec: LatexSpec, main: &str) -> Result<(), String> {
+    let compiler = spec.compiler.program();
+    let args = ["-interaction=nonstopmode", "-file-line-error", "-synctex=1", "-no-shell-escape", main];
+    let first = run(bin, dir, compiler, &args);
+    if !first.status.success() && !dir.join(main.replace(".tex", ".pdf")).is_file() {
+        return Err(format!("{compiler} failed:\n{}", tail(&dir.join("main.log"))));
+    }
+    match spec.bibliography {
+        tw_core::project::BibTool::Biber => {
+            let _ = run(bin, dir, "biber", &["main"]);
+        }
+        tw_core::project::BibTool::Bibtex => {
+            let _ = run(bin, dir, "bibtex", &["main"]);
+        }
+        tw_core::project::BibTool::None => {}
+    }
+    for _ in 0..2 {
+        let out = run(bin, dir, compiler, &args);
+        if !out.status.success() && !dir.join(main.replace(".tex", ".pdf")).is_file() {
+            return Err(format!("{compiler} failed:\n{}", tail(&dir.join("main.log"))));
+        }
+    }
+    let pdf = dir.join(main.replace(".tex", ".pdf"));
+    if !pdf.is_file() || std::fs::metadata(&pdf).unwrap().len() == 0 {
+        return Err(format!("no PDF written\n{}", tail(&dir.join("main.log"))));
+    }
+    Ok(())
+}
+
+fn tail(path: &Path) -> String {
+    let log = std::fs::read_to_string(path).unwrap_or_default();
+    let lines: Vec<&str> = log.lines().collect();
+    lines[lines.len().saturating_sub(25)..].join("\n")
+}
+
+fn cases() -> Vec<(&'static str, Option<&'static str>, ProjectKind, Language)> {
+    vec![
+        ("latex-thesis", Some("master"), ProjectKind::MastersThesis, Language::En),
+        ("latex-thesis", Some("bachelor"), ProjectKind::BachelorsThesis, Language::De),
+        ("latex-thesis", Some("expose"), ProjectKind::Expose, Language::En),
+        ("acl-paper", None, ProjectKind::Paper, Language::En),
+        ("ieee-conference", None, ProjectKind::Paper, Language::En),
+        ("latex-blank", None, ProjectKind::Paper, Language::En),
+    ]
+}
+
+#[test]
+fn every_latex_template_and_variant_compiles() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    for (id, variant, kind, language) in cases() {
+        let scaffold = scaffold_project(&request(id, variant, kind, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+            .unwrap_or_else(|e| panic!("{id} {variant:?}: {e}"));
+        if id == "latex-thesis" {
+            let pdf = tmp.path().join("main.pdf");
+            let text = pdf::PdfEngine::global().full_text(&pdf).expect("read PDF text").join("\n");
+            let date = if language == Language::De { "14. Februar 2027" } else { "February 14, 2027" };
+            for expected in ["University of Münster", "Sparse vs Dense Retrieval", "Lena Hoffmann", date] {
+                assert!(text.contains(expected), "{id} {variant:?}: title page lacks {expected:?}\n{text}");
+            }
+            assert!(!text.contains("tw@first-assessor"), "{id} {variant:?}: empty optional field leaked");
+            assert!(
+                text.contains("Abstract") || text.contains("Zusammenfassung"),
+                "{id} {variant:?}: abstract missing"
+            );
+            let aux = std::fs::read_to_string(tmp.path().join("main.aux")).unwrap();
+            for label in [
+                "tw-front-matter-end",
+                "tw-back-matter-start",
+                "tw-part:abstract",
+                "tw-part:declaration",
+                "tw-field:title",
+            ] {
+                assert!(aux.contains(label), "{id} {variant:?}: label {label} missing");
+            }
+        }
+    }
+}
+
+/// Render the committed gallery previews from the fresh scaffolds.
+#[test]
+#[ignore = "writes templates/<id>/previews/*.png"]
+fn write_template_previews() {
+    if std::env::var("TW_WRITE_PREVIEWS").as_deref() != Ok("1") {
+        eprintln!("set TW_WRITE_PREVIEWS=1 to write previews");
+        return;
+    }
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping preview render: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    for (id, variant, kind, language) in cases() {
+        let scaffold = scaffold_project(&request(id, variant, kind, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+            .unwrap_or_else(|e| panic!("{id} {variant:?}: {e}"));
+        let pdf = tmp.path().join(scaffold.main.replace(".tex", ".pdf"));
+        let png = pdf::PdfEngine::global().thumbnail(&pdf).expect("render preview");
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../templates").join(id).join("previews");
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = variant.unwrap_or("default");
+        std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
+    }
+}
+
+#[test]
+fn generated_chapter_files_use_the_class_heading() {
+    let thesis =
+        scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, Language::En)).unwrap();
+    let chapter = thesis.files.iter().find(|f| f.path == Path::new("chapters/01-introduction.tex")).unwrap();
+    assert_eq!(
+        std::str::from_utf8(&chapter.contents).unwrap(),
+        "\\chapter{Introduction}\n\\label{chap:introduction}\n\n"
+    );
+    let acl = scaffold_project(&request("acl-paper", None, ProjectKind::Paper, Language::En)).unwrap();
+    let section = acl.files.iter().find(|f| f.path == Path::new("chapters/01-introduction.tex")).unwrap();
+    assert!(std::str::from_utf8(&section.contents).unwrap().starts_with("\\section{Introduction}"));
+}

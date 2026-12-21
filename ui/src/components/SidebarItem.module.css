@@ -1,0 +1,221 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  padding: 0 8px 6px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-size: 11px;
+  font-weight: var(--w-semibold);
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  height: var(--nav-item-h);
+  padding-inline: 8px;
+  border-radius: var(--r-item);
+  text-align: left;
+  color: var(--c-text-strong);
+  transition: background-color var(--fade-fast);
+}
+.item:hover:not(.selected):not(.inert) {
+  background: var(--c-fill-hover);
+}
+/* D1: rows highlight on pointer-down (no scale). */
+.item:active:not(.inert),
+.row:active,
+.sectionRow:active {
+  background: var(--c-fill-pressed);
+}
+.icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--c-text-3);
+  transition: color var(--fade-fast);
+}
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 16px;
+}
+.count {
+  flex-shrink: 0;
+  width: 40px;
+  text-align: right;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.countSwap {
+  position: relative;
+  display: inline-block;
+}
+.selected .icon {
+  color: var(--c-text);
+}
+.ownPill.selected {
+  background: var(--c-bg);
+  box-shadow: var(--sh-item);
+}
+.ownPill.selected:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-item);
+}
+.inert .icon,
+.inert .label,
+.inert .count {
+  opacity: 0.45;
+}
+
+/* ── Collections / outline rows (26 high) ─────────── */
+.row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding-inline: 8px;
+  border-radius: var(--r-item);
+  text-align: left;
+  transition: background-color var(--fade-fast);
+}
+.row:hover:not(.current) {
+  background: var(--c-fill-hover);
+}
+.rowSelected {
+  background: var(--c-fill-pressed);
+}
+/* A dragged Library paper is over the collection (Issue 3 §3). */
+.rowDrop,
+.rowDrop:hover:not(.current) {
+  background: var(--c-fill-pressed);
+  box-shadow: inset 0 0 0 1px var(--c-text-4);
+}
+/* Header action ("+ New collection"): visible on hover/focus of the section. */
+.headingAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+  border-radius: 5px;
+  color: var(--c-text-3);
+  opacity: 0;
+  transition: opacity var(--fade-fast), background var(--fade-fast);
+}
+.section:hover .headingAction,
+.headingAction:focus-visible {
+  opacity: 1;
+}
+.headingAction:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.headingAction:hover {
+  background: var(--c-fill-hover);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+.ring {
+  box-shadow: inset 0 0 0 1.2px var(--c-text-4);
+}
+.rowLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 16px;
+}
+.rowCount {
+  flex-shrink: 0;
+  width: 40px;
+  text-align: right;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.number {
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.percent {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.current {
+  background: var(--sb-outline-current);
+}
+.current .number {
+  color: var(--c-text);
+}
+.current .rowLabel {
+  color: var(--c-text-strong);
+  font-weight: var(--w-semibold);
+}
+.sections {
+  display: flex;
+  flex-direction: column;
+  padding-left: 34px;
+}
+.sectionRow {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 22px;
+  border-radius: 4px;
+}
+.sectionRow:hover {
+  color: var(--c-text);
+}
+
+/* 10A-update: the update-ready dot at the row's right edge. */
+.dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  margin-right: 2px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}

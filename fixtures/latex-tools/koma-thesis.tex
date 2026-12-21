@@ -1,0 +1,95 @@
+% !TEX program = lualatex
+\documentclass[11pt,ngerman]{scrreprt}
+\usepackage{babel}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[backend=biber,style=authoryear]{biblatex}
+\usepackage{csquotes}
+\usepackage{hyperref}
+\addbibresource{quellen.bib}
+
+\title{Wissen aus wenigen Beispielen}
+\author{Lena Beispiel}
+\date{5. Dezember 2026}
+
+\begin{document}
+\pagenumbering{roman}
+\maketitle
+
+\begin{abstract}
+Diese Arbeit untersucht, wie ein Sprachmodell mit wenigen Beispielen neue Aufgaben lernt. Wir vergleichen drei Verfahren und zeigen, dass eine kurze Anweisung zusammen mit zwei sorgfältig gewählten Beispielen meist genügt. Die Ergebnisse sind über mehrere Datensätze stabil.
+\end{abstract}
+
+\tableofcontents
+
+\chapter{Einleitung}
+\label{kap:einleitung}
+Sprachmodelle lösen viele Aufgaben, sobald sie eine klare Anweisung erhalten. Häufig fehlen jedoch Trainingsdaten, und das Nachtrainieren eines großen Modells ist teuer \parencite{wei2022prompt}. Deshalb gewinnt das Lernen aus wenigen Beispielen an Bedeutung.
+
+Diese Arbeit stellt drei Fragen. Erstens: Wie viele Beispiele braucht ein Modell wirklich? Zweitens: Welche Beispiele helfen am meisten? Drittens: Wie stabil sind die Ergebnisse über verschiedene Formulierungen hinweg?
+
+\chapter{Verwandte Arbeiten}
+\label{kap:verwandt}
+Frühere Arbeiten zeigen, dass die Auswahl der Beispiele wichtiger ist als ihre Anzahl \textcite{liu2022makes}. Andere untersuchen, wie sich die Reihenfolge der Beispiele auswirkt \autocite{lu2022fantastically}. Wir knüpfen an beide Linien an und messen zusätzlich die Streuung über mehrere Läufe.
+
+\chapter{Methode}
+\label{kap:methode}
+Wir verwenden ein vortrainiertes Modell und ändern seine Gewichte nicht. Für jede Aufgabe schreiben wir eine kurze Anweisung und wählen $k$ Beispiele aus einem kleinen Vorrat. Die Wahrscheinlichkeit einer Antwort $y$ ist
+\begin{equation}
+p(y \mid x, A) = \frac{\exp(z_y)}{\sum_{y' \in \mathcal{Y}} \exp(z_{y'})},
+\label{eq:softmax}
+\end{equation}
+wobei $A$ die Anweisung und die Beispiele zusammenfasst. Die Auswahl der Beispiele erfolgt nach Ähnlichkeit zur aktuellen Eingabe.
+
+Wir testen drei Auswahlregeln:
+\begin{itemize}
+\item die ersten $k$ Beispiele;
+\item zufällige Beispiele mit festem Startwert;
+\item die ähnlichsten Beispiele aus einem kleinen Suchindex.
+\end{itemize}
+
+\section{Daten}
+\label{sec:daten}
+Tabelle~\ref{tab:daten} zeigt die vier Aufgaben. Jede Aufgabe enthält zwischen zweihundert und zweitausend Beobachtungen. Wir teilen jede Menge einmal in Entwicklung und Test und behalten die Teilung für alle Läufe bei.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Aufgabe & Entwicklung & Test \\
+\midrule
+Fragen & 800 & 400 \\
+Schlussfolgern & 600 & 300 \\
+Übersetzen & 900 & 450 \\
+Zusammenfassen & 300 & 150 \\
+\bottomrule
+\end{tabular}
+\caption{Größe der vier Aufgaben.}
+\label{tab:daten}
+\end{table}
+
+\section{Auswertung}
+\label{sec:auswertung}
+Wir berichten die Genauigkeit und die Streuung über fünf Läufe. Die ähnlichste Auswahl ist im Mittel am besten, aber der Vorsprung ist auf der Aufgabe mit den wenigsten Beispielen klein. Eine längere Anweisung hilft nur dann, wenn sie das Format der Antwort genau beschreibt.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/genauigkeit}
+\caption{Genauigkeit in Abhängigkeit von der Zahl der Beispiele.}
+\label{fig:genauigkeit}
+\end{figure}
+
+\chapter{Ergebnisse}
+\label{kap:ergebnisse}
+Abbildung~\ref{fig:genauigkeit} zeigt den Verlauf für alle vier Aufgaben. Ab etwa acht Beispielen steigt die Genauigkeit kaum noch. Bei schwierigen Aufgaben bringt jedes zusätzliche Beispiel bis etwa sechzehn Beispielen einen kleinen Gewinn.
+
+Die Streuung ist bei zufälliger Auswahl am größten. Die ähnlichste Auswahl ist stabiler, weil sie für eine gegebene Eingabe fast immer dieselben Beispiele wählt. Das ist ein praktischer Vorteil, auch wenn der Mittelwert nur wenig besser ist.
+
+\chapter{Fazit}
+\label{kap:fazit}
+Wenige, gut gewählte Beispiele sind oft genug. Die Auswahlregel und die Formulierung der Anweisung sind wichtiger als die Modellgröße. Künftige Arbeiten sollten prüfen, ob sich diese Beobachtung auf längere Antworten und auf mehrere Sprachen übertragen lässt.
+
+\printbibliography
+\end{document}

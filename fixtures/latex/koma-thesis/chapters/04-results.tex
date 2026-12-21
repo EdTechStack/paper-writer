@@ -1,0 +1,44 @@
+\chapter{Results}
+\label{chap:results}
+
+\section{Retrieval Quality}
+
+Table~\ref{tab:results} compares three systems. The baseline ignores revision
+metadata. The filtered system removes incompatible passages after fusion. The
+oracle has access to the correct revision at query time and bounds what any
+filter can achieve.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    System & Answer accuracy & Recall@10 \\
+    \midrule
+    Baseline (no revisions) & 0.61 & 0.74 \\
+    Revision filter         & 0.72 & 0.79 \\
+    Oracle revision         & 0.78 & 0.83 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Answer accuracy and retrieval recall on the test split.}
+  \label{tab:results}
+\end{table}
+
+The filter recovers most of the gap to the oracle. The remaining difference
+comes from questions where the revision is ambiguous, for example when two
+machines share a manual family but differ in a single component.
+
+\section{Error Analysis}
+
+We sampled 200 failures. Forty-one percent were revision errors, mostly a
+correct page from a neighbouring revision. Twenty-eight percent were vocabulary
+mismatches where neither retriever found the passage. The rest were answer
+generation errors: the right passage was retrieved but the model quoted the
+wrong sentence.
+
+\section{Latency}
+
+The revision filter adds less than a millisecond because validity intervals are
+stored alongside the passage metadata. The hybrid retriever answers in 38\,ms
+at the median and the language model adds 600\,ms for a short answer. This is
+acceptable for a desktop application that already waits for a generation
+request.

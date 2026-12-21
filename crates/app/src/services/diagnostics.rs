@@ -1,0 +1,1046 @@
+//! Friendly diagnostics (Issue 2 §4, 03E): [`humanize`] maps Typst messages to
+//! copy a student understands (the original stays in `message`, shown under
+//! "Details"), and [`QuickFixProvider`]s attach one-click fixes.
+//!
+//! Offsets: providers work on byte ranges of the file text and emit UTF-16
+//! [`FileEdit`]s through `store::str_byte_to_utf16` (the DocumentStore's
+//! conversion helpers; no other conversion code).
+
+use std::ops::Range;
+
+use crate::commands::engine::{FileEdit, FixAction, QuickFix};
+use crate::services::write::store::str_byte_to_utf16;
+
+/// What a Typst message is about (drives quick fixes).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagKind {
+    /// `key `x` does not exist in the bibliography`, or `@x` that looks like a citation.
+    UnknownCitation {
+        key: String,
+    },
+    /// `label `<x>` does not exist in the document`.
+    UnknownLabel {
+        label: String,
+    },
+    DuplicateLabel {
+        label: String,
+    },
+    /// Project-relative when inside the project.
+    FileNotFound {
+        path: String,
+    },
+    UnknownFont {
+        family: String,
+    },
+    UnknownVariable {
+        name: String,
+    },
+    PackageNotFound {
+        spec: String,
+    },
+    // ── LaTeX (Issue 6 §3.5) ──
+    /// `Undefined control sequence: \autocitee`.
+    UnknownCommand {
+        command: String,
+    },
+    /// `File `siunitx.sty' not found`.
+    MissingPackage {
+        file: String,
+    },
+    /// `Environment foo undefined`.
+    EnvironmentNotFound {
+        name: String,
+    },
+    /// Any other TeX error (math, braces, capacity, …).
+    TexSyntax,
+    Other,
+}
+
+/// Friendly title + optional body. `body` may be replaced by a quick-fix
+/// provider ("Did you mean").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Humanized {
+    pub title: String,
+    pub body: Option<String>,
+    pub kind: DiagKind,
+}
+
+fn h(title: impl Into<String>, body: Option<&str>, kind: DiagKind) -> Humanized {
+    Humanized { title: title.into(), body: body.map(str::to_string), kind }
+}
+
+/// Text between the first pair of backticks: "label `<x>` does …" → "<x>".
+fn backticked(msg: &str) -> Option<&str> {
+    let start = msg.find('`')? + 1;
+    let end = start + msg[start..].find('`')?;
+    Some(&msg[start..end])
+}
+
+fn trim_label(s: &str) -> String {
+    s.trim_start_matches('<').trim_end_matches('>').to_string()
+}
+
+/// Make an absolute path in a message project-relative.
+fn rel_to(root: Option<&std::path::Path>, path: &str) -> String {
+    let p = std::path::Path::new(path);
+    if let Some(root) = root {
+        let canon = root.canonicalize().ok();
+        for r in [Some(root.to_path_buf()), canon].into_iter().flatten() {
+            if let Ok(rel) = p.strip_prefix(&r) {
+                return rel.to_string_lossy().replace('\\', "/");
+            }
+        }
+    }
+    path.trim_start_matches('/').to_string()
+}
+
+/// Map a Typst diagnostic message (+ hints) to friendly copy.
+///
+/// `cite_like` decides whether an unknown label should be reported as an
+/// unknown citation key (the caller knows the bibliography keys).
+pub fn humanize(
+    message: &str,
+    hints: &[String],
+    project_root: Option<&std::path::Path>,
+    cite_like: &dyn Fn(&str) -> bool,
+) -> Humanized {
+    use DiagKind::*;
+    let m = message.trim();
+    let quoted = backticked(m);
+
+    if m.contains("does not exist in the bibliography") {
+        let key = quoted.unwrap_or_default().to_string();
+        return h(
+            format!("Unknown citation key {key}"),
+            Some("This key is not in your bibliography."),
+            UnknownCitation { key },
+        );
+    }
+    if m.starts_with("label") && m.contains("does not exist in the document") {
+        let label = trim_label(quoted.unwrap_or_default());
+        if cite_like(&label) {
+            return h(
+                format!("Unknown citation key {label}"),
+                Some("This key is neither in your bibliography nor a label in the document."),
+                UnknownCitation { key: label },
+            );
+        }
+        return h(
+            format!("Unknown reference @{label}"),
+            Some("No heading, figure or equation has this label."),
+            UnknownLabel { label },
+        );
+    }
+    if m.contains("occurs multiple times in the document") {
+        let label = trim_label(quoted.unwrap_or_default());
+        return h(
+            format!("Label <{label}> is used more than once"),
+            Some("Labels must be unique so references know where to point. Rename one of them."),
+            DuplicateLabel { label },
+        );
+    }
+    if m.contains("does not contain a bibliography") {
+        return h(
+            "No bibliography in the document",
+            Some("Citations need a bibliography. Add #bibliography(\"refs.bib\") at the end of main.typ."),
+            Other,
+        );
+    }
+    if m.contains("multiple bibliographies") {
+        return h("Only one bibliography is supported", Some("Remove the extra #bibliography call."), Other);
+    }
+    if let Some(rest) = m.strip_prefix("file not found").map(|r| r.trim_start_matches([',', ' ', '('])) {
+        let path = rest.trim_start_matches("searched at ").trim_end_matches(')').trim();
+        let path = rel_to(project_root, path);
+        let title = if path.is_empty() { "File not found".to_string() } else { format!("File not found: {path}") };
+        return h(title, Some("Check the file name, or create the file."), FileNotFound { path });
+    }
+    if let Some(family) = m.strip_prefix("unknown font family:") {
+        let family = family.trim().to_string();
+        return h(
+            format!("Font \u{201c}{family}\u{201d} is not installed"),
+            Some("Typst falls back to another font. Pick an installed font."),
+            UnknownFont { family },
+        );
+    }
+    if m == "unclosed delimiter" {
+        return h("Missing closing bracket", Some("A (, [ or { is opened here but never closed."), Other);
+    }
+    if m == "unclosed string" {
+        return h("Missing closing quote", Some("This string is missing its closing \"."), Other);
+    }
+    if m == "unclosed raw text" {
+        return h("Missing closing backtick", Some("Raw text (code) started with ` must end with ` too."), Other);
+    }
+    if m == "unclosed label" {
+        return h("Missing closing >", Some("Labels look like <name>."), Other);
+    }
+    if m.starts_with("expected expression") {
+        return h(
+            "Something is missing after #",
+            Some("Typst expected a value or function call here. To write a literal #, use \\#."),
+            Other,
+        );
+    }
+    if m.starts_with("the character") && m.ends_with("is not valid in code") {
+        let c = quoted.unwrap_or("?");
+        return h(
+            format!("\u{201c}{c}\u{201d} can't be used in code"),
+            Some("Escape it with a backslash in text."),
+            Other,
+        );
+    }
+    if let Some(name) = m.strip_prefix("unknown variable:") {
+        let name = name.trim().to_string();
+        let math = hints.iter().any(|x| x.contains("multiple letters") || x.contains("math"));
+        if math {
+            return h(
+                format!("Unknown symbol \u{201c}{name}\u{201d} in math"),
+                Some("In math, several letters form one name. Add spaces between letters, or use a known symbol."),
+                UnknownVariable { name },
+            );
+        }
+        return h(
+            format!("Unknown name \u{201c}{name}\u{201d}"),
+            Some("Nothing with this name is defined or imported here. Check the spelling or the #import."),
+            UnknownVariable { name },
+        );
+    }
+    if m == "unknown symbol modifier" {
+        return h("Unknown symbol variant in math", Some("This symbol has no variant with that name."), Other);
+    }
+    if let Some(rest) = m.strip_prefix("expected ")
+        && let Some((want, found)) = rest.split_once(", found ")
+    {
+        return h(
+            format!("Wrong kind of value: expected {want}, got {found}"),
+            Some("This argument needs a different type of value."),
+            Other,
+        );
+    }
+    if let Some(arg) = m.strip_prefix("missing argument:") {
+        return h(format!("Missing argument \u{201c}{}\u{201d}", arg.trim()), None, Other);
+    }
+    if m.starts_with("unexpected argument") {
+        return h("This function doesn't take that argument", Some("Check the argument name and spelling."), Other);
+    }
+    if let Some(spec) = m.strip_prefix("package not found (searched for ") {
+        let spec = spec.trim_end_matches(')').to_string();
+        return h(
+            format!("Package {spec} not found"),
+            Some("Check the package name and version on Typst Universe."),
+            PackageNotFound { spec },
+        );
+    }
+    if m.starts_with("package found, but version") {
+        return h("This package version does not exist", Some("Use a published version number."), Other);
+    }
+    if m.starts_with("failed to download package") {
+        return h(
+            "Package download failed",
+            Some("Check your internet connection; the package is downloaded once and then works offline."),
+            Other,
+        );
+    }
+    if m == "unknown image format" || m.starts_with("failed to decode image") || m.starts_with("failed to parse SVG") {
+        return h(
+            "This image can't be read",
+            Some("Use PNG, JPEG, GIF, SVG or WebP, and check the file isn't damaged."),
+            Other,
+        );
+    }
+    if m == "cyclic import" {
+        return h("Files import each other in a loop", Some("Two files include or import each other."), Other);
+    }
+    if m.starts_with("maximum") && m.ends_with("depth exceeded") {
+        return h(
+            "A rule or function calls itself endlessly",
+            Some("A show rule or function keeps calling itself. Check recursive rules."),
+            Other,
+        );
+    }
+    if m.contains("did not converge") {
+        return h("Layout did not settle", Some("Counters or references keep changing between passes."), Other);
+    }
+    if m.starts_with("cannot reference") {
+        return h(
+            "This element can't be referenced",
+            Some("Only numbered headings, figures and equations can be referenced with @."),
+            Other,
+        );
+    }
+    // Fallback: the Typst message, capitalized.
+    let mut c = m.chars();
+    let title: String = match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => "Compile error".into(),
+    };
+    h(title, None, Other)
+}
+
+// ── LaTeX (Issue 6 §3.5) ─────────────────────────────────────────────────────
+
+/// Between `` ` `` and `'` (TeX quotes a file or macro: ``File `siunitx.sty'``),
+/// falling back to `'x'` (warnings: `Citation 'x' undefined`).
+fn tex_quoted(msg: &str) -> Option<&str> {
+    if let Some(start) = msg.find('`') {
+        let rest = &msg[start + 1..];
+        let end = rest.find(['\'', '`', '”']).unwrap_or(rest.len());
+        return Some(rest[..end].trim());
+    }
+    let start = msg.find('\'')? + 1;
+    let rest = &msg[start..];
+    let end = rest.find('\'')?;
+    Some(rest[..end].trim())
+}
+
+/// Between `"` or `“…”` (fontspec: `The font "X" cannot be found`).
+fn dquoted(msg: &str) -> Option<&str> {
+    let start = msg.find(['"', '“'])? + 1;
+    let rest = &msg[start..];
+    let end = rest.find(['"', '”'])?;
+    Some(rest[..end].trim())
+}
+
+/// Parse `\begin{name}` / `\end{name}`.
+fn environment(msg: &str) -> Option<&str> {
+    let at = msg.find("\\begin{").or_else(|| msg.find("\\end{"))?;
+    let rest = &msg[at + 7..];
+    let end = rest.find('}')?;
+    Some(rest[..end].trim())
+}
+
+/// A TeX command token after the last backslash in `msg` (`Undefined control
+/// sequence: \autocitee` → `autocitee`).
+fn command(msg: &str) -> Option<&str> {
+    let at = msg.rfind('\\')? + 1;
+    let rest = &msg[at..];
+    let end = rest.find(|c: char| !(c.is_ascii_alphabetic() || c == '@')).unwrap_or(rest.len());
+    (end > 0).then_some(&rest[..end])
+}
+
+/// Map a TeX diagnostic message (from `latex_host::log`) to friendly copy.
+///
+/// Matches the 20 most common TeX errors (§3.5); the raw message stays in
+/// "Details". "Did you mean" uses the command list from `latex-host`
+/// (`latex-tools` owns the canonical one).
+pub fn humanize_latex(message: &str, _hints: &[String], project_root: Option<&std::path::Path>) -> Humanized {
+    use DiagKind::*;
+    let m = message.trim();
+
+    if let Some(rest) = m.strip_prefix("Undefined control sequence") {
+        let command = rest.split_once(':').map(|(_, c)| c.trim()).or_else(|| command(m)).unwrap_or("");
+        let command = command.trim_start_matches('\\').to_string();
+        let near = latex_host::log::nearest_command(&command);
+        let (body, title) = match near {
+            Some(near) => (
+                Some("Did you mean".to_string()),
+                format!("\\{command} is not a known command. Did you mean \\{near}?"),
+            ),
+            None => (
+                Some("Check the spelling, or load the package that defines it.".to_string()),
+                format!("\\{command} is not a known command"),
+            ),
+        };
+        return Humanized { title, body, kind: UnknownCommand { command } };
+    }
+    if m.contains("Missing $ inserted") {
+        return h(
+            "Missing $ — math needs an opening and closing $",
+            Some("Put $…$ around inline math, or remove the stray $ if this is normal text."),
+            TexSyntax,
+        );
+    }
+    if m.starts_with("Runaway argument") || m.contains("File ended while scanning use") {
+        return h(
+            "A command's argument is not closed",
+            Some("A { is opened but never closed, or a } is missing before the next command."),
+            TexSyntax,
+        );
+    }
+    if (m.contains("File `") && m.contains("' not found")) || m.contains("I can't find file") {
+        let file = tex_quoted(m).unwrap_or_default().to_string();
+        let title = if file.is_empty() { "File not found".to_string() } else { format!("File not found: {file}") };
+        let kind = if file.ends_with(".sty") || file.ends_with(".cls") || file.ends_with(".tex") {
+            MissingPackage { file: file.clone() }
+        } else {
+            FileNotFound { path: rel_to(project_root, &file) }
+        };
+        let body = if file.ends_with(".sty") || file.ends_with(".cls") {
+            format!("The LaTeX package that provides {file} is not installed.")
+        } else {
+            "Check the file name, or create the file.".to_string()
+        };
+        return Humanized { title, body: Some(body), kind };
+    }
+    if m.contains("Missing \\begin{document}") {
+        return h(
+            "Missing \\begin{document}",
+            Some("The text after the preamble must start with \\begin{document}."),
+            TexSyntax,
+        );
+    }
+    if m.contains("Environment") && m.contains("undefined") {
+        let after = m.split("Environment ").nth(1).unwrap_or_default();
+        let name = tex_quoted(m)
+            .or_else(|| environment(m))
+            .or_else(|| Some(after.split_whitespace().next()?.trim_matches(['\'', '`', '.'])))
+            .unwrap_or_default()
+            .to_string();
+        let title = if name.is_empty() {
+            "Environment is not defined".to_string()
+        } else {
+            format!("Environment {name} is not defined")
+        };
+        return Humanized {
+            title,
+            body: Some("Load the package that defines it, or fix the spelling.".into()),
+            kind: EnvironmentNotFound { name },
+        };
+    }
+    if m.contains("ended by \\end") {
+        let name = environment(m).unwrap_or_default().to_string();
+        let title = if name.is_empty() {
+            "An environment is closed with the wrong \\end".to_string()
+        } else {
+            format!("Environment {name} is closed by the wrong \\end")
+        };
+        return Humanized { title, body: Some("Every \\begin{x} needs a matching \\end{x}.".into()), kind: TexSyntax };
+    }
+    if m.contains("Extra }") || m.contains("Extra }, or forgotten") || m.contains("Too many }") {
+        return h("Extra closing brace }", Some("Remove the } or add the { it belongs to."), TexSyntax);
+    }
+    if m.contains("Missing } inserted") {
+        return h("Missing closing brace }", Some("A { is opened here but never closed."), TexSyntax);
+    }
+    if m.contains("Misplaced alignment tab") {
+        return h(
+            "Can't use & here",
+            Some("In a table, & separates cells. Elsewhere write \\& for a literal ampersand."),
+            TexSyntax,
+        );
+    }
+    if m.contains("Citation") && m.contains("undefined") {
+        let key = tex_quoted(m).unwrap_or_default().to_string();
+        return h(
+            format!("Unknown citation key {key}"),
+            Some("This key is not in your bibliography."),
+            UnknownCitation { key },
+        );
+    }
+    if m.contains("Reference") && m.contains("undefined") {
+        let key = tex_quoted(m).unwrap_or_default().to_string();
+        return h(
+            format!("Unknown reference {key}"),
+            Some("No heading, figure or equation has this label."),
+            UnknownLabel { label: key },
+        );
+    }
+    if m.contains("perhaps a missing \\item") {
+        return h(
+            "A list item is missing \\item",
+            Some("Every entry in itemize/enumerate starts with \\item."),
+            TexSyntax,
+        );
+    }
+    if m.contains("TeX capacity exceeded") {
+        return h(
+            "TeX ran out of memory",
+            Some("A recursive macro or a very large table caused this. Check the last command you added."),
+            TexSyntax,
+        );
+    }
+    if m.contains("Illegal parameter number") {
+        return h(
+            "Parameter # is not allowed outside a definition",
+            Some("In normal text write \\# for a literal #, or define the macro with \\newcommand."),
+            TexSyntax,
+        );
+    }
+    if m.contains("Double superscript") {
+        return h("Two superscripts in a row", Some("Write x^{a+b} instead of x^a^b."), TexSyntax);
+    }
+    if m.contains("Double subscript") {
+        return h("Two subscripts in a row", Some("Write x_{a+b} instead of x_a_b."), TexSyntax);
+    }
+    if m.contains("Missing number, treated as zero") {
+        return h("A number is missing", Some("This command expects a length or number, for example 1cm."), TexSyntax);
+    }
+    if m.contains("has an extra }") {
+        return h("An argument has an extra }", Some("Check the braces of the command named in Details."), TexSyntax);
+    }
+    if m.contains("doesn't match its definition") {
+        return h(
+            "A command is used in a way it does not allow",
+            Some("Check its arguments, or whether a package is missing."),
+            TexSyntax,
+        );
+    }
+    if m.contains("already defined") {
+        let command = command(m).unwrap_or("").to_string();
+        let title = if command.is_empty() {
+            "This command is already defined".to_string()
+        } else {
+            format!("\\{command} is already defined")
+        };
+        return Humanized { title, body: Some("Use \\renewcommand or pick another name.".into()), kind: TexSyntax };
+    }
+    if m.contains("Unicode character") {
+        return h(
+            "This character needs a Unicode font",
+            Some("Compile with LuaLaTeX or XeLaTeX, or replace the character."),
+            TexSyntax,
+        );
+    }
+    if m.contains("Unknown option") {
+        let option = tex_quoted(m).or_else(|| dquoted(m)).unwrap_or_default().to_string();
+        let title = if option.is_empty() {
+            "Unknown package option".to_string()
+        } else {
+            format!("Unknown option “{option}”")
+        };
+        return Humanized { title, body: Some("Check the package options in your preamble.".into()), kind: TexSyntax };
+    }
+    if m.contains("cannot be found") || m.contains("not loadable") || (m.contains("Font") && m.contains("undefined")) {
+        let family = dquoted(m).or_else(|| tex_quoted(m)).unwrap_or_default().to_string();
+        let title = if family.is_empty() {
+            "A font is not available".to_string()
+        } else {
+            format!("Font “{family}” is not installed")
+        };
+        return Humanized {
+            title,
+            body: Some("Pick an installed font in Document Settings › Typography.".into()),
+            kind: UnknownFont { family },
+        };
+    }
+    if m.contains("Missing \\right") {
+        return h("Missing \\right. in math", Some("Every \\left( needs a matching \\right)."), TexSyntax);
+    }
+    if m.contains("Bad math environment delimiter") || m.contains("Display math should end with $$") {
+        return h(
+            "Math delimiters do not match",
+            Some("Close inline math with $ and display math with $$ (or \\[ … \\])."),
+            TexSyntax,
+        );
+    }
+    if m.contains("There's no line here to end") {
+        return h("\\newline has nothing to break", Some("Remove the \\newline or add text before it."), TexSyntax);
+    }
+    if m.contains("No \\title given") {
+        return h("No title given", Some("Add \\title{…} before \\maketitle."), TexSyntax);
+    }
+    if m.contains("Emergency stop") || m.contains("Fatal error occurred") || m.contains("no output PDF file produced") {
+        return h(
+            "TeX stopped at a fatal error",
+            Some("The first error above is the cause; fixing it usually fixes the rest."),
+            TexSyntax,
+        );
+    }
+    if m.starts_with("Overfull") {
+        return h(
+            "Content is wider than the page",
+            Some("TeX usually still prints it; check the box warning in Details."),
+            TexSyntax,
+        );
+    }
+    if m.starts_with("Underfull") {
+        return h(
+            "A line or page is stretched too much",
+            Some("TeX usually still prints it; check the box warning in Details."),
+            TexSyntax,
+        );
+    }
+    if m.starts_with("Missing character:") {
+        return h(
+            "A character is missing from the font",
+            Some("The PDF shows a blank where this character should be. Pick a font that contains it."),
+            TexSyntax,
+        );
+    }
+    // Fallback: the TeX message, capitalized.
+    let mut chars = m.chars();
+    let title: String = match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => "LaTeX error".into(),
+    };
+    h(title, None, TexSyntax)
+}
+
+// ── Quick fixes ─────────────────────────────────────────────────────────────
+
+/// What providers know about the project when a compile reports diagnostics.
+#[derive(Debug, Clone, Default)]
+pub struct FixContext {
+    /// Keys from the project's `.bib` files.
+    pub bib_keys: Vec<String>,
+    /// Bibliography file for "Add to refs.bib…" and its current text.
+    pub bib_file: Option<(String, String)>,
+    /// Labels defined in the project's Typst/LaTeX files.
+    pub labels: Vec<String>,
+    /// Installed font families.
+    pub fonts: Vec<String>,
+}
+
+/// The diagnostic being fixed: its kind, file and byte range in `text`.
+pub struct FixTarget<'a> {
+    pub kind: &'a DiagKind,
+    pub path: Option<&'a str>,
+    pub text: Option<&'a str>,
+    pub range: Range<usize>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FixOutput {
+    /// Replaces the humanized body ("Did you mean").
+    pub body: Option<String>,
+    /// Accent-mono suggestion after the body ("@corrigan2024segmentlevel").
+    pub suggestion: Option<String>,
+    pub fixes: Vec<QuickFix>,
+}
+
+pub trait QuickFixProvider: Send + Sync {
+    fn fixes(&self, target: &FixTarget<'_>, ctx: &FixContext) -> Option<FixOutput>;
+}
+
+/// The providers, in priority order (the first that answers wins).
+pub fn providers() -> Vec<Box<dyn QuickFixProvider>> {
+    vec![
+        Box::new(CiteKeyFix),
+        Box::new(LabelFix),
+        Box::new(UnknownCommandFix),
+        Box::new(FontFix),
+        Box::new(MissingFileFix),
+    ]
+}
+
+pub fn quick_fixes(target: &FixTarget<'_>, ctx: &FixContext) -> FixOutput {
+    providers().iter().find_map(|p| p.fixes(target, ctx)).unwrap_or_default()
+}
+
+/// Nearest candidates by Damerau-Levenshtein (case-insensitive), best first.
+pub fn nearest<'a>(word: &str, candidates: &'a [String], max: usize) -> Vec<&'a str> {
+    let w = word.to_lowercase();
+    let limit = (w.chars().count() / 3).max(2);
+    let mut scored: Vec<(usize, &str)> = candidates
+        .iter()
+        .filter(|c| c.as_str() != word)
+        .map(|c| (strsim::damerau_levenshtein(&w, &c.to_lowercase()), c.as_str()))
+        .filter(|(d, _)| *d <= limit)
+        .collect();
+    scored.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(b.1)));
+    scored.dedup_by(|a, b| a.1 == b.1);
+    scored.into_iter().take(max).map(|(_, c)| c).collect()
+}
+
+/// Edit replacing the first occurrence of `old` inside `range` with `new`.
+fn replace_in_span(path: &str, text: &str, range: &Range<usize>, old: &str, new: &str) -> Option<FileEdit> {
+    let end = range.end.min(text.len());
+    let start = range.start.min(end);
+    let span = text.get(start..end)?;
+    let at = start + span.find(old)?;
+    Some(FileEdit {
+        path: path.to_string(),
+        from: str_byte_to_utf16(text, at),
+        to: str_byte_to_utf16(text, at + old.len()),
+        insert: new.to_string(),
+    })
+}
+
+fn did_you_mean(first: &str, prefix: &str) -> (Option<String>, Option<String>) {
+    (Some("Did you mean".to_string()), Some(format!("{prefix}{first}")))
+}
+
+/// Unknown cite key → nearest bib keys + "Add to refs.bib…".
+pub struct CiteKeyFix;
+
+impl QuickFixProvider for CiteKeyFix {
+    fn fixes(&self, t: &FixTarget<'_>, ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::UnknownCitation { key } = t.kind else { return None };
+        // refs.bib holds every library paper (Issue 3 §1.3), so `bib_keys` covers library keys.
+        let near = nearest(key, &ctx.bib_keys, 3);
+        let mut out = FixOutput::default();
+        if let (Some(first), Some(path), Some(text)) = (near.first(), t.path, t.text) {
+            (out.body, out.suggestion) = did_you_mean(first, "@");
+            for (i, k) in near.iter().enumerate() {
+                if let Some(edit) = replace_in_span(path, text, &t.range, key, k) {
+                    let title = if i == 0 { "Fix".to_string() } else { format!("Use @{k}") };
+                    out.fixes.push(QuickFix { title, edits: vec![edit], action: None });
+                }
+                if i == 0 {
+                    out.fixes.extend(add_to_bib(key, ctx));
+                }
+            }
+        } else {
+            out.fixes.extend(add_to_bib(key, ctx));
+        }
+        Some(out)
+    }
+}
+
+fn add_to_bib(key: &str, ctx: &FixContext) -> Option<QuickFix> {
+    let (path, text) = ctx.bib_file.clone().unwrap_or_else(|| ("refs.bib".into(), String::new()));
+    // A library-managed refs.bib (Issue 3): add the paper through the Add Paper sheet, key kept.
+    if text.contains(library::bib::MARKER) {
+        return Some(QuickFix {
+            title: format!("Add to {}…", path.rsplit('/').next().unwrap_or(&path)),
+            edits: Vec::new(),
+            action: Some(FixAction::AddReference { key: key.to_string() }),
+        });
+    }
+    let sep = if text.is_empty() || text.ends_with("\n\n") {
+        ""
+    } else if text.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    let stub = format!("{sep}@misc{{{key},\n  title = {{}},\n  author = {{}},\n  year = {{}},\n}}\n");
+    let end = str_byte_to_utf16(&text, text.len());
+    // Cursor inside `title = {|}`.
+    let title_at = stub.find("title = {").map(|i| i + "title = {".len()).unwrap_or(0);
+    Some(QuickFix {
+        title: format!("Add to {}…", path.rsplit('/').next().unwrap_or(&path)),
+        edits: vec![FileEdit { path: path.clone(), from: end, to: end, insert: stub.clone() }],
+        action: Some(FixAction::OpenFile { path, offset: Some(end + str_byte_to_utf16(&stub, title_at)) }),
+    })
+}
+
+/// Unknown label → nearest labels.
+pub struct LabelFix;
+
+impl QuickFixProvider for LabelFix {
+    fn fixes(&self, t: &FixTarget<'_>, ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::UnknownLabel { label } = t.kind else { return None };
+        let near = nearest(label, &ctx.labels, 3);
+        let mut out = FixOutput::default();
+        let (Some(first), Some(path), Some(text)) = (near.first(), t.path, t.text) else { return Some(out) };
+        (out.body, out.suggestion) = did_you_mean(first, "@");
+        for (i, l) in near.iter().enumerate() {
+            if let Some(edit) = replace_in_span(path, text, &t.range, label, l) {
+                let title = if i == 0 { "Fix".to_string() } else { format!("Use @{l}") };
+                out.fixes.push(QuickFix { title, edits: vec![edit], action: None });
+            }
+        }
+        Some(out)
+    }
+}
+
+/// Unknown TeX command → nearest command name from `latex-host`'s list.
+pub struct UnknownCommandFix;
+
+impl QuickFixProvider for UnknownCommandFix {
+    fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::UnknownCommand { command } = t.kind else { return None };
+        let near = latex_host::log::nearest_command(command)?;
+        let mut out =
+            FixOutput { body: Some("Did you mean".into()), suggestion: Some(format!("\\{near}")), fixes: Vec::new() };
+        if let (Some(path), Some(text)) = (t.path, t.text)
+            && let Some(edit) = replace_in_span(path, text, &t.range, &format!("\\{command}"), &format!("\\{near}"))
+        {
+            out.fixes.push(QuickFix { title: "Fix".into(), edits: vec![edit], action: None });
+        }
+        Some(out)
+    }
+}
+
+/// Unknown font → installed fonts (nearest first, else the first few).
+pub struct FontFix;
+
+impl QuickFixProvider for FontFix {
+    fn fixes(&self, t: &FixTarget<'_>, ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::UnknownFont { family } = t.kind else { return None };
+        let mut picks: Vec<&str> = nearest(family, &ctx.fonts, 3);
+        if picks.is_empty() {
+            picks = ctx.fonts.iter().take(3).map(String::as_str).collect();
+        }
+        let mut out = FixOutput::default();
+        if let (Some(path), Some(text)) = (t.path, t.text) {
+            for f in &picks {
+                // The span covers the font argument (string or array); replace the quoted name.
+                let edit = replace_in_span(path, text, &t.range, &format!("\"{family}\""), &format!("\"{f}\""))
+                    .or_else(|| replace_in_span(path, text, &t.range, family, f));
+                if let Some(edit) = edit {
+                    out.fixes.push(QuickFix { title: format!("Use {f}"), edits: vec![edit], action: None });
+                }
+            }
+        }
+        if let Some(first) = picks.first() {
+            out.body = Some("Installed fonts include".into());
+            out.suggestion = Some((*first).to_string());
+        }
+        Some(out)
+    }
+}
+
+/// Missing file → "Create file" / "Choose file…".
+pub struct MissingFileFix;
+
+impl QuickFixProvider for MissingFileFix {
+    fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::FileNotFound { path } = t.kind else { return None };
+        if path.is_empty() || path.starts_with('/') {
+            return Some(FixOutput::default());
+        }
+        let mut fixes = Vec::new();
+        let creatable = doc_tools::Lang::of_path(path).is_some() || path.ends_with(".bib") || path.ends_with(".yml");
+        if creatable {
+            fixes.push(QuickFix {
+                title: "Create file".into(),
+                edits: vec![],
+                action: Some(FixAction::CreateFile { path: path.clone() }),
+            });
+        }
+        fixes.push(QuickFix {
+            title: "Choose file…".into(),
+            edits: vec![],
+            action: Some(FixAction::ChooseFile { path: path.clone() }),
+        });
+        Some(FixOutput { body: None, suggestion: None, fixes })
+    }
+}
+
+/// Keys of a `.bib` file (`@type{key,`), in file order.
+pub fn bib_keys(text: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for line in text.lines() {
+        let l = line.trim_start();
+        let Some(rest) = l.strip_prefix('@') else { continue };
+        let Some(open) = rest.find(['{', '(']) else { continue };
+        let kind = rest[..open].trim().to_ascii_lowercase();
+        if matches!(kind.as_str(), "comment" | "string" | "preamble") {
+            continue;
+        }
+        let key = rest[open + 1..].split(',').next().unwrap_or("").trim();
+        if !key.is_empty() {
+            keys.push(key.to_string());
+        }
+    }
+    keys
+}
+
+/// Does an unknown `@x` look like a citation key rather than a label?
+/// Labels in this app are namespaced (`ch:`, `tab:`, `fig:`, `sec:`, `eq:`).
+pub fn looks_like_cite(label: &str, ctx: &FixContext) -> bool {
+    if label.contains(':') {
+        return false;
+    }
+    if !ctx.bib_keys.is_empty() && !nearest(label, &ctx.bib_keys, 1).is_empty() {
+        return true;
+    }
+    nearest(label, &ctx.labels, 1).is_empty()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hz(m: &str) -> Humanized {
+        humanize(m, &[], Some(std::path::Path::new("/p")), &|l| !l.contains(':'))
+    }
+
+    #[test]
+    fn humanize_table() {
+        let cases: &[(&str, &str)] = &[
+            ("key `foo2020` does not exist in the bibliography", "Unknown citation key foo2020"),
+            (
+                "label `<corrigan2024segmentleve>` does not exist in the document",
+                "Unknown citation key corrigan2024segmentleve",
+            ),
+            ("label `<tab:eval-main>` does not exist in the document", "Unknown reference @tab:eval-main"),
+            ("label `<ch:intro>` occurs multiple times in the document", "Label <ch:intro> is used more than once"),
+            ("the document does not contain a bibliography", "No bibliography in the document"),
+            ("file not found (searched at /p/chapters/07-x.typ)", "File not found: chapters/07-x.typ"),
+            ("file not found, searched at /p/figures/a.png", "File not found: figures/a.png"),
+            ("unknown font family: comic neue", "Font \u{201c}comic neue\u{201d} is not installed"),
+            ("unclosed delimiter", "Missing closing bracket"),
+            ("unclosed string", "Missing closing quote"),
+            ("expected expression", "Something is missing after #"),
+            ("unknown variable: foo", "Unknown name \u{201c}foo\u{201d}"),
+            ("expected length, found string", "Wrong kind of value: expected length, got string"),
+            ("package not found (searched for @preview/cetz:9.9.9)", "Package @preview/cetz:9.9.9 not found"),
+            ("failed to download package (network error)", "Package download failed"),
+            ("unknown image format", "This image can't be read"),
+            ("failed to decode image (bad png)", "This image can't be read"),
+            ("unknown symbol modifier", "Unknown symbol variant in math"),
+            ("cyclic import", "Files import each other in a loop"),
+            ("maximum show rule depth exceeded", "A rule or function calls itself endlessly"),
+            ("the character `!` is not valid in code", "\u{201c}!\u{201d} can't be used in code"),
+            ("missing argument: body", "Missing argument \u{201c}body\u{201d}"),
+            ("something new", "Something new"),
+        ];
+        assert!(cases.len() >= 15);
+        for (msg, title) in cases {
+            assert_eq!(hz(msg).title, *title, "{msg}");
+        }
+        let math = humanize(
+            "unknown variable: alpah",
+            &["if you meant to display multiple letters as is, try adding spaces between each letter: `a l p a h`"
+                .into()],
+            None,
+            &|_| true,
+        );
+        assert_eq!(math.title, "Unknown symbol \u{201c}alpah\u{201d} in math");
+    }
+
+    fn ctx() -> FixContext {
+        let bib =
+            "@inproceedings{corrigan2024segmentlevel,\n  title = {Tessera},\n}\n@article{abernathy2020selecting,\n}\n";
+        FixContext {
+            bib_keys: bib_keys(bib),
+            bib_file: Some(("refs.bib".into(), bib.into())),
+            labels: vec!["tab:granularity".into(), "ch:retrieval".into()],
+            fonts: vec!["Libertinus Serif".into(), "New Computer Modern".into(), "Source Sans 3".into()],
+        }
+    }
+
+    #[test]
+    fn bib_key_scan() {
+        assert_eq!(bib_keys("@comment{x}\n @Article{ a1 ,\n}\n@misc(b2,\n)"), ["a1", "b2"]);
+    }
+
+    #[test]
+    fn unknown_cite_suggests_nearest_key_like_03e() {
+        let text = "While Lattice-Sequence commits\nthe whole output @abernathy2020selecting, Tessera @corrigan2024segmentleve\n";
+        let start = text.find("@corrigan2024segmentleve").unwrap();
+        let c = ctx();
+        let hmz = humanize("label `<corrigan2024segmentleve>` does not exist in the document", &[], None, &|l| {
+            looks_like_cite(l, &c)
+        });
+        assert_eq!(hmz.title, "Unknown citation key corrigan2024segmentleve");
+        let t = FixTarget {
+            kind: &hmz.kind,
+            path: Some("chapters/03-retrieval.typ"),
+            text: Some(text),
+            range: start..start + "@corrigan2024segmentleve".len(),
+        };
+        let out = quick_fixes(&t, &c);
+        assert_eq!(out.body.as_deref(), Some("Did you mean"));
+        assert_eq!(out.suggestion.as_deref(), Some("@corrigan2024segmentlevel"));
+        let titles: Vec<_> = out.fixes.iter().map(|f| f.title.as_str()).collect();
+        assert_eq!(titles, ["Fix", "Add to refs.bib…"]);
+        let fix = &out.fixes[0].edits[0];
+        let u = |b: usize| str_byte_to_utf16(text, b);
+        assert_eq!(
+            (fix.from, fix.to, fix.insert.as_str()),
+            (u(start + 1), u(start + 1 + "corrigan2024segmentleve".len()), "corrigan2024segmentlevel")
+        );
+        let add = &out.fixes[1];
+        assert!(add.edits[0].insert.contains("@misc{corrigan2024segmentleve,"));
+        assert_eq!(add.edits[0].path, "refs.bib");
+        assert!(matches!(add.action, Some(FixAction::OpenFile { ref path, offset: Some(_) }) if path == "refs.bib"));
+    }
+
+    #[test]
+    fn unknown_label_and_font_and_file() {
+        let c = ctx();
+        let text = "see @tab:granulrity and #set text(font: \"Libertinus Serf\")";
+        let k = DiagKind::UnknownLabel { label: "tab:granulrity".into() };
+        let out = quick_fixes(&FixTarget { kind: &k, path: Some("a.typ"), text: Some(text), range: 4..19 }, &c);
+        assert_eq!(out.suggestion.as_deref(), Some("@tab:granularity"));
+        assert_eq!(out.fixes[0].edits[0].insert, "tab:granularity");
+
+        let at = text.find("\"Libertinus").unwrap();
+        let k = DiagKind::UnknownFont { family: "Libertinus Serf".into() };
+        let out =
+            quick_fixes(&FixTarget { kind: &k, path: Some("a.typ"), text: Some(text), range: at..text.len() - 1 }, &c);
+        assert_eq!(out.fixes[0].title, "Use Libertinus Serif");
+        assert_eq!(out.fixes[0].edits[0].insert, "\"Libertinus Serif\"");
+
+        let k = DiagKind::FileNotFound { path: "chapters/07-outlook.typ".into() };
+        let out = quick_fixes(&FixTarget { kind: &k, path: Some("main.typ"), text: Some(""), range: 0..0 }, &c);
+        let titles: Vec<_> = out.fixes.iter().map(|f| f.title.as_str()).collect();
+        assert_eq!(titles, ["Create file", "Choose file…"]);
+    }
+
+    #[test]
+    fn nearest_is_damerau() {
+        let keys = vec![
+            "corrigan2024segmentlevel".to_string(),
+            "hollister2023tutorial".to_string(),
+            "abernathy2020selecting".to_string(),
+        ];
+        assert_eq!(nearest("corrigan2024segmentleve", &keys, 3), ["corrigan2024segmentlevel"], "transposition = 1");
+        assert!(nearest("zzz", &keys, 3).is_empty());
+    }
+
+    fn tex(m: &str) -> Humanized {
+        humanize_latex(m, &[], Some(std::path::Path::new("/p")))
+    }
+
+    #[test]
+    fn humanize_latex_table_covers_the_common_errors() {
+        let cases: &[(&str, &str)] = &[
+            ("Undefined control sequence: \\autocitee", "\\autocitee is not a known command. Did you mean \\autocite?"),
+            ("Missing $ inserted.", "Missing $ — math needs an opening and closing $"),
+            ("Runaway argument?", "A command's argument is not closed"),
+            ("File `siunitx.sty' not found.", "File not found: siunitx.sty"),
+            ("I can't find file `chapters/07.tex'.", "File not found: chapters/07.tex"),
+            ("Missing \\begin{document}", "Missing \\begin{document}"),
+            ("Environment tabel undefined.", "Environment tabel is not defined"),
+            ("Extra }, or forgotten \\endgroup.", "Extra closing brace }"),
+            ("Missing } inserted.", "Missing closing brace }"),
+            ("Misplaced alignment tab character &.", "Can't use & here"),
+            ("Citation 'corrigan2024segmentleve' undefined", "Unknown citation key corrigan2024segmentleve"),
+            ("Reference 'fig:arch' undefined", "Unknown reference fig:arch"),
+            ("LaTeX Error: Something's wrong--perhaps a missing \\item.", "A list item is missing \\item"),
+            ("TeX capacity exceeded, sorry [input stack size=5000].", "TeX ran out of memory"),
+            ("Illegal parameter number in definition of \\foo.", "Parameter # is not allowed outside a definition"),
+            ("Double superscript.", "Two superscripts in a row"),
+            ("Double subscript.", "Two subscripts in a row"),
+            ("Missing number, treated as zero.", "A number is missing"),
+            ("Argument of \\foo has an extra }.", "An argument has an extra }"),
+            ("Use of \\foo doesn't match its definition.", "A command is used in a way it does not allow"),
+            ("Command \\foo already defined.", "\\foo is already defined"),
+            (
+                "Package inputenc Error: Unicode character (U+2013) not set up for use with LaTeX.",
+                "This character needs a Unicode font",
+            ),
+            ("Package babel Error: Unknown option `french'.", "Unknown option “french”"),
+            ("Package fontspec Error: The font \"Comic Sans\" cannot be found.", "Font “Comic Sans” is not installed"),
+            ("Missing \\right. inserted.", "Missing \\right. in math"),
+            ("Bad math environment delimiter.", "Math delimiters do not match"),
+            ("There's no line here to end.", "\\newline has nothing to break"),
+            ("LaTeX Error: No \\title given.", "No title given"),
+            ("! Emergency stop.", "TeX stopped at a fatal error"),
+            ("Overfull \\hbox (12.0pt too wide) in paragraph at lines 4--5", "Content is wider than the page"),
+            (
+                "Underfull \\vbox (badness 10000) has occurred while \\output is active",
+                "A line or page is stretched too much",
+            ),
+            ("Missing character: There is no – in font Libertinus.", "A character is missing from the font"),
+        ];
+        assert!(cases.len() >= 20);
+        for (msg, title) in cases {
+            assert_eq!(tex(msg).title, *title, "{msg}");
+        }
+    }
+
+    #[test]
+    fn latex_humanizer_keeps_fix_kinds() {
+        let command = tex("Undefined control sequence: \\autocitee");
+        assert!(matches!(&command.kind, DiagKind::UnknownCommand { command } if command == "autocitee"));
+        assert_eq!(command.body.as_deref(), Some("Did you mean"));
+
+        let cite = tex("Citation 'corrigan2024segmentleve' undefined");
+        assert!(matches!(&cite.kind, DiagKind::UnknownCitation { key } if key == "corrigan2024segmentleve"));
+        let package = tex("File `siunitx.sty' not found.");
+        assert!(matches!(&package.kind, DiagKind::MissingPackage { file } if file == "siunitx.sty"));
+        let env = tex("Environment tabel undefined.");
+        assert!(matches!(&env.kind, DiagKind::EnvironmentNotFound { name } if name == "tabel"));
+    }
+
+    #[test]
+    fn unknown_command_suggests_and_fixes() {
+        let text = "See \\autocitee{corrigan2024segmentlevel}.";
+        let start = text.find("\\autocitee").unwrap();
+        let hz = tex("Undefined control sequence: \\autocitee");
+        let out = quick_fixes(
+            &FixTarget { kind: &hz.kind, path: Some("chapters/01.tex"), text: Some(text), range: start..start + 10 },
+            &FixContext::default(),
+        );
+        assert_eq!(out.suggestion.as_deref(), Some("\\autocite"));
+        assert_eq!(out.fixes[0].title, "Fix");
+        assert_eq!(out.fixes[0].edits[0].insert, "\\autocite");
+    }
+}

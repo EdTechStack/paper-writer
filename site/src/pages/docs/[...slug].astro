@@ -1,0 +1,42 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "~/layouts/BaseLayout.astro";
+import DocsLayout from "~/components/docs/DocsLayout.astro";
+import { estimateReadingTime, renderDocsMarkdown } from "~/components/docs/markdown";
+import { itemFor } from "~/components/docs/nav";
+import editorImage from "../../../../docs/user/images/editor.webp";
+
+/** Local docs screenshots → emitted asset URL + layout size (2× source, 1× display). */
+const docsImages = {
+  "images/editor.webp": { src: editorImage.src, width: 1304, height: 798 },
+};
+
+export async function getStaticPaths() {
+  const pages = await getCollection("docs");
+  return pages
+    .filter((page) => page.id !== "index")
+    .map((page) => ({ params: { slug: page.id }, props: { page } }));
+}
+
+const { page } = Astro.props;
+const body = page.body ?? "";
+const rendered = renderDocsMarkdown(body, {
+  base: import.meta.env.BASE_URL,
+  images: docsImages,
+});
+const title = (page.data.title as string | undefined) ?? rendered.title ?? itemFor(page.id)?.title ?? page.id;
+const description = (page.data.description as string | undefined) ?? "";
+const minutes =
+  typeof page.data.readingTime === "number" ? page.data.readingTime : estimateReadingTime(body);
+const readingTime = `${minutes} min read`;
+---
+<BaseLayout title={`${title} — Paper Writer docs`} description={description} clientRouter>
+  <DocsLayout
+    title={title}
+    description={description}
+    slug={page.id}
+    readingTime={readingTime}
+    headings={rendered.headings}
+    html={rendered.html}
+  />
+</BaseLayout>

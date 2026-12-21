@@ -1,0 +1,417 @@
+/* 09S "States — Write & export" board. Values from Paper 1I7I-0 ("Window"). */
+.board {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  overflow: hidden;
+  padding: 40px 44px;
+  background: var(--c-bg);
+  font-size: 12px;
+  line-height: 16px;
+}
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.title {
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+.subtitle {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+.row {
+  display: flex;
+  flex-shrink: 0;
+  gap: 24px;
+}
+.frame {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.row > .frame:nth-child(1) {
+  width: 700px;
+}
+.row > .frame:nth-child(2) {
+  width: 300px;
+}
+.row > .frame:nth-child(3) {
+  width: 384px;
+}
+.frameLabel {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+.card {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: 8px;
+  overflow: clip;
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: clip;
+  border-radius: 10px;
+  background: var(--c-bg);
+}
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-item);
+}
+
+/* ── Export · no exports yet ─────────────────── */
+.exportPane {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  background: var(--c-bg);
+}
+.paneHead {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 12px 16px 10px;
+}
+.paneTitles {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+.paneTitle {
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+.paneSub {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-grow: 1;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px 24px 28px;
+}
+.emptyCopy {
+  width: 300px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--c-text-3);
+}
+.emptyAction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+.primarySmall {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding-inline: 14px;
+  border-radius: 15px;
+  background: var(--c-accent);
+  box-shadow: var(--sh-primary);
+  color: var(--c-bg);
+  font-size: 12px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+}
+.shortcut {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+
+/* ── Canvas panes (Paper, Preview) ───────────── */
+.canvasPane {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  background: var(--c-canvas);
+}
+.canvasHead {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 42px;
+  padding-inline: 16px;
+}
+.canvasHead .paneTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  letter-spacing: 0;
+}
+.spacer {
+  flex-grow: 1;
+}
+.headMeta {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+.emptyTitle {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+.emptyBodyNarrow {
+  width: 220px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--c-text-3);
+}
+.centerCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto 28px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+}
+.cardTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+.cardBody {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.errorRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.errorText {
+  color: var(--c-danger);
+}
+.dot {
+  color: var(--c-text-4);
+}
+.link {
+  color: var(--c-accent);
+  font-weight: var(--w-medium);
+}
+
+/* ── Export sheet · failed ───────────────────── */
+.sheetPane {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 8px;
+  padding: 8px;
+  background: var(--c-bg);
+}
+.sheetCard {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  flex-basis: 0;
+  overflow: clip;
+  border-radius: 10px;
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.sheetLabel {
+  padding: 10px 20px 0;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+.sheetRow {
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+  gap: 10px;
+  padding: 12px 20px 16px;
+}
+.sheetText {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 2px;
+}
+.errorLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.errorLine .errorText {
+  font-size: 13px;
+  line-height: 18px;
+}
+.redDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-danger);
+}
+.sheetSub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.cancel {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-inline: 12px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  color: var(--c-text-2);
+}
+.primary {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-inline: 22px;
+  border-radius: 10px;
+  background: var(--c-accent);
+  color: var(--c-bg);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+}
+
+/* ── Folder pane · empty folder ──────────────── */
+.folderPane {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  background: var(--c-bg);
+}
+.folderHead {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 42px;
+  padding-inline: 16px;
+}
+.folderHead .paneTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  letter-spacing: 0;
+}
+.folderBody {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  padding: 0 14px 14px;
+}
+.dropZone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-grow: 1;
+  justify-content: center;
+  gap: 10px;
+  padding-inline: 20px;
+  border: 1px dashed var(--c-dropzone-border);
+  border-radius: 12px;
+  background: var(--c-dropzone-bg);
+}
+
+/* ── Preview · engine waking up ──────────────── */
+.wakeBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-grow: 1;
+  gap: 14px;
+  padding-top: 4px;
+}
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  width: 180px;
+  height: 168px;
+  padding: 22px 20px;
+  overflow: clip;
+  border-radius: 2px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-page);
+  opacity: 0.55;
+}
+.lineS,
+.lineB {
+  flex-shrink: 0;
+  border-radius: 3px;
+  background: var(--c-track);
+}
+.lineS {
+  height: 6px;
+}
+.lineB {
+  height: 9px;
+  background: var(--c-chapter-track);
+}
+.wakingPill {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: var(--glass-pill-bg);
+  box-shadow: var(--sh-glass-pill);
+}
+.wakingText {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}

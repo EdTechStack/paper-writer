@@ -1,0 +1,106 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 130
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Collections
+[g12] Retrieval
+[g12] 34
+[g13] Evaluation
+[g13] 21
+[g14] Related Work
+[g14] 52
+[g15] To Read
+[g15] 17
+[g16] LH
+[g16] Lena Hoffmann
+[g17] Reading
+[g17] 3 in progress · 17 to read
+[g18] In progress
+[g18] 3
+[g19] Most recently opened first
+[g20] Selecting Evidence before Writing Grounded Answers
+[g20] @abernathy2020selecting
+[g20] Abernathy, Ferraro, Hargrove, et al. · NeurIPS 2020
+[g21] page 4 of 19 · 21%
+[g20] 2h ago
+[g22] Continue
+[g23] Segment-Level Checking for Grounded Answer Generation
+[g23] @corrigan2024segmentlevel
+[g23] Corrigan, Vogel, Costa, Horvat, Novak · ICLR 2024
+[g24] page 11 of 20 · 55%
+[g23] Yesterday
+[g25] Continue
+[g26] Two-Tower Models for Open-Domain Passage Search
+[g26] @ballard2020twotower
+[g26] Ballard, Rothwell, Underhill, et al. · EMNLP 2020
+[g27] page 18 of 25 · 72%
+[g26] 3 days ago
+[g28] Continue
+[g29] Up next
+[g29] From To Read · 17
+[g30] Drag to reorder
+[g31] 1
+[g31] External Interfaces Learned from Self-Labelled Text
+[g31] @dunsmore2023external  ·  Dunsmore, Selwyn, Ulverston, et al. · NeurIPS 2023
+[g31] 26 pages
+[g31] added today
+[g32] 2
+[g32] Few-Shot Question Answering with a Frozen Retriever
+[g32] @dagnino2023fewshot  ·  Dagnino, Brattle, Drayton, et al. · JMLR 2023
+[g32] 43 pages
+[g32] added 28 Oct
+[g33] 3
+[g33] Mosaic: Efficient and Effective Passage Search via Contextualized Late Interaction
+[g33] @dahlgren2020tokenlevel  ·  Dahlgren, Galloway · SIGIR 2020
+[g33] 10 pages
+[g33] added 21 Oct
+[g34] 4
+[g34] Conditioning Text Generation on a Huge Document Store
+[g34] @cresswell2022conditioning  ·  Cresswell, Laurent, Sorensen, et al. · ICML 2022
+[g34] 28 pages
+[g34] added 14 Oct
+[g35] 5
+[g35] Stress-Testing Grounded Answers under Missing Evidence
+[g35] @drayton2024stresstesting  ·  Drayton, Lindqvist, Northcott, Quarles · AAAI 2024
+[g35] 9 pages
+[g35] added 9 Oct
+[g36] Show all 17
+[g37] Selecting Evidence before Writing Grounded Answers
+[g37] Dario Abernathy, Sven Ferraro, Dilip Hargrove, Omar Jessup, Bruno Marlow, Naman Goyal …
+[g37] Abstract
+[g37] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g37] Selecting Evidence before Writing Grounded Answers
+[g37] @abernathy2020selecting
+[g37] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al. — NeurIPS 2020
+[g38] Cite key
+[g38] @abernathy2020selecting
+[g39] Collection
+[g40] Retrieval
+[g41] Progress
+[g41] page 4 of 19 · 21%
+[g42] Opened
+[g42] 2h ago · read for 14 min
+[g43] Where you left off
+[g43] p. 4 · 24 highlights
+[g44] “…models that read retrieved passages before they write an answer.”
+[g45] “Lattice-Sequence uses the same retrieved document to generate the complete sequence.”
+[g45] ↳ Note — contrast with Tessera’s critique step in §3.2
+[g46] Continue on p. 4
+[g46] Cite in Chapter 3

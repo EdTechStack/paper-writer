@@ -1,0 +1,11 @@
+\section{Appendix A: Source Listings}\label{sec:appendix}
+
+The query loop below is the only implementation detail that the paper needs to
+reproduce. It is kept verbatim so the listing matches the repository exactly.
+
+\begin{verbatim}
+for query in queries:
+    sparse = bm25.search(query, k=100)
+    dense = dpr.search(query, k=100)
+    fused = reciprocal_rank_fusion(sparse, dense)
+\end{verbatim}

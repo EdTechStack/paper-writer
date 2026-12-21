@@ -1,0 +1,17 @@
+/* Zoom % field: same size as the value it replaces (40 wide), pill-inset field. */
+.input {
+  width: 44px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-field);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12px;
+  font-feature-settings: "tnum";
+  text-align: center;
+  outline: none;
+}
+.input:focus-visible {
+  box-shadow: var(--sh-focus);
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Issue 6c: shows the chosen app icon in the Dock while the app is closed (dock-tile/). -->
+  <key>NSDockTilePlugIn</key><string>PaperWriterDockTile.docktileplugin</string>
+</dict>
+</plist>

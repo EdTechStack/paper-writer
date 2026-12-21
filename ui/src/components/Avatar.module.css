@@ -1,0 +1,49 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background-image: var(--g-avatar);
+  color: var(--c-bg);
+}
+.initials {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: var(--w-bold);
+}
+.lg {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+}
+.lg .initials {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+}
+.github {
+  background-image: var(--g-avatar-github);
+}
+.img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--c-success);
+  box-shadow: 0 0 0 2px var(--avatar-ring, var(--c-field));
+}

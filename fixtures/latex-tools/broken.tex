@@ -1,0 +1,40 @@
+% !TEX program = pdflatex
+% This file is deliberately broken: unbalanced groups, an unterminated
+% environment, a runaway argument and a comment that looks like source.
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{natbib}
+\begin{document}
+
+\section{Still Parsable}
+\label{sec:still}
+Text before the damage. We cite \citep{good2024key} and refer to
+Equation~\ref{eq:missing}.
+
+\section{Broken Group
+\label{sec:broken}
+A group opens here with \textbf{bold text and never closes.
+Another cite \citet{another2024key} follows in the broken region.
+
+\begin{itemize}
+\item An item with a brace } that closes too much
+\item A second item with $x + y$ and \emph{emphasis}
+\end{itemize
+
+\input{chapters/missing-file}
+\include{chapters/also-missing}
+\includegraphics[width=0.5\textwidth]{figures/missing}
+
+\begin{verbatim}
+\section{Not a real heading}
+\citep{not-a-cite} { } $ $ % still verbatim
+\end{verbatim}
+
+\section{After Verbatim}
+\label{sec:after}
+More text \cite[see][p. 4]{multi2024key,second2024key}. An accent M\"uller and a
+tilde~here. A math span $\frac{a}{b$ is unterminated and may swallow text.
+
+% \section{Commented Out} \cite{commented2024key} \label{sec:comment}
+\subsection*{Unnumbered End}
+Closing words without an end document command.

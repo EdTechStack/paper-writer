@@ -1,0 +1,107 @@
+---
+/** Roadmap page body (board node a2V0X). Content from ROADMAP.md, styles from roadmap.jsx. */
+import { platforms } from "~/data/platforms";
+import { product } from "~/data/product";
+import { renderInline, type Roadmap } from "~/lib/roadmap";
+import { cardTag, laterStages, numberedGroups, stageBackground, worksCards, worksStage } from "./page";
+import styles from "./RoadmapPage.module.css";
+
+interface Props { roadmap: Roadmap }
+const { roadmap } = Astro.props;
+
+const works = worksStage(roadmap);
+const worksItems = worksCards(roadmap);
+const stages = laterStages(roadmap);
+const roadmapFileUrl = `${product.repoUrl}/blob/main/ROADMAP.md`;
+---
+
+<section data-section="roadmap-hero" data-nav="light" class={styles.hero} aria-labelledby="roadmap-hero-title">
+  <p class={styles.eyebrow}>Roadmap</p>
+  <div class={styles.heroTitleWrap}>
+    <h1 id="roadmap-hero-title" class={styles.heroTitle}>One app. Every desk.</h1>
+  </div>
+  <div class={styles.heroSubWrap}>
+    <p class={styles.heroSub}>Paper Writer is built in the open. Mac is here today. This is what comes next.</p>
+  </div>
+  <div class={styles.actions}>
+    <a class={styles.buttonPrimary} href={platforms.mac.href}>{platforms.mac.cta}</a>
+    <a class={styles.buttonOutline} href={product.repoUrl}>Follow on GitHub</a>
+  </div>
+</section>
+
+{works && (
+  <section id={works.id} data-section="in-the-works" data-nav="light" class={styles.works} aria-labelledby={`${works.id}-title`}>
+    <p class={styles.eyebrow}>{works.stage}</p>
+    <div class={styles.worksTitleWrap}>
+      <h2 id={`${works.id}-title`} class={styles.worksTitle}>{works.title}</h2>
+    </div>
+    <div class={styles.worksIntroWrap}>
+      <p class={styles.worksIntro} set:html={renderInline(works.intro)} />
+    </div>
+    <div class={styles.cards}>
+      {worksItems.map((item) => (
+        <article id={item.id} class={styles.card} data-tag={cardTag(item.tag)}>
+          {item.tag && <p class={styles.cardEyebrow}>{item.tag}</p>}
+          <h3 class={styles.cardTitle}>{item.name}</h3>
+          <p class={styles.cardText} set:html={renderInline(item.text)} />
+        </article>
+      ))}
+    </div>
+  </section>
+)}
+
+<section data-section="roadmap-cta" data-nav="dark" class={styles.cta} aria-labelledby="roadmap-cta-title">
+  <h2 id="roadmap-cta-title" class={styles.ctaTitle}>Shape what comes next.</h2>
+  <div class={styles.ctaSubWrap}>
+    <p class={styles.ctaSub}>Every plan is public. Every decision is written down. Tell us what your thesis needs.</p>
+  </div>
+  <div class={styles.ctaActions}>
+    <a class={styles.buttonPrimary} href={product.discussionsUrl}>Share an idea</a>
+    <a class={styles.buttonOutlineDark} href={roadmapFileUrl}>Read the plans on GitHub</a>
+  </div>
+</section>
+
+{stages.map((stage, index) => {
+  const groups = numberedGroups(stage);
+  const background = stageBackground(index) === "grey" ? styles.stageGrey : styles.stageWhite;
+  return (
+    <section
+      id={stage.id}
+      data-section={stage.id}
+      data-nav="light"
+      class={`${styles.stageSection} ${background}`}
+      aria-labelledby={`${stage.id}-title`}
+    >
+      <div class={styles.stageInner}>
+        <div class={styles.stageHeader}>
+          <p class={styles.eyebrow}>{stage.stage}</p>
+          <div class={styles.stageTitleWrap}>
+            <h2 id={`${stage.id}-title`} class={styles.stageTitle}>{stage.title}</h2>
+          </div>
+          <div class={styles.stageIntroWrap}>
+            <p class={styles.stageIntro} set:html={renderInline(stage.intro)} />
+          </div>
+        </div>
+        <div class={styles.items}>
+          {groups.map((group) => (
+            <Fragment>
+              {group.name && <h3 class={styles.groupHeading}>{group.name}</h3>}
+              {group.items.map(({ item, number }) => {
+                const NameTag = group.name ? "h4" : "h3";
+                return (
+                  <div class={styles.itemRow} id={item.id}>
+                    <div class={styles.itemNumber} aria-hidden="true">{number}</div>
+                    <div class={styles.itemBody}>
+                      <NameTag class={styles.itemName}>{item.name}</NameTag>
+                      <p class={styles.itemText} set:html={renderInline(item.text)} />
+                    </div>
+                  </div>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+})}

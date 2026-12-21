@@ -1,0 +1,133 @@
+.tile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: clip;
+  border-radius: var(--r-tile);
+  flex-shrink: 0;
+}
+.canvas {
+  background: var(--c-canvas);
+  box-shadow: var(--sh-tile-inset);
+}
+.hero {
+  background-image: var(--g-hero-panel);
+}
+.none {
+  background: transparent;
+}
+.center {
+  align-items: center;
+}
+.page {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-page-thumb);
+}
+.center .page {
+  box-shadow: var(--sh-page);
+}
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* Typographic fallback page (00D card, scaled by the page width) */
+.mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 18px 14px;
+  font-family: var(--f-serif);
+}
+.kind {
+  color: var(--c-text-3);
+  font-size: 5px;
+  line-height: 7px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.title {
+  color: var(--c-text);
+  font-size: 8.5px;
+  line-height: 10px;
+  font-weight: var(--w-bold);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.author {
+  color: var(--c-text-3);
+  font-size: 5px;
+  line-height: 7px;
+}
+.gap {
+  height: 4px;
+  flex-shrink: 0;
+}
+.columns {
+  display: flex;
+  gap: 8px;
+  align-self: stretch;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 0;
+}
+.heading {
+  color: var(--c-text-2);
+  font-size: 4.5px;
+  line-height: 6px;
+  font-weight: var(--w-bold);
+  padding-top: 1px;
+}
+.line {
+  height: 2px;
+  background: var(--c-page-line);
+  flex-shrink: 0;
+}
+.figure {
+  height: 22px;
+  border-radius: 1px;
+  background: var(--c-page-figure);
+  flex-shrink: 0;
+}
+
+/* PaperThumb (03A autocomplete) */
+.paper {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 22px;
+  height: 28px;
+  padding: 4px 3px;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-paper-thumb);
+}
+.paperTitle {
+  width: 11px;
+  height: 2px;
+  background: var(--c-text);
+  flex-shrink: 0;
+}
+.paperLine {
+  height: 1px;
+  background: var(--c-text-5);
+  flex-shrink: 0;
+}
+.paperHl {
+  height: 2px;
+  background: var(--c-hl-yellow-line);
+}

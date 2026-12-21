@@ -1,0 +1,480 @@
+/* Roadmap page (board node a2V0X). Values from roadmap.jsx. */
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--c-canvas);
+  padding: 120px 24px 72px;
+}
+
+.eyebrow {
+  color: #9A5F20;
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-subhead);
+}
+
+.heroTitleWrap {
+  display: flex;
+  padding-top: 10px;
+}
+
+.heroTitle {
+  color: var(--c-ink);
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-hero);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-hero);
+  line-height: var(--leading-hero);
+  text-align: center;
+  width: 900px;
+  max-width: 100%;
+}
+
+.heroSubWrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-top: 22px;
+}
+
+.heroSub {
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-subhead);
+  text-align: center;
+  width: 640px;
+  max-width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 28px;
+}
+
+.buttonPrimary,
+.buttonOutline,
+.buttonOutlineDark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding-inline: 22px;
+  border-radius: 980px;
+  box-sizing: border-box;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 22px;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.buttonPrimary:hover,
+.buttonOutline:hover,
+.buttonOutlineDark:hover {
+  opacity: 0.86;
+}
+
+.buttonPrimary {
+  background: var(--c-action);
+  color: #FFFFFF;
+}
+
+.buttonOutline {
+  border: 1px solid var(--c-action);
+  color: var(--c-link);
+  background: transparent;
+}
+
+.buttonOutlineDark {
+  /* Design dark-link blue (#2997FF); tokens.css has no dark-section link role yet. */
+  border: 1px solid #2997FF;
+  color: #2997FF;
+  background: transparent;
+}
+
+/* ── In the works (card row) ─────────────────────────────────────────────── */
+.works {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--c-canvas);
+  padding: 24px 120px 140px;
+}
+
+.worksTitleWrap {
+  display: flex;
+  padding-top: 10px;
+}
+
+.worksTitle {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  text-align: center;
+}
+
+.worksIntroWrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-top: 18px;
+}
+
+.worksIntro {
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-subhead);
+  text-align: center;
+  width: 720px;
+  max-width: 100%;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding-top: 64px;
+  width: 1200px;
+  max-width: 100%;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px;
+  border: 1px solid var(--c-line);
+  border-radius: 24px;
+  background: var(--c-canvas);
+  box-sizing: border-box;
+  scroll-margin-top: 64px;
+}
+
+.card[data-tag="in progress"] {
+  border: 2px solid var(--c-action);
+}
+
+.cardEyebrow {
+  color: var(--c-ink-4);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.card[data-tag="in progress"] .cardEyebrow {
+  color: var(--c-action);
+}
+
+.cardTitle {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 28px;
+}
+
+.cardText {
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 25px;
+}
+
+/* ── Dark CTA ────────────────────────────────────────────────────────────── */
+.cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--c-dark);
+  padding: 120px 120px 130px;
+}
+
+.ctaTitle {
+  color: var(--c-on-dark);
+  font-family: var(--font-sans);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  text-align: center;
+}
+
+.ctaSubWrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-top: 18px;
+}
+
+.ctaSub {
+  color: var(--c-on-dark-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  letter-spacing: -0.01em;
+  line-height: var(--leading-subhead);
+  text-align: center;
+  width: 600px;
+  max-width: 100%;
+}
+
+.ctaActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 36px;
+}
+
+/* ── Stage list sections ─────────────────────────────────────────────────── */
+.stageSection {
+  display: flex;
+  justify-content: center;
+  padding: 140px 120px;
+  scroll-margin-top: 64px;
+}
+
+.stageGrey {
+  background: var(--c-canvas-2);
+}
+
+.stageWhite {
+  background: var(--c-canvas);
+}
+
+.stageInner {
+  display: flex;
+  align-items: start;
+  flex-shrink: 0;
+  gap: 80px;
+  width: 1200px;
+  max-width: 100%;
+}
+
+.stageHeader {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 420px;
+}
+
+.stageTitleWrap {
+  display: flex;
+  padding-top: 10px;
+}
+
+.stageTitle {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  white-space: pre-wrap;
+}
+
+.stageIntroWrap {
+  display: flex;
+  padding-top: 20px;
+}
+
+.stageIntro {
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 25px;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.groupHeading {
+  color: var(--c-ink-4);
+  padding: 24px 0 8px;
+  border-bottom: 1px solid var(--c-line);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.itemRow {
+  display: flex;
+  gap: 24px;
+  padding-block: 26px;
+  border-bottom: 1px solid var(--c-line);
+  scroll-margin-top: 64px;
+}
+
+.groupHeading + .itemRow {
+  padding-top: 22px;
+}
+
+.itemNumber {
+  color: var(--c-ink-4);
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 28px;
+  width: 36px;
+}
+
+.itemBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  gap: 4px;
+  min-width: 0;
+}
+
+.itemName {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-subhead);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 28px;
+}
+
+.itemText {
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 25px;
+}
+
+/* Inline Markdown links inside generated texts. */
+.worksIntro a,
+.stageIntro a,
+.cardText a,
+.itemText a {
+  color: var(--c-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Smaller screens (adapted from the 1440 px frame) ────────────────────── */
+@media (max-width: 1068px) {
+  .hero {
+    padding: 80px 24px 56px;
+  }
+
+  .heroTitle {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    width: 100%;
+  }
+
+  .works,
+  .cta,
+  .stageSection {
+    padding: 80px 24px;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stageInner {
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  .stageHeader {
+    width: 100%;
+  }
+
+  .items {
+    width: 100%;
+  }
+
+  .worksTitle,
+  .ctaTitle,
+  .stageTitle {
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+  }
+}
+
+@media (max-width: 734px) {
+  .hero {
+    padding: 64px 20px 48px;
+  }
+
+  .heroSub {
+    font-size: 18px;
+    line-height: 25px;
+  }
+
+  .actions,
+  .ctaActions {
+    gap: 12px;
+  }
+
+  .works,
+  .cta,
+  .stageSection {
+    padding: 64px 20px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 44px;
+  }
+
+  .card {
+    padding: 24px;
+  }
+
+  .stageIntro,
+  .cardText,
+  .itemText {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .itemRow {
+    gap: 12px;
+    padding-block: 20px;
+  }
+
+  .itemNumber {
+    width: 26px;
+    font-size: 13px;
+  }
+
+  .itemName {
+    font-size: 19px;
+    line-height: 25px;
+  }
+}

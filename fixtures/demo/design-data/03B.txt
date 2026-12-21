@@ -1,0 +1,142 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Outline
+[g12] 1
+[g12] Introduction
+[g13] 2
+[g13] Background
+[g14] 3
+[g14] Retrieval Strategies
+[g14] 60%
+[g3] 3.1 Sequence vs. token
+[g3] 3.2 Critique & filtering
+[g15] 4
+[g15] Evaluation
+[g16] 5
+[g16] Discussion
+[g17] 6
+[g17] Conclusion
+[g18] LH
+[g18] Lena Hoffmann
+[g19] Retrieval Strategies
+[g19] chapters/03-retrieval.typ · edited just now
+[g20] Notes
+[g21] Export PDF
+[g22] Chapter 3
+[g22] ·
+[g22] Retrieval Strategies
+[g23] New chapter
+[g24] Add figure
+[g25] 1
+[g25] #import "../template.typ": *
+[g26] 2
+[g27] 3
+[g27] = Retrieval Strategies <ch:retrieval>
+[g26] 4
+[g28] 5
+[g28] Large language models store knowledge implicitly
+[g29] 6
+[g29] in their weights, which makes it hard to update or
+[g30] 7
+[g30] verify them @abernathy2020selecting. Retrieval-augmented models
+[g31] 8
+[g31] address this by conditioning on passages fetched
+[g32] 9
+[g32] at inference time @bellweather2020hidden.
+[g26] 10
+[g33] 11
+[g33] == Sequence- vs. token-level retrieval
+[g26] 12
+[g34] 13
+[g34] #figure(
+[g35] 14
+[g35] table(
+[g36] 15
+[g36] columns: 3,
+[g37] 16
+[g37] [*Model*], [*Granularity*], [*Critique*],
+[g38] 17
+[g38] [Lattice-Seq],  [sequence], [no],
+[g39] 18
+[g39] [Tessera], [segment],  [yes],
+[g40] 19
+[g40] ),
+[g41] 20
+[g41] caption: [Retrieval granularity by model.],
+[g42] 21
+[g42] ) <tab:granularity>
+[g26] 22
+[g43] 23
+[g43] While Lattice-Sequence commits to one passage for
+[g44] 24
+[g44] the whole output @abernathy2020selecting, Tessera @asa
+[g44] [bar #2F6BEB]
+[g26] 25
+[g45] 26
+[g45] // TODO: numbers from @tab:eval-main
+[g46] Compiled in 38 ms
+[g47] No errors
+[g47] 3,412 words
+[g47] Ln 24, Col 46
+[g26] [bar #D1D5DE]
+[g48] Notes
+[g49] Search notes…
+[g49] ⌘F
+[g50] This chapter
+[g50] 12
+[g51] All
+[g51] 46
+[g26] [bar #2F6BEB]
+[g52] Selecting Evidence before Writing Grounded Answers
+[g52] Line 24
+[g26] @abernathy2020selecting · p. 4
+[g26] Lattice-Sequence commits to one retrieved passage for the whole output; Lattice-Token can switch passage per generated token. This is the cleanest contrast for motivating adaptive retrieval in 3.1 — the granularity is the design choice, not the retriever.
+[g53] [bar #34C759]
+[g53] “The Lattice-Sequence model uses the same retrieved document to generate the complete sequence.”
+[g26] Their results split by task: Lattice-Token wins on Jeopardy question generation, where an answer stitches together facts from several documents, while Lattice-Sequence is stronger on open-domain QA.
+[g54] •
+[g54] Sequence — one passage, marginalised at the end. Cheap, but brittle when that passage is wrong.
+[g55] •
+[g55] Token — marginalises per token. More flexible, roughly k× the decoding cost.
+[g56] •
+[g56] Use as row 1 of Table 3.1; Tessera becomes the “segment” row.
+[g26] Open question for Prof. Weber: does segment-level retrieval count as a third granularity, or is it token-level with a stride?
+[g57] Insert quote
+[g57] ⌘↩
+[g58] Cite
+[g58] Open in PDF
+[g59] Show less
+[g26] Segment-Level Checking for Grounded Answer Generation
+[g26] @corrigan2024segmentlevel · p. 3
+[g26] Reflection tokens decide per segment whether to retrieve at all, then critique each passage for relevance and support before it is…
+[g26] Hidden Index Lookup during Language Model Pre-Training
+[g26] @bellweather2020hidden · cited l. 9
+[g26] The retriever is learned during pre-training, not bolted on afterwards — contrast with RAG in 3.1. Masked salient spans force the…
+[g26] How Input Order Changes Evidence Use
+[g26] @brattle2024input · p. 6
+[g26] Accuracy drops when the relevant passage sits mid-context, even for long-context models. Argues for fewer, better-ranked passages…
+[g26] Meeting w/ Prof. Weber
+[g26] Supervisor · 31 Oct
+[g26] Add Archive as a third row to Table 3.1. Keep 3.2 under four pages. Lead the evaluation chapter with the cost/quality trade-off and…
+[g26] Idea: retrieval budget
+[g26] Idea · Mon
+[g26] Cap retrieval calls per answer and compare Lattice-Sequence vs. Tessera at equal cost. Could be a small extra experiment for…

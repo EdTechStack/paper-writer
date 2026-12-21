@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "title": "External Interfaces Learned from Self-Labelled Text",
+      "authors": [
+        {
+          "name": "Xenia Dunsmore"
+        },
+        {
+          "name": "Sven Selwyn"
+        },
+        {
+          "name": "Dilip Ulverston"
+        },
+        {
+          "name": "Omar Yardley"
+        }
+      ],
+      "year": 2023,
+      "venue": "NeurIPS",
+      "externalIds": {
+        "ArXiv": "9912.11370"
+      },
+      "openAccessPdf": {
+        "url": "http://arxiv.org/pdf/9912.11370"
+      }
+    }
+  ]
+}

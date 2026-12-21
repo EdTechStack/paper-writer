@@ -1,0 +1,89 @@
+/* Compare header inside the area content (05A/05F/05G/05H): 48 px band. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  height: 48px;
+  padding: 0 12px 0 20px;
+}
+.sides {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.baseChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-history-chip);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.baseChip:hover {
+  background: var(--c-secondary-hover);
+}
+.oldChip {
+  color: var(--c-text-3);
+}
+.newChip {
+  color: var(--c-text);
+}
+.targetChip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding-inline: 8px;
+  border-radius: var(--r-chip);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.arrow {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+.chevron {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.location {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--c-text-strong);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.meta {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}

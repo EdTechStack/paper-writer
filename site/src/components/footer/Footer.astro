@@ -1,0 +1,59 @@
+---
+/** Footer (board a2U93): dark, three link columns, @_ glyph, giant cropped wordmark. */
+import { product } from "~/data/product";
+import styles from "./Footer.module.css";
+
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const templateRequestUrl = `${product.issuesNewUrl}?template=template_request.yml`;
+
+const columns = [
+  {
+    title: "The App",
+    links: [
+      { label: "Features", href: `${base}#features` },
+      { label: "Roadmap", href: `${base}roadmap/` },
+      { label: "Docs", href: `${base}docs/` },
+      { label: "Download", href: `${base}#downloads` },
+    ],
+  },
+  {
+    title: "The Fine Print",
+    links: [
+      { label: "Impressum", href: `${base}impressum/` },
+      { label: "Privacy", href: `${base}privacy/` },
+      { label: "Cookies (there are none)", href: `${base}privacy/#cookies` },
+      { label: "License", href: `${base}license/` },
+    ],
+  },
+  {
+    title: "The Community",
+    links: [
+      { label: "GitHub", href: product.repoUrl },
+      { label: "Discussions", href: product.discussionsUrl },
+      { label: "Add your university", href: templateRequestUrl },
+    ],
+  },
+];
+---
+<footer class={styles.footer} data-section="footer" data-nav="dark">
+  <div class={styles.columns}>
+    <div class={styles.glyphCol}>
+      <div class={styles.glyph} aria-hidden="true">
+        <span class={styles.glyphAt}>@</span>
+        <span class={styles.glyphUnderscore} />
+      </div>
+    </div>
+    {columns.map((column) => (
+      <div class={styles.col}>
+        <div class={styles.colHead}>
+          <h2 class={styles.colTitle}>{column.title}</h2>
+        </div>
+        {column.links.map((link) => (
+          <a class={styles.link} href={link.href}>{link.label}</a>
+        ))}
+      </div>
+    ))}
+  </div>
+  <div class={styles.wordmark} aria-hidden="true">Paper Writer</div>
+</footer>

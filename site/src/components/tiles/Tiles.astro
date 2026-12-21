@@ -1,0 +1,554 @@
+---
+/**
+ * Tiles (board node a2VCU): Research, Notes, Writing, History.
+ * Two photo tiles per row (702×600 at 1440 px), 12 px gaps, blue "Learn more" pill.
+ * Each button opens its liquid-glass sheet (a2VDX, a2VFO, a2VHD, a2VJ2).
+ */
+import { Picture } from "astro:assets";
+import TileSheets from "./TileSheets";
+import { TILES } from "./data";
+import historyPhoto from "~/assets/tiles/history.webp";
+import notesPhoto from "~/assets/tiles/notes.webp";
+import researchPhoto from "~/assets/tiles/research.webp";
+import writingPhoto from "~/assets/tiles/writing.webp";
+import historyWindow from "~/assets/tiles/history-window.webp";
+import notesWindow from "~/assets/tiles/notes-window.webp";
+import researchWindow from "~/assets/tiles/research-window.webp";
+import writingWindow from "~/assets/tiles/writing-window.webp";
+
+const photos = {
+  research: researchPhoto,
+  notes: notesPhoto,
+  writing: writingPhoto,
+  history: historyPhoto,
+};
+const windows = {
+  research: researchWindow,
+  notes: notesWindow,
+  writing: writingWindow,
+  history: historyWindow,
+};
+const rows = [TILES.slice(0, 2), TILES.slice(2, 4)];
+---
+<section id="features" data-section="features" data-nav="light" class="tiles-section">
+  <TileSheets client:visible />
+  <div class="tiles-rows">
+    {rows.map((row) => (
+      <div class="tile-row">
+        {row.map((tile) => (
+          <button
+            type="button"
+            class:list={["tile", tile.ink === "light" && "tile-on-dark"]}
+            data-tile={tile.id}
+            data-sheet={tile.id}
+            aria-haspopup="dialog"
+            aria-label={`Learn more about ${tile.title}`}
+            style={`--tile-bg:${tile.background}`}
+          >
+            <Picture
+              src={photos[tile.id]}
+              alt=""
+              formats={["webp"]}
+              widths={[702, 1404]}
+              sizes="(max-width: 900px) 100vw, 702px"
+              quality={85}
+              loading="lazy"
+              decoding="async"
+              class="tile-photo"
+            />
+            <span class="tile-copy">
+              <span class="tile-title">{tile.title}</span>
+              <span class="tile-line-wrap">
+                <span class="tile-line">{tile.line}</span>
+              </span>
+              <span class="tile-action">
+                <span class="tile-learn" aria-hidden="true">Learn more</span>
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    ))}
+  </div>
+
+  {TILES.map((tile) => (
+    <template data-sheet-template={tile.id}>
+      <div class="tile-sheet-panel" data-sheet-panel role="document" tabindex="-1">
+        <div class="tile-sheet-body">
+        <div class="tile-sheet-header">
+          <div class="tile-sheet-heading">
+            <h2 id="tile-sheet-title" class="tile-sheet-title">{tile.title}</h2>
+            <p class="tile-sheet-line">{tile.sheetLine}</p>
+          </div>
+          <button
+            type="button"
+            class="tile-sheet-close"
+            data-sheet-close
+            aria-label={`Close ${tile.title}`}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+              <path d="M2 2L12 12M12 2L2 12" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div class="tile-sheet-window-row">
+          <div class="tile-sheet-window">
+            <Picture
+              src={windows[tile.id]}
+              alt={tile.windowAlt}
+              formats={["webp"]}
+              widths={[1096, 2192]}
+              sizes="(max-width: 1230px) 100vw, 1096px"
+              quality={85}
+              loading="lazy"
+              decoding="async"
+              class="tile-sheet-window-image"
+            />
+          </div>
+        </div>
+        <ul class="tile-sheet-callouts">
+          {tile.callouts.map((callout) => (
+            <li class="tile-sheet-callout">
+              <h3 class="tile-sheet-callout-title">{callout.title}</h3>
+              <p class="tile-sheet-callout-body">{callout.body}</p>
+            </li>
+          ))}
+        </ul>
+        </div>
+      </div>
+    </template>
+  ))}
+</section>
+
+<script is:inline>
+  // Snapshot/deep link: bring the tiles into view so the client:visible island hydrates
+  // and its onMount can open `?sheet=…` over the design's 1440×1000 tile frame.
+  (() => {
+    const requested = new URLSearchParams(window.location.search).get("sheet");
+    if (!requested) return;
+    const section = document.getElementById("features");
+    if (!section) return;
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top, behavior: "instant" });
+  })();
+</script>
+
+<style is:global>
+  /* ── Tiles grid (a2VCU) ─────────────────────────────────────────────────── */
+  .tiles-section {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 12px 12px;
+    background: var(--c-canvas);
+  }
+  /* The modal island renders a hidden dialog; keep a 1 px full-height anchor over the
+     section so client:visible hydrates as soon as any tile enters the viewport. */
+  .tiles-section > astro-island {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: auto;
+  }
+  .tile-sheet-anchor {
+    display: block;
+    width: 1px;
+    height: 100%;
+    pointer-events: none;
+  }
+  .tiles-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .tile-row {
+    display: flex;
+    gap: 12px;
+  }
+  .tile {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 702 / 600;
+    overflow: clip;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: var(--tile-bg, #cfdccb);
+    text-align: center;
+  }
+  .tile:focus-visible {
+    outline: 3px solid var(--c-action);
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 4px #ffffff;
+  }
+  .tile-photo {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+  .tile-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 50%;
+  }
+  .tile-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 52px;
+    color: var(--c-ink);
+    text-align: center;
+  }
+  .tile-on-dark .tile-copy {
+    color: var(--c-canvas);
+  }
+  .tile-title {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--text-title);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-title);
+    line-height: var(--leading-title);
+  }
+  .tile-line-wrap {
+    padding-top: 6px;
+  }
+  .tile-line {
+    display: block;
+    font-size: var(--text-subhead);
+    line-height: var(--leading-subhead);
+    letter-spacing: -0.01em;
+  }
+  .tile-action {
+    display: flex;
+    gap: 14px;
+    padding-top: 18px;
+  }
+  .tile-learn {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding-inline: 17px;
+    border-radius: 980px;
+    background: var(--c-action);
+    color: var(--c-canvas);
+    font-family: var(--font-sans);
+    font-size: var(--text-callout);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.005em;
+    line-height: 18px;
+  }
+
+  /* ── Glass sheet (a2VDX / a2VFO / a2VHD / a2VJ2) ───────────────────────── */
+  /* Panel is sized from the viewport (width and height) and scaled as one piece via
+     container units: at 1440×900 it fills ~82% of the viewport, at 1280×720 ~71%,
+     so header, screenshot and callouts all fit without scrolling. */
+  .tile-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--c-ink);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  .tile-sheet[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tile-sheet:not([open]) {
+    display: none;
+  }
+  .tile-sheet::backdrop {
+    background: transparent;
+  }
+  .tile-sheet-dim {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: #14141629;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tile-sheet-host {
+    display: contents;
+  }
+  .tile-sheet-panel {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: block;
+    flex: 0 0 auto;
+    width: min(1160px, calc(100vw - 24px), calc((100svh - 16px) * 1.2903));
+    height: min(899px, calc(100svh - 16px), calc((100vw - 24px) * 0.775));
+    container-type: inline-size;
+    border: 0;
+    border-radius: clamp(26px, 2.5vw, 36px);
+    background: #ffffff85;
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+    backdrop-filter: blur(40px) saturate(180%);
+    box-shadow:
+      inset 0 0 0 1px #ffffffbf,
+      inset 0 1px 0 #ffffffe6,
+      inset 0 -1px 0 #ffffff59,
+      0 30px 80px #00000038,
+      0 2px 8px #0000000f;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+  .tile-sheet-panel:focus,
+  .tile-sheet-panel:focus-visible {
+    outline: none;
+  }
+  .tile-sheet-body {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100%;
+    padding: 2.4138cqw 2.7586cqw 2.7586cqw;
+  }
+  .tile-sheet-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 2.069cqw;
+    min-width: 0;
+  }
+  .tile-sheet-heading {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1px, 0.1724cqw, 2px);
+    min-width: 0;
+  }
+  .tile-sheet-title {
+    color: #1d1d1f;
+    font-family: var(--font-sans);
+    font-size: clamp(28px, 3.4483cqw, 40px);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-title);
+    line-height: clamp(32px, 3.7931cqw, 44px);
+  }
+  .tile-sheet-line {
+    color: #424245;
+    font-family: var(--font-sans);
+    font-size: clamp(16px, 1.8103cqw, 21px);
+    letter-spacing: -0.01em;
+    line-height: clamp(22px, 2.4138cqw, 28px);
+  }
+  .tile-sheet-close {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: clamp(32px, 3.4483cqw, 40px);
+    height: clamp(32px, 3.4483cqw, 40px);
+    border-radius: 50%;
+    background: #ffffff99;
+    border: 1px solid #ffffffd9;
+    box-shadow:
+      inset 0 1px 0 #ffffffe6,
+      0 2px 8px #00000014;
+  }
+  .tile-sheet-close svg {
+    display: inline-block;
+    flex-shrink: 0;
+    width: clamp(12px, 1.2069cqw, 14px);
+    height: clamp(12px, 1.2069cqw, 14px);
+  }
+  .tile-sheet-window-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding-top: 2.069cqw;
+  }
+  .tile-sheet-window {
+    flex: 0 0 auto;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 1096 / 671;
+    overflow: hidden;
+    border-radius: clamp(12px, 1.3793cqw, 16px);
+    background: #ffffff;
+    box-shadow:
+      0 0 0 1px #0000000f,
+      0 16px 40px #00000024;
+  }
+  .tile-sheet-window-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .tile-sheet-window-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0%;
+  }
+  .tile-sheet-callouts {
+    display: flex;
+    gap: 2.069cqw;
+    padding: 2.069cqw 0.6897cqw 0;
+    margin: 0;
+    list-style: none;
+    min-width: 0;
+  }
+  .tile-sheet-callout {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: clamp(1px, 0.1724cqw, 2px);
+    min-width: 0;
+  }
+  .tile-sheet-callout-title {
+    color: #1d1d1f;
+    font-family: var(--font-sans);
+    font-size: clamp(12px, 1.2931cqw, 15px);
+    font-weight: 600;
+    line-height: clamp(16.5px, 1.8103cqw, 21px);
+    letter-spacing: normal;
+  }
+  .tile-sheet-callout-body {
+    color: #424245;
+    font-family: var(--font-sans);
+    font-size: clamp(12px, 1.2931cqw, 15px);
+    line-height: clamp(16.5px, 1.8103cqw, 21px);
+    letter-spacing: normal;
+  }
+
+  @media (max-width: 1068px) {
+    .tile-copy {
+      padding-top: 36px;
+      padding-inline: 20px;
+    }
+    .tile-title {
+      font-size: 34px;
+      line-height: 38px;
+    }
+    .tile-line {
+      font-size: 19px;
+      line-height: 26px;
+    }
+  }
+
+  @media (max-width: 734px) {
+    .tiles-section {
+      padding: 0 8px 8px;
+      gap: 8px;
+    }
+    .tiles-rows,
+    .tile-row {
+      gap: 8px;
+    }
+    .tile-row {
+      flex-direction: column;
+    }
+    .tile-copy {
+      padding-top: 28px;
+      padding-inline: 16px;
+    }
+    .tile-title {
+      font-size: 30px;
+      line-height: 34px;
+    }
+    .tile-line {
+      font-size: 17px;
+      line-height: 23px;
+    }
+    .tile-action {
+      padding-top: 14px;
+    }
+    .tile-learn {
+      height: 40px;
+      padding-inline: 20px;
+    }
+    /* Sheet goes full-screen below 735. */
+    .tile-sheet[open] {
+      display: block;
+      overflow-y: auto;
+    }
+    .tile-sheet-panel {
+      width: 100vw;
+      height: auto;
+      min-height: 100svh;
+      border-radius: 0;
+    }
+    .tile-sheet-body {
+      display: block;
+      height: auto;
+      padding: 18px 16px 28px;
+    }
+    .tile-sheet-header {
+      gap: 16px;
+    }
+    .tile-sheet-title {
+      font-size: 30px;
+      line-height: 34px;
+    }
+    .tile-sheet-line {
+      font-size: 18px;
+      line-height: 24px;
+    }
+    .tile-sheet-close {
+      width: 44px;
+      height: 44px;
+    }
+    .tile-sheet-close svg {
+      width: 14px;
+      height: 14px;
+    }
+    .tile-sheet-window-row {
+      display: block;
+      padding-top: 18px;
+    }
+    .tile-sheet-window {
+      width: 100%;
+      height: auto;
+      max-width: none;
+      border-radius: 16px;
+    }
+    .tile-sheet-callouts {
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 2px 0;
+    }
+    .tile-sheet-callout-title,
+    .tile-sheet-callout-body {
+      font-size: 15px;
+      line-height: 21px;
+    }
+    .tile-sheet-callout {
+      gap: 2px;
+    }
+  }
+</style>

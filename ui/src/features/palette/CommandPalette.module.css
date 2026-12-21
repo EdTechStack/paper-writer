@@ -1,0 +1,299 @@
+/* 00F "Command Palette": query 58 · results (pad 6/8/8) · footer 38. */
+.palette {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── Query row ─────────────────────────────────────── */
+.query {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  height: 58px;
+  padding-left: 20px;
+  padding-right: 18px;
+  border-bottom: 1px solid var(--c-separator);
+}
+.queryIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  caret-color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* The caret is the focus indicator (00F); no ring around the query input. */
+.input:focus-visible {
+  box-shadow: none;
+}
+.input::placeholder {
+  color: var(--c-text-4);
+}
+.count {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.esc {
+  display: flex;
+  flex-shrink: 0;
+}
+.filter {
+  flex-shrink: 0;
+  height: 22px;
+  padding-inline: 8px;
+  border-radius: var(--r-chip);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+
+/* ── Results ───────────────────────────────────────── */
+.results {
+  display: flex;
+  flex-direction: column;
+  max-height: 544px;
+  padding: 6px 8px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.resultsSwap {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+}
+.eyebrow,
+.eyebrowFirst {
+  padding: 12px 12px 6px;
+}
+.eyebrowFirst {
+  padding-top: 10px;
+}
+.eyebrowText {
+  display: inline-block;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.row1,
+.row2 {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  padding-inline: 12px;
+  border-radius: var(--r-control);
+}
+.row1 {
+  height: 36px;
+}
+.row2 {
+  padding-block: 9px;
+}
+.selected {
+  background: var(--c-accent-soft);
+}
+/* D1: list rows highlight on pointer-down (no scale). */
+.row1:active,
+.row2:active {
+  background: var(--c-fill-pressed);
+}
+.icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  color: var(--c-text-3);
+}
+.selected .icon {
+  color: var(--c-accent);
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.title,
+.titleStrong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text);
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.titleStrong {
+  font-weight: 500;
+}
+.title .hit {
+  font-weight: var(--w-semibold);
+}
+.titleStrong .hit {
+  font-weight: var(--w-bold);
+}
+.subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.trailing {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  width: 64px;
+}
+.shortcut {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.enter {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.empty {
+  padding: 28px 12px 24px;
+  text-align: center;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ── Footer hints ──────────────────────────────────── */
+.footer {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  height: 38px;
+  padding-inline: 20px;
+  border-top: 1px solid var(--c-separator);
+  background: var(--c-palette-footer);
+}
+.hint {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.hintKey {
+  color: var(--c-text-2);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+.spacer {
+  flex: 1;
+}
+
+/* ── Issue 3 research rows (00F) ───────────────────── */
+.metaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.metaHit {
+  color: var(--c-text);
+  font-weight: var(--w-semibold);
+}
+.citekey {
+  flex-shrink: 0;
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.barSlot {
+  display: flex;
+  align-self: stretch;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+}
+.bar {
+  width: 3px;
+  border-radius: 2px;
+}
+.quoteText,
+.codeText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.quoteText {
+  gap: 4px;
+}
+.codeText {
+  gap: 3px;
+}
+.quote {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 15px;
+  line-height: 20px;
+}
+.quoteHit {
+  font-weight: var(--w-bold);
+}
+.code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-2);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.codeHit {
+  color: var(--c-accent);
+  font-weight: var(--w-bold);
+}

@@ -1,0 +1,142 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Outline
+[g12] 1
+[g12] Introduction
+[g13] 2
+[g13] Background
+[g14] 3
+[g14] Retrieval Strategies
+[g14] 60%
+[g3] 3.1 Sequence vs. token
+[g3] 3.2 Critique & filtering
+[g15] 4
+[g15] Evaluation
+[g16] 5
+[g16] Discussion
+[g17] 6
+[g17] Conclusion
+[g18] LH
+[g18] Lena Hoffmann
+[g19] Retrieval Strategies
+[g19] chapters/03-retrieval.typ · edited just now
+[g20] Paper
+[g21] Export PDF
+[g22] Chapter 3
+[g22] ·
+[g22] Retrieval Strategies
+[g23] New chapter
+[g24] Add figure
+[g25] 1
+[g25] #import "../template.typ": *
+[g26] 2
+[g27] 3
+[g27] = Retrieval Strategies <ch:retrieval>
+[g26] 4
+[g28] 5
+[g28] Large language models store knowledge implicitly
+[g29] 6
+[g29] in their weights, which makes it hard to update or
+[g30] 7
+[g30] verify them @abernathy2020selecting. Retrieval-augmented models
+[g31] 8
+[g31] address this by conditioning on passages fetched
+[g32] 9
+[g32] at inference time @bellweather2020hidden.
+[g26] 10
+[g33] 11
+[g33] == Sequence- vs. token-level retrieval
+[g26] 12
+[g34] 13
+[g34] #figure(
+[g35] 14
+[g35] table(
+[g36] 15
+[g36] columns: 3,
+[g37] 16
+[g37] [*Model*], [*Granularity*], [*Critique*],
+[g38] 17
+[g38] [Lattice-Seq],  [sequence], [no],
+[g39] 18
+[g39] [Tessera], [segment],  [yes],
+[g40] 19
+[g40] ),
+[g41] 20
+[g41] caption: [Retrieval granularity by model.],
+[g42] 21
+[g42] ) <tab:granularity>
+[g26] 22
+[g43] 23
+[g43] While Lattice-Sequence commits to one passage for
+[g44] 24
+[g44] the whole output @abernathy2020selecting
+[g26] 25
+[g45] 26
+[g45] // TODO: numbers from @tab:eval-main
+[g46] Compiled in 38 ms
+[g47] No errors
+[g47] 3,412 words
+[g47] Ln 24, Col 31
+[g26] Selecting Evidence before Writing Grounded Answers
+[g26] Abernathy, Ferraro, Hargrove, et al. · NeurIPS 2020
+[g48] “…models that read retrieved passages before they write an answer.”
+[g48] p. 1 · 1 of 24 highlights
+[g49] Open
+[g49] Show in Library
+[g50] Selecting Evidence before Writing Grounded Answers
+[g50] p. 4 of 19
+[g51] Published as a conference paper at NeurIPS 2020
+[g51] 4
+[g26] 2 Methods
+[g26] We explore RAG models, which use the input sequence x to retrieve text documents z and
+[g26] use them as additional context when generating the target sequence y. As shown in
+[g52] Figure 1, our models leverage two components:
+[g52] (i) a retriever q(z|x) that returns a short list of passages
+[g53] for the input
+[g53] given a query x
+[g26] and (ii) a generator pθ(y i|x, z, y1:i−1) parametrized by θ that generates a current
+[g26] token based on a context of the previous i−1 tokens, the original input x and a
+[g26] retrieved passage z.
+[g26] 2.1 Models
+[g54] Lattice-Sequence Model
+[g54] The Lattice-Sequence model
+[g54] uses the same retrieved document
+[g55] to generate the complete sequence.
+[g55] Technically, it treats the retrieved document as a
+[g26] single latent variable that is marginalized to get the seq2seq probability p(y|x) via
+[g26] a top-K approximation. Concretely, the top K documents are retrieved using the
+[g26] retriever, and the generator produces the output sequence probability for each.
+[g56] p Lattice-Seq(y|x) ≈ Σz∈top-k(p(·|x)) pη(z|x) pθ(y|x, z)
+[g56] (1)
+[g57] Lattice-Token Model
+[g57] In the Lattice-Token model we can draw a different latent
+[g58] document for each target token and marginalize accordingly.
+[g58] The Lattice-Token model may draw a different
+[g59] passage for every generated token.
+[g59] Concretely,
+[g26] the top K documents are retrieved using the retriever, and then the generator
+[g26] produces a distribution for the next output token for each document, before
+[g26] marginalizing, and repeating the process with the following output token.
+[g26] Figure 1: Overview of our approach — query encoder, retriever over a document index, and generator.
+[g60] 1
+[g61] 1
+[g62] 4 / 19

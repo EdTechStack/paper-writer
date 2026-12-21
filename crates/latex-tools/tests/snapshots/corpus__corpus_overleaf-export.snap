@@ -1,0 +1,34 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: overleaf-export.tex
+bytes: 3235 tokens: 959 unclosed: 0
+
+## headings
+- L2 star=false label=Some("sec:setup") text="Setup" range=910..943
+- L2 star=false label=Some("sec:data") text="Data" range=1353..1384
+- L2 star=false label=Some("sec:model") text="Model" range=1921..1954
+- L2 star=false label=Some("sec:experiments") text="Experiments" range=2324..2369
+- L2 star=false label=Some("sec:conclusion") text="Conclusion" range=2902..2945
+
+## citations
+
+## labels
+- sec:setup range=926..943
+- sec:data range=1368..1384
+- tab:sizes range=1890..1907
+- sec:model range=1937..1954
+- sec:experiments range=2346..2369
+- sec:conclusion range=2923..2945
+
+## references
+- tab:sizes command=ref range=1599..1608
+
+## includes
+- "chapters/appendix-config" range=2799..2832
+- "chapters/appendix-figures" range=2832..2866
+- "chapters/appendix-hardware" range=2866..2901
+
+## words
+310

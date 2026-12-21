@@ -1,0 +1,387 @@
+/* Hero (board node a2TYG) — exact values from hero.jsx. */
+.scroll {
+  --hero-bar-gap: 24px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(max(1000px, 100vh) + 1200px);
+  background: var(--c-canvas);
+}
+
+.hero {
+  --hero-screen-left: 186.501px;
+  --hero-screen-top: 212.5px;
+  --hero-screen-width: 827px;
+  --hero-screen-height: 500.5px;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: max(1000px, 100vh);
+  padding-top: 72px;
+  overflow: clip;
+  background: var(--c-canvas);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Permanent compositing layer: the copy overlaps the laptop box, so Safari otherwise gave it an
+   overlap layer while the laptop moved (will-change) and, when that layer went away back at
+   scroll 0, sometimes left the copy unpainted (headline vanished). A layer that never goes away
+   can't be dropped. */
+.copy {
+  position: relative;
+  z-index: 4;
+  will-change: transform, opacity;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.eyebrow {
+  display: block;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.015em;
+  line-height: 28px;
+}
+
+.titleWrap {
+  display: block;
+  padding-top: 14px;
+}
+
+.title {
+  display: block;
+  margin: 0;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-hero);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-hero);
+  line-height: var(--leading-hero);
+}
+
+.subWrap {
+  display: block;
+  padding-top: 28px;
+  text-align: center;
+}
+
+.subline {
+  display: block;
+  margin: 0;
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 25px;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.stage {
+  position: relative;
+  flex-shrink: 0;
+  width: min(1200px, 100vw);
+  height: calc(min(1200px, 100vw) * 724 / 1200);
+}
+
+.stageInner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1200px;
+  height: 724px;
+  transform-origin: 0 0;
+}
+
+.laptopStage {
+  position: absolute;
+  left: 0;
+  top: -150px;
+  width: 1200px;
+  height: 967px;
+  z-index: 1;
+  transform-origin: 0 0;
+}
+
+.laptop {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  z-index: 0;
+  transition: none;
+}
+
+.laptop picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.laptopImg {
+  display: block;
+  width: 1200px;
+  height: 967px;
+  max-width: none;
+  object-fit: fill;
+}
+
+.hero[data-os="mac"] .laptop[data-laptop="mac"],
+.hero[data-os="windows"] .laptop[data-laptop="windows"],
+.hero[data-os="linux"] .laptop[data-laptop="linux"] {
+  visibility: visible;
+  z-index: 2;
+}
+
+.screen {
+  position: absolute;
+  left: var(--hero-screen-left);
+  top: var(--hero-screen-top);
+  z-index: 4;
+  width: var(--hero-screen-width);
+  height: var(--hero-screen-height);
+  overflow: clip;
+  box-sizing: border-box;
+  border-top-left-radius: 7px;
+  border-top-right-radius: 7px;
+  /* Black like the bezel: the screen box sits on fractional pixels and moves with the zoom, so its
+     antialiased edges let this colour through (a light canvas read as a gap above the notch). */
+  background: #000000;
+}
+
+/* The recording is 1654 × 972: exactly the Mac screen below the menu bar, ~the Windows screen,
+   3 % narrower than the Linux one (fill stretches it slightly rather than cropping the app). */
+.screenVideo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  background: #ffffff;
+}
+
+/* macOS menu bar with the notch (28 / 1000 of the screen height), Mac laptop only. */
+.menubar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: none;
+  width: 100%;
+  height: 2.8%;
+  max-width: none;
+}
+
+.hero[data-os="mac"] .menubar {
+  display: block;
+}
+
+/* The video tucks 1 px under the menu bar so their shared edge never shows the black screen box. */
+.hero[data-os="mac"] .screenVideo {
+  top: calc(2.8% - 1px);
+  height: calc(97.2% + 1px);
+}
+
+/* Glass download bar (solid island root), the scroll wrapper's last child. Sticky to the viewport
+   bottom from first sight through the whole zoom; `margin-top: auto` parks it at the wrapper's end,
+   so once the pin is over it stops just above the templates strip and scrolls away with the page. */
+.bar {
+  position: sticky;
+  bottom: var(--hero-bar-gap);
+  z-index: 5;
+  flex-shrink: 0;
+  margin: auto auto var(--hero-bar-gap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 520px;
+  height: 60px;
+  padding-left: 24px;
+  padding-right: 8px;
+  border-radius: 980px;
+  background-color: #e8e8edb8;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  font-family: var(--font-sans);
+}
+
+.barCopy {
+  display: flex;
+  flex-direction: column;
+}
+
+.barLine1 {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-body);
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.barLine2 {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: var(--tracking-body);
+  line-height: 19px;
+  white-space: nowrap;
+}
+
+.barButton {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  height: 44px;
+  padding-inline: 22px;
+  border-radius: 980px;
+  background-color: var(--c-action);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: var(--tracking-body);
+  line-height: 22px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.barButton svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1068px) {
+  .hero {
+    padding-top: 56px;
+  }
+
+  .eyebrow {
+    font-size: 21px;
+    line-height: 26px;
+  }
+
+  .title {
+    font-size: clamp(40px, 7.4vw, 80px);
+    line-height: 1.06;
+    text-align: center;
+    padding-inline: 20px;
+  }
+
+  .subWrap {
+    padding-top: 20px;
+    padding-inline: 24px;
+  }
+
+  .subline {
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .scroll {
+    height: calc(max(1000px, 100vh) + 900px);
+  }
+}
+
+@media (max-width: 734px) {
+  .scroll {
+    --hero-bar-gap: 12px;
+    height: auto;
+  }
+
+  .hero {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    padding-top: 44px;
+    padding-bottom: 32px;
+  }
+
+  .title {
+    font-size: clamp(32px, 9.6vw, 56px);
+    line-height: 1.08;
+  }
+
+  .stage {
+    margin-top: 8px;
+  }
+
+  .bar {
+    align-self: stretch;
+    margin-inline: 12px;
+    width: auto;
+    height: auto;
+    min-height: 56px;
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    border-radius: 24px;
+  }
+
+  .barCopy {
+    align-items: center;
+    text-align: center;
+  }
+
+  .barLine1,
+  .barLine2 {
+    white-space: normal;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .barButton {
+    justify-content: center;
+    height: 42px;
+    font-size: 16px;
+  }
+
+  .copy,
+  .laptopStage {
+    transform: none !important;
+    will-change: auto;
+  }
+
+  .copy {
+    opacity: 1 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll {
+    height: auto;
+  }
+
+  .hero {
+    position: relative;
+    top: auto;
+    height: auto;
+  }
+
+  .copy,
+  .laptopStage {
+    transform: none !important;
+    will-change: auto;
+  }
+
+  .copy {
+    opacity: 1 !important;
+  }
+}

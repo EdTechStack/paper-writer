@@ -1,0 +1,12 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Insert@1, 2:Insert@3, 3:Insert@5, 4:Insert@6
+---
+= #tw-ins[#metadata(1)<tw-change-1>Evaluation] <ch:evaluation>
+
+#tw-ins[#metadata(2)<tw-change-2>We evaluate on two datasets.]
+
+- #tw-ins[#metadata(3)<tw-change-3>NQ]
+- #tw-ins[#metadata(4)<tw-change-4>TriviaQA]

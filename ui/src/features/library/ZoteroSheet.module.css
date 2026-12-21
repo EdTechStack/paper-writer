@@ -1,0 +1,207 @@
+/* Paper 01F "Zotero Import Sheet" (680, padding-x 40). */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 40px 0;
+}
+.eyebrow {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--c-text-4);
+  font-size: 11px;
+  font-weight: var(--w-medium);
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.target {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.notFound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 40px 8px;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 40px 0;
+}
+.path {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: pre-wrap;
+}
+.mono {
+  color: var(--c-text-2);
+  font-family: var(--f-code);
+  font-size: 12px;
+}
+.bigRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.big {
+  flex: 1;
+  color: var(--c-text);
+  font-size: 26px;
+  font-weight: var(--w-semibold);
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+.bigDot {
+  color: var(--c-text-5);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+
+.collections {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 40px 0;
+}
+.colHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+}
+.selectAll {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.colList {
+  max-height: 228px;
+  overflow-y: auto;
+}
+.colRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-top: 0.5px solid var(--c-separator);
+  background: none;
+  text-align: left;
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 4.5px;
+  background: var(--c-bg);
+  box-shadow: inset 0 0 0 1px var(--c-text-5);
+  transition: background var(--fade-fast), box-shadow var(--fade-fast);
+}
+.checkOn {
+  background: var(--c-accent);
+  box-shadow: 0 1px 2px var(--c-accent-ring-soft);
+}
+.colName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colOff {
+  color: var(--c-text-3);
+}
+.colCount {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 40px 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.rowLast {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+.rowLabel {
+  color: var(--c-text-2);
+  font-size: 15px;
+  line-height: 20px;
+}
+.rowSub {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.error {
+  padding: 12px 40px 0;
+  color: var(--c-danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 40px;
+}
+.links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 16px;
+  transition: color var(--fade-fast);
+}
+.link:hover {
+  color: var(--c-accent);
+}

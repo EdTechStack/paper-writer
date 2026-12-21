@@ -1,0 +1,28 @@
+\section{Conclusion}\label{sec:conclusion}
+
+Sparse and dense retrieval are not successive stages of one technology. They
+make different bets about what a representation should preserve. Sparse
+retrieval bets on exact terms and cheap, transparent matching; dense retrieval
+bets on learned similarity and accepts an opaque, heavier pipeline in return.
+The evidence reviewed here says that both bets pay off in different settings.
+On in-domain QA with training data, dense models are stronger; on unseen
+collections and exact-match queries, lexical models remain competitive.
+
+The practical recommendation follows from that. Start with BM25. It is cheap to
+run, easy to explain and hard to beat without training data. Add a dense
+retriever when the queries and the corpus are semantic enough that vocabulary
+mismatch dominates, and evaluate on more than one dataset before trusting the
+gain. Add a cross-encoder when the candidate list is short and the accuracy
+ceiling matters more than the latency budget. Use a hybrid when the corpus is
+mixed or when a wrong ranking is expensive.
+
+Several questions remain open. The first is robustness: a dense retriever that
+transfers across domains without target-domain labels would remove the main
+practical obstacle to adoption. The second is efficiency: late interaction
+shows that token-level evidence helps, but the storage cost is still
+prohibitive at web scale. The third is evaluation: single-number leaderboards
+hide the operating point that a downstream system actually needs. Work on
+retrieval-augmented generation makes these questions urgent, because the
+retriever is now part of a model that is judged end to end
+\autocite{abernathy2020selecting}. A better first stage is no longer an optimisation; it
+is a component of the answer.

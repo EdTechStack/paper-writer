@@ -1,0 +1,116 @@
+/* About card (13A): 300 wide; the native window is 300×294. */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 300px;
+  padding: 14px 24px 22px;
+  background: #f6f6f8;
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.stage {
+  border-radius: 18px;
+  box-shadow:
+    #0000001f 0 0 0 0.5px,
+    #283c8238 0 30px 80px,
+    #283c821a 0 8px 24px;
+}
+
+.framed {
+  width: 100%;
+  height: 100%;
+}
+
+.lights {
+  display: flex;
+  align-self: stretch;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: 12px;
+}
+
+.light {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  box-shadow: inset #0000001f 0 0 0 0.5px;
+}
+
+.close {
+  background: var(--c-traffic-close);
+}
+
+.disabled {
+  background: #d9d9de;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+}
+
+.name {
+  margin: 0;
+  color: #1d1d1f;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 24px;
+}
+
+.version {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.engines {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 14px;
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.dot {
+  color: var(--c-text-5);
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 18px;
+}
+
+.link {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.free {
+  padding-top: 18px;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}

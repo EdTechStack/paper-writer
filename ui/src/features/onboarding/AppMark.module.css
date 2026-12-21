@@ -1,0 +1,28 @@
+/* Stage shadows are artwork values from Paper (11A "Icon · Default", 11B "Mark Slot"). */
+.lg,
+.sm {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+}
+.lg {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  box-shadow: 0 10px 24px #1428783d;
+}
+.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px #1428782e;
+}
+/* The artwork is on the macOS 1024 grid (824 px tile at 100,100): scale it so the tile fills the box. */
+.img {
+  position: absolute;
+  top: -12.136%;
+  left: -12.136%;
+  width: 124.272%;
+  height: 124.272%;
+  max-width: none;
+}

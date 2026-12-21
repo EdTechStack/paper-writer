@@ -1,0 +1,45 @@
+/* @refresh reload */
+import { render } from "solid-js/web";
+import { installDevConsole } from "./lib/devConsole";
+import { installErrorReporting } from "./features/recovery/reportErrors";
+import "./design/tokens.css";
+import "./design/typography.css";
+import "./design/base.css";
+import { App } from "./shell/App";
+import { afterFirstPaint, featuresReady } from "./shell/startup";
+import { notesWindowParams } from "./features/notes/window";
+import { previewWindowProject } from "./features/preview/platform";
+import { infoWindowFromHash } from "./features/about/window";
+import { mountLaunch } from "./features/launch";
+
+installDevConsole();
+installErrorReporting();
+const infoWindow = infoWindowFromHash();
+const previewProject = previewWindowProject();
+if (infoWindow === "about") {
+  // The stand-alone About window (13A): no shell, no sidebar.
+  void import("./features/about/AboutWindow").then((m) =>
+    m.mountAboutWindow(document.getElementById("root")!),
+  );
+} else if (infoWindow === "acknowledgements") {
+  // The stand-alone Acknowledgements window (13B).
+  void import("./features/about/AcknowledgementsWindow").then((m) =>
+    m.mountAcknowledgementsWindow(document.getElementById("root")!),
+  );
+} else if (previewProject) {
+  // The stand-alone preview window (03C, Issue 2b §B5): only the preview, no shell.
+  void import("./features/preview/window").then((m) =>
+    m.mountPreviewWindow(document.getElementById("root")!, previewProject),
+  );
+} else if (notesWindowParams()) {
+  // The Notes window (03D, Issue 2b §C): notes list + reading area, no shell.
+  void import("./features/notes/NotesWindow").then((m) =>
+    m.mountNotesWindow(document.getElementById("root")!),
+  );
+} else {
+  render(() => <App />, document.getElementById("root")!);
+  // Shell first, then the area features and the launch overlay. `boot` awaits
+  // `featuresReady()` before resolving the route.
+  void featuresReady();
+  void afterFirstPaint().then(mountLaunch);
+}

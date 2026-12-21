@@ -1,0 +1,174 @@
+/* 00B grid tile: 250 high, #F1F2F6, radius 14, page rises from the bottom */
+.tile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 250px;
+  overflow: clip;
+  border-radius: var(--r-tile);
+  background: var(--c-canvas);
+  box-shadow: var(--sh-tile-inset);
+}
+.page {
+  position: relative;
+  flex-shrink: 0;
+  width: 164px;
+  height: 214px;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-page-thumb);
+  text-align: left;
+}
+
+/* 00B hero: 360 wide tinted panel, 170×232 page */
+.heroPanel {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 360px;
+  padding-top: 30px;
+  overflow: clip;
+  background-image: var(--g-hero-panel);
+}
+.heroPage {
+  position: relative;
+  flex-shrink: 0;
+  width: 170px;
+  height: 232px;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-page-hero);
+  text-align: left;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* ── Typographic stand-ins (Paper 00B) ─────────────── */
+.heroMini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 16px;
+  font-family: var(--f-serif);
+}
+.heroHead {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 4px;
+}
+.logo {
+  width: 12px;
+  height: 7px;
+  flex-shrink: 0;
+  background: var(--c-accent);
+}
+.headLine {
+  width: 50px;
+  height: 2px;
+  flex-shrink: 0;
+  background: var(--c-text-5);
+}
+.heroGap {
+  height: 46px;
+  flex-shrink: 0;
+}
+.heroKind {
+  color: var(--c-text-3);
+  font-size: 5px;
+  line-height: 7px;
+  letter-spacing: 0.14em;
+}
+.heroTitle {
+  color: var(--c-text);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: var(--w-bold);
+  text-align: center;
+}
+.heroAuthor {
+  color: var(--c-text-2);
+  font-size: 7px;
+  line-height: 9px;
+}
+
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  padding: 18px 14px;
+  font-family: var(--f-serif);
+}
+.centered {
+  align-items: center;
+}
+.titleGap {
+  height: 30px;
+  flex-shrink: 0;
+}
+.kindCaps {
+  color: var(--c-text-3);
+  font-size: 4px;
+  line-height: 6px;
+  letter-spacing: 0.14em;
+}
+.title {
+  color: var(--c-text);
+  font-size: 8.5px;
+  line-height: 10px;
+  font-weight: var(--w-bold);
+  text-align: center;
+}
+.byline {
+  color: var(--c-text-3);
+  font-size: 5px;
+  line-height: 7px;
+  text-align: center;
+}
+.rule {
+  align-self: center;
+  width: 40px;
+  height: 1px;
+  flex-shrink: 0;
+  background: var(--c-page-rule);
+}
+.line {
+  height: 2px;
+  flex-shrink: 0;
+  background: var(--c-page-line);
+}
+.paraGap {
+  height: 4px;
+  flex-shrink: 0;
+}
+.columns {
+  display: flex;
+  gap: 6px;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 3px;
+}
+.figure {
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 1px;
+  background: var(--c-page-figure);
+}

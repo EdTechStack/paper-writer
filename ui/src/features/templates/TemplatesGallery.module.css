@@ -1,0 +1,377 @@
+/* 00D: content padding 10 / 28 / 24; 3-column grid, gap 28 / 20 */
+.scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 10px var(--content-pad-x) 24px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.link {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: 4px;
+}
+.link:hover {
+  opacity: 0.8;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 20px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.tileButton {
+  display: block;
+  width: 100%;
+  border-radius: var(--r-tile);
+}
+.tileButton:focus-visible {
+  box-shadow: none;
+}
+.tileButton:focus-visible .tile {
+  box-shadow: var(--sh-focus), var(--sh-tile-inset);
+}
+.tile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 280px;
+  overflow: clip;
+  border-radius: var(--r-tile);
+  background: var(--c-canvas);
+  box-shadow: var(--sh-tile-inset);
+  will-change: transform;
+}
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-card-hover);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade-fast);
+}
+/* Engine badge on LaTeX cards (00D-tex): small glass pill, top-left. */
+.engineBadge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: var(--c-chip-bg);
+  box-shadow: var(--sh-badge);
+  color: var(--c-text-2);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+  letter-spacing: 0.01em;
+  pointer-events: none;
+}
+.card:hover .tile::after {
+  opacity: 1;
+}
+/* Coming soon (overview §7.6): 45%, no hover */
+.soon .tile {
+  opacity: 0.45;
+}
+.soon .tile::after {
+  display: none;
+}
+.soon .tileButton {
+  cursor: default;
+}
+.page {
+  flex-shrink: 0;
+  width: 188px;
+  height: 244px;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-page-thumb);
+  text-align: left;
+}
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.title {
+  color: var(--c-text-strong);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.metaText {
+  white-space: nowrap;
+}
+.credit {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Import template… (dashed, 280 high) */
+.importTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 280px;
+  border: 1px dashed var(--c-dropzone-border);
+  border-radius: var(--r-tile);
+  background: var(--c-dropzone-bg);
+  will-change: transform;
+  transition: background-color var(--fade-fast);
+}
+.importTile:hover {
+  background: var(--c-dropzone-active-bg);
+}
+/* 00Q-tex-error: "This folder has no .cls or .sty file and no main.tex." */
+.importTileError,
+.importTileError:hover {
+  border-color: var(--c-dropzone-error-border);
+  background: var(--c-dropzone-error-bg);
+}
+.importError {
+  max-width: 300px;
+  color: var(--c-danger);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-icon-disc);
+}
+.importLabel {
+  color: var(--c-accent);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.importHint {
+  color: var(--c-text-3);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+}
+.importTitle {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.importMeta {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── Typographic template pages (Paper 00D) ────────── */
+.miniTitle,
+.miniPaper,
+.miniReport {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-family: var(--f-serif);
+}
+.miniTitle {
+  align-items: center;
+  gap: 5px;
+  padding: 18px 16px;
+}
+.miniHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+}
+.logo {
+  width: 16px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 1px;
+  background: var(--c-accent);
+}
+.uni {
+  color: var(--c-text-3);
+  font-size: 4.5px;
+  line-height: 6px;
+}
+.gap30 {
+  height: 30px;
+  flex-shrink: 0;
+}
+.caps {
+  color: var(--c-text-3);
+  font-size: 4.5px;
+  line-height: 6px;
+  letter-spacing: 0.14em;
+}
+.thesisTitle {
+  color: var(--c-text);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: var(--w-bold);
+  text-align: center;
+}
+.author {
+  color: var(--c-text-3);
+  font-size: 5.5px;
+  line-height: 7px;
+}
+.foot {
+  color: var(--c-text-4);
+  font-size: 4.5px;
+  line-height: 6px;
+  text-align: center;
+}
+.miniPaper {
+  align-items: center;
+  gap: 4px;
+  padding: 18px 14px;
+}
+.paperTitle {
+  color: var(--c-text);
+  font-size: 8.5px;
+  line-height: 10px;
+  font-weight: var(--w-bold);
+  text-align: center;
+}
+.ieeeTitle {
+  color: var(--c-text);
+  font-size: 9.5px;
+  line-height: 11px;
+  text-align: center;
+}
+.byline {
+  color: var(--c-text-3);
+  font-size: 5px;
+  line-height: 7px;
+}
+.gap4 {
+  height: 4px;
+  flex-shrink: 0;
+}
+.gap6 {
+  height: 6px;
+  flex-shrink: 0;
+}
+.gap3 {
+  height: 3px;
+  flex-shrink: 0;
+}
+.columns {
+  display: flex;
+  align-self: stretch;
+  gap: 8px;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  gap: 3px;
+}
+.colHead {
+  color: var(--c-text-2);
+  font-size: 4.5px;
+  line-height: 6px;
+  font-weight: var(--w-bold);
+}
+.center {
+  text-align: center;
+}
+.tracked {
+  letter-spacing: 0.08em;
+}
+.colHeadPad {
+  padding-top: 3px;
+}
+.line {
+  height: 2px;
+  flex-shrink: 0;
+  background: var(--c-page-line);
+}
+.figure {
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 1px;
+  background: var(--c-page-figure);
+}
+.miniReport {
+  gap: 4px;
+  padding: 22px 20px;
+}
+.reportTitle {
+  color: var(--c-text);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: var(--w-bold);
+}
+.reportByline {
+  color: var(--c-text-3);
+  font-size: 5.5px;
+  line-height: 8px;
+  font-style: italic;
+}
+.reportHead {
+  color: var(--c-text-2);
+  font-size: 5.5px;
+  line-height: 7px;
+  font-weight: var(--w-bold);
+}

@@ -1,0 +1,280 @@
+/* 03H/03K Paper pane (Paper ZXI-0 / 14LG-0): canvas card, 52 px header, search, the page (no margin notes). */
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--c-canvas);
+}
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.headText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.why {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.titleButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.chevron {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.pageArea {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* Search (03H "Search Row"): like the Notes pane's, white on the canvas card. */
+.searchRow {
+  flex-shrink: 0;
+  padding: 0 20px 12px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  background: var(--c-bg);
+  box-shadow: 0 0 0 0.5px #0000001f;
+  color: var(--c-text-4);
+}
+.search:focus-within {
+  box-shadow: var(--sh-field-focus);
+}
+.searchIcon {
+  flex-shrink: 0;
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  caret-color: var(--c-accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.searchInput::placeholder {
+  color: var(--c-text-4);
+}
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+.searchInput:focus-visible {
+  box-shadow: none;
+}
+.searchKbd {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+.follow,
+.pickRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.pickRow {
+  padding: 7px 10px;
+}
+.follow:hover,
+.pickRow:hover {
+  background: var(--c-fill-hover);
+}
+.pickRowOn,
+.pickRowOn:hover {
+  background: var(--c-accent-soft);
+}
+.followCheck {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  color: var(--c-accent);
+}
+.rowText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.followTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-semibold);
+}
+.followMeta {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+  border-top: 0.5px solid var(--c-hairline);
+}
+.sectionLabel {
+  padding: 10px 10px 4px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.thumb {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  width: 22px;
+  height: 28px;
+  padding: 4px 3px;
+  border-radius: 2px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-paper-thumb);
+}
+.thumb > i {
+  height: 1px;
+  background: var(--c-text-5);
+}
+.thumb > i:first-child {
+  width: 11px;
+  height: 2px;
+  background: var(--c-text);
+}
+.thumb > i.thumbHl {
+  background: var(--c-hl-yellow);
+}
+.rowTitle {
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowMeta {
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowKey {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+}
+.pickerFooter {
+  margin-top: 6px;
+  padding: 8px 10px 4px;
+  border-top: 0.5px solid var(--c-hairline);
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.page {
+  flex-shrink: 0;
+  padding-right: 4px;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+  font-feature-settings: "tnum";
+}
+.popOut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd-sm);
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.popOut:hover {
+  background: var(--c-secondary-hover);
+}
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+/* "● 1" margin badge (03H): 20 high, white, radius 10. */

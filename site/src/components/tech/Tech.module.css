@@ -1,0 +1,669 @@
+/* Tech grid — editorial v1 (tall centre), board node a2VM8. Values from tech.jsx. */
+.section {
+  width: 100%;
+  background: var(--c-canvas);
+  color: var(--c-ink);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 140px 120px;
+  background: var(--c-canvas);
+}
+
+.headline {
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  text-align: center;
+}
+
+.grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-top: 64px;
+  width: 1200px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+.colSide {
+  width: 288px;
+}
+
+.colWide {
+  width: 592px;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+}
+
+.cell {
+  --edge-light: 0 113 227;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  overflow: clip;
+  border-radius: 28px;
+  box-sizing: border-box;
+  letter-spacing: normal;
+  font-family: var(--font-sans);
+}
+
+/* Photo cells get a white edge light; light cells get a faint blue one. */
+.cell:has(> .bg) {
+  --edge-light: 255 255 255;
+}
+
+/* Pointer-following edge light: a 1.5 px ring masked over the cell border. */
+.cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle farthest-corner at var(--light-x, 50%) var(--light-y, 50%),
+    rgb(var(--edge-light) / 0.48) 0%,
+    rgb(var(--edge-light) / 0.18) 40%,
+    rgb(var(--edge-light) / 0) 84%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+
+.cell:hover::after {
+  opacity: 1;
+}
+
+/* Photo backing: <Picture> output fills the cell behind the text. */
+.bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.bg picture,
+.bg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photoTitle {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  text-align: center;
+  color: var(--c-ink);
+  letter-spacing: normal;
+}
+
+.gradientText {
+  position: relative;
+  z-index: 1;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  width: max-content;
+}
+
+/* ── Col 1 ─────────────────────────────────────────────────────────────── */
+.typstCell {
+  width: 288px;
+  height: 576px;
+  padding: 32px 24px 0;
+  background-color: #BCD3E0;
+}
+
+.typstCell img {
+  object-position: 50% 100%;
+}
+
+.typstTitle {
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.015em;
+}
+
+.overleafCell {
+  width: 288px;
+  height: 280px;
+  padding: 0 24px;
+  justify-content: center;
+  gap: 10px;
+  background: var(--c-canvas-2);
+}
+
+.overleafTitle {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 44px;
+  text-align: center;
+  white-space: pre-wrap;
+  background-image: linear-gradient(in oklab 180deg, #1D1D1F 0%, #86868B 100%);
+}
+
+.githubCell {
+  width: 288px;
+  height: 300px;
+  padding: 28px 24px 0;
+  background-color: #CFE3D6;
+}
+
+.githubCell img {
+  object-position: 50% 85%;
+}
+
+.githubTitle {
+  font-size: 21px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+}
+
+/* ── Col 2–3 ───────────────────────────────────────────────────────────── */
+.statCell {
+  width: 288px;
+  height: 280px;
+  justify-content: center;
+  gap: 4px;
+  background: var(--c-canvas-2);
+}
+
+.statLabel {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: normal;
+  color: #6E6E73;
+}
+
+.statValue {
+  font-family: var(--font-sans);
+  font-size: 88px;
+  font-weight: 600;
+  line-height: 92px;
+  letter-spacing: normal;
+  text-align: center;
+}
+
+.teal { background-image: linear-gradient(in oklab 135deg, #3DBBC7 0%, #1F8E9A 60%, #13606A 100%); }
+.blue { background-image: linear-gradient(in oklab 135deg, #4AA8FF 0%, #0071E3 55%, #0050A8 100%); }
+
+.latexCell {
+  width: 288px;
+  height: 280px;
+  padding: 26px 20px 0;
+  background-color: #F2D6C8;
+}
+
+.latexCell img {
+  object-position: 50% 80%;
+}
+
+.latexTitle {
+  font-size: 21px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+}
+
+.heroCell {
+  width: 592px;
+  height: 576px;
+  padding: 40px 32px 0;
+  gap: 12px;
+  background-color: #C9D6C5;
+}
+
+.heroCell img {
+  object-position: 50% 60%;
+}
+
+.heroTitle {
+  font-family: var(--font-sans);
+  font-size: 72px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 74px;
+  text-align: center;
+  white-space: pre-wrap;
+  background-image: linear-gradient(in oklab 180deg, #1D1D1F 0%, #3A3A3C 50%, #7C7C82 100%);
+}
+
+.heroSub {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 22px;
+  letter-spacing: normal;
+  text-align: center;
+  color: #6E6E73;
+}
+
+.platformsCell {
+  width: 592px;
+  height: 300px;
+  padding-top: 30px;
+  background: var(--c-canvas-2);
+}
+
+.platformsTitle {
+  font-family: var(--font-sans);
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 26px;
+  text-align: center;
+  color: var(--c-ink);
+}
+
+.platformsRow {
+  display: flex;
+  gap: 28px;
+  padding-top: 36px;
+}
+
+.platform {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  width: 150px;
+}
+
+.glyph {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 980px;
+  box-sizing: border-box;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badgeLabel {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+.badge[data-tone="ready"] { background: #E3F4E8; }
+.badge[data-tone="ready"] .dot { background: #1E8E3E; }
+.badge[data-tone="ready"] .badgeLabel { color: #1E7B36; }
+
+.badge[data-tone="building"] { background: #E5F0FC; }
+.badge[data-tone="building"] .dot { background: #0071E3; }
+.badge[data-tone="building"] .badgeLabel { color: #0066CC; }
+
+.badge[data-tone="next"] { background: #E8E8ED; }
+.badge[data-tone="next"] .dot { background: #86868B; }
+.badge[data-tone="next"] .badgeLabel { color: #6E6E73; }
+
+/* ── Col 4 ─────────────────────────────────────────────────────────────── */
+.sizeCell {
+  width: 288px;
+  height: 280px;
+  justify-content: center;
+  gap: 4px;
+  background: var(--c-canvas-2);
+}
+
+.zoteroCell {
+  width: 288px;
+  height: 280px;
+  padding: 26px 20px 0;
+  background-color: #D8CCE0;
+}
+
+.zoteroCell img {
+  object-position: 50% 80%;
+}
+
+.zoteroTitle {
+  font-size: 21px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+}
+
+.iconsRow {
+  display: flex;
+  gap: 16px;
+}
+
+.iconCell {
+  width: 136px;
+  height: 280px;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 12px;
+  background: var(--c-canvas-2);
+}
+
+.iconLabel {
+  font-family: var(--font-sans);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: normal;
+  text-align: center;
+  color: var(--c-ink);
+}
+
+.openCell {
+  width: 288px;
+  height: 300px;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 20px;
+  background: var(--c-canvas-2);
+}
+
+.openTitle {
+  font-family: var(--font-sans);
+  font-size: 48px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 50px;
+  text-align: center;
+  white-space: pre-wrap;
+  background-image: linear-gradient(in oklab 135deg, #E9A34D 0%, #B0702A 55%, #7E4E1A 100%);
+}
+
+.openSub {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: normal;
+  text-align: center;
+  color: #6E6E73;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell::after {
+    transition: none;
+  }
+
+  .cell:hover::after {
+    background: linear-gradient(
+      rgb(var(--edge-light) / 0.28),
+      rgb(var(--edge-light) / 0.28)
+    );
+  }
+}
+
+@media (max-width: 1068px) {
+  .inner {
+    padding: 88px 24px;
+  }
+
+  .grid {
+    width: 100%;
+    max-width: 592px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .col,
+  .colSide,
+  .colWide {
+    width: 100%;
+  }
+
+  .cell,
+  .typstCell,
+  .overleafCell,
+  .githubCell,
+  .statCell,
+  .latexCell,
+  .heroCell,
+  .platformsCell,
+  .sizeCell,
+  .zoteroCell,
+  .iconsRow,
+  .iconCell,
+  .openCell {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .iconsRow {
+    display: flex;
+  }
+
+  .heroCell,
+  .platformsCell {
+    width: 100%;
+  }
+
+  .col > .cell {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .row > .cell,
+  .iconsRow > .cell {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+@media (max-width: 734px) {
+  .inner {
+    padding: 64px 16px;
+  }
+
+  .headline {
+    font-size: clamp(32px, 9vw, 48px);
+    line-height: 1.08;
+  }
+
+  .grid {
+    max-width: 100%;
+    padding-top: 40px;
+    gap: 12px;
+  }
+
+  .col {
+    gap: 12px;
+  }
+
+  .row,
+  .iconsRow {
+    gap: 12px;
+  }
+
+  .cell {
+    border-radius: 20px;
+    min-width: 0;
+  }
+
+  .typstCell {
+    height: 420px;
+    padding: 24px 16px 0;
+  }
+
+  .overleafCell {
+    height: 220px;
+    padding: 0 12px;
+  }
+
+  .overleafTitle {
+    font-size: 28px;
+    line-height: 32px;
+  }
+
+  .githubCell {
+    height: 240px;
+    padding: 20px 14px 0;
+  }
+
+  .githubTitle {
+    font-size: 18px;
+    line-height: 23px;
+  }
+
+  .statCell,
+  .sizeCell {
+    height: 200px;
+    padding-inline: 8px;
+  }
+
+  .statValue {
+    font-size: clamp(36px, 10.5vw, 64px);
+    line-height: 1.02;
+  }
+
+  .statLabel {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .latexCell {
+    height: 220px;
+    padding: 20px 10px 0;
+  }
+
+  .latexTitle {
+    font-size: 17px;
+    line-height: 22px;
+  }
+
+  .heroCell {
+    height: auto;
+    padding: 28px 16px 32px;
+  }
+
+  .heroTitle {
+    font-size: clamp(38px, 10.5vw, 56px);
+    line-height: 1.04;
+  }
+
+  .heroSub {
+    font-size: 14px;
+    line-height: 19px;
+  }
+
+  .platformsCell {
+    height: auto;
+    padding: 24px 8px 26px;
+  }
+
+  .platformsTitle {
+    font-size: 18px;
+    line-height: 23px;
+    padding-inline: 8px;
+  }
+
+  .platformsRow {
+    gap: 4px;
+    padding-top: 24px;
+    justify-content: center;
+  }
+
+  .platform {
+    width: auto;
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .glyph {
+    height: 50px;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .badge {
+    padding-inline: 8px;
+    height: 24px;
+  }
+
+  .badgeLabel {
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  .zoteroCell {
+    height: 230px;
+    padding: 20px 12px 0;
+  }
+
+  .zoteroTitle {
+    font-size: 17px;
+    line-height: 22px;
+  }
+
+  .iconCell {
+    height: 200px;
+    padding: 0 8px;
+    gap: 12px;
+  }
+
+  .iconCell .glyph {
+    width: 44px;
+    height: 44px;
+  }
+
+  .iconLabel {
+    font-size: 16px;
+    line-height: 21px;
+  }
+
+  .openCell {
+    height: 220px;
+  }
+
+  .openTitle {
+    font-size: 38px;
+    line-height: 40px;
+  }
+}

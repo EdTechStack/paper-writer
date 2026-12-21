@@ -1,0 +1,20 @@
+[package]
+name = "typst-tools"
+description = "typst-syntax helpers: outline, cite scan, word count, AST edits, diff markup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+typst-syntax.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+insta.workspace = true
+criterion = "0.7"
+
+[[bench]]
+name = "diffmark"
+harness = false

@@ -1,0 +1,43 @@
+\chapter{System}
+\label{chap:system}
+
+\section{Pipeline}
+
+Figure~\ref{fig:pipeline} shows the four stages of the system. The query is
+normalised, both retrievers produce a ranked list, the lists are fused, and a
+revision filter removes passages that are incompatible with the selected
+machine.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{pipeline.png}
+  \caption{Normalisation, hybrid retrieval, fusion and revision filtering.}
+  \label{fig:pipeline}
+\end{figure}
+
+\section{Hybrid Retrieval}
+
+The sparse retriever is BM25 with field weights for headings and tables
+\parencite{fenwick2009weighted}. The dense retriever is a bi-encoder trained on
+question--passage pairs from the previous year \parencite{ballard2020twotower}.
+We fuse the two rankings with reciprocal rank fusion, as in
+Equation~\ref{eq:rrf}:
+\begin{equation}
+  \operatorname{RRF}(p) = \frac{1}{60 + r_s(p)} + \frac{1}{60 + r_d(p)}.
+  \label{eq:rrf}
+\end{equation}
+
+\section{Revision Filter}
+
+Each passage carries a validity interval $[a,b]$ and a family. Given the
+selected machine with revision date $d$, a passage is compatible when
+$a \le d \le b$ and the family matches. The filter runs after fusion, so it
+never changes the ranking of compatible passages. When no compatible passage
+is found, the system says so instead of returning an older revision.
+
+\section{Answer Generation}
+
+The top five compatible passages are passed to a language model with a prompt
+that asks for a short answer and a citation. The citation includes the manual
+revision, so the technician can verify the source. If the model cannot ground
+its answer in the passages, it returns \enquote{not found}.

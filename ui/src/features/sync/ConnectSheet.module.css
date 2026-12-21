@@ -1,0 +1,223 @@
+/* 10B "Change…" sheet (560 wide, 40 px side padding). */
+.body {
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px 40px 0;
+}
+.title {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--c-text);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+}
+.subtitle {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 19px;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 22px 40px 28px;
+}
+.current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-row);
+  background: var(--c-accent-soft);
+}
+.currentIcon {
+  display: inline-flex;
+  color: var(--c-accent);
+}
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.listTitle {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: var(--r-row);
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--c-separator);
+  text-align: left;
+  transition: background-color var(--fade-fast);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row:hover {
+  background: var(--c-fill-hover);
+}
+.rowCurrent {
+  background: var(--c-accent-soft);
+}
+.rowText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.rowTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowMeta {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.rowAction {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+.create {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 4px;
+}
+.createRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.createPrefix {
+  color: var(--c-text-3);
+  font-family: var(--f-code);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-item);
+  outline: none;
+  background: var(--c-field);
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.input:focus {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.privateRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding-top: 2px;
+}
+.muted {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.error {
+  margin: 0;
+  color: var(--c-danger);
+  font-size: 12px;
+  line-height: 17px;
+}
+.link {
+  align-self: flex-start;
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: 3px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+}
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-row);
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.stepNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+}

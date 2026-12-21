@@ -1,0 +1,39 @@
+% Paper Writer settings. Document Settings edits the value group of these
+% `\twset` macros; comments and layout stay as they are.
+\makeatletter
+\def\twset#1#2{\expandafter\gdef\csname tw@#1\endcsname{#2}}
+\def\twget#1{\csname tw@#1\endcsname}
+\makeatother
+
+% Title page
+\twset{title}{When to Retrieve: Adaptive Retrieval for Grounded Generation}
+\twset{subtitle}{}
+\twset{author}{Lena Hoffmann}
+\twset{email}{lena@uni-muenster.de}
+\twset{university}{University of Münster}
+\twset{degree}{Master of Science}
+\twset{supervisor}{}
+\twset{first-assessor}{}
+\twset{second-assessor}{}
+\twset{date}{2027-02-14}
+\twset{logo}{}
+\twset{lang}{english}
+\twset{kind}{Master's Thesis}
+
+% Document parts
+\twset{parts-before}{abstract,toc,list-of-figures,list-of-tables,acknowledgements}
+\twset{parts-after}{bibliography,appendix,declaration}
+\twset{part-abstract}{true}
+\twset{part-toc}{true}
+\twset{part-list-of-figures}{false}
+\twset{part-list-of-tables}{false}
+\twset{part-acknowledgements}{false}
+\twset{part-bibliography}{true}
+\twset{part-appendix}{false}
+\twset{part-declaration}{true}
+\twset{toc-depth}{2}
+
+% Typography
+\twset{body-font}{Libertinus Serif}
+\twset{body-size}{11}
+\twset{citation-style}{authoryear}

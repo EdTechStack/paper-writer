@@ -1,0 +1,37 @@
+/*
+ * 05a rule 7: every floating bottom bar is one 36 px glass pill on one line.
+ * Consumers compose `.bar` with a `.line` position (inside an inset pane,
+ * bottom 12 = 20 px above the window bottom).
+ */
+.bar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--glass-pill-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pill);
+}
+/* Absolute placement on the bottom line. */
+.line {
+  position: absolute;
+  bottom: 12px;
+  z-index: 5;
+}
+.left {
+  left: 14px;
+}
+.right {
+  right: 14px;
+}
+/* Centred in the pane: give the pane `position: relative`. */
+.center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Reader column: 20 px above the window bottom (Main is not inset there). */
+.windowLine {
+  bottom: 20px;
+}

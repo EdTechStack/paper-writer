@@ -1,0 +1,236 @@
+# Build, verify, sign and publish the on-demand components (overview §10,
+# Issue 1 §5.1, Issue 7 §2): Typst engine per target, thesis fonts, CSL styles,
+# the Münster template. Publishes the versioned release `components-YYYY.MM.N`
+# (never "latest": app releases own that) and refreshes the fixed
+# `components-current` release with components.json + .minisig only.
+# The app fetches
+# https://github.com/EdTechStack/paper-writer/releases/download/components-current/components.json
+# and every archive URL in the manifest points at the versioned release.
+#
+# Needs (docs/plan/owner-setup.md): secrets MINISIGN_SECRET_KEY,
+# MINISIGN_PASSWORD in the `release` environment.
+name: Release components
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (components-YYYY.MM.N); required to publish"
+        type: string
+        default: ""
+      publish:
+        description: "Publish the releases (otherwise build + verify only)"
+        type: boolean
+        default: false
+  push:
+    tags: ["components-*"]
+
+concurrency:
+  group: release-components
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.target }})
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: engine-${{ matrix.target }}
+
+      - name: Build tw-typst-engine (release-engine profile)
+        run: cargo build -p typst-engine --profile release-engine --target ${{ matrix.target }}
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          source components/lib/common.sh
+          bin="target/${{ matrix.target }}/release-engine/tw-typst-engine"
+          file "$bin"
+          ls -l "$bin"
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            "$bin" --version
+          fi
+          version="$(grep -E '^typst = "=' crates/typst-engine/Cargo.toml | sed -E 's/.*"=([0-9.]+)".*/\1/')"
+          stage="$(mktemp -d)"
+          cp "$bin" "$stage/tw-typst-engine"
+          mkdir -p dist
+          pack "$stage" "dist/tw-typst-engine-$version-${{ matrix.target }}.tar.zst"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: engine-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  package:
+    name: Pack, verify, sign, publish
+    needs: engine
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    # contents: create/edit releases; id-token + attestations: provenance.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TW_STRICT_SOURCES: "1"
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: Tools
+        run: brew install minisign zstd
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: engine-*
+          path: dist
+          merge-multiple: true
+
+      - name: Pack fonts, styles, template, dictionaries
+        run: |
+          set -euo pipefail
+          components/lib/pack-fonts.sh "$PWD/dist"
+          components/lib/pack-styles.sh "$PWD/dist"
+          components/lib/pack-template-uni-ms.sh "$PWD/dist"
+          components/lib/pack-dicts.sh "$PWD/dist"
+          rm -rf dist/cache
+          ls -l dist
+
+      # CI compiles the scaffold (all 3 variants, en/de, final/review) with the
+      # engine we are about to publish and fails on errors (Issue 1 §6.2). The
+      # x86_64 build is the same source; it is checked by `file` + size here.
+      - name: Verify (unsigned dev manifest, aarch64 engine)
+        run: |
+          set -euo pipefail
+          python3 -I components/lib/make-manifest.py --dist "$PWD/dist" \
+            --base-url "file://$PWD/dist/" --out "$RUNNER_TEMP/dev-manifest.json" --dev
+          TW_COMPONENTS_MANIFEST="file://$RUNNER_TEMP/dev-manifest.json" TW_EVIDENCE_DIR="$RUNNER_TEMP/evidence" \
+            cargo test -p components --test e2e_dev_manifest -- --nocapture
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: thumbnails
+          path: ${{ runner.temp }}/evidence/
+
+      - name: Release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            tag="${INPUT_TAG}"
+          else
+            tag="components-dev-${GITHUB_RUN_NUMBER}"
+          fi
+          # Tag pushes publish too, so they get the same name check.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] || { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish }}" = "true" ]; }; then
+            case "$tag" in
+              components-[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9]*)
+                ;;
+              *)
+                echo "::error::Publishing needs a components-YYYY.MM.N tag, got '$tag'"
+                exit 1
+                ;;
+            esac
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Sign archives and manifest
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          [ -n "$MINISIGN_SECRET_KEY" ] || { echo "::error::MINISIGN_SECRET_KEY missing (owner-setup step 3)"; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/components.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          sign() {
+            # minisign reads the password from stdin when it is not a terminal.
+            printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$key" -m "$1" -x "$1.minisig" \
+              -t "paper-writer components $TAG $(basename "$1")"
+          }
+          for f in dist/*.tar.zst; do sign "$f"; done
+          python3 -I components/lib/make-manifest.py --dist "$PWD/dist" \
+            --base-url "https://github.com/$REPO/releases/download/$TAG/" \
+            --out dist/components.json
+          sign dist/components.json
+          rm -f "$key"
+          # Sanity: every archive entry carries its signature.
+          python3 -I -c 'import json,sys; m=json.load(open("dist/components.json")); bad=[c["id"] for c in m["components"] if c.get("offered", True) and not c.get("minisig")]; sys.exit(f"unsigned: {bad}" if bad else 0)'
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 ./*.tar.zst ./*.tar.zst.minisig components.json components.json.minisig > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            dist/*.tar.zst
+            dist/*.tar.zst.minisig
+            dist/components.json
+            dist/components.json.minisig
+            dist/SHA256SUMS
+
+      - name: Publish versioned components release
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --repo "$REPO" --latest=false --target "$GITHUB_SHA" \
+            --title "Components $TAG" \
+            --notes "Typst engine, thesis fonts, citation styles and templates for Paper Writer (commit $GITHUB_SHA)." \
+            dist/*.tar.zst dist/*.tar.zst.minisig dist/components.json dist/components.json.minisig dist/SHA256SUMS
+
+      # Fixed release the app reads. Only the two manifest files; replaced in
+      # place with --clobber and never marked "latest".
+      - name: Update components-current
+        if: ${{ github.event_name == 'push' || inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view components-current --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload components-current --repo "$REPO" --clobber \
+              dist/components.json dist/components.json.minisig
+          else
+            gh release create components-current --repo "$REPO" --latest=false --target "$GITHUB_SHA" \
+              --title "Components (current)" \
+              --notes "Current components manifest for Paper Writer. Replaced in place; the archives live in the versioned components release." \
+              dist/components.json dist/components.json.minisig
+          fi

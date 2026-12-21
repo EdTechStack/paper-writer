@@ -1,0 +1,47 @@
+\chapter{Introduction}
+\label{chap:introduction}
+
+Engineers spend a surprising amount of their day looking things up. A single
+maintenance question may require a datasheet, a service bulletin and three
+pages of an internal wiki. Search over such a corpus is not a web search: the
+vocabulary is specialised, the documents are long, and an answer that quotes
+the wrong revision is worse than no answer at all. A retreival system that
+cannot tell revisions apart is a liability.
+
+Retrieval-augmented generation (RAG) has made this problem practical
+\parencite{abernathy2020selecting}. Instead of expecting a language model to memorise
+every manual, a retriever selects a handful of passages and the model answers
+from them. The quality of the final answer is bounded by the quality of those
+passages. This observation motivates the central question of the thesis:
+
+\begin{quote}
+When does lexical retrieval beat dense retrieval on technical documents, and
+can a simple fusion of the two close the remaining gap?
+\end{quote}
+
+\section{Motivation}
+
+Sparse methods such as BM25 score a document by weighted term overlap
+\parencite{fenwick2009weighted}. They are fast, interpretable and need no
+training data. Dense methods encode queries and passages into one vector space
+\parencite{ballard2020twotower}. They handle synonyms and paraphrases, but they
+require a model, a vector index and a great deal of memory. Both families are
+well understood in isolation; less is known about their behaviour on the long,
+structured documents that engineers actually read.
+
+\section{Contributions}
+
+This thesis makes three contributions.
+\begin{enumerate}
+  \item A reproducible benchmark of 4\,800 technical questions over 61\,000
+        manual pages, with revision-aware relevance judgements.
+  \item A controlled comparison of BM25, a bi-encoder and a late-interaction
+        model under the same tokenisation and latency budget
+        \parencite{dahlgren2020tokenlevel}.
+  \item A hybrid ranker that needs no additional training and improves recall
+        at ten without increasing the index size.
+\end{enumerate}
+
+Chapter~\ref{chap:related} reviews prior work, Chapter~\ref{chap:method}
+describes the pipeline, Chapter~\ref{chap:evaluation} reports the experiments,
+and Chapter~\ref{chap:conclusion} summarises the findings.

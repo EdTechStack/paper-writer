@@ -1,0 +1,58 @@
+% !TEX program = pdflatex
+% Overleaf-style thesis export: root file at the project root, chapters in
+% chapters/, figures in figures/, bibliography in references.bib.
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=3cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[backend=biber,style=authoryear,sorting=nyt]{biblatex}
+\usepackage{csquotes}
+
+\addbibresource{references.bib}
+\graphicspath{{figures/}}
+
+\linespread{1.25}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\title{Sparse and Dense Retrieval for Technical Question Answering}
+\author{Elena Vogt\\University of M\"unster}
+\date{Master's thesis\\February 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Technical question answering needs a retrieval stage that is both accurate and
+cheap enough to run for every query. This thesis compares lexical sparse
+retrieval with learned dense retrieval on a corpus of engineering manuals.
+We find that a tuned BM25 baseline remains competitive on exact terminology,
+while a dense encoder wins on paraphrased questions and across languages. A
+hybrid that fuses both rankings improves recall by nine points over either
+system alone. The main cost is not the encoder but the index: approximate
+nearest-neighbour search and a compact passage store decide whether the
+approach fits on a laptop.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\include{chapters/01-introduction}
+\include{chapters/02-related-work}
+\include{chapters/03-method}
+\include{chapters/04-evaluation}
+\include{chapters/05-conclusion}
+
+\printbibliography
+
+\end{document}

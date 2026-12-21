@@ -1,0 +1,39 @@
+\chapter{Data}
+\label{chap:data}
+
+\section{Corpus}
+
+The corpus contains 61\,000 pages from 940 manuals in English and German.
+Every page has a product family, a revision label and a publication date. The
+revision label follows the manufacturer's scheme, which is not monotonic: a
+higher number is not always newer. We therefore normalise labels to validity
+intervals during ingestion.
+
+\section{Questions}
+
+The evaluation set contains 4\,800 questions written by service engineers. Each
+question has a short answer span and a revision constraint. We split by product
+family so that no family appears in both development and test data. This is
+stricter than a random split and avoids optimistic estimates.
+
+\section{Preprocessing}
+
+Pages are converted to text with their section hierarchy intact. Tables are
+kept as tables where possible because torque values and part numbers are
+frequently tabulated. We remove navigation elements and page headers, then
+chunk the text into 180-token passages with 30-token overlap. Chunks inherit
+the revision metadata of their page.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    Split & Questions & Families \\
+    \midrule
+    Development & 1\,200 & 210 \\
+    Test        & 3\,600 & 730 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Size of the evaluation splits.}
+  \label{tab:splits}
+\end{table}

@@ -1,0 +1,116 @@
+---
+/** Global nav (board a2TXC) + Features menu (a2U0M). Sticky, light/dark adaptive. */
+import LogoGlyph from "./LogoGlyph.astro";
+import OSSwitcher from "./OSSwitcher";
+import FeaturesMenu from "./FeaturesMenu";
+import HighlightsMenu from "./HighlightsMenu";
+import MobileNav from "./MobileNav";
+import { product } from "~/data/product";
+import { isCurrentNav, navPage } from "./active";
+import styles from "./GlobalNav.module.css";
+
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const home = base;
+const page = navPage(Astro.url.pathname, base);
+const roadmapCurrent = isCurrentNav(Astro.url.pathname, base, "roadmap");
+const docsCurrent = isCurrentNav(Astro.url.pathname, base, "docs");
+const anchors = {
+  highlights: `${base}#highlights`,
+  technical: `${base}#technical`,
+};
+---
+<header class={styles.nav} data-section="nav" data-nav-tone="light" data-nav-page={page}>
+  <nav class={styles.row} aria-label="Main">
+    <a class={styles.logo} href={home} aria-label="Paper Writer home">
+      <LogoGlyph />
+      <span class={styles.logoText}>Paper Writer</span>
+    </a>
+    <HighlightsMenu client:load base={base} landing={page === "landing"} />
+    <FeaturesMenu client:load technicalHref={anchors.technical} base={base} landing={page === "landing"} />
+    <a class={styles.item} href={anchors.technical}>Technical</a>
+    <a
+      class:list={[styles.item, roadmapCurrent && styles.itemActive]}
+      aria-current={roadmapCurrent ? "page" : undefined}
+      href={`${base}roadmap/`}>Roadmap</a>
+    <a
+      class:list={[styles.item, docsCurrent && styles.itemActive]}
+      aria-current={docsCurrent ? "page" : undefined}
+      href={`${base}docs/`}>Docs</a>
+    <a class={styles.item} href={product.repoUrl}>GitHub</a>
+    <OSSwitcher client:load popover />
+    <span class={styles.mobileOnly}>
+      <MobileNav
+        client:load
+        base={base}
+        roadmapHref={`${base}roadmap/`}
+        docsHref={`${base}docs/`}
+        technicalHref={anchors.technical}
+        highlightsHref={anchors.highlights}
+        githubHref={product.repoUrl}
+        roadmapCurrent={roadmapCurrent}
+        docsCurrent={docsCurrent}
+        landing={page === "landing"}
+      />
+    </span>
+  </nav>
+</header>
+
+<script>
+  // Deep link `#highlights-3`: scroll the section into view so the client:visible carousel hydrates.
+  (() => {
+    const jump = () => {
+      if (!/^#highlights-\d+$/.test(window.location.hash)) return;
+      const section = document.getElementById("highlights");
+      if (!section) return;
+      const top = Math.max(0, section.getBoundingClientRect().top + window.scrollY);
+      window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
+    };
+    jump();
+    window.addEventListener("hashchange", jump);
+  })();
+</script>
+
+<script>
+  import { navLineRootMargin, resolveNavTone, toneOf, type NavTone } from "./tone";
+
+  const header = document.querySelector<HTMLElement>("header[data-nav-tone]");
+  const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-nav]"));
+  if (header && sections.length > 0) {
+    const order = new Map<HTMLElement, number>();
+    sections.forEach((section, index) => order.set(section, index));
+    const active = new Map<HTMLElement, NavTone>();
+    let observer: IntersectionObserver | undefined;
+    let resizeTimer: number | undefined;
+
+    const apply = () => {
+      const tone = resolveNavTone(
+        Array.from(active.entries(), ([element, tone]) => ({ order: order.get(element) ?? 0, tone })),
+      );
+      if (header.dataset.navTone !== tone) header.dataset.navTone = tone;
+    };
+
+    const observe = () => {
+      observer?.disconnect();
+      active.clear();
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const element = entry.target as HTMLElement;
+            if (entry.isIntersecting) active.set(element, toneOf(element.dataset.nav));
+            else active.delete(element);
+          }
+          apply();
+        },
+        { rootMargin: navLineRootMargin(window.innerHeight), threshold: 0 },
+      );
+      for (const section of sections) observer.observe(section);
+    };
+
+    observe();
+    window.addEventListener("resize", () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(observe, 120);
+    });
+  }
+</script>

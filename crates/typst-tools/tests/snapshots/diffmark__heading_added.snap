@@ -1,0 +1,13 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Insert@5, 2:Insert@7
+---
+= Chapter
+
+Text.
+
+== #tw-ins[#metadata(1)<tw-change-1>Critique and filtering]
+
+#tw-ins[#metadata(2)<tw-change-2>Retrieving is only half of the problem.]

@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Paper Writer does not work as expected.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please fill in every field. The Help menu item
+        **Report a Bug…** pre-fills the version, OS and engine fields for you.
+
+        **Never include private keys, GitHub tokens or unpublished paper text.**
+        Logs live in `~/Library/Logs/Paper Writer/`; remove personal paths and
+        tokens before attaching them.
+  - type: input
+    id: version
+    attributes:
+      label: Paper Writer version
+      description: From the About window (Paper Writer › About Paper Writer), e.g. 0.9.0 (rc.1).
+      placeholder: "0.9.0 (rc.1)"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: macOS version and chip
+      description: Apple menu › About This Mac. Include Apple silicon or Intel.
+      placeholder: "macOS 14.6 (23G80), Apple silicon"
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine
+      description: Typst or LaTeX, with the version shown in Paper Writer's Settings.
+      placeholder: "Typst 0.15.1"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do, in order? A small project or minimal document helps.
+      placeholder: |
+        1. Open a project with ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Include the exact error message or a screenshot if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. Paste the relevant lines or drag in a log file with personal paths removed.
+      render: text
+    validations:
+      required: false

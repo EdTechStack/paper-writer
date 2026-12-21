@@ -1,0 +1,28 @@
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  background: var(--c-dot-off);
+  transition: background-color var(--fade-base);
+}
+.active {
+  background: var(--c-accent);
+}
+.pager {
+  gap: 4px;
+}
+.pager .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--c-text-5);
+}
+.pager .active {
+  background: var(--c-accent);
+}

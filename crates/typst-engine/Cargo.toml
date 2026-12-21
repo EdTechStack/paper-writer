@@ -1,0 +1,50 @@
+[package]
+name = "typst-engine"
+description = "tw-typst-engine sidecar binary (built per Typst version)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# This binary is released separately per Typst version (components). It only
+# depends on the protocol crate, never on app crates.
+[dependencies]
+engine-protocol.workspace = true
+typst = "=0.15.1"
+typst-layout = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-render = "=0.15.1"
+typst-svg = "=0.15.1"
+typst-ide = "=0.15.1"
+typst-kit = { version = "=0.15.1", default-features = false, features = [
+  "scan-fonts",
+  "universe-packages",
+  "system-downloader",
+  "datetime",
+] }
+comemo = "0.5.1"
+ecow = "0.2"
+# Same version Typst 0.15.1 uses (no extra build): bibliography formatting.
+hayagriva = "=0.10.1"
+serde.workspace = true
+serde_json.workspace = true
+chrono = { workspace = true }
+mimalloc = { version = "0.1", default-features = false }
+
+[dev-dependencies]
+criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+engine-host.workspace = true
+typst-tools.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "tw-typst-engine"
+path = "src/main.rs"
+
+[[bench]]
+name = "incremental"
+harness = false

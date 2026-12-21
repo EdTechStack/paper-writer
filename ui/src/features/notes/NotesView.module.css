@@ -1,0 +1,81 @@
+/* Notes view (07A): list column 356 + editor pane (fills the main column, toolbar band included). */
+.view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+/* 00H project filter (Paper YUN-0): 30 high, white radius 8, --sh-select. */
+.projectSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  text-align: left;
+}
+.projectSelect:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-select);
+}
+.projectIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.projectLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.projectCount {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 16px;
+}
+.projectMenu {
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+}
+.projectOption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: transparent;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+}
+.projectOption:hover {
+  background: var(--c-fill-hover);
+}
+.projectOption[aria-selected="true"] {
+  font-weight: var(--w-semibold);
+}
+.projectSub {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-regular);
+}
+.projectSep {
+  height: 0.5px;
+  margin: 4px 6px;
+  background: var(--c-separator);
+}

@@ -1,0 +1,329 @@
+/*
+ * Design tokens (overview §7). Names are normative; values come from the Paper
+ * file "Thesis App" (verified with get_jsx / get_computed_styles). Dark mode is a
+ * later token swap: never hard-code colors in components, always reference these.
+ */
+:root {
+  color-scheme: light;
+
+  /* ── 7.1 Color ─────────────────────────────────────────────── */
+  --c-accent: #2f6beb;
+  --c-accent-text: #2453c8; /* accent for small text on soft/pill fills (≥ 4.5:1) */
+  --c-text-pill: #63636a; /* neutral chip text on --c-fill-pill-grey (4.6:1) */
+  --c-accent-soft: #eaf0fd;
+  --c-accent-line: #f3f6fd;
+  --c-accent-tint-1: #7fa3f2;
+  --c-accent-tint-2: #b9cbf7;
+  --c-accent-pill: #e9f0fe; /* kind pill bg (00B "Master's Thesis") */
+  --c-accent-wash: #2f6beb14; /* current outline chapter row (03A) */
+  --c-accent-hover: #2a62dc; /* primary hover (not drawn in Paper) */
+  --c-accent-loader-from: #2f6beb33; /* launch loader gradient start (00A) */
+  --c-on-accent-track: #ffffff59; /* spinner track on primary buttons */
+  --c-secondary-hover: #f7f7f9; /* white control hover (not drawn in Paper) */
+  --c-chip-bg: #ffffffe6; /* status chip on thumbnails (00B) */
+  --c-warning-soft: #ff9f0a1f;
+  --c-danger-soft: #ff3b301a;
+  --c-accent-ring-soft: #2f6beb55; /* outline pill ring ("Free", 11E) */
+  --c-text: #1d1d1f;
+  --c-text-strong: #000000;
+  --c-text-2: #3a3a3c;
+  --c-text-3: #6e6e73;
+  /* Meta that must meet 4.5:1 at any size (eyebrows, small structural labels). */
+  --c-text-meta: #6e6e73;
+  /* 3.4:1: only non-essential meta ≥ 11 px (counts, timestamps); never body copy. */
+  --c-text-4: #8a8a8e;
+  --c-text-5: #c7c7cc;
+  --c-dot-off: #d1d1d6;
+  --c-bg: #ffffff;
+  --c-sidebar: #f3f4f8;
+  --c-canvas: #f1f2f6;
+  --c-field: #f3f4f8; /* filled text field, form segmented track (11B, 11F, 10A) */
+  --c-fill-search: #0000000b;
+  --c-fill-segmented: #0000000d; /* toolbar segmented track (00B, 03A) */
+  --c-shadow-soft: #0000000d; /* 1px control shadow (09A dropdown) */
+  --c-fill-pill-grey: #f0f1f4; /* engine pill "Typst", mono tags */
+  --c-fill-hover: #0000000a; /* row hover (not drawn in Paper; macOS-like) */
+  --c-fill-pressed: #00000012; /* project header while switcher is open (00E) */
+  --c-hairline: #00000014;
+  --c-separator: #e5e5ea;
+  --c-handle: #d1d5de;
+  --c-track: #e8ebf2;
+  --c-progress-track: #eef0f4; /* 11D row progress */
+  --c-spinner-track: #d6e2fb; /* 11D spinner arc track */
+  --c-scrim: #1d1d1f33; /* sheets (00C) */
+  --c-scrim-light: #1d1d1f2e; /* palette (00F), settings (10A) */
+  --c-alert-bg: #f6f6f8f2; /* 04A-tex shell-escape alert */
+  --c-on-accent: #ffffff; /* text on a filled accent button */
+  --c-palette-footer: #f8f9fb;
+  --c-success: #34c759;
+  --c-success-soft: #e8f7ec; /* university match chip (11B), medallion halo (11G) */
+  --c-success-text: #1f7f37; /* 5.1:1 on white (was #248A3D at 4.4:1) */
+  --c-success-wash: #f0faf3; /* fresh "Last exports" row (09B) */
+  --c-success-text-2: #1f8a47; /* "Submitted" chip */
+  --c-warning: #ff9f0a;
+  --c-warning-text: #a15c00;
+  --c-warning-banner: #fff4e5; /* 05D sync-conflict banner */
+  --c-warning-banner-line: #f5d6a8;
+  --c-danger: #ff3b30;
+  --c-danger-text: #d70015; /* red text on a light fill: 5.4:1 (--c-danger is 3.6:1) */
+  --c-traffic-close: #ff5f57;
+  --c-traffic-min: #febc2e;
+  --c-traffic-max: #28c840;
+  --c-hl-yellow: #ffd43b;
+  --c-hl-yellow-text-bg: #ffd43b73;
+  --c-hl-yellow-line: #ffe57a; /* highlighted line in PaperThumb (03A) */
+  --c-hl-green: #5cc882;
+  --c-hl-blue: #7fa3f2;
+  --c-hl-pink: #f59ab8;
+  --c-page-line: #e3e3e8; /* text lines on typographic mini pages (00D) */
+  --c-page-figure: #eef2fb;
+  --c-syn-keyword: #b04a9b;
+  --c-syn-string: #a35f00;
+  --c-syn-label: #2e8a7a;
+  --c-syn-ref: #2f6beb;
+  --c-syn-comment: #8a8a8e;
+  --c-editor-selection: #2f6beb29; /* text selection (03A) */
+  --c-editor-flash: #2f6beb1f; /* jump target line flash, fades over 600 ms (Issue 2 §3) */
+  --c-editor-error-line: #fff5f4; /* line with a compile error (03E) */
+  --g-avatar: linear-gradient(in oklab 160deg, #a9bef4 0%, #5f86e8 100%);
+  --g-avatar-github: linear-gradient(in oklab 160deg, #8fb0f7 0%, #2f6beb 100%);
+  --g-doc-tile: linear-gradient(in oklab 180deg, #ffffff 0%, #f1f2f5 100%);
+  --g-hero-panel: linear-gradient(in oklab 160deg, #e3ebfd 0%, #f1f4fc 100%);
+  --c-dropzone-border: #bfcdef;
+  --c-dropzone-bg: #f8fafe;
+  --c-dropzone-active-bg: #2f6beb0a;
+  --c-dropzone-neutral-bg: #fafafb; /* 00P-tex Overleaf zip drop zone */
+  --c-dropzone-error-border: #f3b5af; /* 00Q-tex import tile error */
+  --c-dropzone-error-bg: #fff7f6;
+  --c-chapter-track: #dde3f0; /* hero chapter bars, not started (00B) */
+  --c-chapter-partial: #d6e1fb; /* rest of the current chapter's bar (00B) */
+  --c-page-rule: #d8d8dc; /* short rule under a mini-page title (00B) */
+  --c-launch-sheet-line: #d3daea; /* stacked-sheets glyph outlines (00A) */
+  --c-launch-sheet-top: #e6eefe; /* top sheet of the glyph (00A) */
+  /* Library (Issue 3, 01A–01H) */
+  --c-read-track: #e3e6ee; /* READ bar track (01A) */
+  --c-cite-chip: #eef2fc; /* "Ch 2" chip on a white row (01A) */
+  --c-shimmer-accent: #dce5fa; /* pending row shimmer peak (01B) */
+  --c-shimmer-grey: #e9ebf1; /* pending row grey shimmer peak (01B) */
+  --c-drop-overlay: #2f6beb14; /* 01B drop overlay tint */
+  --c-hl-match: #fce38a; /* 01E "Highlight: …" bar */
+  --c-clear-disc: #8a8a8e; /* 01E search clear ⓧ (icons need 3:1) */
+  --g-inspector-preview: linear-gradient(in oklab 180deg, #eef2fb 0%, #f6f7fb 100%); /* 01A preview tile */
+  --sh-inspector-page: 0 0 0 0.5px #0000001a, 0 6px 18px #283c8224; /* 01A/01G page on a tile */
+  --sh-float-card: 0 0 0 0.5px #0000001a, 0 8px 30px #1d1d1f1f; /* 01A batch bar, 01B drop card */
+  --sh-search-focus: 0 0 0 1px #2f6beb, 0 0 0 3.5px #2f6beb59; /* 01E focused toolbar search */
+
+  /* ── 7.2 Typography ────────────────────────────────────────── */
+  --f-ui: "DM Sans", sans-serif;
+  --f-code: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --f-serif: "Libertinus Serif", "Iowan Old Style", Georgia, serif;
+  --w-regular: 400;
+  --w-medium: 510;
+  --w-semibold: 590;
+  --w-bold: 700;
+
+  /* ── 7.3 Radius, elevation, materials ──────────────────────── */
+  --r-page: 2px;
+  --r-tag: 5px; /* mono tags "Default", "acl.sty" (00D), small kbd "esc" (00F) */
+  --r-chip: 6px; /* kind/engine pills (00B), keycaps (11G) */
+  --r-item: 7px;
+  --r-field: 8px;
+  --r-row: 9px;
+  --r-control: 10px; /* 40 px fields + form segmented (11B), sheet buttons (00C) */
+  --r-card: 12px;
+  --r-menu: 12px; /* glass menu (00E) */
+  --r-tile: 14px;
+  --r-pop: 14px;
+  --r-sheet: 16px;
+  --r-window: 18px; /* settings panel (10A) */
+  --r-pill: 999px;
+
+  --sh-control: 0 0 0 0.5px #0000001a, 0 1px 3px #0000000f;
+  --sh-item: 0 0 0 0.5px #00000014, 0 1px 2px #0000000d;
+  --sh-thumb: 0 0 0 0.5px #00000014, 0 1px 2px #00000014; /* toolbar segmented thumb (00B) */
+  --sh-thumb-form: 0 0 0 0.5px #0000001a, 0 1px 3px #0000001f; /* form segmented thumb (11B, 11F) */
+  --sh-thumb-sm: 0 0 0 0.5px #00000014, 0 1px 2px #0000001a; /* settings segmented thumb (10A) */
+  --sh-select: 0 0 0 0.5px #0000001f, 0 1px 2px #0000000d; /* popup button (10A) */
+  --sh-doc-tile: 0 0 0 0.5px #0000001f, 0 1px 2px #0000000f; /* project header doc tile (01A) */
+  --sh-chip: 0 0 0 0.5px #00000014; /* status chip on thumbnails (00B) */
+  --sh-kbd: 0 0 0 0.5px #00000029, 0 1px 0 #0000001f; /* keycaps (11G) */
+  --sh-kbd-sm: 0 0 0 0.5px #0000001f; /* small kbd "esc" (00F) */  --sh-toggle-knob: 0 1px 2px #0000002e, 0 0 0 0.5px #0000000f;
+  --sh-toggle-knob-sm: 0 1px 2px #00000033;
+  --sh-primary: inset 0 0.5px 0 #ffffff59, 0 1px 3px #2f6beb59;
+  --sh-primary-lg: inset 0 0.5px 0 #ffffff33, 0 1px 2px #1d3fa033, 0 4px 14px #2f6beb2e;
+  --sh-sheet: 0 0 0 0.5px #0000001a, 0 24px 70px #1d1d1f2e, 0 6px 18px #1d1d1f14;
+  --sh-window: 0 0 0 0.5px #0000001f, 0 30px 80px #283c8238, 0 8px 24px #283c821a; /* settings panel */
+  --sh-toast: 0 0 0 0.5px #0000001a, 0 8px 30px #1d1d1f1f, 0 2px 6px #1d1d1f0a;
+  --sh-diag-card: 0 0 0 0.5px #0000001a, 0 6px 20px #1d1d1f14; /* inline diagnostic card (03E) */
+  --sh-page: 0 0 0 0.5px #00000014, 0 10px 30px #283c821a, 0 2px 6px #0000000a;
+  --sh-page-thumb: 0 0 0 0.5px #00000014, 0 6px 16px #283c821a; /* mini page on a tile (00D) */
+  --sh-page-hero: 0 0 0 0.5px #00000014, 0 10px 26px #283c8229; /* hero mini page (00B) */
+  --sh-card-hover: 0 0 0 0.5px #0000001a, 0 10px 26px #283c821f; /* lifted card (00B hover, not drawn in Paper) */
+  --sh-row-lifted: 0 0 0 0.5px #0000001f, 0 14px 32px #1e285a2e, 0 3px 8px #1e285a1a; /* dragged Document Parts row (04A) */
+  --sh-alert: 0 0 0 0.5px #0000001f, 0 24px 60px #1e285a3d, 0 4px 12px #0000001a; /* 04A-tex shell-escape alert */
+  --sh-paper-thumb: 0 0 0 0.5px #00000024; /* PaperThumb (03A) */
+  --sh-tile-inset: inset 0 0 0 0.5px #0000000d; /* thumbnail tile (00D) */
+  --sh-icon-disc: 0 0 0 0.5px #0000001a, 0 2px 6px #283c821a; /* "Import template…" disc (00D) */
+  --sh-medallion: 0 4px 12px #34c75947;
+  --sh-card: 0 0 0 0.5px #0000001a, 0 8px 24px #283c8214; /* hero card (00B) */
+  --sh-sidebar: inset 0 0 0 0.5px #0000000f;
+  /* Focus ring: solid accent (4.8:1) + soft halo, so it is visible on white,
+     sidebar fill and glass (WCAG 2.4.11). Never remove with `outline: none`. */
+  --sh-focus: 0 0 0 1.5px #2f6beb, 0 0 0 4px #2f6beb33;
+  --sh-field-focus: 0 0 0 1px #2f6beb, 0 0 0 4px #2f6beb24; /* 11B / 11F focused field */
+
+  /* Glass popover: autocomplete, Select/Menu (03A). Opaque: editor text must
+     never show through a popover (owner review 5 #12). */
+  --glass-pop-bg: #fcfcfd;
+  --glass-blur: blur(24px) saturate(180%);
+  --sh-glass-pop: 0 0 0 0.5px #0000001f, 0 16px 40px #1e285a2e, 0 2px 6px #0000000f;
+  /* Glass menu: project switcher (00E) */
+  --glass-menu-bg: #ffffff;
+  --glass-menu-blur: blur(30px) saturate(180%);
+  --sh-glass-menu: 0 0 0 0.5px #0000001f, 0 12px 40px #1d1d1f24, 0 3px 10px #1d1d1f12;
+  /* Glass palette sheet (00F) */
+  --glass-palette-bg: #ffffff;
+  --glass-palette-blur: blur(40px) saturate(180%);
+  /* Glass floating pill: page pager, selection bar (03A) */
+  --glass-pill-bg: #fcfcfdd1;
+  --sh-glass-pill: inset 0 0.5px 0 #ffffffe6, 0 0 0 0.5px #0000001f, 0 10px 28px #1e285a29;
+  /* Toast (09B) */
+  --toast-bg: #fffffff2;
+  /* Reader (02A/02B/01D/03H, Issue 3) */
+  --c-hl-yellow-fill: #ffd43b73; /* highlight over PDF text (45 % alpha, multiply) */
+  --c-hl-green-fill: #5cc88273;
+  --c-hl-blue-fill: #7fa3f273;
+  --c-hl-pink-fill: #f59ab873;
+  --c-hl-yellow-leader: #e9be2a; /* leader dot; dashed line = 60 % of it */
+  --c-hl-green-leader: #4db874;
+  --c-hl-blue-leader: #6b93ec;
+  --c-hl-pink-leader: #ec86a8;
+  --c-hl-yellow-hint: #fce38a; /* thumbnail highlight hints (01D) */
+  --c-hl-green-hint: #c9efd3;
+  --c-hl-blue-hint: #d3e0fb;
+  --c-hl-pink-hint: #fbd9e5;
+  --c-find-match: #2f6beb; /* ⌘F match outline */
+  --c-pill-divider: #00000024; /* selection pill dividers (02A) */
+  --c-on-accent-dim: #ffffffb3; /* "⌘⇧C" on the Cite button (02A) */
+  --c-thumb-line: #e5e5ea; /* mini page text lines (01D) */
+  --glass-selection-bg: #ffffffc7; /* selection pill + reader pager (02A) */
+  --sh-glass-selection: 0 0 0 0.5px #0000001a, 0 8px 30px #1d1d1f1f;
+  --sh-pdf-page: 0 0 0 0.5px #0000001a, 0 12px 40px #283c8214, 0 2px 6px #0000000a;
+  --sh-mini-page: 0 0 0 0.5px #0000001f, 0 2px 6px #1d1d1f14; /* 54×70 queue thumbnail (01D) */
+  --sh-inspector-page: 0 0 0 0.5px #0000001a, 0 6px 18px #283c8224;
+  --c-inspector-hero: linear-gradient(in oklab 180deg, #eef2fb 0%, #f6f7fb 100%);
+  --c-row-line: #00000012; /* inspector key/value hairlines (01D) */
+  --sh-badge: 0 0 0 0.5px #00000014, 0 1px 2px #0000000d; /* margin badge (03H) */
+
+  /* ── 7.4 Layout metrics ────────────────────────────────────── */
+  --window-inset: 8px;
+  --sidebar-w: 244px;
+  --sidebar-pad: 14px 10px 12px;
+  --nav-item-h: 28px;
+  --toolbar-h: 52px;
+  --inspector-w: 340px;
+  --control-h: 30px;
+  --content-pad-x: 28px; /* home content + toolbar inset (00B) */
+  /* Issue 5a kit: 30 px icon circle + filter & sort menu (C8). */
+  --kit-icon-shadow: 0 0 0 0.5px #0000001f, 0 1px 2px #0000000f;
+  --kit-menu-bg: #fcfcfdf2;
+  --kit-menu-shadow: 0 0 0 0.5px #0000001f, 0 12px 32px #1e285a29, 0 2px 6px #0000000f;
+  /* vh, not %: a % padding-top resolves against the width (1520 → 234 / 150 px). */
+  --sheet-top: 15.4vh; /* 143 / 930 (00C) */
+  --palette-top: 9.9vh; /* 92 / 930 (00F) */
+
+  /* ── 8 Motion (durations for pure opacity/color only) ─────── */
+  --fade-fast: 120ms ease-out;
+  --fade-base: 200ms ease-out;
+
+  /* ── Issue 5: zoom & scroll edges ─────────────────────────── */
+  --ui-zoom: 1; /* ⌘+ / ⌘−, 90–130 % (shell/zoom.ts) */
+  --scroll-fade-size: 24px; /* mask height of `.scroll-fade-y` */
+
+  /* ── Issue 5a: sidebar (C7) ───────────────────────────────── */
+  --sb-outline-current: #0000000a; /* current outline chapter row, no shadow */
+
+  /* ── Issue 3 Notes (07A/07B) ──────────────────────────────── */
+  --c-search-clear: #aeaeb2; /* clear disc in a focused search field (07B) */
+  --c-format-bar-bg: #fcfcfde6; /* note format bar (07A) */
+  --sh-format-bar: 0 0 0 0.5px #0000001a, 0 6px 18px #1e285a14;
+  --sh-field-ring: 0 0 0 1px #2f6beb, 0 0 0 3.5px #2f6beb59; /* 07B focused search */
+
+  /* ── Issue 4 History (05A, 05B, 05C) ──────────────────────── */
+  --c-history-rail: #dde3f0; /* timeline line (05A) */
+  --c-history-autosave: #c7cedd; /* autosave dot (05A) */
+  --c-words-added: #1f8a47; /* "+412" (05A rows + pill) */
+  --c-words-removed: #c4372e; /* "−36 words" (05A rows + pill) */
+  --c-history-chip-line: #0000001a; /* base chip ring "v23" (05A) */
+  --c-history-divider: #00000024; /* glass pill dividers (05A) */
+  --c-placeholder: #6e6e73; /* "Add a note (optional)" — was #AEAEB2 (2.2:1) */
+  --glass-diff-pill-bg: #fcfcfdd6; /* stats pill (05A) */
+  --sh-diff-page: 0 0 0 0.5px #00000014, 0 10px 30px #283c821a; /* rendered diff page (05A) */
+  --sh-version-field: 0 0 0 1.5px #2f6beb, 0 0 0 4px #2f6beb33; /* focused title field (05C) */
+  --sh-history-chip: 0 0 0 0.5px #0000001a; /* base chip (05A) */
+  --sh-secondary-pill: 0 0 0 0.5px #0000001f, 0 1px 3px #0000000f; /* "Restore v23…" (05A) */
+
+  /* ── Issue 3 Citations (08A, 08B, 03I) ────────────────────── */
+  --c-error: #d7372e; /* "[?]", unknown @key, broken chip text (08A) */
+  --c-error-soft: #fdeceb; /* broken chip "Ch 3 · l. 58" */
+  --c-error-dot: #e5484d; /* "● Key not found" */
+  --c-error-text: #c22f2a;
+  --c-warning-dot: #f5a524; /* "● Missing pages", "● Needs fix" */
+  --c-code-block: #f7f8fa; /* BIBTEX block */
+  --c-bib-type: #a23ea8; /* @inproceedings */
+  --c-bib-number: #b25e00; /* {2020} */
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-pop-bg: #fcfcfd;
+    --glass-menu-bg: #ffffff;
+    --glass-palette-bg: #ffffff;
+    --glass-pill-bg: #fcfcfd;
+    --toast-bg: #ffffff;
+    --glass-selection-bg: #ffffff;
+    --glass-blur: none;
+    --glass-menu-blur: none;
+    --glass-palette-blur: none;
+  }
+}
+
+/*
+ * Increase contrast (macOS Accessibility › Display › Increase contrast): stronger
+ * hairlines, solid materials, darker meta text. Same layout, more separation.
+ */
+@media (prefers-contrast: more) {
+  :root {
+    --c-hairline: #00000033;
+    --c-separator: #c7c7cc;
+    --c-row-line: #00000033;
+    --c-text-4: #6e6e73;
+    --c-text-meta: #5c5c61;
+    --c-text-5: #8a8a8e;
+    --c-placeholder: #5c5c61;
+    --c-clear-disc: #6e6e73;
+    --c-dot-off: #8a8a8e;
+    --c-handle: #8a8a8e;
+    --c-history-autosave: #8a8a8e;
+    --c-sidebar: #f0f1f5;
+    --glass-pop-bg: #fcfcfd;
+    --glass-menu-bg: #ffffff;
+    --glass-palette-bg: #ffffff;
+    --glass-pill-bg: #fcfcfd;
+    --glass-selection-bg: #ffffff;
+    --toast-bg: #ffffff;
+    --glass-blur: none;
+    --glass-menu-blur: none;
+    --glass-palette-blur: none;
+    --sh-focus: 0 0 0 2px #000000, 0 0 0 4px #2f6beb;
+  }
+}
+
+/* Reduced motion: JS springs already collapse to 150 ms fades (design/motion.ts);
+   CSS micro-transitions stop so nothing moves on its own. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fade-fast: 1ms linear;
+    --fade-base: 1ms linear;
+  }
+}

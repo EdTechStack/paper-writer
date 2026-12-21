@@ -1,0 +1,89 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g12] LH
+[g12] Lena Hoffmann
+[g13] Notes
+[g13] 46 notes · 31 linked to papers
+[g14] New Note
+[g15] Search notes
+[g15] ⌘F
+[g16] All
+[g16] 46
+[g17] On papers
+[g17] Ideas
+[g17] Supervisor
+[g3] Pinned
+[g18] Sequence vs. token retrieval
+[g18] 2h
+[g3] Lattice-Sequence commits to one passage for the whole output; Lattice-Token can switch per token…
+[g19] Retrieval-Grounded Generation
+[g19] @abernathy2020selecting
+[g19] Ch 3
+[g20] Meeting w/ Prof. Weber — 31 Oct
+[g20] 5d
+[g3] Narrow RQ2 to adaptive retrieval only. Add a latency baseline. Draft Ch 3 by end of Nov.
+[g3] Supervisor
+[g3] This week
+[g21] Tessera reflection tokens
+[g21] Tue
+[g3] Retrieve / IsRel / IsSup / IsUse — could reuse IsRel as a retrieval gate in my setup.
+[g22] Tessera
+[g22] @corrigan2024segmentlevel
+[g23] Idea: retrieval budget per query
+[g23] Mon
+[g3] What if the model predicts how many passages it needs before generating?
+[g3] Idea
+[g24] Lost in the middle — takeaways
+[g24] Mon
+[g3] Performance drops when the answer sits mid-context. Matters for top-k ordering.
+[g25] Lost in the Middle
+[g25] @brattle2024input
+[g25] Ch 4
+[g3] Pinned · edited 2h ago
+[g3] Sequence vs. token retrieval
+[g26] Source
+[g26] Retrieval-Grounded Generation · Abernathy et al. 2020, p. 4
+[g26] @abernathy2020selecting
+[g27] Used in
+[g27] Ch 3 · §3.1, line 42
+[g3] Lattice-Sequence commits to one retrieved passage for the whole output, while Lattice-Token can switch passages for every generated token. That difference is the cleanest way to motivate adaptive retrieval in Chapter 3.
+[g28] [bar #34C759]
+[g28] “The Lattice-Sequence model uses the same retrieved document to generate the complete sequence.”
+[g28] Highlight · Abernathy et al. 2020, p. 4\n@abernathy2020selecting
+[g3] Why it matters for RQ2
+[g29] •
+[g29] Granularity decides when the retriever is called — exactly what RQ2 asks.
+[g30] •
+[g30] Tessera adds a third option: decide per segment, then critique @corrigan2024segmentlevel.
+[g31] Add Table 3.1 comparing granularity
+[g32] Ask Prof. Weber whether Lattice-Token belongs in the baseline set
+[g33] Linked from
+[g33] Tessera reflection tokens
+[g33] ·
+[g33] 03-retrieval.typ:42
+[g34] B
+[g34] I
+[g34] H
+[g34] [bar #00000024]
+[g34] @ cite
+[g34] [[ link
+[g35] Saved

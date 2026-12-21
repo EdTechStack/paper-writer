@@ -1,0 +1,68 @@
+/**
+ * About window, Acknowledgements and Help sheets (Issue 7, slice `about-help`).
+ * Copy follows the approved 13A–13D boards.
+ */
+export const about = {
+  // ── About (13A) ──────────────────────────────────────────────────────────
+  "about.version": "Version {version}",
+  "about.typst": "Typst {version}",
+  "about.typstMissing": "Typst not installed",
+  "about.texMissing": "LaTeX not installed",
+  "about.website": "Website",
+  "about.github": "GitHub",
+  "about.acknowledgements": "Acknowledgements",
+  "about.free": "Free and open source · {license}",
+  "about.licenseDual": "MIT or Apache 2.0",
+
+  "about.action.about": "About Paper Writer…",
+  "about.action.help": "Paper Writer Help",
+  "about.action.typstBasics": "Typst Basics",
+  "about.action.latexBasics": "LaTeX Basics",
+  "about.action.reportBug": "Report a Bug…",
+  "about.action.discussions": "Discussions",
+
+  // ── Acknowledgements (13B) ───────────────────────────────────────────────
+  "about.ack.search": "Search {count} components",
+  "about.ack.group.app": "App",
+  "about.ack.group.interface": "Interface",
+  "about.ack.group.fonts": "Fonts",
+  "about.ack.group.templates": "Templates",
+  "about.ack.group.tools": "Tools",
+  "about.ack.moreRust": "{count} more Rust crates",
+  "about.ack.morePackages": "{count} more packages",
+  "about.ack.moreTemplates": "{count} more templates",
+  "about.ack.more": "{count} more",
+  "about.ack.projectPage": "Project page ↗",
+  "about.ack.copy": "Copy license text",
+  "about.ack.copied": "License text copied",
+  "about.ack.meta": "Version {version} · {license}",
+  "about.ack.metaNoVersion": "{license}",
+  "about.ack.noMatchesTitle": "No matches",
+  "about.ack.noMatches": "Nothing called “{query}” ships with Paper Writer.",
+  "about.ack.licenseName": "License",
+
+  // ── Help sheets (13C/13D) ────────────────────────────────────────────────
+  "about.help.eyebrow": "Help",
+  "about.help.typstTitle": "Typst Basics",
+  "about.help.latexTitle": "LaTeX Basics",
+  "about.help.subtitle": "The few things a thesis needs. Type them in the editor; the preview updates as you write.",
+  "about.help.youWant": "You want",
+  "about.help.youType": "You type",
+  "about.help.typstDoc": "Typst documentation ↗",
+  "about.help.typstDocHint": "Opens typst.app/docs in your browser.",
+  "about.help.latexDoc": "LaTeX documentation ↗",
+  "about.help.latexDocHint": "Opens the LaTeX guide on learnlatex.org in your browser.",
+  "about.help.row.heading": "Chapter and section",
+  "about.help.row.emphasis": "Bold and italic",
+  "about.help.row.list": "Bulleted and numbered list",
+  "about.help.row.cite": "Cite a paper",
+  "about.help.row.figure": "Figure with caption",
+  "about.help.row.table": "Table",
+  "about.help.row.mathInline": "Math in a sentence",
+  "about.help.row.mathBlock": "Math on its own line",
+  "about.help.row.footnote": "Footnote",
+  "about.help.row.reference": "Name a part, refer to it",
+  "about.help.row.newPage": "New page",
+  "about.help.spacesInside": "(spaces inside the $)",
+  "about.help.insideList": "inside itemize or enumerate",
+};

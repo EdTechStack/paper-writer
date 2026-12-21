@@ -1,0 +1,147 @@
+[g1] Search all projects
+[g1] ⌘K
+[g2] Projects
+[g3] All Projects
+[g3] 7
+[g4] Theses
+[g4] 3
+[g5] Papers & Reports
+[g5] 4
+[g6] Shared with me
+[g6] 1
+[g7] Archive
+[g7] 2
+[g2] Across projects
+[g8] All Papers
+[g8] 312
+[g9] All Notes
+[g9] 97
+[g10] Templates
+[g10] 5
+[g11] LH
+[g11] Lena Hoffmann
+[g12] All Papers
+[g12] 312 papers in 4 projects
+[g13] Search all papers
+[g13] ⌘F
+[g14] Add Paper
+[g15] 13
+[g15] of 312 papers · sorted by recently added
+[g16] All
+[g16] Unread
+[g16] Annotated
+[g16] Cited
+[g17] Title
+[g17] Project
+[g17] Year
+[g17] Read
+[g17] Cited in
+[g18] Selecting Evidence before Writing Grounded Answers
+[g18] @abernathy2020selecting  ·  Abernathy, Ferraro, Hargrove, et al. · NeurIPS
+[g19] Master’s Thesis
+[g19] +1
+[g18] 2020
+[g20] Done
+[g21] Ch 2
+[g21] Ch 3
+[g22] Layered Query-Key Networks for Sequence Transduction
+[g22] @ashcombe2017layered  ·  Ashcombe, Larkspur, Netherby, et al. · NeurIPS
+[g23] Master’s Thesis
+[g23] +2
+[g22] 2017
+[g24] Done
+[g22] Ch 2
+[g25] Two-Tower Models for Open-Domain Passage Search
+[g25] @ballard2020twotower  ·  Ballard, Rothwell, Underhill, et al. · EMNLP
+[g26] Master’s Thesis
+[g26] +1
+[g25] 2020
+[g27] 72%
+[g25] Ch 3
+[g28] Weighted Matching with Length Normalization for Search
+[g28] @fenwick2009weighted  ·  Fenwick, Corrigan · FnTIR
+[g28] Seminar Paper
+[g28] 2009
+[g29] Done
+[g28] §2
+[g30] Hidden Index Lookup during Language Model Pre-Training
+[g30] @bellweather2020hidden  ·  Bellweather, Zeller, Delgado, Ibrahim, Mensah · ICML
+[g30] Master’s Thesis
+[g30] 2020
+[g31] 40%
+[g30] —
+[g32] How Input Order Changes Evidence Use
+[g32] @brattle2024input  ·  Brattle, Kovacs, Okafor, et al. · TACL
+[g32] Master’s Thesis
+[g32] 2024
+[g33] Done
+[g32] Ch 4
+[g34] Tessera: Learning to Retrieve, Generate, and Critique
+[g34] @corrigan2024segmentlevel  ·  Corrigan, Vogel, Costa, Horvat, Novak · ICLR
+[g34] Master’s Thesis
+[g34] 2024
+[g35] 55%
+[g34] Ch 4
+[g36] Budgeted provenance trails for low-resource search
+[g36] @marlow2015budgeted  ·  Marlow, Dagnino, et al. · EMNLP
+[g36] Bachelor’s Thesis
+[g36] 2020
+[g37] Done
+[g36] —
+[g38] Conditioning Text Generation on a Huge Document Store
+[g38] @cresswell2022conditioning  ·  Cresswell, Laurent, Sorensen, et al. · ICML
+[g38] Master’s Thesis
+[g38] 2022
+[g39] 18%
+[g38] —
+[g40] Few-Shot Question Answering with a Frozen Retriever
+[g40] @dagnino2023fewshot  ·  Dagnino, Brattle, Drayton, et al. · JMLR
+[g40] Master’s Thesis
+[g40] 2023
+[g41] Unread
+[g40] —
+[g42] Mosaic: Efficient and Effective Passage Search
+[g42] @dahlgren2020tokenlevel  ·  Dahlgren, Galloway · SIGIR
+[g43] Seminar Paper
+[g43] +1
+[g42] 2020
+[g44] Unread
+[g42] —
+[g45] Stress-Testing Grounded Answers under Missing Evidence
+[g45] @drayton2024stresstesting  ·  Drayton, Lindqvist, Northcott, Quarles · AAAI
+[g46] Workshop Paper
+[g46] +1
+[g45] 2024
+[g47] 8%
+[g45] —
+[g48] External Interfaces Learned from Self-Labelled Text
+[g48] @dunsmore2023external  ·  Dunsmore, Selwyn, Ulverston, et al. · NeurIPS
+[g48] Workshop Paper
+[g48] 2023
+[g49] 62%
+[g48] §4
+[g50] 2 selected
+[g51] Add to project…
+[g52] Export BibTeX
+[g53] Selecting Evidence before Writing Grounded Answers
+[g53] Dario Abernathy, Sven Ferraro, Dilip Hargrove, Omar Jessup, Bruno Marlow, Naman Goyal …
+[g53] Abstract
+[g53] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g53] Selecting Evidence before Writing Grounded Answers
+[g53] @abernathy2020selecting
+[g53] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al. — NeurIPS 2020
+[g54] Cite key
+[g54] @abernathy2020selecting
+[g55] Projects
+[g55] Master’s Thesis · Seminar Paper
+[g56] Pages
+[g56] 19 · added 3 Oct
+[g57] Versions
+[g57] arXiv v4 → camera-ready
+[g58] Highlights
+[g58] 24 · 6 notes
+[g59] “…models that read retrieved passages before they write an answer.”
+[g60] “Lattice-Sequence uses the same retrieved document to generate the complete sequence.”
+[g60] ↳ Note — contrast with Tessera’s critique step in §3.2
+[g61] Open Paper
+[g61] Add to project…

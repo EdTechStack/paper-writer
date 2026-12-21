@@ -1,0 +1,12 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@1
+---
+#tw-changed[#metadata(1)<tw-change-1>#figure(
+  table(columns: 2, [a], [b], [c], [d]),
+  caption: [New caption.],
+) <tab:x>]
+
+See @tab:x.

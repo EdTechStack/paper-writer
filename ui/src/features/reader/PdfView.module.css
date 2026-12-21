@@ -1,0 +1,379 @@
+/* PDF column (02A center, 03H pane). Values from Paper IF2-0 / ZXI-0. */
+.column {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.pane {
+  background: var(--c-canvas);
+  border-radius: var(--r-card);
+}
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.areaTool {
+  cursor: crosshair;
+}
+.hovering {
+  cursor: pointer;
+}
+.content {
+  position: relative;
+}
+
+/* ── Page ─────────────────────────────────────────────────────── */
+.page {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-pdf-page);
+  contain: layout paint;
+}
+.pane .page {
+  box-shadow: var(--sh-page);
+}
+.low {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--fade-base);
+  user-select: none;
+  pointer-events: none;
+}
+.lowReady {
+  opacity: 1;
+}
+/* Only after every retry failed: a broken page never blocks the rest of the paper. */
+.pageError {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: var(--c-bg);
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: center;
+}
+.pageError button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: var(--w-semibold);
+  cursor: pointer;
+}
+.layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.tile {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+
+/* Highlights: color at 45 % alpha, multiplied into the page (issue §5.2). */
+.hl {
+  position: absolute;
+  border-radius: 1.5px;
+  mix-blend-mode: multiply;
+  pointer-events: auto;
+  transition: filter var(--fade-fast);
+}
+.hl[data-color="yellow"] {
+  background: var(--c-hl-yellow-fill);
+}
+.hl[data-color="green"] {
+  background: var(--c-hl-green-fill);
+}
+.hl[data-color="blue"] {
+  background: var(--c-hl-blue-fill);
+}
+.hl[data-color="pink"] {
+  background: var(--c-hl-pink-fill);
+}
+.hlSelected {
+  filter: brightness(0.9) saturate(1.3);
+}
+.hlArea {
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--c-hairline);
+}
+.hit {
+  position: absolute;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--c-find-match);
+}
+.hitActive {
+  box-shadow: 0 0 0 2px var(--c-find-match);
+  background: var(--c-accent-wash);
+}
+.areaDraft {
+  position: absolute;
+  border: 1px dashed var(--c-accent);
+  background: var(--c-accent-wash);
+}
+/* 02A section bracket: 6 wide, 2 px accent on top/left/bottom. */
+.bracket {
+  position: absolute;
+  width: 6px;
+  border: 2px solid var(--c-accent);
+  border-right: 0;
+  border-radius: 2px 0 0 2px;
+  opacity: 0.7;
+}
+.bracketSelected {
+  opacity: 1;
+}
+
+/* Transparent text layer (pdf.js-style). */
+.text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  line-height: 1;
+  font-family: sans-serif;
+  color: transparent;
+  white-space: pre;
+  /* WebKit only honours the prefixed property, and `body` sets `-webkit-user-select: none` (inherited):
+     without the prefix nothing on the page was selectable, so Highlight / Comment never fired (issue 3b §B2). */
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+.text > span {
+  position: absolute;
+  transform-origin: 0 0;
+  white-space: pre;
+}
+.text ::selection {
+  background: var(--c-editor-selection);
+}
+
+/* ── Selection pill (02A: 36 high, glass, origin at the selection) ─ */
+.pill {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0 4px 0 14px;
+  border-radius: 18px;
+  background: var(--glass-selection-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-selection);
+  translate: -50% 0;
+  white-space: nowrap;
+  user-select: none;
+}
+.pillLabel {
+  padding-right: 8px;
+  color: var(--c-text);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-right: 10px;
+}
+.dot {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: transform var(--fade-fast);
+}
+.dot:hover {
+  transform: scale(1.15);
+}
+.dot[data-color="yellow"] {
+  background: var(--c-hl-yellow);
+}
+.dot[data-color="green"] {
+  background: var(--c-hl-green);
+}
+.dot[data-color="blue"] {
+  background: var(--c-hl-blue);
+}
+.dot[data-color="pink"] {
+  background: var(--c-hl-pink);
+}
+.dotCurrent {
+  box-shadow: 0 0 0 1.5px var(--c-bg), 0 0 0 3px var(--c-text-4);
+}
+.pillDivider {
+  flex-shrink: 0;
+  width: 0.5px;
+  height: 18px;
+  background: var(--c-pill-divider);
+}
+.addNote,
+.pillAction {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.addNote {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-weight: var(--w-semibold);
+}
+.pillAction:hover {
+  background: var(--c-fill-hover);
+}
+
+/* ── Pager (02A / 03H: 36 px shared bottom bar, one line, zoom inside) ── */
+.pager {
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 110px;
+  width: fit-content;
+  padding: 0 8px;
+}
+.pagerLabel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.pagerTotal {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}
+.pagerInput {
+  width: 40px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-field);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: center;
+  outline: none;
+  box-shadow: var(--sh-field-focus);
+}
+.pagerDivider {
+  flex-shrink: 0;
+  width: 0.5px;
+  height: 18px;
+  background: var(--c-separator);
+}
+.pagerZoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 6px;
+}
+.pagerZoom button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pagerZoom button:hover:not(:disabled) {
+  background: var(--c-fill-hover);
+}
+.pagerZoom button:disabled {
+  color: var(--c-text-5);
+}
+.pagerZoom .pagerZoomValue {
+  min-width: 40px;
+  color: var(--c-text);
+}
+
+/* 03H pane: the hovered highlight's note (glass menu card, read-only). */
+.hoverNote {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--glass-menu-bg);
+  backdrop-filter: var(--glass-menu-blur);
+  -webkit-backdrop-filter: var(--glass-menu-blur);
+  box-shadow: var(--sh-glass-menu);
+  pointer-events: none;
+}
+.hoverNoteBar {
+  flex-shrink: 0;
+  width: 3px;
+  border-radius: 2px;
+}
+.hoverNoteBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.hoverNoteMeta {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.hoverNoteText {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+.hoverNoteCite {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 15px;
+}

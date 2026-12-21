@@ -1,0 +1,151 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g12] LH
+[g12] Lena Hoffmann
+[g13] Citations
+[g13] 64 cited of 128 in Library · refs.bib kept in sync
+[g14] All
+[g14] 64
+[g15] Cited
+[g15] Uncited
+[g16] Needs fix
+[g16] 3
+[g17] #
+[g17] Reference
+[g17] Year
+[g17] Used in
+[g17] Status
+[g18] [2]
+[g18] Tessera: Learning to Retrieve, Generate, and Critique
+[g18] @corrigan2024segmentlevel   Corrigan et al. · ICLR 2024
+[g18] 2024
+[g19] Ch 3
+[g19] Ch 4
+[g20] Complete
+[g21] [6]
+[g21] Improving LMs by Retrieving from Trillions of Tokens
+[g21] @cresswell2022conditioning   Cresswell et al. · ICML 2022
+[g21] 2022
+[g21] Ch 2
+[g22] Missing pages
+[g23] [9]
+[g23] Hidden Index Lookup during Language Model Pre-Training
+[g23] @bellweather2020hidden   Bellweather et al. · ICML 2020
+[g23] 2020
+[g23] Ch 3
+[g24] Complete
+[g25] [12]
+[g25] Dense Passage Retrieval for Open-Domain QA
+[g25] @ballard2020twotower   Ballard et al. · EMNLP 2020
+[g25] 2020
+[g26] Ch 2
+[g26] Ch 3
+[g27] Complete
+[g28] [14]
+[g28] Retrieval-Grounded Generation for Knowledge-Heavy NLP
+[g28] @abernathy2020selecting   Abernathy et al. · NeurIPS 2020
+[g28] 2020
+[g29] Ch 2
+[g29] Ch 3
+[g30] Complete
+[g31] [15]
+[g31] Lost in the Middle: How LMs Use Long Contexts
+[g31] @brattle2024input   Liu et al. · TACL 2024
+[g31] 2024
+[g31] Ch 4
+[g32] Complete
+[g33] [21]
+[g33] Layered Query-Key Networks for Sequence Transduction
+[g33] @ashcombe2017layered   Ashcombe et al. · NeurIPS 2017
+[g33] 2017
+[g33] Ch 2
+[g34] Missing DOI
+[g35] [?]
+[g35] No entry with this key.  Did you mean dagnino2023fewshot?
+[g35] @dagnino2023fewshots
+[g35] —
+[g35] Ch 3 · l. 58
+[g36] Key not found
+[g37] 2 selected
+[g38] Copy cite keys
+[g39] Copy BibTeX
+[g40] Conditioning Text Generation on a Huge Document Store
+[g40] @cresswell2022conditioning
+[g40] Cresswell, Laurent, Sorensen, et al. · ICML 2022
+[g41] In your bibliography
+[g42] IEEE
+[g42] APA
+[g43] [6]
+[g43] U. Cresswell, Y. Laurent, J. Sorensen, et al., “Archive: Improving language models by reading from trillions of tokens,” in Proc. ICML, 2022.
+[g44] Used in
+[g44] 4 citations
+[g45] 2.3
+[g45] Retrieval-augmented models
+[g45] l. 18
+[g46] 3
+[g46] Retrieval Strategies — intro
+[g46] l. 7
+[g47] 3.1
+[g47] Sequence vs. token retrieval
+[g47] l. 24
+[g48] Note
+[g48] Sequence vs. token retrieval
+[g48] Open
+[g49] BibTeX
+[g50] Copy
+[g40] @inproceedings{cresswell2022conditioning,\n  title     = {Improving Language Mo…},\n  author    = {Cresswell, Ulla and …},\n  booktitle = {ICML},\n  year      = {2022}\n}
+[g51] Open Paper
+[g51] Edit Entry
+[g52] Edit Entry
+[g52] In Master’s Thesis library
+[g53] Conditioning Text Generation on a Huge Document Store
+[g54] Fields
+[g54] BibTeX
+[g55] Entry type
+[g56] Conference paper
+[g56] @inproceedings
+[g55] Cite key
+[g57] @cresswell2022conditioning
+[g58] Title
+[g58] Conditioning Text Generation on a Huge Document Store
+[g58] Authors
+[g59] Cresswell, Ulla
+[g59] Laurent, Yusuf
+[g59] Fontaine, Amara
+[g59] + 25 more
+[g59] Add author…
+[g60] Year
+[g60] 2022
+[g60] Booktitle
+[g60] Proceedings of the 39th International Conference on Machine Learning
+[g61] Pages
+[g61] e.g. 2206–2240
+[g62] Missing pages
+[g62] ·
+[g62] Fetch from Crossref
+[g61] DOI
+[g61] Optional
+[g58] URL
+[g58] https://proceedings.example.org/icml/2022/cresswell
+[g63] Saved to refs.bib and the paper’s metadata
+[g63] Cancel
+[g63] Save

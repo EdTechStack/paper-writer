@@ -1,0 +1,109 @@
+/* 03A "Document Bar" (Paper WQT-0): 34 high, padding 8/10, gap 8, hairline bottom. */
+.bar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 8px;
+  border-bottom: 0.5px solid var(--c-hairline);
+  font-size: 12px;
+  line-height: 16px;
+  user-select: none;
+}
+
+/* ‹ ›: 22×22, radius 6, gap 2; enabled #3A3A3C, disabled #C7C7CC. */
+.history {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--c-text-2);
+  transition:
+    background-color var(--fade-fast),
+    color var(--fade-fast);
+}
+.arrow:hover:not(:disabled) {
+  background: var(--c-fill-hover);
+}
+.arrow:disabled {
+  color: var(--c-text-5);
+}
+
+/* "Chapter 3" #6E6E73 · "·" #C7C7CC · title #1D1D1F 510 · unsaved dot 6 accent. */
+.crumb {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.prefix {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+  white-space: pre;
+}
+.sep {
+  flex-shrink: 0;
+  color: var(--c-text-5);
+}
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--c-text);
+  font-weight: var(--w-medium);
+}
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-accent);
+}
+
+/* Secondary pills: 24 high, radius 12, padding 9/10, gap 5, 12/590, white + hairline shadow. */
+.actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.action {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px 0 9px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  /* Same values as the 01A doc tile: 0.5px #0000001F ring + 0 1px 2px #0000000F. */
+  box-shadow: var(--sh-doc-tile);
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  white-space: pre;
+  transition:
+    background-color var(--fade-fast),
+    opacity var(--fade-fast);
+}
+.action:hover:not(:disabled):not([aria-disabled]) {
+  background: var(--c-secondary-hover);
+}
+.action:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-doc-tile);
+}
+.action:disabled,
+.action[aria-disabled] {
+  opacity: 0.45;
+}

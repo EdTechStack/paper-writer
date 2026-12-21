@@ -1,0 +1,83 @@
+/* 00L / 03L recovery banners. 40 high, radius 10, --c-sidebar surface. */
+.banner {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 40px;
+  padding-left: 14px;
+  padding-right: 6px;
+  border-radius: var(--r-control);
+  background: var(--c-sidebar);
+  box-shadow: inset 0 0 0 0.5px var(--c-hairline);
+}
+/* 00L: inside the projects content column (28 px page gutter). */
+.projects {
+  margin: 10px var(--content-pad-x) 18px;
+}
+/* 03L: below the toolbar, above the document bar (main column, 8 px inset). */
+.write {
+  margin: 3px 8px 8px;
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.text {
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+/* The design fixes the sentence box (00L 192, 03L 480): the dot + link stay put. */
+.projects .text {
+  width: 192px;
+}
+.write .text {
+  width: 480px;
+}
+.dot {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+}
+.link {
+  flex-shrink: 0;
+  border-radius: 4px;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.link:hover {
+  opacity: 0.8;
+}
+.spacer {
+  flex: 1;
+  min-width: 0;
+}
+.time {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+  font-family: var(--f-ui);
+  font-size: 11px;
+  line-height: 14px;
+}
+.dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-item);
+  color: var(--c-text-3);
+}
+.dismiss:hover {
+  background: var(--c-fill-hover);
+}

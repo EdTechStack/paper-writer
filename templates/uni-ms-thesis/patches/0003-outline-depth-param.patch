@@ -1,0 +1,71 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -79,6 +79,7 @@
+   abstract: none,
+   location: "Münster",
+   date: auto,
++  outline-depth: 2,
+   doc,
+ ) = {
+   // Location and date shown on the title page (`type` is shadowed by the parameter)
+@@ -168,7 +169,7 @@
+         [#text(font: "FreeMono", page)]
+       },
+     )
+-    outline(depth: 2)
++    outline(depth: outline-depth)
+     pagebreak(to: "odd")
+   }
+ 
+--- a/0.1.0/src/expose.typ
++++ b/0.1.0/src/expose.typ
+@@ -13,6 +13,7 @@
+   lang: "en",
+   location: "Münster",
+   date: auto,
++  outline-depth: 2,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -28,6 +29,7 @@
+     lang: lang,
+     location: location,
+     date: date,
++    outline-depth: outline-depth,
+   )
+ 
+   doc
+--- a/0.1.0/src/theses.typ
++++ b/0.1.0/src/theses.typ
+@@ -20,6 +20,7 @@
+   abstract: none,
+   location: "Münster",
+   date: auto,
++  outline-depth: 2,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -38,6 +39,7 @@
+     abstract: abstract,
+     location: location,
+     date: date,
++    outline-depth: outline-depth,
+   )
+ 
+   doc
+@@ -63,6 +65,7 @@
+   abstract: none,
+   location: "Münster",
+   date: auto,
++  outline-depth: 2,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -81,6 +84,7 @@
+     abstract: abstract,
+     location: location,
+     date: date,
++    outline-depth: outline-depth,
+   )
+ 
+   doc

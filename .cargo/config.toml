@@ -1,0 +1,5 @@
+[alias]
+# Regenerate ui/src/ipc/bindings.ts from the Rust command/event registry.
+bindings = "run -q -p app --features bindings --bin export-bindings"
+# Repo tasks, e.g. `cargo xtask icons` (every app icon file from crates/app/icons/src).
+xtask = "run -q -p xtask --"

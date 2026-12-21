@@ -1,0 +1,92 @@
+/* Notes format bar: 07A (Paper LJC-0, 680 column) · 02A reader paper note (Paper 12OX-0, 270 wide). */
+.formatBar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding-inline: 6px;
+  border-radius: 18px;
+  background: var(--c-format-bar-bg);
+  box-shadow: var(--sh-format-bar);
+}
+.fmt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-family: var(--f-ui);
+  font-size: 14px;
+  line-height: 16px;
+}
+.fmt:hover,
+.fmtText:hover {
+  background: var(--c-fill-hover);
+}
+.fmtBold {
+  font-weight: var(--w-bold);
+}
+.fmtItalic {
+  font-style: italic;
+}
+.fmtSep {
+  flex-shrink: 0;
+  width: 0.5px;
+  height: 18px;
+  background: var(--c-hairline);
+}
+.fmtText {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--c-text-2);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+.grow {
+  flex: 1;
+}
+.saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.savedDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-success);
+  opacity: 0;
+  transition: opacity var(--fade-base);
+}
+.savedDotOn {
+  opacity: 1;
+}
+
+/* 02A: 270 wide, five 25 px buttons spread out, no "Saved" state. */
+.panel {
+  justify-content: space-between;
+  gap: 0;
+}
+.panel .fmt {
+  width: 25px;
+}
+.panel .fmtText {
+  padding-inline: 5px;
+}

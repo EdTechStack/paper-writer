@@ -1,0 +1,11 @@
+---
+import BaseLayout from "~/layouts/BaseLayout.astro";
+import RoadmapPage from "~/components/roadmap/RoadmapPage.astro";
+import { parseRoadmap } from "~/lib/roadmap";
+import { readRoadmap } from "~/lib/roadmap-source";
+
+const roadmap = parseRoadmap(readRoadmap());
+---
+<BaseLayout title="Roadmap — Paper Writer" description="What comes next for Paper Writer, built in the open.">
+  <RoadmapPage roadmap={roadmap} />
+</BaseLayout>

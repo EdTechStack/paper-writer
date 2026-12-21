@@ -1,0 +1,65 @@
+/* Dev gallery frame: the 03A/04A preview positions inside the 1520×930 window. */
+.window {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  gap: 12px;
+  padding: 60px 8px 8px;
+  background: var(--c-bg);
+}
+.pane {
+  display: flex;
+  width: 630px;
+  flex-shrink: 0;
+}
+.windowVariant,
+.spread {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.spreadHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding-inline: 12px;
+}
+.spreadTitle {
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-success);
+}
+.live {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+/* 03C deep link: the preview window's UI in its 720×900 frame (macOS rounds the real window's corners). */
+.windowScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--c-canvas);
+}
+.windowFrame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 720px;
+  height: 900px;
+  border-radius: 18px;
+  overflow: clip;
+  /* Containing block for the window's `position: fixed` root. */
+  transform: translateZ(0);
+}

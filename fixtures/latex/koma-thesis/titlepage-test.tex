@@ -1,0 +1,27 @@
+\documentclass[12pt]{scrartcl}
+
+\usepackage{fontspec}
+\usepackage{lmodern}
+\usepackage[margin=3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{Title Page Test}
+\author{Jonas Kr\"amer}
+\date{January 2026}
+
+\begin{document}
+\maketitle
+
+This standalone file checks the title page layout. It is not included by
+\texttt{main.tex} and carries its own \verb|\documentclass| so the project has
+several main-file candidates when it is imported.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.6\textwidth]{figures/pipeline.png}
+  \caption{The retrieval pipeline used in the thesis.}
+\end{figure}
+
+\end{document}

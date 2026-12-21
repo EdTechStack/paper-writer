@@ -1,0 +1,272 @@
+/* Paper 01A "Body": list (padding 0 20 20) + inspector 340. */
+.page {
+  --inspector-slot: 340px;
+  display: flex;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+/* C2: the slot owns the animated width; Inspector keeps its 340 px content box. */
+.inspectorSlot {
+  display: flex;
+  flex-shrink: 0;
+  width: var(--inspector-slot);
+  min-height: 0;
+  overflow: clip;
+}
+.list {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 20px 20px;
+}
+
+/* Filter row 44: "10 of 128 papers · sorted by recently added" + segmented filter. */
+.filterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 16px;
+  height: 44px;
+  padding-left: 10px;
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.countNum {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 17px;
+}
+.query {
+  color: var(--c-text);
+  font-weight: var(--w-semibold);
+}
+.importing {
+  color: var(--c-accent);
+}
+
+/* 01E "Search in [Title] [Authors] [Abstract] [Highlights]": chips 24 high, radius 12. */
+.scopes {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  height: 30px;
+}
+.scopeLabel {
+  padding-right: 6px;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.scope {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  transition: background var(--fade-fast), color var(--fade-fast);
+}
+.scope:hover {
+  background: var(--c-fill-hover);
+}
+.scopeOn,
+.scopeOn:hover {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-weight: var(--w-semibold);
+}
+
+.error,
+.noResults {
+  padding: 24px 10px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.error {
+  color: var(--c-danger);
+}
+/* Library search: no results (01S). Centered icon, one sentence + meta + one action. */
+.noResults {
+  position: absolute;
+  inset: 74px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+}
+.noResultsIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  color: var(--c-accent);
+  background: var(--c-bg);
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.noResultsText {
+  max-width: 330px;
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.noResultsMeta {
+  max-width: 330px;
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.linkButton {
+  margin-top: 10px;
+  padding: 0;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+/* 01B drop overlay: dashed 2 px accent, radius 14, tint, inset 8 around the table. */
+.dropOverlay {
+  position: absolute;
+  top: 44px;
+  right: 12px;
+  bottom: 4px;
+  left: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--c-accent);
+  border-radius: 14px;
+  background: var(--c-drop-overlay);
+  pointer-events: none;
+}
+.dropCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 36px 24px;
+  border-radius: 14px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-float-card);
+}
+.dropDisc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: var(--c-accent-soft);
+}
+.dropTitle {
+  color: var(--c-text);
+  font-size: 19px;
+  font-weight: var(--w-semibold);
+  line-height: 24px;
+  letter-spacing: -0.015em;
+}
+.dropSub {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* 01H empty library: dashed drop area filling the content (padding 6 20 20). */
+.emptyWrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 20px 20px;
+}
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-bottom: 40px;
+  border: 1px dashed var(--c-dropzone-border);
+  border-radius: 12px;
+  background: var(--c-dropzone-bg);
+  transition: background var(--fade-fast), border-color var(--fade-fast);
+}
+.emptyDropping {
+  border: 2px dashed var(--c-accent);
+  background: var(--c-drop-overlay);
+}
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-doc-tile);
+}
+.emptyText {
+  width: 300px;
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+.emptyActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 6px;
+}
+.emptyLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.emptyLink:hover {
+  text-decoration: underline;
+}

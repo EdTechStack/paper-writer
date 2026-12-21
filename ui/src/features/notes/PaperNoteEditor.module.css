@@ -1,0 +1,41 @@
+/* 02A paper note (Paper IF2-0 "Paper Info"): Summary · Open questions · spacer · format bar. */
+.root {
+  display: contents;
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 20px;
+}
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 22px;
+}
+.heading {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.005em;
+  line-height: 18px;
+}
+/* Open questions: 13/19 in the text color (Summary is 13/20 in text-2). */
+.questions > .checklist {
+  --note-color: var(--c-text);
+  --note-lh: 19px;
+}
+.spacer {
+  flex: 1 1 0;
+  min-height: 16px;
+}
+.barWrap {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}

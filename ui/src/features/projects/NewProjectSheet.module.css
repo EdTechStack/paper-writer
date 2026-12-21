@@ -1,0 +1,314 @@
+/* 00C: 680 wide, padding-x 40 (Paper "New Project Sheet") */
+.sheet {
+  overflow-y: auto;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 40px 0;
+}
+.headerLink {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 16px;
+  border-radius: 4px;
+  transition: color var(--fade-fast);
+}
+.headerLink:hover {
+  color: var(--c-accent);
+}
+
+.titleSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 40px 0;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px 40px 0;
+}
+.prompt {
+  color: var(--c-text-3);
+  font-size: 15px;
+  line-height: 20px;
+}
+.error {
+  color: var(--c-danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Meta tokens "Computer Science · Due 14 Feb 2027 · English" (13/18 muted) */
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.token {
+  margin: 0 -3px;
+  padding: 0 3px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  transition:
+    background-color var(--fade-fast),
+    color var(--fade-fast);
+}
+.token:hover,
+.tokenActive {
+  background: var(--c-fill-hover);
+  color: var(--c-text-2);
+}
+.dot {
+  padding-inline: 4px;
+}
+.tokenPop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+}
+.popLabel {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.popInput {
+  height: 30px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.popInput:focus-visible {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.popClear {
+  align-self: flex-start;
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Kind text-tabs (selected = accent + leading 6 px dot) */
+.kinds {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  color: var(--c-text-3);
+  font-size: 14px;
+  line-height: 20px;
+  transition: color var(--fade-fast);
+}
+.kind:hover {
+  color: var(--c-text-2);
+}
+.kindSelected,
+.kindSelected:hover {
+  color: var(--c-accent);
+  font-weight: var(--w-semibold);
+}
+.kindDot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  background: var(--c-accent);
+}
+.kindLabel {
+  display: inline-flex;
+  flex-direction: column;
+}.hint {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* "Write in" rows */
+.writeIn {
+  display: flex;
+  flex-direction: column;
+  padding: 32px 40px 10px;
+}
+.writeInHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+.note {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.recommended {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Inline LaTeX install row (00C): same progress language as 11D, never a modal. */
+.inlineInstall {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.inlineIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.inlineBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.inlineText {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.inlineMuted {
+  color: var(--c-text-4);
+}
+.inlineAmount {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--c-accent);
+  font-feature-settings: "tnum";
+}
+.inlineBar {
+  border-radius: 2px;
+}
+.inlineFailed .inlineText {
+  color: var(--c-danger);
+}
+.inlineRetry {
+  color: var(--c-danger);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: var(--w-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Template row */
+.templateRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 24px 40px 0;
+}
+.templateHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.templateHead > .prompt {
+  flex: 1;
+}
+.disclaimer {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.backupRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 40px 0;
+}
+.backupText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.backupTitle {
+  color: var(--c-text-3);
+  font-size: 15px;
+  line-height: 20px;
+}
+.backupRepo {
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 13px;
+}
+.backupSub {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Footer */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 40px 32px;
+}
+.footNote {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.pathLink {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  border-radius: 3px;
+  transition: color var(--fade-fast);
+}
+.pathLink:hover {
+  color: var(--c-accent);
+  text-decoration: underline;
+}
+.serverError {
+  color: var(--c-danger);
+}
+.retry {
+  color: var(--c-accent);
+  font-size: inherit;
+  line-height: inherit;
+}

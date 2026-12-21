@@ -1,0 +1,102 @@
+/* Search + scope tabs (03B KZF-0: padding 14 24 0, gap 12 · 03D MLR-0: padding 16 20 0 16). */
+.header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 12px;
+}
+.pane {
+  padding: 14px 24px 0;
+}
+.window {
+  padding: 16px 20px 0 16px;
+}
+
+/* Search: 30 high, #F3F4F8 radius 8, padding-inline 10, gap 8. */
+.search {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+  color: var(--c-text-4);
+}
+.search:focus-within {
+  box-shadow: var(--sh-field-focus);
+}
+.icon {
+  flex-shrink: 0;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  caret-color: var(--c-accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.input::placeholder {
+  color: var(--c-text-4);
+}
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+.input:focus-visible {
+  box-shadow: none;
+}
+.kbd {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* Tabs: hairline under the row, gap 18; active = 1.5 px #1D1D1F underline, 590. */
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.tab {
+  display: flex;
+  gap: 5px;
+  margin-bottom: -0.5px;
+  padding: 6px 0 8px;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: none;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.tabOn {
+  border-bottom-color: var(--c-text);
+  color: var(--c-text);
+  font-weight: var(--w-semibold);
+}
+/* Reserve the semibold width so tabs don't shift. */
+.tabLabel {
+  display: inline-flex;
+  flex-direction: column;
+}
+.tabLabel::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: var(--w-semibold);
+}
+.tabCount {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}

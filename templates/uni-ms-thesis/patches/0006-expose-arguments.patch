@@ -1,0 +1,26 @@
+--- a/0.1.0/src/expose.typ
++++ b/0.1.0/src/expose.typ
+@@ -9,6 +9,11 @@
+   author: "Magges Mustermensch",
+   email: none,
+   matric: none,
++  supervisor: none,
++  first-assessor: none,
++  second-assessor: none,
++  abstract: none,
++  // Deprecated, alias of `supervisor`
+   advisor: none,
+   lang: "en",
+   location: "Münster",
+@@ -26,7 +31,10 @@
+     author: author,
+     email: email,
+     matric: matric,
+-    advisor: advisor,
++    supervisor: if supervisor != none { supervisor } else { advisor },
++    first-assesor: first-assessor,
++    second-assesor: second-assessor,
++    abstract: abstract,
+     lang: lang,
+     location: location,
+     date: date,

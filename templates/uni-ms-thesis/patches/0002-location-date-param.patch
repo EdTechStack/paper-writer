@@ -1,0 +1,88 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -77,8 +77,16 @@
+   second-assesor: none,
+   lang: "en",
+   abstract: none,
++  location: "Münster",
++  date: auto,
+   doc,
+ ) = {
++  // Location and date shown on the title page (`type` is shadowed by the parameter)
++  let location-date = {
++    let date = if date == auto { datetime.today() } else { date }
++    [#location, #if std.type(date) == datetime { date.display("[month repr:long] [day], [year]") } else { date }]
++  }
++
+   //// Initial configuration ////
+   set page(
+     paper: "a4",
+--- a/0.1.0/src/expose.typ
++++ b/0.1.0/src/expose.typ
+@@ -11,6 +11,8 @@
+   matric: none,
+   advisor: none,
+   lang: "en",
++  location: "Münster",
++  date: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -24,6 +26,8 @@
+     matric: matric,
+     advisor: advisor,
+     lang: lang,
++    location: location,
++    date: date,
+   )
+ 
+   doc
+--- a/0.1.0/src/theses.typ
++++ b/0.1.0/src/theses.typ
+@@ -18,6 +18,8 @@
+   second-assesor: none,
+   lang: "en",
+   abstract: none,
++  location: "Münster",
++  date: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -34,6 +36,8 @@
+     second-assesor: second-assesor,
+     lang: lang,
+     abstract: abstract,
++    location: location,
++    date: date,
+   )
+ 
+   doc
+@@ -57,6 +61,8 @@
+   second-assesor: none,
+   lang: "en",
+   abstract: none,
++  location: "Münster",
++  date: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -73,6 +79,8 @@
+     second-assesor: second-assesor,
+     lang: lang,
+     abstract: abstract,
++    location: location,
++    date: date,
+   )
+ 
+   doc
+--- a/0.1.0/src/title.typ
++++ b/0.1.0/src/title.typ
+@@ -33,7 +33,7 @@
+     show smallcaps: set text(size: 1.2em)  // large
+     text(type)
+     v(5em)
+-    "Submitted by:"
++    if lang == "de" { "Vorgelegt von:" } else { "Submitted by:" }
+     // linebreak()
+     v(2em)
+     text(

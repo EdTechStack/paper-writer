@@ -1,0 +1,41 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: koma-thesis.tex
+bytes: 4337 tokens: 1211 unclosed: 0
+
+## headings
+- L1 star=false label=Some("kap:einleitung") text="Einleitung" range=775..818
+- L1 star=false label=Some("kap:verwandt") text="Verwandte Arbeiten" range=1304..1353
+- L1 star=false label=Some("kap:methode") text="Methode" range=1657..1694
+- L2 star=false label=Some("sec:daten") text="Daten" range=2383..2416
+- L2 star=false label=Some("sec:auswertung") text="Auswertung" range=2943..2986
+- L1 star=false label=Some("kap:ergebnisse") text="Ergebnisse" range=3462..3505
+- L1 star=false label=Some("kap:fazit") text="Fazit" range=4000..4033
+
+## citations
+- wei2022prompt line=29 command=parencite range=1002..1015
+- liu2022makes line=35 command=textcite range=1451..1463
+- lu2022fantastically line=35 command=autocite range=1544..1563
+
+## labels
+- kap:einleitung range=796..818
+- kap:verwandt range=1333..1353
+- kap:methode range=1675..1694
+- eq:softmax range=2011..2029
+- sec:daten range=2399..2416
+- tab:daten range=2912..2929
+- sec:auswertung range=2964..2986
+- fig:genauigkeit range=3424..3447
+- kap:ergebnisse range=3483..3505
+- kap:fazit range=4016..4033
+
+## references
+- tab:daten command=ref range=2430..2439
+- fig:genauigkeit command=ref range=3521..3536
+
+## includes
+
+## words
+404

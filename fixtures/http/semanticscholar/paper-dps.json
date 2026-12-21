@@ -1,0 +1,29 @@
+{
+  "title": "Two-Tower Models for Open-Domain Passage Search",
+  "authors": [
+    {
+      "name": "Rosa Ballard"
+    },
+    {
+      "name": "Caspar Rothwell"
+    },
+    {
+      "name": "Nina Underhill"
+    },
+    {
+      "name": "Ada Whitlock"
+    }
+  ],
+  "year": 2020,
+  "venue": "Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)",
+  "externalIds": {
+    "ArXiv": "9912.10274",
+    "DOI": "10.48550/arXiv.9912.10274"
+  },
+  "openAccessPdf": {
+    "url": "https://example.org/pdf/dps.pdf"
+  },
+  "publicationTypes": [
+    "Conference"
+  ]
+}

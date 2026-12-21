@@ -1,0 +1,44 @@
+.bar {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--c-track);
+  flex-shrink: 0;
+}
+.row {
+  background: var(--c-progress-track);
+}
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--c-accent);
+  transform: translateX(-100%);
+}
+
+/* Indeterminate loader (00A): sweeping gradient, 1.4 s loop, transform-only. */
+.indeterminate .fill {
+  width: 45%;
+  background: linear-gradient(90deg, var(--c-accent-loader-from), var(--c-accent));
+  animation: sweep 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(230%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .indeterminate .fill {
+    width: 100%;
+    transform: none;
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.4;
+    }
+  }
+}

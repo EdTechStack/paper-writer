@@ -1,0 +1,65 @@
+/*
+ * One material and one type scale for every nav popover (Features, Highlights, OS card).
+ * Text matches the nav bar (12 px); the eyebrow is a 10 px caps label above it.
+ * 16 px panel, 6 px inset, 10 px rows with 9/12 padding.
+ * Menus compose these classes and add only their own layout.
+ */
+
+.panel {
+  background-color: #ffffff;
+  border-radius: 16px;
+  box-shadow: #0000000f 0px 0px 0px 1px, #0000001a 0px 12px 36px;
+  box-sizing: border-box;
+  position: absolute;
+  top: 52.5px;
+  z-index: 60;
+}
+
+/* Panel centred under its trigger; --panel-shift (set by JS) nudges it off the viewport edge. */
+.centered {
+  left: 50%;
+  transform: translateX(calc(-50% + var(--panel-shift, 0px)));
+}
+
+.item {
+  border-radius: 10px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  text-align: left;
+  transition: background-color 120ms ease-out;
+}
+
+.itemOn {
+  background-color: #f0f0f2;
+}
+
+.eyebrow {
+  color: #6e6e73;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-eyebrow);
+  line-height: 14px;
+}
+
+.title {
+  color: #1d1d1f;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  line-height: 16px;
+}
+
+.meta {
+  color: #6e6e73;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  line-height: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+}

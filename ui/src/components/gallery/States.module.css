@@ -1,0 +1,398 @@
+/* 00S / A11Y state sheets (dev only). Frames follow the approved artboards. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100%;
+  padding: 24px;
+  background: #f7f8fa;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+
+.subtitle {
+  margin: 0;
+  max-width: 900px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--c-text-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.frameLabel {
+  /* 10.5 px: --c-text-4 fails 4.5:1 below 11 px. */
+  color: var(--c-text-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-height: 356px;
+  padding: 20px;
+  border-radius: var(--r-card);
+  background: var(--c-bg);
+  box-shadow: inset 0 0 0 0.5px #0000000f, 0 0 0 0.5px #0000000a;
+}
+
+/* ── Frames ─────────────────────────────────────────────────────────────── */
+.subHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 12px;
+}
+
+.subTitle {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+
+.subMeta {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--c-fill-pill-grey);
+  color: var(--c-text-3);
+}
+
+.centerText,
+.emptyText {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+
+/* ⌘K no results */
+.palette {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: clip;
+  border-radius: 14px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-sheet);
+}
+
+.paletteRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding-inline: 16px;
+  border-bottom: 0.5px solid var(--c-hairline);
+}
+
+.paletteIcon {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+
+.paletteQuery {
+  flex: 1;
+  font-size: 17px;
+  line-height: 22px;
+  color: var(--c-text);
+}
+
+.paletteEmpty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+}
+
+.paletteEmptyTitle {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+
+.paletteEmptyText {
+  max-width: 250px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--c-text-3);
+}
+
+.paletteFoot {
+  padding: 8px 16px;
+  border-top: 0.5px solid var(--c-hairline);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+
+/* Saving errors */
+.editorStrip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skeletonLine {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c-fill-segmented);
+}
+
+.errorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin-top: auto;
+  padding-inline: 10px;
+  border-radius: 7px;
+  background: #f7f8fa;
+}
+
+.errorDot {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-danger);
+}
+
+.errorText {
+  flex: 1;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--c-text-2);
+}
+
+.errorAction {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: var(--w-medium);
+  /* ≥ 4.5:1 on the frame's grey (--c-accent is 4.4:1 there). */
+  color: var(--c-accent-hover);
+}
+
+/* Connection + component rows */
+.rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 10px 0;
+  border-top: 0.5px solid var(--c-hairline);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.rowTitle {
+  width: 100%;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text);
+}
+
+.rowMeta {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+
+.rowDetail {
+  color: var(--c-warning-text);
+}
+
+.rowTrailing {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.danger {
+  color: var(--c-danger-text);
+}
+
+.warn {
+  color: var(--c-warning-text);
+}
+
+.link {
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+}
+
+.note {
+  margin: 0;
+  padding-top: 10px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--c-text-3);
+}
+
+.note code {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: var(--c-text-3);
+}
+
+/* ── A11Y ───────────────────────────────────────────────────────────────── */
+.focusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.specimen {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+  padding: 22px 12px;
+  border-left: 0.5px solid var(--c-hairline);
+}
+
+.specimen:first-child {
+  border-left: 0;
+}
+
+.specimenBox {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60px;
+}
+
+.specimenLabel {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+  text-align: center;
+}
+
+/* The real ring token, drawn on a wrapper so the sheet can show it without focus. */
+.ring,
+.ringWide {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--c-accent);
+  outline: 2px solid var(--c-bg);
+  outline-offset: 2px;
+}
+
+.ring {
+  border-radius: 15px;
+}
+
+.sidebarSample {
+  width: 100%;
+}
+
+.listRow {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--c-bg);
+}
+
+.listTitle {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text);
+}
+
+.listMeta {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+
+.cardSample {
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--r-tile);
+  background: var(--c-bg);
+  box-shadow: var(--sh-card);
+}
+
+.footerRow {
+  display: flex;
+  gap: 10px;
+}

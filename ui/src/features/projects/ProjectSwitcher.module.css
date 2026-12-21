@@ -1,0 +1,111 @@
+/* 00E content (the shell's glass menu popover provides bg, radius 12, padding 6) */
+.menu {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.menu:focus-visible {
+  box-shadow: none;
+}
+.eyebrow {
+  padding: 6px 10px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.query {
+  color: var(--c-text-2);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-field);
+  cursor: default;
+}
+.active {
+  background: var(--c-accent-soft);
+}
+.icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.title {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current .title {
+  font-weight: 600;
+}
+.meta {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+}
+.empty {
+  padding: 8px 10px;
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.footer {
+  display: flex;
+  flex-direction: column;
+  padding-top: 5px;
+}
+.separator {
+  height: 1px;
+  margin-bottom: 5px;
+  flex-shrink: 0;
+  background: var(--c-separator);
+}
+.action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  flex-shrink: 0;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  cursor: default;
+}
+.actionLabel {
+  flex: 1;
+}
+.accent {
+  color: var(--c-accent);
+  font-weight: 500;
+}

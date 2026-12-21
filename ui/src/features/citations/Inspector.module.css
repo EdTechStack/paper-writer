@@ -1,0 +1,323 @@
+/* 08A inspector (Paper "Studio Pane" JXV-0): 360 wide, padding 4 20 20, gap 22. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 22px;
+  width: 360px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 20px 20px;
+  border-left: 0.5px solid var(--c-hairline);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* C1: one content object; the wrappers keep the pane's rest layout. */
+.swap {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+}
+.empty {
+  margin: auto;
+  font-size: 13px;
+  color: var(--c-text-4);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  padding-top: 12px;
+}
+.title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--c-text);
+}
+.key {
+  font-family: var(--f-code);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-accent);
+}
+.keyBroken {
+  color: var(--c-error);
+}
+.authors {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+
+.eyebrow {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+
+/* Health fixes (08B pattern: dot · label · accent action). */
+.issues {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  margin-top: -8px;
+}
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.issueLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+}
+.dotWarning {
+  background: var(--c-warning);
+}
+.dotError {
+  background: var(--c-error-dot);
+}
+.issueWarning,
+.issueError {
+  font-weight: var(--w-medium);
+}
+.issueWarning {
+  color: var(--c-warning-text);
+}
+.issueError {
+  color: var(--c-error-text);
+}
+.sep {
+  color: var(--c-text-5);
+}
+.fix {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+  cursor: default;
+}
+.fix:hover {
+  text-decoration: underline;
+}
+.issueMessage {
+  padding-left: 12px;
+  color: var(--c-text-3);
+}
+
+.styleRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.styleRow .eyebrow {
+  flex: 1;
+}
+.formatted {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  margin-top: -8px;
+  padding-block: 18px;
+  font-family: var(--f-serif);
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-text);
+}
+.formattedPending {
+  color: var(--c-text-4);
+}
+.refLabel {
+  flex-shrink: 0;
+  width: max-content;
+}
+.refText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* APA: hanging indent without a label column. */
+.hanging {
+  padding-left: 22px;
+  text-indent: -22px;
+}
+.italic {
+  font-style: italic;
+}
+.bold {
+  font-weight: 700;
+}
+
+.usedIn {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.usedHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 6px;
+}
+.usedCount {
+  color: var(--c-text-3);
+}
+.usedRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-bottom: 0.5px solid var(--c-separator);
+  background: none;
+  font-family: var(--f-ui);
+  text-align: left;
+  cursor: default;
+}
+.usedRow:last-child {
+  border-bottom: none;
+}
+.usedRow:hover .usedTitle {
+  color: var(--c-accent);
+}
+.usedNum {
+  flex-shrink: 0;
+  width: 44px;
+  font-family: var(--f-code);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-accent);
+}
+.usedNote {
+  flex-shrink: 0;
+  width: 44px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.usedTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.usedLost {
+  color: var(--c-text-4);
+}
+.usedLine {
+  flex-shrink: 0;
+  padding-left: 8px;
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.usedOpen {
+  flex-shrink: 0;
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+}
+
+.bibtex {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: 10px;
+}
+.bibHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.copyGlyph {
+  display: inline-flex;
+  align-items: center;
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+  cursor: default;
+}
+.code {
+  margin: 0;
+  overflow-x: auto;
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: var(--c-code-block);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 19px;
+  color: var(--c-text-2);
+  white-space: pre;
+  user-select: text;
+}
+.tType {
+  color: var(--c-bib-type);
+}
+.tKey {
+  color: var(--c-accent);
+}
+.tNum {
+  color: var(--c-bib-number);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-top: auto;
+}
+.action {
+  flex: 1 1 0;
+  min-width: 0;
+}

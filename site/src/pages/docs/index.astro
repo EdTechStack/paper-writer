@@ -1,0 +1,20 @@
+---
+/** /docs/ → Getting started (docs/user/index.md stays as the GitHub guide index). */
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const target = `${base}docs/getting-started/`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Docs — Paper Writer</title>
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <link rel="canonical" href={target} />
+    <script is:inline define:vars={{ target }}>window.location.replace(target);</script>
+  </head>
+  <body>
+    <p><a href={target}>Getting started with Paper Writer</a></p>
+  </body>
+</html>

@@ -1,0 +1,301 @@
+---
+/**
+ * Highlights (board a2TZG): header, sliding track of seven 1200 px cards
+ * (board a2X9T) and the pager / play-pause control.
+ * Cards are static Astro markup with <Picture>; HighlightsCarousel is the Solid island.
+ */
+import { Picture } from "astro:assets";
+import HighlightsCarousel from "./HighlightsCarousel";
+import { highlights } from "./cards";
+import hl1 from "~/assets/highlights/hl1-window.webp";
+import hl2 from "~/assets/highlights/hl2-window.webp";
+import hl3 from "~/assets/highlights/hl3-window.webp";
+import hl4 from "~/assets/highlights/hl4-window.webp";
+import hl5Back from "~/assets/highlights/hl5-back-window.webp";
+import hl5Front from "~/assets/highlights/hl5-front-notes.webp";
+import hl6 from "~/assets/highlights/hl6-window.webp";
+import hl7 from "~/assets/highlights/hl7-window.webp";
+
+const images: Record<string, ImageMetadata> = {
+  "hl1-window.webp": hl1,
+  "hl2-window.webp": hl2,
+  "hl3-window.webp": hl3,
+  "hl4-window.webp": hl4,
+  "hl5-back-window.webp": hl5Back,
+  "hl5-front-notes.webp": hl5Front,
+  "hl6-window.webp": hl6,
+  "hl7-window.webp": hl7,
+};
+---
+
+<section id="highlights" data-section="highlights" data-nav="light" class="highlights">
+  <div class="inner">
+    <header class="header">
+      <h2 class="title">Get the highlights.</h2>
+      {/* LATER(07b-anim): tour video. Keep the slot so the header does not shift when the link returns. */}
+      <div class="tourSlot" aria-hidden="true">
+        <span>Take the 60-second tour</span>
+        <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8.6" fill="none" stroke="#0066CC" stroke-width="1.4" />
+          <path d="M8.2 6.6v6.8l5.4-3.4z" fill="#0066CC" />
+        </svg>
+      </div>
+    </header>
+  </div>
+
+  <HighlightsCarousel client:visible count={highlights.length}>
+    {
+        highlights.map((card, i) => (
+          <article
+            class="card"
+            aria-roledescription="slide"
+            aria-label={`${i + 1} of ${highlights.length}: ${card.eyebrow}`}
+          >
+            <div class="copy">
+              <p class="eyebrow">{card.eyebrow}</p>
+              <h3 class="headline">
+                {card.lines[0]}
+                <br />
+                {card.lines[1]}
+              </h3>
+            </div>
+            <div
+              class="crop"
+              style={`--crop-left:${card.crop.left};--crop-top:${card.crop.top};--crop-width:${card.crop.width};--crop-height:${card.crop.height};--crop-radius:${card.crop.radius}`}
+            >
+              <Picture
+                src={images[card.image]!}
+                formats={["webp"]}
+                widths={[card.crop.width, card.crop.width * 2]}
+                sizes={`${card.crop.width}px`}
+                alt={card.alt}
+                loading={i === 0 ? "eager" : "lazy"}
+              />
+            </div>
+            {card.front && (
+              <div
+                class="front"
+                style={`--crop-left:${card.front.left};--crop-top:${card.front.top};--crop-width:${card.front.width};--crop-height:${card.front.height};--crop-radius:${card.front.radius}`}
+              >
+                <Picture
+                  src={images[card.front.image]!}
+                  formats={["webp"]}
+                  widths={[card.front.width, card.front.width * 2]}
+                  sizes={`${card.front.width}px`}
+                  alt={card.front.alt}
+                  loading="lazy"
+                />
+              </div>
+            )}
+          </article>
+        ))
+    }
+  </HighlightsCarousel>
+</section>
+
+<style>
+  .highlights {
+    /* Fits one card + header + pager inside the viewport; scales uniformly with height. */
+    --card-w: min(1200px, calc(100vw - 240px), calc((100vh - 304px) * 1200 / 760));
+    background: var(--c-canvas-2);
+    padding: 100px 0 88px;
+    overflow: clip;
+  }
+
+  .inner {
+    max-width: var(--page-max);
+    margin: 0 auto;
+  }
+
+  .header {
+    /* Keep the header copy aligned with the active card edges. */
+    max-width: calc(var(--card-w) + 240px);
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-bottom: 48px;
+    padding-inline: 120px;
+  }
+
+  .title {
+    color: var(--c-ink);
+    font-size: var(--text-display);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-display);
+    white-space: nowrap;
+  }
+
+  .tourSlot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 8px;
+    visibility: hidden;
+  }
+
+  .tourSlot span {
+    color: var(--c-link);
+    font-size: var(--text-body);
+    letter-spacing: -0.022em;
+    line-height: 22px;
+  }
+
+  .card {
+    position: relative;
+    flex-shrink: 0;
+    width: var(--card-w, 1200px);
+    height: calc(var(--card-w, 1200px) * 760 / 1200);
+    overflow: clip;
+    border-radius: 28px;
+    background: #ffffff;
+    container-type: inline-size;
+  }
+
+  .copy {
+    position: absolute;
+    top: calc(56 * 100cqw / 1200);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(10 * 100cqw / 1200);
+    width: 100%;
+  }
+
+  .eyebrow {
+    color: var(--c-accent-app);
+    font-family: var(--font-mono);
+    font-size: max(9px, calc(12 * 100cqw / 1200));
+    letter-spacing: 0.04em;
+    line-height: max(12px, calc(16 * 100cqw / 1200));
+    white-space: pre;
+  }
+
+  .headline {
+    color: var(--c-ink);
+    font-size: max(16px, calc(28 * 100cqw / 1200));
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-headline);
+    line-height: max(20px, calc(34 * 100cqw / 1200));
+    text-align: center;
+  }
+
+  .crop,
+  .front {
+    position: absolute;
+    left: calc(var(--crop-left) * 100cqw / 1200);
+    top: calc(var(--crop-top) * 100cqw / 1200);
+    width: calc(var(--crop-width) * 100cqw / 1200);
+    height: calc(var(--crop-height) * 100cqw / 1200);
+    border-radius: var(--crop-radius);
+    overflow: clip;
+    background: #ffffff;
+    box-sizing: border-box;
+  }
+
+  .crop {
+    box-shadow: #0000001f 0 0 0 0.5px, #00000024 0 24px 60px;
+  }
+
+  .front {
+    box-shadow: #00000029 0 0 0 0.5px, #00000042 0 30px 80px, #0000001a 0 8px 20px;
+  }
+
+  .crop :global(picture),
+  .front :global(picture) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .crop :global(img),
+  .front :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  @media (max-width: 1068px) {
+    .highlights {
+      --card-w: min(calc(100vw - 64px), calc((100vh - 360px) * 1200 / 760));
+      padding: 72px 0 64px;
+    }
+
+    .header {
+      max-width: none;
+      padding-bottom: 36px;
+      padding-inline: 32px;
+    }
+
+    .title {
+      font-size: clamp(36px, 5.6vw, 56px);
+      line-height: 1.07;
+      white-space: normal;
+    }
+
+    .card {
+      height: calc(var(--card-w, 1200px) * 760 / 1200 + 96px);
+      border-radius: 24px;
+    }
+
+    .copy {
+      position: relative;
+      top: auto;
+      padding: 32px 24px 12px;
+      gap: 10px;
+      box-sizing: border-box;
+    }
+
+    .eyebrow {
+      font-size: var(--text-eyebrow);
+      line-height: 16px;
+    }
+
+    .headline {
+      font-size: clamp(21px, 2.8vw, 28px);
+      line-height: 1.24;
+    }
+
+    .crop,
+    .front {
+      top: calc(var(--crop-top) * 100cqw / 1200 + 96px);
+    }
+  }
+
+  @media (max-width: 734px) {
+    .highlights {
+      --card-w: min(calc(100vw - 48px), calc((100vh - 320px) * 1200 / 760));
+      padding: 48px 0 48px;
+    }
+
+    .header {
+      padding-bottom: 28px;
+      padding-inline: 20px;
+    }
+
+    .title {
+      font-size: clamp(28px, 8vw, 40px);
+    }
+
+    .card {
+      border-radius: 20px;
+    }
+
+    .copy {
+      padding: 24px 16px 10px;
+      gap: 8px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+    }
+
+    .headline {
+      font-size: clamp(19px, 5.4vw, 24px);
+      line-height: 1.25;
+    }
+  }
+</style>

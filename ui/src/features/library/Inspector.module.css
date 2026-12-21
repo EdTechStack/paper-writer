@@ -1,0 +1,286 @@
+/* Paper 01A "Inspector": 340 wide, padding 4/20/20, gap 20, left hairline. */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 20px;
+  width: var(--inspector-w);
+  min-height: 0;
+  padding: 4px 20px 20px;
+  border-left: 0.5px solid var(--c-hairline);
+  overflow: hidden;
+}
+
+/* C1: the content cross-fades as one object; these wrappers keep the rest layout. */
+.swap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+}
+
+/* Preview tile 218 high, page 196×240 from 22 px. */
+.preview {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  height: 218px;
+  padding-top: 22px;
+  overflow: clip;
+  border-radius: 12px;
+  background: var(--g-inspector-preview);
+  box-shadow: var(--sh-tile-inset);
+}
+.page {
+  flex-shrink: 0;
+  width: 196px;
+  height: 240px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-inspector-page);
+}
+.thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Typographic stand-in until the PDF thumbnail exists. */
+.typo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 16px;
+  color: var(--c-text-2);
+  font-family: var(--f-serif);
+  text-align: center;
+}
+.typoTitle {
+  color: var(--c-text);
+  font-size: 10px;
+  font-weight: var(--w-bold);
+  line-height: 12px;
+}
+.typoAuthors {
+  font-size: 6px;
+  line-height: 8px;
+}
+.typoHead {
+  padding-top: 4px;
+  color: var(--c-text);
+  font-size: 6.5px;
+  font-weight: var(--w-bold);
+  line-height: 8px;
+}
+.typoBody {
+  font-size: 5.5px;
+  line-height: 7.5px;
+  text-align: justify;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.title {
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: var(--w-bold);
+  line-height: 22px;
+  letter-spacing: -0.015em;
+}
+.key {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.byline {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Key/value rows 30 high, eyebrow keys 92 wide, hairline #00000012. */
+.meta {
+  display: flex;
+  flex-direction: column;
+}
+.metaRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 30px;
+  border-top: 0.5px solid var(--c-hairline);
+}
+.metaLast {
+  border-bottom: 0.5px solid var(--c-hairline);
+}
+.metaKey {
+  flex-shrink: 0;
+  width: 92px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.metaValue {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.metaKeyValue {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+}
+.copy {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-text-4);
+}
+.copy:hover {
+  color: var(--c-text-2);
+}
+.copyGlyph {
+  display: inline-flex;
+  align-items: center;
+}
+.collection {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+.ring {
+  box-shadow: inset 0 0 0 1.2px var(--c-text-3);
+}
+.muted {
+  color: var(--c-text-4);
+}
+
+.section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+}
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sectionTitle {
+  color: var(--c-text-strong);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+}
+.sectionMeta {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.inlineLink:hover {
+  color: var(--c-accent);
+}
+.empty {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.quote {
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.quoteBar {
+  flex-shrink: 0;
+  width: 3px;
+  border-radius: 2px;
+}
+.quoteBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.quoteText {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 14px;
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.note {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* 01B BibTeX block: JetBrains Mono 11/17, #3A3A3C; `@type{`, `,` and `}` muted, key accent. */
+.bib {
+  margin: 0;
+  overflow: hidden;
+  color: var(--c-text-2);
+  font-family: var(--f-code);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bibPunct {
+  color: var(--c-text-4);
+}
+.bibKey {
+  color: var(--c-accent);
+}
+
+/* Paper 01A/00G "Actions": normal-size buttons, right-aligned, gap 8. */
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+}

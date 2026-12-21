@@ -1,0 +1,47 @@
+\section{Introduction}\label{sec:introduction}
+
+Large language models answer questions fluently, but fluency is not the same as
+being right. A model that has memorised millions of facts during pre-training
+still cannot tell us where an answer came from, and it cannot learn about events
+that happened after its training data was collected \autocite{abernathy2020selecting}.
+When it does not know, it often guesses with the same confidence it shows when it
+does.
+
+Retrieval-augmented generation addresses these problems by letting the model
+read before it writes \autocite{bellweather2020hidden}. A retriever fetches passages from
+an external corpus, and the generator conditions on them. The corpus can be
+updated without retraining, and every claim can, in principle, be traced back to
+a source. The price is a second system with its own index, its own latency and
+its own failure modes.
+
+\subsection{Motivation}\label{sec:motivation}
+
+Most retrieval-augmented systems retrieve exactly once, before generation, for
+every input. This is wasteful when the model already knows the answer and
+harmful when the retrieved passages are irrelevant: distracting context can make
+a correct model wrong \autocite{everhart2024study}. Long-form generation makes
+the problem worse, because the information a model needs changes as the answer
+unfolds.
+
+Recent work therefore asks a more precise question: not whether to retrieve, but
+when. Tessera trains the model to emit reflection tokens that decide on
+retrieval and critique the result \autocite{corrigan2024segmentlevel}, and Ember retrieves
+whenever an upcoming sentence contains low-confidence tokens. These methods
+differ in granularity, in the signal they use, and in their cost.
+
+\subsection{Contributions}\label{sec:contributions}
+
+This survey makes three contributions. It gives a unified view of retrieval
+granularity that places sequence-, token- and segment-level methods in one
+framework. It compares sparse and dense retrieval along effectiveness,
+efficiency, robustness and explainability. It collects the evaluation practices
+that make the comparison reproducible, including the pitfalls that follow from
+comparing numbers measured on different corpora.
+
+The remainder of the survey is organised as follows. Section~\ref{sec:background}
+introduces language models and retrieval. Section~\ref{sec:sparse} covers sparse
+lexical retrieval, Section~\ref{sec:dense} dense retrieval, and
+Section~\ref{sec:evaluation} the evaluation. Section~\ref{sec:conclusion}
+concludes.
+
+\foreach \i in {1,...,17}{\surveyfiller\par}

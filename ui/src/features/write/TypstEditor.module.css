@@ -1,0 +1,248 @@
+/* Editor (03A): JetBrains Mono 13/22, gutter 44 (pad-right 14) with 12/22
+   `--c-text-5` numbers, current line `--c-accent-line` + accent number, caret
+   2 px accent (18 high, radius 1), selection `#2F6BEB29`, code padding-block 14. */
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.editor {
+  --ed-font: var(--f-code);
+  --ed-size: 13px;
+  --ed-line: 22px;
+  --ed-gutter-size: 12px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.editor :global(.cm-editor) {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--c-text);
+  background: var(--c-bg);
+  font-family: var(--ed-font);
+  font-size: var(--ed-size);
+  line-height: var(--ed-line);
+  font-variant-ligatures: none;
+}
+.editor :global(.cm-editor.cm-focused),
+.editor :global(.cm-content:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+.editor :global(.cm-scroller) {
+  font-family: inherit;
+  line-height: inherit;
+  overflow: auto;
+}
+.editor :global(.cm-content) {
+  padding: 14px 0;
+  caret-color: transparent;
+  /* Editable text: I-beam over the text (the app-wide `body` arrow would
+     otherwise win); gutters and chrome keep the arrow. */
+  cursor: text;
+}
+.editor :global(.cm-line) {
+  padding: 0 14px 0 0;
+}
+.editor :global(.cm-gutters) {
+  border: none;
+  background: transparent;
+  color: var(--c-text-5);
+}
+.editor :global(.cm-lineNumbers .cm-gutterElement) {
+  box-sizing: border-box;
+  min-width: 44px;
+  padding: 0 14px 0 4px;
+  font-size: var(--ed-gutter-size);
+  text-align: right;
+}
+.editor :global(.cm-gutterElement.cm-activeLineGutter) {
+  color: var(--c-accent);
+  background: var(--c-accent-line);
+}
+.editor :global(.cm-activeLine) {
+  background: var(--c-accent-line);
+}
+/* A selection inside the current line must stay visible (the tint sits above the selection layer). */
+.editor :global(.tw-has-selection .cm-activeLine) {
+  background: transparent;
+}
+/* Caret: 2 px accent, 18 high at 13/22, rounded. */
+.editor :global(.cm-cursorLayer .cm-cursor) {
+  border-left: 2px solid var(--c-accent);
+  border-radius: 1px;
+  height: calc(var(--ed-line) - 4px) !important;
+  margin-top: -0.5px;
+}
+.editor :global(.cm-selectionLayer .cm-selectionBackground),
+.editor :global(.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground) {
+  background: var(--c-editor-selection);
+}
+.editor :global(.cm-selectionMatch) {
+  background: var(--c-accent-soft);
+}
+.editor :global(.cm-matchingBracket),
+.editor :global(.cm-focused .cm-matchingBracket) {
+  background: var(--c-accent-soft);
+  outline: 0.5px solid var(--c-accent-tint-2);
+}
+.editor :global(.cm-nonmatchingBracket) {
+  background: var(--c-danger-soft);
+}
+.editor :global(.cm-foldPlaceholder) {
+  margin: 0 2px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--r-tag);
+  color: var(--c-text-3);
+  background: var(--c-fill-pill-grey);
+}
+.editor :global(.cm-searchMatch) {
+  background: var(--c-hl-yellow-text-bg);
+}
+.editor :global(.cm-searchMatch-selected) {
+  background: var(--c-hl-yellow);
+}
+.editor :global(.tw-flash-line) {
+  animation: tw-flash 600ms ease-out forwards;
+}
+@keyframes tw-flash {
+  from {
+    background-color: var(--c-editor-flash);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* ⌘F panel: glass popover floating at the top right. */
+.editor :global(.cm-panels.cm-panels-top) {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  left: auto;
+  z-index: 5;
+  border: none;
+  background: transparent;
+}
+.editor :global(.tw-search) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 340px;
+  padding: 6px;
+  border-radius: var(--r-pop);
+  background: var(--glass-pop-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pop);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+}
+.editor :global(.tw-search-row) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.editor :global(.tw-search-input) {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--r-item);
+  outline: none;
+  color: var(--c-text);
+  background: var(--c-fill-search);
+  font-family: var(--f-code);
+  font-size: 12px;
+}
+.editor :global(.tw-search-input:focus) {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.editor :global(.tw-search-toggle),
+.editor :global(.tw-search-icon),
+.editor :global(.tw-search-text) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: var(--r-item);
+  color: var(--c-text-3);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  transition: background var(--fade-fast), color var(--fade-fast);
+}
+.editor :global(.tw-search-text) {
+  font-family: var(--f-ui);
+  font-size: 12px;
+  color: var(--c-accent);
+}
+.editor :global(.tw-search-toggle:hover),
+.editor :global(.tw-search-icon:hover),
+.editor :global(.tw-search-text:hover) {
+  background: var(--c-fill-hover);
+}
+.editor :global(.tw-search-toggle[aria-pressed="true"]) {
+  color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+.editor :global(.tw-search-count) {
+  min-width: 30px;
+  padding: 0 4px;
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  text-align: right;
+}
+
+/* "This file changed on disk · Reload · Keep mine" */
+.conflict {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 14px;
+  border-bottom: 0.5px solid var(--c-hairline);
+  color: var(--c-warning-text);
+  background: var(--c-warning-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+.conflictText {
+  font-weight: var(--w-medium);
+}
+.dot {
+  color: var(--c-text-4);
+}
+.conflictAction {
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+}
+.conflictAction:hover {
+  text-decoration: underline;
+}
+.error {
+  position: absolute;
+  top: 14px;
+  left: 44px;
+  right: 14px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}

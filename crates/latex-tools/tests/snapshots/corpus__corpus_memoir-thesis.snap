@@ -1,0 +1,42 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: memoir-thesis.tex
+bytes: 4424 tokens: 1415 unclosed: 0
+
+## headings
+- L1 star=false label=Some("ch:intro") text="Introduction" range=723..762
+- L1 star=false label=Some("ch:related") text="Related Work" range=1343..1384
+- L1 star=false label=Some("ch:method") text="Method" range=1912..1946
+- L2 star=false label=Some("sec:data") text="Data" range=2696..2727
+- L2 star=false label=Some("sec:training") text="Training" range=3272..3311
+- L1 star=false label=Some("ch:results") text="Results" range=3554..3590
+- L2 star=false label=Some("sec:ablation") text="Ablation" range=3810..3849
+- L1 star=false label=Some("ch:conclusion") text="Conclusion" range=4055..4097
+
+## citations
+- liu2009ltr line=27 command=citep range=867..877
+- burges2010ranknet line=33 command=citep range=1560..1577
+- joachims2017unbiased line=33 command=citep range=1650..1670
+- ballard2020twotower line=35 command=citep range=1818..1837
+
+## labels
+- ch:intro range=746..762
+- ch:related range=1366..1384
+- ch:method range=1929..1946
+- eq:margin range=2178..2195
+- sec:data range=2711..2727
+- tab:data range=3242..3258
+- sec:training range=3291..3311
+- ch:results range=3572..3590
+- sec:ablation range=3829..3849
+- ch:conclusion range=4076..4097
+
+## references
+- tab:data command=ref range=2923..2931
+
+## includes
+
+## words
+517

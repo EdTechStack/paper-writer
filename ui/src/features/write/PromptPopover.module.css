@@ -1,0 +1,17 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+}
+.title {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

@@ -1,0 +1,30 @@
+{
+  "name": "paper-writer-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fonts": "node scripts/copy-fonts.mjs",
+    "dev": "pnpm fonts && astro dev",
+    "build": "pnpm fonts && astro build && pagefind --site dist --glob 'docs/**/*.html'",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "vitest run",
+    "snap": "node scripts/snap.mjs"
+  },
+  "dependencies": {
+    "@astrojs/solid-js": "^7.1.6",
+    "astro": "^7.5.2",
+    "marked": "^18.4.2",
+    "motion": "^14.10.1",
+    "solid-js": "^1.9.18"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "pagefind": "^1.6.0",
+    "sharp": "^0.35.6",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

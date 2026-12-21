@@ -1,0 +1,16 @@
+schema = 1
+id = "01J0000000000000000000000A"
+title = "Sparse vs. Dense Retrieval: A Survey"
+kind = "seminar-report"
+created = "2026-01-01T00:00:00Z"
+[engine]
+kind = "latex"
+version = "tex-2026"
+main = "main.tex"
+[engine.latex]
+compiler = "pdflatex"
+bibliography = "biber"
+shell_escape = false
+[template]
+id = "latex-thesis"
+version = "0.1.0"

@@ -1,0 +1,51 @@
+\chapter{Evaluation}
+\label{chap:evaluation}
+
+\section{Setup}
+
+The corpus contains 61\,000 pages from 940 manuals. We split questions by
+product family so that no family appears in both development and test data.
+All systems use the same tokeniser and the same passage boundaries. Latency is
+measured on a laptop with eight cores and no GPU.
+
+\section{Results}
+
+Table~\ref{tab:main} reports recall at ten and mean reciprocal rank. BM25 is a
+strong baseline, especially for part numbers and error codes. The dense model
+is better on natural-language questions but loses on rare identifiers. The
+hybrid is best on both subsets.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    System & Recall@10 & MRR \\
+    \midrule
+    BM25                 & 0.71 & 0.48 \\
+    Dense bi-encoder     & 0.68 & 0.51 \\
+    Late interaction     & 0.73 & 0.55 \\
+    Hybrid (this work)   & 0.82 & 0.61 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Retrieval quality on the held-out product families.}
+  \label{tab:main}
+\end{table}
+
+Figure~\ref{fig:results} shows the same comparison as relative improvement over
+BM25. The gain is largest for paraphrased questions, which is consistent with
+the Tundra findings \parencite{falkner2021crossdomain}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\textwidth]{results.png}
+  \caption{Relative recall improvement over the BM25 baseline.}
+  \label{fig:results}
+\end{figure}
+
+\section{Latency}
+
+The sparse retriever answers in 9\,ms, the dense retriever in 31\,ms and the
+hybrid in 38\,ms at the median. Re-ranking adds another 44\,ms, so the full
+pipeline stays below the 100\,ms budget that we set for interactive use. The
+index occupies 2.1\,GB, most of it vectors. A product-quantised variant halves
+that number at a cost of two recall points \parencite{yardley2019selecting}.

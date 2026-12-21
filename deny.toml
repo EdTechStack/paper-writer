@@ -1,0 +1,73 @@
+# cargo-deny (Issue 7 §3.1): license allow-list, security advisories, duplicate
+# crates and source allow-list. Runs in CI (`deny` job) on every code PR.
+[graph]
+targets = [
+  { triple = "aarch64-apple-darwin" },
+  { triple = "x86_64-apple-darwin" },
+]
+
+[advisories]
+version = 2
+yanked = "warn"
+unmaintained = "workspace"
+# Accepted until the dependency itself has a fixed release. None is reachable
+# from untrusted input in the app: git2/git operations run on local repos or the
+# user's own GitHub backup, zip reads the app's own exports, quick-xml parses
+# imported files the user chose, and the SQLite DB is local.
+ignore = [
+  "RUSTSEC-2026-0183", # git2 Remote::list null pointer; no newer 0.20 release
+  "RUSTSEC-2026-0184", # git2 BlameHunk signature; not used with untrusted data
+  "RUSTSEC-2026-0194", # quick-xml duplicate attributes; no fixed 0.42 release yet
+  "RUSTSEC-2026-0195", # quick-xml namespace allocation; same
+  "RUSTSEC-2026-0367", # zip SUID/SGID extraction; only our own archives
+  "RUSTSEC-2026-0368", # zip symlink target escape; only our own archives
+  "RUSTSEC-2026-0369", # zip permissions through symlinks; only our own archives
+  "RUSTSEC-2026-0429", # zip symlink size abort; only our own archives
+  "RUSTSEC-2026-0459", # bundled SQLite WAL page size; local DB only
+  "RUSTSEC-2026-0543", # chrono unmaintained; formatting only, no parser input
+  "RUSTSEC-2026-0545", # zip AES early end; no encrypted archives are read
+  "RUSTSEC-2026-0548", # zip local-header names; only our own archives
+  "RUSTSEC-2026-0594", # cookie nonce fork reuse; Tauri internal cookie store
+]
+
+[licenses]
+version = 2
+# Permissive licenses we accept; fonts stay OFL, templates keep their own.
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",
+  "NCSA",
+  "OFL-1.1",
+  "OpenSSL",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.93
+# Workspace crates are publish = false until the repo slice sets the final
+# license; their license is checked by the repo, not by cargo-deny.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "warn"
+highlight = "all"
+# The Tauri stack pulls several versions of the same low-level crates; duplicates
+# are reported but do not fail the build.
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

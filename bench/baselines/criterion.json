@@ -1,0 +1,22 @@
+{
+  "demo-x3_edit+compile": 3161714.6007850813,
+  "demo_edit+compile": 1748414.6730667325,
+  "demo_full-compile (fresh engine, memo cleared)": 84189523.29,
+  "diffmark_chapter/chapter 3 (one edit + one paragraph)": 214347.10864650438,
+  "diffmark_chapter/unchanged chapter": 423.99362434340685,
+  "library_fts_rebuild_300/files+fts": 30312004.972804148,
+  "library_fts_rebuild_300/fts only": 21306800.81846317,
+  "milestone_save/annotated tag (incl. tag scan)": 37282922.9792199,
+  "page_visible/cold (reopen + low + all tiles)": 5110861.935660179,
+  "page_visible/rerender (document open, no tile cache)": 4236754.743911986,
+  "page_visible/warm (disk cache)": 591097.4671764832,
+  "page_visible/warm (memory LRU)": 466.48413346225465,
+  "palette_search_10k/empty": 249367.2295863094,
+  "palette_search_10k/fuzzy": 1157627.547613922,
+  "palette_search_10k/prefix (1 key)": 227032.3676173183,
+  "palette_search_10k/prefix (4 keys)": 621812.1436845476,
+  "palette_search_10k/two tokens": 1688197.2577899636,
+  "palette_search_10k/word": 912991.6741322129,
+  "text/info (import extraction)": 791519.7757519388,
+  "text/text layer (cold page)": 414159.7412731919
+}

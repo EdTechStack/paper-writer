@@ -1,0 +1,667 @@
+\documentclass	\documentclass[${1:11pt}]{${2:article}}	Document class
+\usepackage	\usepackage[${1:options}]{${2:package}}	Load a package
+\RequirePackage	\RequirePackage[${1:options}]{${2:package}}	Load a package from a class or style
+\begin	\begin{${1:environment}}	Begin an environment
+\end	\end{${1:environment}}	End an environment
+\title	\title{${1:title}}	Document title
+\author	\author{${1:name}}	Document author
+\date	\date{${1:date}}	Document date
+\subtitle	\subtitle{${1:subtitle}}	Document subtitle
+\thanks	\thanks{${1:note}}	Title-page footnote
+\maketitle	\maketitle	Typeset the title
+\tableofcontents	\tableofcontents	Table of contents
+\listoffigures	\listoffigures	List of figures
+\listoftables	\listoftables	List of tables
+\appendix	\appendix	Start the appendix
+\frontmatter	\frontmatter	Start front matter
+\mainmatter	\mainmatter	Start main matter
+\backmatter	\backmatter	Start back matter
+\input	\input{${1:file}}	Include a file
+\include	\include{${1:file}}	Include a chapter file
+\includeonly	\includeonly{${1:files}}	Restrict included chapters
+\bibliography	\bibliography{${1:refs}}	BibTeX bibliography
+\bibliographystyle	\bibliographystyle{${1:plain}}	BibTeX style
+\addbibresource	\addbibresource{${1:refs.bib}}	biblatex bibliography
+\printbibliography	\printbibliography	Print the bibliography
+\nocite	\nocite{${1:key}}	Cite without printing
+\hypersetup	\hypersetup{${1:pdfauthor={Name}}}	Configure hyperref
+\geometry	\geometry{${1:margin=2.5cm}}	Page geometry
+\KOMAoptions	\KOMAoptions{${1:fontsize=11pt}}	KOMA-Script options
+\setkomafont	\setkomafont{${1:section}}{${2:\bfseries}}	KOMA-Script font
+\addtokomafont	\addtokomafont{${1:section}}{${2:\bfseries}}	Add to a KOMA-Script font
+\pagestyle	\pagestyle{${1:plain}}	Page style
+\thispagestyle	\thispagestyle{${1:plain}}	Page style for this page
+\pagenumbering	\pagenumbering{${1:arabic}}	Page numbering style
+\setcounter	\setcounter{${1:page}}{${2:1}}	Set a counter
+\addtocounter	\addtocounter{${1:page}}{${2:1}}	Increase a counter
+\setlength	\setlength{\${1:parindent}}{${2:0pt}}	Set a length
+\addtolength	\addtolength{\${1:parindent}}{${2:1em}}	Change a length
+\renewcommand	\renewcommand{\${1:name}}{${2:definition}}	Redefine a command
+\newcommand	\newcommand{\${1:name}}[${2:1}]{${3:definition}}	Define a command
+\providecommand	\providecommand{\${1:name}}{${2:definition}}	Define a command if missing
+\newenvironment	\newenvironment{${1:name}}{${2:begin}}{${3:end}}	Define an environment
+\renewenvironment	\renewenvironment{${1:name}}{${2:begin}}{${3:end}}	Redefine an environment
+\newtheorem	\newtheorem{${1:theorem}}{${2:Theorem}}	Define a theorem environment
+\DeclareMathOperator	\DeclareMathOperator{\${1:name}}{${2:text}}	Define a math operator
+\def	\def\${1:name}{${2:definition}}	Define a macro
+\let	\let\${1:name}\${2:other}	Alias a command
+\part	\part{${1:title}}	Part heading
+\part*	\part*{${1:title}}	Unnumbered part heading
+\chapter	\chapter{${1:title}}	Chapter heading
+\chapter*	\chapter*{${1:title}}	Unnumbered chapter heading
+\section	\section{${1:title}}	Section heading
+\section*	\section*{${1:title}}	Unnumbered section heading
+\subsection	\subsection{${1:title}}	Subsection heading
+\subsection*	\subsection*{${1:title}}	Unnumbered subsection heading
+\subsubsection	\subsubsection{${1:title}}	Subsubsection heading
+\subsubsection*	\subsubsection*{${1:title}}	Unnumbered subsubsection heading
+\paragraph	\paragraph{${1:title}}	Paragraph heading
+\subparagraph	\subparagraph{${1:title}}	Subparagraph heading
+\addpart	\addpart{${1:title}}	Unnumbered KOMA part heading
+\addchap	\addchap{${1:title}}	Unnumbered KOMA chapter heading
+\addsec	\addsec{${1:title}}	Unnumbered KOMA section heading
+\minisec	\minisec{${1:title}}	KOMA mini heading
+\label	\label{${1:key}}	Label a position
+\ref	\ref{${1:key}}	Reference a label
+\eqref	\eqref{${1:key}}	Reference an equation
+\pageref	\pageref{${1:key}}	Reference a page
+\autoref	\autoref{${1:key}}	Reference with type
+\nameref	\nameref{${1:key}}	Reference the name
+\vref	\vref{${1:key}}	Reference with page
+\cref	\cref{${1:key}}	cleveref reference
+\Cref	\Cref{${1:key}}	cleveref reference at start of sentence
+\labelcref	\labelcref{${1:key}}	cleveref label only
+\cpageref	\cpageref{${1:key}}	cleveref page reference
+\cite	\cite{${1:key}}	Cite
+\citep	\citep{${1:key}}	Parenthetical citation
+\citet	\citet{${1:key}}	Textual citation
+\citep*	\citep*{${1:key}}	Parenthetical citation, full author list
+\citet*	\citet*{${1:key}}	Textual citation, full author list
+\citealt	\citealt{${1:key}}	Citation without parentheses
+\citealp	\citealp{${1:key}}	Citation without parentheses or year
+\citeauthor	\citeauthor{${1:key}}	Citation author
+\citeyear	\citeyear{${1:key}}	Citation year
+\citeyearpar	\citeyearpar{${1:key}}	Citation year in parentheses
+\autocite	\autocite{${1:key}}	biblatex automatic citation
+\autocite*	\autocite*{${1:key}}	biblatex automatic citation, full author list
+\textcite	\textcite{${1:key}}	biblatex textual citation
+\textcite*	\textcite*{${1:key}}	biblatex textual citation, full author list
+\parencite	\parencite{${1:key}}	biblatex parenthetical citation
+\parencite*	\parencite*{${1:key}}	biblatex parenthetical citation, full author list
+\footcite	\footcite{${1:key}}	biblatex footnote citation
+\smartcite	\smartcite{${1:key}}	biblatex smart citation
+\supercite	\supercite{${1:key}}	Superscript citation
+\cites	\cites{${1:key1}}{${2:key2}}	Multiple citations
+\autocites	\autocites{${1:key1}}{${2:key2}}	Multiple biblatex citations
+\textcites	\textcites{${1:key1}}{${2:key2}}	Multiple textual citations
+\parencites	\parencites{${1:key1}}{${2:key2}}	Multiple parenthetical citations
+\emph	\emph{${1:text}}	Emphasised text
+\textbf	\textbf{${1:text}}	Bold text
+\textit	\textit{${1:text}}	Italic text
+\textsl	\textsl{${1:text}}	Slanted text
+\textsc	\textsc{${1:text}}	Small caps
+\texttt	\texttt{${1:text}}	Monospaced text
+\textrm	\textrm{${1:text}}	Roman text
+\textsf	\textsf{${1:text}}	Sans-serif text
+\textup	\textup{${1:text}}	Upright text
+\textmd	\textmd{${1:text}}	Medium weight text
+\textnormal	\textnormal{${1:text}}	Normal text
+\text	\text{${1:text}}	Text in a math formula
+\underline	\underline{${1:text}}	Underlined text
+\uline	\uline{${1:text}}	Underlined text (ulem)
+\sout	\sout{${1:text}}	Struck-through text
+\enquote	\enquote{${1:text}}	Quoted text (csquotes)
+\foreignquote	\foreignquote{${1:english}}{${2:text}}	Quote in another language
+\href	\href{${1:url}}{${2:text}}	Hyperlink
+\url	\url{${1:url}}	URL
+\hyperlink	\hyperlink{${1:target}}{${2:text}}	Link to a target
+\hypertarget	\hypertarget{${1:target}}{${2:text}}	Define a link target
+\textcolor	\textcolor{${1:red}}{${2:text}}	Coloured text
+\colorbox	\colorbox{${1:yellow}}{${2:text}}	Coloured background
+\fcolorbox	\fcolorbox{${1:red}}{${2:yellow}}{${3:text}}	Framed coloured box
+\color	\color{${1:red}}	Switch colour
+\definecolor	\definecolor{${1:name}}{${2:RGB}}{${3:0,0,0}}	Define a colour
+\footnote	\footnote{${1:text}}	Footnote
+\footnotetext	\footnotetext{${1:text}}	Footnote without a mark
+\footnotemark	\footnotemark	Footnote mark
+\marginpar	\marginpar{${1:text}}	Margin note
+\caption	\caption{${1:caption}}	Caption
+\captionof	\captionof{${1:figure}}{${2:caption}}	Caption without a float
+\centering	\centering	Centre the current group
+\raggedright	\raggedright	Left-align the current group
+\raggedleft	\raggedleft	Right-align the current group
+\noindent	\noindent	No paragraph indentation
+\newline	\newline	Line break
+\linebreak	\linebreak	Line break with stretching
+\pagebreak	\pagebreak	Page break
+\newpage	\newpage	Start a new page
+\clearpage	\clearpage	Flush floats and start a page
+\cleardoublepage	\cleardoublepage	Start a new right-hand page
+\vspace	\vspace{${1:1em}}	Vertical space
+\hspace	\hspace{${1:1em}}	Horizontal space
+\vfill	\vfill	Fill vertical space
+\hfill	\hfill	Fill horizontal space
+\smallskip	\smallskip	Small vertical space
+\medskip	\medskip	Medium vertical space
+\bigskip	\bigskip	Large vertical space
+\quad	\quad	Math space
+\qquad	\qquad	Wide math space
+\item	\item 	List item
+\includegraphics	\includegraphics[width=${1:\linewidth}]{${2:file}}	Include an image
+\graphicspath	\graphicspath{{${1:figures/}}}	Image search path
+\rotatebox	\rotatebox{${1:90}}{${2:text}}	Rotate content
+\scalebox	\scalebox{${1:0.8}}{${2:text}}	Scale content
+\resizebox	\resizebox{${1:0.5\textwidth}}{!}{${2:text}}	Resize content
+\toprule	\toprule	Top table rule
+\midrule	\midrule	Middle table rule
+\bottomrule	\bottomrule	Bottom table rule
+\cmidrule	\cmidrule(lr){${1:1-2}}	Partial table rule
+\hline	\hline	Horizontal table line
+\cline	\cline{${1:1-2}}	Partial horizontal line
+\multicolumn	\multicolumn{${1:2}}{${2:c}}{${3:text}}	Span table columns
+\multirow	\multirow{${1:2}}{*}{${2:text}}	Span table rows
+\arraybackslash	\arraybackslash	Restore table line breaks
+\newcolumntype	\newcolumntype{${1:L}}[1]{${2:>{\raggedright\arraybackslash}p{#1}}}	Define a table column type
+\frac	\frac{${1:numerator}}{${2:denominator}}	Fraction
+\dfrac	\dfrac{${1:numerator}}{${2:denominator}}	Display fraction
+\tfrac	\tfrac{${1:numerator}}{${2:denominator}}	Text fraction
+\sqrt	\sqrt{${1:x}}	Square root
+\sum	\sum_{${1:i=1}}^{${2:n}}	Sum
+\prod	\prod_{${1:i=1}}^{${2:n}}	Product
+\int	\int_{${1:a}}^{${2:b}}	Integral
+\iint	\iint	Double integral
+\iiint	\iiint	Triple integral
+\oint	\oint	Contour integral
+\lim	\lim_{${1:x \to 0}}	Limit
+\sup	\sup_{${1:x}}	Supremum
+\inf	\inf_{${1:x}}	Infimum
+\min	\min_{${1:x}}	Minimum
+\max	\max_{${1:x}}	Maximum
+\log	\log_{${1:2}}	Logarithm
+\ln	\ln	Natural logarithm
+\exp	\exp	Exponential
+\sin	\sin	Sine
+\cos	\cos	Cosine
+\tan	\tan	Tangent
+\sinh	\sinh	Hyperbolic sine
+\cosh	\cosh	Hyperbolic cosine
+\operatorname	\operatorname{${1:name}}	Named operator
+\mathrm	\mathrm{${1:text}}	Roman math
+\mathbf	\mathbf{${1:text}}	Bold math
+\mathit	\mathit{${1:text}}	Italic math
+\mathsf	\mathsf{${1:text}}	Sans-serif math
+\mathtt	\mathtt{${1:text}}	Monospaced math
+\mathcal	\mathcal{${1:text}}	Calligraphic math
+\mathbb	\mathbb{${1:R}}	Blackboard bold
+\mathfrak	\mathfrak{${1:g}}	Fraktur math
+\boldsymbol	\boldsymbol{${1:x}}	Bold math symbol
+\left	\left(${1:x}\right)	Scaled delimiter
+\right	\right)	Scaled delimiter
+\big	\big(	Large delimiter
+\Big	\Big(	Larger delimiter
+\bigg	\bigg(	Very large delimiter
+\Bigg	\Bigg(	Largest delimiter
+\overline	\overline{${1:x}}	Overline
+\hat	\hat{${1:x}}	Hat accent
+\bar	\bar{${1:x}}	Bar accent
+\vec	\vec{${1:x}}	Vector accent
+\dot	\dot{${1:x}}	Dot accent
+\ddot	\ddot{${1:x}}	Double dot accent
+\tilde	\tilde{${1:x}}	Tilde accent
+\widehat	\widehat{${1:x}}	Wide hat
+\widetilde	\widetilde{${1:x}}	Wide tilde
+\overset	\overset{${1:a}}{${2:b}}	Put a symbol above
+\underset	\underset{${1:a}}{${2:b}}	Put a symbol below
+\textsuperscript	\textsuperscript{${1:1}}	Superscript text
+\textsubscript	\textsubscript{${1:i}}	Subscript text
+\doublespacing	\doublespacing	Double line spacing
+\onehalfspacing	\onehalfspacing	One-and-a-half line spacing
+\singlespacing	\singlespacing	Single line spacing
+\linespread	\linespread{${1:1.25}}	Line spread
+\fontsize	\fontsize{${1:12pt}}{${2:14pt}}\selectfont	Change font size
+\selectfont	\selectfont	Apply the selected font
+\bfseries	\bfseries	Bold series
+\itshape	\itshape	Italic shape
+\scshape	\scshape	Small caps shape
+\ttfamily	\ttfamily	Monospaced family
+\sffamily	\sffamily	Sans-serif family
+\rmfamily	\rmfamily	Roman family
+\normalfont	\normalfont	Normal font
+\tiny	\tiny	Tiny font size
+\scriptsize	\scriptsize	Script font size
+\footnotesize	\footnotesize	Footnote font size
+\small	\small	Small font size
+\normalsize	\normalsize	Normal font size
+\large	\large	Large font size
+\Large	\Large	Larger font size
+\LARGE	\LARGE	Very large font size
+\huge	\huge	Huge font size
+\Huge	\Huge	Largest font size
+\selectlanguage	\selectlanguage{${1:english}}	Switch language
+\foreignlanguage	\foreignlanguage{${1:german}}{${2:text}}	Text in another language
+\tikz	\tikz{${1:drawing}}	Inline TikZ picture
+\draw	\draw ${1:(0,0) -- (1,1)};	TikZ path
+\node	\node at (${1:0,0}) {${2:label}};	TikZ node
+\fill	\fill ${1:(0,0) circle (1pt)};	TikZ fill
+\coordinate	\coordinate (${1:A}) at (${2:0,0});	TikZ coordinate
+\addplot	\addplot {${1:x^2}};	pgfplots plot
+\nextgroupplot	\nextgroupplot	Next pgfplots axis
+\legend	\legend{${1:label}}	Plot legend
+\xlabel	\xlabel{${1:x}}	X axis label
+\ylabel	\ylabel{${1:y}}	Y axis label
+\inputminted	\inputminted{${1:python}}{${2:file.py}}	Include highlighted code
+\lstinputlisting	\lstinputlisting[language=${1:Python}]{${2:file.py}}	Include a code file
+\lstset	\lstset{${1:basicstyle=\ttfamily}}	Code listing settings
+\newacronym	\newacronym{${1:key}}{${2:short}}{${3:long}}	Define an acronym
+\gls	\gls{${1:key}}	Use a glossary entry
+\glspl	\glspl{${1:key}}	Use a glossary entry in plural
+\printglossaries	\printglossaries	Print glossaries
+\makeindex	\makeindex	Enable an index
+\index	\index{${1:entry}}	Index entry
+\printindex	\printindex	Print the index
+\citeauthor*	\citeauthor*{${1:key}}	Citation author, full list
+\refstepcounter	\refstepcounter{${1:figure}}	Step a counter and set the reference
+\phantomsection	\phantomsection	Anchor for a link
+\pdfbookmark	\pdfbookmark[${1:1}]{${2:title}}{${3:anchor}}	PDF bookmark
+\textwidth	\textwidth	Text width length
+\linewidth	\linewidth	Line width length
+\columnwidth	\columnwidth	Column width length
+\parindent	\parindent	Paragraph indentation length
+\baselineskip	\baselineskip	Baseline skip length
+\today	\today	Current date
+\LaTeX	\LaTeX	LaTeX logo
+\TeX	\TeX	TeX logo
+\ldots	\ldots	Ellipsis
+\dots	\dots	Dots
+\textbackslash	\textbackslash	Backslash
+\textasciitilde	\textasciitilde	Tilde
+\textasciicircum	\textasciicircum	Circumflex
+\alpha	\alpha	Greek letter
+\beta	\beta	Greek letter
+\gamma	\gamma	Greek letter
+\delta	\delta	Greek letter
+\epsilon	\epsilon	Greek letter
+\varepsilon	\varepsilon	Greek letter
+\zeta	\zeta	Greek letter
+\eta	\eta	Greek letter
+\theta	\theta	Greek letter
+\vartheta	\vartheta	Greek letter
+\iota	\iota	Greek letter
+\kappa	\kappa	Greek letter
+\varkappa	\varkappa	Greek letter
+\lambda	\lambda	Greek letter
+\mu	\mu	Greek letter
+\nu	\nu	Greek letter
+\xi	\xi	Greek letter
+\omicron	\omicron	Greek letter
+\pi	\pi	Greek letter
+\varpi	\varpi	Greek letter
+\rho	\rho	Greek letter
+\varrho	\varrho	Greek letter
+\sigma	\sigma	Greek letter
+\varsigma	\varsigma	Greek letter
+\tau	\tau	Greek letter
+\upsilon	\upsilon	Greek letter
+\phi	\phi	Greek letter
+\varphi	\varphi	Greek letter
+\chi	\chi	Greek letter
+\psi	\psi	Greek letter
+\omega	\omega	Greek letter
+\Gamma	\Gamma	Greek letter
+\Delta	\Delta	Greek letter
+\Theta	\Theta	Greek letter
+\Lambda	\Lambda	Greek letter
+\Xi	\Xi	Greek letter
+\Pi	\Pi	Greek letter
+\Sigma	\Sigma	Greek letter
+\Upsilon	\Upsilon	Greek letter
+\Phi	\Phi	Greek letter
+\Psi	\Psi	Greek letter
+\Omega	\Omega	Greek letter
+\pm	\pm	Math symbol
+\mp	\mp	Math symbol
+\times	\times	Math symbol
+\div	\div	Math symbol
+\ast	\ast	Math symbol
+\star	\star	Math symbol
+\circ	\circ	Math symbol
+\bullet	\bullet	Math symbol
+\cdot	\cdot	Math symbol
+\cap	\cap	Math symbol
+\cup	\cup	Math symbol
+\uplus	\uplus	Math symbol
+\sqcap	\sqcap	Math symbol
+\sqcup	\sqcup	Math symbol
+\vee	\vee	Math symbol
+\wedge	\wedge	Math symbol
+\setminus	\setminus	Math symbol
+\wr	\wr	Math symbol
+\diamond	\diamond	Math symbol
+\bigtriangleup	\bigtriangleup	Math symbol
+\bigtriangledown	\bigtriangledown	Math symbol
+\triangleleft	\triangleleft	Math symbol
+\triangleright	\triangleright	Math symbol
+\oplus	\oplus	Math symbol
+\ominus	\ominus	Math symbol
+\otimes	\otimes	Math symbol
+\oslash	\oslash	Math symbol
+\odot	\odot	Math symbol
+\bigcirc	\bigcirc	Math symbol
+\dagger	\dagger	Math symbol
+\ddagger	\ddagger	Math symbol
+\amalg	\amalg	Math symbol
+\leq	\leq	Math symbol
+\le	\le	Math symbol
+\geq	\geq	Math symbol
+\ge	\ge	Math symbol
+\neq	\neq	Math symbol
+\ne	\ne	Math symbol
+\equiv	\equiv	Math symbol
+\sim	\sim	Math symbol
+\simeq	\simeq	Math symbol
+\approx	\approx	Math symbol
+\cong	\cong	Math symbol
+\propto	\propto	Math symbol
+\prec	\prec	Math symbol
+\succ	\succ	Math symbol
+\preceq	\preceq	Math symbol
+\succeq	\succeq	Math symbol
+\ll	\ll	Math symbol
+\gg	\gg	Math symbol
+\subset	\subset	Math symbol
+\supset	\supset	Math symbol
+\subseteq	\subseteq	Math symbol
+\supseteq	\supseteq	Math symbol
+\sqsubset	\sqsubset	Math symbol
+\sqsupset	\sqsupset	Math symbol
+\sqsubseteq	\sqsubseteq	Math symbol
+\sqsupseteq	\sqsupseteq	Math symbol
+\in	\in	Math symbol
+\ni	\ni	Math symbol
+\notin	\notin	Math symbol
+\parallel	\parallel	Math symbol
+\perp	\perp	Math symbol
+\mid	\mid	Math symbol
+\nmid	\nmid	Math symbol
+\models	\models	Math symbol
+\vdash	\vdash	Math symbol
+\dashv	\dashv	Math symbol
+\smile	\smile	Math symbol
+\frown	\frown	Math symbol
+\asymp	\asymp	Math symbol
+\doteq	\doteq	Math symbol
+\leftarrow	\leftarrow	Math symbol
+\rightarrow	\rightarrow	Math symbol
+\leftrightarrow	\leftrightarrow	Math symbol
+\Leftarrow	\Leftarrow	Math symbol
+\Rightarrow	\Rightarrow	Math symbol
+\Leftrightarrow	\Leftrightarrow	Math symbol
+\longleftarrow	\longleftarrow	Math symbol
+\longrightarrow	\longrightarrow	Math symbol
+\longleftrightarrow	\longleftrightarrow	Math symbol
+\Longleftarrow	\Longleftarrow	Math symbol
+\Longrightarrow	\Longrightarrow	Math symbol
+\Longleftrightarrow	\Longleftrightarrow	Math symbol
+\uparrow	\uparrow	Math symbol
+\downarrow	\downarrow	Math symbol
+\updownarrow	\updownarrow	Math symbol
+\Uparrow	\Uparrow	Math symbol
+\Downarrow	\Downarrow	Math symbol
+\Updownarrow	\Updownarrow	Math symbol
+\mapsto	\mapsto	Math symbol
+\longmapsto	\longmapsto	Math symbol
+\hookleftarrow	\hookleftarrow	Math symbol
+\hookrightarrow	\hookrightarrow	Math symbol
+\nearrow	\nearrow	Math symbol
+\searrow	\searrow	Math symbol
+\swarrow	\swarrow	Math symbol
+\nwarrow	\nwarrow	Math symbol
+\rightharpoonup	\rightharpoonup	Math symbol
+\rightharpoondown	\rightharpoondown	Math symbol
+\leftharpoonup	\leftharpoonup	Math symbol
+\leftharpoondown	\leftharpoondown	Math symbol
+\rightleftharpoons	\rightleftharpoons	Math symbol
+\to	\to	Math symbol
+\gets	\gets	Math symbol
+\infty	\infty	Math symbol
+\partial	\partial	Math symbol
+\nabla	\nabla	Math symbol
+\forall	\forall	Math symbol
+\exists	\exists	Math symbol
+\nexists	\nexists	Math symbol
+\emptyset	\emptyset	Math symbol
+\varnothing	\varnothing	Math symbol
+\neg	\neg	Math symbol
+\lnot	\lnot	Math symbol
+\land	\land	Math symbol
+\lor	\lor	Math symbol
+\top	\top	Math symbol
+\bot	\bot	Math symbol
+\angle	\angle	Math symbol
+\measuredangle	\measuredangle	Math symbol
+\sphericalangle	\sphericalangle	Math symbol
+\triangle	\triangle	Math symbol
+\square	\square	Math symbol
+\blacksquare	\blacksquare	Math symbol
+\lozenge	\lozenge	Math symbol
+\blacklozenge	\blacklozenge	Math symbol
+\clubsuit	\clubsuit	Math symbol
+\diamondsuit	\diamondsuit	Math symbol
+\heartsuit	\heartsuit	Math symbol
+\spadesuit	\spadesuit	Math symbol
+\flat	\flat	Math symbol
+\natural	\natural	Math symbol
+\sharp	\sharp	Math symbol
+\prime	\prime	Math symbol
+\backprime	\backprime	Math symbol
+\aleph	\aleph	Math symbol
+\beth	\beth	Math symbol
+\gimel	\gimel	Math symbol
+\daleth	\daleth	Math symbol
+\hbar	\hbar	Math symbol
+\ell	\ell	Math symbol
+\wp	\wp	Math symbol
+\Re	\Re	Math symbol
+\Im	\Im	Math symbol
+\imath	\imath	Math symbol
+\jmath	\jmath	Math symbol
+\surd	\surd	Math symbol
+\checkmark	\checkmark	Math symbol
+\dag	\dag	Math symbol
+\ddag	\ddag	Math symbol
+\S	\S	Math symbol
+\P	\P	Math symbol
+\copyright	\copyright	Math symbol
+\pounds	\pounds	Math symbol
+\yen	\yen	Math symbol
+\euro	\euro	Math symbol
+\cdots	\cdots	Spacing or dots
+\vdots	\vdots	Spacing or dots
+\ddots	\ddots	Spacing or dots
+\dotsb	\dotsb	Spacing or dots
+\dotsc	\dotsc	Spacing or dots
+\dotsi	\dotsi	Spacing or dots
+\dotsm	\dotsm	Spacing or dots
+\dotso	\dotso	Spacing or dots
+\textendash	\textendash	Text symbol
+\textemdash	\textemdash	Text symbol
+\textquotedblleft	\textquotedblleft	Text symbol
+\textquotedblright	\textquotedblright	Text symbol
+\textquoteleft	\textquoteleft	Text symbol
+\textquoteright	\textquoteright	Text symbol
+\guillemotleft	\guillemotleft	Text symbol
+\guillemotright	\guillemotright	Text symbol
+\guilsinglleft	\guilsinglleft	Text symbol
+\guilsinglright	\guilsinglright	Text symbol
+\relax	\relax	Do nothing
+\protect	\protect	Protect a command in moving arguments
+\noexpand	\noexpand	Do not expand a token
+\expandafter	\expandafter	Expand after the next token
+\csname	\csname	Build a control sequence name
+\endcsname	\endcsname	End a control sequence name
+\makeatletter	\makeatletter	Treat @ as a letter
+\makeatother	\makeatother	Stop treating @ as a letter
+\sloppy	\sloppy	Looser line breaking
+\fussy	\fussy	Normal line breaking
+\emergencystretch	\emergencystretch	Extra stretch for bad lines
+\raggedbottom	\raggedbottom	Allow uneven page bottoms
+\flushbottom	\flushbottom	Stretch to even page bottoms
+\nopagebreak	\nopagebreak	Discourage a page break
+\samepage	\samepage	Keep text on one page
+\enlargethispage	\enlargethispage{${1:1\baselineskip}}	Make the page longer
+\addcontentsline	\addcontentsline{${1:toc}}{${2:section}}{${3:title}}	Add a contents line
+\addtocontents	\addtocontents{${1:toc}}{${2:text}}	Add raw contents material
+\markboth	\markboth{${1:left}}{${2:right}}	Set running heads
+\markright	\markright{${1:right}}	Set the right running head
+\autopageref	\autopageref{${1:key}}	autoref page
+\Cpageref	\Cpageref{${1:key}}	cleveref page reference at start of sentence
+\namecref	\namecref{${1:key}}	cleveref type name
+\Namecref	\Namecref{${1:key}}	cleveref type name at start of sentence
+\crefname	\crefname{${1:figure}}{${2:figure}}{${3:figures}}	cleveref name
+\Crefname	\Crefname{${1:figure}}{${2:Figure}}{${3:Figures}}	cleveref name at start of sentence
+\precsim	\precsim	Math symbol
+\succsim	\succsim	Math symbol
+\lesssim	\lesssim	Math symbol
+\gtrsim	\gtrsim	Math symbol
+\lessgtr	\lessgtr	Math symbol
+\gtrless	\gtrless	Math symbol
+\lesseqgtr	\lesseqgtr	Math symbol
+\gtreqless	\gtreqless	Math symbol
+\curlyeqprec	\curlyeqprec	Math symbol
+\curlyeqsucc	\curlyeqsucc	Math symbol
+\precnsim	\precnsim	Math symbol
+\succnsim	\succnsim	Math symbol
+\nless	\nless	Math symbol
+\ngtr	\ngtr	Math symbol
+\nleq	\nleq	Math symbol
+\ngeq	\ngeq	Math symbol
+\nsim	\nsim	Math symbol
+\ncong	\ncong	Math symbol
+\nparallel	\nparallel	Math symbol
+\nsubset	\nsubset	Math symbol
+\nsupset	\nsupset	Math symbol
+\nsubseteq	\nsubseteq	Math symbol
+\nsupseteq	\nsupseteq	Math symbol
+\nprec	\nprec	Math symbol
+\nsucc	\nsucc	Math symbol
+\twoheadrightarrow	\twoheadrightarrow	Math symbol
+\twoheadleftarrow	\twoheadleftarrow	Math symbol
+\rightleftarrows	\rightleftarrows	Math symbol
+\leftrightarrows	\leftrightarrows	Math symbol
+\leftleftarrows	\leftleftarrows	Math symbol
+\rightrightarrows	\rightrightarrows	Math symbol
+\upuparrows	\upuparrows	Math symbol
+\downdownarrows	\downdownarrows	Math symbol
+\restriction	\restriction	Math symbol
+\boxplus	\boxplus	Math symbol
+\boxminus	\boxminus	Math symbol
+\boxtimes	\boxtimes	Math symbol
+\boxdot	\boxdot	Math symbol
+\lhd	\lhd	Math symbol
+\rhd	\rhd	Math symbol
+\unlhd	\unlhd	Math symbol
+\unrhd	\unrhd	Math symbol
+\blacktriangleleft	\blacktriangleleft	Math symbol
+\blacktriangleright	\blacktriangleright	Math symbol
+\langle	\langle	Math symbol
+\rangle	\rangle	Math symbol
+\lceil	\lceil	Math symbol
+\rceil	\rceil	Math symbol
+\lfloor	\lfloor	Math symbol
+\rfloor	\rfloor	Math symbol
+\lbrace	\lbrace	Math symbol
+\rbrace	\rbrace	Math symbol
+\lvert	\lvert	Math symbol
+\rvert	\rvert	Math symbol
+\lVert	\lVert	Math symbol
+\rVert	\rVert	Math symbol
+\backslash	\backslash	Math symbol
+\vert	\vert	Math symbol
+\Vert	\Vert	Math symbol
+\textbullet	\textbullet	Text symbol
+\textperiodcentered	\textperiodcentered	Text symbol
+\textdegree	\textdegree	Text symbol
+\textregistered	\textregistered	Text symbol
+\texttrademark	\texttrademark	Text symbol
+\textcopyright	\textcopyright	Text symbol
+\textsterling	\textsterling	Text symbol
+\texteuro	\texteuro	Text symbol
+\textyen	\textyen	Text symbol
+\textdagger	\textdagger	Text symbol
+\textdaggerdbl	\textdaggerdbl	Text symbol
+\textsection	\textsection	Text symbol
+\textparagraph	\textparagraph	Text symbol
+\textordfeminine	\textordfeminine	Text symbol
+\textordmasculine	\textordmasculine	Text symbol
+\cot	\cot	Math operator
+\sec	\sec	Math operator
+\csc	\csc	Math operator
+\arcsin	\arcsin	Math operator
+\arccos	\arccos	Math operator
+\arctan	\arctan	Math operator
+\tanh	\tanh	Math operator
+\coth	\coth	Math operator
+\lg	\lg	Math operator
+\det	\det	Math operator
+\dim	\dim	Math operator
+\gcd	\gcd	Math operator
+\hom	\hom	Math operator
+\ker	\ker	Math operator
+\Pr	\Pr	Math operator
+\arg	\arg	Math operator
+\deg	\deg	Math operator
+\advance	\advance\${1:count} by ${2:1}	Advance a register
+\multiply	\multiply\${1:count} by ${2:1}	Multiply a register
+\divide	\divide\${1:count} by ${2:1}	Divide a register
+\if	\if${1:condition}	Conditional
+\ifx	\ifx${1:a}${2:b}	Compare macros
+\ifnum	\ifnum${1:a}>${2:0}	Compare numbers
+\else	\else	Conditional else
+\fi	\fi	End a conditional
+\loop	\loop	Start a loop
+\repeat	\repeat	End a loop
+\begingroup	\begingroup	Start a group
+\endgroup	\endgroup	End a group
+\bgroup	\bgroup	Begin group
+\egroup	\egroup	End group
+\aftergroup	\aftergroup	Run after the group
+\futurelet	\futurelet	Look ahead at the next token
+\edef	\edef\${1:name}{${2:definition}}	Expand and define
+\xdef	\xdef\${1:name}{${2:definition}}	Globally expand and define
+\gdef	\gdef\${1:name}{${2:definition}}	Globally define
+\global	\global	Make the next assignment global
+\long	\long	Allow paragraphs in an argument
+\outer	\outer	Outer macro
+\immediate	\immediate	Write immediately
+\write	\write\${1:stream}{${2:text}}	Write to a stream
+\openout	\openout\${1:stream}=${2:file}	Open an output file
+\closeout	\closeout\${1:stream}	Close an output file
+\read	\read\${1:stream} to \${2:macro}	Read from a stream
+\newcount	\newcount\${1:count}	Allocate a counter
+\newdimen	\newdimen\${1:dimen}	Allocate a dimension
+\newskip	\newskip\${1:skip}	Allocate a skip
+\newbox	\newbox\${1:box}	Allocate a box
+\newtoks	\newtoks\${1:toks}	Allocate a token register
+\setbox	\setbox\${1:box}=\hbox{${2:content}}	Set a box
+\hbox	\hbox{${1:content}}	Horizontal box
+\vbox	\vbox{${1:content}}	Vertical box
+\vtop	\vtop{${1:content}}	Top-aligned vertical box
+\raise	\raise${1:1pt}\hbox{${2:content}}	Raise a box
+\lower	\lower${1:1pt}\hbox{${2:content}}	Lower a box
+\kern	\kern${1:1pt}	Horizontal kern
+\mkern	\mkern${1:1mu}	Math kern
+\mskip	\mskip${1:1mu}	Math skip
+\hskip	\hskip${1:1pt}	Horizontal skip
+\vskip	\vskip${1:1pt}	Vertical skip
+\penalty	\penalty${1:10000}	Line-break penalty
+\nointerlineskip	\nointerlineskip	No interline glue
+\offinterlineskip	\offinterlineskip	Remove interline glue
+\strut	\strut	Invisible strut
+\mathstrut	\mathstrut	Math strut
+\phantom	\phantom{${1:text}}	Invisible space
+\hphantom	\hphantom{${1:text}}	Horizontal phantom
+\vphantom	\vphantom{${1:text}}	Vertical phantom
+\smash	\smash{${1:text}}	Remove height and depth
+\llap	\llap{${1:text}}	Left overlap
+\rlap	\rlap{${1:text}}	Right overlap
+\clap	\clap{${1:text}}	Centre overlap

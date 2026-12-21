@@ -1,0 +1,391 @@
+/* Live preview (Paper 03A IN6-0 pane, 03C M1P-0 tab, 03E MOO-0 stale, 04A J81-0 spread). */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  outline: none;
+}
+
+/* The canvas takes focus programmatically (drag-select, preview window activation) for
+   ⌘C/⌘A and page keys; a ring around the whole surface would only be noise. */
+.root:focus-visible {
+  box-shadow: none;
+}
+
+.canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--c-canvas);
+  border-radius: var(--r-card);
+  overflow: clip;
+}
+
+.spread .canvas {
+  background: linear-gradient(in oklab 180deg, #eef2fb 0%, #f5f6fa 100%);
+}
+
+.spreadHeader {
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* Pane header (42) */
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 42px;
+  padding-inline: 20px;
+}
+.title {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 590;
+  letter-spacing: -0.005em;
+  color: var(--c-text);
+}
+.spacer {
+  flex: 1 1 0;
+}
+.popOut {
+  background: var(--c-bg);
+  box-shadow: 0 0 0 0.5px #0000001f;
+}
+.popOut:hover:not(:disabled) {
+  background: var(--c-bg);
+  color: var(--c-text-2);
+}
+
+/* Status chip: "◷ Showing last successful build · 2 min ago" (03E) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding-left: 8px;
+  padding-right: 10px;
+  border-radius: 12px;
+  background: #ffffffb3;
+  box-shadow: 0 0 0 0.5px #0000001a;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  white-space: nowrap;
+  min-width: 0;
+}
+.chipIcon {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+.chipText {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chipMeta {
+  color: var(--c-text-4);
+}
+.chipAction {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 590;
+  color: var(--c-accent);
+}
+
+/* Scrolling canvas */
+.scroller {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.content {
+  position: relative;
+  will-change: transform;
+}
+
+/* Page frame: white, --sh-page, radius 2 */
+.page {
+  position: absolute;
+  background: var(--c-bg);
+  border-radius: var(--r-page);
+  box-shadow: var(--sh-page);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.image {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r-page);
+}
+.image > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+}
+
+/*
+ * Selectable text layer (§B1, 03G): transparent word spans over the image, laid
+ * out in pt and scaled with one transform. I-beam over text, arrow elsewhere.
+ */
+.textLayer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  overflow: hidden;
+  line-height: 1;
+  font-family: sans-serif;
+  color: transparent;
+  cursor: default;
+  user-select: text;
+  -webkit-user-select: text;
+  forced-color-adjust: none;
+}
+.textLayer > span {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  cursor: text;
+  -webkit-user-drag: none;
+}
+.textLayer ::selection {
+  background: var(--c-editor-selection);
+  color: transparent;
+}
+
+/* Placeholder: faint skeleton lines inside the type area (margins as in 03A: 62/548, 44/775). */
+.skeleton::before {
+  content: "";
+  position: absolute;
+  inset: 11% 11.3% 14% 11.3%;
+  background:
+    linear-gradient(#0000000a, #0000000a) 0 0 / 46% 10px no-repeat,
+    repeating-linear-gradient(to bottom, #00000008 0 7px, transparent 7px 18px) 0 36px / 100% calc(100% - 36px) no-repeat;
+  border-radius: 1px;
+}
+
+/* Cursor-sync bar: 3 px accent in the left margin, grey while stale (03E) */
+.syncBar {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--c-accent);
+  pointer-events: none;
+  transition: background-color var(--fade-base);
+}
+.syncBarStale {
+  background: var(--c-text-5);
+}
+
+/* 04A field focus: accent outline box + label pill */
+.overlay {
+  position: absolute;
+  border-radius: 4px;
+  background: #2f6beb0a;
+  box-shadow: 0 0 0 1px #2f6beb8c;
+  pointer-events: none;
+}
+.overlayLabel {
+  position: absolute;
+  right: -10px;
+  bottom: calc(100% + 4px);
+  display: flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: 7px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  box-shadow: 0 2px 6px #2f6beb40;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 590;
+  white-space: nowrap;
+}
+
+/* 04A page found by a click (Paper J81-0 "List of Figures Page (highlighted)"): accent ring + pill on the top edge. */
+.overlayPage {
+  border-radius: var(--r-page);
+  background: none;
+  box-shadow:
+    0 0 0 2px var(--c-accent),
+    0 0 0 6px #2f6beb1f;
+  animation: overlay-in var(--fade-base) both;
+}
+.overlayPage .overlayLabel {
+  top: -10px;
+  right: 16px;
+  bottom: auto;
+}
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Page pill content on the shared bottom line (BottomBar.module.css). */
+.pill {
+  gap: 12px;
+  width: max-content;
+  padding-inline: 8px;
+  z-index: 1;
+}
+.pillLabel {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pillDivider {
+  width: 0.5px;
+  height: 18px;
+  flex-shrink: 0;
+  background: #0000001f;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.zoomValue {
+  width: 40px;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 510;
+  font-feature-settings: "tnum";
+  text-align: center;
+  color: var(--c-text);
+}
+
+/* 03G one-time hint: glass pill above the page pill, "Click to jump to the source · drag to select" */
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  height: 30px;
+  padding-left: 11px;
+  padding-right: 14px;
+  border-radius: 15px;
+  background: var(--glass-pill-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pill);
+  pointer-events: none;
+  z-index: 1;
+}
+.hintIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.hintText {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  white-space: pre;
+}
+
+/* Document Settings (§B8): pages are click targets only, nothing to select. */
+.clickOnly {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Engine missing (09S): one inline card, one fix. */
+.engineCard {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 440px;
+  max-width: calc(100% - 56px);
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow:
+    0 0 0 0.5px #0000001a,
+    0 1px 3px #0000000f;
+  z-index: 2;
+}
+.engineTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+.engineBody {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.engineError {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.engineErrorText {
+  color: var(--c-danger);
+}
+.engineDot {
+  color: var(--c-text-4);
+}
+.engineRetry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.engineRetry:disabled {
+  opacity: 0.6;
+}
+/* Engine waking after its 10-min shutdown (09S): one pill, no layout shift. */
+.startingPill {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 16px;
+  background: var(--glass-pill-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pill);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+  z-index: 2;
+}

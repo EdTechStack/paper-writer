@@ -1,0 +1,6 @@
+# Default owner: everything in the repository.
+* @Enderjado
+
+# The plan docs and the design system need the owner's review.
+/docs/plan/ @Enderjado
+/ui/src/design/ @Enderjado

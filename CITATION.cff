@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Paper Writer in academic work, please cite it like this."
+title: Paper Writer
+abstract: >-
+  A calm, native macOS app for writing a thesis or paper in Typst or LaTeX,
+  with a research library, citations, version history, GitHub backup and export.
+type: software
+authors:
+  - name: "EdTechStack"
+  - name: "Paper Writer contributors"
+license: MIT OR Apache-2.0
+repository-code: "https://github.com/EdTechStack/paper-writer"
+url: "https://edtechstack.github.io/paper-writer/"
+keywords:
+  - typst
+  - latex
+  - academic writing
+  - thesis
+  - reference manager
+  - macos

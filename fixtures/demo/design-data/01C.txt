@@ -1,0 +1,140 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Collections
+[g12] Retrieval
+[g12] 34
+[g13] Evaluation
+[g13] 21
+[g14] Related Work
+[g14] 52
+[g15] To Read
+[g15] 17
+[g16] LH
+[g16] Lena Hoffmann
+[g17] Library
+[g17] 128 papers · 1,412 highlights
+[g18] Search library
+[g18] ⌘F
+[g19] Add Paper
+[g20] 10
+[g20] of 128 papers · sorted by recently added
+[g21] All
+[g21] Unread
+[g21] Annotated
+[g21] Cited
+[g22] Title
+[g22] Year
+[g22] Read
+[g22] Cited in
+[g23] Selecting Evidence before Writing Grounded Answers
+[g23] @abernathy2020selecting  ·  Abernathy, Ferraro, Hargrove, et al. · NeurIPS
+[g23] 2020
+[g24] Done
+[g25] Ch 2
+[g25] Ch 3
+[g26] Layered Query-Key Networks for Sequence Transduction
+[g26] @ashcombe2017layered  ·  Ashcombe, Larkspur, Netherby, et al. · NeurIPS
+[g26] 2017
+[g27] Done
+[g26] Ch 2
+[g28] Two-Tower Models for Open-Domain Passage Search
+[g28] @ballard2020twotower  ·  Ballard, Rothwell, Underhill, et al. · EMNLP
+[g28] 2020
+[g29] 72%
+[g28] Ch 3
+[g30] Hidden Index Lookup during Language Model Pre-Training
+[g30] @bellweather2020hidden  ·  Bellweather, Zeller, Delgado, Ibrahim, Mensah · ICML
+[g30] 2020
+[g31] 40%
+[g30] —
+[g32] How Input Order Changes Evidence Use
+[g32] @brattle2024input  ·  Brattle, Kovacs, Okafor, et al. · TACL
+[g32] 2024
+[g33] Done
+[g32] Ch 4
+[g34] Tessera: Learning to Retrieve, Generate, and Critique
+[g34] @corrigan2024segmentlevel  ·  Corrigan, Vogel, Costa, Horvat, Novak · ICLR
+[g34] 2024
+[g35] 55%
+[g34] Ch 4
+[g36] Conditioning Text Generation on a Huge Document Store
+[g36] @cresswell2022conditioning  ·  Cresswell, Laurent, Sorensen, et al. · ICML
+[g36] 2022
+[g37] 18%
+[g36] —
+[g38] Few-Shot Question Answering with a Frozen Retriever
+[g38] @dagnino2023fewshot  ·  Dagnino, Brattle, Drayton, et al. · JMLR
+[g38] 2023
+[g39] Unread
+[g38] —
+[g40] Mosaic: Efficient and Effective Passage Search
+[g40] @dahlgren2020tokenlevel  ·  Dahlgren, Galloway · SIGIR
+[g40] 2020
+[g41] Unread
+[g40] —
+[g42] Stress-Testing Grounded Answers under Missing Evidence
+[g42] @drayton2024stresstesting  ·  Drayton, Lindqvist, Northcott, Quarles · AAAI
+[g42] 2024
+[g43] 8%
+[g42] —
+[g44] Selecting Evidence before Writing Grounded Answers
+[g44] Dario Abernathy, Sven Ferraro, Dilip Hargrove, Omar Jessup, Bruno Marlow, Naman Goyal …
+[g44] Abstract
+[g44] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g44] Selecting Evidence before Writing Grounded Answers
+[g44] @abernathy2020selecting
+[g44] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al. — NeurIPS 2020
+[g45] Cite key
+[g45] @abernathy2020selecting
+[g46] Collection
+[g47] Retrieval
+[g48] Pages
+[g48] 19 · added 3 Oct
+[g49] Versions
+[g49] arXiv v4 → camera-ready
+[g50] Highlights
+[g50] 24 · 6 notes
+[g51] “…models that read retrieved passages before they write an answer.”
+[g52] “Lattice-Sequence uses the same retrieved document to generate the complete sequence.”
+[g52] ↳ Note — contrast with Tessera’s critique step in §3.2
+[g53] Open Paper
+[g53] Cite in Chapter 3
+[g54] Add Paper
+[g54] Adds to Master's Thesis library
+[g55] Paste a DOI, arXiv link or title
+[g56] https://arxiv.org/abs/9912.11370|
+[g57] Found on arXiv
+[g58] External Interfaces Learned from Self-Labelled Text
+[g58] Xenia Dunsmore, Sven Selwyn, Dilip Ulverston, et al.
+[g58] External Interfaces Learned from Self-Labelled Text
+[g59] @dunsmore2023external
+[g58] Dunsmore, Selwyn, Ulverston, Yardley, et al. · NeurIPS · 2023
+[g60] PDF found (open access) · 26 pages · BibTeX ready
+[g61] Collection
+[g62] Retrieval
+[g63] Add to To Read
+[g63] Shows up in Reading · Up next
+[g64] Import BibTeX file…
+[g64] Choose PDFs…
+[g64] Import from Zotero…
+[g65] Cancel
+[g65] Add Paper

@@ -1,0 +1,42 @@
+\section{Dense Retrieval}\label{sec:dense}
+
+Dense retrieval replaces the vocabulary-sized vector with a short learned vector.
+A dual encoder maps queries and passages into a shared space with a contrastive
+objective: relevant pairs are pulled together, and in-batch negatives push
+unrelated pairs apart \autocite{ballard2020twotower}. At query time the encoder runs
+once, and an approximate nearest-neighbour index returns the closest passages.
+
+\subsection{Training}\label{sec:dense-training}
+
+The objective is sensitive to the negatives. Random in-batch negatives are cheap
+but easy, so the model learns to separate topics rather than answers. Hard
+negatives mined from the current index make the task harder and improve the
+ranking, at the cost of a mining pass and the risk that a false negative poisons
+the gradient. Distillation from a cross-encoder combines the two: a slow but
+accurate re-ranker teaches a fast bi-encoder.
+
+\subsection{Indexes}\label{sec:dense-index}
+
+An exact search over millions of vectors is too slow, so dense retrieval uses an
+approximate index. Graph indexes such as HNSW give high recall at low latency
+and are the default in practice. Quantisation shrinks the vectors and the memory
+footprint; it also introduces a recall loss that has to be measured, not assumed.
+The index is a second system with its own build time, memory and update rules.
+
+\subsection{Strengths and limits}\label{sec:dense-limits}
+
+Dense retrieval handles paraphrase and synonymy that lexical retrieval misses,
+and it transfers across languages when the encoder is multilingual. It struggles
+with exact identifiers, numbers and rare entities, where a lexical match is hard
+to beat. It is also harder to explain: a nearest neighbour is a number, not a
+shared term.
+
+\subsection{Hybrid and late interaction}\label{sec:late-interaction}
+
+Late-interaction models keep one vector per token and score a pair by the sum of
+its best token matches \autocite{dahlgren2020tokenlevel}. The representation is
+larger than a single dense vector but smaller than a full cross-encoder, and it
+keeps some of the interpretability of term matching. Hybrid systems that combine
+BM25 and a dense score remain a strong baseline for exactly this reason.
+
+\foreach \i in {1,...,17}{\surveyfiller\par}

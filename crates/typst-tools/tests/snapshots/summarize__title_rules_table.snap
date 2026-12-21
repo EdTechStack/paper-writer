@@ -1,0 +1,14 @@
+---
+source: crates/typst-tools/tests/summarize.rs
+expression: table
+---
+new table in a section   | Drafted Table 3.1 and §3.1                       | +13 −0 | 1 table added
+edits in one section     | Revised §3.1 Sequence- vs. token-level retrieval | +14 −1 | 
+long section title       | Revised §3.2 A very long section title about…    | +18 −2 | 
+new chapter file         | Started Chapter 4: Evaluation                    | +5 −0 | 
+citations only           | Added 2 citations to Chapter 3                   | +0 −0 | 2 citations added
+front matter only        | Updated title page                               | +0 −0 | 
+document parts only      | Updated document parts                           | +0 −0 | 
+fallback two chapters    | Edited Chapters 1 and 2                          | +2 −2 | 
+fallback other file      | Edited refs.bib                                  | +0 −0 | 
+nothing                  | No changes                                       | +0 −0 |

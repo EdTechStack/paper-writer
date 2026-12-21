@@ -1,0 +1,37 @@
+.dragging {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--r-item);
+  background: var(--c-bg);
+  box-shadow: var(--sh-item);
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 32px 24px;
+}
+.confirmTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 17px;
+  font-weight: var(--w-bold);
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+.confirmBody {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 19px;
+}
+.mono {
+  font-family: var(--f-code);
+  font-size: 12px;
+}
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}

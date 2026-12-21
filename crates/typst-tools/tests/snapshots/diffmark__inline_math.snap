@@ -1,0 +1,8 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@2
+---
+#set math.equation(numbering: none)
+We set #tw-del[#metadata(1)<tw-change-1>k = 5] #tw-ins[#metadata(1)<tw-change-1>$k = 10$] passages #tw-ins[#metadata(1)<tw-change-1>per query] here.

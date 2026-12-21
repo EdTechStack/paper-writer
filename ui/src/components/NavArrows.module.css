@@ -1,0 +1,11 @@
+.arrows {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  height: 30px;
+  padding-inline: 4px;
+  border-radius: 15px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+}

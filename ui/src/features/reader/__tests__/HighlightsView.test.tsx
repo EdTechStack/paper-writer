@@ -1,0 +1,79 @@
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
+import type { HighlightDto, PaperDetail } from "~/ipc/client";
+import { HighlightsView } from "../HighlightsView";
+import type { PaperStore } from "../store";
+
+const base: Omit<HighlightDto, "id" | "page" | "color" | "text"> = {
+  citekey: "abernathy2020selecting",
+  kind: "text",
+  rects: [{ x0: 0, y0: 100, x1: 10, y1: 110 }],
+  section: null,
+  note: null,
+  note_cites: [],
+  used_in: [],
+  created: "2026-11-10T10:00:00Z",
+  edited: null,
+  not_found: false,
+};
+
+const LIST: HighlightDto[] = [
+  { ...base, id: "a", page: 1, color: "pink", text: "their answers still cannot be traced to a source", note: "Motivation sentence", section: "§1 Introduction" },
+  { ...base, id: "b", page: 1, color: "yellow", text: "We give a sequence model a small external passage index" },
+  { ...base, id: "c", page: 3, color: "green", text: "The Lattice-Sequence model", note: "Variant @corrigan2024segmentlevel", note_cites: ["corrigan2024segmentlevel"], section: "§2 Methods" },
+];
+
+function fakeStore() {
+  const updates: Array<{ id: string; note?: string }> = [];
+  const [list] = createSignal(LIST);
+  const store = {
+    projectId: "p1",
+    citekey: "abernathy2020selecting",
+    highlights: () => ({ data: list(), loading: false, error: null }),
+    updateHighlight: async (id: string, patch: { note?: string }) => {
+      updates.push({ id, note: patch.note });
+      return null;
+    },
+  } as unknown as PaperStore;
+  return { store, updates };
+}
+
+const DETAIL = { row: { citekey: "abernathy2020selecting", title: "Retrieval-Grounded Generation" } } as unknown as PaperDetail;
+
+describe("Highlights view (02B)", () => {
+  it("groups by page and filters + sorts from one menu", async () => {
+    const { store } = fakeStore();
+    render(() => <HighlightsView store={store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
+    expect(screen.getByText("Page 2")).toBeTruthy();
+    expect(screen.getByText("Page 4")).toBeTruthy();
+    expect(screen.getByText("· Introduction")).toBeTruthy();
+    // The note's @key is shown as a cite chip, not twice.
+    expect(screen.getByText("Variant")).toBeTruthy();
+    expect(screen.getByText("@corrigan2024segmentlevel")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter & sort" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Green/ }));
+    expect(screen.queryByText("Page 2")).toBeNull();
+    expect(screen.getByText(/1 of 3 highlights from/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter & sort" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /All/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter & sort" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /With notes/ }));
+    expect(screen.queryByText("“We give a sequence model a small external passage index”")).toBeNull();
+    expect(screen.getByText("“their answers still cannot be traced to a source”")).toBeTruthy();
+  });
+
+  it("edits a note inline and jumps to the paper", async () => {
+    const { store, updates } = fakeStore();
+    const shown: string[] = [];
+    render(() => <HighlightsView store={store} detail={DETAIL} onShowInPaper={(h) => shown.push(h.id)} onQuote={() => {}} onBack={() => {}} />);
+    fireEvent.click(screen.getByText("Motivation sentence"));
+    const field = screen.getByPlaceholderText("Add a note…") as HTMLTextAreaElement;
+    field.value = "Paraphrase, don't quote.";
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(updates).toEqual([{ id: "a", note: "Paraphrase, don't quote." }]);
+    fireEvent.click(screen.getByText("Show in paper →"));
+    expect(shown).toEqual(["a"]);
+  });
+});

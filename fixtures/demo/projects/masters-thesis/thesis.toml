@@ -1,0 +1,56 @@
+schema = 1
+id = "01JC8ZK6Q3MZ2T5YH0A1B2C3D1"
+title = "When to Retrieve: Adaptive Retrieval for Grounded Language Generation"
+short_title = "Retrieval-Augmented LMs"
+kind = "masters-thesis"
+status = "writing"
+language = "en"
+field = "Informatics"
+due = 2027-02-14
+page_limit = 80
+created = 2026-10-01T09:12:00Z
+
+[engine]
+kind = "typst"
+version = "0.15.1"
+main = "main.typ"
+
+[template]
+id = "uni-ms-thesis"
+version = "0.1.0+tw.2"
+variant = "master"
+
+[outline]
+chapters = [
+  { file = "chapters/01-introduction.typ", title = "Introduction", target_words = 2500, done = true },
+  { file = "chapters/02-background.typ", title = "Background", target_words = 4000, done = true },
+  { file = "chapters/03-retrieval.typ", title = "Retrieval Strategies", target_words = 100 },
+  { file = "chapters/04-evaluation.typ", title = "Evaluation", target_words = 5000 },
+  { file = "chapters/05-discussion.typ", title = "Discussion", target_words = 2500 },
+  { file = "chapters/06-conclusion.typ", title = "Conclusion", target_words = 1200 },
+]
+
+[vcs]
+remote = "https://github.com/lenahoffmann/masters-thesis.git"
+auto_backup = "hourly"
+version_on_export = true
+
+[[collections]]
+id = "retrieval"
+name = "Retrieval"
+color = "#2F6BEB"
+
+[[collections]]
+id = "evaluation"
+name = "Evaluation"
+color = "#7FA3F2"
+
+[[collections]]
+id = "related-work"
+name = "Related Work"
+color = "#B9CBF7"
+
+[[collections]]
+id = "to-read"
+name = "To Read"
+special = "queue"

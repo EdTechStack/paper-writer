@@ -1,0 +1,12 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@4
+---
+#set math.equation(numbering: "(1)")
+The loss is
+
+#tw-changed[#metadata(1)<tw-change-1>$ L = -sum_i log p(y_i | x) $ <eq:loss>]
+
+as usual. See @eq:loss.

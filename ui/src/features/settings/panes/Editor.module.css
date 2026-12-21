@@ -1,0 +1,117 @@
+/* Settings › Editor extras (10A rows use SettingsPanel.module.css). */
+
+/* Issue 3 rows: shown on (as in 10A) but not editable yet; keep the design's full green. */
+.lockedOn.lockedOn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.installing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+}
+
+/* ── "Change…" popover ───────────────────────── */
+.picker {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+.pickerHead {
+  padding: 6px 8px 4px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+.pickerNote {
+  padding: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.pickerError {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-danger);
+}
+.version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.version:hover:not(.versionPinned),
+.version:focus-visible {
+  background: var(--c-accent);
+  outline: none;
+}
+.version:hover:not(.versionPinned) *,
+.version:focus-visible * {
+  color: var(--c-bg);
+}
+.versionNumber {
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--c-text);
+}
+.latest {
+  padding: 1px 6px;
+  border-radius: var(--r-tag);
+  background: var(--c-accent-pill);
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+}
+.versionMeta {
+  flex: 1;
+  text-align: right;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.versionPinned .versionMeta {
+  color: var(--c-accent);
+  font-weight: var(--w-medium);
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+}
+.confirmTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+.confirmText {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-field);
+  background: var(--c-warning-soft);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-warning-text);
+}
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

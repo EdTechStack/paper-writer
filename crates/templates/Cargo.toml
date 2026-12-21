@@ -1,0 +1,24 @@
+[package]
+name = "templates"
+description = "Template package format, registry, config schema, university matching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[dependencies]
+tw-core.workspace = true
+serde.workspace = true
+specta.workspace = true
+toml.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+typst-syntax.workspace = true
+latex-tools.workspace = true
+tempfile.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+insta.workspace = true
+pdf.workspace = true

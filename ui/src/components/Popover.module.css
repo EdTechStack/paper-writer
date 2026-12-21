@@ -1,0 +1,37 @@
+.popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 6px;
+  outline: none;
+  pointer-events: auto;
+}
+.popover:focus-visible {
+  box-shadow: none;
+}
+/* Glass popover (03A autocomplete, menus) */
+.glass {
+  border-radius: var(--r-pop);
+  background: var(--glass-pop-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-glass-pop);
+}
+/* Glass menu (00E project switcher) */
+.menu {
+  border-radius: var(--r-menu);
+  background: var(--glass-menu-bg);
+  -webkit-backdrop-filter: var(--glass-menu-blur);
+  backdrop-filter: var(--glass-menu-blur);
+  box-shadow: var(--sh-glass-menu);
+}
+.plain {
+  border-radius: var(--r-card);
+  background: var(--c-bg);
+  box-shadow: var(--sh-glass-pop);
+}

@@ -1,0 +1,42 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.popup {
+  gap: 8px;
+  height: 26px;
+  padding-left: 10px;
+  padding-right: 8px;
+  border-radius: var(--r-item);
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.popup .chevron {
+  color: var(--c-text-3);
+}
+.popup:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-select);
+}
+.mono .value {
+  font-family: var(--f-code);
+  font-size: 12.5px;
+}
+.inline {
+  gap: 6px;
+  border-radius: 4px;
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-medium);
+}
+.inline .chevron {
+  color: var(--c-text-4);
+}
+.trigger:disabled {
+  opacity: 0.45;
+}

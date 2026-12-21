@@ -1,0 +1,123 @@
+/* 03J note opened in the Notes pane (Paper 148W-0). */
+.root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Pane header 34: "‹ Notes" 13/16 590 accent −0.005em; pop-out 28×28. */
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 34px;
+  padding-inline: 24px;
+  border-bottom: 0.5px solid var(--c-hairline);
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.005em;
+  cursor: default;
+}
+.grow {
+  flex: 1;
+}
+.popout {
+  flex-shrink: 0;
+  background: var(--c-bg);
+  box-shadow: var(--sh-chip);
+  color: var(--c-text-3);
+}
+
+/* Note detail: padding 22 / 28, gap 12. */
+.scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 22px 28px 0;
+  overflow-y: auto;
+}
+.head {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+  padding-bottom: 16px;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.eyebrow {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+}
+.meta {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.key {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+}
+
+/* Actions pinned at the bottom: 12 / 28 / 14, gap 16; 12.5/16 590 accent; ⌘↩ 11 accent 60%. */
+.actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  padding: 12px 28px 14px;
+  border-top: 0.5px solid var(--c-hairline);
+  background: var(--c-bg);
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  cursor: default;
+}
+.action:hover {
+  text-decoration: underline;
+}
+.kbd {
+  color: color-mix(in srgb, var(--c-accent) 60%, transparent);
+  font-size: 11px;
+  font-weight: var(--w-regular);
+}

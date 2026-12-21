@@ -1,0 +1,143 @@
+.carousel {
+  display: flex;
+  flex-direction: column;
+  --card-gap: 20px;
+}
+
+.viewport {
+  overflow: hidden;
+  width: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.viewport :global(img) {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.viewport:active {
+  cursor: grabbing;
+}
+
+/* Astro passes the cards in as a default slot element; make it transparent to flex layout. */
+.track > :global(astro-slot) {
+  display: contents;
+}
+
+.track {
+  position: relative;
+  display: flex;
+  gap: var(--card-gap, 20px);
+  align-items: stretch;
+  /* Card 1 sits centred at translateX(0); JS measures the real card geometry. */
+  padding-left: calc((100vw - var(--card-w, 1200px)) / 2);
+  width: max-content;
+  will-change: transform;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 32px;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+  padding: 0 28px;
+  border-radius: 980px;
+  background: #e8e8edb8;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-sizing: border-box;
+}
+
+.dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.dotTrack {
+  display: block;
+  flex-shrink: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: #0000006b;
+  overflow: hidden;
+}
+
+.dotFill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  /* On #0000006b, this composites to the design's active #0000008f when full. */
+  background: #0000003e;
+}
+
+.play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: #e8e8edb8;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  cursor: pointer;
+}
+
+.play:disabled {
+  cursor: default;
+}
+
+@media (max-width: 1068px) {
+  .carousel {
+    --card-gap: 16px;
+  }
+}
+
+@media (max-width: 734px) {
+  .carousel {
+    --card-gap: 12px;
+  }
+
+  .pager {
+    padding-top: 24px;
+    gap: 10px;
+  }
+
+  .dots {
+    gap: 8px;
+    height: 48px;
+    padding-inline: 10px;
+  }
+
+  .play {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    will-change: auto;
+  }
+}

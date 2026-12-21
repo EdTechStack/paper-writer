@@ -1,0 +1,33 @@
+/* 10A-update: the update row's state dot, trailing actions and download progress. */
+.dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  flex-shrink: 0;
+}
+.dotError {
+  background: var(--c-danger);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Thin quiet bar where the row's button sits (board: downloading state). */
+.progress {
+  width: 120px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--c-separator);
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-accent);
+  transition: width 200ms linear;
+}

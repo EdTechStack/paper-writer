@@ -1,0 +1,83 @@
+[g1] Retrieval-Grounded Generation
+[g2] @abernathy2020selecting
+[g2] Abernathy et al. 2020 · page 4 of 19
+[g3] Paper
+[g4] Highlights
+[g4] 14
+[g5] Highlight
+[g6] −
+[g6] 110%
+[g6] +
+[g7] Cite
+[g7] ⌘⇧C
+[g8] Paper note · edited 2h ago
+[g8] RAG — what I take from it
+[g8] Relevance
+[g8] Core reference
+[g8] Used in
+[g9] Ch 2 · §2.3
+[g9] Ch 3 · §3.1
+[g8] Cite as
+[g10] @abernathy2020selecting
+[g8] Summary
+[g8] Combines a pre-trained seq2seq generator with a dense retriever over Wikipedia. Two variants: Lattice-Sequence keeps one passage for the whole answer, Lattice-Token can switch passages for every token.
+[g8] Open questions
+[g11] Does Lattice-Token help on multi-hop QA, or only on generation?
+[g12] Compare against Tessera’s critique step
+[g13] Published as a conference paper at NeurIPS 2020
+[g13] 4
+[g8] 2 Methods
+[g8] We explore RAG models, which use the input sequence x to retrieve text documents z and
+[g8] use them as additional context when generating the target sequence y. As shown in
+[g14] Figure 1, our models leverage two components:
+[g14] (i) a retriever q(z|x) that returns a short list of passages
+[g15] for the input
+[g15] given a query x
+[g8] and (ii) a generator pθ(y i|x, z, y1:i−1) parametrized by θ that generates a current
+[g8] token based on a context of the previous i−1 tokens, the original input x and a
+[g8] retrieved passage z.
+[g8] 2.1 Models
+[g16] Lattice-Sequence Model
+[g16] The Lattice-Sequence model
+[g16] uses the same retrieved document
+[g17] to generate the complete sequence.
+[g17] Technically, it treats the retrieved document as a
+[g8] single latent variable that is marginalized to get the seq2seq probability p(y|x) via
+[g8] a top-K approximation. Concretely, the top K documents are retrieved using the
+[g8] retriever, and the generator produces the output sequence probability for each.
+[g18] p Lattice-Seq(y|x) ≈ Σz∈top-k(p(·|x)) pη(z|x) pθ(y|x, z)
+[g18] (1)
+[g19] Lattice-Token Model
+[g19] In the Lattice-Token model we can draw a different latent
+[g20] document for each target token and marginalize accordingly.
+[g20] The Lattice-Token model may draw a different
+[g21] passage for every generated token.
+[g21] Concretely,
+[g8] the top K documents are retrieved using the retriever, and then the generator
+[g8] produces a distribution for the next output token for each document, before
+[g8] marginalizing, and repeating the process with the following output token.
+[g8] Figure 1: Overview of our approach — query encoder, retriever over a document index, and generator.
+[g22] Highlight
+[g22] [bar #00000024]
+[g22] Add note
+[g22] [bar #00000024]
+[g22] Quote in Ch 3
+[g8] [bar #2F6BEB]
+[g23] Margin notes · page 4
+[g23] 3
+[g24] [bar #FFD43B]
+[g24] p. 4 · §2 Methods
+[g24] Retriever = Dune, frozen index —\ncf. Ballard 2020
+[g24] @ballard2020twotower
+[g25] [bar #5CC882]
+[g25] p. 4 · §2.1 Lattice-Sequence
+[g25] This is the variant I compare against in §3.1
+[g26] Used in Ch 3 · §3.1
+[g26] · edited 2h ago
+[g27] [bar #2F6BEB]
+[g27] New note · p. 4 · §2.1 Lattice-Token
+[g28] [bar #2F6BEB]
+[g28] Add a note to this section…
+[g29] @ cite · [[ link
+[g29] ⌘↩ to save
+[g30] 4 / 19

@@ -1,0 +1,859 @@
+//! Contract between the templates crate (owner: templates/engine work) and
+//! project creation (owner: store/projects work). Keep this signature stable.
+//!
+//! A scaffolded project gets (Issue 1 §6.1):
+//! - `template.typ`: `#import "@tw/<id>:<x.y.z>": thesis` + ONE `#let config = (…)`
+//!   dictionary (form ⇄ code editing in Issue 2 is an AST edit of that literal)
+//! - `main.typ`: `#show: thesis.with(..config)`, the chapter includes, the bibliography
+//! - the template's `scaffold/` files (chapters, abstract, refs.bib, figures/)
+//!
+//! The import uses the plain Typst package version (`0.1.0`); the full
+//! component version (`0.1.0+tw.1`) is pinned in `thesis.toml` and mapped by
+//! the engine host (Typst package versions cannot carry `+build` metadata).
+
+use std::path::{Path, PathBuf};
+
+use chrono::{Datelike, NaiveDate};
+use latex_tools::escape_text;
+use tw_core::profile::{Degree, Profile};
+use tw_core::project::{BibTool, CreateProjectParams, Language, LatexCompiler, LatexSpec, ProjectKind};
+use tw_core::{AppError, AppResult};
+
+use crate::package::{Field, LatexTemplate, TemplateManifest, tw_package_spec};
+use crate::registry::{latest_installed, template_dir, version_key};
+use crate::{MUENSTER_ID, embedded};
+
+/// Typst version pinned when no engine is installed yet (the latest stable we ship).
+pub const DEFAULT_TYPST_VERSION: &str = "0.15.1";
+/// TeX Live year pinned for new LaTeX projects.
+pub const DEFAULT_TEX_VERSION: &str = "tex-2026";
+
+/// Everything needed to materialize a new project's files from a template.
+#[derive(Debug, Clone)]
+pub struct ScaffoldRequest {
+    pub params: CreateProjectParams,
+    pub profile: Profile,
+    /// `<components>/` root (templates are installed under `templates/<id>/<version>/`).
+    pub components_dir: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScaffoldFile {
+    /// Relative to the project root, e.g. `main.typ`, `chapters/01-introduction.typ`.
+    pub path: PathBuf,
+    pub contents: Vec<u8>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scaffold {
+    pub files: Vec<ScaffoldFile>,
+    /// Outline chapters for `thesis.toml` `[outline]` (file, title).
+    pub chapters: Vec<(String, String)>,
+    /// Exact template version written to `thesis.toml` `[template]`.
+    pub template_version: String,
+    /// Engine version to pin in `thesis.toml` `[engine]`.
+    pub engine_version: String,
+    /// Main file (`main.typ`, `main.tex`).
+    pub main: String,
+    /// `[engine.latex]` for a LaTeX project (`None` for Typst).
+    pub latex: Option<LatexSpec>,
+}
+
+/// Produce the files for a new project. Does not touch the disk (reads the
+/// installed template package if present, else the copy embedded in the app).
+pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
+    let p = &req.params;
+    let source = Source::resolve(&req.components_dir, &p.template_id)?;
+    let manifest = source.manifest()?;
+    let variant = match &p.template_variant {
+        Some(v) if manifest.variants.iter().any(|x| &x.id == v) => Some(v.clone()),
+        Some(v) if !manifest.variants.is_empty() => {
+            return Err(AppError::invalid(format!("Template {} has no variant {v}", manifest.id)));
+        }
+        _ => manifest.variant_for(p.kind).map(|v| v.id.clone()),
+    };
+    let lang = lang_code(p.language);
+    if manifest.is_latex() {
+        return scaffold_latex(req, &source, &manifest, variant.as_deref(), lang);
+    }
+
+    let mut files = Vec::new();
+    let mut chapters = Vec::new();
+    for ch in manifest.scaffold.chapters.iter().filter(|c| c.applies_to(variant.as_deref())) {
+        let title = ch.title_for(lang);
+        let contents = source.scaffold_file(lang, &ch.file).unwrap_or_else(|| format!("= {title}\n").into_bytes());
+        files.push(ScaffoldFile { path: ch.file.clone().into(), contents });
+        chapters.push((ch.file.clone(), title));
+    }
+    for rel in &manifest.scaffold.files {
+        if let Some(contents) = source.scaffold_file(lang, rel) {
+            files.push(ScaffoldFile { path: rel.into(), contents });
+        }
+    }
+    let has = |name: &str| files.iter().any(|f| f.path == Path::new(name));
+    let mut config = if manifest.id == MUENSTER_ID {
+        muenster_config(req, &manifest, variant.as_deref().unwrap_or("master"), lang, has("acknowledgements.typ"))
+    } else {
+        generic_config(req, &manifest, lang, has("abstract.typ"))
+    };
+    if manifest.has_part_sides() {
+        // Document parts in the template's default reading order, right after `front-matter`.
+        let layout = crate::parts::normalize(&manifest, &[], &[]);
+        let array = |keys: &[String]| {
+            let items = keys.iter().map(|k| typst_string(k)).collect::<Vec<_>>().join(", ");
+            Value::Code(if keys.len() == 1 { format!("({items},)") } else { format!("({items})") })
+        };
+        let at = config.iter().position(|(k, _)| k == "front-matter").map_or(config.len(), |i| i + 1);
+        config.insert(at, (crate::parts::AFTER_KEY.into(), array(&layout.after)));
+        config.insert(at, (crate::parts::BEFORE_KEY.into(), array(&layout.before)));
+    }
+    let template_typ = render_template_typ(&manifest, &config);
+    let main_typ = render_main_typ(&chapters, has("refs.bib"));
+    files.insert(0, ScaffoldFile { path: "template.typ".into(), contents: template_typ.into_bytes() });
+    files.insert(0, ScaffoldFile { path: "main.typ".into(), contents: main_typ.into_bytes() });
+
+    Ok(Scaffold {
+        files,
+        chapters,
+        template_version: manifest.version.clone(),
+        engine_version: installed_engine_version(&req.components_dir).unwrap_or_else(|| DEFAULT_TYPST_VERSION.into()),
+        main: "main.typ".into(),
+        latex: None,
+    })
+}
+
+// ── LaTeX ────────────────────────────────────────────────────────────────────
+
+fn scaffold_latex(
+    req: &ScaffoldRequest,
+    source: &Source,
+    manifest: &TemplateManifest,
+    variant: Option<&str>,
+    lang: &str,
+) -> AppResult<Scaffold> {
+    let spec = manifest.latex();
+    let mut files = Vec::new();
+    let mut chapters = Vec::new();
+    for ch in manifest.scaffold.chapters.iter().filter(|c| c.applies_to(variant)) {
+        let title = ch.title_for(lang);
+        let contents =
+            source.scaffold_file(lang, &ch.file).unwrap_or_else(|| latex_chapter(&spec, &ch.file, &title).into_bytes());
+        files.push(ScaffoldFile { path: ch.file.clone().into(), contents });
+        chapters.push((ch.file.clone(), title));
+    }
+    for rel in &manifest.scaffold.files {
+        if rel == &spec.main {
+            continue;
+        }
+        if let Some(contents) = source.scaffold_file(lang, rel) {
+            files.push(ScaffoldFile { path: rel.into(), contents });
+        }
+    }
+    let main_src = source
+        .scaffold_file(lang, &spec.main)
+        .ok_or_else(|| AppError::invalid(format!("{} has no scaffold/{}", manifest.name, spec.main)))?;
+    let mut main = String::from_utf8_lossy(&main_src).to_string();
+    insert_chapters(&mut main, &chapters, &spec);
+    apply_latex_defaults(req, manifest, variant, lang, &spec, &mut files, &mut main);
+    files.retain(|f| f.path != std::path::Path::new(&spec.main));
+    files.insert(0, ScaffoldFile { path: spec.main.clone().into(), contents: main.into_bytes() });
+
+    let latex = LatexSpec {
+        compiler: spec.compiler.unwrap_or(LatexCompiler::Lualatex),
+        bibliography: spec.bibliography.unwrap_or(BibTool::Biber),
+        shell_escape: false,
+    };
+    Ok(Scaffold {
+        files,
+        chapters,
+        template_version: manifest.version.clone(),
+        engine_version: DEFAULT_TEX_VERSION.into(),
+        main: spec.main,
+        latex: Some(latex),
+    })
+}
+
+/// Generated chapter file: heading + label, no placeholder prose.
+fn latex_chapter(spec: &LatexTemplate, file: &str, title: &str) -> String {
+    let (command, prefix) = if spec.chapter_command == "section" { ("section", "sec") } else { ("chapter", "chap") };
+    let stem = std::path::Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or("chapter");
+    let slug = stem.split_once('-').map(|(_, s)| s).unwrap_or(stem);
+    format!("\\{command}{{{}}}\n\\label{{{prefix}:{slug}}}\n\n", escape_text(title))
+}
+
+/// Put `\include{…}` / `\input{…}` lines in the main file: after the
+/// `% tw-chapters` marker, else before `\end{document}`.
+fn insert_chapters(main: &mut String, chapters: &[(String, String)], spec: &LatexTemplate) {
+    let command = if spec.include == "input" { "input" } else { "include" };
+    let mut block = String::new();
+    for (file, _) in chapters {
+        let path = file.strip_suffix(".tex").unwrap_or(file);
+        block.push_str(&format!("\\{command}{{{path}}}\n"));
+    }
+    if let Some(pos) = main.find("% tw-chapters") {
+        let start = main[..pos].rfind('\n').map_or(0, |i| i + 1);
+        let end = main[pos..].find('\n').map_or(main.len(), |i| pos + i);
+        main.replace_range(start..end, block.trim_end());
+        return;
+    }
+    if let Some(pos) = main.find("\\end{document}") {
+        let start = main[..pos].rfind('\n').map_or(0, |i| i + 1);
+        main.insert_str(start, &format!("{block}\n"));
+        return;
+    }
+    if !main.ends_with('\n') {
+        main.push('\n');
+    }
+    main.push_str(&block);
+}
+
+fn file_text(files: &[ScaffoldFile], path: &str) -> Option<String> {
+    files
+        .iter()
+        .find(|f| f.path == std::path::Path::new(path))
+        .map(|f| String::from_utf8_lossy(&f.contents).to_string())
+}
+
+fn set_file_text(files: &mut [ScaffoldFile], path: &str, text: String) {
+    if let Some(f) = files.iter_mut().find(|f| f.path == std::path::Path::new(path)) {
+        f.contents = text.into_bytes();
+    }
+}
+
+/// Fill the form macros of a fresh LaTeX project (title page, parts,
+/// typography) from the create request and the profile.
+fn apply_latex_defaults(
+    req: &ScaffoldRequest,
+    manifest: &TemplateManifest,
+    variant: Option<&str>,
+    lang: &str,
+    spec: &LatexTemplate,
+    files: &mut [ScaffoldFile],
+    main: &mut String,
+) {
+    let mut settings = file_text(files, &spec.settings).unwrap_or_default();
+    let has_settings = !settings.is_empty();
+    let mut changed_settings = false;
+
+    for field in &manifest.fields {
+        let Some(value) = latex_default_value(req, manifest, field, lang, variant) else { continue };
+        let code = field.kind == "image";
+        if let Some(command) = manifest.field_command(field) {
+            patch_latex_main(main, crate::latex_config::LatexTarget::Command(command), &value, code);
+        } else {
+            let key = manifest.field_key(field);
+            changed_settings |=
+                patch_latex_settings(&mut settings, crate::latex_config::LatexTarget::Key(&key), &value, code);
+        }
+    }
+    changed_settings |= patch_latex_settings(
+        &mut settings,
+        crate::latex_config::LatexTarget::Key("lang"),
+        if lang == "de" { "ngerman" } else { "english" },
+        false,
+    );
+    changed_settings |= patch_latex_settings(
+        &mut settings,
+        crate::latex_config::LatexTarget::Key("kind"),
+        &kind_label(req.params.kind, lang),
+        false,
+    );
+
+    let layout = crate::parts::normalize(manifest, &[], &[]);
+    changed_settings |= patch_latex_settings(
+        &mut settings,
+        crate::latex_config::LatexTarget::Key("parts-before"),
+        &layout.before.join(","),
+        true,
+    );
+    changed_settings |= patch_latex_settings(
+        &mut settings,
+        crate::latex_config::LatexTarget::Key("parts-after"),
+        &layout.after.join(","),
+        true,
+    );
+    for item in &manifest.front_matter {
+        let key = manifest.part_key(item);
+        changed_settings |= patch_latex_settings(
+            &mut settings,
+            crate::latex_config::LatexTarget::Key(&key),
+            &item.default.to_string(),
+            true,
+        );
+    }
+    if let Some(ty) = &manifest.typography {
+        if let Some(font) = ty.body_font.first() {
+            changed_settings |=
+                patch_latex_settings(&mut settings, crate::latex_config::LatexTarget::Key("body-font"), font, false);
+        }
+        let size = if ty.body_size.contains(&11) { Some(11) } else { ty.body_size.first().copied() };
+        if let Some(size) = size {
+            changed_settings |= patch_latex_settings(
+                &mut settings,
+                crate::latex_config::LatexTarget::Key("body-size"),
+                &size.to_string(),
+                true,
+            );
+        }
+        if let Some(style) = ty.citation_styles.first() {
+            changed_settings |= patch_latex_settings(
+                &mut settings,
+                crate::latex_config::LatexTarget::Key("citation-style"),
+                style,
+                false,
+            );
+        }
+    }
+    if has_settings && changed_settings {
+        set_file_text(files, &spec.settings, settings);
+    }
+}
+
+/// Patch a `\twset` value; returns whether the text changed.
+fn patch_latex_settings(
+    text: &mut String,
+    target: crate::latex_config::LatexTarget<'_>,
+    value: &str,
+    code: bool,
+) -> bool {
+    let edits = if code {
+        crate::latex_config::set_code(text, target, value)
+    } else {
+        crate::latex_config::set_text(text, target, value)
+    };
+    if edits.is_empty() {
+        return false;
+    }
+    *text = latex_tools::apply_edits(text, &edits);
+    true
+}
+
+fn patch_latex_main(text: &mut String, target: crate::latex_config::LatexTarget<'_>, value: &str, code: bool) {
+    let edits = if code {
+        crate::latex_config::set_code(text, target, value)
+    } else {
+        crate::latex_config::set_text(text, target, value)
+    };
+    if !edits.is_empty() {
+        *text = latex_tools::apply_edits(text, &edits);
+    }
+}
+
+pub(crate) fn kind_label(kind: ProjectKind, lang: &str) -> String {
+    match (kind, lang) {
+        (ProjectKind::MastersThesis, "de") => "Masterarbeit".into(),
+        (ProjectKind::BachelorsThesis, "de") => "Bachelorarbeit".into(),
+        (ProjectKind::PhdDissertation, "de") => "Dissertation".into(),
+        (ProjectKind::Paper, "de") => "Artikel".into(),
+        (ProjectKind::SeminarReport, "de") => "Seminararbeit".into(),
+        (ProjectKind::Expose, "de") => "Exposé".into(),
+        (ProjectKind::MastersThesis, _) => "Master's Thesis".into(),
+        (ProjectKind::BachelorsThesis, _) => "Bachelor's Thesis".into(),
+        (ProjectKind::PhdDissertation, _) => "PhD Dissertation".into(),
+        (ProjectKind::Paper, _) => "Paper".into(),
+        (ProjectKind::SeminarReport, _) => "Seminar Paper".into(),
+        (ProjectKind::Expose, _) => "Exposé".into(),
+    }
+}
+
+fn latex_default_value(
+    req: &ScaffoldRequest,
+    manifest: &TemplateManifest,
+    field: &Field,
+    lang: &str,
+    variant: Option<&str>,
+) -> Option<String> {
+    let p = &req.params;
+    let profile = &req.profile;
+    let value = match field.key.as_str() {
+        "title" => Some(p.title.trim().to_string()),
+        "author" => profile.name.clone(),
+        "email" => profile.email.clone(),
+        "university" => profile.university.clone().or_else(|| manifest.university.clone()),
+        "date" | "submission" => p.due.map(|d| d.format("%Y-%m-%d").to_string()),
+        "kind" => Some(kind_label(p.kind, lang)),
+        "degree" => Some(
+            match (variant, profile.degree) {
+                (Some("bachelor"), _) | (_, Some(Degree::Bachelor)) => "Bachelor of Science",
+                _ => "Master of Science",
+            }
+            .to_string(),
+        ),
+        "logo" => None,
+        _ => field.default.as_ref().and_then(|v| v.as_str()).map(str::to_string),
+    };
+    value.filter(|v| !v.trim().is_empty())
+}
+
+/// Where the rendered first-page thumbnail of a project lives (00B cards/hero).
+/// Written by the engine-host thumbnail job, served via `twthumb://project/<id>`.
+pub fn thumbnail_path(project_root: &std::path::Path) -> PathBuf {
+    project_root.join(".thesis").join("thumb.png")
+}
+
+/// Newest installed engine (`<components>/typst-engine/<ver>/tw-typst-engine`).
+pub fn installed_engine_version(components_dir: &Path) -> Option<String> {
+    std::fs::read_dir(components_dir.join("typst-engine"))
+        .ok()?
+        .flatten()
+        .filter(|e| e.path().join("tw-typst-engine").is_file())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .max_by_key(|v| version_key(v))
+}
+
+fn lang_code(l: Language) -> &'static str {
+    match l {
+        Language::De => "de",
+        Language::En | Language::EnDe => "en",
+    }
+}
+
+enum Source {
+    Dir(PathBuf),
+    Embedded(String),
+}
+
+impl Source {
+    fn resolve(components_dir: &Path, id: &str) -> AppResult<Self> {
+        if let Some(ver) = latest_installed(components_dir, id) {
+            return Ok(Self::Dir(template_dir(components_dir, id, &ver)));
+        }
+        if embedded::get(&format!("{id}/template.toml")).is_some() {
+            return Ok(Self::Embedded(id.to_string()));
+        }
+        Err(AppError::not_found(format!("Template {id} is not installed")))
+    }
+
+    fn read(&self, rel: &str) -> Option<Vec<u8>> {
+        match self {
+            Self::Dir(dir) => std::fs::read(dir.join(rel)).ok(),
+            Self::Embedded(id) => embedded::get(&format!("{id}/{rel}")).map(<[u8]>::to_vec),
+        }
+    }
+
+    fn manifest(&self) -> AppResult<TemplateManifest> {
+        let bytes = self.read("template.toml").ok_or_else(|| AppError::not_found("template.toml missing"))?;
+        TemplateManifest::parse(&String::from_utf8_lossy(&bytes))
+    }
+
+    /// `scaffold/<lang>/<rel>`, then `scaffold/en/<rel>`, then `scaffold/<rel>`.
+    fn scaffold_file(&self, lang: &str, rel: &str) -> Option<Vec<u8>> {
+        [format!("scaffold/{lang}/{rel}"), format!("scaffold/en/{rel}"), format!("scaffold/{rel}")]
+            .iter()
+            .find_map(|p| self.read(p))
+    }
+}
+
+/// A Typst value in the generated `config` dictionary.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Str(String),
+    Int(i64),
+    Bool(bool),
+    None,
+    Auto,
+    /// Verbatim Typst code (`include "abstract.typ"`, `datetime(…)`).
+    Code(String),
+    Dict(Vec<(String, Value)>),
+}
+
+fn s(v: impl Into<String>) -> Value {
+    Value::Str(v.into())
+}
+
+fn opt(v: Option<&str>) -> Value {
+    match v.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(v) => s(v),
+        None => Value::None,
+    }
+}
+
+fn date(d: Option<NaiveDate>) -> Value {
+    match d {
+        Some(d) => Value::Code(format!("datetime(year: {}, month: {}, day: {})", d.year(), d.month(), d.day())),
+        None => Value::None,
+    }
+}
+
+/// Typst string literal.
+pub fn typst_string(v: &str) -> String {
+    let mut out = String::with_capacity(v.len() + 2);
+    out.push('"');
+    for ch in v.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => {}
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+impl Value {
+    fn render(&self, indent: usize) -> String {
+        match self {
+            Value::Str(v) => typst_string(v),
+            Value::Int(i) => i.to_string(),
+            Value::Bool(b) => b.to_string(),
+            Value::None => "none".into(),
+            Value::Auto => "auto".into(),
+            Value::Code(c) => c.clone(),
+            Value::Dict(entries) if entries.is_empty() => "(:)".into(),
+            Value::Dict(entries) => {
+                let pad = "  ".repeat(indent + 1);
+                let mut out = String::from("(\n");
+                for (k, v) in entries {
+                    out.push_str(&format!("{pad}{k}: {},\n", v.render(indent + 1)));
+                }
+                out.push_str(&"  ".repeat(indent));
+                out.push(')');
+                out
+            }
+        }
+    }
+}
+
+/// `front-matter` flags in schema order (dictionary order = page order of the
+/// movable pages), plus `<key>-languages` / `<key>-depth` options.
+fn front_matter_defaults(manifest: &TemplateManifest, lang: &str) -> Vec<(String, Value)> {
+    let mut out = Vec::new();
+    for item in &manifest.front_matter {
+        out.push((item.key.clone(), Value::Bool(item.default)));
+        if item.options.as_ref().is_some_and(|o| o.contains_key("languages")) {
+            out.push((format!("{}-languages", item.key), Value::Code(format!("({},)", typst_string(lang)))));
+        }
+        if let Some(depth) = item.options.as_ref().and_then(|o| o.get("default_depth")).and_then(|d| d.as_integer()) {
+            out.push((format!("{}-depth", item.key), Value::Int(depth)));
+        }
+    }
+    out
+}
+
+fn set(entries: &mut [(String, Value)], key: &str, value: Value) {
+    if let Some(e) = entries.iter_mut().find(|(k, _)| k == key) {
+        e.1 = value;
+    }
+}
+
+fn muenster_config(
+    req: &ScaffoldRequest,
+    manifest: &TemplateManifest,
+    variant: &str,
+    lang: &str,
+    has_acknowledgements: bool,
+) -> Vec<(String, Value)> {
+    let p = &req.params;
+    let degree = match variant {
+        "bachelor" => "Bachelor of Science",
+        "master" => "Master of Science",
+        _ => match req.profile.degree {
+            Some(Degree::Bachelor) => "Bachelor of Science",
+            _ => "Master of Science",
+        },
+    };
+    let mut fm = front_matter_defaults(manifest, lang);
+    if variant == "expose" {
+        for key in ["abstract", "toc", "declaration"] {
+            set(&mut fm, key, Value::Bool(false));
+        }
+    }
+    vec![
+        ("variant".into(), s(variant)),
+        ("lang".into(), s(lang)),
+        ("title".into(), s(p.title.trim())),
+        ("author".into(), opt(req.profile.name.as_deref())),
+        ("email".into(), opt(req.profile.email.as_deref())),
+        ("matric".into(), Value::None),
+        ("degree".into(), s(degree)),
+        ("supervisor".into(), Value::None),
+        ("first-assessor".into(), Value::None),
+        ("second-assessor".into(), Value::None),
+        ("university".into(), s(manifest.university.clone().unwrap_or_else(|| "University of Münster".into()))),
+        ("location".into(), s("Münster")),
+        ("submission".into(), date(p.due)),
+        ("logo".into(), Value::Auto),
+        ("abstract".into(), Value::Code("include \"abstract.typ\"".into())),
+        (
+            "acknowledgements".into(),
+            if has_acknowledgements { Value::Code("include \"acknowledgements.typ\"".into()) } else { Value::None },
+        ),
+        ("front-matter".into(), Value::Dict(fm)),
+        ("body-font".into(), Value::Auto),
+        ("body-size".into(), Value::Int(11)),
+        ("citation-style".into(), s("ieee")),
+    ]
+}
+
+/// Plain Report and other templates following the same contract.
+fn generic_config(
+    req: &ScaffoldRequest,
+    manifest: &TemplateManifest,
+    lang: &str,
+    has_abstract: bool,
+) -> Vec<(String, Value)> {
+    let p = &req.params;
+    let mut fm = front_matter_defaults(manifest, lang);
+    let long_form =
+        matches!(p.kind, ProjectKind::MastersThesis | ProjectKind::BachelorsThesis | ProjectKind::PhdDissertation);
+    set(&mut fm, "toc", Value::Bool(long_form));
+    let kind = match (p.kind, lang) {
+        (ProjectKind::MastersThesis, "de") => "Masterarbeit",
+        (ProjectKind::BachelorsThesis, "de") => "Bachelorarbeit",
+        (ProjectKind::PhdDissertation, "de") => "Dissertation",
+        (ProjectKind::Paper, "de") => "Artikel",
+        (ProjectKind::SeminarReport, "de") => "Seminararbeit",
+        (ProjectKind::MastersThesis, _) => "Master's Thesis",
+        (ProjectKind::BachelorsThesis, _) => "Bachelor's Thesis",
+        (ProjectKind::PhdDissertation, _) => "PhD Dissertation",
+        (ProjectKind::Paper, _) => "Paper",
+        (ProjectKind::SeminarReport, _) => "Seminar Paper",
+        (ProjectKind::Expose, _) => "Exposé",
+    };
+    vec![
+        ("kind".into(), s(kind)),
+        ("lang".into(), s(lang)),
+        ("title".into(), s(p.title.trim())),
+        ("subtitle".into(), Value::None),
+        ("author".into(), opt(req.profile.name.as_deref())),
+        ("email".into(), opt(req.profile.email.as_deref())),
+        ("university".into(), opt(req.profile.university.as_deref())),
+        ("submission".into(), date(p.due)),
+        ("abstract".into(), if has_abstract { Value::Code("include \"abstract.typ\"".into()) } else { Value::None }),
+        ("front-matter".into(), Value::Dict(fm)),
+        ("body-font".into(), Value::Auto),
+        ("body-size".into(), Value::Int(11)),
+        ("citation-style".into(), s("ieee")),
+    ]
+}
+
+fn render_template_typ(manifest: &TemplateManifest, config: &[(String, Value)]) -> String {
+    format!(
+        "// Template settings for this project: one `config` dictionary.\n\
+         // Edited by Document Settings (or by hand); `main.typ` applies it.\n\
+         // Template: {name} {version}{unofficial}\n\
+         #import {spec}: thesis\n\n\
+         #let config = {dict}\n",
+        name = manifest.name,
+        version = manifest.version,
+        unofficial = if manifest.unofficial { " (unofficial)" } else { "" },
+        spec = typst_string(&tw_package_spec(&manifest.id, &manifest.version)),
+        dict = Value::Dict(config.to_vec()).render(0),
+    )
+}
+
+fn render_main_typ(chapters: &[(String, String)], bibliography: bool) -> String {
+    let mut out = String::from("#import \"template.typ\": config, thesis\n#show: thesis.with(..config)\n\n");
+    for (file, _) in chapters {
+        out.push_str(&format!("#include {}\n", typst_string(file)));
+    }
+    if bibliography {
+        out.push_str("\n#bibliography(\"refs.bib\")\n");
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tw_core::project::EngineKind;
+
+    fn req(kind: ProjectKind, template: &str, variant: Option<&str>, language: Language) -> ScaffoldRequest {
+        ScaffoldRequest {
+            params: CreateProjectParams {
+                title: "When to Retrieve: \"Adaptive\" Retrieval\\Grounding".into(),
+                kind,
+                engine: EngineKind::Typst,
+                template_id: template.into(),
+                template_variant: variant.map(Into::into),
+                field: Some("Computer Science".into()),
+                due: NaiveDate::from_ymd_opt(2027, 2, 14),
+                language,
+                location: None,
+                github: None,
+            },
+            profile: Profile {
+                name: Some("Lena Hoffmann".into()),
+                university: Some("University of Münster".into()),
+                degree: Some(Degree::Master),
+                email: Some("lena@uni-muenster.de".into()),
+                ..Default::default()
+            },
+            components_dir: PathBuf::from("/nonexistent-components"),
+        }
+    }
+
+    fn file<'a>(s: &'a Scaffold, path: &str) -> &'a str {
+        let f = s.files.iter().find(|f| f.path == Path::new(path)).unwrap_or_else(|| panic!("{path} missing"));
+        std::str::from_utf8(&f.contents).unwrap()
+    }
+
+    #[test]
+    fn muenster_master_scaffold() {
+        let s =
+            scaffold_project(&req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En)).unwrap();
+        assert_eq!(s.template_version, "0.1.0+tw.2");
+        assert_eq!(s.engine_version, DEFAULT_TYPST_VERSION);
+        assert_eq!(s.chapters.len(), 6);
+        assert_eq!(s.chapters[0], ("chapters/01-introduction.typ".into(), "Introduction".into()));
+        let t = file(&s, "template.typ");
+        assert_eq!(t.matches("#import \"@tw/uni-ms-thesis:0.1.0\": thesis").count(), 1);
+        assert_eq!(t.matches("#let config = (").count(), 1);
+        assert_eq!(t.matches("#let ").count(), 1, "exactly one binding");
+        assert!(t.contains("  variant: \"master\",\n"));
+        assert!(t.contains("  title: \"When to Retrieve: \\\"Adaptive\\\" Retrieval\\\\Grounding\",\n"));
+        assert!(t.contains("  degree: \"Master of Science\",\n"));
+        assert!(t.contains("  submission: datetime(year: 2027, month: 2, day: 14),\n"));
+        assert!(t.contains("  author: \"Lena Hoffmann\",\n"));
+        assert!(t.contains("    declaration: true,\n"));
+        assert!(
+            t.contains("    abstract: true,\n    abstract-languages: (\"en\",),\n    toc: true,\n    toc-depth: 2,\n")
+        );
+        assert!(t.contains(
+            "  ),\n  parts-before: (\"abstract\", \"toc\", \"list-of-figures\", \"list-of-tables\", \"acknowledgements\"),\n  parts-after: (\"bibliography\", \"appendix\", \"declaration\"),\n  body-font: auto,\n"
+        ));
+        let doc = crate::config::parse_config(t).unwrap();
+        let m = crate::embedded::manifest("uni-ms-thesis").unwrap();
+        assert_eq!(crate::parts::layout(&m, Some(&doc)), crate::parts::normalize(&m, &[], &[]));
+        let m = file(&s, "main.typ");
+        assert!(m.contains("#bibliography(\"refs.bib\")\n"), "style comes from config.citation-style");
+        assert!(m.contains("#show: thesis.with(..config)"));
+        assert!(m.contains("#include \"chapters/06-conclusion.typ\""));
+        assert!(m.contains("#bibliography(\"refs.bib\")"));
+        for f in ["abstract.typ", "acknowledgements.typ", "refs.bib", "figures/.gitkeep"] {
+            file(&s, f);
+        }
+        assert!(file(&s, "chapters/01-introduction.typ").starts_with("= Introduction"));
+    }
+
+    #[test]
+    fn muenster_bachelor_scaffold_german() {
+        let s = scaffold_project(&req(ProjectKind::BachelorsThesis, "uni-ms-thesis", None, Language::De)).unwrap();
+        let t = file(&s, "template.typ");
+        assert!(t.contains("  variant: \"bachelor\",\n"));
+        assert!(t.contains("  lang: \"de\",\n"));
+        assert!(t.contains("  degree: \"Bachelor of Science\",\n"));
+        assert_eq!(s.chapters[0].1, "Einleitung");
+        assert!(file(&s, "chapters/01-introduction.typ").starts_with("= Einleitung"));
+        assert!(file(&s, "abstract.typ").contains("Zusammenfassung"));
+    }
+
+    #[test]
+    fn muenster_expose_scaffold() {
+        let s = scaffold_project(&req(ProjectKind::Expose, "uni-ms-thesis", Some("expose"), Language::En)).unwrap();
+        let t = file(&s, "template.typ");
+        assert!(t.contains("  variant: \"expose\",\n"));
+        assert!(t.contains("    toc: false,\n") && t.contains("    declaration: false,\n"));
+        let files: Vec<_> = s.chapters.iter().map(|c| c.0.as_str()).collect();
+        assert_eq!(
+            files,
+            [
+                "chapters/01-motivation.typ",
+                "chapters/02-research-question.typ",
+                "chapters/03-related-work.typ",
+                "chapters/04-approach.typ",
+                "chapters/05-timeline.typ"
+            ]
+        );
+    }
+
+    #[test]
+    fn plain_report_scaffold() {
+        let s = scaffold_project(&req(ProjectKind::Paper, "plain-report", None, Language::En)).unwrap();
+        assert_eq!(s.template_version, "1.0.0");
+        let t = file(&s, "template.typ");
+        assert!(t.contains("#import \"@tw/plain-report:1.0.0\": thesis"));
+        assert!(t.contains("  kind: \"Paper\",\n") && t.contains("    toc: false,\n"));
+        assert!(t.contains("  parts-after: (\"bibliography\", \"appendix\"),\n"));
+        assert_eq!(s.chapters.len(), 3);
+    }
+
+    #[test]
+    fn rejects_unknown_template_and_variant() {
+        assert!(scaffold_project(&req(ProjectKind::Paper, "nope", None, Language::En)).is_err());
+        assert!(scaffold_project(&req(ProjectKind::Paper, "uni-ms-thesis", Some("phd"), Language::En)).is_err());
+    }
+
+    #[test]
+    fn latex_thesis_scaffold_writes_settings_and_chapters() {
+        let mut r = req(ProjectKind::MastersThesis, "latex-thesis", Some("master"), Language::En);
+        r.params.engine = EngineKind::Latex;
+        let s = scaffold_project(&r).unwrap();
+        assert_eq!(s.main, "main.tex");
+        assert_eq!(s.engine_version, DEFAULT_TEX_VERSION);
+        assert_eq!(
+            s.latex,
+            Some(LatexSpec { compiler: LatexCompiler::Lualatex, bibliography: BibTool::Biber, shell_escape: false })
+        );
+        assert_eq!(s.chapters.len(), 3);
+        let main = file(&s, "main.tex");
+        assert!(main.contains("\\include{chapters/01-introduction}"));
+        assert!(main.contains("\\include{chapters/03-conclusion}"));
+        assert!(!main.contains("% tw-chapters"));
+        let settings = file(&s, "settings.tex");
+        assert!(
+            settings.contains("\\twset{title}{When to Retrieve: \"Adaptive\" Retrieval\\textbackslash{}Grounding}")
+        );
+        assert!(settings.contains("\\twset{author}{Lena Hoffmann}"));
+        assert!(settings.contains("\\twset{date}{2027-02-14}"));
+        assert!(settings.contains("\\twset{lang}{english}"));
+        assert!(settings.contains("\\twset{kind}{Master's Thesis}"));
+        assert!(
+            settings.contains("\\twset{parts-before}{abstract,toc,list-of-figures,list-of-tables,acknowledgements}")
+        );
+        assert!(settings.contains("\\twset{parts-after}{bibliography,appendix,declaration}"));
+        assert!(settings.contains("\\twset{part-abstract}{true}"));
+        assert!(settings.contains("\\twset{body-font}{Libertinus Serif}"));
+        assert!(settings.contains("\\twset{citation-style}{authoryear}"));
+        assert!(file(&s, "chapters/01-introduction.tex").starts_with("\\chapter{Introduction}"));
+        assert!(file(&s, "refs.bib").contains("@"));
+        file(&s, "figures/.gitkeep");
+        // Typst files were not generated.
+        assert!(!s.files.iter().any(|f| f.path == Path::new("template.typ")));
+    }
+
+    #[test]
+    fn latex_thesis_scaffold_is_german_and_letter_macros() {
+        let mut r = req(ProjectKind::BachelorsThesis, "latex-thesis", None, Language::De);
+        r.params.engine = EngineKind::Latex;
+        let s = scaffold_project(&r).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{lang}{ngerman}"));
+        assert!(file(&s, "settings.tex").contains("\\twset{kind}{Bachelorarbeit}"));
+        assert!(file(&s, "chapters/01-introduction.tex").starts_with("\\chapter{Einleitung}"));
+    }
+
+    #[test]
+    fn latex_paper_templates_patch_command_macros() {
+        for id in ["acl-paper", "ieee-conference", "latex-blank"] {
+            let mut r = req(ProjectKind::Paper, id, None, Language::En);
+            r.params.engine = EngineKind::Latex;
+            let s = scaffold_project(&r).unwrap();
+            let main = file(&s, "main.tex");
+            assert!(main.contains("\\title{When to Retrieve"), "{id}: {main}");
+            assert!(main.contains("\\author{Lena Hoffmann}"), "{id}");
+            assert!(!s.latex.as_ref().unwrap().shell_escape);
+            assert!(!s.files.iter().any(|f| f.path == Path::new("settings.tex")) || id == "acl-paper");
+        }
+    }
+
+    #[test]
+    fn string_escaping() {
+        assert_eq!(typst_string("a\"b\\c\nd\u{1}"), "\"a\\\"b\\\\c\\nd\\u{1}\"");
+    }
+
+    #[test]
+    fn engine_version_from_components() {
+        let t = tempfile::tempdir().unwrap();
+        for v in ["0.15.1", "0.16.0"] {
+            let d = t.path().join("typst-engine").join(v);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("tw-typst-engine"), b"").unwrap();
+        }
+        std::fs::create_dir_all(t.path().join("typst-engine/0.99.0")).unwrap();
+        assert_eq!(installed_engine_version(t.path()).as_deref(), Some("0.16.0"));
+    }
+}

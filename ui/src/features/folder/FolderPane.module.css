@@ -1,0 +1,282 @@
+/* Folder pane (Paper 03F WVD-0 › Window › Main › Body › Preview). */
+
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--c-bg);
+  border-left: 0.5px solid var(--c-separator);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* Finder drag over the pane without a `figures/` row yet. */
+.paneDrop .tree {
+  box-shadow: inset 0 0 0 2px var(--c-accent);
+  background: var(--c-dropzone-active-bg);
+}
+
+/* Header (42): "Folder" + muted path + Reveal in Finder */
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 42px;
+  padding-left: 20px;
+  padding-right: 14px;
+}
+.title {
+  flex-shrink: 0;
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+  letter-spacing: -0.005em;
+}
+.path {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.reveal {
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd-sm);
+}
+.reveal:hover:not(:disabled) {
+  background: var(--c-bg);
+  color: var(--c-text-2);
+}
+
+/* Tree */
+.tree {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 12px;
+  outline: none;
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.tree:focus-visible {
+  box-shadow: none;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Row (26, like the sidebar collection rows) */
+.row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 26px;
+  padding-left: calc(8px + var(--depth, 0) * 18px);
+  padding-right: 8px;
+  border-radius: var(--r-item);
+  color: var(--c-text);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.disclosure {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 12px;
+  height: 26px;
+  color: var(--c-text-4);
+}
+.chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+}
+.icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  color: var(--c-text-3);
+}
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail {
+  flex-shrink: 0;
+  max-width: 50%;
+  overflow: hidden;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Single-click selection (grey) */
+.selected {
+  background: var(--c-fill-segmented);
+}
+/* The file open in the editor (accent-soft row, accent text) */
+.open {
+  background: var(--c-accent-soft);
+}
+.open .icon,
+.open .name,
+.open .detail {
+  color: var(--c-accent);
+}
+.open .name {
+  font-weight: var(--w-semibold);
+}
+/* Finder drag target folder */
+.dropTarget {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
+
+/* Inline rename / new item (Finder-like field in the row) */
+.nameInput {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 20px;
+  margin-left: -3px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--c-bg);
+  box-shadow: 0 0 0 2px var(--c-accent-tint-2);
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.message {
+  margin: 8px;
+  color: var(--c-text-4);
+  font-size: 12px;
+}
+
+/* Hint (30) */
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 30px;
+  border-top: 0.5px solid var(--c-hairline);
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* Context menu (03F: 26 px items, hairline separators, mono shortcuts) */
+.contextMenu [role="menuitem"] {
+  min-height: 26px;
+  height: 26px;
+  border-radius: var(--r-item);
+}
+.contextMenu [role="separator"] {
+  height: 0.5px;
+  margin: 4px 10px;
+  background: var(--c-hairline);
+}
+.contextMenu kbd {
+  font-size: 10.5px;
+}
+
+/* Move to Trash confirmation */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+.confirmTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+}
+.confirmBody {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* Empty expanded folder (09S): a dashed drop target instead of a blank list. */
+.emptyFolder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 14px 10px;
+  margin-left: calc(14px + (var(--depth) + 1) * 16px);
+  padding: 20px;
+  border: 1px dashed #bfcdef;
+  border-radius: 12px;
+  background: #f8fafe;
+  text-align: center;
+}
+.emptyFolderIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--c-bg);
+  box-shadow:
+    0 0 0 0.5px #0000001a,
+    0 1px 2px #0000000f;
+  color: var(--c-accent);
+}
+.emptyFolderTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  color: var(--c-text);
+}
+.emptyFolderBody {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}

@@ -1,0 +1,52 @@
+/* Typst syntax colors (overview §7.1, 03A). Classes are applied as CM6 mark decorations. */
+
+.keyword,
+.function,
+.interpolated {
+  color: var(--c-syn-keyword);
+}
+
+.string,
+.number,
+.escape,
+.raw,
+.mathDelimiter {
+  color: var(--c-syn-string);
+}
+
+.label {
+  color: var(--c-syn-label);
+}
+
+.ref,
+.link {
+  color: var(--c-syn-ref);
+}
+
+.comment {
+  color: var(--c-syn-comment);
+}
+
+.heading {
+  color: var(--c-text);
+  font-weight: 700;
+}
+
+.strong {
+  font-weight: 700;
+}
+
+.emph {
+  font-style: italic;
+}
+
+.listMarker,
+.listTerm {
+  color: var(--c-text-3);
+}
+
+.listTerm {
+  font-weight: 590;
+}
+
+/* Math content, punctuation and operators stay in the text color. */

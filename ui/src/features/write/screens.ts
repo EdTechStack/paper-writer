@@ -1,0 +1,289 @@
+/**
+ * Deep links for the Manuscript artboards (Paper 03A, 03E; Issue 2b chrome):
+ *   03A  chapter 3 in the editor (opened after main.typ, so ‹ is enabled),
+ *        cursor on line 24 after `@asa` with the grouped cite popover
+ *   03E  run with `--scenario compile-error`: cursor in the error range on line 24
+ * The preview slice registers 03C (preview window) and 03G; the folder slice 03F.
+ */
+import { completionProviders, previewNav } from "./seams";
+import { writeSession } from "./session";
+import { manuscriptApi, whenManuscript, type ManuscriptApi } from "./manuscriptApi";
+import { registerScreen, type ScreenContext } from "~/shell/screens";
+import { now } from "~/shell/stores";
+import { hideWriteStates, showWriteStates } from "./StatesBoard";
+
+const CHAPTER = "chapters/03-retrieval.typ";
+const CHAPTER_TEX = "chapters/03-dense-retrieval.tex";
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+async function until(cond: () => boolean, timeoutMs: number) {
+  const start = performance.now();
+  while (!cond() && performance.now() - start < timeoutMs) await sleep(16);
+}
+
+const route = (ctx: ScreenContext) => ({ kind: "project" as const, projectId: ctx.mainProject?.id ?? "demo", view: "manuscript" as const });
+
+/** The demo seminar paper (LaTeX) of the design world. */
+function latexProject(ctx: ScreenContext) {
+  return (
+    ctx.projects.find((p) => p.engine === "latex" && p.kind === "seminar-report") ??
+    ctx.projects.find((p) => p.engine === "latex")
+  );
+}
+
+const latexRoute = (ctx: ScreenContext) => ({
+  kind: "project" as const,
+  projectId: latexProject(ctx)?.id ?? "demo",
+  view: "manuscript" as const,
+});
+
+/** The project a chapter belongs to (Typst thesis vs. LaTeX seminar paper). */
+const projectFor = (ctx: ScreenContext, chapter: string) => (chapter.endsWith(".tex") ? latexProject(ctx) : ctx.mainProject);
+
+/** Open the chapter like the design and wait for the editor + first compile. */
+async function prepare(ctx: ScreenContext, chapter = CHAPTER, waitCompile = true): Promise<ManuscriptApi | null> {
+  const pid = projectFor(ctx, chapter)?.id;
+  if (!pid) return null;
+  const api = await whenManuscript(pid);
+  if (!api) return null;
+  api.setPane("preview");
+  // History main file → chapter 3: the document bar's ‹ is enabled, › is not (03A).
+  api.open(writeSession(pid).info()?.main ?? "main.typ");
+  api.open(chapter);
+  api.markEdited(chapter, now().getTime());
+  const session = writeSession(pid);
+  await until(
+    () => api.openFile() === chapter && api.fileLoaded(chapter) && !!api.view(),
+    8000,
+  );
+  // One frame so CodeMirror has the chapter document, not the previous view.
+  await sleep(100);
+  // A LaTeX first build (draft + biber + reruns) takes longer than Typst.
+  if (waitCompile) await until(() => !!session.compile(), chapter.endsWith(".tex") ? 60000 : 8000);
+  return api;
+}
+
+/** Cursor after `@asa` on line 24 (falls back to the end of line 24). */
+async function cursorOnLine24(api: ManuscriptApi, opts: { complete: boolean; error: boolean }) {
+  const view = api.view();
+  if (!view) return;
+  const doc = view.state.doc;
+  if (doc.lines < 24) return;
+  const line = doc.line(24);
+  let offset = line.to;
+  if (opts.error) {
+    const pid = api.projectId;
+    const err = writeSession(pid)
+      .diagnostics()
+      .find((d) => d.severity === "error" && d.path === CHAPTER);
+    if (err) offset = Math.min(err.to, doc.length);
+  } else {
+    const i = line.text.indexOf("@asa");
+    if (i >= 0) offset = line.from + i + 4;
+  }
+  api.reveal({ path: CHAPTER, offset, center: false });
+  await sleep(50);
+  if (opts.complete && completionProviders().length) {
+    // Waits until the popover is actually visible (the engine may be slow on first use).
+    const { openCompletionForScreen } = await import("./intel");
+    const v = manuscriptApi()?.view();
+    if (v) await openCompletionForScreen(v);
+  }
+}
+
+/** Cursor on `lineNo` (1-based); `beforeEnd` leaves the caret before a trailing period (03A-tex). */
+async function cursorOnLatexLine(api: ManuscriptApi, lineNo: number, beforeEnd = true) {
+  const view = api.view();
+  if (!view || view.state.doc.lines < lineNo) return;
+  const line = view.state.doc.line(lineNo);
+  const offset = beforeEnd && line.text.endsWith(".") ? line.to - 1 : line.to;
+  api.reveal({ path: CHAPTER_TEX, offset, center: false });
+  await sleep(50);
+}
+
+/** The 03E demo typo from `fixtures/demo/seed.rs` (compile-error scenario). */
+export const DEMO_TYPO = { bad: "corrigan2024sirg", good: "corrigan2024segmentlevel" } as const;
+
+/** 03A-tex / 03M: the chapter with the caret on line 26 (last sentence). */
+async function openLatexChapter(ctx: ScreenContext): Promise<ManuscriptApi | null> {
+  const api = await prepare(ctx, CHAPTER_TEX);
+  if (api) await finishLatexView(api, ctx, 26);
+  return api;
+}
+
+/** Wait for the build to settle, put the caret on `line`, show page 6 (design). */
+async function finishLatexView(api: ManuscriptApi, ctx: ScreenContext, line: number) {
+  const pid = latexProject(ctx)?.id;
+  if (!pid) return;
+  await cursorOnLatexLine(api, line);
+  await until(() => writeSession(pid).status() !== "compiling", 15000);
+  previewNav.revealPage(5);
+  await sleep(800);
+  // WebKit keeps the previous glass-pill tile after a status text swap; a
+  // display toggle forces a clean repaint before the snapshot.
+  const bar = document.querySelector('footer[aria-label="Status"]');
+  if (bar instanceof HTMLElement) {
+    bar.style.display = "none";
+    void bar.offsetHeight;
+    bar.style.display = "";
+    await sleep(150);
+  }
+}
+
+/**
+ * 03E shows "Showing last successful build": the seeded typo compiles before any
+ * good build exists, so fix it once, wait for the page, then re-apply the typo.
+ */
+async function lastGoodBuild(api: ManuscriptApi, pid: string) {
+  const view = api.view();
+  if (!view) return;
+  const text = view.state.doc.toString();
+  const at = text.indexOf(DEMO_TYPO.bad);
+  if (at < 0) return;
+  view.dispatch({ changes: { from: at, to: at + DEMO_TYPO.bad.length, insert: DEMO_TYPO.good } });
+  await until(() => {
+    const c = writeSession(pid).compile();
+    return !!c?.ok && c.pages.length > 0;
+  }, 8000);
+  const now = view.state.doc.toString();
+  const back = now.indexOf(DEMO_TYPO.good);
+  if (back >= 0) {
+    view.dispatch({ changes: { from: back, to: back + DEMO_TYPO.good.length, insert: DEMO_TYPO.bad } });
+  }
+  // The stale build keeps the last good pages, so the 03E preview is never a skeleton.
+  await until(() => {
+    const c = writeSession(pid).compile();
+    return !!c && !c.ok && c.stale && c.pages.length > 0;
+  }, 8000);
+}
+
+export function registerWriteScreens() {
+  // 09S: the six write/export states on one board (design harness only).
+  registerScreen("09S", {
+    description: "States — Write & export: export empty, paper empty, engine missing, export failed ×2, empty folder, engine waking",
+    route,
+    setup: () => {
+      hideWriteStates();
+      showWriteStates();
+    },
+  });
+  registerScreen("03A", {
+    description: "Manuscript: chapter 3, cursor after @asa with the grouped cite popover",
+    route,
+    setup: async (ctx) => {
+      const api = await prepare(ctx);
+      if (api) await cursorOnLine24(api, { complete: true, error: false });
+    },
+  });
+  // Issue 3: the same state shows "From your Library" above "References" (03I).
+  registerScreen("03I", {
+    description: "Manuscript: cite from your Library (@asa → library group above References)",
+    route,
+    setup: async (ctx) => {
+      const api = await prepare(ctx);
+      if (api) await cursorOnLine24(api, { complete: true, error: false });
+    },
+  });
+  registerScreen("03E", {
+    description: "Manuscript: compile error (run with --scenario compile-error)",
+    route,
+    setup: async (ctx) => {
+      const pid = ctx.mainProject?.id;
+      const api = await prepare(ctx);
+      if (!api || !pid) return;
+      // The typo comes from the demo scenario (`--scenario compile-error`): an unsaved journaled edit.
+      await until(() => writeSession(pid).diagnostics().some((d) => d.severity === "error"), 8000);
+      await lastGoodBuild(api, pid);
+      await cursorOnLine24(api, { complete: false, error: true });
+    },
+  });
+  registerScreen("03A-tex", {
+    description: "Manuscript: LaTeX chapter (Dense Retrieval) with stex colours and the PNG preview",
+    route: latexRoute,
+    setup: async (ctx) => {
+      await openLatexChapter(ctx);
+    },
+  });
+  registerScreen("03A-tex-abstract", {
+    description: "Manuscript: demo seminar paper, Abstract part opened in main.tex",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const api = await prepare(ctx, "main.tex");
+      if (!api) return;
+      await until(() => !!document.querySelector("[data-outline-part=abstract]"), 10000);
+      document.querySelector<HTMLElement>("[data-outline-part=abstract]")?.click();
+      await until(() => api.openFile() === "main.tex", 8000);
+      await sleep(400);
+    },
+  });
+  registerScreen("03A-tex-chapter", {
+    description: "Manuscript: demo seminar paper, Conclusion clicked in the outline (sync bar on its heading only)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const api = await prepare(ctx, "main.tex");
+      if (!api) return;
+      const row = () => document.querySelector<HTMLElement>('[data-outline-row="5"]');
+      await until(() => !!row(), 10000);
+      row()?.click();
+      await until(() => api.openFile() === "chapters/05-conclusion.tex", 8000);
+      // The caret on the heading line, as after a real click into the editor.
+      api.reveal({ path: "chapters/05-conclusion.tex", offset: 10, center: false });
+      await sleep(1500);
+    },
+  });
+  registerScreen("03E-tex", {
+    description: "Manuscript: LaTeX compile error (run with --scenario compile-error-tex)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const pid = latexProject(ctx)?.id;
+      const api = await prepare(ctx, CHAPTER_TEX);
+      if (!api || !pid) return;
+      await cursorOnLatexLine(api, 20, false);
+      await until(() => writeSession(pid).diagnostics().some((d) => d.severity === "error"), 20000);
+      await until(() => writeSession(pid).status() !== "compiling", 15000);
+      previewNav.revealPage(5);
+      await sleep(200);
+    },
+  });
+  // 03M: the scenario journals `algorithm2e` into main.tex + chapter 3; the
+  // missing package stays "Installing…" (host InstallMode::Pending).
+  registerScreen("03M", {
+    description: "Manuscript: installing algorithm2e (run with --scenario install-package-tex)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const pid = latexProject(ctx)?.id;
+      const api = await prepare(ctx, CHAPTER_TEX);
+      if (!api || !pid) return;
+      await until(() => writeSession(pid).packages().length > 0, 20000);
+      await finishLatexView(api, ctx, 26);
+    },
+  });
+  registerScreen("03M-offline", {
+    description: "Manuscript: package needed offline (run with --scenario offline-package-tex)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const pid = latexProject(ctx)?.id;
+      const api = await prepare(ctx, CHAPTER_TEX);
+      if (!api || !pid) return;
+      await until(
+        () => writeSession(pid).diagnostics().some((d) => d.message.includes("algorithm2e")),
+        20000,
+      );
+      await finishLatexView(api, ctx, 26);
+    },
+  });
+  registerScreen("03A-select", {
+    description: "Manuscript: part of the current line selected (selection stays visible on the active line)",
+    route,
+    setup: async (ctx) => {
+      const api = await prepare(ctx);
+      const v = api?.view();
+      if (!v || v.state.doc.lines < 24) return;
+      const line = v.state.doc.line(24);
+      v.focus();
+      v.dispatch({ selection: { anchor: line.from + 4, head: line.from + 30 }, scrollIntoView: true });
+      await sleep(100);
+    },
+  });
+}

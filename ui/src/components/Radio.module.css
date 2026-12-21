@@ -1,0 +1,146 @@
+.radio {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--c-bg);
+  box-shadow: inset 0 0 0 1.5px var(--c-text-5);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.radio.checked {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-bg);
+}
+.lg {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+}
+.lg .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+/* ── Rows (00C "Write in") ─────────────────────────── */
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 60px;
+  padding-block: 12px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.row:last-child {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.row .title {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-medium);
+}
+.row .titleRow {
+  align-items: baseline;
+}
+.row .description {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.row .body {
+  gap: 2px;
+}
+
+/* ── Cards (11C, 11E) ──────────────────────────────── */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card {
+  display: flex;
+  gap: 14px;
+  padding: 16px 20px 16px 18px;
+  border-radius: var(--r-tile);
+  background: var(--c-bg);
+  box-shadow: 0 0 0 1px var(--c-separator);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.card.selected {
+  background: var(--c-accent-soft);
+  box-shadow: 0 0 0 1.5px var(--c-accent);
+}
+.card .title {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-semibold);
+}
+.card .description {
+  color: var(--c-text-2);
+  font-size: 13.5px;
+  line-height: 19px;
+}
+.card .body {
+  gap: 4px;
+}
+.card:focus-visible {
+  box-shadow: var(--sh-focus), 0 0 0 1px var(--c-separator);
+}
+.card.selected:focus-visible {
+  box-shadow: var(--sh-focus), 0 0 0 1.5px var(--c-accent);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.control {
+  margin-top: 0;
+}
+.card .control {
+  margin-top: 0;
+}
+
+/* Coming soon: 45% on everything but the pill, no hover, default cursor (overview §7.6). */
+.inert {
+  cursor: default;
+}
+.inert > .control,
+.inert .title,
+.inert .description,
+.inert .body > :not(.titleRow) {
+  opacity: 0.45;
+}
+.inert .title {
+  color: var(--c-text-3);
+}
+.pill {
+  display: inline-flex;
+}

@@ -1,0 +1,33 @@
+/* 11P "Bring your papers" (Paper Y1J-0): 600 wide cards (11C layout). */
+.cards {
+  width: 600px;
+}
+/* Option meta line: 12 icon, gap 6, 12.5/16 muted, 4 px above. */
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.metaIcon {
+  display: inline-flex;
+  color: var(--c-text-4);
+}
+.metaIconAccent {
+  display: inline-flex;
+  color: var(--c-accent);
+}
+/* Actions gap 10; helper 6 under the button; "Skip for now" 8 lower (as 11E). */
+.below {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: -8px;
+}
+.skip {
+  margin-top: 8px;
+}

@@ -1,0 +1,11 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Removed@3
+---
+Intro.
+
+#tw-removed-block("Table removed: Retrieval granularity by model.")<tw-change-1>
+
+Outro.

@@ -1,0 +1,14 @@
+/* 03D deep link: the Notes window UI over the main webview, in a 1520×930 frame (Paper "Window"). */
+.windowScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--c-canvas);
+}
+.windowFrame {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  /* Containing block for the window's `position: fixed` root. */
+  transform: translateZ(0);
+}

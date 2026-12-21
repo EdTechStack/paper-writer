@@ -1,0 +1,131 @@
+/* Highlights & margin notes (Paper 07A 138E-0 · 03D 139E-0 · 03J 14JJ-0). */
+.section {
+  --hl-quote-fs: 16px;
+  --hl-quote-lh: 24px;
+  --hl-page-w: 56px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding-bottom: 28px;
+}
+.note {
+  padding-top: 36px;
+}
+.window,
+.pane {
+  padding-top: 16px;
+}
+.pane {
+  --hl-quote-fs: 15px;
+  --hl-quote-lh: 22px;
+  --hl-page-w: 44px;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 18px;
+  padding-bottom: 4px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.titleGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.title {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 18px;
+}
+.count {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 18px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+  cursor: default;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.row {
+  display: flex;
+  gap: 16px;
+  padding: 14px 0 16px;
+  border-bottom: 0.5px solid var(--c-separator);
+  cursor: default;
+}
+.row:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus);
+  border-radius: 4px;
+}
+.bar {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+}
+.content {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.quote {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: var(--hl-quote-fs);
+  line-height: var(--hl-quote-lh);
+}
+.noteLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.note {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 19px;
+}
+.cite {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 19px;
+}
+.page {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  width: var(--hl-page-w);
+  padding-top: 4px;
+}
+.pageLabel {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.row:hover .pageLabel {
+  color: var(--c-accent);
+}
+.moreRow {
+  display: flex;
+  padding-top: 12px;
+  padding-left: 19px;
+}

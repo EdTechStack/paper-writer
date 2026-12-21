@@ -1,0 +1,36 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Candidate Generation}
+The first stage is BM25 with the default parameters
+\cite{fenwick2009weighted}. The retreival stage keeps the top 100 passages and
+passes their term statistics to the filter. No additional index is built, so the approach works
+with any lexical retriever.
+
+\subsection{Sparse Signals}
+For a query $q$ and candidate $p$ we compute three features:
+\begin{align}
+  c(q,p) &= \frac{|\{t \in q : t \in p\}|}{|q|}, \\
+  x(q,p) &= \frac{1}{1 + \min_{t_i,t_j \in q} |\operatorname{pos}(t_i) - \operatorname{pos}(t_j)|}, \\
+  s(q,p) &= \frac{\text{heading overlap}}{\text{heading length}}.
+\end{align}
+Coverage $c$ rewards passages that contain most query terms. Proximity $x$
+rewards passages where the terms appear close together
+\cite{valdez2023selecting}. Structure $s$ rewards a match between query terms and the
+section heading, which is a strong signal in manuals.
+
+\subsection{Gate}
+The three features are combined with fixed weights and a threshold:
+\begin{equation}
+  g(q,p) = 0.5\,c + 0.3\,x + 0.2\,s \ge 0.35.
+  \label{eq:gate}
+\end{equation}
+Candidates below the threshold are not sent to the cross-encoder. The weights
+were chosen on the development split and then frozen. Equation~\ref{eq:gate}
+is deliberately simple: a learned gate would need labelled data that most
+deployments do not have.
+
+\subsection{Re-Ranker}
+The surviving candidates are scored by a six-layer cross-encoder. We use the
+same tokeniser as the first stage and truncate each pair to 256 tokens. The
+final ranking is the cross-encoder score, with ties broken by the BM25 rank.

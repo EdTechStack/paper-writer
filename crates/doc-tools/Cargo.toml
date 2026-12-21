@@ -1,0 +1,12 @@
+[package]
+name = "doc-tools"
+description = "Language-neutral document helpers: dispatch to typst-tools / latex-tools by Lang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+typst-tools.workspace = true
+latex-tools.workspace = true
+typst-syntax.workspace = true

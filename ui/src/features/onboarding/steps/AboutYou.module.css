@@ -1,0 +1,31 @@
+/* Paper 11B "Content": 520 wide form, gap 18; label 13/16 semibold, gap 7. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 520px;
+}
+.pair {
+  display: flex;
+  gap: 16px;
+}
+.group {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.lang {
+  flex: 0 0 220px;
+}
+.label {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+}
+.tip {
+  display: block;
+  max-width: 280px;
+}

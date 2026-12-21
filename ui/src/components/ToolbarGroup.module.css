@@ -1,0 +1,65 @@
+/* 05a rule 3: 30 high track, 32×26 segments, 2 px inset. */
+.group {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  height: var(--control-h);
+  padding: 2px;
+  border-radius: 15px;
+  background: var(--c-fill-segmented);
+  isolation: isolate;
+}
+/* A6: one white thumb slides between exclusive segments. */
+.thumb {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  z-index: -1;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-thumb);
+  opacity: 0;
+}
+.segment {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--c-text-2);
+  transition:
+    background-color var(--fade-fast),
+    color var(--fade-fast);
+}
+.segment:hover:not(:disabled) {
+  background: var(--c-fill-hover);
+}
+.segment.on {
+  background: var(--c-bg);
+  color: var(--c-text);
+  box-shadow: var(--sh-thumb);
+}
+.withThumb .segment.on {
+  background: transparent;
+  box-shadow: none;
+}
+/* Non-exclusive toggles past the thumb keep their own white fill. */
+.withThumb .segment.secondaryOn {
+  background: var(--c-bg);
+  box-shadow: var(--sh-thumb);
+}
+.segment:disabled {
+  color: var(--c-text-5);
+}
+.segment:focus-visible {
+  box-shadow: var(--sh-focus);
+}

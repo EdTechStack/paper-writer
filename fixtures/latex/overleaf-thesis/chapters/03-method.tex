@@ -1,0 +1,50 @@
+\chapter{Method}
+\label{chap:method}
+
+\section{Pipeline Overview}
+
+Figure~\ref{fig:architecture} shows the three stages of the system. A query is
+normalised, expanded with domain terms, and sent to both a sparse and a dense
+retriever. The two ranked lists are fused and the top passages are re-ranked by
+a small cross-encoder.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.82\textwidth]{architecture.png}
+  \caption{Query processing, hybrid retrieval and re-ranking.}
+  \label{fig:architecture}
+\end{figure}
+
+\section{Sparse Scoring}
+
+For a query $q$ and document $d$ with terms $t$, the BM25 score is
+\begin{equation}
+  \operatorname{BM25}(q,d) =
+  \sum_{t \in q} \operatorname{IDF}(t)\,
+  \frac{f(t,d)\,(k_1+1)}
+       {f(t,d) + k_1\left(1-b+b\,\frac{|d|}{\operatorname{avgdl}}\right)}.
+  \label{eq:bm25}
+\end{equation}
+We keep the usual defaults $k_1=1.2$ and $b=0.75$ and tune them only on the
+development split. Equation~\ref{eq:bm25} is implemented with an inverted
+index over unigrams and bigrams.
+
+\section{Dense Scoring}
+
+The dense encoder is a 12-layer transformer trained with a contrastive loss.
+Passages are split into 180-token chunks with 30-token overlap. We store
+normalised vectors in an HNSW index \parencite{yarrow2020learning} and retrieve
+the 100 nearest neighbours. For efficiency the index is built once per corpus
+revision and memory-mapped at query time.
+
+\section{Fusion}
+
+Let $r_s(p)$ and $r_d(p)$ be the ranks of passage $p$ in the sparse and dense
+lists. Reciprocal rank fusion assigns
+\begin{equation}
+  \operatorname{RRF}(p) = \frac{1}{60 + r_s(p)} + \frac{1}{60 + r_d(p)}.
+  \label{eq:rrf}
+\end{equation}
+The constant 60 follows the original recommendation and was not tuned on the
+test set. Fusing ranks rather than scores avoids calibrating two very
+different score distributions.

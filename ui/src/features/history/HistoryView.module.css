@@ -1,0 +1,94 @@
+/* History page: area content + slim right timeline, edge to edge under the toolbar. */
+.page {
+  display: flex;
+  flex: 1;
+  gap: 11px;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 0 0 15px;
+  background: var(--c-bg);
+}
+.content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-card);
+}
+.empty {
+  margin: 160px auto 0;
+}
+.blank {
+  flex: 1;
+  background: var(--c-canvas);
+}
+
+/* New project / first point (05K "Your history starts here"). */
+.start {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px;
+  border-radius: var(--r-card);
+  background: var(--c-canvas);
+  text-align: center;
+}
+.startIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 10px;
+  border-radius: 15px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  color: var(--c-text-3);
+}
+.startTitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.startText {
+  max-width: 360px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-2);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.save {
+  flex-shrink: 0;
+}
+.subAfter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: 4px;
+}
+.subDot {
+  color: var(--c-text-4);
+}
+.subLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: pointer;
+}
+.subLink:hover {
+  text-decoration: underline;
+}

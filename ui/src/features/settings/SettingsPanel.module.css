@@ -1,0 +1,223 @@
+/* 10A Settings (Paper "Settings Window"): sidebar 220 + content 744. */
+.panel {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* ── Sidebar ───────────────────────────────────────── */
+.nav {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 18px;
+  width: 220px;
+  height: 100%;
+  padding: 14px 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--c-sidebar);
+  box-shadow: var(--sh-sidebar);
+}
+.dim {
+  opacity: 0.45;
+  transition: opacity var(--fade-fast);
+}
+
+/* ── Content ───────────────────────────────────────── */
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  outline: none;
+}
+/* Programmatic initial focus target only; no ring around the whole pane. */
+.content:focus-visible {
+  box-shadow: none;
+}
+.header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 3px;
+  padding: 28px 44px 6px;
+}
+.title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+}
+.subtitle {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 28px;
+  padding: 20px 44px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.paneBody {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.paneHeading {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.01em;
+}
+.empty {
+  padding-top: 40px;
+  text-align: center;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* ── Rows ──────────────────────────────────────────── */
+/* SettingsRow adds the separator; the last *visible* row of a section has none. */
+.row:not(:has(~ .row:not(.hidden))) {
+  border-bottom: 0;
+}
+.withLeading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.withLeading > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.leading {
+  display: flex;
+  flex-shrink: 0;
+  padding-left: 2px;
+}
+/* Rows wrapped for a leading control still separate from their siblings. */
+.withLeading:not(:last-child) .row {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.hidden {
+  display: none;
+}
+/* Inline title mark (SRow `badge`): sits on the title's line, 5 px before the text. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 5px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}
+.badge:empty {
+  display: none;
+}
+.dangerTitle {
+  color: var(--c-danger);
+}
+.mark {
+  border-radius: 2px;
+  background: var(--c-hl-yellow-text-bg);
+  color: inherit;
+}
+.subLine {
+  display: block;
+}
+/* A row whose detail is a block (App icon tiles, Issue 6c): text starts at the top. */
+.blockRow {
+  align-items: flex-start;
+  padding: 12px 0 14px;
+}
+.rowError {
+  display: block;
+  color: var(--c-danger);
+}
+.laterNote {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── Controls used inside rows ─────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.controlsTight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.valueGroup {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.mono {
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.muted {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.codeAccent {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+}
+.danger {
+  color: var(--c-danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* Compact text field matching the 10A popup button (26 high, white, --sh-select). */
+.field {
+  width: 240px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  outline: none;
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+  transition: box-shadow var(--fade-fast);
+}
+.field::placeholder {
+  color: var(--c-text-4);
+}
+.field:focus {
+  box-shadow: var(--sh-field-focus);
+}
+.code {
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+}
+.progress {
+  width: 120px;
+}

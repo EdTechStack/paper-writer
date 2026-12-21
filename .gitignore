@@ -1,0 +1,12 @@
+/target
+node_modules/
+/ui/dist
+.DS_Store
+.context/
+*.log
+/_site
+/templates/*/.upstream/
+/components/dist/
+/crates/app/gen/schemas/
+/vendor/
+__pycache__/

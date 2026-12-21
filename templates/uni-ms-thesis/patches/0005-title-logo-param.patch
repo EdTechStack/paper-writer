@@ -1,0 +1,89 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -80,6 +80,7 @@
+   location: "Münster",
+   date: auto,
+   outline-depth: 2,
++  logo: auto,
+   doc,
+ ) = {
+   // Location and date shown on the title page (`type` is shadowed by the parameter)
+@@ -148,6 +149,7 @@
+       first-assesor: first-assesor,
+       second-assesor: second-assesor,
+       location-date: location-date,
++      logo: logo,
+     )
+   }
+ 
+--- a/0.1.0/src/expose.typ
++++ b/0.1.0/src/expose.typ
+@@ -14,6 +14,7 @@
+   location: "Münster",
+   date: auto,
+   outline-depth: 2,
++  logo: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -30,6 +31,7 @@
+     location: location,
+     date: date,
+     outline-depth: outline-depth,
++    logo: logo,
+   )
+ 
+   doc
+--- a/0.1.0/src/theses.typ
++++ b/0.1.0/src/theses.typ
+@@ -24,6 +24,7 @@
+   location: "Münster",
+   date: auto,
+   outline-depth: 2,
++  logo: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -43,6 +44,7 @@
+     location: location,
+     date: date,
+     outline-depth: outline-depth,
++    logo: logo,
+   )
+ 
+   doc
+@@ -72,6 +74,7 @@
+   location: "Münster",
+   date: auto,
+   outline-depth: 2,
++  logo: auto,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -91,6 +94,7 @@
+     location: location,
+     date: date,
+     outline-depth: outline-depth,
++    logo: logo,
+   )
+ 
+   doc
+--- a/0.1.0/src/title.typ
++++ b/0.1.0/src/title.typ
+@@ -10,6 +10,7 @@
+   first-assesor: none,
+   second-assesor: none,
+   location-date: none,
++  logo: auto,
+ ) = {
+   // No page number on title
+   set page(
+@@ -21,7 +22,7 @@
+   align(top + center)[#{
+     set v(weak: true)
+     v(.5cm, weak: false)
+-    image("Logo_Universität_Münster.svg", width: 6cm)
++    if logo == auto { image("Logo_Universität_Münster.svg", width: 6cm) } else if logo != none { logo }
+     v(6em)
+     text(
+       size: 1.73em,  // LARGE

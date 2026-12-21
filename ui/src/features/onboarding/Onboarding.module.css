@@ -1,0 +1,65 @@
+/* Paper 11A–11G "Window": padding 22 (top/sides), traffic lights 12, Back Row 44, Stage, Progress 72. */
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 34px 22px 0;
+  overflow: hidden;
+  background: var(--c-bg);
+}
+/* Window drag area above the Back row (native traffic lights sit at 22,22). */
+.dragStrip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 34px;
+}
+.backRow {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  height: 44px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-right: 6px;
+  border-radius: var(--r-chip);
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  transition: color var(--fade-fast);
+}
+.back:hover {
+  color: var(--c-text);
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  will-change: transform, opacity;
+}
+.leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.progress {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+}

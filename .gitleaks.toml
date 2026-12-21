@@ -1,0 +1,9 @@
+# gitleaks configuration (Issue 7 §3.1). Uses the default rule set and only
+# allowlists BibTeX citation keys: "authorYEARword" has enough entropy for the
+# generic-api-key rule but is a public identifier, not a secret.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "BibTeX citation keys such as abernathy2020selecting"
+regexes = ['''^[a-z][a-z0-9]{2,}(19|20)[0-9]{2}[a-z0-9]*$''']

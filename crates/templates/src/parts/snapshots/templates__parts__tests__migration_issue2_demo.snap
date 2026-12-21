@@ -1,0 +1,7 @@
+---
+source: crates/templates/src/parts/tests.rs
+expression: "changed_only(ISSUE2, &out)"
+---
+@@ line 34 @@
++   parts-before: ("abstract", "toc", "acknowledgements", "list-of-figures", "list-of-tables"),
++   parts-after: ("bibliography", "appendix", "declaration"),

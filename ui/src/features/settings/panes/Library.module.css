@@ -1,0 +1,6 @@
+/* PDF cache row: limit select + Clear link side by side. */
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

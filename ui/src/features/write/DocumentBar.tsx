@@ -1,0 +1,110 @@
+/**
+ * Document bar (03A "Document Bar", Issue 2b §B4): the 34 px row above the
+ * editor where the tabs used to be. Left: ‹ › file history while the sidebar is
+ * collapsed; the open file as a plain-language breadcrumb ("Chapter 3 ·
+ * Retrieval Strategies", or "refs.bib") with the unsaved dot. Right: "＋ New
+ * chapter" and "＋ Add figure".
+ */
+import { Show } from "solid-js";
+import { ChevronLeftSmall, ChevronRightSmall, Plus } from "~/design/icons";
+import { SHORTCUTS } from "~/shell/actions";
+import { sidebarCollapsed } from "~/shell/ui";
+import { Tooltip } from "~/components/Tooltip";
+import { t } from "~/i18n";
+import type { Breadcrumb } from "./model";
+import s from "./DocumentBar.module.css";
+
+export type DocumentBarProps = {
+  crumb: Breadcrumb | null;
+  /** Unsaved buffer (never shown alone: see `changed`). */
+  dirty: boolean;
+  /** Changed since the last version (Issue 4: the accent dot). */
+  changed?: boolean;
+  canBack: boolean;
+  canForward: boolean;
+  onBack: () => void;
+  onForward: () => void;
+  onNewChapter: (anchor: HTMLElement) => void;
+  /** "New chapter" / "New section" (article-class LaTeX). */
+  newChapterLabel: string;
+  onAddFigure: () => void;
+  /** Add figure needs a `.typ` file in the editor. */
+  figureEnabled: boolean;
+  readOnly?: boolean;
+};
+
+export function DocumentBar(props: DocumentBarProps) {
+  let newChapter!: HTMLButtonElement;
+  const figureOk = () => props.figureEnabled;
+  return (
+    <div class={s.bar} role="toolbar" aria-label={t("write.docBar.label")}>
+      <Show when={sidebarCollapsed()}>
+        <div class={s.history}>
+          <button
+            type="button"
+            class={s.arrow}
+            aria-label={t("write.docBar.back")}
+            title={t("write.docBar.backTitle", { shortcut: SHORTCUTS["go.file-back"] ?? "" })}
+            disabled={!props.canBack}
+            onClick={() => props.onBack()}
+          >
+            <ChevronLeftSmall />
+          </button>
+          <button
+            type="button"
+            class={s.arrow}
+            aria-label={t("write.docBar.forward")}
+            title={t("write.docBar.forwardTitle", { shortcut: SHORTCUTS["go.file-forward"] ?? "" })}
+            disabled={!props.canForward}
+            onClick={() => props.onForward()}
+          >
+            <ChevronRightSmall />
+          </button>
+        </div>
+      </Show>
+      <div class={s.crumb}>
+        <Show when={props.crumb}>
+          {(c) => (
+            <>
+              <Show when={c().prefix}>
+                <span class={s.prefix}>{c().prefix}</span>
+                <span class={s.sep} aria-hidden="true">
+                  ·
+                </span>
+              </Show>
+              <span class={s.title}>{c().title}</span>
+              <Show when={props.dirty || props.changed}>
+                <span class={s.dot} role="img" aria-label={t("write.docBar.changed")} />
+              </Show>
+            </>
+          )}
+        </Show>
+      </div>
+      <Show when={!props.readOnly}>
+        <div class={s.actions}>
+          <button
+            ref={newChapter}
+            type="button"
+            class={s.action}
+            onClick={() => props.onNewChapter(newChapter)}
+          >
+            <Plus size={10} />
+            <span>{props.newChapterLabel}</span>
+          </button>
+          <Tooltip content={t("write.docBar.addFigureHint")} placement="bottom" disabled={figureOk()}>
+            <button
+              type="button"
+              class={s.action}
+              // aria-disabled (not `disabled`) so the tooltip still gets the hover.
+              aria-disabled={!figureOk() || undefined}
+              onClick={() => figureOk() && props.onAddFigure()}
+            >
+              <Plus size={10} />
+              <span>{t("write.docBar.addFigure")}</span>
+            </button>
+          </Tooltip>
+        </div>
+      </Show>
+    </div>
+  );
+}

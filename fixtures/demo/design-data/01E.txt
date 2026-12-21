@@ -1,0 +1,101 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Collections
+[g12] Retrieval
+[g12] 34
+[g13] Evaluation
+[g13] 21
+[g14] Related Work
+[g14] 52
+[g15] To Read
+[g15] 17
+[g16] LH
+[g16] Lena Hoffmann
+[g17] Library
+[g17] 128 papers · 1,412 highlights
+[g18] retrieval
+[g19] Add Paper
+[g20] 6
+[g20] results for “retrieval” in 128 papers
+[g21] Search in
+[g21] Title
+[g21] Authors
+[g21] Abstract
+[g21] Highlights
+[g22] Title
+[g22] Year
+[g22] Read
+[g22] Cited in
+[g23] Selecting Evidence before Writing Grounded Answers
+[g23] @abernathy2020selecting  ·  Abernathy, Ferraro, Hargrove, et al. · NeurIPS
+[g23] 2020
+[g24] Done
+[g25] Ch 2
+[g25] Ch 3
+[g26] Two-Tower Models for Open-Domain Passage Search
+[g26] @ballard2020twotower  ·  Ballard, Rothwell, Underhill, et al. · EMNLP
+[g26] 2020
+[g27] 72%
+[g26] Ch 3
+[g28] Hidden Index Lookup during Language Model Pre-Training
+[g28] @bellweather2020hidden  ·  Bellweather, Zeller, Delgado, Ibrahim, Mensah · ICML
+[g28] 2020
+[g29] 40%
+[g28] —
+[g30] Conditioning Text Generation on a Huge Document Store
+[g30] @cresswell2022conditioning  ·  Cresswell, Laurent, Sorensen, et al. · ICML
+[g31] Highlight: “…retrieval over a document index…”  p. 3
+[g30] 2022
+[g32] 18%
+[g30] —
+[g33] Few-Shot Question Answering with a Frozen Retriever
+[g33] @dagnino2023fewshot  ·  Dagnino, Brattle, Drayton, et al. · JMLR
+[g33] 2023
+[g34] Unread
+[g33] —
+[g35] Stress-Testing Grounded Answers under Missing Evidence
+[g35] @drayton2024stresstesting  ·  Drayton, Lindqvist, Northcott, Quarles · AAAI
+[g35] 2024
+[g36] 8%
+[g35] —
+[g37] Selecting Evidence before Writing Grounded Answers
+[g37] Dario Abernathy, Sven Ferraro, Dilip Hargrove, Omar Jessup, Bruno Marlow, Naman Goyal …
+[g37] Abstract
+[g37] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g37] Selecting Evidence before Writing Grounded Answers
+[g37] @abernathy2020selecting
+[g37] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al. — NeurIPS 2020
+[g38] Cite key
+[g38] @abernathy2020selecting
+[g39] Collection
+[g40] Retrieval
+[g41] Pages
+[g41] 19 · added 3 Oct
+[g42] Versions
+[g42] arXiv v4 → camera-ready
+[g43] Highlights
+[g43] 24 · 6 notes
+[g44] “…models that read retrieved passages before they write an answer.”
+[g45] “Lattice-Sequence uses the same retrieved document to generate the complete sequence.”
+[g45] ↳ Note — contrast with Tessera’s critique step in §3.2
+[g46] Open Paper
+[g46] Cite in Chapter 3

@@ -1,0 +1,92 @@
+/* 00A: full white window, padding 22 / 22 / 40, content column 680 wide */
+.launch {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 22px 40px;
+  background: var(--c-bg);
+  transform-origin: 50% 50%;
+}
+.lights {
+  align-self: stretch;
+  height: 12px;
+  flex-shrink: 0;
+}
+.flex {
+  flex: 1;
+  align-self: stretch;
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 680px;
+  max-width: 100%;
+}
+.glyph {
+  flex-shrink: 0;
+  margin-bottom: 56px;
+}
+.quote {
+  margin: 0 0 22px;
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 34px;
+  line-height: 44px;
+  font-style: italic;
+  letter-spacing: -0.005em;
+  text-align: center;
+}
+.author {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.track {
+  display: flex;
+  width: 160px;
+  height: 3px;
+  flex-shrink: 0;
+  overflow: clip;
+  border-radius: 2px;
+  background: var(--c-track);
+}
+/* Indeterminate: a 96 px gradient sweeps across (transform only, 1.4 s). */
+.sweep {
+  width: 96px;
+  height: 3px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, var(--c-accent-loader-from) 0%, var(--c-accent) 100%);
+  animation: sweep 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+.still {
+  animation: none;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-96px);
+  }
+  to {
+    transform: translateX(160px);
+  }
+}
+.name {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}

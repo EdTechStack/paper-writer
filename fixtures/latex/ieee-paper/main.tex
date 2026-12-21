@@ -1,0 +1,97 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\title{Efficient Passage Re-Ranking with Sparse Signals}
+\author{\IEEEauthorblockN{Lukas Berger and Mira Sandberg}\\
+\IEEEauthorblockA{Department of Computer Science\\
+University of M\"unster, Germany\\
+lukas.berger@example.org, mira.sandberg@example.org}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Cross-encoder re-ranking improves retrieval quality but adds a transformer
+forward pass for every candidate. We study whether cheap sparse signals can
+select a much smaller candidate set before the cross-encoder runs. On a corpus
+of technical manuals, a two-stage filter cuts the number of scored passages by
+84\,\% while keeping recall within 0.6 points of full re-ranking. The filter
+uses term coverage, proximity and document structure, and needs no training.
+\end{abstract}
+
+\begin{IEEEkeywords}
+information retrieval, re-ranking, efficiency, sparse signals
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{R}{e-ranking} is the quality bottleneck of many retrieval
+pipelines. A first-stage retriever returns a hundred candidates and a
+cross-encoder scores each pair \cite{dahlgren2020tokenlevel}. The score is
+accurate, but the cost grows linearly with the candidate count. In an
+interactive system this cost is paid on every keystroke that triggers a
+search.
+
+We ask a simple question: can a sparse pre-filter remove most hopeless
+candidates without losing the relevant ones? A retreival pipeline lives or
+dies by this choice. The filter uses only signals that
+are already available from an inverted index, so it adds microseconds rather
+than milliseconds. Figure~\ref{fig:latency} shows the resulting latency for
+one hundred queries.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{figures/latency.png}
+  \caption{Query latency with and without the sparse pre-filter.}
+  \label{fig:latency}
+\end{figure}
+
+Our contributions are:
+\begin{itemize}
+  \item a three-feature pre-filter that requires no training;
+  \item an evaluation on 4\,800 technical questions;
+  \item an analysis of when the filter hurts, namely for very short queries.
+\end{itemize}
+
+\input{sections/method}
+
+\section{Results}
+Table~\ref{tab:results} compares full re-ranking with the filtered pipeline.
+Recall at ten drops by 0.6 points and mean reciprocal rank by 0.4 points, while
+the number of scored pairs falls from 100 to 16 per query. The saving is
+largest for long questions, where the filter has more terms to work with.
+
+\begin{table}[t]
+  \centering
+  \caption{Quality and cost on the held-out split.}
+  \label{tab:results}
+  \begin{tabular}{lrrr}
+    \toprule
+    Pipeline & Recall@10 & MRR & Pairs \\
+    \midrule
+    Full re-ranking & 0.82 & 0.61 & 100 \\
+    Sparse pre-filter & 0.816 & 0.606 & 16 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The pre-filter is not free on very short queries. A two-word query leaves
+little room for coverage scoring, and the filter occasionally removes a
+relevant passage that shares no query term. We therefore fall back to full
+re-ranking when the query has fewer than four content words.
+
+\section{Conclusion}
+Sparse signals are a useful gate in front of an expensive re-ranker. They are
+not a replacement for the cross-encoder, but they make interactive search
+affordable on commodity hardware. Future work will learn the gate threshold
+from click data instead of fixing it by hand.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

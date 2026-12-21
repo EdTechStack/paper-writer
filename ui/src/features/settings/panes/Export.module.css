@@ -1,0 +1,22 @@
+/* Settings › Export: the pattern field matches the 10A popup button (26 high, white, --sh-select). */
+.pattern {
+  width: 220px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--c-text);
+  outline: none;
+}
+.pattern:focus {
+  box-shadow: var(--sh-field-focus);
+}
+.invalid,
+.invalid:focus {
+  box-shadow: 0 0 0 1px var(--c-danger);
+}

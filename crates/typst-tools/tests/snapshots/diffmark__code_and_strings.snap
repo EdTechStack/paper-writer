@@ -1,0 +1,10 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@2, 2:Insert@4
+---
+#let note(body) = text(fill: gray, body)
+#tw-changed[#metadata(1)<tw-change-1>#note[New remark about "quotes" and more.]]
+
+A #tw-ins[#metadata(2)<tw-change-2>#link("https://example.org/x")[better link]] here.

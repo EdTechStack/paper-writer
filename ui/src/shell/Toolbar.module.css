@@ -1,0 +1,91 @@
+/* 05a rule 12: right padding = left (project 20, home 28, pane 12). */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  height: var(--toolbar-h);
+  padding-inline: 20px;
+}
+.home {
+  padding-inline: var(--content-pad-x);
+}
+.collapsed {
+  padding-inline: 14px;
+}
+/* Column layout: the grid owns the gutters, so the bar has none. */
+.columnsMode {
+  padding-inline: 0;
+}
+.columnsMode.collapsed {
+  padding-inline: 14px 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+}
+.lead,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: var(--tb-gutter);
+}
+.actions {
+  justify-content: flex-end;
+  min-width: var(--tb-side);
+}
+.lights {
+  width: 64px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-field);
+  color: var(--c-text-4);
+}
+.toggle:hover {
+  background: var(--c-fill-hover);
+}
+.title {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.actionSlot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading {
+  margin: 0;
+  color: var(--c-text-strong);
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subtitle {
+  /* Reserved while the subtitle loads (no title jump when it types in). */
+  min-height: 14px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,232 @@
+# Paper Writer's LaTeX thesis template (Issue 6 §5). Built into the app and
+# materialized into `<components>/templates/latex-thesis/<version>/`; Document
+# Settings edits `settings.tex` (`\twset{key}{value}`). MIT.
+schema = 1
+id = "latex-thesis"
+version = "1.0.0"
+name = "LaTeX Thesis"
+engine = "latex"
+builtin = true
+unofficial = false
+badge = "LuaLaTeX"
+credit = "Paper Writer · MIT"
+kinds = ["phd-dissertation", "paper", "seminar-report", "masters-thesis", "bachelors-thesis", "expose"]
+
+[latex]
+main = "main.tex"
+settings = "settings.tex"
+compiler = "lualatex"
+bibliography = "biber"
+include = "include"
+chapter_command = "chapter"
+
+[[variants]]
+id = "master"
+name = "LaTeX Thesis: Master's Thesis"
+kinds = ["masters-thesis", "phd-dissertation"]
+badge = "Default"
+
+[[variants]]
+id = "bachelor"
+name = "LaTeX Thesis: Bachelor's Thesis"
+kinds = ["bachelors-thesis"]
+badge = "Built-in"
+
+[[variants]]
+id = "expose"
+name = "LaTeX Thesis: Exposé"
+kinds = ["expose"]
+badge = "Built-in"
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+target = { key = "title" }
+
+[[fields]]
+key = "subtitle"
+label = "Subtitle"
+type = "text"
+icon = "title"
+optional = true
+target = { key = "subtitle" }
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+target = { key = "author" }
+
+[[fields]]
+key = "email"
+label = "Email"
+type = "email"
+icon = "at"
+from_profile = "email"
+optional = true
+target = { key = "email" }
+
+[[fields]]
+key = "university"
+label = "University"
+type = "text"
+icon = "building"
+from_profile = "university"
+target = { key = "university" }
+
+[[fields]]
+key = "degree"
+label = "Degree"
+type = "select"
+icon = "cap"
+options = ["Bachelor of Science", "Master of Science", "Bachelor of Arts", "Master of Arts", "Master of Education"]
+target = { key = "degree" }
+
+[[fields]]
+key = "supervisor"
+label = "Supervisor"
+type = "text"
+icon = "people"
+optional = true
+target = { key = "supervisor" }
+
+[[fields]]
+key = "first-assessor"
+label = "First assessor"
+type = "text"
+icon = "people"
+optional = true
+target = { key = "first-assessor" }
+
+[[fields]]
+key = "second-assessor"
+label = "Second assessor"
+type = "text"
+icon = "people"
+optional = true
+target = { key = "second-assessor" }
+
+[[fields]]
+key = "date"
+label = "Submission"
+type = "date"
+icon = "calendar"
+target = { key = "date" }
+
+[[fields]]
+key = "logo"
+label = "Logo"
+type = "image"
+icon = "image"
+optional = true
+target = { key = "logo" }
+
+[[front_matter]]
+key = "abstract"
+label = "Abstract"
+default = true
+movable = false
+placement = "before"
+
+[[front_matter]]
+key = "toc"
+label = "Table of contents"
+default = true
+movable = false
+placement = "before"
+options = { depth = [1, 2, 3], default_depth = 2 }
+
+[[front_matter]]
+key = "list-of-figures"
+label = "List of figures"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "list-of-tables"
+label = "List of tables"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "acknowledgements"
+label = "Acknowledgements"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "bibliography"
+label = "Bibliography"
+default = true
+movable = false
+placement = "after"
+
+[[front_matter]]
+key = "appendix"
+label = "Appendix"
+default = false
+movable = true
+placement = "after"
+
+[[front_matter]]
+key = "declaration"
+label = "Declaration of academic integrity"
+default = true
+movable = true
+placement = "either"
+side = "after"
+
+[typography]
+body_font = ["Libertinus Serif", "Latin Modern Roman", "TeX Gyre Pagella"]
+body_size = [10, 11, 12]
+citation_styles = ["authoryear", "numeric", "alphabetic"]
+fonts_required = ["Libertinus Serif"]
+
+[rules]
+
+[scaffold]
+files = ["settings.tex", "twthesis.sty", "refs.bib", "figures/.gitkeep", "abstract.tex", "acknowledgements.tex", "appendix.tex", "declaration.tex"]
+
+[[scaffold.chapters]]
+file = "chapters/01-introduction.tex"
+title = { en = "Introduction", de = "Einleitung" }
+target_words = 2000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/02-methods.tex"
+title = { en = "Methods", de = "Methoden" }
+target_words = 5000
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/03-conclusion.tex"
+title = { en = "Conclusion", de = "Fazit" }
+target_words = 1500
+variants = ["bachelor", "master"]
+
+[[scaffold.chapters]]
+file = "chapters/01-motivation.tex"
+title = { en = "Motivation", de = "Motivation" }
+target_words = 600
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/02-approach.tex"
+title = { en = "Approach", de = "Vorgehen" }
+target_words = 800
+variants = ["expose"]
+
+[[scaffold.chapters]]
+file = "chapters/03-timeline.tex"
+title = { en = "Timeline", de = "Zeitplan" }
+target_words = 300
+variants = ["expose"]

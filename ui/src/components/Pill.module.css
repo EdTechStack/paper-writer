@@ -1,0 +1,124 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-family: var(--f-ui);
+}
+
+/* shape: pill (20 px; "Recommended", "Free", "NEW") */
+.shape-pill {
+  height: 20px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+}
+/* shape: pill-md (24 px; university match chip, 11B) */
+.shape-pill-md {
+  height: 24px;
+  gap: 5px;
+  padding-left: 7px;
+  padding-right: 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+/* shape: chip (kind / engine pills, 00B) */
+.shape-chip {
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+}
+/* shape: tag (mono tags "Default", "acl.sty", 00D) */
+.shape-tag {
+  padding: 1px 6px;
+  border-radius: var(--r-tag);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: var(--w-regular);
+}
+/* shape: status (thumbnail status chip "✓ Submitted", 00B) */
+.shape-status {
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  background: var(--c-chip-bg);
+  box-shadow: var(--sh-chip);
+}
+
+.mono {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-regular);
+}
+.shape-chip.mono {
+  font-size: 10.5px;
+}
+
+.tone-accent {
+  background: var(--c-accent-soft);
+  /* 11 px chip text on the soft fill needs ≥ 4.5:1 (--c-accent is 4.1:1). */
+  color: var(--c-accent-text);
+}
+.shape-chip.tone-accent {
+  background: var(--c-accent-pill);
+}
+.tone-accent-solid {
+  background: var(--c-accent);
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+.tone-accent-outline {
+  background: var(--c-bg);
+  color: var(--c-accent-text);
+  box-shadow: 0 0 0 0.5px var(--c-accent-ring-soft);
+}
+.tone-neutral {
+  background: var(--c-fill-pill-grey);
+  /* 4.49:1 with --c-text-3 on the grey fill; one shade darker clears 4.5:1. */
+  color: var(--c-text-pill);
+}
+.tone-success {
+  background: var(--c-success-soft);
+  color: var(--c-success-text);
+}
+.shape-status.tone-success {
+  background: var(--c-chip-bg);
+  color: var(--c-success-text-2);
+}
+.tone-warning {
+  background: var(--c-warning-soft);
+  color: var(--c-warning-text);
+}
+.tone-danger {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+
+/* "Coming soon" pattern (overview §7.6) */
+.comingSoon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: var(--r-pill);
+  background: var(--c-fill-search);
+  color: var(--c-text-3);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  line-height: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

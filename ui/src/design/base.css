@@ -1,0 +1,92 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* UI zoom (⌘+ / ⌘−, 90–130 %): the root scales like browser zoom, so the window
+   keeps its size and the layout reflows like a smaller window. */
+#root {
+  zoom: var(--ui-zoom, 1);
+}
+
+body {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text);
+  background: var(--c-bg);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-wrap: anywhere;
+  /* Native-app feel: no text selection or rubber-band on chrome */
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: default;
+}
+
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+
+svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/*
+ * Scroll-edge fade (Issue 5 §2): content scrolling under floating glass pills
+ * (page pager, selection bar, batch bar) fades out over 24 px instead of ending
+ * in a hard edge. Add the class to the scroll container.
+ */
+.scroll-fade-y {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-size),
+    #000 calc(100% - var(--scroll-fade-size)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--scroll-fade-size),
+    #000 calc(100% - var(--scroll-fade-size)),
+    transparent 100%
+  );
+}
+
+.scroll-fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--scroll-fade-size)), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--scroll-fade-size)), transparent 100%);
+}

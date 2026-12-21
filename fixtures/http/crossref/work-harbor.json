@@ -1,0 +1,44 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "type": "journal-article",
+    "title": [
+      "HARBOR: External State for Frozen Long-Context Models"
+    ],
+    "DOI": "10.5555/2026.4444",
+    "publisher": "Northgate Academic Press",
+    "author": [
+      {
+        "given": "Yara",
+        "family": "Northcott",
+        "sequence": "first"
+      },
+      {
+        "given": "Ines",
+        "family": "Lindqvist",
+        "sequence": "first"
+      },
+      {
+        "given": "Tara",
+        "family": "Quarles",
+        "sequence": "first"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "container-title": [
+      "Array"
+    ],
+    "page": "101399",
+    "volume": "32",
+    "article-number": "101399",
+    "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+  }
+}

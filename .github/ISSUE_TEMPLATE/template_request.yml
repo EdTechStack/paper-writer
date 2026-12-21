@@ -1,0 +1,41 @@
+name: University template request
+description: Add your university's official thesis or paper template.
+title: "[Template]: "
+labels: ["template", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paper Writer can ship a template only if its license allows
+        redistribution. Most university templates are MIT, LPPL or CC-BY; some
+        forbid redistribution or include a logo that must stay out.
+  - type: input
+    id: university
+    attributes:
+      label: University or department
+      placeholder: "University of Example, Department of Computer Science"
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the official template
+      description: The official page or download, not a copy on a personal site.
+      placeholder: "https://..."
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: The license named by the template, or "unknown" if you cannot find one.
+      placeholder: "MIT"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Typst or LaTeX, required packages, logos, and anything the maintainers should know.
+    validations:
+      required: false

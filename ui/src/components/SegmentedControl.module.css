@@ -1,0 +1,218 @@
+.track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  isolation: isolate;
+}
+.thumb {
+  position: absolute;
+  left: 0;
+  z-index: -1;
+  background: var(--c-bg);
+}
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color var(--fade-fast);
+}
+/* Reserve the selected (bold) width so segments never shift when selection moves. */
+.label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.label::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  user-select: none;
+}
+/* Muted count after the label (07A "All 46": 11 px #8A8A8E, gap 5). */
+.count {
+  color: var(--c-text-4);
+  font-size: 11px;
+  font-weight: var(--w-regular);
+}
+.segment:has(.count) {
+  gap: 5px;
+}
+.inert {
+  opacity: 0.45;
+}
+.segment:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+
+/* ── toolbar (00B, 03A): track #0000000D, 30 high, thumb 26 ── */
+.toolbar {
+  height: 30px;
+  padding: 2px;
+  border-radius: 15px;
+  background: var(--c-fill-segmented);
+}
+.toolbar .thumb {
+  top: 2px;
+  height: 26px;
+  border-radius: 13px;
+  box-shadow: var(--sh-thumb);
+}
+.toolbar .segment {
+  height: 26px;
+  padding-inline: 12px;
+  border-radius: 13px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.toolbar .segment:has(svg):not(.iconOnly) {
+  padding-inline: 10px;
+}
+.toolbar .iconOnly {
+  width: 32px;
+  padding-inline: 0;
+}
+.toolbar .selected {
+  color: var(--c-text-strong);
+  font-weight: 600;
+}
+
+/* ── form (11B): track #F3F4F8, 40 high, radius 10, equal segments ── */
+.form {
+  display: flex;
+  height: 40px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-control);
+  background: var(--c-field);
+}
+.form .thumb {
+  top: 3px;
+  height: 34px;
+  border-radius: var(--r-field);
+  box-shadow: var(--sh-thumb-form);
+}
+.form .segment,
+.compact .segment {
+  flex: 1 1 0;
+  height: 100%;
+  border-radius: var(--r-field);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  color: var(--c-text-3);
+}
+.form .selected,
+.compact .selected {
+  color: var(--c-text);
+  font-weight: var(--w-semibold);
+}
+.form .label::after,
+.compact .label::after {
+  font-weight: var(--w-semibold);
+}
+
+/* ── compact (11F): 32 high, radius 9 ── */
+.compact {
+  display: flex;
+  height: 32px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--r-row);
+  background: var(--c-field);
+}
+.compact .thumb {
+  top: 2px;
+  height: 28px;
+  border-radius: var(--r-item);
+  box-shadow: var(--sh-thumb-form);
+}
+.compact .segment {
+  gap: 5px;
+  border-radius: var(--r-item);
+}
+
+/* ── settings (10A): 28 high pill ── */
+.settings {
+  height: 28px;
+  padding: 2px;
+  border-radius: 14px;
+  background: var(--c-field);
+}
+.settings .thumb {
+  top: 2px;
+  height: 24px;
+  border-radius: 12px;
+  box-shadow: var(--sh-thumb-sm);
+}
+.settings .segment {
+  height: 24px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text-3);
+}
+.settings .selected {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+/* ── sheet tabs (08B "Fields | BibTeX"): toolbar track, 28 high, thumb 24 ── */
+/* ── mini (08A inspector "IEEE | APA"): toolbar track, 26 high, thumb 22, 11.5 px ── */
+.sheet,
+.mini {
+  padding: 2px;
+  background: var(--c-fill-segmented);
+}
+.sheet {
+  height: 28px;
+  border-radius: 14px;
+}
+.mini {
+  height: 26px;
+  border-radius: 13px;
+}
+.sheet .thumb,
+.mini .thumb {
+  top: 2px;
+  box-shadow: var(--sh-thumb);
+}
+.sheet .thumb {
+  height: 24px;
+  border-radius: 12px;
+}
+.mini .thumb {
+  height: 22px;
+  border-radius: 11px;
+}
+.sheet .segment,
+.mini .segment {
+  color: var(--c-text-2);
+}
+.sheet .segment {
+  height: 24px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.mini .segment {
+  height: 22px;
+  padding-inline: 10px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.sheet .selected,
+.mini .selected {
+  color: var(--c-text-strong);
+  font-weight: 600;
+}

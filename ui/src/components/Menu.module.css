@@ -1,0 +1,127 @@
+.menu {
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.menu:focus-visible {
+  box-shadow: none;
+}
+.header {
+  padding: 6px 10px;
+  /* 10.5 px structural label: must meet 4.5:1 (not --c-text-4). */
+  color: var(--c-text-meta);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.separator {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--c-separator);
+  flex-shrink: 0;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.twoLine {
+  padding-block: 7px;
+}
+.active {
+  background: var(--c-accent-soft);
+}
+/* D1: menu rows highlight on pointer-down (no scale). */
+.item:active:not(.inert) {
+  background: var(--c-fill-pressed);
+}
+.icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  color: var(--c-text-3);
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.twoLine .label {
+  font-weight: 500;
+}
+.current .label {
+  font-weight: 600;
+}
+.current .icon {
+  color: var(--c-accent);
+}
+.subtitle {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+}
+.checkSwap {
+  position: relative;
+  display: inline-flex;
+}
+.accent,
+.accent .icon {
+  color: var(--c-accent);
+}
+.accent .label {
+  font-weight: 500;
+}
+.danger,
+.danger .icon {
+  color: var(--c-danger);
+}
+.inert {
+  cursor: default;
+}
+.inert .icon,
+.inert .text {
+  opacity: 0.45;
+}
+.query {
+  padding: 4px 10px 6px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.query span {
+  color: var(--c-text-2);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+.empty {
+  padding: 8px 10px;
+  /* "No matches" is essential feedback, so not the 3.4:1 meta colour. */
+  color: var(--c-text-3);
+  font-size: 12px;
+}

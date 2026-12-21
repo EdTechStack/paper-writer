@@ -1,0 +1,92 @@
+/* 10B extras (rows themselves use the shared 10A styles). */
+.repoLink {
+  color: var(--c-accent);
+  font-size: inherit;
+  line-height: inherit;
+  border-radius: 3px;
+}
+.statusRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  min-height: 52px;
+}
+.statusTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.rowButton {
+  height: 26px;
+  padding-inline: 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: var(--w-medium);
+}
+.link13 {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+
+/* "Only on this Mac" panel (10B, when backup is off or not set up) */
+.localOnly {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--c-fill-pill-grey);
+}
+.localOnlyText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.localOnlyTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 17px;
+}
+.localOnlyBody {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+/* Advanced (10B "Advanced" disclosure-in-place) */
+.advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.advancedHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+.advancedRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  height: 36px;
+  padding-left: 16px;
+}
+.advancedText {
+  flex: 1;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}

@@ -1,0 +1,76 @@
+% !TEX program = pdflatex
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+\begin{document}
+
+\title{Robust Passage Ranking under Noisy Queries}
+\author{\IEEEauthorblockN{Clara Writer}
+\IEEEauthorblockA{Department of Computer Science\\
+Example University\\
+Email: clara@example.edu}}
+\maketitle
+
+\begin{abstract}
+We study passage ranking when questions contain spelling errors and missing words. A simple query expansion step recovers most of the lost accuracy, and a dense reranker improves the top results further. The method needs no extra training data.
+\end{abstract}
+
+\begin{IEEEkeywords}
+information retrieval, robustness, passage ranking
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{introduction}
+Users type short and noisy questions. A single misspelled word can hide the right passage from a lexical ranker \cite{manning2008ir}. Dense encoders are more tolerant, but they still fail when the meaning is ambiguous \cite{voss2019maintaining}. We measure both effects and propose a small repair step.
+
+\section{Approach}
+\label{approach}
+Let $q$ be the question and $d$ a passage. A lexical score is
+\begin{equation}
+s_{\text{lex}}(q,d) = \sum_{t \in q} w_t \cdot \mathbb{1}[t \in d],
+\label{eq:lexical}
+\end{equation}
+where $w_t$ is the inverse document frequency of term $t$. We expand $q$ with the three nearest vocabulary terms before scoring.
+
+The reranker takes the top fifty passages and orders them with a cross encoder. Training uses binary relevance labels and a margin loss. We keep the encoder frozen and train only the final layer, which makes each run cheap.
+
+\section{Results}
+\label{results}
+Table~\ref{tab:noise} shows the effect of query noise. Without repair, accuracy drops by nine points. Expansion recovers six of those points, and the reranker recovers two more. The remaining gap comes from questions with two or more errors.
+
+\begin{table}[t]
+\centering
+\caption{Accuracy under increasing query noise.}
+\label{tab:noise}
+\begin{tabular}{lccc}
+\toprule
+Noise & Lexical & Expanded & Reranked \\
+\midrule
+None & 0.62 & 0.63 & 0.68 \\
+Light & 0.53 & 0.59 & 0.66 \\
+Heavy & 0.44 & 0.51 & 0.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\label{discussion}
+The repair step is cheap, but it depends on a good vocabulary. Domains with many names and codes need a domain-specific list. We also saw that the reranker helps most when the first stage already returns one correct passage in the top fifty.
+
+\section{Conclusion}
+\label{conclusion}
+Noisy questions need both tolerant matching and a strong reranker. Query expansion is a useful first defence, and a cross encoder is a useful second one. Both fit inside a normal latency budget for interactive search.
+
+\begin{thebibliography}{1}
+\bibitem{manning2008ir}
+C. D. Manning, P. Raghavan, and H. Sch\"utze, \emph{Introduction to Information Retrieval}. Cambridge University Press, 2008.
+\bibitem{voss2019maintaining}
+N. Reimers and I. Gurevych, ``Sentence-Cedar: Sentence embeddings using Siamese Cedar-networks,'' in \emph{EMNLP}, 2019.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,23 @@
+\section{Conclusion}\label{sec:conclusion}
+
+The choice between sparse and dense retrieval is not a choice between a weak and
+a strong method. Sparse retrieval is exact, cheap and explainable; dense
+retrieval is tolerant of paraphrase and compact; hybrid systems are stronger than
+either alone. The interesting question is when each property is worth its cost,
+and that question depends on the corpus, the queries and the budget.
+
+Three directions look most promising. First, adaptive retrieval that spends the
+budget where the answer is uncertain, instead of retrieving for every input.
+Second, evaluation that reports answer quality together with retrieval recall and
+latency, so a gain in one is not mistaken for a gain in the other. Third,
+representations that keep exact matching for identifiers while learning
+tolerance for paraphrase, which is where late interaction and learned sparse
+models meet.
+
+A retrieval-augmented system is a small distributed system: an encoder, an index,
+a generator and a scheduler. Its quality is the quality of the weakest link, and
+its speed is the speed of the slowest step. Treating it as one system, rather
+than as a model with a search box attached, is the practical lesson of the
+literature reviewed here.
+
+\foreach \i in {1,...,18}{\surveyfiller\par}

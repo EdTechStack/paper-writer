@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">ArXiv Query</title>
+  <id>http://arxiv.org/api/query</id>
+  <updated>2026-12-10T00:00:00-05:00</updated>
+  <entry>
+    <id>http://arxiv.org/abs/</id>
+    <title>Error</title>
+    <summary>Invalid id format</summary>
+  </entry>
+</feed>

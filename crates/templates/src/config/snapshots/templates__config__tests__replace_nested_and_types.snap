@@ -1,0 +1,34 @@
+---
+source: crates/templates/src/config/tests.rs
+expression: out
+---
+// Template settings (hand-edited).
+#import "@tw/uni-ms-thesis:0.1.0": thesis
+
+#let config = (
+  variant: "master", // do not change
+  lang: "en",
+  /* the working title */
+  title: "When to Retrieve",
+  author:   "Lena Hoffmann",   // aligned on purpose
+  degree: "Master of Science",
+  submission: datetime(year: 2027, month: 3, day: 1),
+  logo: auto,
+  abstract: include "abstract.typ",
+  keywords: ("rag", "retrieval"),
+  "odd key": [content *block*],
+  front-matter: (
+    // Shown first.
+    abstract: true,
+    // Depth is set below.
+    toc: true,
+    toc-depth: 3,
+    list-of-figures: true,   // figures
+    // Required by the office.
+    declaration: false
+  ),
+  body-size: 11,
+  ratio: -1.5,
+)
+
+#let other = (title: "not the config")

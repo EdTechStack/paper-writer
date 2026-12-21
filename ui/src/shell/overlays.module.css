@@ -1,0 +1,37 @@
+.palettePlaceholder {
+  display: flex;
+  min-height: 240px;
+}
+.settingsLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: auto;
+}
+.settingsScrim {
+  position: absolute;
+  inset: 0;
+  background: var(--c-scrim-light);
+}
+/* 10A: 980×680, radius 18, padding 8, window shadow */
+.settingsPanel {
+  position: relative;
+  display: flex;
+  width: 980px;
+  height: 680px;
+  max-width: calc(100% - 48px);
+  max-height: calc(100% - 48px);
+  padding: 8px;
+  overflow: clip;
+  border-radius: var(--r-window);
+  background: var(--c-bg);
+  box-shadow: var(--sh-window);
+}
+.settingsClose {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}

@@ -1,0 +1,9 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Removed@1, 2:Changed@1
+---
+#tw-removed-block("Figure removed: A")<tw-change-1>
+
+As #tw-del[#metadata(2)<tw-change-2>\@fig:a shows] #tw-ins[#metadata(2)<tw-change-2>shown], it works.

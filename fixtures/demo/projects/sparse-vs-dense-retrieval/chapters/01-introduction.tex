@@ -1,0 +1,47 @@
+\section{Introduction}\label{sec:intro}
+
+Search engines and retrieval-augmented generators share one bottleneck: before
+a model can read a document, somebody has to find it. The component that does
+this is the first-stage retriever. It receives a query and returns a ranked list
+of a few hundred candidates from a collection that may contain hundreds of
+millions of passages. Everything downstream, from re-ranking to answer
+generation, can only work with what the retriever surfaced. First-stage recall
+is therefore a hard ceiling on the quality of the whole system.
+
+For three decades the default answer has been lexical retrieval. A document is
+represented by the terms it contains, each term is weighted, and the query is
+matched against this sparse representation. The probabilistic relevance
+framework behind BM25 is still the reference point for the family
+\autocite{fenwick2009weighted}. Lexical retrieval needs no training data, runs on
+an inverted index, and gives an exact explanation for every hit: the document
+contains these query terms with these weights. Its weakness is equally old. A
+document that says \enquote{car} will not answer a query for \enquote{automobile}
+unless the index was expanded beforehand.
+
+Dense retrieval replaces the term vector with a learned embedding. A neural
+encoder maps the query and each passage into the same vector space, and
+relevance becomes a geometric quantity such as the inner product. Dense Passage
+Retrieval showed that a simple dual encoder trained on question--passage pairs
+can outperform BM25 on open-domain question answering
+\autocite{ballard2020twotower}. Retrieval-augmented generation then made the
+retriever a part of the language model pipeline rather than a separate search
+product \autocite{abernathy2020selecting}. Since then, dense and sparse methods have
+borrowed from each other: sparse models became learned, dense models became
+cheaper, and hybrid pipelines became common.
+
+This survey has three goals. First, it presents the two families in enough
+detail to explain where their differences come from
+\autocite{corrigan2024document}. Second, it compares them on the dimensions that
+matter in practice, namely effectiveness, latency, memory, robustness across
+domains and explainability. Third, it summarises what the evidence says about
+choosing between them. The comparison is deliberately not a leaderboard. The
+Tundra benchmark demonstrated that ranking models which look strong on one
+dataset can fall behind a simple lexical baseline on another
+\autocite{falkner2021crossdomain}, so a single number cannot settle the question.
+
+The remainder of the paper is organised as follows. Section~\ref{sec:sparse}
+describes lexical retrieval from the language-model view to learned sparse
+representations. Section~\ref{sec:dense} covers dual encoders, hard-negative
+training and late interaction. Section~\ref{sec:comparison} compares the
+families and discusses hybrid retrieval. Section~\ref{sec:conclusion} concludes
+with practical guidance and open problems.

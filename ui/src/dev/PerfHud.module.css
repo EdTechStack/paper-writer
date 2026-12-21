@@ -1,0 +1,84 @@
+.hud {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  width: 320px;
+  padding: 10px 12px 12px;
+  border-radius: var(--r-pop);
+  border: 1px solid var(--c-hairline);
+  background: var(--c-bg);
+  box-shadow: 0 12px 32px var(--c-shadow-soft), 0 1px 2px var(--c-shadow-soft);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--c-text-2);
+  user-select: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+
+.close {
+  all: unset;
+  cursor: default;
+  font-size: 10px;
+  color: var(--c-text-4);
+}
+
+.close:hover {
+  color: var(--c-text-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 3px 8px;
+  margin: 0;
+}
+
+.grid dt {
+  color: var(--c-text-4);
+}
+
+.grid dd {
+  margin: 0;
+  color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.dim {
+  color: var(--c-text-4);
+}
+
+.slow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-hairline);
+  color: var(--c-text-3);
+}
+
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--c-hairline);
+  color: var(--c-text-2);
+}

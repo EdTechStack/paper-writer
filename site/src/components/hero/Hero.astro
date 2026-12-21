@@ -1,0 +1,112 @@
+---
+/**
+ * Hero (board node a2TYG): exact copy, 1200 px laptop stage, scroll zoom. The glass download bar
+ * (HeroControls) is the scroll wrapper's last child: sticky to the viewport bottom from first sight
+ * through the zoom, it parks at the wrapper's end, just above the templates strip.
+ */
+import { Image, Picture } from "astro:assets";
+import macImg from "~/assets/hero/laptop-mac.webp";
+import windowsImg from "~/assets/hero/laptop-windows.webp";
+import linuxImg from "~/assets/hero/laptop-linux.webp";
+import videoFirst from "~/assets/hero/hero-screen-video-first.webp";
+import menubar from "~/assets/hero/hero-menubar.webp";
+import HeroControls from "./HeroControls";
+import { screenRects } from "./screens";
+import styles from "./Hero.module.css";
+
+const screenAlt = "Paper Writer showing a thesis chapter in Typst source beside its typeset preview";
+// Screen: the owner's recording (1.5× baked in, 1654 × 972). On the Mac it sits below the macOS menu
+// bar strip (with the notch); on Windows/Linux it fills the whole screen. Plays once the hero zoom
+// starts (HeroControls); until then, and with reduced motion, its first frame shows.
+const screenVideo = `${import.meta.env.BASE_URL}media/hero/hero-screen.mp4`;
+
+const laptopWidths = [600, 1200, 2400];
+// 2× source for the scroll zoom (the laptop scales up to ~2× before release).
+const laptopSizes = "2400px";
+const rect = screenRects.mac;
+const initialVars = `--hero-screen-left:${rect.left}px;--hero-screen-top:${rect.top}px;--hero-screen-width:${rect.width}px;--hero-screen-height:${rect.height}px;`;
+---
+
+<div class={styles.scroll} data-hero-scroll>
+  <section
+    id="hero"
+    data-section="hero"
+    data-nav="light"
+    data-hero-root
+    data-os="mac"
+    class={styles.hero}
+    style={initialVars}
+  >
+    <div class={styles.copy} data-hero-copy>
+      <p class={styles.eyebrow}>Paper Writer</p>
+      <div class={styles.titleWrap}>
+        <h1 class={styles.title}>All in one Paper Writer</h1>
+      </div>
+      <div class={styles.subWrap}>
+        <p class={styles.subline}>
+          Free and open source. Typst and LaTeX in one app.<br />Available for Mac. Windows and Linux are coming.
+        </p>
+      </div>
+    </div>
+
+    <div class={styles.stage} data-hero-stage>
+      <div class={styles.stageInner} data-hero-stage-inner>
+      <div class={styles.laptopStage} data-hero-laptop>
+        <div class={styles.laptop} data-laptop="mac">
+          <Picture
+            src={macImg}
+            formats={["avif", "webp"]}
+            widths={laptopWidths}
+            sizes={laptopSizes}
+            alt=""
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+            class={styles.laptopImg}
+          />
+        </div>
+        <div class={styles.laptop} data-laptop="windows">
+          <Picture
+            src={windowsImg}
+            formats={["avif", "webp"]}
+            widths={laptopWidths}
+            sizes={laptopSizes}
+            alt=""
+            loading="eager"
+            decoding="async"
+            class={styles.laptopImg}
+          />
+        </div>
+        <div class={styles.laptop} data-laptop="linux">
+          <Picture
+            src={linuxImg}
+            formats={["avif", "webp"]}
+            widths={laptopWidths}
+            sizes={laptopSizes}
+            alt=""
+            loading="eager"
+            decoding="async"
+            class={styles.laptopImg}
+          />
+        </div>
+
+        <div class={styles.screen} data-hero-screen>
+          <video
+            class={styles.screenVideo}
+            data-hero-video
+            src={screenVideo}
+            poster={videoFirst.src}
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label={screenAlt}
+          />
+          <Image src={menubar} alt="" loading="eager" decoding="async" class={styles.menubar} data-hero-menubar />
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+  <HeroControls client:load />
+</div>

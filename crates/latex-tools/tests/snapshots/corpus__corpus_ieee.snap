@@ -1,0 +1,34 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: ieee.tex
+bytes: 3205 tokens: 1009 unclosed: 0
+
+## headings
+- L2 star=false label=Some("introduction") text="Introduction" range=796..839
+- L2 star=false label=Some("approach") text="Approach" range=1144..1179
+- L2 star=false label=Some("results") text="Results" range=1716..1749
+- L2 star=false label=Some("discussion") text="Discussion" range=2297..2336
+- L2 star=false label=Some("conclusion") text="Conclusion" range=2580..2619
+
+## citations
+- manning2008ir line=29 command=cite range=958..971
+- voss2019maintaining line=29 command=cite range=1064..1083
+
+## labels
+- introduction range=819..839
+- approach range=1163..1179
+- eq:lexical range=1327..1345
+- results range=1734..1749
+- tab:noise range=2070..2087
+- discussion range=2318..2336
+- conclusion range=2601..2619
+
+## references
+- tab:noise command=ref range=1761..1770
+
+## includes
+
+## words
+289

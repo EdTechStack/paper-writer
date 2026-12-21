@@ -1,0 +1,65 @@
+# IEEE conference paper scaffold (Issue 6 §5): uses TeX Live's IEEEtran.cls.
+schema = 1
+id = "ieee-conference"
+version = "1.0.0"
+name = "IEEE Conference"
+engine = "latex"
+builtin = true
+unofficial = false
+badge = "IEEEtran"
+badge_mono = true
+credit = "IEEEtran.cls by Michael Shell (TeX Live, LPPL) · Paper Writer scaffold · MIT"
+kinds = ["paper", "seminar-report"]
+
+[latex]
+main = "main.tex"
+compiler = "pdflatex"
+bibliography = "bibtex"
+include = "input"
+chapter_command = "section"
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+target = { command = "title" }
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+target = { command = "author" }
+
+[[fields]]
+key = "date"
+label = "Date"
+type = "date"
+icon = "calendar"
+target = { command = "date" }
+
+[scaffold]
+files = ["refs.bib", "figures/.gitkeep"]
+
+[[scaffold.chapters]]
+file = "chapters/01-introduction.tex"
+title = { en = "Introduction", de = "Einleitung" }
+target_words = 800
+
+[[scaffold.chapters]]
+file = "chapters/02-method.tex"
+title = { en = "Method", de = "Methode" }
+target_words = 1000
+
+[[scaffold.chapters]]
+file = "chapters/03-results.tex"
+title = { en = "Results", de = "Ergebnisse" }
+target_words = 800
+
+[[scaffold.chapters]]
+file = "chapters/04-conclusion.tex"
+title = { en = "Conclusion", de = "Fazit" }
+target_words = 400

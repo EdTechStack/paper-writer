@@ -1,0 +1,12 @@
+/* Severity dots in the diagnostics list (status bar "● 1 error" uses the same 6 px dot). */
+.dotError,
+.dotWarning {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-danger);
+}
+.dotWarning {
+  background: var(--c-warning);
+}

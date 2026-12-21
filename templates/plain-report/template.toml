@@ -1,0 +1,125 @@
+# Built-in template (Issue 1 §6.2 "Plain Report"). Embedded in the app binary
+# and materialized into `<components>/templates/plain-report/<version>/`.
+schema = 1
+id = "plain-report"
+version = "1.0.0"
+name = "Plain Report"
+engine = "typst"
+min_typst = "0.13.1"
+unofficial = false
+builtin = true
+universities = []
+kinds = ["phd-dissertation", "paper", "seminar-report", "masters-thesis", "bachelors-thesis", "expose"]
+badge = "Built-in"
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+
+[[fields]]
+key = "subtitle"
+label = "Subtitle"
+type = "text"
+icon = "title"
+optional = true
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+
+[[fields]]
+key = "email"
+label = "Email"
+type = "email"
+icon = "at"
+from_profile = "email"
+
+[[fields]]
+key = "university"
+label = "University"
+type = "text"
+icon = "building"
+from_profile = "university"
+optional = true
+
+[[fields]]
+key = "submission"
+label = "Date"
+type = "date"
+icon = "calendar"
+
+# Document parts in default reading order (see the Münster template.toml).
+[[front_matter]]
+key = "abstract"
+label = "Abstract"
+default = true
+movable = false
+placement = "before"
+
+[[front_matter]]
+key = "toc"
+label = "Table of contents"
+default = true
+movable = false
+placement = "before"
+options = { depth = [1, 2, 3], default_depth = 2 }
+
+[[front_matter]]
+key = "list-of-figures"
+label = "List of figures"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "list-of-tables"
+label = "List of tables"
+default = false
+movable = true
+placement = "either"
+
+[[front_matter]]
+key = "bibliography"
+label = "Bibliography"
+default = true
+movable = false
+placement = "after"
+
+[[front_matter]]
+key = "appendix"
+label = "Appendix"
+default = false
+movable = true
+placement = "after"
+
+[typography]
+body_font = ["Libertinus Serif", "New Computer Modern"]
+body_size = [10, 11, 12]
+citation_styles = ["ieee", "apa", "chicago-author-date"]
+fonts_required = ["Libertinus Serif"]
+
+[rules]
+
+[scaffold]
+files = ["abstract.typ", "refs.bib", "figures/.gitkeep"]
+
+[[scaffold.chapters]]
+file = "chapters/01-introduction.typ"
+title = { en = "Introduction", de = "Einleitung" }
+target_words = 1500
+
+[[scaffold.chapters]]
+file = "chapters/02-main.typ"
+title = { en = "Main Part", de = "Hauptteil" }
+target_words = 5000
+
+[[scaffold.chapters]]
+file = "chapters/03-conclusion.typ"
+title = { en = "Conclusion", de = "Fazit" }
+target_words = 1000

@@ -1,0 +1,9 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Insert@3
+---
+Text one.
+// another comment
+Text two #tw-ins[#metadata(1)<tw-change-1>changed].

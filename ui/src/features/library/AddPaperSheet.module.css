@@ -1,0 +1,374 @@
+/* Paper 01C "Add Paper Sheet" (680, padding-x 40). */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 40px 0;
+}
+.eyebrow {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--c-text-4);
+  font-size: 11px;
+  font-weight: var(--w-medium);
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.target {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.inlineSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-weight: var(--w-medium);
+}
+.inlineSelect:hover {
+  color: var(--c-accent);
+}
+
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 40px 0;
+}
+.prompt {
+  color: var(--c-text-3);
+  font-size: 15px;
+  line-height: 20px;
+}
+.fieldRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--c-accent);
+}
+/* The input text is transparent; a mirror draws it with the muted URL scheme. */
+.fieldWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+.mirror,
+.input {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  font-family: var(--f-ui);
+  font-size: 26px;
+  font-weight: var(--w-semibold);
+  line-height: 34px;
+  letter-spacing: -0.02em;
+  white-space: pre;
+}
+.mirror {
+  overflow: hidden;
+  color: var(--c-text);
+  pointer-events: none;
+}
+.scheme {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}
+.input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--c-accent);
+}
+.input:focus-visible {
+  box-shadow: none;
+}
+.input::selection {
+  background: var(--c-editor-selection);
+  color: transparent;
+}
+.status {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.muted {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}
+.warn {
+  color: var(--c-warning-text);
+}
+
+/* Result card: thumbnail 72×94 + text. */
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 28px 40px 0;
+}
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 3px;
+  width: 72px;
+  height: 94px;
+  padding: 10px 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-page-thumb);
+  font-family: var(--f-serif);
+  text-align: center;
+}
+.thumb img {
+  width: 72px;
+  height: auto;
+  margin: -10px -8px;
+}
+.thumbTitle {
+  color: var(--c-text);
+  font-size: 5.5px;
+  font-weight: var(--w-bold);
+  line-height: 6.5px;
+}
+.thumbAuthors {
+  color: var(--c-text-3);
+  font-size: 3.5px;
+  line-height: 4.5px;
+}
+.thumbLines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding-top: 4px;
+}
+.thumbLines span {
+  height: 1.5px;
+  background: var(--c-page-rule);
+}
+.cardText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cardTitle {
+  max-width: 440px;
+  color: var(--c-text);
+  font-size: 18px;
+  font-weight: var(--w-semibold);
+  line-height: 23px;
+  letter-spacing: -0.012em;
+}
+.keyRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  padding-top: 4px;
+}
+.key {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.pencil {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-accent);
+}
+.pencil:hover {
+  background: var(--c-accent-soft);
+}
+.keyInput {
+  margin-left: -6px;
+  padding: 1px 4px;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 12px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.keyInvalid {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+.keyError {
+  color: var(--c-danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+.byline {
+  padding-top: 8px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.pdfLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Form rows: min 52, 0.5 px separators, label 15/20 #3A3A3C. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.rowLast {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+.rowLabel {
+  flex: 1;
+  color: var(--c-text-2);
+  font-size: 15px;
+  line-height: 20px;
+}
+.rowSub {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.select {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: var(--w-medium);
+  line-height: 20px;
+}
+.selectNone {
+  color: var(--c-text-3);
+}
+.dot,
+.menuDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+.menuDot {
+  width: 8px;
+  height: 8px;
+}
+
+.error {
+  padding: 12px 40px 0;
+  color: var(--c-danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 40px;
+}
+.links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 16px;
+  transition: color var(--fade-fast);
+}
+.link:hover:not(:disabled) {
+  color: var(--c-accent);
+}
+.link:disabled {
+  opacity: 0.45;
+}
+.keptKey {
+  padding: 16px 40px 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* 01S: lookup failed / offline inline states. */
+.status .dot {
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  background: var(--c-danger);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.status .dotOffline {
+  background: var(--c-warning-text);
+}
+.linkButton {
+  padding: 0;
+  color: var(--c-accent);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}
+.lookupNote {
+  margin: 6px 0 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}

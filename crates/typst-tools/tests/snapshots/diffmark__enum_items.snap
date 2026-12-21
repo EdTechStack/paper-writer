@@ -1,0 +1,9 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Insert@1, 2:Insert@2
+---
++ Draft the chapter #tw-ins[#metadata(1)<tw-change-1>carefully].
++ #tw-ins[#metadata(2)<tw-change-2>Ask a colleague.]
++ Send it.

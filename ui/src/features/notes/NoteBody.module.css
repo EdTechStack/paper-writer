@@ -1,0 +1,48 @@
+/* Note body variants (Paper 07A JRE-0 · 03D MNA-0 · 03B LAM-0). */
+.body {
+  min-width: 0;
+}
+.body :global(.cm-editor) {
+  min-height: 100%;
+}
+
+/* 07A: 15/23, quote serif 18/26, gap 14. */
+.note {
+  --note-fs: 15px;
+  --note-lh: 23px;
+  --note-quote-fs: 18px;
+  --note-quote-lh: 26px;
+  --note-quote-indent: 17px;
+}
+
+/* 03D window: 15/24, quote serif 19/28, gap 16. */
+.window {
+  --note-fs: 15px;
+  --note-lh: 24px;
+  --note-quote-fs: 19px;
+  --note-quote-lh: 28px;
+  --note-quote-indent: 19px;
+}
+
+/* 03B expanded card: 13.5/20, quote serif 15/21, gap 12. */
+.card {
+  --note-fs: 13.5px;
+  --note-lh: 20px;
+  --note-quote-fs: 15px;
+  --note-quote-lh: 21px;
+  --note-quote-indent: 15px;
+  --note-h2-fs: 15px;
+  --note-h2-lh: 21px;
+}
+
+/* 02A reader paper note (Summary): 13/20 in text-2; quotes 14/20. */
+.panel {
+  --note-color: var(--c-text-2);
+  --note-fs: 13px;
+  --note-lh: 20px;
+  --note-quote-fs: 14px;
+  --note-quote-lh: 20px;
+  --note-quote-indent: 12px;
+  --note-h2-fs: 14px;
+  --note-h2-lh: 20px;
+}

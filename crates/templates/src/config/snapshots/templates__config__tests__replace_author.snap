@@ -1,0 +1,7 @@
+---
+source: crates/templates/src/config/tests.rs
+expression: "changed_only(COMMENTED, &out)"
+---
+@@ line 9 @@
+-   author:   "Lena Hoffmann",   // aligned on purpose
++   author:   "Lena H.",   // aligned on purpose

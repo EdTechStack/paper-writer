@@ -1,0 +1,33 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: broken.tex
+bytes: 1260 tokens: 292 unclosed: 3
+
+## headings
+- L2 star=false label=Some("sec:still") text="Still Parsable" range=253..295
+- L2 star=false label=None text="Broken Group A group opens here with bold text and never closes. Another cite follows in the broken region. An item with a brace that closes too much A second item with x + y and emphasis" range=389..1260
+- L2 star=false label=Some("sec:after") text="After Verbatim" range=914..956
+- L3 star=true label=None text="Unnumbered End" range=1184..1212
+
+## citations
+- good2024key line=11 command=citep range=335..346
+- another2024key line=17 command=citet range=510..524
+- multi2024key line=35 command=cite range=984..996
+- second2024key line=35 command=cite range=997..1010
+
+## labels
+- sec:still range=278..295
+- sec:broken range=411..429
+- sec:after range=939..956
+
+## references
+- eq:missing command=ref range=375..385
+
+## includes
+- "chapters/missing-file" range=690..720
+- "chapters/also-missing" range=720..752
+
+## words
+46

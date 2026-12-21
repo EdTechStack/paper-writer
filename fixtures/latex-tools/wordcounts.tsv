@@ -1,0 +1,11 @@
+# Expected words from `$TW_TEX_ROOT/bin/universal-darwin/texcount -1 <file>`.
+# Total = words in text + header words + caption/footnote words (the three
+# numbers before the parenthesis). `broken.tex` is excluded because texcount
+# reports ten parse errors and stops before writing a total; the parser still
+# has to handle it without panicking (see tests/corpus.rs).
+acl.tex	238
+ieee.tex	288
+memoir-thesis.tex	516
+koma-thesis.tex	405
+overleaf-export.tex	308
+article-tutorial.tex	374

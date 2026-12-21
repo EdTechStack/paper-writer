@@ -1,0 +1,33 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: acl.tex
+bytes: 2567 tokens: 781 unclosed: 0
+
+## headings
+- L2 star=false label=Some("sec:intro") text="Introduction" range=570..610
+- L2 star=false label=Some("sec:method") text="Method" range=1014..1049
+- L2 star=false label=Some("sec:experiments") text="Experiments" range=1723..1768
+- L2 star=false label=Some("sec:conclusion") text="Conclusion" range=2273..2316
+
+## citations
+- fenwick2009weighted line=23 command=citep range=759..778
+- ballard2020twotower line=23 command=citep range=889..908
+
+## labels
+- sec:intro range=593..610
+- sec:method range=1031..1049
+- eq:loss range=1312..1327
+- sec:experiments range=1745..1768
+- tab:results range=2240..2259
+- sec:conclusion range=2294..2316
+
+## references
+- eq:loss command=eqref range=1359..1366
+- tab:results command=ref range=1780..1791
+
+## includes
+
+## words
+239

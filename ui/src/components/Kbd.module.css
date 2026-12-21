@@ -1,0 +1,48 @@
+.hint {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-4);
+  white-space: nowrap;
+}
+.keys {
+  display: inline-flex;
+  gap: 3px;
+}
+/* Keycap (11G "3 things to try") */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 24px;
+  padding-inline: 6px;
+  border-radius: var(--r-chip);
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd);
+  color: var(--c-text-2);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+}
+.symbol {
+  font-size: 13px;
+  font-weight: var(--w-medium);
+}
+/* Small kbd box ("esc" in 00F) */
+.small {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: var(--r-tag);
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd-sm);
+  color: var(--c-text-3);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+}

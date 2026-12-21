@@ -1,0 +1,115 @@
+/* Paper 11G: 64 px medallion (#E8F7EC halo, 44 px green core), summary rows 13/2, try row. */
+.medallion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--c-success-soft);
+}
+.medallionCore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--c-success);
+  box-shadow: var(--sh-medallion);
+}
+.summary {
+  display: flex;
+  flex-direction: column;
+  width: 520px;
+  border-top: 1px solid var(--c-separator);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--c-separator);
+}
+.label {
+  flex-shrink: 0;
+  width: 96px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.value {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: var(--w-medium);
+}
+.mono {
+  font-family: var(--f-code);
+  font-size: 13px;
+  font-weight: 500;
+}
+.muted {
+  color: var(--c-text-3);
+  font-weight: var(--w-regular);
+}
+.faint {
+  color: var(--c-text-4);
+  font-weight: var(--w-regular);
+}
+.trailing {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  min-width: 16px;
+}
+.retry {
+  color: var(--c-danger);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+}
+.tries {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 520px;
+  padding-top: 30px;
+}
+.eyebrow {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.tryRow {
+  display: flex;
+  justify-content: space-between;
+}
+.try {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.at kbd {
+  font-size: 13px;
+}
+.link {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  border-radius: 4px;
+  transition: color var(--fade-fast);
+}
+.link:hover {
+  color: var(--c-text);
+}

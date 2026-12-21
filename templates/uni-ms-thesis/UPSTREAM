@@ -1,0 +1,12 @@
+# Pinned upstream of the unofficial University of Münster Typst template.
+# Read by fetch-upstream.sh, components/build-dev.sh and release-components.yml.
+# Bump COMMIT (and LOGO_SHA256 if the logo changed) together with the patches.
+REPO=https://github.com/Flibbo/uni-ms-tt
+COMMIT=59205606e62147527c0d1f51b9334a699fd15640
+VERSION=0.1.0
+# Our adapter revision on top of the upstream version (component version = VERSION+ADAPTER).
+ADAPTER=tw.2
+# The university logo is NOT redistributed; the app downloads it at install time
+# from the pinned commit and verifies this hash (manifest `extras`).
+LOGO_PATH=0.1.0/src/Logo_Universit%C3%A4t_M%C3%BCnster.svg
+LOGO_SHA256=eae7d5acbcd84f294be1e9ad5aa8ac5446ae84f337f0b11571c7a33468f90a4b

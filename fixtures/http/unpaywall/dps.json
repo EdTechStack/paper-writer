@@ -1,0 +1,11 @@
+{
+  "is_oa": true,
+  "best_oa_location": {
+    "url_for_pdf": "https://example.org/pdf/dps.pdf"
+  },
+  "oa_locations": [
+    {
+      "url_for_pdf": "https://example.org/pdf/dps.pdf"
+    }
+  ]
+}

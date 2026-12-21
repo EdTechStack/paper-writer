@@ -1,0 +1,42 @@
+/* 05D conflict banner below the document bar (41 high, full editor width). */
+.banner {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 8px 12px 8px 14px;
+  border-bottom: 0.5px solid var(--c-warning-banner-line);
+  background: var(--c-warning-banner);
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--c-text-2);
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text);
+  font-size: 12.5px;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pillButton {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 24px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: var(--w-semibold);
+  line-height: 16px;
+}

@@ -1,0 +1,33 @@
+.spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spin 0.9s linear infinite;
+}
+.track {
+  stroke: var(--c-spinner-track);
+}
+.arc {
+  stroke: var(--c-accent);
+}
+.onAccent .track {
+  stroke: var(--c-on-accent-track);
+}
+.onAccent .arc {
+  stroke: var(--c-bg);
+}
+.muted .track {
+  stroke: var(--c-separator);
+}
+.muted .arc {
+  stroke: var(--c-text-4);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 1.8s;
+  }
+}

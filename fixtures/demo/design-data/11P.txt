@@ -1,0 +1,16 @@
+[g1] Back
+[g2] Bring your papers
+[g2] Import your existing library so you can cite from day one. You can always add more later.
+[g3] Zotero
+[g3] Detected
+[g4] Items, PDFs, collections and Better BibTeX cite keys come along.
+[g5] Found 214 items in Zotero · 6 collections
+[g6] BibTeX file
+[g6] A .bib file from JabRef, Overleaf or a colleague
+[g7] PDFs linked in the file are attached too
+[g8] Folder of PDFs
+[g8] Metadata and cite keys are filled in automatically
+[g9] Looked up on Crossref, arXiv and Semantic Scholar
+[g2] Import
+[g2] Runs in the background while you continue.
+[g2] Skip for now

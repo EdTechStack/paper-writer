@@ -1,0 +1,44 @@
+---
+/** License (fine print): docs layout without left nav, text only. */
+import BaseLayout from "~/layouts/BaseLayout.astro";
+import DocsLayout from "~/components/docs/DocsLayout.astro";
+import { product } from "~/data/product";
+
+const mitUrl = `${product.repoUrl}/blob/main/LICENSE-MIT`;
+const apacheUrl = `${product.repoUrl}/blob/main/LICENSE-APACHE`;
+const noticesUrl = `${product.repoUrl}/blob/main/THIRD_PARTY_NOTICES.md`;
+---
+<BaseLayout title="License — Paper Writer" description="Paper Writer is free and open source under MIT OR Apache-2.0." clientRouter>
+  <DocsLayout title="License" slug="license" plain section="license">
+    <p>
+      Paper Writer is free and open source software, dual-licensed under <strong>MIT OR
+      Apache-2.0</strong>. You may choose either license for any use.
+    </p>
+
+    <h2>The two licenses</h2>
+    <p>
+      <a href={mitUrl} target="_blank" rel="noopener noreferrer">MIT License (LICENSE-MIT)</a> — a
+      short, permissive license. You may use, copy, modify, merge, publish, distribute,
+      sublicense and sell copies of the software, as long as the copyright notice and permission
+      notice are kept.
+    </p>
+    <p>
+      <a href={apacheUrl} target="_blank" rel="noopener noreferrer">Apache License 2.0 (LICENSE-APACHE)</a> —
+      a permissive license with an express patent grant and rules for modified files. If patent
+      protection matters to you or your institution, choose this license.
+    </p>
+
+    <h2>Third-party components</h2>
+    <p>
+      Paper Writer bundles or downloads third-party components with their own licenses: Typst and
+      its packages, TeX Live, PDFium, fonts, citation styles and templates. The bundled templates
+      and fonts keep their licenses; for example, the University of Münster Typst template is MIT
+      licensed by Florian Bohlken. The full list is in <a href={noticesUrl} target="_blank" rel="noopener noreferrer">THIRD_PARTY_NOTICES.md</a>.
+    </p>
+
+    <h2>Contributions</h2>
+    <p>
+      Contributions are accepted under the same dual license unless stated otherwise. See the repository’s <a href={`${product.repoUrl}/blob/main/CONTRIBUTING.md`} target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a> for the contributor guide.
+    </p>
+  </DocsLayout>
+</BaseLayout>

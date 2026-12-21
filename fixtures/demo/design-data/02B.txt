@@ -1,0 +1,52 @@
+[g1] Retrieval-Grounded Generation
+[g2] @abernathy2020selecting
+[g2] Abernathy et al. 2020 · page 4 of 19
+[g3] Paper
+[g4] Highlights
+[g4] 14
+[g5] Highlight
+[g6] −
+[g6] 110%
+[g6] +
+[g7] Cite
+[g7] ⌘⇧C
+[g8] Highlights
+[g9] 14 from Retrieval-Grounded Generation ·
+[g9] @abernathy2020selecting
+[g10] All
+[g10] 14
+[g11] Yellow
+[g12] Green
+[g13] Blue
+[g14] Pink
+[g15] [bar #D1D1D6]
+[g15] With notes
+[g16] By page
+[g17] Page 2
+[g17] · Introduction
+[g18] 2
+[g19] [bar #F59AB8]
+[g19] “…their answers still cannot be traced to a source, and updating what they know requires retraining.”
+[g19] Motivation sentence for the intro — paraphrase, don’t quote.
+[g19] p. 2 ↗
+[g20] [bar #FFD43B]
+[g20] “We give a sequence model a small external passage index and train it to use the passages when it generates.”
+[g20] p. 2 ↗
+[g21] Page 4
+[g21] · Methods
+[g22] 3
+[g23] [bar #FFD43B]
+[g23] “(i) a retriever q(z|x) that returns a short list of passages for the input”
+[g24] Retriever = Dune, frozen index — cf. Ballard 2020
+[g24] @ballard2020twotower
+[g23] p. 4 ↗
+[g25] [bar #5CC882]
+[g25] “The Lattice-Sequence model uses the same retrieved document to generate the complete sequence.”
+[g25] This is the variant I compare against in §3.1
+[g26] Used in Ch 3 · §3.1
+[g26] · edited 2h ago
+[g25] Show in paper →
+[g27] [bar #7FA3F2]
+[g27] “The Lattice-Token model may draw a different passage for every generated token.”
+[g27] RQ2 hinges on this — token-level vs. sequence-level retrieval.
+[g27] p. 4 ↗

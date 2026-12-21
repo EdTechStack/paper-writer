@@ -1,0 +1,75 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=3cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\usepackage{csquotes}
+\usepackage{pgffor}
+
+\addbibresource{refs.bib}
+
+\linespread{1.5}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+% Repeated prose keeps the fixture small while giving the compiler a realistic
+% 42-page body to lay out. Not content anyone reads; the benchmark only needs
+% the page count.
+\newcommand{\surveyfiller}{%
+Retrieval-augmented generation couples a parametric language model with a
+non-parametric index. The index can be updated without retraining, the model can
+cite what it read, and a claim can be traced back to a passage. The coupling also
+introduces new failure modes: irrelevant passages distract the generator, stale
+passages mislead it, and missing passages leave a fluent answer unsupported. A
+useful system therefore has to decide not only what to retrieve but when, how
+much, and how to present the result to the reader without hiding uncertainty.
+This paragraph stands in for a page of discussion in the reference thesis, so the
+compiler has a realistic amount of text to break into lines, paragraphs and
+pages.}
+
+\title{Sparse vs.\ Dense Retrieval: A Survey}
+\author{Lena Hoffmann\\University of M\"unster}
+\date{Seminar on Information Retrieval\\Winter 2026/27}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+First-stage retrieval selects a few hundred candidate passages from a corpus of
+millions before a reader or a generator ever sees them. Two families dominate
+current practice. Sparse lexical retrieval scores documents by the overlap of
+weighted terms and remains fast, interpretable and surprisingly strong.
+Dense retrieval learns a shared vector space in which paraphrases are close even
+when they share no words. This survey compares both families along
+effectiveness, efficiency, robustness and explainability, and argues that the
+interesting question is no longer which one wins but when each one should be
+used.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\input{chapters/01-introduction}
+\input{chapters/02-background}
+\input{chapters/03-sparse-retrieval}
+\input{chapters/04-dense-retrieval}
+\input{chapters/05-evaluation}
+\input{chapters/06-conclusion}
+
+\clearpage
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+\foreach \i in {1,...,2}{\surveyfiller\par}
+
+\clearpage
+\printbibliography
+
+\end{document}

@@ -1,0 +1,54 @@
+---
+/** Every page: meta, fonts, favicon, skip link, nav, footer. Owned by the shell slice. */
+import "~/styles/global.css";
+import { ClientRouter } from "astro:transitions";
+import GlobalNav from "~/components/nav/GlobalNav.astro";
+import Footer from "~/components/footer/Footer.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Docs pages: client-side navigation that keeps nav/header/sidebar mounted. */
+  clientRouter?: boolean;
+}
+const {
+  title = "Paper Writer — Typst and LaTeX in one app",
+  description = "Free and open source. Your papers, notes and thesis in one Mac app, with Typst and LaTeX built in.",
+  clientRouter = false,
+} = Astro.props;
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const favicon = `${base}favicon.svg`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href={favicon} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="Paper Writer" />
+    {clientRouter && <ClientRouter fallback="swap" />}
+    <link rel="preload" href={`${base}fonts/DMSans.woff2`} as="font" type="font/woff2" crossorigin />
+    {clientRouter && (
+      <link rel="preload" href={`${base}fonts/DMSans-Italic.woff2`} as="font" type="font/woff2" crossorigin />
+    )}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    {clientRouter ? (
+      <div transition:persist="global-nav" data-persist-nav><GlobalNav /></div>
+    ) : (
+      <GlobalNav />
+    )}
+    <main id="main" tabindex="-1"><slot /></main>
+    <Footer />
+  </body>
+</html>

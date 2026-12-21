@@ -1,0 +1,179 @@
+/* Paper 11F "Content": 520 column, gap 22. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 520px;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px 12px;
+  border-radius: var(--r-card);
+  background: var(--c-field);
+}
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.name {
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+}
+.login {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 17px;
+}
+.switch {
+  color: var(--c-accent);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-medium);
+  border-radius: 4px;
+}
+.switch:hover {
+  opacity: 0.8;
+}
+.option {
+  align-items: center;
+  gap: 16px;
+  padding: 12px 2px;
+}
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.optionTitle {
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: var(--w-medium);
+}
+.optionSub {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 17px;
+}
+.info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: -6px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.mono {
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  /* Repository names never break mid-word. */
+  white-space: nowrap;
+}
+
+/* Browser steps (GitHub App access): 11D row rhythm, 22 px number slot, secondary 30 px buttons. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stepRow {
+  align-items: center;
+  gap: 14px;
+  /* 12 px inset: icons line up with the account card's avatar (Paper 11F′). */
+  padding: 16px 12px;
+}
+.stepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1.5px var(--c-dot-off);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: var(--w-semibold);
+  font-feature-settings: "tnum";
+}
+.stepBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.stepTitle {
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: var(--w-semibold);
+}
+.stepDetail {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.stepTrailing {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+.stepDone {
+  min-width: 64px;
+  color: var(--c-success-text);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: right;
+}
+.waitLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 18px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+.waitError {
+  color: var(--c-danger);
+}
+
+/* Browser steps: the user's next step is highlighted (accent number + tinted row). */
+.stepActive {
+  margin-top: 8px;
+  border-radius: var(--r-row);
+  background: var(--c-accent-soft);
+}
+.stepNumActive {
+  background: var(--c-accent);
+  box-shadow: none;
+  color: #ffffff;
+}
+.stepTitleMuted {
+  color: var(--c-text-3);
+}
+.stepNext {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent);
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+}

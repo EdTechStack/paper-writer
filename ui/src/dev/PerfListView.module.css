@@ -1,0 +1,51 @@
+.host {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--c-bg);
+}
+
+.wrap {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.inner {
+  position: relative;
+  width: 100%;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--c-hairline);
+  box-sizing: border-box;
+}
+
+.check {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--c-hairline);
+  border-radius: 3px;
+  flex: none;
+}
+
+.title {
+  flex: 1;
+  font-size: 13px;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  flex: none;
+  font-size: 11px;
+  color: var(--c-text-4);
+}

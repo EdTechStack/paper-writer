@@ -1,0 +1,246 @@
+name: CI
+
+# Public repo (Issue 7 §3.4): no minute limit, but CI stays lean for speed.
+# Every non-draft PR gets fmt + UI checks on cheap Linux runners and clippy +
+# tests + bindings on macOS. The release build runs on `ci: full`, on main and
+# on tags. Docs-only PRs skip the expensive jobs through the `changes` filter;
+# `ci-summary` always runs so a skipped job never leaves a required check pending.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  # A required check must never hang on a docs-only PR, so this job always runs and
+  # the other jobs skip themselves when only docs/plans changed. It fails open: if
+  # the filter cannot decide, the checks run.
+  changes:
+    name: Changes
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # paths-filter lists the PR's files through the API.
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      site: ${{ steps.filter.outputs.site }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!.claude/**'
+              - '!**/*.md'
+              - '!site/**'
+            site:
+              - 'site/**'
+              - 'docs/user/**'
+              - 'ROADMAP.md'
+              - 'ui/public/fonts/**'
+              - 'crates/app/tauri.conf.json'
+              - 'crates/core/src/product.rs'
+              # Read by site tests (templates strip, downloads asset name).
+              - 'crates/app/src/services/frontmatter.rs'
+              - 'ui/src/features/settings/panes/Citations.tsx'
+              - 'templates/**'
+              - '.github/workflows/release-app.yml'
+
+  fmt:
+    name: cargo fmt
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+  ui:
+    name: UI typecheck, lint, test (Linux)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+      - name: UI typecheck, lint, test
+        run: |
+          pnpm -C ui typecheck
+          pnpm -C ui lint
+          pnpm -C ui test
+
+  site:
+    name: Website check, test, build (Linux)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.site != 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - name: Install site dependencies
+        run: pnpm -C site install --frozen-lockfile
+      - name: Cache Astro image builds
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: site/node_modules/.astro
+          key: astro-images-${{ hashFiles('site/src/assets/**', 'site/astro.config.mjs', 'site/src/components/**/*.astro') }}
+          restore-keys: astro-images-
+      - name: Check, test, build
+        run: |
+          pnpm -C site check
+          pnpm -C site test
+          pnpm -C site build
+          python3 scripts/check-docs-links.py
+
+  checks:
+    name: Clippy, test, bindings (macOS)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - name: PDFium (pinned, sha256-checked; bundled into Contents/Frameworks)
+        run: scripts/fetch-pdfium.sh
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: IPC bindings are up to date
+        run: |
+          cargo bindings
+          git diff --exit-code -- ui/src/ipc/bindings.ts || (echo "::error::ui/src/ipc/bindings.ts is stale. Run: cargo bindings" && exit 1)
+
+  deny:
+    name: Licenses and advisories (cargo deny)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check
+
+  # Not on every PR: the merged PR was already tested. On main and tags the
+  # artifact must build, including the DMG size gate.
+  release:
+    name: Release build + bundle (macOS)
+    needs: [changes, checks]
+    if: >-
+      always() && !github.event.pull_request.draft && needs.checks.result == 'success' &&
+      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci: full'))
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: PDFium (pinned, sha256-checked; bundled into Contents/Frameworks)
+        run: scripts/fetch-pdfium.sh
+
+      - name: Release build + bundle
+        # No updater key on PRs: skip updater artifacts here; release-app.yml
+        # builds and signs them with the `release` environment.
+        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Bundle size report (fail if DMG > 18 MB)
+        run: |
+          dmg=$(find target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
+          app=$(find target/release/bundle/macos -maxdepth 1 -name '*.app' -print -quit)
+          bin=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -print -quit)
+          dmg_bytes=$(stat -f%z "$dmg")
+          bin_bytes=$(stat -f%z "$bin")
+          ui_gz=$(cat ui/dist/assets/*.js | gzip -c | wc -c | tr -d ' ')
+          {
+            echo "### Bundle size"
+            echo "- DMG: $((dmg_bytes / 1024)) KiB"
+            echo "- App binary: $((bin_bytes / 1024)) KiB (target ≤ 9 MB)"
+            echo "- App: $(du -sk "$app" | cut -f1) KiB"
+            echo "- UI dist: $(du -sk ui/dist | cut -f1) KiB (JS gzip $((ui_gz / 1024)) KiB, budget 1.2 MB)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$dmg_bytes" -gt $((18 * 1024 * 1024)) ]; then echo "::error::DMG exceeds 18 MB"; exit 1; fi
+
+  # The only required check. Passes when expensive jobs were skipped on
+  # purpose (docs-only PR, draft PR, no `ci: full`).
+  ci-summary:
+    name: CI summary
+    if: always()
+    needs: [changes, fmt, ui, site, checks, deny, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail only on a real failure
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A CI job failed or was cancelled"
+          exit 1
+      - name: Pass
+        run: echo "CI ok (skipped jobs were skipped on purpose)"

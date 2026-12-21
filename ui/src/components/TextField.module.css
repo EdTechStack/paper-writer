@@ -1,0 +1,84 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.label {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+}
+.field {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding-inline: 14px;
+  border-radius: var(--r-control);
+  background: var(--c-field);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.withSuffix {
+  padding-right: 8px;
+}
+.field:focus-within,
+.focused {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.invalid,
+.invalid:focus-within {
+  box-shadow:
+    0 0 0 1px var(--c-danger),
+    0 0 0 4px var(--c-danger-soft);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  caret-color: var(--c-accent);
+}
+.input:focus-visible {
+  box-shadow: none;
+}
+.input::placeholder {
+  color: var(--c-text-meta);
+}
+.prefix {
+  flex-shrink: 0;
+  color: var(--c-text-meta);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.mono .input,
+.mono .prefix {
+  font-family: var(--f-code);
+  font-size: 13px;
+  line-height: 18px;
+}
+.mono .input {
+  font-weight: 500;
+}
+.message {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.error {
+  color: var(--c-danger-text);
+}
+.input:disabled {
+  color: var(--c-text-4);
+}

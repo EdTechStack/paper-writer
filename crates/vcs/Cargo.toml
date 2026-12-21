@@ -1,0 +1,29 @@
+[package]
+name = "vcs"
+description = "git2: init, autosave, versions, milestones, restore, history, push"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tw-core.workspace = true
+git2.workspace = true
+chrono.workspace = true
+tracing.workspace = true
+doc-tools.workspace = true
+library.workspace = true
+notes.workspace = true
+similar.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+criterion = "0.7"
+
+[[bench]]
+name = "milestone"
+harness = false

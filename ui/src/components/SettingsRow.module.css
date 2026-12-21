@@ -1,0 +1,66 @@
+.section {
+  display: flex;
+  flex-direction: column;
+}
+.eyebrow {
+  padding-bottom: 6px;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--c-separator);
+}
+.rows > .row:last-child {
+  border-bottom: 0;
+}
+.twoLine {
+  min-height: 52px;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.subtitle {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.form {
+  min-height: 0;
+  padding: 12px 2px;
+}
+.form .title {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: var(--w-medium);
+}
+.form .subtitle {
+  font-size: 13px;
+  line-height: 17px;
+}
+.hl .title {
+  background: var(--c-hl-yellow-text-bg);
+  border-radius: 2px;
+  align-self: flex-start;
+}

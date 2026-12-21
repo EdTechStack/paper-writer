@@ -1,0 +1,59 @@
+/* Paper "10A Settings — General · App icon (6c)": 68 px columns, 52 px icon slot, 40 px tile. */
+.tiles {
+  display: flex;
+  gap: 6px;
+  padding-top: 12px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 68px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+  outline: none;
+}
+.icon {
+  position: relative;
+  display: block;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+}
+/* The artwork is on the macOS 1024 grid (824 tile): 49.7 px puts the tile at 40 px, centred. */
+.art {
+  position: absolute;
+  top: 1.15px;
+  left: 1.15px;
+  width: 49.7px;
+  height: 49.7px;
+}
+.darkHalf {
+  clip-path: inset(0 0 0 50%);
+}
+/* Selected: 2.5 px accent ring, 2 px off the tile. */
+.on::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2.5px var(--c-accent);
+  pointer-events: none;
+}
+.tile:focus-visible .icon {
+  box-shadow: var(--sh-focus);
+}
+.caption {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.captionOn {
+  color: var(--c-text);
+  font-weight: var(--w-medium);
+}

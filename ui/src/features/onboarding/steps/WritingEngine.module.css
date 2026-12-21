@@ -1,0 +1,13 @@
+/* Paper 11C option cards (600 wide, gap 10). */
+.cards {
+  width: 600px;
+}
+.size {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 16px;
+}

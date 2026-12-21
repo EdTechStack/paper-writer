@@ -1,0 +1,61 @@
+/* Sidebar footer cloud (Issue 4): 22×22 hit area, 14 px glyph. */
+.cloud {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: -3px;
+  border-radius: 6px;
+  color: var(--c-text-4);
+  transition: color var(--fade-fast);
+}
+.cloud:hover {
+  background: var(--c-fill-hover);
+}
+.cloud[data-tone="pushing"] {
+  color: var(--c-accent);
+}
+.cloud[data-tone="failed"] {
+  color: var(--c-warning);
+}
+.cloud[data-tone="off"] {
+  color: var(--c-text-5);
+}
+.dot {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-warning);
+  box-shadow: 0 0 0 1.5px var(--c-sidebar);
+}
+
+/* Tooltip body (inside the shared tooltip card). */
+.tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  text-align: left;
+}
+.tipTitle {
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+}
+.tipMeta {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 15px;
+}
+.tipWarn {
+  color: var(--c-warning-text);
+  font-size: 11px;
+  line-height: 15px;
+}

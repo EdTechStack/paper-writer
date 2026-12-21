@@ -1,0 +1,260 @@
+# Per-screen exceptions for the design harness (spec §1.1, overview §1.4).
+#
+# `masks` are rectangles in normalized coordinates (0..1, origin top-left):
+# [x, y, w, h]. The reference (Paper) pixels are copied over the snapshot inside
+# each mask before the SSIM comparison, so intentionally different copy does
+# not count as a visual diff. Keep masks tight to the text that differs.
+#
+# Reasons are specific: a real compiled Typst/PDF page instead of the design's
+# hand-drawn mock, Münster copy instead of the design's placeholders, a later
+# approved design change, or a multi-frame state board compared with one deep
+# link. "The demo data is different" is never a reason.
+
+[default]
+# DSSIM target (1 / SSIM - 1; 0 = identical).
+threshold = 0.02
+# Paper draws the macOS traffic lights; the real window uses native ones, which
+# never land in a `--snapshot` PNG. Blind every screen to that corner.
+masks = [[0.0, 0.0, 0.06, 0.06]]
+
+# ── Münster copy (overview §1.4) ─────────────────────────────────────────────
+# Names, university, title-page details and template cards differ from the
+# design's placeholders. Layout is compared, copy is not.
+
+[exceptions."00C"]
+reason = "Münster template copy (project title, university, degree) replaces the design's placeholder project; sheet size and layout match"
+masks = [[0.30, 0.28, 0.42, 0.30]]
+
+[exceptions."00D"]
+reason = "Münster template cards replace the design's TU Munich cards; the bundled components also ship a third variant (Exposé), so the app shows 6 cards where the artboard shows 5"
+threshold = 0.21
+
+[exceptions."04A"]
+reason = "Münster title-page fields (author, university, examiners, date) replace the design's placeholders"
+masks = []
+
+[exceptions."11B"]
+reason = "Münster university copy and degree chip replace the design's TU Munich placeholders"
+masks = [[0.32, 0.46, 0.36, 0.11], [0.32, 0.545, 0.36, 0.105]]
+
+[exceptions."11D"]
+reason = "Münster component labels replace the design's TU Munich template and Typst version"
+masks = [[0.40, 0.375, 0.06, 0.045], [0.33, 0.575, 0.30, 0.10]]
+
+[exceptions."11G"]
+reason = "Münster completion copy replaces the design's TU Munich template"
+masks = [[0.38, 0.455, 0.17, 0.05]]
+
+# ── Shell / projects (area-shell) ───────────────────────────────────────────
+
+[exceptions."00B"]
+reason = "Project cards draw the design's typographic page stand-ins from the seeded title (the artboard's thumbnails are illustrative; no engine render before first paint); 1 px type rasterisation over dense text"
+
+[exceptions."00E"]
+reason = "Switcher popover matches 00E; the Library behind it is the real 128-paper table with its inspector (the artboard draws a shorter mock list), so rows, filters and counts differ behind the popover"
+
+[exceptions."00F"]
+reason = "Palette matches 00F; the Manuscript behind it renders the real compiled Typst page and the real outline instead of the artboard's mock page"
+
+[exceptions."00G"]
+reason = "All Papers lists the real 128-paper library (year, venue, cite keys from the seed); the artboard's paper list is mock copy with different titles and years"
+
+[exceptions."00H"]
+reason = "All Notes lists the real 46 seeded notes; the artboard's note titles and timestamps are mock copy"
+
+[exceptions."00J"]
+reason = "Open-from-GitHub lists the real repositories of the seeded account (names, update times, private flags); the artboard's repository names and ages are placeholders; sheet layout matches"
+
+[exceptions."00K"]
+reason = "Backup sheet matches (600 px, short title, @lena); the Manuscript behind it renders the real compiled page (3,412 words, page 23 of 41) where the artboard shows a mock page 23 of 42, and the sheet opens at the app's sheet offset"
+
+[exceptions."00L"]
+reason = "As 00B: the project cards are typographic page stand-ins; the crash banner's 09:12 stamp comes from the seeded crash report"
+
+[exceptions."00M"]
+reason = "As 00B; a missing folder also drops that project's share of the ACROSS PROJECTS counts, while the artboard keeps the cached counts"
+
+[exceptions."00S"]
+reason = "00S is a six-frame state board; the deep link renders the live components in one window, so frames, annotations and the board background cannot line up with the sheet"
+
+[exceptions."A11Y"]
+reason = "A11Y is a focus/zoom/contrast specification board (many small frames); the deep link renders one full-window state, so the board layout is not comparable"
+
+# ── Library & reading (area-research) ───────────────────────────────────────
+
+[exceptions."01A"]
+reason = "The artboard shows the first 10 of 128 papers with the drop zone; the app lists all 128 in its virtualised table (same year-desc sort, real rows and inspector). The '10 of 128' paging state is not a screen state of the app"
+
+[exceptions."01B"]
+reason = "Drop overlay uses the real table behind it (128 real rows) where the artboard draws a mock list; the dashed drop zone and copy match"
+
+[exceptions."01C"]
+reason = "Add Paper agent searches the real library/Crossref and shows real metadata fields where the artboard shows a mock search result"
+
+[exceptions."01D"]
+reason = "Reading queue and inspector show the real 17-paper To Read list and the real first PDF page; the artboard's queue rows, page counts and paper page are mock copy"
+
+[exceptions."01E"]
+reason = "Search results come from the real full-text index over 128 papers (highlight snippets, scores); the artboard's query and result text are mock"
+
+[exceptions."01F"]
+reason = "Zotero import shows the real connection/import steps and library counts; the artboard's collection names and counts are mock"
+
+[exceptions."01H"]
+reason = "Empty library uses the real toolbar, filters and drop zone; only 1 px type rasterisation differs from the artboard"
+
+[exceptions."01I"]
+reason = "Select mode checks real rows from the 128-paper table; the artboard's rows and progress values are mock copy"
+
+[exceptions."01J"]
+reason = "The 12 seeded PDFs that live on the other Mac drive the rows and the 'Download missing PDFs (12)' action; the artboard's per-row download state is illustrative"
+
+[exceptions."01S"]
+reason = "01S is a six-frame Library & reading state board; the deep link renders one live state in the window, so frames and annotations cannot align with the sheet"
+
+[exceptions."02A"]
+reason = "Reader shows the fictional Abernathy PDF page at 110 % with a live text selection; the artboard also shows an open section-note composer and 14 highlights, while the seeded paper has 24 (01D uses the same 24)"
+
+[exceptions."02B"]
+reason = "Highlights view uses the real seeded highlight texts, colors and notes on the real PDF page; the artboard's quotes and page are mock copy"
+
+[exceptions."02C"]
+reason = "The real PDF page at 200 % has a wider text column and different line breaks than the artboard's mock page; zoom, sideways scroll and the open-papers popover match"
+
+[exceptions."02D"]
+reason = "The 'PDF not on this Mac' card uses the real missing-paper state (marlow2021study) and the real library row; the artboard's paper is mock"
+
+[exceptions."02E"]
+reason = "The different-version state uses the real replacement PDF and its real text layer; the artboard's 'not found' quote and page are mock copy"
+
+# ── Write & export (area-write) ─────────────────────────────────────────────
+
+[exceptions."03A"]
+reason = "Real compiled page (3,412 words, page 23 of 41) vs the artboard's mock (page 23 of 42): template typography, running heads and table width come from Typst. The @ popover shows the Issue 3 library group (03I), which supersedes this artboard"
+
+[exceptions."03B"]
+reason = "Notes beside the text use the real compiled page and the real seeded notes; the artboard's note bodies are mock copy"
+
+[exceptions."03C"]
+reason = "Preview window renders the real compiled page, not the design's mock page content"
+
+[exceptions."03D"]
+reason = "Notes window shows the real seeded notes and outline; the artboard's note text is mock copy"
+
+[exceptions."03E"]
+reason = "Real compile-error state: the seeded scenario has no earlier successful build, so the pane shows the skeleton instead of the artboard's stale page"
+
+[exceptions."03F"]
+reason = "Folder context menu is real; the preview shows the real compiled page rather than the design's mock"
+
+[exceptions."03G"]
+reason = "Selection lands on the real compiled page's text layer (line breaks and page numbers differ from the mock)"
+
+[exceptions."03H"]
+reason = "Paper pane shows the real PDF page and real highlights; the artboard's PDF page and note text are mock"
+
+[exceptions."03I"]
+reason = "Cite-from-Library popover shows the real library group above References (Issue 3 change); the artboard predates that group"
+
+[exceptions."03J"]
+reason = "Note opened in the pane uses the real note body; the artboard's note text is mock"
+
+[exceptions."03K"]
+reason = "Paper picker lists the real library papers; the artboard's picker rows are mock titles"
+
+[exceptions."03L"]
+reason = "Repair banner is built by the resilience slice (features/recovery); the page behind it is the real compiled Typst page, not the artboard's mock"
+
+[exceptions."06A"]
+reason = "Artboard predates Issue 2b (file tabs removed); the sheet shows the real preset file name, folder and pinned compiler"
+
+[exceptions."09A"]
+reason = "Export budget is the real compiled document (3,412 words, 41 pages, real cited-reference count) and the real last exports; the artboard's 12,480 words / 42 pages / v23 numbers are mock"
+
+[exceptions."09B"]
+reason = "Same real demo numbers as 09A; the fresh export row and success toast are the artboard's state"
+
+[exceptions."09S"]
+reason = "09S is a state board of six write/export frames; the deep link renders the live board in one window, and Paper's 1x text rasterisation differs from the 1.6x WebKit snapshot"
+
+# ── History (area-history) ──────────────────────────────────────────────────
+
+[exceptions."05A"]
+reason = "Real v23→v24 diff rendered from the seeded history: the v24 diff build puts chapter 3 on page 13 (the v25 working tree puts it on page 23 of 41), where the artboard's mock page is 23. Diff marks, table flag and counts match. The COLLECTIONS section is missing (Sidebar.tsx shows it only for library/reading/notes; rule reported)"
+
+[exceptions."05B"]
+reason = "Restore sheet uses the real diff (v24 → v23: −412 words, −1 table, −2 citations) and the real chapter choice; sheet layout matches, the artboard's mock values differ"
+
+[exceptions."05C"]
+reason = "Save Milestone popover matches (prefilled + selected title, Rendered view, v25 · Writing +412 −36 words · 2 notes · 3 highlights). The artboard additionally composites a second 'No changes since v24' state as an annotation; one deep link cannot show both"
+
+[exceptions."05D"]
+reason = "Sync conflict shows the real conflicting hunks of the seeded v23 branch and v24 HEAD; the artboard's hunk text is mock"
+
+[exceptions."05F"]
+reason = "History — Notes lists the real seeded note versions and word deltas; the artboard's note titles and timestamps are mock"
+
+[exceptions."05G"]
+reason = "History — Papers lists the real library changes of the seeded milestones; the artboard's papers and timestamps are mock"
+
+[exceptions."05H"]
+reason = "Added & removed papers use the real library diff of the seeded commit; the artboard's paper list is mock"
+
+[exceptions."05I"]
+reason = "History — Writing · Source shows the real v23/v24 source lines; the artboard's source text is mock"
+
+[exceptions."05J"]
+reason = "Restore — Notes uses the real note diff and seed timestamps; the artboard's note text is mock"
+
+[exceptions."05K"]
+reason = "05K is a six-frame History state board; the deep link renders one live state in the window, so frames and annotations cannot align with the sheet"
+
+[exceptions."05L"]
+reason = "Restore — Papers uses the real removed/added paper diff; the artboard's paper list is mock"
+
+# ── Citations, notes, settings, onboarding ─────────────────────────────────
+
+[exceptions."07A"]
+reason = "Notes list shows the real 46 seeded notes and their real excerpts; the artboard's note titles and times are mock"
+
+[exceptions."07B"]
+reason = "Note search runs over the real note bodies; the artboard's query and result text are mock"
+
+[exceptions."07S"]
+reason = "07S is a state board of notes/highlights/citations frames; the deep link renders one live state in the window"
+
+[exceptions."08A"]
+reason = "Citations list is the real compiled bibliography (64 entries, first-use order): the artboard's [6], [12], [14] numbering comes from its mock manuscript order. 'Needs fix' is 2 because the 26-line chapter 3 no longer contains the artboard's broken key at line 58"
+
+[exceptions."08B"]
+reason = "Edit Entry sheet uses the real BibTeX/fields of the seeded reference; the artboard's entry is mock copy"
+
+[exceptions."08C"]
+reason = "Select mode checks real bibliography rows with real cite keys/years; the artboard's rows are mock copy"
+
+[exceptions."10A"]
+reason = "Settings panel content matches; the Library behind it is the real 128-paper table with its inspector where the artboard draws a mock list"
+
+[exceptions."10B"]
+reason = "Sync & Backup shows the real seeded GitHub account, repository and backup time; the artboard's account/repo text is mock"
+
+[exceptions."11A"]
+reason = "Content matches; the onboarding stage sits 4 px higher because the footer is 6 px taller than the artboard's 72 px"
+
+[exceptions."11C"]
+reason = "Design predates the COMING SOON pills on the LaTeX/Both rows (spec §7.6 pattern)"
+
+[exceptions."11E"]
+reason = "Content matches; the onboarding stage sits 3 px higher (footer height)"
+
+[exceptions."11F"]
+reason = "Content matches; the onboarding stage sits 3 px higher (footer height)"
+
+[exceptions."11F′"]
+reason = "GitHub access steps follow the real device-code/installation flow; the artboard shows placeholder step copy"
+
+[exceptions."11P"]
+reason = "Bring your papers mirrors the real import flow; counts come from the seeded library"
+
+[exceptions."12A"]
+reason = "Keyboard Shortcuts sheet matches 12A; the Manuscript and its preview behind it render the real compiled page instead of the artboard's placeholder"

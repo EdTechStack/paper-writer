@@ -1,0 +1,142 @@
+//! Plain-text extraction and escaping helpers.
+
+use typst_syntax::{SyntaxKind, SyntaxNode, ast};
+
+/// Plain text of a markup node (markup stripped, whitespace collapsed).
+pub fn plain_text(node: &SyntaxNode) -> String {
+    let mut out = String::new();
+    push_plain(node, &mut out);
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn push_plain(node: &SyntaxNode, out: &mut String) {
+    match node.kind() {
+        SyntaxKind::Text | SyntaxKind::Link | SyntaxKind::SmartQuote | SyntaxKind::RefMarker => {
+            out.push_str(node.leaf_text())
+        }
+        SyntaxKind::Space | SyntaxKind::Linebreak | SyntaxKind::Parbreak => out.push(' '),
+        SyntaxKind::Escape => {
+            if let Some(e) = node.cast::<ast::Escape>() {
+                out.push(e.get());
+            }
+        }
+        SyntaxKind::Shorthand => {
+            if let Some(s) = node.cast::<ast::Shorthand>() {
+                out.push(s.get());
+            }
+        }
+        SyntaxKind::Raw => {
+            if let Some(r) = node.cast::<ast::Raw>() {
+                let lines: Vec<_> = r.lines().map(|l| l.get().to_string()).collect();
+                out.push_str(&lines.join(" "));
+            }
+        }
+        SyntaxKind::Equation => {
+            let src = node.full_text();
+            out.push_str(src.trim_matches('$').trim());
+        }
+        SyntaxKind::Markup | SyntaxKind::Strong | SyntaxKind::Emph | SyntaxKind::ContentBlock | SyntaxKind::Ref => {
+            for c in node.children() {
+                push_plain(c, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Collect the prose of `node` into `out`: markup `Text` (incl. markup inside
+/// content blocks of code, e.g. captions), with non-prose elements replaced by
+/// a space so they separate words.
+pub(crate) fn collect_prose(node: &SyntaxNode, out: &mut String) {
+    match node.kind() {
+        SyntaxKind::Text => out.push_str(node.leaf_text()),
+        SyntaxKind::SmartQuote => out.push_str(node.leaf_text()),
+        SyntaxKind::Escape => match node.cast::<ast::Escape>().map(|e| e.get()) {
+            Some(c) if !c.is_whitespace() => out.push(c),
+            _ => out.push(' '),
+        },
+        SyntaxKind::Shorthand => match node.cast::<ast::Shorthand>().map(|s| s.get()) {
+            // `~` (nbsp), `-?` (soft hyphen) and dashes separate or join.
+            Some('\u{ad}') => {}
+            Some(c) if c.is_alphanumeric() => out.push(c),
+            _ => out.push(' '),
+        },
+        // Containers whose descendants may hold prose.
+        SyntaxKind::Markup
+        | SyntaxKind::Strong
+        | SyntaxKind::Emph
+        | SyntaxKind::Heading
+        | SyntaxKind::ListItem
+        | SyntaxKind::EnumItem
+        | SyntaxKind::TermItem
+        | SyntaxKind::ContentBlock
+        // Code containers: only their content blocks contribute.
+        | SyntaxKind::FuncCall
+        | SyntaxKind::Args
+        | SyntaxKind::Named
+        | SyntaxKind::Array
+        | SyntaxKind::Parenthesized
+        | SyntaxKind::Code
+        | SyntaxKind::CodeBlock
+        | SyntaxKind::Conditional
+        | SyntaxKind::ForLoop
+        | SyntaxKind::WhileLoop
+        | SyntaxKind::Contextual
+        | SyntaxKind::ShowRule => {
+            out.push(' ');
+            for c in node.children() {
+                collect_prose(c, out);
+            }
+            out.push(' ');
+        }
+        _ => out.push(' '),
+    }
+}
+
+/// Escape plain text so it renders literally in markup (`*`, `_`, `#`, `@`, …).
+pub fn escape_markup(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' | '*' | '_' | '#' | '$' | '@' | '<' | '[' | ']' | '`' | '~' => {
+                out.push('\\');
+                out.push(c);
+            }
+            // Comments (`//`, `/*`) and shorthands (`--`, `-?`, `-1` minus, `...`).
+            '/' if matches!(chars.peek(), Some('/') | Some('*')) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '-' if chars.peek().is_some_and(|n| matches!(n, '-' | '?') || n.is_ascii_digit()) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '.' if chars.clone().take(2).eq("..".chars()) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\n' | '\r' => out.push(' '),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Render `s` as a Typst string literal (`"…"` with escapes).
+pub fn escape_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}

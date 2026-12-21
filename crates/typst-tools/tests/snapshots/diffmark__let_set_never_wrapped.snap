@@ -1,0 +1,10 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Insert@4
+---
+#set par(justify: false)
+#let x = 2
+#let y = 3
+Value #x #tw-ins[#metadata(1)<tw-change-1>and #y] here.

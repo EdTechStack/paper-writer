@@ -1,0 +1,107 @@
+---
+title: "Troubleshooting"
+description: "Fix first launch warnings, component downloads, preview and LaTeX problems."
+readingTime: 4
+---
+
+# Troubleshooting
+
+Start with the plain-language message in the app. Error rows explain what failed and usually offer a
+retry. This page covers the problems that need more than a click.
+
+## macOS will not open the app
+
+Paper Writer is ad-hoc signed, so macOS blocks the first launch.
+
+1. Try to open the app once, then dismiss the warning.
+2. Open **System Settings › Privacy & Security** and scroll to **Security**.
+3. Click **Open Anyway** next to the message about Paper Writer, confirm with Touch ID or your
+   password, then click **Open**.
+
+On macOS 14, Control-click Paper Writer in Applications, choose **Open**, then **Open** again.
+Make sure the app is in **Applications**, not still on the disk image. If the button does not appear,
+open the app once more and return to the panel.
+
+## Find the logs
+
+Paper Writer writes rolling logs for seven days:
+
+```text
+~/Library/Logs/Paper Writer/
+~/Library/Logs/Paper Writer/crash/
+```
+
+After a crash, the next launch shows a short notice with **Show log**; nothing is uploaded. When you
+report a bug, attach the newest log file from that folder.
+
+## Components will not download
+
+The Typst engine, fonts, citation styles and templates download on first use.
+
+- Check the connection and click **Retry** in the component row.
+- An interrupted download resumes; it does not start over.
+- Every component is checked with SHA-256 and a minisign signature before it is installed. A failed
+  check is reported and the old version stays.
+- In **Settings › Account** you can see what is installed and use **Free up space** to remove unused
+  engine versions.
+
+If you are offline, writing in an already installed project still works. New components need the
+network once.
+
+## The preview is empty or stale
+
+- Wait for the small compile indicator to finish; very large documents take longer on the first
+  build.
+- **Manuscript › ⌘P** switches files. The preview follows the active file.
+- If a compile failed, the preview keeps the last successful pages and shows the diagnostic. Fix the
+  first error and compile again.
+- If the engine stops, the preview shows **Restart**; the project reopens without restarting the
+  app.
+
+## LaTeX problems
+
+- **LaTeX not installed** — open **Settings › LaTeX**, install the managed TeX Live component, or
+  choose your own installation.
+- **Missing package** — with managed TeX Live, leave **Install missing packages automatically** on.
+  The first build after a new package needs the network.
+- **Wrong compiler** — check the compiler in **Document Settings** (pdfLaTeX, XeLaTeX, LuaLaTeX).
+  `fontspec` usually means XeLaTeX or LuaLaTeX.
+- **A build fails** — the diagnostic card shows the first error from the TeX log. **Show build log**
+  opens `<project>/.thesis/build/last.log`.
+- **PDF/A unavailable** — PDF/A needs pdfLaTeX or LuaLaTeX. Switch the compiler for the export or
+  export a normal PDF.
+
+## History or backup looks wrong
+
+- **Only on this Mac** means no repository is linked. History still works locally.
+- A failed push retries automatically; **File › Back up now** retries immediately.
+- Conflicts show a banner. Open **Review** and choose a side per file; keeping both is also
+  possible.
+- If the app was closed during a write, the next launch offers recovery for the unsaved buffer.
+
+## Reset the index or caches
+
+The SQLite index and the caches are rebuildable; projects are the truth. Safe to delete:
+
+```text
+~/Library/Application Support/Paper Writer/app.db
+~/Library/Application Support/Paper Writer/cache/
+<project>/.thesis/
+```
+
+The app rebuilds them on the next launch or first open. Do **not** delete project folders in
+`~/Thesis`, and do not delete `thesis.toml`, chapters, `refs.bib`, `library/` or `notes/`.
+
+## Updates
+
+**Settings › General** shows the update state and a **Check Now** button. If a download is ready,
+**Restart to Update** installs it. Updates never interrupt writing. When the updater is not
+configured in a development build, the row stays quiet instead of showing an error.
+
+## Report a bug
+
+Use **Help › Report a Bug…**. It opens the GitHub form with your app version, macOS version and
+writing engine filled in; nothing is sent automatically. Add the steps to reproduce and the newest
+log file. Questions and ideas go to
+[GitHub Discussions](https://github.com/EdTechStack/paper-writer/discussions). See [Report a bug](report-a-bug.md)
+for what to include and where the logs are.

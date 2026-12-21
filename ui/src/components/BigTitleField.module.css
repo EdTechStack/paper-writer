@@ -1,0 +1,27 @@
+.field {
+  display: flex;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid var(--c-accent);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.022em;
+  caret-color: var(--c-accent);
+}
+.input:focus-visible {
+  box-shadow: none;
+}
+.input::placeholder {
+  color: var(--c-text-4);
+}

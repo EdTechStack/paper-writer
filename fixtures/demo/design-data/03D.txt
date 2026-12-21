@@ -1,0 +1,48 @@
+[g1] Notes — Retrieval Strategies
+[g1] 12 notes linked to chapter 3 · 46 in project
+[g2] Search notes…
+[g2] ⌘F
+[g3] This chapter
+[g3] 12
+[g4] All
+[g4] 46
+[g5] [bar #2F6BEB]
+[g6] Selecting Evidence before Writing Grounded Answers
+[g6] Line 24
+[g5] @abernathy2020selecting · p. 4
+[g5] Lattice-Sequence commits to one passage for the whole output; Lattice-Token can switch per token…
+[g5] Segment-Level Checking for Grounded Answer Generation
+[g5] @corrigan2024segmentlevel · p. 3
+[g5] Reflection tokens decide per segment whether to retrieve at all, then critique each passage for…
+[g5] Hidden Index Lookup during Language Model Pre-Training
+[g5] @bellweather2020hidden · cited l. 9
+[g5] The retriever is learned during pre-training, not bolted on afterwards — contrast with RAG in 3.1.
+[g5] How Input Order Changes Evidence Use
+[g5] @brattle2024input · p. 6
+[g5] Accuracy drops when the relevant passage sits in the middle of a long context.
+[g5] Meeting w/ Prof. Weber
+[g5] Supervisor · 31 Oct
+[g5] Add Archive as a third row to Table 3.1. Keep 3.2 under four pages. Lead the evaluation with…
+[g5] Idea: retrieval budget
+[g5] Idea · Mon
+[g5] Cap retrieval calls per answer and compare both models at equal cost. Small extra experiment?
+[g5] Paper note · Linked to line 24
+[g5] Retrieval-Grounded Generation for Knowledge‑Intensive NLP Tasks
+[g5] @abernathy2020selecting · Abernathy et al. · NeurIPS 2020 · p. 4 · edited 2 days ago
+[g5] Lattice-Sequence commits to one retrieved passage for the whole output; Lattice-Token can switch passage per generated token. This is the cleanest contrast for motivating adaptive retrieval in 3.1 — the granularity is the design choice, not the retriever.
+[g7] [bar #34C759]
+[g7] “The Lattice-Sequence model uses the same retrieved document to generate the complete sequence.”
+[g8] Highlight on p. 4 · matches the PDF
+[g5] Their results split by task: Lattice-Token wins on Jeopardy question generation, where an answer stitches together facts from several documents, while Lattice-Sequence is stronger on open-domain QA.
+[g9] •
+[g9] Sequence — one passage, marginalised at the end. Cheap, but brittle when that passage is wrong.
+[g10] •
+[g10] Token — marginalises per token. More flexible, roughly k× the decoding cost.
+[g11] •
+[g11] Use as row 1 of Table 3.1; Tessera becomes the “segment” row.
+[g5] Open question for Prof. Weber
+[g5] Does segment-level retrieval count as a third granularity, or is it token-level with a stride?
+[g12] Insert quote at line 24
+[g12] ⌘↩
+[g13] Cite
+[g13] Open in PDF

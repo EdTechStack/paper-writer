@@ -1,0 +1,6 @@
+# Deep-link coverage: artboards that have no deterministic screen yet.
+#
+# first column = artboard code, second = why. `scripts/screens.sh` skips these
+# by default; the vitest `ui/src/shell/__tests__/screens.test.ts` allows them.
+# Remove a line as soon as the feature slice registers the deep link.
+ICON	App icon (presentation artboard, not an app screen)

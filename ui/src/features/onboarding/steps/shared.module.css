@@ -1,0 +1,38 @@
+/* Shared onboarding bits (Paper "Actions" secondary link, helper copy, inline errors). */
+.link {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  border-radius: 4px;
+  transition: color var(--fade-fast);
+}
+.link:hover:not(:disabled) {
+  color: var(--c-text);
+}
+.link:disabled {
+  opacity: 0.45;
+}
+.helper {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 18px;
+}
+.error {
+  max-width: 440px;
+  color: var(--c-danger);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+/* Hairline list (11D install rows, 11F options, 11G summary). */
+.list {
+  display: flex;
+  flex-direction: column;
+  width: 520px;
+  border-top: 1px solid var(--c-separator);
+}
+.listRow {
+  display: flex;
+  border-bottom: 1px solid var(--c-separator);
+}

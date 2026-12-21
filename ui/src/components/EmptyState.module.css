@@ -1,0 +1,51 @@
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px;
+  text-align: center;
+  flex: 1;
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 6px;
+  border-radius: var(--r-row);
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+.title {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-semibold);
+}
+.message {
+  max-width: 360px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.action {
+  margin-top: 10px;
+}
+.hero .title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.01em;
+}
+.hero .message {
+  font-size: 15px;
+  line-height: 22px;
+}
+.hero .icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-card);
+}

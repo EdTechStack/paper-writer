@@ -1,0 +1,454 @@
+/* Export page (09A / 09B). Values from Paper K6A / MOP ("Body" → "Column"). */
+.page {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+}
+.empty {
+  margin-top: 0;
+}
+.lastEmpty {
+  min-height: 220px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.emptyAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.emptyShortcut {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 56px;
+  width: 760px;
+  padding-top: 72px;
+  padding-bottom: 72px;
+}
+
+/* ── Page budget ─────────────────────────────── */
+.budget {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.budgetHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.budgetCount {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.pages {
+  font-size: 44px;
+  line-height: 48px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+  font-feature-settings: "tnum";
+  color: var(--c-text);
+}
+.ofPages {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--c-text-3);
+}
+.remaining {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  font-feature-settings: "tnum";
+}
+.remaining.over {
+  color: var(--c-danger);
+  font-weight: var(--w-medium);
+}
+.track {
+  display: flex;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c-separator);
+  overflow: hidden;
+}
+.fill {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--c-accent);
+  transition: background-color var(--fade-base);
+}
+.fill.warning {
+  background: var(--c-warning);
+}
+.fill.danger {
+  background: var(--c-danger);
+}
+.meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+  font-feature-settings: "tnum";
+}
+
+/* ── Sections ────────────────────────────────── */
+.section {
+  display: flex;
+  flex-direction: column;
+}
+.eyebrow {
+  padding-bottom: 10px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+
+/* ── Presets ─────────────────────────────────── */
+.presets {
+  display: flex;
+  flex-direction: column;
+}
+.preset {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 14px;
+  height: 64px;
+  padding-inline: 14px;
+  border-bottom: 0.5px solid var(--c-separator);
+  cursor: default;
+  transition:
+    background-color var(--fade-fast),
+    border-color var(--fade-fast);
+}
+.presetMain {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 14px;
+  min-width: 0;
+  outline: none;
+}
+.presetMain:focus-visible {
+  box-shadow: var(--sh-focus);
+  border-radius: 8px;
+}
+.preset:hover:not(.presetOn) {
+  background: var(--c-fill-hover);
+}
+.presetDisabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.presetDisabled:hover {
+  background: transparent;
+}
+/* The selected card has no hairline, and neither has the row right above it. */
+.presetOn,
+.preset:has(+ .presetOn) {
+  border-bottom-color: transparent;
+}
+.presetOn {
+  border-radius: 10px;
+  background: var(--c-accent-soft);
+}
+.radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--c-bg);
+  box-shadow: inset 0 0 0 1px var(--c-text-5);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.radioOn {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.radioDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-bg);
+}
+.presetText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.presetTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.presetTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+  transition: color var(--fade-fast);
+}
+.presetOn .presetTitle {
+  color: var(--c-accent);
+}
+.defaultTag,
+.makeDefault {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+  opacity: 0.75;
+}
+.makeDefault {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+.makeDefault:hover {
+  opacity: 1;
+}
+.presetDesc {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.presetOn .presetDesc {
+  color: var(--c-text-2);
+}
+.presetTrailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.presetTag {
+  flex-shrink: 0;
+  width: 120px;
+  text-align: right;
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.presetOn .presetTrailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+}
+.presetTag {
+  color: var(--c-accent);
+}
+
+/* Save as milestone row (09A, after the presets) */
+.milestoneRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 58px;
+  padding-inline: 14px;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.milestoneText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rowLabel {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 17px;
+}
+.rowSub {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* "changes since v22" dropdown (Supervisor review preset) */
+.diff {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 24px;
+  padding-left: 10px;
+  padding-right: 8px;
+  border-radius: 7px;
+  background: var(--c-bg);
+  box-shadow:
+    0 0 0 0.5px var(--c-hairline),
+    0 1px 2px var(--c-shadow-soft);
+  color: var(--c-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.diff:hover {
+  background: var(--c-fill-hover);
+}
+.diffText {
+  white-space: nowrap;
+}
+.diffLabel {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 20px;
+  padding-left: 14px;
+}
+.saves {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.saves b {
+  font-weight: var(--w-medium);
+  color: var(--c-text);
+}
+
+/* ── Last exports ────────────────────────────── */
+.records {
+  display: flex;
+  flex-direction: column;
+}
+.record {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+  height: 56px;
+  padding-inline: 14px;
+  border-top: 0.5px solid var(--c-separator);
+  border-radius: 0;
+  /* The fresh tint settles as a color fade only (no movement). */
+  transition:
+    background-color 600ms ease-out,
+    border-color 600ms ease-out;
+}
+.record:last-child {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.fresh {
+  border-radius: 10px;
+  background: var(--c-success-wash);
+}
+.fresh,
+.fresh + .record {
+  border-top-color: transparent;
+}
+.recordText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.recordName {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: var(--w-medium);
+  color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recordMeta {
+  font-size: 12px;
+  line-height: 15px;
+  color: var(--c-text-3);
+}
+.recordVersion {
+  flex-shrink: 0;
+  width: 56px;
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+.fresh .recordVersion {
+  color: var(--c-text-2);
+}
+.recordDate {
+  flex-shrink: 0;
+  width: 64px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.justNow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: var(--w-medium);
+  color: var(--c-success-text);
+}
+.recordAction {
+  flex-shrink: 0;
+  width: 100px;
+  text-align: right;
+}
+.finder {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--w-medium);
+  color: var(--c-accent);
+  cursor: default;
+}
+.finder:hover {
+  text-decoration: underline;
+}
+.missing {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.showAll {
+  align-self: flex-start;
+  margin-top: 10px;
+  margin-left: 14px;
+  font-size: 12px;
+}

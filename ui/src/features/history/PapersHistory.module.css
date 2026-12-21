@@ -1,0 +1,472 @@
+/* 05G / 05H History — Papers: Reader-like PDF page + changed-paper switcher and
+   added/removed paper list (Library-row style). */
+.pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  border-radius: var(--r-card);
+  background: var(--c-bg);
+}
+.restore {
+  flex-shrink: 0;
+}
+
+/* ── Changed-paper switcher (05G) ───────────────────────────────────── */
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.switchButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.switchButton:hover:not(:disabled) {
+  background: var(--c-fill-hover);
+  color: var(--c-text);
+}
+.switchButton:disabled {
+  color: var(--c-text-5);
+}
+.switchLabel {
+  max-width: 220px;
+  overflow: hidden;
+  padding-inline: 3px;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── PDF page (05G) ─────────────────────────────────────────────────── */
+.paperCanvas {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.paperScroll {
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.paperColumn {
+  position: relative;
+  margin: 0 auto;
+  padding-bottom: 80px;
+}
+.paperPageWrap {
+  position: absolute;
+}
+.markLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mark {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: transparent;
+}
+.mark[data-status="added"] {
+  border-bottom: 1.5px solid var(--c-success);
+  background: var(--c-hl-yellow-fill);
+}
+.mark[data-status="modified"] {
+  background: color-mix(in srgb, var(--c-accent-tint-1) 30%, transparent);
+}
+.mark[data-status="removed"] {
+  border: 1px dashed color-mix(in srgb, var(--c-danger) 60%, transparent);
+  background: color-mix(in srgb, var(--c-danger-soft) 40%, transparent);
+  opacity: 0.8;
+}
+.markText {
+  position: absolute;
+  overflow: hidden;
+  padding: 1px 3px;
+  font-family: var(--f-serif);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-error-text);
+  text-decoration: line-through 1px;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.markTag {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 510;
+  white-space: nowrap;
+}
+.markTag::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.markTag[data-status="added"] {
+  color: var(--c-success-text-2);
+}
+.markTag[data-status="modified"] {
+  color: var(--c-text-2);
+}
+.markTag[data-status="modified"]::before {
+  background: var(--c-accent-tint-1);
+}
+.markTag[data-status="removed"] {
+  color: var(--c-error-text);
+}
+
+/* Margin-note cards beside the page (05G: a 392 px rail, cards fully inside). */
+.notesRail {
+  position: absolute;
+  width: 392px;
+  padding: 30px 20px 48px 8px;
+  box-sizing: border-box;
+}
+.railHead {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  padding-inline: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.railHead > :last-child {
+  color: var(--c-text-3);
+}
+.railCards {
+  position: relative;
+  width: 100%;
+}
+.railCard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-float-card);
+}
+.railBar {
+  align-self: stretch;
+  flex-shrink: 0;
+  width: 3px;
+  border-radius: 2px;
+}
+.railBar[data-status="added"] {
+  background: var(--c-hl-green);
+}
+.railBar[data-status="modified"] {
+  background: var(--c-accent-tint-1);
+}
+.railBar[data-status="removed"] {
+  background: var(--c-hl-pink);
+  opacity: 0.45;
+}
+.railBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.railTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.railPage {
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--c-text-3);
+}
+.railText {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--c-text);
+}
+.cite {
+  font-family: var(--f-code);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-accent);
+}
+.tag_added,
+.tag_modified,
+.tag_removed {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  line-height: 11px;
+}
+.tag_added {
+  background: var(--c-success-soft);
+  color: var(--c-success-text);
+}
+.tag_modified {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-hover);
+}
+.tag_removed {
+  background: var(--c-danger-soft);
+  color: var(--c-error-text);
+}
+.ins {
+  color: var(--c-success-text);
+  text-decoration: underline 1px;
+  text-underline-offset: 2px;
+}
+.del {
+  color: var(--c-error-text);
+  text-decoration: line-through 1px;
+  text-decoration-thickness: 1px;
+  opacity: 0.85;
+}
+
+/* ── Added & removed papers (05H) ───────────────────────────────────── */
+.listCanvas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 24px 96px;
+}
+.listSheet {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.tableHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 32px;
+  padding: 0 12px 0 22px;
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+.tableHead > :first-child {
+  flex: 1;
+}
+.colYear {
+  width: 66px;
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.colCollection {
+  width: 140px;
+  flex-shrink: 0;
+}
+.colAction {
+  display: flex;
+  justify-content: flex-end;
+  width: 112px;
+  flex-shrink: 0;
+}
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 22px 12px 6px 22px;
+}
+.sectionTitle {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.sectionMeta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.paperRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 54px;
+  padding: 8px 12px 8px 0;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.rowBar {
+  align-self: stretch;
+  width: 2.5px;
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--c-success);
+}
+.paperRow[data-status="removed"] .rowBar {
+  background: var(--c-danger);
+}
+.paperRow[data-status="removed"] .rowTitle {
+  color: var(--c-text-2);
+}
+.rowBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rowTitle {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+.rowDot {
+  color: var(--c-text-5);
+}
+.collection {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+.collectionDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--c-accent);
+}
+.bringBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--c-text);
+  cursor: pointer;
+}
+.bringBack:hover {
+  background: var(--c-secondary-hover);
+}
+.note {
+  margin: 16px 0 0 22px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-3);
+}
+.empty {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 160px;
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+
+/* ── Change pill (05a rule 7: shared 36 px bottom bar) ───────────────── */
+.pill {
+  gap: 14px;
+  padding-inline: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  z-index: 2;
+}
+.pillAdded {
+  font-weight: 600;
+  color: var(--c-words-added);
+}
+.pillRemoved {
+  font-weight: 600;
+  color: var(--c-words-removed);
+}
+.pillText {
+  color: var(--c-text-2);
+}
+.pillDivider {
+  width: 0.5px;
+  height: 16px;
+  background: var(--c-history-divider);
+}
+.pillNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pillButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.pillButton:hover {
+  background: var(--c-fill-hover);
+  color: var(--c-text);
+}

@@ -1,0 +1,64 @@
+/* 03A/03E floating status pill: 36 high (BottomBar), padding-x 14, gap 12, 11/14. */
+.bar {
+  width: max-content;
+  padding: 0 14px;
+  gap: 12px;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 16px;
+  background: #0000001a;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-dot-off);
+}
+.ok {
+  background: var(--c-success);
+}
+.bad {
+  background: var(--c-danger);
+}
+.text {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.error {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+.error:not(:disabled):hover span:last-child {
+  text-decoration: underline;
+}
+.link {
+  border-radius: 4px;
+}
+.link:hover {
+  color: var(--c-text-2);
+}
+.spacer {
+  flex: 1;
+}
+.pos {
+  color: var(--c-text-4);
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+}

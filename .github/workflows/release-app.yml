@@ -1,0 +1,189 @@
+# Release the app (Issue 7 §2): one tag builds the macOS universal app, signs
+# it ad-hoc, makes the DMG with the 14A background, signs the updater artifact,
+# and opens a draft GitHub release. The owner publishes the draft; this
+# workflow never creates tags and never marks a release latest.
+#
+# Windows/Linux rows are added by Issues 8/9 without restructuring.
+name: Release app
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-app-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    environment: release
+    # contents: draft release; id-token + attestations: provenance.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: universal-apple-darwin
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: PDFium (pinned, sha256-checked; arm64 + x64 for the universal bundle)
+        run: |
+          set -euo pipefail
+          scripts/fetch-pdfium.sh --universal
+          lipo -info vendor/pdfium/lib/libpdfium.dylib | grep -q 'x86_64'
+          lipo -info vendor/pdfium/lib/libpdfium.dylib | grep -q 'arm64'
+
+      - name: Xcode 26+ (actool compiles AppIcon.icon)
+        run: |
+          xcodebuild -version
+          xcrun --find actool
+          test "$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)" -ge 26
+
+      - name: Build universal app and DMG
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
+          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg
+
+      - name: Check ad-hoc signatures (app and PDFium dylib)
+        run: |
+          set -euo pipefail
+          target_dir="${CARGO_TARGET_DIR:-target}"
+          bundles="$target_dir/${{ matrix.target }}/release/bundle"
+          app="$(find "$bundles/macos" -maxdepth 1 -name '*.app' -print -quit)"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          dylib="$app/Contents/Frameworks/libpdfium.dylib"
+          test -f "$dylib"
+          lipo -info "$dylib" | grep -q 'x86_64'
+          lipo -info "$dylib" | grep -q 'arm64'
+          codesign --verify --strict --verbose=2 "$dylib"
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E 'Signature=adhoc|Authority=|Identifier='
+
+      - name: Collect artifacts, latest.json, checksums
+        run: |
+          set -euo pipefail
+          target_dir="${CARGO_TARGET_DIR:-target}"
+          bundles="$target_dir/${{ matrix.target }}/release/bundle"
+          version="$(python3 -c 'import json; print(json.load(open("crates/app/tauri.conf.json"))["version"])')"
+          dmg="$(find "$bundles/dmg" -maxdepth 1 -name '*.dmg' -print -quit)"
+          tarball="$(find "$bundles/macos" -maxdepth 1 -name '*.app.tar.gz' -print -quit)"
+          sig="$tarball.sig"
+          test -f "$sig"
+          mkdir -p artifacts
+          dmg_name="PaperWriter_${version}_universal.dmg"
+          tar_name="PaperWriter_${version}_universal.app.tar.gz"
+          cp "$dmg" "artifacts/$dmg_name"
+          cp "$dmg" "artifacts/PaperWriter-mac.dmg"
+          test -f "artifacts/PaperWriter-mac.dmg"
+          cp "$tarball" "artifacts/$tar_name"
+          cp "$sig" "artifacts/$tar_name.sig"
+
+          # DMG gate (Issue 7 §2; overview §3.1).
+          dmg_bytes=$(stat -f%z "artifacts/$dmg_name")
+          echo "DMG: $((dmg_bytes / 1024)) KiB" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$dmg_bytes" -gt $((18 * 1024 * 1024)) ]; then
+            echo "::error::DMG exceeds 18 MB"
+            exit 1
+          fi
+
+          # One universal archive serves both Mac architectures; the updater
+          # picks its key from the running process arch.
+          python3 - "$version" "artifacts/$tar_name" "artifacts/$tar_name.sig" <<'PY'
+          import json, os, sys, datetime
+          version, tar_path, sig_path = sys.argv[1:4]
+          name = os.path.basename(tar_path)
+          url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['GITHUB_REF_NAME']}/{name}"
+          signature = open(sig_path).read().strip()
+          platforms = {
+              key: {"signature": signature, "url": url}
+              for key in ("darwin-aarch64", "darwin-x86_64")
+          }
+          doc = {
+              "version": version,
+              "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "platforms": platforms,
+          }
+          open("artifacts/latest.json", "w").write(json.dumps(doc, indent=2) + "\n")
+          PY
+
+          (cd artifacts && shasum -a 256 ./*.dmg ./*.app.tar.gz ./*.app.tar.gz.sig latest.json > SHA256SUMS)
+          cat artifacts/SHA256SUMS
+          ls -lh artifacts
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: artifacts/*
+
+      - name: Release notes (CHANGELOG section + macOS first-start steps)
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import json; print(json.load(open("crates/app/tauri.conf.json"))["version"])')"
+          python3 - "$version" > notes.md <<'PY'
+          import re, sys
+          version = sys.argv[1]
+          text = open("CHANGELOG.md").read()
+          m = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+          if not m:
+              sys.exit(f"CHANGELOG.md has no ## [{version}] section")
+          print("## What's new\n")
+          print(m.group(1).strip())
+          print("\n")
+          print(open(".github/release-notes-macos.md").read().strip())
+          print("")
+          PY
+          cat notes.md
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          # No --prerelease, also for rc tags: the updater reads
+          # releases/latest/download/latest.json and GitHub never makes a
+          # pre-release "latest", so rc.1 could not find rc.2.
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Paper Writer $version" \
+            --notes-file notes.md \
+            artifacts/*.dmg artifacts/*.app.tar.gz artifacts/*.app.tar.gz.sig artifacts/latest.json artifacts/SHA256SUMS

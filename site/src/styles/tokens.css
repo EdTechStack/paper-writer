@@ -1,0 +1,71 @@
+/*
+ * Site design tokens (Issue 7b). Type tokens are the Paper file's tokens verbatim
+ * (page "Landing Page"); colours are the roles the landing boards use.
+ * App-UI mockups inside previews may use the literal colours from their Paper JSX.
+ */
+:root {
+  /* Families */
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-serif: "Libertinus Serif", Georgia, serif;
+
+  /* Sizes */
+  --text-eyebrow: 12px;
+  --text-caption: 13px;
+  --text-callout: 15px;
+  --text-body: 17px;
+  --text-subhead: 21px;
+  --text-headline: 28px;
+  --text-title: 40px;
+  --text-display: 56px;
+  --text-hero: 80px;
+
+  /* Weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Tracking */
+  --tracking-hero: -0.035em;
+  --tracking-display: -0.03em;
+  --tracking-title: -0.025em;
+  --tracking-headline: -0.02em;
+  --tracking-body: -0.01em;
+  --tracking-eyebrow: 0.08em;
+
+  /* Leading */
+  --leading-caption: 18px;
+  --leading-callout: 21px;
+  --leading-body: 25px;
+  --leading-subhead: 28px;
+  --leading-headline: 34px;
+  --leading-title: 44px;
+  --leading-display: 60px;
+  --leading-hero: 84px;
+
+  /* Colour roles */
+  --c-ink: #1d1d1f;          /* headlines, body */
+  --c-ink-2: #3a3a3c;        /* strong secondary */
+  --c-ink-3: #6e6e73;        /* secondary text */
+  --c-ink-4: #6e6e73;        /* tertiary text, captions (4.5:1+ on light greys) */
+  --c-ink-5: #aeaeb2;        /* disabled, faint */
+  --c-canvas: #ffffff;
+  --c-canvas-2: #f5f5f7;     /* light grey sections */
+  --c-line: #d2d2d7;         /* hairlines */
+  --c-line-2: #e5e5ea;
+  --c-action: #0071e3;       /* primary buttons */
+  --c-link: #0066cc;         /* text links */
+  --c-accent-app: #2f6beb;   /* the app's own blue (in-progress outline, app mockups) */
+  --c-success: #34c759;
+  --c-dark: #000000;         /* dark sections */
+  --c-dark-2: #1d1d1f;       /* footer */
+  --c-on-dark: #f5f5f7;
+  --c-on-dark-2: #86868b;
+
+  /* Layout */
+  --page-max: 1440px;
+  --content-max: 1200px;
+  --nav-h: 44px;
+  --nav-row: 1024px;
+}

@@ -1,0 +1,80 @@
+\section{Dense Retrieval}\label{sec:dense}
+
+Dense retrievers encode queries and passages into one
+vector space and rank them by inner product
+\autocite{ballard2020twotower}. Unlike BM25 (see
+Section~\ref{sec:sparse}), they also match paraphrases
+that share no words with the query \autocite[p.~3]{underhill2021routing}.
+
+\subsection{Dual encoders}\label{sec:dual-encoders}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/dual-encoder}
+  \caption{A dual encoder embeds $q$ and $p$ separately.}
+  \label{fig:dual-encoder}
+\end{figure}
+
+Figure~\ref{fig:dual-encoder} shows the setup. Training uses
+\emph{in-batch negatives}: the other passages in a batch
+act as negatives for each query \autocite{ballard2020twotower}.
+
+\subsection{Late interaction}\label{sec:late}
+
+% Add the latency numbers from the Mosaic paper here
+Mosaic keeps one vector per token and sums the best
+match for every query token \autocite{dahlgren2020tokenlevel}.
+
+The dual encoder compresses a passage into a single vector before it ever sees
+the query. This is what makes dense retrieval cheap at query time: the passage
+vectors are computed offline, stored in an approximate nearest-neighbour index,
+and the query encoder runs once per request. The price is paid in
+expressiveness. Once a passage has been reduced to one point in the vector
+space, the model cannot decide at query time which part of the passage matters.
+
+Hard-negative mining is the main lever on quality. Random passages are easy
+negatives and stop improving the model quickly. ANCE maintains a negative index
+that is refreshed with the model's own current predictions, so training keeps
+facing passages that the retriever nearly confused with the right answer
+\autocite{underhill2021routing}. Contriever reaches a similar regime without labels by
+training on inverse cloze tasks and large batches of unlabelled text
+\autocite{hollister2022selecting}. GTR pushes the idea to a very large dual
+encoder trained on billions of pairs, trading training cost for zero-shot
+transfer \autocite{garrow2022selecting}.
+
+The training objective is usually a contrastive loss with a temperature that
+controls how sharply the model separates the positive from the negatives. A
+low temperature makes the model focus on the hardest negative in the batch,
+which speeds up learning but can collapse the representation when the negatives
+are noisy. Curriculum-style schedules that start with many easy negatives and
+narrow towards hard ones are a common compromise. The objective also decides
+what the vector space means: a model trained only on question--answer pairs
+learns a space that is good for questions and poor for keyword queries, while a
+model trained on diverse tasks learns a space that transfers better but is less
+sharp on any single one.
+
+
+The single-vector bottleneck motivates late interaction. Mosaic stores one
+contextual vector per token and scores a query--passage pair by summing, over
+query tokens, the maximum similarity to any passage token
+\autocite{dahlgren2020tokenlevel}. The sum is computed after encoding, so the model
+keeps token-level evidence that a single-vector model would have averaged away.
+Mosaic2 adds residual compression and denoised supervision, which cuts the
+storage overhead that made the original design expensive
+\autocite{tregarth2022rethinking}. The trade-off is storage: one vector per token
+is orders of magnitude larger than one vector per passage.
+
+A third design uses a cross-encoder to re-rank a short list produced by a cheap
+first stage. Cross-encoders read query and passage together and are markedly
+more accurate, but they cannot be precomputed, so they are only affordable on a
+few hundred candidates. This two-stage pattern, a sparse or dense retriever
+followed by a cross-encoder, is the default in modern search stacks and is
+discussed again in Section~\ref{sec:comparison}.
+
+At the infrastructure level, dense retrieval depends on approximate
+nearest-neighbour search. FAISS popularised product quantisation and inverted
+file indices for billion-scale collections \autocite{yardley2019selecting}, while
+HNSW provides a graph-based index with strong recall--latency trade-offs
+\autocite{yarrow2020learning}. The index is part of the retriever: a dense model
+that is accurate but cannot be served within the latency budget is not useful
+in production.

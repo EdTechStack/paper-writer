@@ -1,0 +1,289 @@
+/* 00B content: padding 10 / 28 / 24, 36 between sections */
+.scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 10px var(--content-pad-x) 24px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.showAll {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: 4px;
+}
+.showAll:hover {
+  opacity: 0.8;
+}
+
+/* ── Hero card (radius 16, 290 high) ───────────────── */
+.hero {
+  display: flex;
+  flex-shrink: 0;
+  height: 290px;
+  overflow: clip;
+  border-radius: var(--r-sheet);
+  background: var(--c-bg);
+  box-shadow: var(--sh-card);
+}
+.heroBody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: 26px 30px;
+}
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heroTitle {
+  width: 520px;
+  max-width: 100%;
+  margin: 0;
+  padding-top: 12px;
+  color: var(--c-text-strong);
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+}
+.heroSpacer {
+  flex: 1;
+}
+.heroFooter {
+  display: flex;
+  align-items: flex-end;
+  gap: 36px;
+}
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  width: 260px;
+}
+.bars {
+  display: flex;
+  gap: 3px;
+  height: 4px;
+  flex-shrink: 0;
+}
+.bar {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--c-chapter-track);
+}
+.barDone {
+  background: var(--c-accent);
+}
+.barPartial {
+  background-image: linear-gradient(90deg, var(--c-accent) var(--p), var(--c-chapter-partial) var(--p));
+}
+.progressLabel {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.statValue {
+  color: var(--c-text-strong);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: var(--w-bold);
+}
+.statCaption {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.flex {
+  flex: 1;
+}
+
+/* ── Grid: 4 columns, gap 20 ───────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 20px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.cardButton {
+  display: block;
+  width: 100%;
+  border-radius: var(--r-tile);
+  text-align: left;
+}
+.cardButton:focus-visible {
+  box-shadow: none;
+}
+.cardButton:focus-visible .lift {
+  box-shadow: var(--sh-focus);
+}
+.lift {
+  position: relative;
+  border-radius: var(--r-tile);
+  will-change: transform;
+}
+/* Hover shadow: only opacity animates (overview §8 rule 9). */
+.lift::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--sh-card-hover);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade-fast);
+}
+.card:hover .lift::after {
+  opacity: 1;
+}
+.missing .lift {
+  opacity: 0.5;
+}
+.missing .lift::after {
+  display: none;
+}
+.status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.cardText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cardTitle {
+  color: var(--c-text-strong);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.metaText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.missingText {
+  color: var(--c-danger);
+}
+.inlineLink {
+  color: var(--c-accent);
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: 3px;
+}
+
+/* New Project tile (dashed, 250 high) */
+.newTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 250px;
+  border: 1px dashed var(--c-dropzone-border);
+  border-radius: var(--r-tile);
+  background: var(--c-dropzone-bg);
+  will-change: transform;
+  transition: background-color var(--fade-fast);
+}
+.newTile:hover {
+  background: var(--c-dropzone-active-bg);
+}
+.plusDisc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-icon-disc);
+  color: var(--c-accent);
+}
+.newLabel {
+  color: var(--c-accent);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.newTitle {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+}
+.newMeta {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.soon {
+  opacity: 0.45;
+  cursor: default;
+}
+.inlineMuted {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  border-radius: 3px;
+}
+.inlineMuted:hover {
+  color: var(--c-accent);
+}
+
+/* Button name without adding visible copy (the thumb is aria-hidden). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

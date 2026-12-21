@@ -1,0 +1,15 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@2, 2:Insert@3, 3:Changed@5, 4:Insert@7, 5:Delete@8
+---
+#set heading(numbering: "1.1")
+#tw-changed[#metadata(1)<tw-change-1>#outline()]
+= Retrieval #tw-ins[#metadata(2)<tw-change-2>Strategies] <ch:retrieval>
+
+== Sequence#tw-ins[#metadata(3)<tw-change-3>-] vs. #tw-del[#metadata(3)<tw-change-3>token] #tw-ins[#metadata(3)<tw-change-3>token-level retrieval]
+
+#tw-ins[#metadata(4)<tw-change-4>Text, see @ch:retrieval.]
+
+#tw-del[#metadata(5)<tw-change-5>Text.]

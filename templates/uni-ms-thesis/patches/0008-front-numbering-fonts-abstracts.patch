@@ -1,0 +1,73 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -82,6 +82,9 @@
+   outline-depth: 2,
+   logo: auto,
+   front-matter: none,
++  front-numbering: "I",
++  body-font: auto,
++  body-size: 11pt,
+   doc,
+ ) = {
+   // Location and date shown on the title page (`type` is shadowed by the parameter)
+@@ -94,15 +97,15 @@
+   set page(
+     paper: "a4",
+     margin: (bottom: 4cm, rest: 3cm),
+-    numbering: "I",  // For preamble - changed at main section
++    numbering: front-numbering,  // For preamble - changed at main section
+     footer: fancy-footer
+   )
+ 
+   set text(
+     top-edge: "x-height",
+-    font: text-fonts,
++    font: if body-font == auto { text-fonts } else { body-font },
+     lang: lang,
+-    size: 11pt,
++    size: body-size,
+   )
+ 
+   // Double spacing paragraphs
+@@ -158,9 +161,13 @@
+   if draw-header { fancy-header }
+ 
+   // Display the abstract if one is given
++  // (an array = one page per language)
+   if abstract != none {
+-    align(horizon)[#show: abstract]
+-    pagebreak()
++    let abstracts = if std.type(abstract) == array { abstract } else { (abstract,) }
++    for a in abstracts {
++      align(horizon, a)
++      pagebreak()
++    }
+   }
+ 
+   // Outline
+@@ -177,7 +184,13 @@
+   }
+ 
+   // Additional front matter (acknowledgements, lists of figures/tables, ...)
+-  if front-matter != none { front-matter }
++  if front-matter != none {
++    front-matter
++    {
++      set page(numbering: none)
++      pagebreak(weak: true, to: "odd")
++    }
++  }
+ 
+   //// Main part ////
+ 
+@@ -187,8 +200,9 @@
+       numbering("1.1", ..levels)
+     }
+   })
++  // Arabic front matter keeps counting; roman restarts at 1
+   set page(numbering: "1")
+-  counter(page).update(1)
++  if front-numbering != "1" { counter(page).update(1) }
+ 
+   doc
+ }

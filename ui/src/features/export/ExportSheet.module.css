@@ -1,0 +1,385 @@
+/* Export sheet (06A). Values from Paper JPG ("Export Sheet"). */
+/* The body takes the initial focus (Return = Export) without a ring. */
+.body,
+.body:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ── Header ──────────────────────────────────── */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 32px 40px 0;
+}
+.eyebrow {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-text-4);
+}
+.title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.022em;
+  color: var(--c-text);
+}
+.titleButton {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+.titleButton:focus-visible {
+  box-shadow: var(--sh-focus);
+  outline: none;
+}
+.ext {
+  font-weight: var(--w-regular);
+  color: var(--c-text-4);
+}
+.titleEdit {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+}
+.titleInput {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-field);
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  outline: none;
+  box-shadow: var(--sh-field-focus);
+}
+.meta {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--c-text-3);
+  font-feature-settings: "tnum";
+}
+
+/* ── Rows ────────────────────────────────────── */
+.rows {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  height: 52px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.formatRow {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 52px;
+  height: auto;
+  padding-block: 8px;
+}
+.formatRowTall {
+  min-height: 60px;
+}
+.formatRowMain {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.formatHintLine {
+  padding-top: 2px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.formatHintLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: default;
+}
+.formatHintLink:hover {
+  text-decoration: underline;
+}
+.rowTall {
+  height: 64px;
+}
+.rowText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.rowLabel {
+  flex: 1;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+.rowHint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-4);
+}
+/* Locked on (PDF/A): stays fully colored; the hint explains why it can't change. */
+.accentToggle.accentToggle:disabled[aria-checked="true"] {
+  opacity: 1;
+}
+.rowSub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+/* 06A draws the sheet toggles in accent, not the settings green. */
+.accentToggle[aria-checked="true"] {
+  background: var(--c-accent);
+}
+
+.format {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: none;
+  cursor: default;
+}
+.format:hover,
+.format[aria-expanded="true"] {
+  background: var(--c-fill-hover);
+}
+.format:focus-visible {
+  box-shadow: var(--sh-focus);
+  outline: none;
+}
+.formatValue {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: var(--w-medium);
+  color: var(--c-text);
+}
+.formatHint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-4);
+}
+.chevron {
+  color: var(--c-text-4);
+}
+
+/* ── More options ────────────────────────────── */
+.more {
+  border-top: 0.5px solid var(--c-separator);
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.moreHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: default;
+}
+.moreHead:focus-visible {
+  box-shadow: var(--sh-focus);
+  outline: none;
+  border-radius: 6px;
+}
+.moreChevron {
+  display: inline-flex;
+  color: var(--c-text-2);
+}
+.moreLabel {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: var(--w-medium);
+  color: var(--c-text-2);
+}
+.moreSummary {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.morePanel {
+  overflow: hidden;
+}
+.moreInner {
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 12px 18px;
+}
+.subRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.subLabel {
+  flex: 1;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-2);
+}
+.rangeWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.range {
+  width: 160px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-item);
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  font: inherit;
+  font-size: 13px;
+  font-feature-settings: "tnum";
+  color: var(--c-text);
+  text-align: right;
+  outline: none;
+}
+.range::placeholder {
+  color: var(--c-text-4);
+}
+.range:focus {
+  box-shadow: var(--sh-field-focus);
+}
+.rangeInvalid {
+  box-shadow: 0 0 0 1px var(--c-danger);
+}
+.rangeError {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-danger);
+}
+
+/* ── Footer ──────────────────────────────────── */
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 40px 32px;
+}
+.footerText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.folder {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  text-align: left;
+  cursor: default;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder:hover {
+  color: var(--c-accent);
+}
+.compiler {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-4);
+}
+.sha {
+  font-family: var(--f-code);
+  font-size: 11px;
+}
+
+/* Long project titles (140 chars) ellipsize instead of resizing the sheet. */
+.titleButton {
+  max-width: 430px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Export failure while the sheet is open (09S): inline, one fix, above the footer. */
+.failure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 20px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--c-danger-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+.failureDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-danger);
+}
+.failureText {
+  color: var(--c-danger-text);
+}
+.failureSep {
+  color: var(--c-text-4);
+}
+.failureAction {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}

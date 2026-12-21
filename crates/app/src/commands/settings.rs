@@ -1,0 +1,43 @@
+use tauri::State;
+use tw_core::{AppResult, fsutil, profile::Profile, settings::Settings};
+
+use crate::state::AppState;
+
+#[tauri::command]
+#[specta::specta]
+pub async fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
+    Ok(state.settings())
+}
+
+/// Replace the whole settings document (UI sends the edited copy). Persisted atomically.
+#[tauri::command]
+#[specta::specta]
+pub async fn settings_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    mut settings: Settings,
+) -> AppResult<Settings> {
+    let previous = state.settings();
+    settings.note_user_change(&previous);
+    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
+    *state.settings.write().expect("settings lock") = settings.clone();
+    crate::services::reader::set_cache_limit_mb(&state, settings.library.pdf_cache_limit_mb);
+    if settings.general.app_icon != previous.general.app_icon {
+        crate::app_icon::apply(&app, settings.general.app_icon);
+    }
+    Ok(settings)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn profile_get(state: State<'_, AppState>) -> AppResult<Profile> {
+    Ok(state.profile())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn profile_update(state: State<'_, AppState>, profile: Profile) -> AppResult<Profile> {
+    fsutil::write_toml_atomic(&state.paths.profile(), &profile)?;
+    *state.profile.write().expect("profile lock") = profile.clone();
+    Ok(profile)
+}

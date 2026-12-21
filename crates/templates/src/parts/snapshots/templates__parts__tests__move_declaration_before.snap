@@ -1,0 +1,9 @@
+---
+source: crates/templates/src/parts/tests.rs
+expression: "changed_only(DEMO, &out)"
+---
+@@ line 36 @@
+-   parts-before: ("abstract", "toc", "list-of-figures", "list-of-tables", "acknowledgements"),
+-   parts-after: ("bibliography", "appendix", "declaration"),
++   parts-before: ("abstract", "toc", "list-of-figures", "declaration", "list-of-tables", "acknowledgements"),
++   parts-after: ("bibliography", "appendix"),

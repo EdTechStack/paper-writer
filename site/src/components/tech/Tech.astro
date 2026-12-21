@@ -1,0 +1,128 @@
+---
+/** Under the hood — editorial v1 tech grid (board node a2VM8). Facts from data seams only. */
+import { Picture } from "astro:assets";
+import typstPhoto from "~/assets/tech/typst-photo.webp";
+import latexPhoto from "~/assets/tech/latex-photo.webp";
+import heroPhoto from "~/assets/tech/hero-photo.webp";
+import zoteroPhoto from "~/assets/tech/zotero-photo.webp";
+import githubPhoto from "~/assets/tech/github-photo.webp";
+import { product } from "~/data/product";
+import { platformCells } from "./platform";
+import TechReveal from "./TechReveal.tsx";
+import styles from "./Tech.module.css";
+
+const formats: ("avif" | "webp")[] = ["avif", "webp"];
+---
+<section id="technical" data-section="technical" data-nav="light" class={styles.section} aria-labelledby="technical-title">
+  <div class={styles.inner}>
+    <h2 id="technical-title" class={styles.headline}>Under the hood.</h2>
+    <TechReveal client:visible>
+      <div class={styles.grid} data-tech-grid>
+        <div class={`${styles.col} ${styles.colSide}`}>
+          <div class={`${styles.cell} ${styles.typstCell}`} data-tech-cell>
+            <div class={styles.bg} aria-hidden="true">
+              <Picture src={typstPhoto} formats={formats} widths={[288, 576]} sizes="288px" alt="" loading="lazy" />
+            </div>
+            <h3 class={`${styles.photoTitle} ${styles.typstTitle}`}>Typst, built in</h3>
+          </div>
+          <div class={`${styles.cell} ${styles.overleafCell}`} data-tech-cell>
+            <h3 class={`${styles.overleafTitle} ${styles.gradientText}`}>Overleaf,<br />both ways</h3>
+          </div>
+          <div class={`${styles.cell} ${styles.githubCell}`} data-tech-cell>
+            <div class={styles.bg} aria-hidden="true">
+              <Picture src={githubPhoto} formats={formats} widths={[288, 576]} sizes="288px" alt="" loading="lazy" />
+            </div>
+            <h3 class={`${styles.photoTitle} ${styles.githubTitle}`}>Every version,<br />backed up to GitHub</h3>
+          </div>
+        </div>
+
+        <div class={`${styles.col} ${styles.colWide}`}>
+          <div class={styles.row}>
+            <div class={`${styles.cell} ${styles.statCell}`} data-tech-cell>
+              <p class={styles.statLabel}>Compiles in</p>
+              <p class={`${styles.statValue} ${styles.gradientText} ${styles.teal}`}>{product.compileMs} ms</p>
+            </div>
+            <div class={`${styles.cell} ${styles.latexCell}`} data-tech-cell>
+              <div class={styles.bg} aria-hidden="true">
+                <Picture src={latexPhoto} formats={formats} widths={[288, 576]} sizes="288px" alt="" loading="lazy" />
+              </div>
+              <h3 class={`${styles.photoTitle} ${styles.latexTitle}`}>LaTeX, when you need it</h3>
+            </div>
+          </div>
+          <div class={`${styles.cell} ${styles.heroCell}`} data-tech-cell>
+            <div class={styles.bg} aria-hidden="true">
+              <Picture src={heroPhoto} formats={formats} widths={[592, 1184]} sizes="592px" alt="" loading="lazy" />
+            </div>
+            <h3 class={`${styles.heroTitle} ${styles.gradientText}`}>Plain files.<br />No lock-in.</h3>
+            <p class={styles.heroSub}>.typ · .tex · .bib in a normal folder</p>
+          </div>
+          <div class={`${styles.cell} ${styles.platformsCell}`} data-tech-cell>
+            <h3 class={styles.platformsTitle}>Mac today. Windows and Linux next.</h3>
+            <div class={styles.platformsRow}>
+              {platformCells.map((cell) => (
+                <div class={styles.platform} data-platform={cell.id}>
+                  {cell.id === "mac" && (
+                    <svg class={styles.glyph} width="64" height="76" viewBox="0 0 24 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M12.152 8.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 5.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" fill={cell.glyph} />
+                    </svg>
+                  )}
+                  {cell.id === "windows" && (
+                    <svg class={styles.glyph} width="54" height="76" viewBox="0 0 24 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path d="M0 4h11.2v11.2H0zM12.8 4H24v11.2H12.8zM0 16.8h11.2V28H0zM12.8 16.8H24V28H12.8z" fill={cell.glyph} />
+                    </svg>
+                  )}
+                  {cell.id === "linux" && (
+                    <svg class={styles.glyph} width="64" height="76" viewBox="0 -2 24 28" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path fill-rule="evenodd" d="M12 1c-2.7 0-4.3 2.1-4.3 5 0 1.5.3 2.5-.7 4.1C5.7 12.3 4.3 14.6 4.3 17c0 .9.2 1.7.5 2.3-1 .4-1.7 1-1.7 1.8C3.1 22.4 5 23 6.8 23c1.1 0 2-.3 2.6-.8.8.2 1.7.3 2.6.3s1.8-.1 2.6-.3c.6.5 1.5.8 2.6.8 1.8 0 3.700-.6 3.7-1.9 0-.8-.7-1.4-1.7-1.8.3-.6.5-1.4.5-2.3 0-2.4-1.4-4.7-2.7-6.9-1-1.6-.7-2.6-.7-4.1 0-2.9-1.6-5-4.3-5zm0 10.3c-2.1 0-3.6 2.2-3.6 5.1 0 2.2 1.5 3.6 3.6 3.6s3.6-1.4 3.6-3.6c0-2.9-1.5-5.1-3.6-5.1zM10.3 5.2a1 1.3 0 1 0 0 2.6 1 1.3 0 1 0 0-2.6zm3.4 0a1 1.3 0 1 0 0 2.6 1 1.3 0 1 0 0-2.6z" fill={cell.glyph} />
+                    </svg>
+                  )}
+                  <span class={styles.badge} data-tone={cell.tone} data-platform-badge={cell.id}>
+                    <span class={styles.dot} />
+                    <span class={styles.badgeLabel}>{cell.badgeLabel}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div class={`${styles.col} ${styles.colSide}`}>
+          <div class={`${styles.cell} ${styles.sizeCell}`} data-tech-cell>
+            <p class={`${styles.statValue} ${styles.gradientText} ${styles.blue}`}>{product.downloadMb} MB</p>
+            <p class={styles.statLabel}>The whole app</p>
+          </div>
+          <div class={`${styles.cell} ${styles.zoteroCell}`} data-tech-cell>
+            <div class={styles.bg} aria-hidden="true">
+              <Picture src={zoteroPhoto} formats={formats} widths={[288, 576]} sizes="288px" alt="" loading="lazy" />
+            </div>
+            <h3 class={`${styles.photoTitle} ${styles.zoteroTitle}`}>Your Zotero library,<br />cite keys intact</h3>
+          </div>
+          <div class={styles.iconsRow}>
+            <div class={`${styles.cell} ${styles.iconCell}`} data-tech-cell>
+              <svg class={styles.glyph} width="56" height="56" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M2 8.5a15 15 0 0 1 20 0" fill="none" stroke="#30D158" stroke-width="2" stroke-linecap="round" />
+                <path d="M5 12a10.5 10.5 0 0 1 14 0" fill="none" stroke="#30D158" stroke-width="2" stroke-linecap="round" />
+                <path d="M8.5 15.5a5.5 5.5 0 0 1 7 0" fill="none" stroke="#30D158" stroke-width="2" stroke-linecap="round" />
+                <circle cx="12" cy="19" r="1.4" fill="#30D158" />
+                <path d="M3 3l18 18" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <h3 class={styles.iconLabel}>Works offline</h3>
+            </div>
+            <div class={`${styles.cell} ${styles.iconCell}`} data-tech-cell>
+              <svg class={styles.glyph} width="56" height="56" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.6" fill="#FF9F0A" />
+                <path d="M4.8 20.5c.6-3.9 3.6-6.2 7.2-6.2s6.6 2.3 7.2 6.2" fill="#FF9F0A" />
+                <path d="M3 3l18 18" fill="none" stroke="#1D1D1F" stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <h3 class={styles.iconLabel}>No account needed</h3>
+            </div>
+          </div>
+          <div class={`${styles.cell} ${styles.openCell}`} data-tech-cell>
+            <h3 class={`${styles.openTitle} ${styles.gradientText}`}>Open<br />source</h3>
+            <p class={styles.openSub}>{product.license}</p>
+          </div>
+        </div>
+      </div>
+    </TechReveal>
+  </div>
+</section>

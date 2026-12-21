@@ -1,0 +1,122 @@
+\section{Comparison}\label{sec:comparison}
+
+The two families are usually compared on a single leaderboard, which hides
+the dimensions along which they differ. This section separates effectiveness,
+efficiency, robustness and explainability, and then discusses the hybrid
+designs that try to combine the strengths.
+
+\subsection{Effectiveness}
+
+On in-domain question answering with a large training set, dense retrieval has
+a clear edge. Dune beats BM25 on open-domain QA, and later dual encoders widen
+the gap with better negatives and larger backbones
+\autocite{ballard2020twotower,underhill2021routing}. The advantage comes from semantic
+matching: the retriever can connect a question to a passage that answers it
+without sharing its wording. On collections without training data the picture
+changes. Tundra evaluated a wide range of models on eighteen datasets and found
+that BM25 remained a strong and sometimes unbeaten baseline
+\autocite{falkner2021crossdomain}. The result is not an argument against dense
+retrieval; it is an argument against assuming that a model trained on one
+distribution will transfer to another.
+
+The evaluation metric matters as well. Dense models are often tuned for
+nDCG@10 on a specific benchmark, while a downstream reader may care about
+recall at a hundred. Cumulative-gain metrics reward putting the best document
+first, whereas a retrieval-augmented generator only needs the answer somewhere
+in the context \autocite{brattle2017indexes}. Reporting only one operating
+point makes the families look more different than they are.
+
+\subsection{Efficiency and memory}
+
+Sparse retrieval keeps an inverted index whose size grows with the number of
+distinct terms. Dense retrieval keeps one vector per passage, which is small
+for single-vector models and large for late interaction. Mosaic's token-level
+vectors can require hundreds of gigabytes for a web-scale collection, which is
+why compression became a research topic of its own
+\autocite{tregarth2022rethinking}. Query latency shows the opposite pattern:
+a sparse lookup touches only posting lists, while a dense query must encode the
+query and traverse a vector index.
+
+The operational costs differ more than the benchmark tables suggest. A sparse
+index can be updated document by document. A dense index usually has to be
+rebuilt or carefully maintained when the corpus changes, and the encoder must
+be re-run for every new passage. For a thesis project with a static corpus this
+does not matter; for a news archive it decides the architecture.
+
+\subsection{Robustness}
+
+Robustness is the dimension on which the families differ most. Lexical
+retrieval is brittle to vocabulary mismatch but stable across domains, because
+it makes no learned assumptions. Dense retrieval is robust to paraphrase but
+sensitive to distribution shift: a model trained on Wikipedia questions may
+retrieve poorly for legal or biomedical text. Hybrid retrieval addresses both
+failure modes by combining a lexical score with a dense score. The combination
+can be as simple as reciprocal rank fusion, or it can be a learned re-ranker
+over the union of both candidate lists.
+
+Cross-encoder re-ranking is the strongest option when latency allows it. A
+cross-encoder reads the query and each candidate together, so it can use
+fine-grained evidence that neither first-stage family captures
+\autocite{selwyn2019passage}. MonoT5 reformulates re-ranking as sequence
+generation and reaches similar quality with a different inductive bias
+\autocite{stanhope2020scientific}. The cost is linear in the number of candidates,
+which is why the first stage still matters.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/retrieval-taxonomy}
+  \caption{A taxonomy of first-stage retrieval. The dashed branch marks
+  re-ranking, which is not a first-stage method but a common addition.}
+  \label{fig:taxonomy}
+\end{figure}
+
+\subsection{Explainability and tooling}
+
+Sparse retrieval explains itself. A user can inspect the query terms that
+matched and the weights that produced the score, and an engineer can debug a
+ranking without opening a model. Dense retrieval offers no such account: the
+score is a distance in a learned space, and the dimensions have no names. Work
+on interpretable neural IR tries to recover term-level evidence from the
+embeddings \autocite{fairbanks2020calibration}, but the explanations remain
+approximations. For settings where a ranking decision must be justified, this
+is a real cost.
+
+Tooling reinforces the difference. Sparse retrieval is supported by mature
+libraries and by every database vendor. Dense retrieval depends on a vector
+index, a GPU for fast encoding, and a training pipeline. The ecosystem is
+catching up, but the operational surface is larger. Pyserini and similar
+toolkits make both families accessible from one interface
+\autocite{galloway2021learning}, which lowers the barrier without removing it.
+
+Figure~\ref{fig:taxonomy} summarises the design space. The dashed branch marks
+re-ranking, which is not a first-stage method but a common addition. The tree
+is deliberately shallow: the interesting variation is not the choice of loss
+function but the choice of representation, because the representation decides
+what can be precomputed and what must be computed at query time.
+
+Hybrid retrieval is the pragmatic answer for most systems. A lexical retriever
+guarantees that exact matches are never lost, a dense retriever adds semantic
+recall, and a cross-encoder sorts the union. The combination is more robust
+than either part alone and is what several production search stacks use. The
+research question is how to weight the parts without a labelled development
+set, which is still open.
+
+\subsection{Guidance for practitioners}
+
+Four questions decide the architecture in practice. Does the collection change
+frequently? If so, a sparse index is easier to maintain and a dense encoder must
+be re-run for every update. Are the queries short and entity-heavy? Lexical
+matching is then hard to beat, and a dense model may add little. Is the domain
+far from the model's training data? A dense retriever needs target-domain pairs
+or a strong zero-shot model before it can be trusted. How much latency is
+available? A cross-encoder re-ranker is the cheapest way to buy accuracy when a
+few hundred candidates can be scored, but it cannot replace a first stage.
+
+The answers rarely point to a single model. A defensible default is a hybrid
+first stage with a lexical and a dense branch, followed by a cross-encoder on
+the merged list. The lexical branch protects exact matches and cold-start
+queries; the dense branch covers paraphrase; the re-ranker resolves the order.
+Each component can be evaluated separately, which makes failures easier to
+attribute than in an end-to-end pipeline. The cost is operational complexity,
+and that cost should be paid only when the evaluation shows a gain.
+

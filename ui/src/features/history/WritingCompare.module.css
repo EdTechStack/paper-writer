@@ -1,0 +1,228 @@
+/* 05A/05I Writing content: Write-like page on the canvas + glass change pill. */
+.pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  border-radius: var(--r-card);
+  background: var(--c-canvas);
+}
+
+/* ── Rendered pages ─────────────────────────────────────────────────── */
+.canvas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 24px 96px;
+}
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.page {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-diff-page);
+}
+.pageImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 840px;
+  max-height: calc(100vh - 240px);
+  border-radius: var(--r-page);
+  background: var(--c-bg);
+  box-shadow: var(--sh-diff-page);
+}
+
+/* ── Source ─────────────────────────────────────────────────────────── */
+.sourceCanvas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 24px 220px;
+}
+.fileBar {
+  display: flex;
+  padding: 0 4px;
+}
+.fileChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fileChip {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-chip);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.fileChip:hover {
+  background: var(--c-fill-hover);
+}
+.fileChip[aria-pressed="true"] {
+  background: var(--c-bg);
+  color: var(--c-text);
+  box-shadow: var(--sh-control);
+}
+.sourceSheet {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--c-bg);
+  box-shadow: var(--sh-diff-page);
+}
+.fallbackNote {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: var(--r-field);
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-text-2);
+}
+.fallbackNote strong {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+/* ── Empty / loading notes ──────────────────────────────────────────── */
+.note {
+  margin: 120px auto 0;
+  max-width: 380px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+}
+.noteLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: pointer;
+}
+
+.restore {
+  flex-shrink: 0;
+}
+
+/* 6b: latexdiff could not mark a part (Appendix A). One line, under the pane header. */
+.unmarkedNote {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 0 24px 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  font-size: 12px;
+  line-height: 16px;
+}
+.unmarkedIcon {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+.unmarkedText {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text-2);
+}
+.unmarkedLink {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: default;
+}
+.unmarkedLink:hover {
+  text-decoration: underline;
+}
+
+/* ── Glass stats pill (05a rule 7: shared 36 px bottom bar) ───────────── */
+.pill {
+  gap: 14px;
+  padding-inline: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  z-index: 2;
+}
+.pillAdded {
+  font-weight: 600;
+  color: var(--c-words-added);
+}
+.pillRemoved {
+  font-weight: 600;
+  color: var(--c-words-removed);
+}
+.pillText {
+  color: var(--c-text-2);
+}
+.pillLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--c-accent);
+  cursor: default;
+}
+.pillLink:hover {
+  text-decoration: underline;
+}
+.pillDivider {
+  width: 0.5px;
+  height: 16px;
+  background: var(--c-history-divider);
+}
+.pillNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pillButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.pillButton:hover {
+  background: var(--c-fill-hover);
+  color: var(--c-text);
+}

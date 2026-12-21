@@ -1,0 +1,40 @@
+\section{Background}\label{sec:background}
+
+A language model assigns a probability to the next token given the tokens
+before it. Scaling the model and the data makes the distribution sharper and the
+generated text more fluent \autocite{ferraro2020selecting}. It does not make the model a
+database. Facts are stored implicitly in the weights, they cannot be inspected,
+and they go stale as soon as the world changes.
+
+Retrieval adds an explicit memory. A corpus is split into passages, each passage
+is represented by a key, and a query is matched against the keys. The quality of
+the system depends on three choices: how passages are cut, how they are
+represented, and how the top candidates are re-ranked before the generator sees
+them.
+
+\subsection{Sparse representations}\label{sec:background-sparse}
+
+A sparse representation has one coordinate per vocabulary term. Most
+coordinates are zero, which is why the representation is called sparse. The
+inverted index stores, for every term, the list of passages that contain it, so
+scoring a query touches only the postings of its terms. The representation is
+interpretable: a high score has a short explanation in terms of shared words.
+
+\subsection{Dense representations}\label{sec:background-dense}
+
+A dense representation maps a passage to a fixed-length vector of real numbers.
+A dual encoder trains one tower for passages and one for queries so that a
+relevant pair lands close in the shared space \autocite{ballard2020twotower}. The
+vectors are short, so a nearest-neighbour index can search millions of passages
+in milliseconds. The representation is learned, so it captures paraphrase and
+synonymy that a lexical index misses, but it is also opaque.
+
+\subsection{Hybrid retrieval}\label{sec:background-hybrid}
+
+Sparse and dense retrieval fail differently. Lexical retrieval misses paraphrases
+and is sensitive to vocabulary mismatch; dense retrieval can miss exact
+identifiers, numbers and rare names. Hybrid systems combine both scores, either
+by weighted summation or by reciprocal rank fusion, and consistently improve
+over either family alone \autocite{thornbury2021passage}.
+
+\foreach \i in {1,...,17}{\surveyfiller\par}

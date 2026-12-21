@@ -1,0 +1,19 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@3
+---
+== Sequence- vs. token-level retrieval
+
+#tw-changed[#metadata(1)<tw-change-1>#figure(
+  table(
+    columns: 3,
+    [*Model*], [*Granularity*], [*Critique*],
+    [Lattice-Seq], [sequence], [no],
+    [Tessera], [segment], [yes],
+  ),
+  caption: [Retrieval granularity by model.],
+) <tab:granularity>]
+
+While Lattice-Sequence commits to one passage.

@@ -1,0 +1,171 @@
+{
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+    "facets": {},
+    "total-results": 5,
+    "items": [
+      {
+        "title": [
+          "Two-Tower Models for Open-Domain Passage Search"
+        ],
+        "DOI": "10.5555/2020.1857",
+        "type": "proceedings-article",
+        "publisher": "Northgate Academic Press",
+        "author": [
+          {
+            "given": "Rosa",
+            "family": "Ballard",
+            "sequence": "first"
+          },
+          {
+            "given": "Caspar",
+            "family": "Rothwell",
+            "sequence": "first"
+          },
+          {
+            "given": "Nina",
+            "family": "Underhill",
+            "sequence": "first"
+          },
+          {
+            "given": "Ada",
+            "family": "Whitlock",
+            "sequence": "first"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2020
+            ]
+          ]
+        },
+        "container-title": [
+          "Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)"
+        ],
+        "page": "6372-6384",
+        "volume": "32",
+        "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+      },
+      {
+        "title": [
+          "Entity-Aware Negative Sampling for Dense Retrieval"
+        ],
+        "DOI": "10.5555/2019.1111",
+        "type": "proceedings-article",
+        "publisher": "Northgate Academic Press",
+        "author": [
+          {
+            "given": "Hana",
+            "family": "Keller",
+            "sequence": "first"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2019
+            ]
+          ]
+        },
+        "container-title": [
+          "TACL"
+        ],
+        "page": "7381-7395",
+        "volume": "32",
+        "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+      },
+      {
+        "title": [
+          "Contrastive Objectives for Unsupervised Passage Search"
+        ],
+        "DOI": "10.5555/2021.2222",
+        "type": "proceedings-article",
+        "publisher": "Northgate Academic Press",
+        "author": [
+          {
+            "given": "Ingrid",
+            "family": "Voss",
+            "sequence": "first"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2021
+            ]
+          ]
+        },
+        "container-title": [
+          "ICLR"
+        ],
+        "page": "1770-1785",
+        "volume": "32",
+        "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+      },
+      {
+        "title": [
+          "Term-Impact Scoring for Inverted Indexes"
+        ],
+        "DOI": "10.5555/2022.3333",
+        "type": "proceedings-article",
+        "publisher": "Northgate Academic Press",
+        "author": [
+          {
+            "given": "Dario",
+            "family": "Gagnon",
+            "sequence": "first"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2022
+            ]
+          ]
+        },
+        "container-title": [
+          "TMLR"
+        ],
+        "page": "6818-6838",
+        "volume": "32",
+        "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+      },
+      {
+        "title": [
+          "Smoothing Term Weights in Ad Hoc Search"
+        ],
+        "DOI": "10.5555/2021.4444",
+        "type": "proceedings-article",
+        "publisher": "Northgate Academic Press",
+        "author": [
+          {
+            "given": "Mira",
+            "family": "Oakhurst",
+            "sequence": "first"
+          }
+        ],
+        "issued": {
+          "date-parts": [
+            [
+              2021
+            ]
+          ]
+        },
+        "container-title": [
+          "SIGIR"
+        ],
+        "page": "1723-1727",
+        "volume": "32",
+        "abstract": "We study retrieval and generation with a small, reproducible setup and report where it helps and where it fails."
+      }
+    ],
+    "items-per-page": 5,
+    "query": {
+      "start-index": 0,
+      "search-terms": null
+    }
+  }
+}

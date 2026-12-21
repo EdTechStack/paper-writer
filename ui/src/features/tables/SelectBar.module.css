@@ -1,0 +1,82 @@
+/* Paper 01I / 08C "Selection Bar": on the shared 36 px glass bottom line (05a rule 7). */
+.wrap {
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.bar {
+  gap: 4px;
+  padding-right: 4px;
+  padding-left: 14px;
+  pointer-events: auto;
+}
+.count {
+  padding-right: 10px;
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 17px;
+  white-space: nowrap;
+}
+.sep {
+  flex-shrink: 0;
+  width: 0.5px;
+  height: 18px;
+  background: var(--c-separator);
+}
+.sepEnd {
+  margin-inline: 2px;
+}
+.action {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  height: 30px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 17px;
+  white-space: nowrap;
+  transition: background var(--fade-fast);
+}
+.action:hover {
+  background: var(--c-accent-soft);
+}
+/* 08C "Copy BibTeX": accent pill, radius 15, padding 11/14, 12 px label. */
+.primary {
+  margin-left: 2px;
+  padding-right: 14px;
+  padding-left: 11px;
+  border-radius: 15px;
+  background: var(--c-accent);
+  box-shadow: var(--sh-primary);
+  color: var(--c-bg);
+  font-size: 12px;
+  line-height: 16px;
+}
+.primary:hover {
+  background: var(--c-accent-hover);
+}
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  color: var(--c-text-3);
+  transition: background var(--fade-fast);
+}
+.close:hover {
+  background: var(--c-fill-hover);
+}

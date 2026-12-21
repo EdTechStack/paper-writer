@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <link href="http://arxiv.org/api/query?search_query%3D%26id_list%3D9912.10274%26start%3D0%26max_results%3D1" rel="self" type="application/atom+xml"/>
+  <title type="html">ArXiv Query: search_query=&amp;id_list=9912.10274</title>
+  <id>http://arxiv.org/api/query?search_query=&amp;id_list=9912.10274</id>
+  <updated>2026-12-10T00:00:00-05:00</updated>
+  <opensearch:totalResults xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">1</opensearch:totalResults>
+  <opensearch:startIndex xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">0</opensearch:startIndex>
+  <opensearch:itemsPerPage xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">1</opensearch:itemsPerPage>
+  <entry>
+    <id>http://arxiv.org/abs/9912.10274v1</id>
+    <updated>2026-01-05T00:00:00Z</updated>
+    <published>2020-02-09T00:00:00Z</published>
+    <title>Two-Tower Models for Open-Domain Passage Search</title>
+    <summary>We describe a small, reproducible study of retrieval and generation. The paper defines the task, reports results on public benchmarks and lists its limitations.</summary>
+    <author><name>Rosa Ballard</name></author>
+    <author><name>Caspar Rothwell</name></author>
+    <author><name>Nina Underhill</name></author>
+    <author><name>Ada Whitlock</name></author>
+    <arxiv:comment xmlns:arxiv="http://arxiv.org/schemas/atom">Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)</arxiv:comment>
+    <arxiv:journal_ref xmlns:arxiv="http://arxiv.org/schemas/atom">Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)  (2020) 6372-6384</arxiv:journal_ref>
+    <link href="http://arxiv.org/abs/9912.10274v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/9912.10274v1" rel="related" type="application/pdf"/>
+  </entry>
+</feed>

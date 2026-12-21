@@ -1,0 +1,45 @@
+# Blank LaTeX document (Issue 6 §5): article class, no chapters; add sections
+# in the editor (New chapter / Add figure).
+schema = 1
+id = "latex-blank"
+version = "1.0.0"
+name = "Blank LaTeX"
+engine = "latex"
+builtin = true
+unofficial = false
+badge = "Built-in"
+credit = "Paper Writer · MIT"
+kinds = ["phd-dissertation", "paper", "seminar-report", "masters-thesis", "bachelors-thesis", "expose"]
+
+[latex]
+main = "main.tex"
+compiler = "pdflatex"
+bibliography = "none"
+include = "input"
+chapter_command = "section"
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+target = { command = "title" }
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+target = { command = "author" }
+
+[[fields]]
+key = "date"
+label = "Date"
+type = "date"
+icon = "calendar"
+target = { command = "date" }
+
+[scaffold]
+files = ["figures/.gitkeep"]

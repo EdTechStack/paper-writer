@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist mono",
+        "createdAt": "2026-11-08T08:56:47.827Z",
+        "reason": "Design spec: Paper file 'Thesis App' and docs/plan/00-overview.md §7.2 mandate Geist Mono for eyebrows/kbd hints"
+      }
+    ]
+  }
+}

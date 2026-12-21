@@ -1,0 +1,294 @@
+import { t } from "~/i18n";
+/**
+ * 02B Highlights: a centered 720 column — title, "14 from <paper> · @key",
+ * one filter & sort button, groups per page. Items: color bar, serif quote,
+ * note (click to edit inline), cite keys, "Used in … · edited …", "p. 2 ↗"
+ * (hover: "Show in paper →"). Items can be dragged into an editor as a Typst
+ * quote.
+ */
+import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { Button, FilterSortButton, type FilterSortSection } from "~/components";
+import { Pencil } from "~/design/icons";
+import { quoteText } from "~/features/research";
+import { editorNav } from "~/features/write/seams";
+import type { HighlightColor, HighlightDto, PaperDetail } from "~/ipc/client";
+import { now } from "~/shell/stores";
+import { colorVar, editedLabel, noteText, quoted, usedInLabel } from "./format";
+import {
+  filterHighlights,
+  groupHighlights,
+  highlightCounts,
+  HIGHLIGHT_SHOWS,
+  SHOW_LABEL,
+  SORT_LABEL,
+  type HighlightShow,
+  type HighlightSort,
+} from "./highlightsModel";
+import type { PaperStore } from "./store";
+import s from "./Highlights.module.css";
+
+export type HighlightsViewProps = {
+  store: PaperStore;
+  detail: PaperDetail;
+  onShowInPaper: (h: HighlightDto) => void;
+  onQuote: (h: HighlightDto) => void;
+  /** 07S "Back to the paper" (the reader's Paper mode). */
+  onBack: () => void;
+};
+
+/** Deep links (07S) set the starting filter before the view mounts. */
+export const highlightsScreenState: { color?: HighlightColor | null; withNotes?: boolean } = {};
+
+export function HighlightsView(props: HighlightsViewProps) {
+  const [show, setShow] = createSignal<HighlightShow>(highlightsScreenState.color ?? (highlightsScreenState.withNotes ? "notes" : "all"));
+  highlightsScreenState.color = undefined;
+  highlightsScreenState.withNotes = undefined;
+  const [sort, setSort] = createSignal<HighlightSort>("page");
+  const [selected, setSelected] = createSignal<string | null>(null);
+  const [editing, setEditing] = createSignal<string | null>(null);
+
+  const all = () => props.store.highlights().data ?? [];
+  const counts = createMemo(() => highlightCounts(all()));
+  const filtered = createMemo(() => filterHighlights(all(), show()));
+  const groups = createMemo(() => groupHighlights(filtered(), sort()));
+
+  const subtitle = () => {
+    const paper = props.detail.row.title;
+    if (show() === "all") return `${counts().all} ${t("research.from")} ${paper}`;
+    return `${SHOW_LABEL[show()]} · ${filtered().length} ${t("research.of")} ${counts().all} ${t("research.highlights").toLowerCase()} ${t("research.from")} ${paper}`;
+  };
+
+  const sections = (): FilterSortSection[] => [
+    {
+      id: "show",
+      label: t("research.filter"),
+      value: show(),
+      options: HIGHLIGHT_SHOWS.map((v) => ({
+        value: v,
+        label: SHOW_LABEL[v],
+        count: v === "all" ? counts().all : v === "notes" ? counts().notes : counts().by[v],
+      })),
+      onChange: (v) => setShow(v as HighlightShow),
+    },
+    {
+      id: "sort",
+      label: "Sort by",
+      value: sort(),
+      options: (Object.keys(SORT_LABEL) as HighlightSort[]).map((k) => ({ value: k, label: SORT_LABEL[k] })),
+      onChange: (v) => setSort(v as HighlightSort),
+    },
+  ];
+
+  return (
+    <div class={s.scroll}>
+      <div class={s.column}>
+        <header class={s.header}>
+          <div class={s.headText}>
+            <h2 class={s.title}>{t("research.highlights")}</h2>
+            <div class={s.sub}>
+              <span>{subtitle()} ·</span>
+              <span class={s.key}>@{props.detail.row.citekey}</span>
+              <Show when={show() !== "all"}>
+                <span>· {SORT_LABEL[sort()].toLowerCase()}</span>
+              </Show>
+            </div>
+          </div>
+          <FilterSortButton sections={sections()} />
+        </header>
+        <Show
+          when={groups().length}
+          fallback={
+            <div class={s.empty} role="status">
+              <div class={s.emptyIcon} aria-hidden="true">
+                <Pencil size={18} />
+              </div>
+              <Show
+                when={all().length}
+                fallback={
+                  <>
+                    <p class={s.emptyText}>{t("highlights.empty")}</p>
+                    <Button variant="link" onClick={props.onBack}>
+                      {t("highlights.backToPaper")}
+                    </Button>
+                  </>
+                }
+              >
+                <p class={s.emptyText}>{t("highlights.noMatch")}</p>
+                <Button variant="link" onClick={() => setShow("all")}>
+                  {t("highlights.showAllColors")}
+                </Button>
+              </Show>
+            </div>
+          }
+        >
+          <For each={groups()}>
+            {(g, gi) => (
+              <section class={s.group} classList={{ [s.groupFirst!]: gi() === 0 }}>
+                <div class={s.groupHead}>
+                  <div class={s.groupTitle}>
+                    <span class={s.groupName}>{g.title}</span>
+                    <Show when={g.detail}>
+                      <span class={s.groupDetail}>· {g.detail}</span>
+                    </Show>
+                  </div>
+                  <span class={s.groupCount}>{g.items.length}</span>
+                </div>
+                <For each={g.items}>
+                  {(h) => (
+                    <Item
+                      h={h}
+                      selected={selected() === h.id}
+                      editing={editing() === h.id}
+                      onSelect={() => setSelected(h.id)}
+                      onEdit={() => setEditing(h.id)}
+                      onSave={(note) => {
+                        setEditing(null);
+                        if (note !== (h.note ?? "")) void props.store.updateHighlight(h.id, { note });
+                      }}
+                      onCancel={() => setEditing(null)}
+                      onShow={() => props.onShowInPaper(h)}
+                    />
+                  )}
+                </For>
+              </section>
+            )}
+          </For>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function Item(props: {
+  h: HighlightDto;
+  selected: boolean;
+  editing: boolean;
+  onSelect: () => void;
+  onEdit: () => void;
+  onSave: (note: string) => void;
+  onCancel: () => void;
+  onShow: () => void;
+}) {
+  const used = () => usedInLabel(props.h.used_in);
+  const edited = () => editedLabel(props.h, now());
+  return (
+    <article
+      class={s.item}
+      classList={{ [s.itemSelected!]: props.selected }}
+      tabIndex={0}
+      draggable={!props.editing}
+      onClick={props.onSelect}
+      onFocus={props.onSelect}
+      onDragStart={(e) => {
+        const text = props.h.kind === "area" ? `@${props.h.citekey}[p. ${props.h.page + 1}]` : quoteText(props.h.text, props.h.citekey, props.h.page);
+        e.dataTransfer?.setData("text/plain", text);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) props.onShow();
+      }}
+    >
+      <div class={s.bar} style={{ background: props.h.kind === "section" ? "var(--c-accent)" : colorVar(props.h.color) }} />
+      <div class={s.body}>
+        <Show when={props.h.kind !== "area"} fallback={<div class={s.quote}>{t("research.areaHighlight")}</div>}>
+          <div class={s.quote}>{quoted(props.h.text)}</div>
+        </Show>
+        <Show
+          when={props.editing}
+          fallback={
+            <Show
+              when={props.h.note || props.h.note_cites.length}
+              fallback={
+                <Show when={props.selected}>
+                  <button type="button" class={s.addNote} onClick={props.onEdit}>
+                    {t("research.addANote")}
+                  </button>
+                </Show>
+              }
+            >
+              <div class={s.noteRow}>
+                <button type="button" class={s.note} title={t("research.editNote")} onClick={props.onEdit}>
+                  {noteText(props.h.note, props.h.note_cites)}
+                </button>
+                <For each={props.h.note_cites}>{(k) => <span class={s.cite}>@{k}</span>}</For>
+              </div>
+            </Show>
+          }
+        >
+          <InlineNote initial={props.h.note ?? ""} onSave={props.onSave} onCancel={props.onCancel} />
+        </Show>
+        <Show when={used() || (props.selected && edited())}>
+          <div class={s.foot}>
+            <Show when={used()}>
+              <button
+                type="button"
+                class={s.used}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const u = props.h.used_in.find((x) => !x.lost);
+                  if (u) void editorNav.open({ path: u.file, offset: u.offset, flash: true, center: true });
+                }}
+              >
+                {used()}
+              </button>
+            </Show>
+            <Show when={edited()}>
+              <span class={s.edited}>· {edited()}</span>
+            </Show>
+          </div>
+        </Show>
+      </div>
+      <div class={s.trail}>
+        <Show
+          when={props.selected}
+          fallback={
+            <button type="button" class={s.pageLink} onClick={props.onShow} title={t("research.showInPaper")}>
+              {t("research.p")} {props.h.page + 1} ↗
+            </button>
+          }
+        >
+          <button type="button" class={s.show} onClick={props.onShow}>
+            {t("research.showInPaper2")}
+          </button>
+        </Show>
+      </div>
+    </article>
+  );
+}
+
+function InlineNote(props: { initial: string; onSave: (v: string) => void; onCancel: () => void }) {
+  let ta!: HTMLTextAreaElement;
+  let done = false;
+  const fit = () => {
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+  };
+  onMount(() => {
+    fit();
+    ta.focus();
+  });
+  const end = (save: boolean) => {
+    if (done) return;
+    done = true;
+    if (save) props.onSave(ta.value.trim());
+    else props.onCancel();
+  };
+  return (
+    <textarea
+      ref={ta}
+      class={s.noteField}
+      rows={1}
+      value={props.initial}
+      placeholder={t("research.addANote")}
+      onInput={fit}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          end(true);
+        } else if (e.key === "Escape") end(false);
+      }}
+      onBlur={() => end(true)}
+    />
+  );
+}

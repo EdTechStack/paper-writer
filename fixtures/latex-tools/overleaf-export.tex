@@ -1,0 +1,80 @@
+% !TEX root = main.tex
+% !TEX program = pdflatex
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% A small Overleaf-style project export
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage[round]{natbib}
+
+\title{Reproducible Experiments with Small Retrieval Models}
+\author{Max M\"uller and Zo\"e Durand}
+\date{2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a small and reproducible setup for retrieval experiments. The pipeline fits on a laptop, uses public data, and runs in under an hour. We report results for three model sizes and release the configuration files.
+\end{abstract}
+
+\section{Setup}
+\label{sec:setup}
+The project has one main file and three included chapters. Figure files live in the \texttt{figures} folder, and the bibliography lives in \texttt{refs.bib}. A reader can rebuild every table with \verb|make -C experiments|.
+
+The main packages are \texttt{amsmath} for formulas and \texttt{booktabs} for tables. We use pdfLaTeX because the text contains only a few accented names such as M\"uller and Durand.
+
+\section{Data}
+\label{sec:data}
+The collection contains questions from two public sources. We remove duplicates and questions shorter than three tokens. The final set has ten thousand questions and about two hundred thousand passages. Table~\ref{tab:sizes} lists the exact counts.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrr}
+\toprule
+Split & Questions & Passages \\
+\midrule
+Train & 7,800 & 161,200 \\
+Dev & 1,100 & 22,400 \\
+Test & 1,100 & 21,700 \\
+\bottomrule
+\end{tabular}
+\caption{Number of questions and passages per split.}
+\label{tab:sizes}
+\end{table}
+
+\section{Model}
+\label{sec:model}
+Every passage is encoded once. The score of a question and a passage is the dot product of their vectors:
+\[
+s(q,p) = \frac{v_q \cdot v_p}{\lVert v_q \rVert \, \lVert v_p \rVert}.
+\]
+We train with a contrastive loss and a small learning rate. The smallest model has two million parameters, the middle model has eight million, and the largest model has thirty million.
+
+\section{Experiments}
+\label{sec:experiments}
+We run each configuration three times and report the mean. The middle model is the best trade-off between speed and quality. The largest model gains less than one point over the middle model and needs five times as much memory.
+
+The first chapter of the appendix contains the full configuration. The second chapter lists the commands that reproduce every figure. The third chapter records the hardware used for the timing runs.
+
+\input{chapters/appendix-config}
+\input{chapters/appendix-figures}
+\input{chapters/appendix-hardware}
+
+\section{Conclusion}
+\label{sec:conclusion}
+A laptop-scale pipeline is enough for careful retrieval experiments. The main cost is encoding the collection, and a small model is often sufficient. We hope the released files make it easy to check and extend our results.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

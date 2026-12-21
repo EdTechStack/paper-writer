@@ -1,0 +1,36 @@
+\chapter{Introduction}
+\label{chap:intro}
+
+A service technician does not read documentation from beginning to end. They
+arrive with a symptom, a machine model and a revision number, and they need the
+one paragraph that explains what to do next. Search is therefore the primary
+interface to maintenance knowledge, and its failure modes have real cost: a
+wrong torque value, a missing safety step, a procedure that belongs to an older
+revision. A retreival system that returns an old page is worse than none.
+
+Retrieval-augmented generation offers a way to make this interaction
+conversational \parencite{abernathy2020selecting}. The retriever finds passages, the
+language model writes an answer, and the answer can cite its sources. But the
+same technology also makes the revision problem worse: a fluent answer hides
+which document it came from unless the system is explicit about it.
+
+\section{Problem}
+
+We study retrieval over a corpus that changes every quarter. Each page belongs
+to a product family, a manual revision and a language. Queries usually mention
+the family implicitly (the technician selects it in the app) but rarely mention
+the revision. The system must infer which revisions are compatible with the
+machine that is being serviced.
+
+\section{Contributions}
+
+\begin{itemize}
+  \item A revision-aware index that stores the validity interval of every page.
+  \item A hybrid retriever that combines BM25 and dense vectors
+        \parencite{ballard2020twotower}.
+  \item An evaluation protocol that penalises answers from incompatible
+        revisions, not only wrong passages.
+\end{itemize}
+
+Chapter~\ref{chap:data} describes the corpus, Chapter~\ref{chap:system} the
+retrieval pipeline, and Chapter~\ref{chap:results} the experiments.

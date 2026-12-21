@@ -1,0 +1,39 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--c-scrim);
+}
+.scrimLight {
+  background: var(--c-scrim-light);
+}
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* % = the layer's content box, which already excludes the top padding */
+  max-height: calc(100% - 24px);
+  border-radius: var(--r-sheet);
+  background: var(--c-bg);
+  box-shadow: var(--sh-sheet);
+  outline: none;
+}
+.sheet:focus,
+.sheet:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-sheet);
+}
+.glass {
+  overflow: clip;
+  background: var(--glass-palette-bg);
+  -webkit-backdrop-filter: var(--glass-palette-blur);
+  backdrop-filter: var(--glass-palette-blur);
+}

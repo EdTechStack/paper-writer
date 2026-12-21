@@ -1,0 +1,57 @@
+---
+title: "Citations"
+description: "Cite papers with @, keep refs.bib in sync and fix missing fields in the Citations view."
+readingTime: 4
+---
+
+# Citations
+
+Paper Writer keeps your citations tied to your library. Each paper has a cite key, `refs.bib` stays in sync automatically, and the **Citations** view shows what is missing before you submit.
+
+## Cite a paper
+
+In **Manuscript**, type `@` and the first letters of an author, title or key. A list of papers from your library appears.
+
+- Press **↩** to insert `@key`.
+- Press **⌥↩** to insert a page reference such as `@key[p. 4]`.
+- Press **⌘↩** to pick a highlight and insert it as a quote.
+- With a paper highlighted in the list, **Open** shows the paper in the reader.
+
+In LaTeX projects write `\cite{key}` or `\parencite{key}` as usual. The bibliography style comes from your template and **Document Settings**.
+
+The preview uses the real reference from your library, so a typo in a key shows up as an unresolved citation right away.
+
+## Cite keys
+
+New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernathy2020selecting`. The first author's family name is lowercased and folded (`ü` becomes `u`), the year is added and then the first significant word of the title. Collisions get `b`, `c` and so on.
+
+Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
+
+You can change the default pattern in **Settings › Citations**. There you can also turn **Citation autocomplete** on or off and choose whether cite keys are shown under paper titles.
+
+## refs.bib stays in sync
+
+`refs.bib` contains every paper in the project's library, so any key you type can compile; Typst prints only the entries you cite. Paper Writer writes `refs.bib` automatically after a short pause.
+
+- Edit a paper's details in the library or **Edit Entry** and `refs.bib` is updated.
+- Edit `refs.bib` by hand and the changed fields flow back into the library.
+- Entries below the `% Managed by Paper Writer` marker stay untouched. They appear in **Citations** as **Not in library** with an **Add** action.
+
+## Citations view
+
+Open **Citations** in the sidebar. The header shows how many references are cited, uncited and need attention. Use the filters **All**, **Cited**, **Uncited** and **Needs fix** to focus.
+
+| Status | Meaning | What fixes it |
+|---|---|---|
+| **Complete** | All required fields are present | Nothing to do |
+| **Missing DOI** | An article or conference paper has no DOI or arXiv id | **Fetch from Crossref** or **Edit Entry** |
+| **Missing pages** | A journal or conference entry has no page range | **Edit Entry** or fetch from Crossref |
+| **Key not found** | The manuscript cites a key that is not in `refs.bib` | **Did you mean …?** or add the paper |
+| **Not in library** | The key exists only in `refs.bib` | **Add** copies it into the library |
+| **Duplicate** | Two entries share a DOI | **Merge** keeps one paper |
+
+Select a reference to open the inspector. It shows the formatted entry in **IEEE** and **APA** styles, where the paper is used in your chapters and notes, and the raw **BibTeX** block with **Copy**. Use **Open Paper** to jump to the PDF or **Edit Entry** to change the fields in a form. Conference and journal entries validate the fields you change.
+
+## Where the data lives
+
+Each paper is a file under `library/papers/<cite-key>.toml`. The bibliography is `refs.bib` at the project root. Both are plain files in the project folder and are backed up with GitHub backup. See [Importing from Zotero](zotero.md) for bringing in existing keys and [Exporting for submission](exporting.md) for the final PDF.

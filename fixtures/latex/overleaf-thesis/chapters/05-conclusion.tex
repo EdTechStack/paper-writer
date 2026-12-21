@@ -1,0 +1,20 @@
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+This thesis asked when lexical retrieval beats dense retrieval on technical
+documents. The answer is narrower than the current literature suggests. Sparse
+retrieval wins whenever the query contains an identifier, a part number or a
+quoted error message. Dense retrieval wins on paraphrases and on questions
+that mix two languages. Neither dominates, and the fusion of the two is cheap
+enough to be the default.
+
+Three practical lessons follow. First, revision-aware evaluation changes the
+ranking: a system that retrieves the right page from the wrong manual revision
+is not useful. Second, index size matters more than encoder size in a desktop
+application. Third, a simple rank fusion is a strong baseline that any learned
+fusion must beat before it is worth the complexity.
+
+Future work should study incremental index updates. The current pipeline
+rebuilds the dense index for every corpus revision, which is acceptable for a
+monthly manual release but not for a live wiki. Streaming HNSW insertion and
+quantised storage are the obvious next steps \parencite{yarrow2020learning}.

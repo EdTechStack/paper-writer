@@ -1,0 +1,241 @@
+/* 02B Highlights (Paper IJ4-0): centered 720 column. */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.column {
+  width: 720px;
+  max-width: calc(100% - 48px);
+  margin: 0 auto;
+  padding: 44px 0 64px;
+}
+.header {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.headText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: var(--w-bold);
+  letter-spacing: -0.02em;
+}
+.sub {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.key {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 12px;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 48px 0;
+  color: var(--c-text-4);
+  font-size: 13px;
+  text-align: center;
+}
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 10px;
+  color: var(--c-accent);
+  background: var(--c-bg);
+  border-radius: 12px;
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.emptyText {
+  max-width: 300px;
+  margin: 0;
+  color: var(--c-text-2);
+  line-height: 18px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+}
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 32px 0 6px;
+}
+.groupFirst .groupHead {
+  padding-top: 28px;
+}
+.groupTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.groupName {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+}
+.groupDetail {
+  color: var(--c-text-4);
+  font-size: 13px;
+  line-height: 18px;
+}
+.groupCount {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 18px;
+}
+.item {
+  display: flex;
+  gap: 16px;
+  margin: 0 -14px;
+  padding: 14px 14px 16px;
+  border-radius: 10px;
+  outline: none;
+  cursor: default;
+  position: relative;
+}
+.item::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 0.5px;
+  background: var(--c-separator);
+}
+.itemSelected {
+  background: var(--c-field);
+}
+.itemSelected::after {
+  opacity: 0;
+}
+.bar {
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.quote {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 17px;
+  line-height: 25px;
+}
+.noteRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.note,
+.addNote {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  text-align: left;
+  cursor: text;
+}
+.addNote {
+  color: var(--c-text-4);
+}
+.cite {
+  color: var(--c-accent);
+  font-family: var(--f-code);
+  font-size: 11.5px;
+  line-height: 19px;
+}
+.noteField {
+  width: 100%;
+  padding: 6px 8px;
+  margin: -2px -8px;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  resize: none;
+  outline: none;
+}
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+.used {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: var(--w-semibold);
+  cursor: pointer;
+}
+.edited {
+  color: var(--c-text-4);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.trail {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  width: 112px;
+  padding-top: 4px;
+}
+.pageLink,
+.show {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-4);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.show {
+  color: var(--c-accent);
+  font-weight: var(--w-semibold);
+}

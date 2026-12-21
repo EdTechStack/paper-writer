@@ -1,0 +1,59 @@
+.window {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: var(--window-inset);
+  overflow: hidden;
+  background: var(--c-bg);
+}
+.sidebarSlot {
+  flex-shrink: 0;
+  height: 100%;
+  will-change: transform;
+}
+.hidden {
+  display: none;
+}
+/* A7 while the sidebar animates: --sb-w springs between 0 and the card width
+   (--sb-full) and may overshoot both ways. Slot width follows (clamped at 0),
+   the card slides with it (clamped at rest), and an overshoot past 0 swings
+   the main column left for a moment. */
+.sliding .sidebarSlot {
+  width: max(0px, var(--sb-w));
+  translate: calc(min(var(--sb-w), var(--sb-full)) - var(--sb-full)) 0;
+}
+.sliding .main {
+  translate: min(0px, var(--sb-w)) 0;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* Swap wrapper for the route view: same box the view had (flex child), and the
+   containing block for the leaving ghost (A1–A3). */
+.route {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.bare {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--c-bg);
+}

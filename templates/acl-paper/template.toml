@@ -1,0 +1,61 @@
+# ACL-style paper scaffold (Issue 6 §5). `acl.sty` is not part of TeX Live;
+# `twacl.sty` is our own minimal look-alike (MIT), not the official ACL style.
+schema = 1
+id = "acl-paper"
+version = "1.0.0"
+name = "ACL Paper"
+engine = "latex"
+builtin = true
+unofficial = false
+badge = "twacl.sty"
+badge_mono = true
+credit = "Self-written ACL look-alike (twacl.sty) · Paper Writer · MIT"
+kinds = ["paper", "seminar-report"]
+
+[latex]
+main = "main.tex"
+compiler = "pdflatex"
+bibliography = "bibtex"
+include = "input"
+chapter_command = "section"
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+target = { command = "title" }
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+target = { command = "author" }
+
+[[fields]]
+key = "date"
+label = "Date"
+type = "date"
+icon = "calendar"
+target = { command = "date" }
+
+[scaffold]
+files = ["twacl.sty", "refs.bib", "figures/.gitkeep"]
+
+[[scaffold.chapters]]
+file = "chapters/01-introduction.tex"
+title = { en = "Introduction", de = "Einleitung" }
+target_words = 800
+
+[[scaffold.chapters]]
+file = "chapters/02-related-work.tex"
+title = { en = "Related Work", de = "Verwandte Arbeiten" }
+target_words = 800
+
+[[scaffold.chapters]]
+file = "chapters/03-conclusion.tex"
+title = { en = "Conclusion", de = "Fazit" }
+target_words = 400

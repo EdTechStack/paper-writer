@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/EdTechStack/paper-writer/discussions/categories/q-a
+    about: Ask in Discussions › Q&A. Include your app and macOS version.
+  - name: Ideas and feature requests
+    url: https://github.com/EdTechStack/paper-writer/discussions/categories/ideas
+    about: Propose a feature in Discussions › Ideas before opening a pull request.
+  - name: Report a security vulnerability
+    url: https://github.com/EdTechStack/paper-writer/security/advisories/new
+    about: Report privately. Never open a public issue for a security problem.

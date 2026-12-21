@@ -1,0 +1,80 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 4px 4px;
+  width: 236px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+}
+.month {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: var(--w-semibold);
+  color: var(--c-text);
+}
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-item);
+  color: var(--c-text-3);
+  transition: background-color var(--fade-fast);
+}
+.nav:hover {
+  background: var(--c-fill-hover);
+}
+.nav:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.weekdays,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  justify-items: center;
+}
+.weekdays span {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--c-text-4);
+}
+.grid {
+  row-gap: 2px;
+}
+.day {
+  width: 30px;
+  height: 28px;
+  border-radius: var(--r-item);
+  font-size: 12.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+  transition:
+    background-color var(--fade-fast),
+    color var(--fade-fast);
+}
+.day:hover {
+  background: var(--c-fill-hover);
+}
+.day:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.out {
+  color: var(--c-text-5);
+}
+.today {
+  color: var(--c-accent);
+  font-weight: var(--w-semibold);
+}
+.selected,
+.selected:hover {
+  background: var(--c-accent);
+  color: var(--c-bg);
+  font-weight: var(--w-semibold);
+}

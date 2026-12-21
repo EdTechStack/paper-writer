@@ -1,0 +1,40 @@
+---
+/** Templates strip (board node a2TZ1): headline + slow marquee of supported names. */
+import { templateNames, type TemplateName } from "~/data/templates";
+import styles from "./TemplatesStrip.module.css";
+
+const family = (font: TemplateName["font"]) =>
+  font === "serif" || font === "serif-italic" ? "var(--font-serif)" : font === "mono" ? "var(--font-mono)" : "var(--font-sans)";
+
+const itemStyle = (t: TemplateName) =>
+  [
+    `font-family:${family(t.font)}`,
+    `font-size:${t.size}px`,
+    `font-weight:${t.weight}`,
+    `letter-spacing:${t.letterSpacing}`,
+    `line-height:${t.lineHeight}px`,
+    t.font === "serif-italic" ? "font-style:italic" : "",
+  ]
+    .filter(Boolean)
+    .join(";");
+---
+
+<section id="templates" data-section="templates" data-nav="light" class={styles.strip}>
+  <p class={styles.headline}>Ready for the templates and citation styles your university asks for</p>
+  <div class={styles.marquee} tabindex="0" aria-label="Templates and citation styles">
+    <div class={styles.track}>
+      <ul class={styles.group}>
+        {templateNames.map((t) => (
+          <li class={styles.item} style={itemStyle(t)}>{t.name}</li>
+        ))}
+      </ul>
+      <ul class={styles.group} aria-hidden="true">
+        {templateNames.map((t) => (
+          <li class={styles.item} style={itemStyle(t)}>{t.name}</li>
+        ))}
+      </ul>
+    </div>
+    <div class={styles.fadeLeft} aria-hidden="true"></div>
+    <div class={styles.fadeRight} aria-hidden="true"></div>
+  </div>
+</section>

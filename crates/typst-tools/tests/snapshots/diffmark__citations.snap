@@ -1,0 +1,7 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@1
+---
+RAG @rag #tw-del[#metadata(1)<tw-change-1>commits to one passage \@realm] #tw-ins[#metadata(1)<tw-change-1>and Tessera @selfrag decide per segment].

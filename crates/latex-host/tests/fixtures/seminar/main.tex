@@ -1,0 +1,28 @@
+\documentclass[11pt]{article}
+\usepackage[backend=biber,style=authoryear]{biblatex}
+\usepackage{zref-savepos}
+\usepackage{hyperref}
+\addbibresource{refs.bib}
+\title{Sparse vs. Dense Retrieval: A Survey}
+\author{Lena Hoffmann}
+\date{2026}
+\begin{document}
+\maketitle
+\zsavepos{tw-field:title}
+\tableofcontents
+\newpage
+\zsavepos{tw-front-matter-end}
+\section{Introduction}\label{sec:intro}
+Sparse retrieval ranks documents with lexical statistics such as BM25 \autocite{fenwick2009weighted}.
+Dense retrieval embeds queries and passages and searches the vector space \autocite{abernathy2020selecting}.
+This survey compares both families and explains when each one wins.
+\input{chapters/body}
+\section{Conclusion}\label{sec:conclusion}
+Sparse methods remain strong on rare entities, while dense methods generalise better.
+\newpage
+\zsavepos{tw-back-matter-start}
+\zsavepos{tw-part:appendix}
+\section{Appendix}\label{sec:appendix}
+Extra material for the appendix.
+\printbibliography
+\end{document}

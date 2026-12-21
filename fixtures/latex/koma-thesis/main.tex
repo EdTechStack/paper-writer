@@ -1,0 +1,44 @@
+% KOMA-Script thesis, compiled with LuaLaTeX (fontspec).
+\documentclass[a4paper,12pt,headings=normal]{scrreprt}
+
+\usepackage{fontspec}
+\usepackage{lmodern}
+\usepackage[margin=2.8cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage[backend=biber,style=authoryear,sorting=nyt]{biblatex}
+\usepackage{csquotes}
+
+\addbibresource{references.bib}
+\graphicspath{{figures/}}
+
+\title{Revision-Aware Retrieval for Maintenance Documentation}
+\author{Jonas Kr\"amer}
+\date{Master's thesis\\University of M\"unster\\January 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Maintenance documentation changes with every product revision. A retrieval
+system that ignores this structure can return a correct page from an outdated
+manual, which is worse than returning nothing. This thesis adds revision
+metadata to a hybrid retriever and evaluates the result on four years of
+service documentation. Revision-aware filtering improves answer accuracy by
+eleven points without changing the ranking model.
+\end{abstract}
+
+\tableofcontents
+
+\include{chapters/01-introduction}
+\include{chapters/02-data}
+\include{chapters/03-system}
+\include{chapters/04-results}
+
+\printbibliography
+
+\end{document}

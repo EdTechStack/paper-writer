@@ -1,0 +1,72 @@
+--- a/0.1.0/src/common.typ
++++ b/0.1.0/src/common.typ
+@@ -81,6 +81,7 @@
+   date: auto,
+   outline-depth: 2,
+   logo: auto,
++  front-matter: none,
+   doc,
+ ) = {
+   // Location and date shown on the title page (`type` is shadowed by the parameter)
+@@ -174,6 +175,9 @@
+     outline(depth: outline-depth)
+     pagebreak(to: "odd")
+   }
++
++  // Additional front matter (acknowledgements, lists of figures/tables, ...)
++  if front-matter != none { front-matter }
+ 
+   //// Main part ////
+ 
+--- a/0.1.0/src/expose.typ
++++ b/0.1.0/src/expose.typ
+@@ -20,6 +20,7 @@
+   date: auto,
+   outline-depth: 2,
+   logo: auto,
++  front-matter: none,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -40,6 +41,7 @@
+     date: date,
+     outline-depth: outline-depth,
+     logo: logo,
++    front-matter: front-matter,
+   )
+ 
+   doc
+--- a/0.1.0/src/theses.typ
++++ b/0.1.0/src/theses.typ
+@@ -25,6 +25,7 @@
+   date: auto,
+   outline-depth: 2,
+   logo: auto,
++  front-matter: none,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -45,6 +46,7 @@
+     date: date,
+     outline-depth: outline-depth,
+     logo: logo,
++    front-matter: front-matter,
+   )
+ 
+   doc
+@@ -75,6 +77,7 @@
+   date: auto,
+   outline-depth: 2,
+   logo: auto,
++  front-matter: none,
+   doc,
+ ) = {
+   show: document-setup.with(
+@@ -95,6 +98,7 @@
+     date: date,
+     outline-depth: outline-depth,
+     logo: logo,
++    front-matter: front-matter,
+   )
+ 
+   doc

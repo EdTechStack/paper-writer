@@ -1,0 +1,90 @@
+.root {
+  display: none;
+  align-items: center;
+  height: 44px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  color: var(--nav-item, #000000cc);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  line-height: 16px;
+}
+
+.panel {
+  position: fixed;
+  top: 44px;
+  left: 0;
+  right: 0;
+  /* The blurred sticky header is the fixed-position containing block, so size from the viewport. */
+  height: calc(100vh - 44px);
+  height: calc(100dvh - 44px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 22px 32px;
+  overflow-y: auto;
+  background: var(--nav-menu-bg, #fafafc);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  color: var(--nav-text, #1d1d1f);
+  font-family: var(--font-sans);
+  z-index: 55;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--nav-item, #000000cc);
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--nav-border, #0000000f);
+}
+
+.link[data-active="true"] {
+  color: var(--nav-active, #000000);
+  font-weight: 500;
+}
+
+.featureList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--nav-border, #0000000f);
+}
+
+.subLink {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 980px;
+  background: var(--nav-switch-bg, #0000000d);
+  color: var(--nav-item, #000000cc);
+  font-size: 14px;
+}
+
+.osRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20px;
+}
+
+.osLabel {
+  color: var(--nav-item, #000000cc);
+  font-size: 14px;
+}
+
+@media (max-width: 1068px) {
+  .root {
+    display: flex;
+  }
+}

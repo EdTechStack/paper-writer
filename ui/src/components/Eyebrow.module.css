@@ -1,0 +1,38 @@
+.mono,
+.system,
+.sheet,
+.strong {
+  margin: 0;
+  text-transform: uppercase;
+  /* Structural labels at 10.5–11 px: must meet 4.5:1, so not --c-text-4. */
+  color: var(--c-text-meta);
+}
+.mono {
+  font-family: var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  font-weight: var(--w-regular);
+}
+/* Settings sections (10A) */
+.system {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+/* Sheet header "NEW PROJECT" (00C) */
+.sheet {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+}
+/* "3 THINGS TO TRY" (11G) */
+.strong {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-semibold);
+  letter-spacing: 0.06em;
+}

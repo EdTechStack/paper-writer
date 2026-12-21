@@ -1,0 +1,72 @@
+.field {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-align: left;
+  color: var(--c-text-4);
+}
+.sidebar {
+  gap: 6px;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: var(--r-field);
+  background: var(--c-fill-search);
+}
+.toolbar {
+  gap: 7px;
+  width: 240px;
+  height: 30px;
+  padding-left: 11px;
+  padding-right: 10px;
+  border-radius: 15px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+}
+/* Sheet search row (12A): 32 px filled field, full width. */
+.sheet {
+  gap: 8px;
+  height: 32px;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  background: var(--c-fill-search);
+}
+.sheet:focus-within {
+  box-shadow: var(--sh-focus);
+}
+.toolbar:focus-within {
+  box-shadow: var(--sh-focus), var(--sh-control);
+}
+.icon {
+  flex-shrink: 0;
+}
+.placeholder,
+.input {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text-meta);
+  font-size: 13px;
+  line-height: 16px;
+}
+.input {
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: inherit;
+  caret-color: var(--c-accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.input::placeholder {
+  color: var(--c-text-meta);
+}
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+.input:focus-visible {
+  box-shadow: none;
+}
+.kbdCode {
+  font-family: var(--f-code);
+}

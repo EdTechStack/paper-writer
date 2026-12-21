@@ -1,0 +1,148 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Outline
+[g12] 1
+[g12] Introduction
+[g13] 2
+[g13] Background
+[g14] 3
+[g14] Retrieval Strategies
+[g14] 60%
+[g3] 3.1 Sequence vs. token
+[g3] 3.2 Critique & filtering
+[g15] 4
+[g15] Evaluation
+[g16] 5
+[g16] Discussion
+[g17] 6
+[g17] Conclusion
+[g18] LH
+[g18] Lena Hoffmann
+[g19] Retrieval Strategies
+[g19] chapters/03-retrieval.typ · edited just now
+[g20] Preview
+[g21] Export PDF
+[g22] main.typ
+[g23] 03-retrieval.typ
+[g22] refs.bib
+[g22] template.typ
+[g22] +
+[g24] 1
+[g24] #import "../template.typ": *
+[g25] 2
+[g26] 3
+[g26] = Retrieval Strategies <ch:retrieval>
+[g25] 4
+[g27] 5
+[g27] Large language models store knowledge implicitly
+[g28] 6
+[g28] in their weights, which makes it hard to update or
+[g29] 7
+[g29] verify them @abernathy2020selecting. Retrieval-augmented models
+[g30] 8
+[g30] address this by conditioning on passages fetched
+[g31] 9
+[g31] at inference time @bellweather2020hidden.
+[g25] 10
+[g32] 11
+[g32] == Sequence- vs. token-level retrieval
+[g25] 12
+[g33] 13
+[g33] #figure(
+[g34] 14
+[g34] table(
+[g35] 15
+[g35] columns: 3,
+[g36] 16
+[g36] [*Model*], [*Granularity*], [*Critique*],
+[g37] 17
+[g37] [Lattice-Seq],  [sequence], [no],
+[g38] 18
+[g38] [Tessera], [segment],  [yes],
+[g39] 19
+[g39] ),
+[g40] 20
+[g40] caption: [Retrieval granularity by model.],
+[g41] 21
+[g41] ) <tab:granularity>
+[g25] 22
+[g42] 23
+[g42] While Lattice-Sequence commits to one passage for
+[g43] 24
+[g43] the whole output @abernathy2020selecting, Tessera @asa
+[g25] 25
+[g44] 26
+[g44] // TODO: numbers from @tab:eval-main
+[g45] Compiled in 38 ms
+[g46] No errors
+[g46] 3,412 words
+[g46] Ln 24, Col 46
+[g47] Preview
+[g48] 3 Retrieval Strategies
+[g48] 23
+[g25] Chapter 3
+[g25] Retrieval Strategies
+[g25] Large language models store knowledge implicitly in their weights, which makes it hard to update or verify them [14]. Retrieval-augmented models address this by conditioning on passages fetched at inference time [9].
+[g25] 3.1 Sequence- vs. token-level retrieval
+[g49] Model
+[g49] Granularity
+[g49] Critique
+[g50] Lattice-Seq
+[g50] sequence
+[g50] no
+[g51] Tessera
+[g51] segment
+[g51] yes
+[g25] Table 3.1: Retrieval granularity by model.¹
+[g25] While Lattice-Sequence commits to one passage for the whole output [14], Tessera [2]|
+[g25] ¹ Granularity follows the terminology of Corrigan et al. (2024).
+[g52] 23 / 42
+[g53] granularity
+[g54] 14 results
+[g54] esc
+[g3] Papers
+[g55] Selecting Evidence before Writing Grounded Answers
+[g56] @abernathy2020selecting
+[g56] · Abernathy et al. 2020 · granularity in 4 highlights
+[g55] Open ↩
+[g57] Segment-Level Checking for Grounded Answer Generation
+[g58] @corrigan2024segmentlevel
+[g58] · Corrigan et al. 2024 · granularity in abstract
+[g3] Highlights
+[g59] “We compare two granularity settings: one passage fixed for the whole answer, or a fresh passage for each token.”
+[g59] p. 4 · Abernathy et al. 2020
+[g3] Notes
+[g60] Sequence vs. token retrieval
+[g60] …which granularity works better depends on how often the topic shifts · edited 2 d ago
+[g3] Manuscript
+[g61] 03-retrieval.typ
+[g61] · line 16 · Chapter 3
+[g62] [*Model*], [*Granularity*], [*Critique*],
+[g3] Actions
+[g63] Export PDF
+[g63] ⌘⇧E
+[g64] Go to Citations
+[g64] ⌘6
+[g65] ↑↓ navigate
+[g65] ↩ open
+[g65] ⌘↩ open in new tab
+[g65] tab to filter

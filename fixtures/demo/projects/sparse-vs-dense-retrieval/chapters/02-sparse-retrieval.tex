@@ -1,0 +1,99 @@
+\section{Sparse Retrieval}\label{sec:sparse}
+
+Sparse retrieval represents a document by a vector whose dimension is the
+vocabulary and whose entries are term weights. Almost every position is zero,
+hence the name. The score of a document for a query is the sum of the weights
+of the terms that both contain. The family is attractive because the inverted
+index answers this sum without touching documents that lack the query terms,
+and because the weights can be inspected and explained.
+
+\subsection{Language models and smoothing}
+
+The language-model approach treats a document as a distribution over terms and
+ranks by the likelihood that the document generated the query
+\autocite{ashcombe2016selecting}. Raw maximum likelihood is too sharp: a single unseen
+query term sets the score to zero. Smoothing mixes the document distribution
+with the collection distribution so that rare and unseen terms keep a small
+probability \autocite{ballard2023learning}. The choice of smoothing is not a
+detail; it changes the ranking as much as the choice of weighting scheme. The
+relevance model goes one step further and estimates a query-specific
+distribution from the top-ranked documents, which is the probabilistic
+justification for pseudo-relevance feedback \autocite{bellweather2020multihop}.
+
+BM25 remains the most widely deployed instantiation of this line of work. It
+combines term frequency saturation, document-length normalisation and an
+inverse document frequency prior in one closed form \autocite{fenwick2009weighted}.
+The saturation term is the important part: the tenth occurrence of a term adds
+much less than the second, which keeps long documents from dominating the
+ranking. BM25 has no learned parameters, which is both its limitation and the
+reason it transfers so well to new collections.
+
+\subsection{Learned sparse representations}
+
+The boundary between sparse and neural retrieval is no longer sharp. Learned
+term-weighting models keep the inverted index but replace the counting formula
+with a small neural network. DeepCT predicts a context-aware importance for
+every term occurrence and writes those weights into the index
+\autocite{dagnino2018cache}. Document expansion attacks the vocabulary mismatch
+from the other side: a sequence-to-sequence model generates likely queries for
+a document and the generated terms are indexed with it
+\autocite{dahlgren2025maintaining}. Both approaches preserve the efficiency of
+lexical search while moving the representation closer to the query.
+
+SPLADE generalises the idea into a fully learned sparse retriever. A
+transformer produces a sparse vector over the vocabulary with explicit
+regularisation that pushes most entries to zero, and the resulting
+representation can still be queried through an inverted index
+\autocite{thornbury2021passage}. Because the model can assign weight to terms that
+do not occur in the document, it captures some of the semantic matching that
+classical lexical retrieval misses. COIL and DeepImpact explore related
+designs in which contextual information enters the term weights or the impact
+scores \autocite{dunsmore2019learning,drayton2022compact}.
+
+\begin{table}[t]
+  \centering
+  \caption{Representative first-stage retrievers. Latency is indicative for a
+  single CPU core on a collection of one million passages and is meant for
+  orientation, not as a benchmark result.}
+  \label{tab:families}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Model & Family & Trained & Typical latency \\
+    \midrule
+    BM25 & sparse & no & 5--15\,ms \\
+    SPLADE & sparse & yes & 20--40\,ms \\
+    Dune & dense & yes & 30--80\,ms \\
+    ANCE & dense & yes & 30--80\,ms \\
+    Mosaic & multi-vector & yes & 40--120\,ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:families} places the models discussed in this survey on a
+common axis. The numbers are order-of-magnitude values; the point is that the
+families differ by a small constant factor on CPU and that the gap closes
+further once a dense index is served from GPU memory. Sparse retrieval remains
+the cheapest option when the corpus changes constantly, because adding a
+document only requires updating the inverted index.
+
+The practical strength of sparse retrieval is its transparency. A user can see
+why a document matched, an operator can debug a ranking without a model, and a
+new collection can be searched on the first day. The weakness is also
+structural: the representation is built from surface forms, so synonyms,
+paraphrases and translations remain hard unless the index was expanded or the
+weights were learned. This is exactly the gap that dense retrieval targets.
+
+\subsection{Evaluation and tuning}
+
+A sparse retriever has few knobs, but the knobs it has matter. The BM25
+parameters control term-frequency saturation and length normalisation, and their
+defaults are tuned for short web documents rather than for long academic
+passages. Re-tuning them on a small development set often recovers several
+points of nDCG, which is why a fair comparison must give the lexical baseline
+the same tuning effort as the neural model. Query expansion adds another
+dimension: pseudo-relevance feedback can improve recall substantially when the
+first-pass ranking is good, and it can amplify an early mistake when it is not.
+The lesson from the language-model literature is that smoothing, weighting and
+feedback interact, so they should be evaluated together rather than one at a
+time \autocite{ballard2023learning,bellweather2020multihop}.
+

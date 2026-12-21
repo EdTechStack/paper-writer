@@ -1,0 +1,32 @@
+/* LaTeX token colours (03A-tex / overview §7.1): commands #B04A9B, sectioning
+   bold, arguments #A35F00, labels #2E8A7A, refs/cites #2F6BEB, comments #8A8A8E. */
+
+.command,
+.commandSection {
+  color: var(--c-syn-keyword);
+}
+
+.commandSection,
+.sectionBody {
+  font-weight: 700;
+}
+
+.argument {
+  color: var(--c-syn-string);
+}
+
+.label {
+  color: var(--c-syn-label);
+}
+
+.reference {
+  color: var(--c-syn-ref);
+}
+
+.comment {
+  color: var(--c-syn-comment);
+}
+
+.invalid {
+  color: var(--c-danger, #ff3b30);
+}

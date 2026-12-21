@@ -1,0 +1,4 @@
+DM Sans variable (google/fonts@a3ce071dcb9e6fee84b92523b8064a9eee8742ad)
+JetBrains Mono 2.304 (JetBrains/JetBrainsMono)
+Libertinus 7.051 (alerque/libertinus)
+Subset by ui/scripts/subset-fonts.sh

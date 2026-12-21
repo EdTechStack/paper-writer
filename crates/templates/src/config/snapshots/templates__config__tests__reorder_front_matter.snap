@@ -1,0 +1,11 @@
+---
+source: crates/templates/src/config/tests.rs
+expression: "changed_only(COMMENTED, &out)"
+---
+@@ line 22 @@
+-     list-of-figures: true,   // figures
+-     // Required by the office.
+-     declaration: true
++     // Required by the office.
++     declaration: true,
++     list-of-figures: true   // figures

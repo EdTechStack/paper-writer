@@ -1,0 +1,9 @@
+---
+source: crates/typst-tools/tests/diffmark.rs
+expression: "format!(\"changes: {}\\n---\\n{body}\", kinds.join(\", \"))"
+---
+changes: 1:Changed@2, 2:Insert@3
+---
+- retrieve once
+- retrieve per #tw-del[#metadata(1)<tw-change-1>token] #tw-ins[#metadata(1)<tw-change-1>segment]
+- #tw-ins[#metadata(2)<tw-change-2>retrieve on demand]

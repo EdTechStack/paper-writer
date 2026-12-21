@@ -1,0 +1,39 @@
+\chapter{Related Work}
+\label{chap:related}
+
+\section{Lexical Retrieval}
+
+BM25 remains the default first-stage ranker in production search
+\parencite{fenwick2009weighted}. Its score combines term frequency, inverse
+document frequency and document length. The parameters are easy to tune and
+the ranking is explainable: an engineer can see which words matched. Variants
+add proximity, field weights or pseudo-relevance feedback
+\parencite{valdez2023selecting}, but the core idea is unchanged.
+
+Lexical methods struggle when the query and the passage share meaning but not
+words. A question about ``coolant loss'' may be answered by a paragraph that
+only says ``leak in the recirculation loop''. This vocabulary mismatch is the
+main motivation for dense retrieval.
+
+\section{Dense Retrieval}
+
+Dual encoders map queries and passages independently and score them with a dot
+product \parencite{ballard2020twotower}. Training uses positive pairs from click
+logs or generated questions. The resulting index supports approximate nearest
+neighbour search at low latency \parencite{yarrow2020learning}. Quarry and Compass
+extend the idea to pretraining and few-shot learning
+\parencite{bellweather2020hidden,dagnino2023fewshot}.
+
+Dense models are not free. The encoder adds a forward pass per query, the
+index costs memory, and the embedding must be refreshed when documents change.
+Recent work therefore studies hybrid retrieval and query rewriting
+\parencite{cresswell2022conditioning,corrigan2024segmentlevel}, which is also the direction
+of this thesis.
+
+\section{Benchmarks}
+
+Tundra showed that zero-shot dense retrievers do not dominate BM25 across
+domains \parencite{falkner2021crossdomain}. Our benchmark differs in two ways: the
+corpus is revisioned, and every question has a short answer span that a human
+annotator verified. This makes it possible to measure not only whether the
+right document was found but whether the right revision was found.

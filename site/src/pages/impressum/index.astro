@@ -1,0 +1,33 @@
+---
+/** Impressum (fine print): docs layout without left nav, text only. */
+import BaseLayout from "~/layouts/BaseLayout.astro";
+import DocsLayout from "~/components/docs/DocsLayout.astro";
+import { product } from "~/data/product";
+
+const { legal } = product;
+---
+<BaseLayout title="Impressum — Paper Writer" description="Impressum and provider information for the Paper Writer website." clientRouter>
+  <DocsLayout title="Impressum" slug="impressum" plain section="impressum">
+    <p>Angaben gemäß § 5 DDG</p>
+    <p>
+      {legal.name}<br />
+      {legal.careOf}<br />
+      {legal.street}<br />
+      {legal.city}<br />
+      {legal.country}
+    </p>
+    <p>E-Mail: <a href={`mailto:${legal.email}`}>{legal.email}</a></p>
+    <h2>Verantwortlich für den Inhalt</h2>
+    <p>
+      {legal.name}<br />
+      {legal.careOf}<br />
+      {legal.street}<br />
+      {legal.city}<br />
+      {legal.country}
+    </p>
+    <p>
+      Paper Writer is a free and open-source software project. This website is operated privately by
+      the person named above. The source code is available on <a href={product.repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>.
+    </p>
+  </DocsLayout>
+</BaseLayout>

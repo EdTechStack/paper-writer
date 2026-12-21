@@ -1,0 +1,6 @@
+[package]
+name = "plain-report"
+version = "1.0.0"
+entrypoint = "lib.typ"
+authors = ["Paper Writer"]
+description = "Plain report/thesis layout, built into Paper Writer (offline fallback)."

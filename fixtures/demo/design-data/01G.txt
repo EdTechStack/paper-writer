@@ -1,0 +1,113 @@
+[g1] Master's Thesis
+[g1] Retrieval-Augmented LMs
+[g2] Search
+[g2] ⌘K
+[g3] Research
+[g4] Library
+[g4] 128
+[g5] Reading
+[g5] 3
+[g6] Notes
+[g6] 46
+[g3] Writing
+[g7] Manuscript
+[g7] .typ
+[g8] Document Settings
+[g9] Citations
+[g9] 64
+[g3] Project
+[g10] History
+[g10] v24
+[g11] Export
+[g3] Collections
+[g12] Retrieval
+[g12] 34
+[g13] Evaluation
+[g13] 21
+[g14] Related Work
+[g14] 52
+[g15] To Read
+[g15] 17
+[g16] LH
+[g16] Lena Hoffmann
+[g17] Library
+[g17] 128 papers · 1,412 highlights
+[g18] Search library
+[g18] ⌘F
+[g19] Add Paper
+[g20] 10
+[g20] of 128 papers · sorted by recently added
+[g21] All
+[g21] Unread
+[g21] Annotated
+[g21] Cited
+[g22] Selecting Evidence before Writing Grounded Answers
+[g22] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al.
+[g22] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g22] Selecting Evidence before Writing Grounded Answers
+[g22] @abernathy2020selecting
+[g23] Done
+[g22] Layered Query-Key Networks for Sequence Transduction
+[g22] Katja Ashcombe, Xenia Larkspur, Ivo Netherby, et al.
+[g22] Sequence models usually mix recurrence, convolution and attention in ways that are hard to compare. We study a model built only from attention, with no recurrent or convolutional layers, and show that it learns long-range dependencies at lower cost. The design is simple, parallelisable and becomes the base for the experiments in the following chapters.
+[g22] Layered Query-Key Networks for Sequence Transduction
+[g22] @ashcombe2017layered
+[g24] Done
+[g22] Two-Tower Models for Open-Domain Passage Search
+[g22] Rosa Ballard, Caspar Rothwell, Nina Underhill, et al.
+[g22] Open-domain question answering needs a fast first-stage search over a large passage collection. Sparse term matching is cheap but brittle when the question and the passage use different words. We train a two-tower encoder on question-passage pairs and search the resulting dense vectors; on several QA benchmarks the learned representation matches or beats sparse baselines.
+[g22] Two-Tower Models for Open-Domain Passage Search
+[g22] @ballard2020twotower
+[g25] 72%
+[g22] Hidden Index Lookup during Language Model Pre-Training
+[g22] Yara Bellweather, Hana Zeller, Tariq Delgado, Felix Ibrahim, Quentin Mensah
+[g22] Pre-trained models store facts implicitly and cannot cite where an answer comes from. We add a latent retriever to pre-training, so the model learns to look up evidence while masking salient spans. The retriever is trained through the language objective and the index is refreshed during pre-training.
+[g22] Hidden Index Lookup during Language Model Pre-Training
+[g22] @bellweather2020hidden
+[g26] 40%
+[g22] How Input Order Changes Evidence Use
+[g22] Farid Brattle, Malik Kovacs, Zara Okafor, et al.
+[g22] Long context windows are often treated as a substitute for retrieval. We place the supporting passage at different positions in a long input and measure how often the model uses it. Accuracy is highest when evidence comes first or last and drops in the middle, which suggests that context length alone is not enough.
+[g22] How Input Order Changes Evidence Use
+[g22] @brattle2024input
+[g27] Done
+[g22] Segment-Level Checking for Grounded Answer Generation
+[g22] Malik Corrigan, Sofia Vogel, Elena Costa, Piet Horvat, Amara Novak
+[g22] Retrieval-grounded models usually fetch passages for every request, even when the model is confident. We train a model to decide at segment granularity whether to retrieve and to score the passages it receives before using them. The reflection tokens make the retrieval decision visible and reduce unsupported claims on knowledge-heavy tasks.
+[g22] Segment-Level Checking for Grounded Answer Generation
+[g22] @corrigan2024segmentlevel
+[g28] 55%
+[g22] Conditioning Text Generation on a Huge Document Store
+[g22] Ulla Cresswell, Yusuf Laurent, Jonas Sorensen, et al.
+[g22] Instead of enlarging the parameters, we give a language model access to a very large passage database. The model conditions on chunks found by similarity to the preceding text and learns to combine them with its parametric memory. This keeps the model small while giving it a much larger store of facts.
+[g22] Conditioning Text Generation on a Huge Document Store
+[g22] @cresswell2022conditioning
+[g29] 18%
+[g22] Few-Shot Question Answering with a Frozen Retriever
+[g22] Clara Dagnino, Dario Brattle, Olga Drayton, et al.
+[g22] Few-shot learning works best when the model can consult external text rather than rely on parameters alone. We jointly tune a retriever and a generator on a small number of examples and study which parts need supervision. Retrieval-grounded training closes much of the gap to larger closed-book models.
+[g22] Few-Shot Question Answering with a Frozen Retriever
+[g22] @dagnino2023fewshot
+[g30] Unread
+[g31] Selecting Evidence before Writing Grounded Answers
+[g31] Dario Abernathy, Sven Ferraro, Dilip Hargrove, Omar Jessup, Bruno Marlow, Naman Goyal …
+[g31] Abstract
+[g31] Retrieval-grounded generation pairs a language model with an external passage index so that answers can be checked against documents. We describe a simple fine-tuning scheme that conditions a sequence model on passages chosen by a learned retriever. Across open-domain question answering and long-form generation the model produces more grounded text, and the retrieved evidence can be inspected and replaced without retraining.
+[g31] Selecting Evidence before Writing Grounded Answers
+[g31] @abernathy2020selecting
+[g31] Dario Abernathy, Sven Ferraro, Dilip Hargrove, et al. — NeurIPS 2020
+[g32] Cite key
+[g32] @abernathy2020selecting
+[g33] Collection
+[g34] Retrieval
+[g35] Pages
+[g35] 19 · added 3 Oct
+[g36] Versions
+[g36] arXiv v4 → camera-ready
+[g37] Highlights
+[g37] 24 · 6 notes
+[g38] “…models that read retrieved passages before they write an answer.”
+[g39] “Lattice-Sequence uses the same retrieved document to generate the complete sequence.”
+[g39] ↳ Note — contrast with Tessera’s critique step in §3.2
+[g40] Open Paper
+[g40] Cite in Chapter 3

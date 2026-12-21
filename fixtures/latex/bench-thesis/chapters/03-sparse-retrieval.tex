@@ -1,0 +1,45 @@
+\section{Sparse Retrieval}\label{sec:sparse}
+
+Sparse retrieval represents a document by a vector whose dimension is the
+vocabulary and whose entries are term weights. Almost every position is zero,
+hence the name. The score of a document for a query is the sum of the weights of
+the terms that both contain. The family is attractive because the inverted index
+answers this sum without touching documents that lack the query terms, and
+because the weights can be inspected and explained.
+
+\subsection{Language models and smoothing}\label{sec:smoothing}
+
+The language-model approach treats a document as a distribution over terms and
+ranks by the likelihood that the document generated the query. Raw maximum
+likelihood is too sharp: a single unseen query term sets the score to zero.
+Smoothing mixes the document distribution with the collection distribution so
+that rare and unseen terms keep a small probability. The choice of smoothing is
+not a detail; it changes the ranking as much as the choice of weighting scheme.
+
+\subsection{BM25}\label{sec:bm25}
+
+BM25 remains the most widely deployed instantiation of this line of work. It
+combines term frequency saturation, document-length normalisation and an inverse
+document frequency prior in one closed form. The saturation term is the important
+part: the tenth occurrence of a term adds much less than the second, which keeps
+long documents from dominating the ranking. BM25 has no learned parameters, which
+is both its limitation and the reason it transfers so well to new collections.
+
+\subsection{Learned sparse retrieval}\label{sec:learned-sparse}
+
+Learned sparse models keep the inverted index but learn the term weights.
+SPLADE expands a document with related terms predicted by a language model, so a
+lexical index can match paraphrases without abandoning exact matching
+\autocite{thornbury2021passage}. The result is still interpretable, still served by an
+inverted index, and closer to dense retrieval in effectiveness than classical
+BM25.
+
+\subsection{Strengths and limits}\label{sec:sparse-limits}
+
+The strengths are real: exact matching, cheap updates, small indexes and
+explanations that a user can read. The limits follow from the same property.
+Vocabulary mismatch is the dominant source of failure, and the representation
+cannot generalise to a term the index has never seen. Domain shift makes the
+problem worse, because the terms that matter change while the weights do not.
+
+\foreach \i in {1,...,17}{\surveyfiller\par}

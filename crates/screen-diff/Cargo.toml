@@ -1,0 +1,22 @@
+[package]
+name = "screen-diff"
+description = "Perceptual screenshot diff for the Paper design harness (SSIM/DSSIM, masks, heatmap)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "screen_diff"
+path = "src/lib.rs"
+
+[[bin]]
+name = "screen-diff"
+path = "src/main.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image-compare = "0.5"
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }

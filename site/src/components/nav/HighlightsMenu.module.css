@@ -1,0 +1,62 @@
+.menuRoot {
+  align-items: center;
+  display: flex;
+  height: 100%;
+  position: relative;
+}
+
+.trigger {
+  color: var(--nav-item, #000000cc);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  line-height: 16px;
+  transition: color 200ms ease-out;
+}
+
+.trigger:hover {
+  color: var(--nav-text, #1d1d1f);
+}
+
+.trigger[aria-expanded="true"] {
+  color: var(--nav-active, #000000);
+  font-weight: 500;
+}
+
+.panel {
+  composes: panel centered from "./menu.module.css";
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px;
+}
+
+.item {
+  composes: item from "./menu.module.css";
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+  padding-block: 7px;
+  white-space: nowrap;
+}
+
+.itemOn {
+  composes: itemOn from "./menu.module.css";
+}
+
+.number {
+  composes: eyebrow from "./menu.module.css";
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  min-width: 18px;
+}
+
+.name {
+  composes: title from "./menu.module.css";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+}

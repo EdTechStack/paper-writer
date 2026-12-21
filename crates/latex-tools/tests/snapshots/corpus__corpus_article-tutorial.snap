@@ -1,0 +1,30 @@
+---
+source: crates/latex-tools/tests/corpus.rs
+expression: "render(name, &text)"
+---
+file: article-tutorial.tex
+bytes: 2968 tokens: 997 unclosed: 0
+
+## headings
+- L2 star=false label=Some("sec:planning") text="Planning" range=577..616
+- L2 star=false label=Some("sec:writing") text="Writing" range=1115..1152
+- L2 star=false label=Some("sec:revising") text="Revising" range=1990..2029
+- L2 star=false label=Some("sec:submitting") text="Submitting" range=2461..2504
+- L3 star=true label=None text="A final note" range=2773..2799
+
+## citations
+
+## labels
+- sec:planning range=596..616
+- sec:writing range=1133..1152
+- tab:checklist range=1955..1976
+- sec:revising range=2009..2029
+- sec:submitting range=2482..2504
+
+## references
+- tab:checklist command=ref range=1567..1580
+
+## includes
+
+## words
+375
