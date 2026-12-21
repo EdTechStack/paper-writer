@@ -237,10 +237,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail only on a real failure
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      # Pass only when every job succeeded or was skipped on purpose. A job that never
+      # got a runner reports neither "failure" nor "cancelled", so match what passes,
+      # not what fails.
+      - name: Every job succeeded or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "::error::A CI job failed or was cancelled"
-          exit 1
-      - name: Pass
-        run: echo "CI ok (skipped jobs were skipped on purpose)"
+          bad="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key)=\(.value.result)"' <<<"$NEEDS")"
+          if [ -n "$bad" ]; then
+            echo "::error::CI jobs did not pass: $(echo $bad)"
+            exit 1
+          fi
+          echo "CI ok (skipped jobs were skipped on purpose)"
