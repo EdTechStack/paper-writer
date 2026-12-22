@@ -36,8 +36,10 @@ jobs:
       fail-fast: true
       matrix:
         include:
+          # AppIcon.icon is an Icon Composer 27 document: Xcode 26's actool
+          # crashes on it, so bundle on the Xcode 27 image (app still targets macOS 14).
           - target: universal-apple-darwin
-            runner: macos-latest
+            runner: xcode-27
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -69,11 +71,11 @@ jobs:
           lipo -info vendor/pdfium/lib/libpdfium.dylib | grep -q 'x86_64'
           lipo -info vendor/pdfium/lib/libpdfium.dylib | grep -q 'arm64'
 
-      - name: Xcode 26+ (actool compiles AppIcon.icon)
+      - name: Xcode 27+ (actool compiles AppIcon.icon)
         run: |
           xcodebuild -version
           xcrun --find actool
-          test "$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)" -ge 26
+          test "$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)" -ge 27
 
       - name: Build universal app and DMG
         env:

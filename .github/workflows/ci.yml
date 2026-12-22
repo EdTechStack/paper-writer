@@ -181,7 +181,8 @@ jobs:
     if: >-
       always() && !github.event.pull_request.draft && needs.checks.result == 'success' &&
       (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci: full'))
-    runs-on: macos-latest
+    # Xcode 27 image: Xcode 26's actool crashes on AppIcon.icon (see release-app.yml).
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
