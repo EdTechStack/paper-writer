@@ -28,6 +28,7 @@ ignore = [
   "RUSTSEC-2026-0545", # zip AES early end; no encrypted archives are read
   "RUSTSEC-2026-0548", # zip local-header names; only our own archives
   "RUSTSEC-2026-0594", # cookie nonce fork reuse; Tauri internal cookie store
+  "RUSTSEC-2026-0706", # git2 DiffBinaryFile::data(); we never read binary diff data
 ]
 
 [licenses]
