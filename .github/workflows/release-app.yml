@@ -77,6 +77,9 @@ jobs:
           xcrun --find actool
           test "$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)" -ge 27
 
+      - name: actool wrapper (Tauri starts actool without stdin)
+        run: scripts/actool-wrapper.sh "$RUNNER_TEMP/actool-bin" >> "$GITHUB_PATH"
+
       - name: Build universal app and DMG
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -84,9 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
-          # actool inherits stdin from tauri and fails with "Bad file descriptor"
-          # when it is closed (as on the xcode-27 runner): give it /dev/null.
-          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg </dev/null
+          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg
 
       - name: Check ad-hoc signatures (app and PDFium dylib)
         run: |

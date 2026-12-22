@@ -22,6 +22,7 @@ Check a compiled `.icon`: `xcrun actool AppIcon.icon --compile out --platform ma
 two gradients and the vectors `at-cursor` and `at-cursor-dark`. A fresh Xcode needs `sudo xcodebuild -runFirstLaunch`
 once before `actool` works.
 
-If `actool` (or `tauri build`) fails with **"Bad file descriptor"**, it was started without a normal stdin (seen in
-agent shells and on the `xcode-27` CI runner; the workflows run `tauri build </dev/null`). Run the build from Terminal, or put a wrapper named `actool` first on `PATH`
-that execs Xcode's `actool "$@" </dev/null`; a stuck `ibtoold` from such a run is cleared with `pkill -x ibtoold`.
+If `actool` (or `tauri build`) fails with **"Bad file descriptor"**, it was started without stdin: the Tauri CLI
+starts `actool` without fd 0 when its own stdin is not a terminal (agent shells, CI). Put the wrapper from
+`scripts/actool-wrapper.sh` first on `PATH` (the workflows do); it execs Xcode's `actool "$@" </dev/null`. A stuck
+`ibtoold` from such a run is cleared with `pkill -x ibtoold`.

@@ -207,11 +207,13 @@ jobs:
       - name: PDFium (pinned, sha256-checked; bundled into Contents/Frameworks)
         run: scripts/fetch-pdfium.sh
 
+      - name: actool wrapper (Tauri starts actool without stdin)
+        run: scripts/actool-wrapper.sh "$RUNNER_TEMP/actool-bin" >> "$GITHUB_PATH"
+
       - name: Release build + bundle
         # No updater key on PRs: skip updater artifacts here; release-app.yml
         # builds and signs them with the `release` environment.
-        # </dev/null: actool fails with "Bad file descriptor" on a closed stdin (release-app.yml).
-        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}' </dev/null
+        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Bundle size report (fail if DMG > 18 MB)
         run: |
