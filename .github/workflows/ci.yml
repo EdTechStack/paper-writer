@@ -210,7 +210,8 @@ jobs:
       - name: Release build + bundle
         # No updater key on PRs: skip updater artifacts here; release-app.yml
         # builds and signs them with the `release` environment.
-        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        # </dev/null: actool fails with "Bad file descriptor" on a closed stdin (release-app.yml).
+        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}' </dev/null
 
       - name: Bundle size report (fail if DMG > 18 MB)
         run: |

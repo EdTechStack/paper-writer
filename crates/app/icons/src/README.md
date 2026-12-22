@@ -23,5 +23,5 @@ two gradients and the vectors `at-cursor` and `at-cursor-dark`. A fresh Xcode ne
 once before `actool` works.
 
 If `actool` (or `tauri build`) fails with **"Bad file descriptor"**, it was started without a normal stdin (seen in
-agent shells, not in Terminal or CI). Run the build from Terminal, or put a wrapper named `actool` first on `PATH`
+agent shells and on the `xcode-27` CI runner; the workflows run `tauri build </dev/null`). Run the build from Terminal, or put a wrapper named `actool` first on `PATH`
 that execs Xcode's `actool "$@" </dev/null`; a stuck `ibtoold` from such a run is cleared with `pkill -x ibtoold`.

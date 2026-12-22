@@ -84,7 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
-          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg
+          # actool inherits stdin from tauri and fails with "Bad file descriptor"
+          # when it is closed (as on the xcode-27 runner): give it /dev/null.
+          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg </dev/null
 
       - name: Check ad-hoc signatures (app and PDFium dylib)
         run: |
