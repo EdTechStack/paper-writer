@@ -15,7 +15,7 @@ use tokio::sync::{Mutex, broadcast, oneshot};
 use tw_core::{AppError, ErrorKind};
 
 /// File name of the engine binary inside `<components>/typst-engine/<ver>/`.
-pub const ENGINE_BIN_NAME: &str = "tw-typst-engine";
+pub const ENGINE_BIN_NAME: &str = tw_core::product::ENGINE_FILE;
 
 /// `<components>/typst-engine/<version>/tw-typst-engine`, unless `TW_ENGINE_BIN`
 /// points at a locally built engine (dev only).
