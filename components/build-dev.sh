@@ -36,7 +36,7 @@ pack "$stage" "$dist/tw-typst-engine-$typst_version-$host.tar.zst"
 log "engine binary: $(du -h "$bin" | cut -f1) ($bin)"
 
 # 2. TeX Live (cached by input hash), fonts, styles, template, spelling dictionaries
-if [ "$TW_OS" = mac ]; then "$COMPONENTS_ROOT/lib/pack-tex.sh" "$dist"; else log "tex: no pack for $TW_OS yet"; fi
+if [ "$TW_OS" != linux ]; then "$COMPONENTS_ROOT/lib/pack-tex.sh" "$dist"; fi
 "$COMPONENTS_ROOT/lib/pack-fonts.sh" "$dist"
 "$COMPONENTS_ROOT/lib/pack-styles.sh" "$dist"
 rm -f "$dist"/template-uni-ms-thesis-*.tar.zst*

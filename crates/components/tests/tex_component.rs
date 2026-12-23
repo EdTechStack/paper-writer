@@ -11,19 +11,14 @@ use std::process::Command;
 use std::sync::Arc;
 
 use components::{ComponentsManager, ManagerConfig, Manifest};
+use tw_core::process::tool;
 
 fn local_manifest(url: &str) -> Option<PathBuf> {
-    let path = url.strip_prefix("file://")?;
-    Some(PathBuf::from(path))
+    url::Url::parse(url).ok()?.to_file_path().ok()
 }
 
-fn pdflatex(components_dir: &Path) -> PathBuf {
-    let root = components_dir.join("tex/2026");
-    ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin"]
-        .iter()
-        .map(|arch| root.join("bin").join(arch).join("pdflatex"))
-        .find(|p| p.is_file())
-        .unwrap_or_else(|| panic!("no pdflatex under {}", root.display()))
+fn bin_dir(components_dir: &Path) -> PathBuf {
+    components_dir.join("tex/2026/bin").join(if cfg!(windows) { "windows" } else { "universal-darwin" })
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -66,12 +61,12 @@ async fn tex_component_installs_a_working_pdflatex() {
     }
     assert!(manager.installed().latest("tex").is_some(), "registered in installed.toml");
 
-    let bin = pdflatex(tmp.path());
-    let out = Command::new(&bin).arg("--version").output().unwrap();
+    let bin = bin_dir(tmp.path());
+    let out = Command::new(tool(&bin, "pdflatex")).arg("--version").output().unwrap();
     assert!(out.status.success(), "{out:?}");
     let version = String::from_utf8_lossy(&out.stdout);
     assert!(version.contains("TeX Live 2026"), "unexpected version: {version}");
     assert!(tmp.path().join("tex/2026/tlpdb-files.json").is_file(), "file → package index shipped");
-    assert!(tmp.path().join("tex/2026/bin/universal-darwin/biber").is_file(), "biber shipped");
-    assert!(tmp.path().join("tex/2026/bin/universal-darwin/tlmgr").is_file(), "tlmgr shipped");
+    assert!(tool(&bin, "biber").is_file(), "biber shipped");
+    assert!(tool(&bin, "tlmgr").is_file(), "tlmgr shipped");
 }

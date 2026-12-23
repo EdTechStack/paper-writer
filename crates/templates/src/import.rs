@@ -740,6 +740,7 @@ mod tests {
 
     #[test]
     fn imported_latex_template_scaffolds_and_compiles() {
+        use tw_core::process::tool;
         use tw_core::profile::{Degree, Profile};
         use tw_core::project::{CreateProjectParams, Language};
 
@@ -748,7 +749,7 @@ mod tests {
                 .ok()?
                 .flatten()
                 .map(|e| e.path())
-                .find(|p| p.join("pdflatex").is_file() || p.join("lualatex").is_file())
+                .find(|p| tool(p, "pdflatex").is_file())
         }) else {
             eprintln!("skipped: set TW_TEX_ROOT (TeX Live with pdflatex)");
             return;
@@ -788,7 +789,7 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, &file.contents).unwrap();
         }
-        let program = bin.join(scaffold.latex.unwrap().compiler.program());
+        let program = tool(&bin, scaffold.latex.unwrap().compiler.program());
         std::fs::create_dir_all(root.join("build")).unwrap();
         let out = std::process::Command::new(program)
             .args(["-interaction=nonstopmode", "-file-line-error", "-output-directory=build", &scaffold.main])

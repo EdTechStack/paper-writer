@@ -8,21 +8,22 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use templates::{Scaffold, ScaffoldRequest, scaffold_project};
+use tw_core::process;
 use tw_core::profile::{Degree, Profile};
 use tw_core::project::{CreateProjectParams, EngineKind, Language, LatexSpec, ProjectKind};
 
 fn tex_bin() -> Option<PathBuf> {
-    let arches = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin"];
+    let arches = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows"];
     if let Ok(root) = std::env::var("TW_TEX_ROOT") {
         for arch in arches {
             let dir = Path::new(&root).join("bin").join(arch);
-            if dir.join("lualatex").is_file() {
+            if process::tool(&dir, "lualatex").is_file() {
                 return Some(dir);
             }
         }
     }
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).find(|dir| dir.join("lualatex").is_file())
+    std::env::split_paths(&path).find(|dir| process::tool(dir, "lualatex").is_file())
 }
 
 fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Language) -> ScaffoldRequest {
@@ -59,11 +60,10 @@ fn write(scaffold: &Scaffold, dir: &Path) {
 }
 
 fn run(bin: &Path, dir: &Path, program: &str, args: &[&str]) -> Output {
-    let path = format!("{}:/usr/bin:/bin", bin.display());
-    Command::new(bin.join(program))
+    Command::new(process::tool(bin, program))
         .args(args)
         .current_dir(dir)
-        .env("PATH", path)
+        .env("PATH", process::search_path(bin))
         .output()
         .unwrap_or_else(|e| panic!("{program} did not start: {e}"))
 }

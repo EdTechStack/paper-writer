@@ -12,6 +12,7 @@ use engine_protocol::{
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::{Mutex, broadcast, oneshot};
+use tw_core::process::{self, ProcessTree};
 use tw_core::{AppError, ErrorKind};
 
 /// File name of the engine binary inside `<components>/typst-engine/<ver>/`.
@@ -152,6 +153,8 @@ type Pending = Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Response, HostEr
 
 struct Process {
     child: Child,
+    /// Ends the engine with the app (Windows).
+    _tree: ProcessTree,
     stdin: ChildStdin,
     pending: Pending,
     alive: Arc<AtomicBool>,
@@ -531,26 +534,11 @@ impl EngineHost {
             return Err(HostError::NotInstalled(bin.display().to_string()));
         }
         let mut cmd = Command::new(bin);
-        // Minimal environment (overview §11): no inherited secrets.
-        cmd.env_clear();
-        for key in [
-            "HOME",
-            "TMPDIR",
-            "LANG",
-            "PATH",
-            "HTTPS_PROXY",
-            "https_proxy",
-            "HTTP_PROXY",
-            "http_proxy",
-            "NO_PROXY",
-            "no_proxy",
-        ] {
-            if let Some(v) = std::env::var_os(key) {
-                cmd.env(key, v);
-            }
-        }
+        process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
+        process::isolate(cmd.as_std_mut());
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
         let mut child = cmd.spawn().map_err(|e| HostError::Spawn(e.to_string()))?;
+        let tree = ProcessTree::adopt(child.id().unwrap_or(0));
         let stdin = child.stdin.take().ok_or_else(|| HostError::Spawn("no stdin".into()))?;
         let mut stdout = child.stdout.take().ok_or_else(|| HostError::Spawn("no stdout".into()))?;
         if let Some(stderr) = child.stderr.take() {
@@ -591,7 +579,7 @@ impl EngineHost {
         let pending: Pending = Arc::default();
         let alive = Arc::new(AtomicBool::new(true));
         tokio::spawn(read_loop(stdout, pending.clone(), alive.clone(), self.events.clone()));
-        Ok((Process { child, stdin, pending, alive }, version))
+        Ok((Process { child, _tree: tree, stdin, pending, alive }, version))
     }
 }
 

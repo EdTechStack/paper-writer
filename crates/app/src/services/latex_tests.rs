@@ -29,7 +29,7 @@ fn demo() -> Demo {
 fn fake_tex(root: &std::path::Path) -> PathBuf {
     let bin = root.join("bin").join("universal-darwin");
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(bin.join("pdflatex"), b"#!/bin/sh\n").unwrap();
+    std::fs::write(tw_core::process::tool(&bin, "pdflatex"), b"#!/bin/sh\n").unwrap();
     std::fs::write(root.join("release-texlive.txt"), "TeX Live version 2026\n").unwrap();
     bin
 }

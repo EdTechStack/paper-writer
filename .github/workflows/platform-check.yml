@@ -76,6 +76,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: platform-${{ matrix.arch }}
+          cache-on-failure: true
 
       - name: PDFium (pinned, sha256-checked)
         run: cargo xtask fetch-pdfium
@@ -116,11 +117,20 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: platform-app-${{ matrix.arch }}
+          cache-on-failure: true
 
       - name: PDFium (pinned, sha256-checked)
         run: cargo xtask fetch-pdfium
 
-      - name: Dev components (Typst engine, fonts, styles, template, dictionaries)
+      - name: TeX pack cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
+      - name: Dev components (engine, TeX, fonts, styles, template, dictionaries)
         shell: bash
         run: |
           set -euo pipefail
@@ -130,6 +140,17 @@ jobs:
 
       - name: Build app
         run: cargo build -p app --bin paper-writer
+
+      - name: TeX Live on Windows (component install, compile, marked changes)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p components --test tex_component -- --nocapture
+          mkdir -p "$RUNNER_TEMP/tex"
+          zstd -dc components/dist/tex-*.tar.zst | tar -xf - -C "$RUNNER_TEMP/tex"
+          export TW_TEX_ROOT="$(cygpath -w "$RUNNER_TEMP/tex")"
+          cargo test -p latex-host --no-fail-fast
 
       - name: Smoke (Typst)
         shell: bash
@@ -186,6 +207,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: platform-installer
+          cache-on-failure: true
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:

@@ -10,22 +10,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use engine_host::{OpenProject, Request};
-use latex_host::dist::{DistKind, Distribution};
+use latex_host::dist::Distribution;
 use latex_host::{LatexConfig, LatexHost};
 use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 const LARGE: Duration = Duration::from_secs(3600);
 
 fn distribution(tool: &str) -> Option<Distribution> {
-    let root = std::env::var_os("TW_TEX_ROOT").map(PathBuf::from)?;
-    let bin = root.join("bin");
-    let bin_dir = if bin.join("universal-darwin").is_dir() {
-        bin.join("universal-darwin")
-    } else {
-        std::fs::read_dir(&bin).ok()?.filter_map(Result::ok).map(|e| e.path()).find(|p| p.is_dir())?
-    };
-    let dist = Distribution { kind: DistKind::Env, bin_dir, label: "TeX Live test".into() };
-    dist.tool(tool).is_file().then_some(dist)
+    latex_host::dist::from_env().filter(|dist| dist.tool(tool).is_file())
 }
 
 fn spec(compiler: LatexCompiler) -> LatexSpec {
