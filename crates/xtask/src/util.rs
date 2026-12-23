@@ -1,10 +1,9 @@
-#![allow(dead_code)] // helpers are used by the xtask commands added in this slice
-//! Shared helpers for the xtask commands (downloads, hashing, URLs, packing).
+//! Shared helpers for the xtask commands (downloads, hashing, paths).
 
 use anyhow::{Context, Result, bail};
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub fn sha256_file(path: &Path) -> Result<String> {
@@ -47,36 +46,6 @@ pub fn download(url: &str, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// `file://` URL of a directory, with a trailing slash.
-pub fn dir_file_url(dir: &Path) -> Result<String> {
-    let abs = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
-    let text = abs.to_string_lossy().replace('\\', "/");
-    if text.starts_with('/') {
-        Ok(format!("file://{}/", text.trim_end_matches('/')))
-    } else {
-        // Windows drive path: C:/…
-        Ok(format!("file:///{}/", text.trim_end_matches('/')))
-    }
-}
-
-/// Recursive directory size (bytes of file contents).
-pub fn dir_size(dir: &Path) -> Result<u64> {
-    let mut total = 0;
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        for entry in std::fs::read_dir(&d)? {
-            let entry = entry?;
-            let meta = entry.metadata()?;
-            if meta.is_dir() {
-                stack.push(entry.path());
-            } else if meta.is_file() {
-                total += meta.len();
-            }
-        }
-    }
-    Ok(total)
-}
-
 pub fn copy_dir_all(from: &Path, to: &Path) -> Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
@@ -89,42 +58,6 @@ pub fn copy_dir_all(from: &Path, to: &Path) -> Result<()> {
         }
     }
     Ok(())
-}
-
-/// Pack a directory as `<out>` tar.zst (entries rooted at `.`, like `tar -cf - .`)
-/// and write the `.installed` size sidecar.
-pub fn pack_tar_zst(src: &Path, out: &Path) -> Result<()> {
-    if let Some(parent) = out.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let file = File::create(out)?;
-    let encoder = zstd::stream::write::Encoder::new(file, 19)?;
-    let mut builder = tar::Builder::new(encoder);
-    builder.follow_symlinks(false);
-    builder.append_dir_all(".", src)?;
-    let encoder = builder.into_inner()?;
-    encoder.finish()?;
-    let installed = dir_size(src)?;
-    std::fs::write(format!("{}.installed", out.display()), format!("{installed}\n"))?;
-    println!(
-        "packed {} ({:.1} MB)",
-        out.file_name().unwrap().to_string_lossy(),
-        out.metadata()?.len() as f64 / 1_048_576.0
-    );
-    Ok(())
-}
-
-pub fn write_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut f = File::create(path)?;
-    f.write_all(bytes)?;
-    Ok(())
-}
-
-pub fn repo_root() -> Result<PathBuf> {
-    Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()?)
 }
 
 pub fn target_dir(root: &Path) -> Result<PathBuf> {

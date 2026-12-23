@@ -130,6 +130,8 @@ dependencies = [
  "ulid",
  "url",
  "vcs",
+ "webview2-com",
+ "windows",
  "wiremock",
  "zip 2.6.1",
  "zstd",
@@ -9395,14 +9397,11 @@ dependencies = [
  "icns",
  "png 0.18.1",
  "resvg",
- "serde",
  "serde_json",
  "sha2",
  "tar",
  "tempfile",
  "toml 1.2.1+spec-1.1.0",
- "zip 2.6.1",
- "zstd",
 ]
 
 [[package]]

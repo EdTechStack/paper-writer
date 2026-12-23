@@ -2,12 +2,15 @@
 //!
 //! - `icons`: every app icon file from `crates/app/icons/src/glyph.svg` + the artwork table in
 //!   `icons.rs`, plus the 14A DMG background (Issue 6c, Issue 7).
+//! - `fetch-pdfium [--target <id> | --universal]`: the pinned PDFium library for one platform.
+//! - `snap [--out <dir>] (--all | <code>…)`: PNG of every deep link, on every OS (no bash).
 //! - `release <version> [--push] [--dry-run]`: bump versions, CHANGELOG, commit and tag.
 
 mod icons;
 mod notices;
 mod pdfium;
 mod release;
+mod snap;
 mod util;
 
 use std::path::PathBuf;
@@ -19,6 +22,7 @@ fn main() -> anyhow::Result<()> {
         Some("icons") => icons::run(&root),
         Some("notices") => notices::run(&root),
         Some("fetch-pdfium") => pdfium::run(&root, &args),
+        Some("snap") => snap::run(&root, &args),
         Some("release") => {
             let mut version = None;
             let mut push = false;
@@ -46,7 +50,7 @@ fn main() -> anyhow::Result<()> {
             release::run(&root, &version, push, dry_run)
         }
         _ => {
-            eprintln!("usage: cargo xtask <icons|release|notices|fetch-pdfium>");
+            eprintln!("usage: cargo xtask <icons|release|notices|fetch-pdfium|snap>");
             std::process::exit(2);
         }
     }

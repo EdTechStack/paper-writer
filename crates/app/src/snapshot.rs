@@ -25,6 +25,8 @@ pub fn size_like_design(window: &WebviewWindow) {
     let _ = window.set_min_size(None::<tauri::LogicalSize<f64>>);
     let _ = window.set_size(tauri::LogicalSize::new(w * SNAPSHOT_ZOOM, h * SNAPSHOT_ZOOM));
     let _ = window.set_zoom(SNAPSHOT_ZOOM);
+    #[cfg(windows)]
+    webview2::size_like_design(window);
 }
 
 /// Take a snapshot of `window`'s webview and write it to `out` as PNG.
@@ -102,10 +104,100 @@ pub fn capture(window: &WebviewWindow, out: PathBuf, done: impl FnOnce(Result<Pa
             }
         });
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    webview2::capture(window, out, done);
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
+        // LATER(issue-9): WebKitGTK snapshot.
         let _ = (window, out);
-        done(Err("snapshots are only implemented on macOS".into()));
+        done(Err("snapshots are only implemented on macOS and Windows".into()));
+    }
+}
+
+/// WebView2: the DevTools protocol lays the page out at the design size and renders it,
+/// whatever the size of the screen (CI runners have 1024×768, and Windows clamps windows to it).
+#[cfg(windows)]
+mod webview2 {
+    use std::path::{Path, PathBuf};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use base64::Engine as _;
+    use tauri::WebviewWindow;
+    use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+    use windows::core::HSTRING;
+
+    use super::DESIGN_WINDOW;
+
+    /// PNG pixels per CSS pixel, the same as the macOS snapshot on a Retina screen.
+    const SCALE: f64 = 1.6;
+
+    /// Call a DevTools method; `reply` gets the JSON result (or the error) once.
+    fn call(
+        window: &WebviewWindow,
+        method: &'static str,
+        params: String,
+        reply: impl FnOnce(Result<String, String>) + Send + 'static,
+    ) -> Result<(), String> {
+        window
+            .with_webview(move |wv| {
+                let handler = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |status, json| {
+                    reply(status.map(|()| json).map_err(|e| format!("{method}: {e}")));
+                    Ok(())
+                }));
+                // A failed call never reaches the handler; the caller's timeout reports it.
+                let sent = unsafe {
+                    wv.controller().CoreWebView2().and_then(|w| {
+                        w.CallDevToolsProtocolMethod(&HSTRING::from(method), &HSTRING::from(params), &handler)
+                    })
+                };
+                if let Err(e) = sent {
+                    tracing::error!("{method} failed: {e}");
+                }
+            })
+            .map_err(|e| format!("with_webview failed: {e}"))
+    }
+
+    pub fn size_like_design(window: &WebviewWindow) {
+        // The page zoom belongs to the macOS window trick; here the viewport itself is overridden.
+        let _ = window.set_zoom(1.0);
+        let (w, h) = DESIGN_WINDOW;
+        let metrics = format!(r#"{{"width":{w},"height":{h},"deviceScaleFactor":{SCALE},"mobile":false}}"#);
+        let sent = call(window, "Emulation.setDeviceMetricsOverride", metrics, |r| {
+            if let Err(e) = r {
+                tracing::error!("snapshot size: {e}");
+            }
+        });
+        if let Err(e) = sent {
+            tracing::error!("snapshot size: {e}");
+        }
+    }
+
+    pub fn capture(window: &WebviewWindow, out: PathBuf, done: impl FnOnce(Result<PathBuf, String>) + Send + 'static) {
+        let window = window.clone();
+        // Wait off the main thread: the reply arrives on it.
+        std::thread::spawn(move || {
+            let (tx, rx) = mpsc::channel();
+            let result = call(&window, "Page.captureScreenshot", r#"{"format":"png"}"#.into(), move |r| {
+                let _ = tx.send(r);
+            })
+            .and_then(|()| {
+                rx.recv_timeout(Duration::from_secs(20))
+                    .map_err(|_| "snapshot failed: WebView2 did not answer".to_string())?
+            })
+            .and_then(|json| write_png(&json, &out));
+            done(result.map(|()| out));
+        });
+    }
+
+    fn write_png(json: &str, out: &Path) -> Result<(), String> {
+        let reply: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let data = reply["data"].as_str().ok_or("snapshot failed: no image data")?;
+        let png = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+        if let Some(dir) = out.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(out, png).map_err(|e| e.to_string())
     }
 }
 

@@ -99,3 +99,9 @@ block2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSGeometry", "NSProcessInfo", "NSDate", "NSString", "NSBundle", "NSUserDefaults", "NSNotification", "NSDistributedNotificationCenter", "NSOperation", "NSObject", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSApplication", "NSEvent", "NSGraphicsContext", "NSResponder", "NSRunningApplication", "NSView", "NSWindow"] }
 objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "block2", "objc2-app-kit"] }
+
+[target.'cfg(windows)'.dependencies]
+# Same versions Tauri/wry already link. Used for the WebView2 self-snapshot (`--snapshot`).
+webview2-com = "0.39"
+windows = "0.62"
+base64 = "0.22"

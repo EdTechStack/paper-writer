@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use engine_host::protocol::{DocumentInfo, HeadingInfo, LabelInfo, MarkerBox, MarkerKind, SourcePos};
 
-use super::aux::{self, Aux, ZLabel};
+use super::auxfile::{self, Aux, ZLabel};
 use crate::synctex::SyncTex;
 
 /// TeX scaled points per PDF point (65536 · 72.27 / 72).
@@ -62,7 +62,7 @@ pub fn document_info(pdf: &Path) -> DocumentInfo {
     };
     let main = project.manifest_main().unwrap_or_else(|| project.main.clone());
     let aux_text = std::fs::read_to_string(project.build.join(replace_ext(&main, "aux"))).unwrap_or_default();
-    let aux = aux::parse(&aux_text);
+    let aux = auxfile::parse(&aux_text);
     let synctex = SyncTex::load(pdf);
     let files = source_files(&project, &main);
     let zref: HashMap<&str, &ZLabel> = aux.zref.iter().map(|z| (z.name.as_str(), z)).collect();
@@ -276,7 +276,7 @@ fn cited_keys(project: &Project, files: &[String], aux: &Aux) -> Vec<String> {
         .find(|p| p.extension().is_some_and(|e| e == "bcf"))
         .and_then(|p| std::fs::read_to_string(p).ok())
     {
-        let keys = aux::bcf_cite_keys(&bcf);
+        let keys = auxfile::bcf_cite_keys(&bcf);
         if !keys.is_empty() {
             return keys;
         }
