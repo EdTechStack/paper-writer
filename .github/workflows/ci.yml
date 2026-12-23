@@ -181,7 +181,8 @@ jobs:
     if: >-
       always() && !github.event.pull_request.draft && needs.checks.result == 'success' &&
       (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci: full'))
-    runs-on: macos-latest
+    # Xcode 27 image: Xcode 26's actool crashes on AppIcon.icon (see release-app.yml).
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -205,6 +206,9 @@ jobs:
 
       - name: PDFium (pinned, sha256-checked; bundled into Contents/Frameworks)
         run: scripts/fetch-pdfium.sh
+
+      - name: actool wrapper (Tauri starts actool without stdin)
+        run: scripts/actool-wrapper.sh "$RUNNER_TEMP/actool-bin" >> "$GITHUB_PATH"
 
       - name: Release build + bundle
         # No updater key on PRs: skip updater artifacts here; release-app.yml

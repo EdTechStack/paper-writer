@@ -12,7 +12,7 @@ Regenerate everything with **`cargo xtask icons`** (running it twice gives no di
 | Output | Used for |
 |---|---|
 | `../icon.icns`, `../icon.png`, `../32x32.png`, `../128x128*.png` | bundle icon (White): macOS 14/15, DMG, tools that read PNG/`.icns` |
-| `../AppIcon.icon/` | Icon Composer document (White + Dark appearance, glyph without glass). The Tauri CLI compiles it with `actool` (Xcode 26+) into `Assets.car` and sets `CFBundleIconName`; Finder/Launchpad show White or Dark by the system *icon style* (not Dark Mode) and build Clear/Tinted |
+| `../AppIcon.icon/` | Icon Composer document (White + Dark appearance, glyph without glass). The Tauri CLI compiles it with `actool` (Xcode 27+; Xcode 26's `actool` crashes on this document) into `Assets.car` and sets `CFBundleIconName`; Finder/Launchpad show White or Dark by the system *icon style* (not Dark Mode) and build Clear/Tinted |
 | `../variants/<id>.png` (512 px) | Dock/⌘-Tab image (`src/app_icon.rs`; Automatic = White/Dark by Dark Mode) and the Dock tile plug-in (`dock-tile/`, bundled as `Resources/AppIcons/`) |
 | `ui/public/brand/app-icon-<id>.svg` | the app's own marks (`appIconSrc()`), the Settings picker |
 | `../dmg-background.png`, `../dmg-background@2x.png` | the DMG window background (Paper 14A, 600×400). `src/dmg-background.svg` is the source; its one line of text is outlined from `src/DMSans-Regular.ttf` (OFL), kept for re-deriving the paths |
@@ -22,6 +22,7 @@ Check a compiled `.icon`: `xcrun actool AppIcon.icon --compile out --platform ma
 two gradients and the vectors `at-cursor` and `at-cursor-dark`. A fresh Xcode needs `sudo xcodebuild -runFirstLaunch`
 once before `actool` works.
 
-If `actool` (or `tauri build`) fails with **"Bad file descriptor"**, it was started without a normal stdin (seen in
-agent shells, not in Terminal or CI). Run the build from Terminal, or put a wrapper named `actool` first on `PATH`
-that execs Xcode's `actool "$@" </dev/null`; a stuck `ibtoold` from such a run is cleared with `pkill -x ibtoold`.
+If `actool` (or `tauri build`) fails with **"Bad file descriptor"**, it was started without stdin: the Tauri CLI
+starts `actool` without fd 0 when its own stdin is not a terminal (agent shells, CI). Put the wrapper from
+`scripts/actool-wrapper.sh` first on `PATH` (the workflows do); it execs Xcode's `actool "$@" </dev/null`. A stuck
+`ibtoold` from such a run is cleared with `pkill -x ibtoold`.
