@@ -82,7 +82,23 @@ closest board. Same 1520×930 frame. Codes are proposals; check they are unused.
 6. **16F Windows — New Project sheet** (from 00C): caption buttons above the dimmed window stay usable.
 7. **16G Windows — small windows**: title bars of the preview, notes, About and Acknowledgements windows.
 
-Approved boards (filled in after gate 2): see the table at the end of this section.
+**Provisionally approved 2026-12-24 (orchestrator; the owner reviews later).** File "Thesis App"
+(`01M6KMWEXRH83MJCS6E719RBDK`), page **"Full Design"** (the "Consistency pass" boards were moved there), row at
+y 18400. Node = window (board in brackets; its side frames hold states and exact values: follow them). PNGs:
+`madrid/.context/08/design/<code>.png`, `-board.png`, `-notes*.png`.
+| Code | Title | Node (board) | Slice |
+|---|---|---|---|
+| 16A | Windows — Projects, caption + menu button states | a31ZS (a31ZR) | frame |
+| 16B | Windows — Write (`--chrome-trailing` 154 px) | a32CI (a32CH) | frame |
+| 16C | Windows — App menu open, all submenus | a32UA (a32RD) | frame |
+| 16D | Windows — Keyboard Shortcuts (820 wide, one cap per shortcut) | a33CS (a33CR) | keyboard |
+| 16E | Windows — Onboarding first step | a33V0 (a33UZ) | frame |
+| 16F | Windows — New Project sheet | a33X0 (a33WZ) | frame |
+| 16G | Windows — small windows | a349V (a347O) | frame |
+
+Design decisions: F10 opens the app menu; submenus open after 120 ms hover; caption buttons come last in the Tab
+order; caption close colour is the new token `--c-caption-close` (`#C42B1C`); Settings and Exit end the File menu,
+Check for Updates and About end the Help menu; About has only a close button.
 
 ## Slices
 Worktrees `.context/tmp/08-<slice>`, branches `08/<slice>`.

@@ -14,7 +14,7 @@ See the brief. Finish line: reviewed build + CI installer; no release, no tag, n
 ## Design agent
 | Agent id | State |
 |---|---|
-| a4485ee47f934447a | drawing 16A–16G |
+| a4485ee47f934447a | 16A–16G done, provisionally approved 2026-12-24 |
 
 ## Slices
 | Slice | Wave | Port | Session | State | Last sha |
@@ -25,7 +25,7 @@ See the brief. Finish line: reviewed build + CI installer; no release, no tag, n
 | files | 2 | 1513 | | planned | |
 | services | 2 | 1514 | | planned | |
 | engines | 2 | 1515 | | planned | |
-| frame | 3 | 1516 | | planned | |
+| frame | 1 (moved up) | 1516 | | planned | |
 | installer | 3 | 1517 | | planned | |
 | integrate | 4 | 1518 | | planned | |
 

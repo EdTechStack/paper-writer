@@ -52,8 +52,8 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
 - Every deep link of the issue: snapshot with a fresh `TW_DEMO_DIR` per screen, or `scripts/screens.sh <codes>`.
 
 ## Design
-- Paper file "Thesis App" (`fileId` `01M6KMWEXRH83MJCS6E719RBDK`). Base artboards: page "Full Design". Boards from
-  Issue 5a on: page "Consistency pass".
+- Paper file "Thesis App" (`fileId` `01M6KMWEXRH83MJCS6E719RBDK`). All boards are on page "Full Design" (the
+  "Consistency pass" boards of Issues 5a–7 were moved there; Issue 8 row at y 18400).
 - Tokens and motion: `docs/plan/00-overview.md` §7–§8. Keep the 1520×930 "Window" frame and the presentation
   background; export the "Window" child. Codes + titles like `05F History — Notes`.
 - Owner taste: plain-language labels, files hidden from users, calm native macOS feel, restraint over decoration.
