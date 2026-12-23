@@ -19,7 +19,8 @@ file_url() {
 log() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+# Git Bash has only `sha256sum`, older macOS only `shasum`.
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
 
 # fetch <url> <dest> <sha256>: download once into the cache and verify.
 # A mismatch fails when TW_STRICT_SOURCES=1 (CI), otherwise warns (CTAN
