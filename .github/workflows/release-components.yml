@@ -1,6 +1,6 @@
 # Build, verify, sign and publish the on-demand components (overview §10,
-# Issue 1 §5.1, Issue 7 §2): Typst engine per target, thesis fonts, CSL styles,
-# the Münster template. Publishes the versioned release `components-YYYY.MM.N`
+# Issue 1 §5.1, Issue 7 §2): Typst engine per target, TeX Live (one universal
+# archive), thesis fonts, CSL styles, spelling dictionaries, the Münster template. Publishes the versioned release `components-YYYY.MM.N`
 # (never "latest": app releases own that) and refreshes the fixed
 # `components-current` release with components.json + .minisig only.
 # The app fetches
@@ -112,26 +112,31 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Pack fonts, styles, template, dictionaries
+      - name: Pack TeX Live, fonts, styles, template, dictionaries
         run: |
           set -euo pipefail
+          components/lib/pack-tex.sh "$PWD/dist"
           components/lib/pack-fonts.sh "$PWD/dist"
           components/lib/pack-styles.sh "$PWD/dist"
           components/lib/pack-template-uni-ms.sh "$PWD/dist"
           components/lib/pack-dicts.sh "$PWD/dist"
-          rm -rf dist/cache
+          rm -rf dist/cache dist/.cache
           ls -l dist
 
       # CI compiles the scaffold (all 3 variants, en/de, final/review) with the
       # engine we are about to publish and fails on errors (Issue 1 §6.2). The
       # x86_64 build is the same source; it is checked by `file` + size here.
-      - name: Verify (unsigned dev manifest, aarch64 engine)
+      # TeX Live is installed through the components manager and must run
+      # pdflatex (the archive's arm64 + x86_64 slices are checked by pack-tex.sh).
+      - name: Verify (unsigned dev manifest, aarch64 engine, TeX Live)
         run: |
           set -euo pipefail
           python3 -I components/lib/make-manifest.py --dist "$PWD/dist" \
             --base-url "file://$PWD/dist/" --out "$RUNNER_TEMP/dev-manifest.json" --dev
-          TW_COMPONENTS_MANIFEST="file://$RUNNER_TEMP/dev-manifest.json" TW_EVIDENCE_DIR="$RUNNER_TEMP/evidence" \
-            cargo test -p components --test e2e_dev_manifest -- --nocapture
+          python3 -I -c 'import json,sys; m=json.load(open(sys.argv[1])); t=sorted(c["target"] for c in m["components"] if c["id"]=="tex"); sys.exit(0 if t==["aarch64-apple-darwin","x86_64-apple-darwin"] else f"tex targets: {t}")' "$RUNNER_TEMP/dev-manifest.json"
+          export TW_COMPONENTS_MANIFEST="file://$RUNNER_TEMP/dev-manifest.json"
+          TW_EVIDENCE_DIR="$RUNNER_TEMP/evidence" cargo test -p components --test e2e_dev_manifest -- --nocapture
+          cargo test -p components --test tex_component -- --nocapture
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -214,7 +219,7 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" --repo "$REPO" --latest=false --target "$GITHUB_SHA" \
             --title "Components $TAG" \
-            --notes "Typst engine, thesis fonts, citation styles and templates for Paper Writer (commit $GITHUB_SHA)." \
+            --notes "Typst engine, TeX Live, thesis fonts, citation styles, dictionaries and templates for Paper Writer (commit $GITHUB_SHA)." \
             dist/*.tar.zst dist/*.tar.zst.minisig dist/components.json dist/components.json.minisig dist/SHA256SUMS
 
       # Fixed release the app reads. Only the two manifest files; replaced in

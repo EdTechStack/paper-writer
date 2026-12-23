@@ -6,6 +6,13 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A new project no longer reuses the GitHub repository picked during
+  onboarding once the first project is bound to it.
+- LaTeX can be installed again: TeX Live 2026 is published as an on-demand
+  component for Apple silicon and Intel Macs.
+
 ## [0.9.0-rc.3] - 2026-12-23
 
 ### Added

@@ -100,17 +100,22 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
     Ok(summary)
 }
 
-/// Which remote a new project gets: the sheet's choice, else the repo prepared on 11F
-/// (consumed once), else a new private repo named like the folder.
+/// Which remote a new project gets: the sheet's choice, else the repo prepared on 11F,
+/// else a new private repo named like the folder. The 11F repo is consumed by the first
+/// project bound to it, also when the sheet passes it explicitly (onboarding prefill), so
+/// later projects never share it.
 fn remote_choice(state: &AppState, params: &CreateProjectParams, root: &Path) -> AppResult<RemoteChoice> {
-    if let Some(url) = params.github.as_ref().and_then(|g| g.remote.clone()) {
-        return Ok(RemoteChoice::Existing { url, pending: None });
-    }
+    let requested = params.github.as_ref().and_then(|g| g.remote.clone());
     let mut settings = state.settings();
-    if let Some(pending) = settings.onboarding.pending_repo.take() {
+    let bound =
+        (settings.onboarding.pending_repo).take_if(|p| requested.as_ref().is_none_or(|url| *url == p.clone_url));
+    if let Some(pending) = bound {
         fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
         *state.settings.write().expect("settings lock") = settings;
         return Ok(RemoteChoice::Existing { url: pending.clone_url.clone(), pending: Some(pending) });
+    }
+    if let Some(url) = requested {
+        return Ok(RemoteChoice::Existing { url, pending: None });
     }
     let name = root.file_name().and_then(|n| n.to_str()).unwrap_or("thesis").to_string();
     let private = params.github.as_ref().map(|g| g.private).unwrap_or(true);
@@ -447,6 +452,67 @@ mod tests {
         assert!(err.message.contains("different project"));
         let missing = open_located(id, &tmp.path().join("gone")).unwrap_err();
         assert_eq!(missing.action, Some(tw_core::ErrorAction::Locate));
+    }
+
+    #[test]
+    fn onboarding_repo_binds_only_the_first_project() {
+        use tw_core::settings::PendingRepo;
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+        let url = "https://github.com/me/paper-test.git".to_string();
+        let pend = |auto_backup| {
+            let mut s = state.settings();
+            s.onboarding.pending_repo = Some(PendingRepo {
+                owner: "me".into(),
+                name: "paper-test".into(),
+                private: true,
+                clone_url: url.clone(),
+                auto_backup,
+            });
+            *state.settings.write().unwrap() = s;
+        };
+        let params = |remote: Option<&str>| CreateProjectParams {
+            title: "T".into(),
+            kind: ProjectKind::MastersThesis,
+            engine: EngineKind::Typst,
+            template_id: "plain-report".into(),
+            template_variant: None,
+            field: None,
+            due: None,
+            language: Language::En,
+            location: None,
+            github: Some(tw_core::project::GithubBinding { remote: remote.map(Into::into), private: true }),
+        };
+        let root = tmp.path().join("second");
+
+        // Onboarding prefill passes the 11F repo explicitly: it is consumed (with its auto-backup).
+        pend(false);
+        match remote_choice(&state, &params(Some(&url)), &root).unwrap() {
+            RemoteChoice::Existing { url: u, pending: Some(p) } => assert!(u == url && !p.auto_backup),
+            other => panic!("{other:?}"),
+        }
+        assert!(state.settings().onboarding.pending_repo.is_none());
+        assert!(matches!(remote_choice(&state, &params(None), &root).unwrap(), RemoteChoice::Create { .. }));
+
+        // No choice in the sheet: the 11F repo is used once.
+        pend(true);
+        assert!(matches!(
+            remote_choice(&state, &params(None), &root).unwrap(),
+            RemoteChoice::Existing { pending: Some(_), .. }
+        ));
+        assert!(matches!(remote_choice(&state, &params(None), &root).unwrap(), RemoteChoice::Create { .. }));
+
+        // Another explicit repo leaves the 11F repo for a later project.
+        pend(true);
+        let other = "https://github.com/me/other.git";
+        assert!(matches!(
+            remote_choice(&state, &params(Some(other)), &root).unwrap(),
+            RemoteChoice::Existing { pending: None, .. }
+        ));
+        assert!(state.settings().onboarding.pending_repo.is_some());
     }
 
     #[test]
