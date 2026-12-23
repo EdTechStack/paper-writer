@@ -16,6 +16,7 @@ import { router } from "~/shell/router";
 import { Matched, paletteIcon } from "./Highlight";
 import { registerPaletteSection, type PaletteRowProps, type RunOptions } from "./sections";
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import s from "./CommandPalette.module.css";
 
 // ── Ids ─────────────────────────────────────────────────────────────────────
@@ -105,7 +106,7 @@ function Trailing(props: PaletteRowProps) {
   return (
     <span class={s.trailing}>
       <Show when={props.selected}>
-        <span class={s.enter}>{t("shell.palette.open")}</span>
+        <span class={s.enter}>{t("shell.palette.open", { enter: KEY_LABELS.enter })}</span>
       </Show>
     </span>
   );

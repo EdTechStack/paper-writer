@@ -9,6 +9,7 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-show",
     "core:window:allow-close",
+    "core:window:allow-set-fullscreen",
     "core:window:allow-set-focus",
     "core:webview:allow-create-webview-window",
     "opener:allow-open-url",

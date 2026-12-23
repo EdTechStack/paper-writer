@@ -52,6 +52,15 @@ export function installDefaultActions() {
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close());
   });
 
+  // F11 off the Mac (there the native menu owns full screen).
+  registerAction("view.fullscreen", () => {
+    if (!inTauri) return;
+    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
+      const win = getCurrentWindow();
+      await win.setFullscreen(!(await win.isFullscreen()));
+    });
+  });
+
   for (const view of PROJECT_VIEWS) {
     registerAction(`go.${view}` as ActionId, () => {
       const r = router.current();

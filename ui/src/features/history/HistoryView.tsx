@@ -9,6 +9,7 @@ import { Button, EmptyState, SegmentedControl } from "~/components";
 import { toast } from "~/components/Toast";
 import { Clock, MilestoneFlag } from "~/design/icons";
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import { call, commands, type HistoryEntry } from "~/ipc/client";
 import { settings } from "~/shell/slots";
 import type { Route } from "~/shell/router";
@@ -199,7 +200,7 @@ export function HistoryView(props: { route: Route }) {
                     <Clock />
                   </span>
                   <h2 class={s.startTitle}>{t("history.start.title")}</h2>
-                  <p class={s.startText}>{t("history.start.text")}</p>
+                  <p class={s.startText}>{t("history.start.text", { save: SHORTCUTS["version.save"]! })}</p>
                 </Show>
               </div>
             }
@@ -213,7 +214,7 @@ export function HistoryView(props: { route: Route }) {
                       <Clock />
                     </span>
                     <h2 class={s.startTitle}>{t("history.start.title")}</h2>
-                    <p class={s.startText}>{t("history.start.text")}</p>
+                    <p class={s.startText}>{t("history.start.text", { save: SHORTCUTS["version.save"]! })}</p>
                   </div>
                 }
               >

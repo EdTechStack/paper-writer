@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "~/design/icons";
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import { IconButton } from "./IconButton";
 import s from "./NavArrows.module.css";
 
@@ -17,14 +18,14 @@ export function NavArrows(props: NavArrowsProps) {
     <div role="group" aria-label={t("common.navigation")} class={props.class ? `${s.arrows} ${props.class}` : s.arrows}>
       <IconButton
         variant="nav"
-        label={t("common.back")}
+        label={t("common.back", { back: SHORTCUTS["nav.back"]! })}
         icon={<ChevronLeft />}
         disabled={!props.canBack}
         onClick={() => props.onBack()}
       />
       <IconButton
         variant="nav"
-        label={t("common.forward")}
+        label={t("common.forward", { forward: SHORTCUTS["nav.forward"]! })}
         icon={<ChevronRight />}
         disabled={!props.canForward}
         onClick={() => props.onForward()}

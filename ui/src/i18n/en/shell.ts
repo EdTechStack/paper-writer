@@ -35,11 +35,11 @@ export const shell = {
   "shell.sidebar.projectFallback": "Project",
   "shell.sidebar.search": "Search",
   "shell.sidebar.searchAll": "Search all projects",
-  "shell.sidebar.hide": "Hide sidebar (⌥⌘S)",
+  "shell.sidebar.hide": "Hide sidebar ({sidebar})",
   "shell.sidebar.hideTitle": "Hide sidebar",
-  "shell.sidebar.show": "Show sidebar (⌥⌘S)",
+  "shell.sidebar.show": "Show sidebar ({sidebar})",
   "shell.sidebar.showTitle": "Show sidebar",
-  "shell.sidebar.settings": "Settings (⌘,)",
+  "shell.sidebar.settings": "Settings ({settings})",
   "shell.sidebar.newCollection": "New collection",
 
   // ── Toolbar ──────────────────────────────────────────────────────────────
@@ -52,7 +52,12 @@ export const shell = {
   "shell.overlay.switchProject": "Switch project",
 
   // ── Background backups (`vcs://status`) ──────────────────────────────────
-  "shell.backup.needsAccessTitle": "Backup needs access to a GitHub repository",  "shell.backup.needsAccessMeta": "Your project is saved on this Mac. Finish in Settings › Account.",
+  "shell.backup.needsAccessTitle": "Backup needs access to a GitHub repository",
+  "shell.backup.needsAccessMeta": {
+    mac: "Your project is saved on this Mac. Finish in Settings › Account.",
+    windows: "Your project is saved on this PC. Finish in Settings › Account.",
+    linux: "Your project is saved on this computer. Finish in Settings › Account.",
+  },
   "shell.backup.failedTitle": "Couldn’t back up to GitHub",
   "shell.backup.openSettings": "Open Settings",
 
@@ -80,6 +85,7 @@ export const shell = {
   "shell.action.zoomIn": "Zoom In",
   "shell.action.zoomOut": "Zoom Out",
   "shell.action.actualSize": "Actual Size",
+  "shell.action.fullScreen": "Full Screen",
   "shell.action.compareLast": "Compare with Last Milestone",
   "shell.action.restore": "Restore…",
   "shell.action.backupNow": "Back up now",
@@ -87,10 +93,13 @@ export const shell = {
   // ── Keyboard Shortcuts sheet (12A) ───────────────────────────────────────
   "shell.shortcuts.eyebrow": "Help",
   "shell.shortcuts.title": "Keyboard Shortcuts",
-  "shell.shortcuts.search": "Search shortcuts, e.g. “cite” or “⌘P”",
+  "shell.shortcuts.search": "Search shortcuts, e.g. “cite” or “{quickOpen}”",
   "shell.shortcuts.empty": "No shortcut for “{query}”",
   "shell.shortcuts.results": { one: "{count} shortcut", other: "{count} shortcuts" },
-  "shell.shortcuts.hint": "Shortcuts also show next to each command in the menu bar.",
+  "shell.shortcuts.hint": {
+    mac: "Shortcuts also show next to each command in the menu bar.",
+    windows: "Shortcuts also show next to each command in the app menu.",
+  },
   "shell.shortcuts.done": "Done",
   "shell.shortcuts.group.general": "General",
   "shell.shortcuts.group.navigation": "Navigation",
@@ -114,6 +123,7 @@ export const shell = {
   "shell.shortcuts.row.previewWindow": "Open preview in a new window",
   "shell.shortcuts.row.saveMilestone": "Save Milestone…",
   "shell.shortcuts.row.changeStep": "Next · Previous change",
+  "shell.shortcuts.row.undoRedo": "Undo · Redo",
   "shell.shortcuts.row.boldItalic": "Bold · Italic",
   "shell.shortcuts.row.heading": "Heading level 1–4",
   "shell.shortcuts.row.figure": "Insert figure",
@@ -125,7 +135,8 @@ export const shell = {
   "shell.shortcuts.row.exportPdf": "Export PDF…",
   "shell.shortcuts.row.addPaper": "Add Paper…",
   "shell.shortcuts.row.newNote": "New Note",
-  "shell.shortcuts.row.quickLook": "Open paper · Quick Look",
+  "shell.shortcuts.row.quickLook": { mac: "Open paper · Quick Look", windows: "Open paper" },
+  "shell.shortcuts.row.fullScreen": "Full screen",
   "shell.shortcuts.row.zoom": "Zoom in · out · actual size",
   "shell.shortcuts.row.paperStep": "Next · Previous open paper",
   "shell.shortcuts.row.goToPage": "Go to page",
@@ -191,7 +202,11 @@ export const shell = {
   "shell.settings.latex.startingInstall": "Starting the download…",
   "shell.settings.latex.own": "Use my own TeX installation",
   "shell.settings.latex.found": "Found {label} in",
-  "shell.settings.latex.noneFound": "No TeX installation found on this Mac.",
+  "shell.settings.latex.noneFound": {
+    mac: "No TeX installation found on this Mac.",
+    windows: "No TeX installation found on this PC.",
+    linux: "No TeX installation found on this computer.",
+  },
   "shell.settings.latex.useManaged": "Use managed TeX Live",
   "shell.settings.latex.chooseFolder": "Choose Folder…",
   "shell.settings.latex.noLatexInFolder": "There’s no LaTeX in this folder. Pick the folder that contains pdflatex.",
@@ -464,7 +479,7 @@ export const shell = {
   "shell.newProject.historyOn": "· history on from the first keystroke",
   "shell.newProject.retry": "Retry",
   "shell.newProject.cancel": "Cancel",
-  "shell.newProject.createTitle": "Create (⌘↩)",
+  "shell.newProject.createTitle": "Create ({create})",
   "shell.newProject.field": "Field of study",
   "shell.newProject.fieldPlaceholder": "Computer Science",
   "shell.newProject.due": "Due date",
@@ -486,7 +501,11 @@ export const shell = {
   "shell.backupSheet.accessAfter": ", then click “Install”.",
   "shell.backupSheet.next": "Next",
   "shell.backupSheet.status": "We’ll continue automatically once both steps are done.",
-  "shell.backupSheet.laterNote": "Later keeps full history on this Mac. Set up anytime in Settings.",
+  "shell.backupSheet.laterNote": {
+    mac: "Later keeps full history on this Mac. Set up anytime in Settings.",
+    windows: "Later keeps full history on this PC. Set up anytime in Settings.",
+    linux: "Later keeps full history on this computer. Set up anytime in Settings.",
+  },
   "shell.backupSheet.later": "Later",
   "shell.backupSheet.createRepo": "Create repository on GitHub",
   "shell.backupSheet.giveAccess": "Give access on GitHub",
@@ -499,8 +518,8 @@ export const shell = {
 
   // ── Templates gallery (00D) ──────────────────────────────────────────────
   "shell.templates.filter": "Filter templates",
-  "shell.templates.showInFinder": "Show in Finder",
-  "shell.templates.finderFailed": "Couldn’t open Finder",
+  "shell.templates.showInFinder": { mac: "Show in Finder", windows: "Show in Explorer", linux: "Show in file manager" },
+  "shell.templates.finderFailed": { mac: "Couldn’t open Finder", windows: "Couldn’t open Explorer", linux: "Couldn’t open file manager" },
   "shell.templates.import": "Import template…",
   "shell.templates.tryAnother": "Try Another…",
   "shell.templates.importHint": ".typ, .cls, .zip or a folder",
@@ -532,7 +551,7 @@ export const shell = {
   "shell.palette.hint.open": "open",
   "shell.palette.hint.openInEditor": "open in the editor",
   "shell.palette.hint.filter": "to filter",
-  "shell.palette.open": "Open ↩",
+  "shell.palette.open": "Open {enter}",
   "shell.palette.key.tab": "tab",
 
   // ── Set up LaTeX project (00N-tex) ───────────────────────────────────────
@@ -556,7 +575,11 @@ export const shell = {
 
   // ── Import from Overleaf (00P-tex) ───────────────────────────────────────
   "shell.overleaf.title": "Import from Overleaf",
-  "shell.overleaf.subtitle": "Bring an Overleaf project to this Mac. We make a copy; your Overleaf project stays as it is.",
+  "shell.overleaf.subtitle": {
+    mac: "Bring an Overleaf project to this Mac. We make a copy; your Overleaf project stays as it is.",
+    windows: "Bring an Overleaf project to this PC. We make a copy; your Overleaf project stays as it is.",
+    linux: "Bring an Overleaf project to this computer. We make a copy; your Overleaf project stays as it is.",
+  },
   "shell.overleaf.tabs": "Import method",
   "shell.overleaf.zipTab": "Zip file",
   "shell.overleaf.gitTab": "Git link",
@@ -569,8 +592,16 @@ export const shell = {
   "shell.overleaf.gitLink": "Git link",
   "shell.overleaf.token": "Token",
   "shell.overleaf.whereToken": "Where do I find it?",
-  "shell.overleaf.savedInKeychain": "Saved in Keychain",
-  "shell.overleaf.remember": "Remember token in Keychain",
+  "shell.overleaf.savedInKeychain": {
+    mac: "Saved in Keychain",
+    windows: "Saved in Windows Credential Manager",
+    linux: "Saved in keyring",
+  },
+  "shell.overleaf.remember": {
+    mac: "Remember token in Keychain",
+    windows: "Remember token in Windows Credential Manager",
+    linux: "Remember token in keyring",
+  },
   "shell.overleaf.gitHint": "Git access needs an Overleaf plan with Git integration. Free plan? Use Zip file.",
   "shell.overleaf.savesTo": "Saves to",
   "shell.overleaf.cancel": "Cancel",

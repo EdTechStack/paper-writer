@@ -13,6 +13,7 @@ import {
 } from "~/design/motion";
 import type { FrontMatterRow } from "~/ipc/client";
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { FormContext } from "./context";
 import { Grip, InfoSmall } from "./icons";
 import {
@@ -334,7 +335,7 @@ export function FrontMatterList(props: { ctx: FormContext }) {
             type="button"
             data-grip
             class={s.grip}
-            aria-label={`Move ${p.row().label} (⌥↑ / ⌥↓)`}
+            aria-label={`Move ${p.row().label} (${KEY_LABELS.moveUp} / ${KEY_LABELS.moveDown})`}
             disabled={frozen()}
             onKeyDown={(e) => keyboardMove(e, p.key)}
           >

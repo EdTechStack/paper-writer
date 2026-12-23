@@ -54,7 +54,7 @@ function PaletteHost() {
         fallback={
           <div class={s.palettePlaceholder}>
             {/* eslint-disable-next-line local/no-literal-string -- dev-only placeholder */}
-            <DevPlaceholder title="The ⌘K palette" issue="Issue 1 (palette) / Issue 3" />
+            <DevPlaceholder title="The palette" issue="Issue 1 (palette) / Issue 3" />
           </div>
         }
       >

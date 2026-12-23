@@ -16,6 +16,7 @@ import { t, tn } from "~/i18n";
 import { call, commands, events, inTauri, type CiteCandidate } from "~/ipc/client";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { rankMatches } from "./fuzzy";
 import { citeQuery, REFS_TRIGGER } from "./refsProvider";
@@ -23,7 +24,7 @@ import { citeQuery, REFS_TRIGGER } from "./refsProvider";
 export const LIBRARY_PROVIDER_ID = "library";
 export const LIBRARY_PRIORITY = 10;
 export const LIBRARY_GROUP = "From your Library";
-export const LIBRARY_HINTS = "↩ cite · ⌥↩ with page · ⌘↩ quote";
+export const LIBRARY_HINTS = `${KEY_LABELS.enter} cite · ${KEY_LABELS.altEnter} with page · ${KEY_LABELS.modEnter} quote`;
 
 const LIMIT_EMPTY = 3;
 const LIMIT_TYPED = 5;

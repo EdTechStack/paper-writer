@@ -25,6 +25,12 @@ export const isMac = platform === "mac";
 export const isWindows = platform === "windows";
 export const isLinux = platform === "linux";
 
+/** What people call the machine: "on this {computer}". */
+export const computer = byPlatform({ mac: "Mac", windows: "PC", linux: "computer" });
+
+/** The primary modifier is down: ⌘ on the Mac (where ⌃-click is a right click), Ctrl elsewhere. */
+export const primaryKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (isMac ? e.metaKey : e.ctrlKey);
+
 /** Pick a value for a platform; Linux falls back to the Windows one. */
 export function byPlatform<T>(values: { mac: T; windows: T; linux?: T }, on: Platform = platform): T {
   if (on === "mac") return values.mac;

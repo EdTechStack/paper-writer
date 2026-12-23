@@ -9,6 +9,7 @@
  * asking the engine again.
  */
 import { call, commands, type CompletionDto, type CompletionList } from "~/ipc/client";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { hasPlaceholders, toCmSnippet } from "./snippet";
 
@@ -76,7 +77,7 @@ export function createTypstProvider(
   return {
     id: TYPST_PROVIDER_ID,
     priority: 0,
-    hints: "↩ insert · ⇥ next field · esc close",
+    hints: `${KEY_LABELS.enter} insert · ${KEY_LABELS.tab} next field · esc close`,
     async complete(req): Promise<CompletionResponse | null> {
       let list: CompletionList | null = null;
       if (cache && !req.explicit) {

@@ -8,6 +8,7 @@ import { createMemo, createSignal, Show, type JSX } from "solid-js";
 import { MenuPopover, type MenuEntry } from "~/components";
 import { CompareArrow, ChevronDown } from "~/design/icons";
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { HistoryEntry } from "~/ipc/client";
 import { baseOptions, sideLabel } from "./model";
 import s from "./CompareChips.module.css";
@@ -44,7 +45,7 @@ export function CompareChips(props: CompareChipsProps) {
       });
     }
     out.push({ kind: "separator" });
-    out.push({ kind: "item", id: "hint", label: t("history.compare.hint"), disabled: true });
+    out.push({ kind: "item", id: "hint", label: t("history.compare.hint", { mod: KEY_LABELS.mod }), disabled: true });
     return out;
   };
 

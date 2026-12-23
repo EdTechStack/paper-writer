@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 /**
  * 03H/03K Paper right pane (Manuscript toolbar › Paper, 3b §B6): a compact,
  * read-only view of a paper. Its title opens the picker (Follow cursor, papers
@@ -284,7 +285,7 @@ function PaperSearch(props: { model: PickerModel }) {
           autocomplete="off"
           aria-label={t("research.searchPapers2")}
         />
-        <span class={s.searchKbd}>{t("research.f")}</span>
+        <span class={s.searchKbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>
       </label>
       <Popover
         open={q().trim().length > 0}

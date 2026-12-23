@@ -7,6 +7,7 @@
 import { toast } from "~/components";
 import { editorNav } from "~/features/write/seams";
 import { call, commands, type CitationFix, type FixKind } from "~/ipc/client";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { bumpCitations } from "./store";
 
 async function run(projectId: string, key: string, fix: CitationFix, ok: string, meta?: string): Promise<boolean> {
@@ -22,7 +23,7 @@ async function run(projectId: string, key: string, fix: CitationFix, ok: string,
 
 /** "Did you mean dagnino2023fewshot?" → replace `@<key>` with `@<to>` everywhere in the manuscript. */
 export function applyFixKey(projectId: string, key: string, to: string) {
-  return run(projectId, key, { kind: "fix-key", to }, `Changed @${key} to @${to}`, "Updated in the manuscript · ⌘Z in the editor undoes it");
+  return run(projectId, key, { kind: "fix-key", to }, `Changed @${key} to @${to}`, `Updated in the manuscript · ${KEY_LABELS.undo} in the editor undoes it`);
 }
 
 export function fetchFromCrossref(projectId: string, key: string) {

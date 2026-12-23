@@ -23,6 +23,7 @@ import { isTextTarget, registerAction } from "~/shell/actions";
 import { router, type Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { useToolbar } from "~/shell/toolbarStore";
+import { primaryKey } from "~/lib/platform";
 import { citeText } from "../research/format";
 import { CitationInspector } from "./Inspector";
 import {
@@ -225,7 +226,7 @@ export function CitationsView(props: { route: Route }) {
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       move(-1);
-    } else if (e.key === "Enter" && !e.metaKey) {
+    } else if (e.key === "Enter" && !primaryKey(e)) {
       e.preventDefault();
       openRow(rows().find((r) => r.citekey === selected()));
     } else if (e.key === " " && selected() && selectMode()) {

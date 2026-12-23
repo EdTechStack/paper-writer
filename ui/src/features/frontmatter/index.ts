@@ -124,7 +124,7 @@ registerScreen("04A", {
 
 /** Review aid: edits through the real form (title typed, List of tables on, Declaration moved before the main text). */
 registerScreen("04A-edit", {
-  description: "Document Settings after editing: new title, List of tables on, Declaration moved before the main text (⌥↑)",
+  description: "Document Settings after editing: new title, List of tables on, Declaration moved before the main text",
   route: (ctx) => ({ kind: "project", projectId: ctx.mainProject?.id ?? "demo", view: "frontmatter" }),
   setup: async (ctx) => {
     const pid = ctx.mainProject?.id;

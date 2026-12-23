@@ -14,6 +14,7 @@ import { settingsDoc } from "~/features/settings/store";
 import { tildify } from "~/features/settings/panes/General";
 import { router } from "~/shell/router";
 import { projectById } from "~/shell/stores";
+import { primaryKey } from "~/lib/platform";
 import {
   embedFontsLocked,
   exportEyebrow,
@@ -352,7 +353,7 @@ function FileTitle(props: { value: string; ext: string; onChange: (v: string) =>
             size={Math.max(4, props.value.length)}
             onInput={(e) => (e.currentTarget.size = Math.max(4, e.currentTarget.value.length))}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.metaKey) {
+              if (e.key === "Enter" && !primaryKey(e)) {
                 e.preventDefault();
                 commit();
               } else if (e.key === "Escape") {

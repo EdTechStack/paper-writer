@@ -7,6 +7,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import { createSignal } from "solid-js";
 import { call, commands, type AppError, type DeviceCode, type DeviceFlowEvent, type GithubAccount } from "~/ipc/client";
+import { computer } from "~/lib/platform";
 
 export type FlowError = "expired" | "denied" | "not-configured" | "network" | "failed";
 
@@ -20,8 +21,8 @@ export type FlowState =
 /** Friendly inline copy for each failure (shown under the 11E/11F actions). */
 export const FLOW_ERROR_COPY: Record<FlowError, string> = {
   expired: "The code expired before GitHub confirmed it. Try again to get a new one.",
-  denied: "GitHub sign-in was cancelled in the browser. Try again, or keep versions only on this Mac.",
-  "not-configured": "GitHub isn’t configured yet. Keep versions on this Mac for now — you can connect later in Settings.",
+  denied: `GitHub sign-in was cancelled in the browser. Try again, or keep versions only on this ${computer}.`,
+  "not-configured": `GitHub isn’t configured yet. Keep versions on this ${computer} for now — you can connect later in Settings.`,
   network: "Couldn’t reach GitHub. Check your connection and try again.",
   failed: "GitHub sign-in didn’t work. Try again in a moment.",
 };

@@ -18,6 +18,7 @@ import {
   UNOFFICIAL_DISCLAIMER,
 } from "~/components";
 import { t } from "~/i18n";
+import { KEY_LABELS, ARIA_MOD } from "~/shell/keyboardMap";
 import {
   call,
   commands,
@@ -590,7 +591,7 @@ function SheetBody(props: { seed: SheetSeed | null; close: () => void }) {
         <Button variant="secondary" size={30} onClick={props.close} disabled={phase().kind === "creating"}>
           {t("shell.newProject.cancel")}
         </Button>
-        <Button size={30} loading={busy()} onClick={() => void create()} aria-keyshortcuts="Meta+Enter" title={t("shell.newProject.createTitle")}>
+        <Button size={30} loading={busy()} onClick={() => void create()} aria-keyshortcuts={`${ARIA_MOD}+Enter`} title={t("shell.newProject.createTitle", { create: KEY_LABELS.modEnter })}>
           {createLabel()}
         </Button>
       </footer>

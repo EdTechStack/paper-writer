@@ -11,6 +11,7 @@ import { DEFAULT_PATTERN, expandPattern, shortName, unknownTokens } from "~/feat
 import { overviewEntry } from "~/features/export/store";
 import { router } from "~/shell/router";
 import { now, projectById } from "~/shell/stores";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc, updateSettings } from "../store";
 import { tildify } from "./General";
@@ -143,7 +144,7 @@ export function ExportPane() {
         />
         <SRow
           title={t("shell.settings.export.preset")}
-          subtitle="What ⌘⇧E exports when the project has no default of its own."
+          subtitle={`What ${SHORTCUTS["export.pdf"]} exports when the project has no default of its own.`}
           keywords="preset submission review shortcut"
           error={errors().preset}
           control={
