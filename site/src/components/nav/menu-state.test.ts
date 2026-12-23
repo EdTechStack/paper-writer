@@ -139,7 +139,7 @@ describe("platform popover", () => {
     expect(mac.cta).toBe("Download for Mac");
     expect(mac.href).toMatch(/releases\/latest\/download\/PaperWriter-mac\.dmg$/);
     // One line, like the Windows/Linux card, so the popover keeps its size across platforms.
-    expect(mac.meta).toBe("macOS 14 or later · 18 MB");
+    expect(mac.meta).toBe("macOS 14 or later · 34 MB");
   });
 
   it("Windows and Linux point to their roadmap entries instead", () => {

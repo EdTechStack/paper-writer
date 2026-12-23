@@ -83,10 +83,10 @@ the release commit and tag.
 3. `cargo xtask release <version> --dry-run` and read the edits.
 4. `cargo xtask release <version> --push`.
 5. Approve the `release` environment when GitHub asks.
-6. Review the **draft** release: DMG ≤ 18 MB, updater artifacts, `latest.json`,
-   `SHA256SUMS`, attestation, notes. Then publish it:
-   - test build: `gh release edit v<version> --draft=false --prerelease`
-   - public build: `gh release edit v<version> --draft=false`
+6. Review the **draft** release: universal DMG ≤ 40 MB, updater artifacts, `latest.json`,
+   `SHA256SUMS`, attestation, notes. Then publish it as the latest release, test
+   builds too (GitHub never makes a pre-release `releases/latest`, the updater endpoint):
+   `gh release edit v<version> --draft=false --latest`
 7. Install the previous release and confirm **Check for Updates…** finds the new
    one. A public release becomes `releases/latest`, which is the updater endpoint.
 

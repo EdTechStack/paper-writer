@@ -6,8 +6,6 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.9.0-rc.2] - 2026-12-23
-
 ### Added
 
 - Paper Writer: write a thesis or paper in Typst or LaTeX in one calm, native

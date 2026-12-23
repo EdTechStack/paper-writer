@@ -221,28 +221,29 @@ git push origin components-2026.12.1
       returns a signed manifest whose archive URLs point at the versioned release.
 - [ ] `releases/latest` still points at an app release, never at components.
 
-## 8 · Test release `v0.9.0-rc.2`
+## 8 · Test release `v0.9.0-rc.3`
 
-> `v0.9.0-rc.1` (2026-12-22) was tagged but never released: its build failed
-> because the runner's Xcode 26 `actool` crashed on `AppIcon.icon` (fixed by the
-> `xcode-27` runner). The tag stays (tags are protected); the test releases are
-> rc.2 and rc.3.
+> `v0.9.0-rc.1` and `v0.9.0-rc.2` (2026-12-22/23) were tagged but never released. rc.1: the
+> runner's Xcode 26 `actool` crashed on `AppIcon.icon` (fixed: `xcode-27` runner + `actool`
+> stdin wrapper). rc.2: the universal DMG (34,458 KiB) failed the 18 MB gate, which was set
+> for one architecture (owner: universal budget 40 MB). The tags stay (protected); the test
+> releases are rc.3 and rc.4.
 
 ```sh
-cargo xtask release 0.9.0-rc.2 --dry-run    # inspect every edit and the tag
-cargo xtask release 0.9.0-rc.2 --push
+cargo xtask release 0.9.0-rc.3 --dry-run    # inspect every edit and the tag
+cargo xtask release 0.9.0-rc.3 --push
 ```
 
 - [ ] `Release app` runs; approve the `release` environment.
-- [ ] The draft release has the DMG (≤ 18 MB), `.app.tar.gz`, `.sig`,
+- [ ] The draft release has the universal DMG (≤ 40 MB), `.app.tar.gz`, `.sig`,
       `latest.json`, `SHA256SUMS` and a provenance attestation.
 - [ ] Review the notes (CHANGELOG section + macOS "Open Anyway" steps), then
       publish it as the latest release (not a pre-release: GitHub never makes a
       pre-release `releases/latest`, and that is the updater endpoint):
-      `gh release edit v0.9.0-rc.2 --repo EdTechStack/paper-writer --draft=false --latest`.
-- [ ] `gh attestation verify PaperWriter_0.9.0-rc.2_universal.dmg --repo EdTechStack/paper-writer` passes.
+      `gh release edit v0.9.0-rc.3 --repo EdTechStack/paper-writer --draft=false --latest`.
+- [ ] `gh attestation verify PaperWriter_0.9.0-rc.3_universal.dmg --repo EdTechStack/paper-writer` passes.
 
-## 9 · Install rc.2 like a user
+## 9 · Install rc.3 like a user
 
 - [ ] Download the DMG from the release page on a Mac, drag to Applications,
       start it, and click **Open Anyway** once.
@@ -251,16 +252,16 @@ cargo xtask release 0.9.0-rc.2 --push
 - [ ] Onboarding installs Typst, then LaTeX; create a project, write, cite,
       export a PDF, make a milestone, back up to GitHub.
 
-## 10 · Auto-update test with `v0.9.0-rc.3`
+## 10 · Auto-update test with `v0.9.0-rc.4`
 
 ```sh
-cargo xtask release 0.9.0-rc.3 --push
+cargo xtask release 0.9.0-rc.4 --push
 ```
 
-- [ ] Publish the draft as the latest release (same command as rc.2).
-- [ ] On the installed rc.2: **Paper Writer › Check for Updates…** finds rc.3,
-      downloads quietly, and **Restart to Update** relaunches into rc.3.
-- [ ] About shows `0.9.0 (rc.3)`; no error row, no modal while typing.
+- [ ] Publish the draft as the latest release (same command as rc.3).
+- [ ] On the installed rc.3: **Paper Writer › Check for Updates…** finds rc.4,
+      downloads quietly, and **Restart to Update** relaunches into rc.4.
+- [ ] About shows `0.9.0 (rc.4)`; no error row, no modal while typing.
 - [ ] Note whether macOS asks for Keychain access (GitHub/Overleaf tokens) after
       the update. Ad-hoc builds get a new code identity per release, so one
       "Always Allow" prompt per update is a known limit until a Developer ID.

@@ -44,7 +44,7 @@ describe("downloads specs map product data to rendered strings", () => {
     expect(downloadSpecs().map((s) => s.value)).toEqual([
       "macOS 14 Sonoma or later",
       "Apple silicon and Intel",
-      "18 MB, updates itself",
+      "34 MB, updates itself",
       "MIT or Apache 2.0",
     ]);
   });

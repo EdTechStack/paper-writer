@@ -174,7 +174,8 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 | Tauri shell + Rust core (stripped, LTO) | ≤ 9 MB |
 | PDFium dylib | ≤ 6 MB |
 | UI bundle (JS+CSS, gz) + UI fonts (Geist Mono, JetBrains Mono, Libertinus Serif, woff2, Latin subset) | ≤ 1.2 MB |
-| **DMG total** | **≤ 18 MB** |
+| **DMG total** (one architecture) | **≤ 18 MB** |
+| **Universal DMG** (Apple silicon + Intel; the release download) | **≤ 40 MB** (owner, 2026-12-23: first universal build 33.7 MB) |
 | Typst component (engine + thesis fonts + styles), downloaded | ≈ 40 MB installed (matches design copy) |
 
 ---
