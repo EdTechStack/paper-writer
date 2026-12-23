@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0-rc.4] - 2026-12-23
+
 ### Fixed
 
 - A new project no longer reuses the GitHub repository picked during
