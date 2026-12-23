@@ -23,6 +23,7 @@ import re
 import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+UNIVERSAL_TARGETS = {"universal-apple-darwin": ["aarch64-apple-darwin", "x86_64-apple-darwin"]}
 
 
 def sha256(path):
@@ -77,9 +78,13 @@ def main():
 
     for p in sorted(glob.glob(os.path.join(a.dist, "tex-*.tar.zst"))):
         m = re.match(r"tex-(\d+)-(.+)\.tar\.zst$", os.path.basename(p))
-        if m:
+        if not m:
+            continue
+        # A universal macOS archive is one file listed for both Mac targets.
+        targets = UNIVERSAL_TARGETS.get(m.group(2), [m.group(2)])
+        for target in targets:
             comps.append(entry(p, base, id="tex", version=m.group(1), label="TeX Live",
-                               detail="pdfLaTeX · XeLaTeX · LuaLaTeX · biber", target=m.group(2)))
+                               detail="pdfLaTeX · XeLaTeX · LuaLaTeX · biber", target=target))
 
     for p in sorted(glob.glob(os.path.join(a.dist, "fonts-thesis-*.tar.zst"))):
         v = re.match(r"fonts-thesis-(.+)\.tar\.zst$", os.path.basename(p)).group(1)

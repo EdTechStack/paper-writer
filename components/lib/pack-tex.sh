@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Build `tex-<year>-<host>.tar.zst` (Issue 6 §3.1): the pinned TinyTeX release +
-# the thesis package set installed with tlmgr, `tlpdb-files.json`, and every
-# symlink resolved (the components unpacker never creates symlinks).
+# Build `tex-<year>-universal-apple-darwin.tar.zst` (Issue 6 §3.1): the pinned
+# TinyTeX release + the thesis package set installed with tlmgr,
+# `tlpdb-files.json`, and every symlink resolved (the components unpacker never
+# creates symlinks). TinyTeX ships `bin/universal-darwin` (arm64 + x86_64), so one
+# archive serves both Macs; make-manifest.py lists it for both targets.
 #
 # Cached by the hash of this script + `sources.sh` + the pinned inputs, so
 # `components/build-dev.sh` does not repack 400 MB on every run.
@@ -13,16 +15,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/sources.sh"
 
 dist="${1:?dist dir}"
 cache="$dist/cache"
-host="$(rustc -vV 2>/dev/null | sed -n 's/^host: //p' || true)"
-if [ -z "$host" ]; then
-  case "$(uname -m)" in
-    arm64) host=aarch64-apple-darwin ;;
-    x86_64) host=x86_64-apple-darwin ;;
-    *) die "cannot determine the build target" ;;
-  esac
-fi
-out="$dist/tex-$TEXLIVE_VERSION-$host.tar.zst"
-stamp="$dist/.cache/tex-$TEXLIVE_VERSION-$host.sha256"
+target=universal-apple-darwin
+out="$dist/tex-$TEXLIVE_VERSION-$target.tar.zst"
+stamp="$dist/.cache/tex-$TEXLIVE_VERSION-$target.sha256"
 
 input_hash() {
   {
@@ -56,10 +51,24 @@ done
 [ -n "$bin" ] || die "TinyTeX archive has no bin/*/tlmgr"
 
 export PATH="$bin:$PATH"
+# The mirror refuses installs with an outdated tlmgr once TeX Live has moved on
+# since the TinyTeX snapshot.
+log "tlmgr update --self"
+"$bin/tlmgr" --repository "$TEX_CTAN_MIRROR" update --self
 log "tlmgr install thesis packages"
 # shellcheck disable=SC2086
 "$bin/tlmgr" --repository "$TEX_CTAN_MIRROR" install $TEXLIVE_PACKAGES
 "$bin/mktexlsr" >&2
+# The archive is offered to Apple silicon and Intel Macs alike.
+for exe in pdftex xetex luahbtex biber; do
+  archs=" $(lipo -archs "$bin/$exe" 2>/dev/null || true) "
+  for arch in arm64 x86_64; do
+    case "$archs" in
+      *" $arch "*) ;;
+      *) die "$bin/$exe lacks $arch (has:$archs); the archive must serve both Macs" ;;
+    esac
+  done
+done
 log "rebuild formats"
 # fmtutil exits 1 when a format for an engine we do not ship is missing; check
 # the three formats this component promises instead.
