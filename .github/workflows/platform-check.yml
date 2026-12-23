@@ -29,7 +29,9 @@ permissions:
 jobs:
   flags:
     name: Commit flags
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'platform: Windows')
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'platform: Windows')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -58,18 +60,12 @@ jobs:
   windows:
     name: Windows ${{ matrix.arch }}
     needs: flags
-    if: >-
-      needs.flags.outputs.skip != 'true' &&
-      (matrix.arch == 'x64' || needs.flags.outputs.arm == 'true')
+    if: needs.flags.outputs.skip != 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: x64
-            runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 90
     env:
       TW_ENGINE_PROFILE: dev
