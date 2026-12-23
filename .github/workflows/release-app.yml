@@ -122,11 +122,13 @@ jobs:
           cp "$tarball" "artifacts/$tar_name"
           cp "$sig" "artifacts/$tar_name.sig"
 
-          # DMG gate (Issue 7 §2; overview §3.1).
+          # DMG gate (Issue 7 §2; overview §3.1): the universal DMG carries both
+          # architectures, so it gets 40 MB (single-arch stays 18 MB in ci.yml).
           dmg_bytes=$(stat -f%z "artifacts/$dmg_name")
           echo "DMG: $((dmg_bytes / 1024)) KiB" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dmg_bytes" -gt $((18 * 1024 * 1024)) ]; then
-            echo "::error::DMG exceeds 18 MB"
+          echo "DMG: $((dmg_bytes / 1024)) KiB (universal budget 40 MB)"
+          if [ "$dmg_bytes" -gt $((40 * 1024 * 1024)) ]; then
+            echo "::error::Universal DMG exceeds 40 MB"
             exit 1
           fi
 

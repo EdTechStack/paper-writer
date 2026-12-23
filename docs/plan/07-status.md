@@ -9,6 +9,10 @@ Gate 1 passed (2026-12-09). Gate 2 passed (2026-12-10) for app boards + DMG (bri
 owner: keys, GitHub App rename, public repo, rc.1 (`docs/plan/07-launch-checklist.md`).
 
 ## Owner decisions
+- 2026-12-23 (launch, step 8): ship **one universal DMG**; its budget is **40 MB** (rc.2 measured 34,458 KiB;
+  the 18 MB budget was set for one architecture and stays for CI's single-arch bundle). rc.1 and rc.2 were tagged
+  but never released (rc.1: Xcode 26 `actool` crash on the icon; rc.2: the 18 MB gate), so the test releases are
+  rc.3 and rc.4.
 - 2026-12-21 (launch prep): the public repo stays **`EdTechStack/paper-writer`** (the `openedtech` org on GitHub
   belongs to someone else). The owner is the only committer for now, so the owner login stays in
   `.github/CODEOWNERS` and `scripts/github-setup.sh` (release environment reviewer). CI on the private repo stays

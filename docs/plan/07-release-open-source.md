@@ -63,7 +63,7 @@ To confirm at gate 1 (recommendation first):
 - [ ] Versioning: SemVer, `0.x` until the owner calls it 1.0. One command cuts a release: `cargo xtask release
       <version>` (bumps `Cargo.toml`/`tauri.conf.json`/`package.json`, moves CHANGELOG "Unreleased", tags,
       pushes; CI does the rest).
-- [ ] DMG: background from the design's soft blue gradient, app + Applications alias, window 600×400; DMG ≤ 18 MB
+- [ ] DMG: background from the design's soft blue gradient, app + Applications alias, window 600×400; universal DMG ≤ 40 MB (owner, 2026-12-23; was 18 MB, set for one architecture)
       (overview §3.1) checked in CI.
 
 ## 3. A professional open-source repository
@@ -150,7 +150,7 @@ still caps parallel jobs (about 5 macOS jobs at once), so CI stays lean for spee
 
 ## Acceptance criteria
 - [ ] Gate 1 decisions R1–R7 recorded with dates; repo public only after §3.1 is complete.
-- [ ] One tag produces signed (updater/minisign) macOS artifacts + checksums + attestations; DMG ≤ 18 MB.
+- [ ] One tag produces signed (updater/minisign) macOS artifacts + checksums + attestations; universal DMG ≤ 40 MB.
 - [ ] Auto-update works from a previous test release.
 - [ ] All community files, issue forms, labels, Discussions categories and rulesets exist (checklist with links in
       the PR); GitHub's "Community Standards" page is all green.

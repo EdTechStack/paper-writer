@@ -16,8 +16,8 @@ export const product = {
   macosMinimum: "14.0",
   macosMinimumLabel: "macOS 14 Sonoma or later",
   macArch: "Apple silicon and Intel",
-  /** DMG budget enforced in CI. Recheck against the first universal release (rc.1). */
-  downloadMb: 18,
+  /** Universal DMG size, rounded (v0.9.0-rc.2: 34,458 KiB). The release gate is 40 MB. */
+  downloadMb: 34,
   /** Typical incremental Typst compile shown in the app status bar (demo thesis). */
   compileMs: 38,
   /** Impressum (German law). */

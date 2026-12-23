@@ -12,6 +12,7 @@ import {
   triggerKeyAction,
   type FeatureItem,
 } from "./menu-state";
+import { product } from "~/data/product";
 import styles from "./FeaturesMenu.module.css";
 
 const OPEN_DELAY_MS = 120;
@@ -343,7 +344,7 @@ export default function FeaturesMenu(props: { technicalHref: string; base: strin
           >
             <span class={styles.footerCopy}>
               <span class={styles.footerTitle}>Under the hood</span>
-              <span class={styles.footerSub}>Typst and LaTeX, 18 MB, Zotero and Overleaf.</span>
+              <span class={styles.footerSub}>Typst and LaTeX, {product.downloadMb} MB, Zotero and Overleaf.</span>
             </span>
             <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">
               <path
