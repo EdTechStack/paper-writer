@@ -7,6 +7,7 @@
 //! PNG and quits. The page is laid out at the design's window size (1520×930 CSS px, see `SNAPSHOT_ZOOM`).
 
 use std::path::PathBuf;
+#[cfg(target_os = "macos")]
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 

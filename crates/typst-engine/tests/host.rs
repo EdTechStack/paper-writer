@@ -2,9 +2,12 @@
 //! coalescing, crash recovery with overlay/edit replay.
 
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
-use engine_host::{EngineConfig, EngineHost, HostEvent, OpenProject, RenderFormat, Request, Response, TextEdit};
+use engine_host::{EngineConfig, EngineHost, OpenProject, RenderFormat, Request, Response};
+#[cfg(unix)]
+use engine_host::{HostEvent, TextEdit};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")

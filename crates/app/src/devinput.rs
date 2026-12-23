@@ -53,6 +53,7 @@ pub fn key(app: &AppHandle, text: &str) -> Result<(), String> {
 }
 
 /// macOS virtual key code for ASCII characters the probe types (US layout).
+#[cfg(target_os = "macos")]
 fn key_code(text: &str) -> u16 {
     match text.chars().next() {
         Some(' ') => 49,

@@ -16,6 +16,7 @@ use tw_core::{AppError, AppResult, Paths, fsutil, product};
 /// Marker in the new data folder. Its presence means every step ran.
 pub const MARKER: &str = ".migrated-from-thesis-writer";
 
+#[cfg(target_os = "macos")]
 const APP_ICON_KEY: &str = "AppIcon";
 
 /// Paths of one migration. Production paths are derived from [`Paths`]; tests

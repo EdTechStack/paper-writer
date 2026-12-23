@@ -137,9 +137,12 @@ async fn create_validates_paths() {
         assert_eq!(e.kind, ErrorKind::Invalid, "{bad}");
     }
     // A symlink out of the project is not a way out.
-    let outside = tempfile::tempdir().unwrap();
-    std::os::unix::fs::symlink(outside.path(), d.root.join("link")).unwrap();
-    assert_eq!(create(&d.state, d.id, "link/x.typ", false).await.unwrap_err().kind, ErrorKind::Invalid);
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(outside.path(), d.root.join("link")).unwrap();
+        assert_eq!(create(&d.state, d.id, "link/x.typ", false).await.unwrap_err().kind, ErrorKind::Invalid);
+    }
     assert!(d.events.fs.lock().unwrap().iter().any(|e| e.paths == ["notes/ideas.md"]), "fs://changed emitted");
 }
 

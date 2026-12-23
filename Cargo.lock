@@ -9390,11 +9390,19 @@ version = "0.9.0-rc.4"
 dependencies = [
  "anyhow",
  "chrono",
+ "flate2",
+ "hex",
  "icns",
+ "png 0.18.1",
  "resvg",
+ "serde",
  "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "toml 1.2.1+spec-1.1.0",
+ "zip 2.6.1",
+ "zstd",
 ]
 
 [[package]]

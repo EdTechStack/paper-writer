@@ -1,0 +1,198 @@
+name: Platform check
+
+# Windows build/proof (Issue 8 §1, §7). Every push to an `08/**` slice branch
+# runs clippy + tests on Windows x64; commit-message flags opt into more:
+#   [screens]    snapshots of every deep link (artifact screens-windows-<arch>)
+#   [arm]        also run the same checks on Windows 11 ARM64
+#   [installer]  build the NSIS installer
+#   [skip ci]    nothing
+# Pull requests run only when labelled `platform: Windows`.
+on:
+  push:
+    branches: ["08/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+# One run per branch: a new push cancels the older (slow) Windows run.
+concurrency:
+  group: platform-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  flags:
+    name: Commit flags
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'platform: Windows')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.flags.outputs.skip }}
+      screens: ${{ steps.flags.outputs.screens }}
+      arm: ${{ steps.flags.outputs.arm }}
+      installer: ${{ steps.flags.outputs.installer }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: flags
+        name: Parse head commit message
+        shell: bash
+        run: |
+          set -euo pipefail
+          msg="$(git log -1 --pretty=%B)"
+          has() { case "$msg" in *"[$1]"*) echo true ;; *) echo false ;; esac; }
+          {
+            echo "skip=$(has 'skip ci')"
+            echo "screens=$(has screens)"
+            echo "arm=$(has arm)"
+            echo "installer=$(has installer)"
+          } >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    needs: flags
+    if: >-
+      needs.flags.outputs.skip != 'true' &&
+      (matrix.arch == 'x64' || needs.flags.outputs.arm == 'true')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      TW_ENGINE_PROFILE: dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-${{ matrix.arch }}
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Kill loop (50 iterations)
+        shell: bash
+        env:
+          TW_KILL_ITERATIONS: 50
+        run: cargo test -q -p app services::write::journal::tests::kill_loop_no_data_loss -- --exact --nocapture
+
+      - name: Dev components (Typst engine + fonts + Münster template)
+        run: cargo xtask dev-components
+
+      - name: Build app
+        run: cargo build -p app --bin paper-writer
+
+      - name: Point the app at the dev components
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE -replace '\\','/'
+          "TW_COMPONENTS_MANIFEST=file:///$root/components/dist/dev-manifest.json" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Smoke (Typst)
+        shell: pwsh
+        run: |
+          $env:TW_DEMO_DIR = Join-Path $env:RUNNER_TEMP "smoke"
+          $out = & target\debug\paper-writer.exe --smoke 2>&1
+          $out | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($out -join "`n") -match 'skip write flow') {
+            Write-Error "Typst smoke was skipped (components missing)"
+            exit 1
+          }
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: needs.flags.outputs.screens == 'true'
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: needs.flags.outputs.screens == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        if: needs.flags.outputs.screens == 'true'
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Snapshots of every deep link
+        if: needs.flags.outputs.screens == 'true'
+        run: cargo xtask snap --all --out .context/screens/win
+
+      - name: Upload screenshots + logs
+        if: always() && needs.flags.outputs.screens == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-windows-${{ matrix.arch }}
+          path: |
+            .context/screens/win/png
+            .context/screens/win/logs
+          if-no-files-found: error
+          retention-days: 14
+
+  installer:
+    name: Installer (NSIS)
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.installer == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-installer
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: Build NSIS installer
+        run: pnpm -C ui exec tauri build --bundles nsis
+
+      - name: Upload installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer-windows-x64
+          path: target/release/bundle/nsis/*
+          if-no-files-found: error
+          retention-days: 14
