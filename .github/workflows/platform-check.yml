@@ -268,3 +268,13 @@ jobs:
         shell: pwsh
         timeout-minutes: 15
         run: ./scripts/test-installer.ps1
+
+      - name: Upload pictures of the real window
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: window-windows-x64
+          path: .context/window
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14

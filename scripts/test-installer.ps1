@@ -38,6 +38,8 @@ Write-Host ("installed size: {0:N1} MB, {1} files" -f ($installed.Sum / 1MB), $i
 $env:TW_DEMO_DIR = Join-Path $env:RUNNER_TEMP "installed-smoke"
 Run $exe "--smoke"
 
+& (Join-Path $PSScriptRoot "test-window.ps1") -Exe $exe
+
 # The updater runs the setup like this.
 Run $setup "/S /UPDATE"
 Assert (Test-Path $exe) "still there after an update over it"

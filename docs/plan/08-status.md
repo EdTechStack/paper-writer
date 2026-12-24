@@ -17,17 +17,20 @@ See the brief. Finish line: reviewed build + CI installer; no release, no tag, n
 | a4485ee47f934447a | 16A–16G done, provisionally approved 2026-12-24 |
 
 ## Slices
-| Slice | Wave | Port | Session | State | Last sha |
-|---|---|---|---|---|---|
-| build | 1 | 1510 | ses_d5add983fffe7P62aLST6JnBKM | running | |
-| keyboard | 1 | 1511 | ses_d5add874fffey4CoJu4oC1tCvA | running | |
-| webview | 1 | 1512 | ses_d5add7771ffe6Ikf7cw0BInwkA | running | |
-| files | 2 | 1513 | | planned | |
-| services | 2 | 1514 | | planned | |
-| engines | 2 | 1515 | | planned | |
-| frame | 1 (moved up) | 1516 | ses_d5ad55798ffeuqL4jWZqoRjroh | running | |
-| installer | 3 | 1517 | | planned | |
-| integrate | 4 | 1518 | | planned | |
+All merged into the lead branch. The workers' free quota ended on 2026-12-24 about 00:30; from then on the orchestrator
+built the slices itself.
+
+| Slice | State |
+|---|---|
+| build (CI, PDFium, snapshots on Windows) | done |
+| keyboard (one formatter, AltGr-safe shortcuts) | done |
+| webview (asset URLs, scrollbars, zoom, context menu) | done |
+| files (line ends, names, long paths, locked files) | done |
+| services (app data, clipboard, icon, Zotero, one instance) | done |
+| engines (Typst engine, TeX Live on Windows) | done |
+| frame (title bar, app menu, Snap Layouts) | done |
+| installer (NSIS, updater, release workflow, docs) | done; a release was never run (finish line) |
+| integrate | done, see "Checks" |
 
 ## Notes
 - 2026-12-23: Mac was on battery at 10 % when the run started. If it stopped, resume from here.
