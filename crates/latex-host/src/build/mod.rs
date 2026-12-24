@@ -381,23 +381,32 @@ impl Runner {
         };
         let mut ran = false;
         if let Some(tool) = bib_program {
-            let program = self.dist.tool(tool);
-            let _ = self.run_program(&program, std::slice::from_ref(&stem), &self.output_dir, self.timeout).await;
+            // Biber unpacks itself into the temp folder on its first run. Two at once collide there
+            // on Windows, where a file in use cannot be replaced, and one ends without a result.
+            let _one = BIBER.lock().await;
+            self.run_helper(tool, stem.clone()).await;
             ran = true;
         }
         let makeindex = self.output_dir.join(format!("{stem}.idx"));
         if makeindex.exists() {
-            let program = self.dist.tool("makeindex");
-            let _ = self.run_program(&program, &[format!("{stem}.idx")], &self.output_dir, self.timeout).await;
+            self.run_helper("makeindex", format!("{stem}.idx")).await;
             ran = true;
         }
         let glossary = self.output_dir.join(format!("{stem}.glo"));
         if glossary.exists() {
-            let program = self.dist.tool("makeglossaries");
-            let _ = self.run_program(&program, std::slice::from_ref(&stem), &self.output_dir, self.timeout).await;
+            self.run_helper("makeglossaries", stem).await;
             ran = true;
         }
         ran
+    }
+
+    /// The next TeX pass reports what is missing; the reason is only in the tool's own output.
+    async fn run_helper(&self, tool: &str, arg: String) {
+        match self.run_program(&self.dist.tool(tool), &[arg], &self.output_dir, self.timeout).await {
+            Ok(r) if !r.ok && !r.cancelled => tracing::warn!(tool, output = %r.output, "TeX helper failed"),
+            Err(e) => tracing::warn!(tool, error = ?e, "TeX helper did not run"),
+            Ok(_) => {}
+        }
     }
 
     async fn run_program(
@@ -457,6 +466,8 @@ impl Runner {
         }
     }
 }
+
+static BIBER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 struct RunResult {
     ok: bool,
