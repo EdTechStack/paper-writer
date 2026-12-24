@@ -5,7 +5,7 @@ Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richm
 
 ## Phase
 Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
-sign-in itself, keyring help page). Wave 1 and `frame` are running.
+sign-in itself, keyring help page). `engines` and `build` are merged; the others run.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
@@ -22,7 +22,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 ## Slices
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
-| build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | running since 2026-12-24 |
+| build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | merged (squash of `cccbb3b`) |
 | services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | reviewed; back at the worker: move onto the new sign-in store, board 17B |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | reviewed; back at the worker for deep links and small fixes |
