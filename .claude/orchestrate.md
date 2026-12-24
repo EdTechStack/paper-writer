@@ -70,3 +70,8 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
 - Tests with `TW_ENGINE_BIN` or `TW_TEX_ROOT` are skipped or thin without them. Set both once per issue, and compare
   failures with `main` before you blame the branch.
 - Snapshots stop waiting after 8 s and shoot anyway: an empty picture can be a slow disk. Repeat it before you debug.
+- A Tauri permission can look granted and still do nothing (`opener:allow-open-url` needs addresses). Click one web link in
+  a real package before a release; the UI only logs the refusal to the console.
+- CI caches need the architecture in the key (`runner.arch`): `runner.os` is `Linux` for x64 and ARM.
+- A test that waits for "the next build" can catch one that a file event started. Wait for the rev of your own change.
+- Linux: the box is `scripts/linux.sh`, real updates are `scripts/linux/{build-update-packages,test-update}.sh` (`CLAUDE.md`).
