@@ -104,9 +104,6 @@
 .linux .button:focus-visible .circle {
   box-shadow: 0 0 0 2px var(--c-accent);
 }
-.hidden {
-  display: none;
-}
 /* Maximized or tiled: the outer button's click area reaches into the screen corner. */
 .linux.corner[data-side="right"] .button:last-child::after {
   content: "";

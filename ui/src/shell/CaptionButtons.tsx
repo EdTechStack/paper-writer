@@ -223,7 +223,6 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
           class={cx(s.caption, isLinux && s.linux)}
           classList={{
             [s.inactive!]: !active(),
-            [s.hidden!]: isLinux && fullScreen(),
             [s.corner!]: isLinux && corner(),
           }}
           data-side={isLinux ? group.side : undefined}

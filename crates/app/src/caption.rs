@@ -186,8 +186,10 @@ pub async fn caption_double_click(window: tauri::WebviewWindow) -> AppResult<()>
             TitlebarDoubleClick::Maximize => {
                 if window.is_fullscreen().unwrap_or(false) {
                     Ok(())
+                } else if window.is_maximized().unwrap_or(false) {
+                    window.unmaximize()
                 } else {
-                    window.toggle_maximize()
+                    window.maximize()
                 }
             }
             TitlebarDoubleClick::None => Ok(()),
@@ -250,11 +252,11 @@ pub async fn caption_window_menu(window: tauri::WebviewWindow, x: f64, y: f64) -
                     unsafe {
                         let ptr = event.to_glib_none_mut().0 as *mut gtk::gdk::ffi::GdkEventButton;
                         let win = gdk_window.to_glib_none().0;
-                        gtk::glib::ffi::g_object_ref(win as *mut _);
+                        gtk::glib::gobject_ffi::g_object_ref(win as *mut _);
                         (*ptr).window = win;
                         if let Some(pointer) = gtk_window.display().default_seat().and_then(|seat| seat.pointer()) {
                             let device = pointer.to_glib_none().0;
-                            gtk::glib::ffi::g_object_ref(device as *mut _);
+                            gtk::glib::gobject_ffi::g_object_ref(device as *mut _);
                             (*ptr).device = device;
                         }
                         (*ptr).send_event = 1;
