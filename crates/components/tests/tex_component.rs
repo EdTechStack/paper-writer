@@ -18,7 +18,16 @@ fn local_manifest(url: &str) -> Option<PathBuf> {
 }
 
 fn bin_dir(components_dir: &Path) -> PathBuf {
-    components_dir.join("tex/2026/bin").join(if cfg!(windows) { "windows" } else { "universal-darwin" })
+    let arch = if cfg!(windows) {
+        "windows"
+    } else if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+        "aarch64-linux"
+    } else if cfg!(target_os = "linux") {
+        "x86_64-linux"
+    } else {
+        "universal-darwin"
+    };
+    components_dir.join("tex/2026/bin").join(arch)
 }
 
 #[tokio::test(flavor = "multi_thread")]

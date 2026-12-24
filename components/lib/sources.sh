@@ -28,6 +28,11 @@ TINYTEX_MAC=TinyTeX-1-darwin-v${TINYTEX_RELEASE}.tar.xz
 TINYTEX_MAC_SHA256=e2e921e6f5af4a49ff326c7082f82657228dda3fe6294187ee0177b88824b268
 TINYTEX_WINDOWS=TinyTeX-1-windows-v${TINYTEX_RELEASE}.exe
 TINYTEX_WINDOWS_SHA256=2b2293bfbdf03557b5a680f32a6aaee7f35ec9653a776c4e215522b83155e8c0
+# Linux packs are per architecture: x86_64 and aarch64 TeX Live binaries.
+TINYTEX_LINUX_X86_64=TinyTeX-1-linux-x86_64-v${TINYTEX_RELEASE}.tar.xz
+TINYTEX_LINUX_X86_64_SHA256=13d4d59352f1a16c93bc982ac5c6d23f4b6b8f3c9b3f6399d7a75f28c0ead03f
+TINYTEX_LINUX_AARCH64=TinyTeX-1-linux-arm64-v${TINYTEX_RELEASE}.tar.xz
+TINYTEX_LINUX_AARCH64_SHA256=ab5174fd70b58286c20861129026f9de0943fdc04705b6db9d18018e4e7e313a
 # Same URL as `latex_host::dist::CTAN_MIRROR` (pinned, never user input).
 TEX_CTAN_MIRROR=https://mirror.ctan.org/systems/texlive/tlnet
 TEXLIVE_PACKAGES="amscls amsfonts amsmath atbegshi atveryend auxhook babel babel-english \

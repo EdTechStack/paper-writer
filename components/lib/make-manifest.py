@@ -23,8 +23,9 @@ import re
 import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-# One TeX archive serves two targets: universal Mac binaries, and x64 Windows binaries
-# that ARM64 PCs run under emulation.
+# One TeX archive serves two targets on Mac (universal binaries) and Windows
+# (x64 binaries run under emulation on ARM64). Linux archives target x86_64 or
+# aarch64 directly, so they need no mapping.
 # Raise it when `TEXLIVE_PACKAGES` changes within one TeX Live year, so that people who have
 # the older pack get an update. The version stays the year: apps find the pack by it.
 TEX_REVISION = 1

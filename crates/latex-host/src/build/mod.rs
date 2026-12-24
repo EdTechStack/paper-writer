@@ -446,7 +446,7 @@ impl Runner {
         }
         cmd.env("openout_any", "p");
 
-        let child = cmd.spawn().map_err(|_| BuildError::Spawn(program.display().to_string()))?;
+        let child = crate::spawn_command(cmd).map_err(|_| BuildError::Spawn(program.display().to_string()))?;
         let tree = ProcessTree::adopt(child.id().unwrap_or(0));
         *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
         let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;
@@ -498,6 +498,10 @@ pub async fn install_package(
     running: Arc<StdMutex<Option<ProcessTree>>>,
     timeout: Duration,
 ) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if crate::dist::perl_path().is_none() {
+        return Err(crate::dist::PERL_MISSING.to_string());
+    }
     let program = dist.tool("tlmgr");
     if !program.is_file() {
         return Err(format!("tlmgr not found in {}", dist.bin_dir.display()));
@@ -511,7 +515,8 @@ pub async fn install_package(
     process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
     process::isolate(cmd.as_std_mut());
     cmd.env("PATH", process::search_path(&dist.bin_dir));
-    let child = cmd.spawn().map_err(|e| format!("tlmgr: {e}"))?;
+    cmd.env("TEXLIVE_INSTALL_NO_CONTEXT_CACHE", "1");
+    let child = crate::spawn_command(cmd).map_err(|e| format!("tlmgr: {e}"))?;
     let tree = ProcessTree::adopt(child.id().unwrap_or(0));
     *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
     let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;

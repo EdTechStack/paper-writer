@@ -502,6 +502,10 @@ pub fn run() {
             });
         })
         .setup(move |app| {
+            // The webview is up with the AppImage's library paths; helpers and
+            // external launchers (`xdg-open`, browser, TeX, git) must not get them.
+            #[cfg(target_os = "linux")]
+            tw_core::process::scrub_appimage_env();
             tracing::info!(
                 ms = app.state::<AppState>().started.elapsed().as_millis() as u64,
                 "startup: tauri setup (window + webview created)"
