@@ -84,7 +84,7 @@ pub fn changed_files(repo: &Repository, base: Side, target: Side) -> AppResult<V
     let from_tree = tree(repo, from)?;
     let diff = match to {
         Side::Commit(_) => repo.diff_tree_to_tree(from_tree.as_ref(), tree(repo, to)?.as_ref(), Some(&mut opts)),
-        Side::Now => repo.diff_tree_to_workdir_with_index(from_tree.as_ref(), Some(&mut opts)),
+        Side::Now => vcs::settled(|| repo.diff_tree_to_workdir_with_index(from_tree.as_ref(), Some(&mut opts))),
     }
     .map_err(git_err)?;
     let mut out = BTreeMap::new();

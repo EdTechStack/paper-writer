@@ -18,7 +18,8 @@ FREEFONT_SHA256=3a6c51868c71b006c33c4bcde63d90927e6fcca8f51c965b8ad62d021614a860
 # TinyTeX-based TeX Live 2026 (`tex` component, Issue 6 §3.1). The darwin
 # archive contains universal binaries, so one build runs on both Mac targets.
 # `TEXLIVE_PACKAGES` is the thesis package set installed with tlmgr; keep the
-# list free of `<pkg>.<arch>` dependency entries (tlmgr resolves those).
+# list free of `<pkg>.<arch>` dependency entries (tlmgr resolves those), and raise
+# `TEX_REVISION` in make-manifest.py when it changes.
 TEXLIVE_VERSION=2026
 TINYTEX_RELEASE=2026.12.04
 TINYTEX_URL=https://github.com/rstudio/tinytex-releases/releases/download/v${TINYTEX_RELEASE}/TinyTeX-1-darwin-v${TINYTEX_RELEASE}.tar.xz
@@ -32,13 +33,13 @@ etexcmds etoolbox euenc extractbb fancyvrb filehook firstaid float fontspec fp f
 gettitlestring glossaries glyphlist graphics graphics-cfg graphics-def helvetic hycolor hyperref \
 hyph-utf8 hyphen-base hyphen-english ieeetran iftex inconsolata infwarerr intcalc kastrup \
 knuth-lib koma-script kpathsea kvdefinekeys kvoptions kvsetkeys l3kernel l3packages latex \
-latex-bin latex-fonts latexconfig latexdiff latexmk letltxmacro libertinus libertinus-fonts \
+latex-bin latex-fonts latex-lab latexconfig latexdiff latexmk letltxmacro libertinus libertinus-fonts \
 libertinus-otf listings lm lm-math logreq ltxcmds lua-alt-getopt lua-uni-algos luahbtex \
 lualatex-math lualibs luaotfload luatex luatexbase makeindex mdwtools memoir metafont mfirstuc \
-mfware microtype modes mylatexformat nameref natbib newtx pdfescape pdftex pdftexcmds pgf plain \
-psnfss refcount rerunfilecheck siunitx stringenc substr symbol tex tex-ini-files texcount \
-texlive-scripts texlive-scripts-extra texlive.infra times tipa tools tracklang unicode-data \
-unicode-math uniquecounter url xcolor xetex xetexconfig xfor xkeyval xpatch xunicode zapfding zref"
+mfware microtype modes mylatexformat nameref natbib newtx pdfescape pdfmanagement pdftex pdftexcmds pgf plain \
+psnfss refcount rerunfilecheck siunitx stringenc substr symbol tagpdf tex tex-ini-files texcount \
+texlive-scripts texlive-scripts-extra texlive.infra times tipa tools tracklang ulem unicode-data \
+unicode-math uniquecounter url xcolor xetex xetexconfig xfor xkeyval xpatch xunicode zapfding zref colorprofiles"
 
 # CSL styles (CC BY-SA 3.0) at a pinned commit of citation-style-language/styles.
 CSL_COMMIT=af0aea3fffd44fe798cce9285598d0d5cf62ef23

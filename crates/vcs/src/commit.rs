@@ -11,7 +11,7 @@ use tw_core::{AppError, AppResult};
 
 use crate::repo::{head_oid, open, signature};
 use crate::trailers::{self, Trailers};
-use crate::{Author, NEVER_STAGE, git_err};
+use crate::{Author, NEVER_STAGE, git_err, settled};
 
 /// Which working-tree paths a commit (or a change listing) covers.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -152,7 +152,7 @@ pub fn changed_paths(root: &Path, scope: &Scope) -> AppResult<Vec<String>> {
 fn statuses(repo: &Repository, scope: &Scope) -> AppResult<Vec<String>> {
     let mut opts = StatusOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true).include_ignored(false).renames_head_to_index(false);
-    let st = repo.statuses(Some(&mut opts)).map_err(git_err("Could not read the project status"))?;
+    let st = settled(|| repo.statuses(Some(&mut opts))).map_err(git_err("Could not read the project status"))?;
     let mut out: Vec<String> = st
         .iter()
         .filter(|e| !e.status().is_empty() && !e.status().contains(Status::IGNORED))
@@ -228,8 +228,8 @@ pub fn changes(root: &Path, base: Option<&str>, scope: &Scope) -> AppResult<Chan
 pub(crate) fn diff_tree_workdir(repo: &Repository, tree: Option<&Tree<'_>>, scope: &Scope) -> AppResult<Vec<String>> {
     let mut opts = git2::DiffOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true);
-    let diff =
-        repo.diff_tree_to_workdir(tree, Some(&mut opts)).map_err(git_err("Could not compare with the version"))?;
+    let diff = settled(|| repo.diff_tree_to_workdir(tree, Some(&mut opts)))
+        .map_err(git_err("Could not compare with the version"))?;
     let mut out: Vec<String> = diff
         .deltas()
         .filter_map(|d| d.new_file().path().or_else(|| d.old_file().path()).map(|p| p.to_string_lossy().into_owned()))
@@ -296,7 +296,7 @@ fn commit_in(root: &Path, repo: Repository, req: &CommitRequest, paths: Vec<Stri
     let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_else(|| root.to_path_buf());
     for p in &paths {
         if workdir.join(p).is_file() {
-            index.add_path(Path::new(p)).map_err(git_err("Could not stage a file"))?;
+            settled(|| index.add_path(Path::new(p))).map_err(git_err("Could not stage a file"))?;
         } else {
             let _ = index.remove_path(Path::new(p));
         }

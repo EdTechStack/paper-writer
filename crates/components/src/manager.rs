@@ -204,13 +204,16 @@ impl ComponentsManager {
     fn row(&self, entry: &ManifestEntry, installed: &Installed, inner: &Inner) -> ComponentStatus {
         let (label, detail_default) = default_label(&entry.id);
         let inst = installed.latest(&entry.id);
+        let pack = |version: &str, revision: u32| (version_key(version), revision);
         let state = if let Some((s, _)) = inner.active.get(&entry.id) {
             s.clone()
         } else if let Some(reason) = inner.failed.get(&entry.id) {
             ComponentState::Failed { reason: reason.clone() }
         } else {
             match inst {
-                Some(i) if version_key(&i.version) >= version_key(&entry.version) => ComponentState::Installed,
+                Some(i) if pack(&i.version, i.revision) >= pack(&entry.version, entry.revision) => {
+                    ComponentState::Installed
+                }
                 Some(_) => ComponentState::UpdateAvailable,
                 None => ComponentState::NotInstalled,
             }
@@ -307,13 +310,13 @@ impl ComponentsManager {
                 let items: Vec<_> = entries
                     .iter()
                     .map(|e| {
-                        if installed.get(&e.id, &e.version).is_none() {
+                        if !installed.has(e) {
                             download_size += e.size;
                             installed_size += if e.installed_size > 0 { e.installed_size } else { e.size };
                         }
                         let mut row = self.row(e, &installed, &inner);
                         // A pinned older version that is missing is "not installed" even if newer exists.
-                        if installed.get(&e.id, &e.version).is_none() && row.state == ComponentState::Installed {
+                        if !installed.has(e) && row.state == ComponentState::Installed {
                             row.state = ComponentState::NotInstalled;
                         }
                         row
@@ -374,7 +377,7 @@ impl ComponentsManager {
         let mut results = Vec::new();
         for entry in resolve_all(&loaded.manifest, requirements) {
             let id = entry.id.clone();
-            if installed.get(&id, &entry.version).is_some() && !self.lock().failed.contains_key(&id) {
+            if installed.has(&entry) && !self.lock().failed.contains_key(&id) {
                 on_progress(progress(&id, ComponentState::Installed, None, None));
                 results.push((id, Ok(())));
                 continue;
@@ -545,6 +548,7 @@ impl ComponentsManager {
                 InstalledComponent {
                     id: entry.id.clone(),
                     version: entry.version.clone(),
+                    revision: entry.revision,
                     sha256: entry.sha256.clone(),
                     path: rel.to_string_lossy().replace('\\', "/"),
                     size,
