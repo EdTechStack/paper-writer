@@ -37,6 +37,10 @@ pub struct ManifestEntry {
     /// `typst-engine`, `tex`, `fonts-thesis`, `styles-csl`, `template:<id>`, `dict:<lang>`.
     pub id: String,
     pub version: String,
+    /// Counts packs of the same version (`tex` 2026 with more packages): a higher number
+    /// than the installed one is an update. Apps from before this field ignore it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub revision: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -76,6 +80,10 @@ pub struct ManifestEntry {
     pub offered: bool,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
+}
+
+pub(crate) fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 fn yes() -> bool {

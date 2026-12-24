@@ -45,4 +45,19 @@ describe("Menu submenus", () => {
     vi.advanceTimersByTime(1);
     expect(queryByText("Undo")).toBeTruthy();
   });
+
+  it("still opens the next submenu after a short slip and back", () => {
+    const { getByText, queryByText } = setup();
+    fireEvent.pointerMove(getByText("File"));
+    vi.advanceTimersByTime(120);
+    expect(queryByText("New")).toBeTruthy();
+    fireEvent.pointerMove(getByText("Edit"));
+    vi.advanceTimersByTime(60);
+    fireEvent.pointerMove(getByText("File"));
+    vi.advanceTimersByTime(200);
+    expect(queryByText("New")).toBeTruthy();
+    fireEvent.pointerMove(getByText("Edit"));
+    vi.advanceTimersByTime(120);
+    expect(queryByText("Undo")).toBeTruthy();
+  });
 });

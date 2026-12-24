@@ -220,7 +220,7 @@ async fn a_detected_import_is_renamed_under_the_title() {
     assert!(target.join("main.tex").is_file());
     let located = located(detection, target.clone());
     assert_eq!(located.path, target.display().to_string());
-    assert!(located.path_display.ends_with("Thesis/seminar-thesis"), "{}", located.path_display);
+    assert!(Path::new(&located.path_display).ends_with("Thesis/seminar-thesis"), "{}", located.path_display);
     assert_eq!(located.registered, None);
     assert!(!root.exists(), "staging folder is emptied");
 }
@@ -248,7 +248,7 @@ async fn zip_import_returns_the_detection_for_the_set_up_sheet() {
     assert_eq!(target.file_name().and_then(|n| n.to_str()), Some("seminar-thesis"));
     assert!(target.join("main.tex").is_file());
     assert_eq!(target.parent(), Some(parent.as_path()));
-    assert!(detection.path_display.ends_with("Thesis/seminar-thesis"), "{}", detection.path_display);
+    assert!(Path::new(&detection.path_display).ends_with("Thesis/seminar-thesis"), "{}", detection.path_display);
     assert_eq!(detection.registered, None);
 }
 

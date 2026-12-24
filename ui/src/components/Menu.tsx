@@ -94,7 +94,11 @@ function MenuLevel(props: MenuProps & { /** Set in a submenu: ← returns to the
 
   const onRowMove = (item: MenuItem) => {
     setEntered(true);
-    if (openSub() === item.id) return clearTimeout(hover);
+    if (openSub() === item.id) {
+      clearTimeout(hover);
+      hover = undefined;
+      return void setActive(item.id);
+    }
     if (!openSub() && !item.submenu) return void setActive(item.id);
     if (active() === item.id && hover) return;
     setActive(item.id);

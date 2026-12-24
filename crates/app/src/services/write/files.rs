@@ -168,11 +168,11 @@ pub async fn doc_create_file(
     content: Option<String>,
 ) -> AppResult<ProjectFile> {
     check_rel_path(path)?;
-    tw_core::names::check_portable(path)?;
     if path.split('/').next().is_some_and(|first| first.starts_with('.') || first == "exports") {
         return Err(AppError::invalid("Files can't be created there"));
     }
     let session = state.write.get(state, project_id)?;
+    tw_core::names::check_new(session.root(), path)?;
     let abs = session.abs(path);
     if abs.exists() {
         return Err(AppError::conflict("A file with this name already exists").with_detail(path.to_string()));

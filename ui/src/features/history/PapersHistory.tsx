@@ -16,7 +16,7 @@ import { isTextTarget } from "~/shell/actions";
 import { t, tn } from "~/i18n";
 import { api } from "./api";
 import { CompareChips } from "./CompareChips";
-import { fmt, paperFile, paperListSummary, sideLabel, stepChange } from "./model";
+import { fmt, paperListSummary, sideLabel, stepChange } from "./model";
 import s from "./PapersHistory.module.css";
 
 export type PapersHistoryProps = {
@@ -101,7 +101,7 @@ export function PapersHistory(props: PapersHistoryProps) {
     setSelected(Math.min(Math.max(0, i), Math.max(0, modified().length - 1)));
     setMarkIndex(0);
   };
-  const restoreFiles = () => (paper() ? [paperFile(paper()!.citekey)] : null);
+  const restoreFiles = () => (paper() ? [paper()!.file] : null);
   const go = (delta: 1 | -1) => {
     if (listView()) return;
     const n = stepChange(markIndex() + 1, marks().length, delta);
@@ -199,7 +199,7 @@ export function PapersHistory(props: PapersHistoryProps) {
             <PaperList
               papers={papers()}
               onBringBack={(p) => {
-                if (props.base) props.onRestore(props.base, [paperFile(p.citekey)]);
+                if (props.base) props.onRestore(props.base, [p.file]);
               }}
             />
           }

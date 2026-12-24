@@ -19,7 +19,8 @@ FREEFONT_SHA256=3a6c51868c71b006c33c4bcde63d90927e6fcca8f51c965b8ad62d021614a860
 # archive contains universal binaries, so one build runs on both Mac targets. TeX
 # Live has x64 binaries only for Windows; ARM64 PCs run them under emulation.
 # `TEXLIVE_PACKAGES` is the thesis package set installed with tlmgr; keep the
-# list free of `<pkg>.<arch>` dependency entries (tlmgr resolves those).
+# list free of `<pkg>.<arch>` dependency entries (tlmgr resolves those), and raise
+# `TEX_REVISION` in make-manifest.py when it changes.
 TEXLIVE_VERSION=2026
 TINYTEX_RELEASE=2026.12.04
 TINYTEX_BASE=https://github.com/rstudio/tinytex-releases/releases/download/v${TINYTEX_RELEASE}

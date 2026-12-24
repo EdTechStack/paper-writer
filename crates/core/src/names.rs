@@ -1,6 +1,8 @@
 //! File names that work on every system. A project is shared between Macs and Windows
 //! computers, so a name that Windows refuses is never created anywhere.
 
+use std::path::Path;
+
 use crate::{AppError, AppResult};
 
 /// Device names Windows keeps for itself, with any extension (`aux.tex`).
@@ -28,6 +30,20 @@ pub fn check_portable(path: &str) -> AppResult<()> {
         Some(name) => Err(AppError::invalid("A name can't contain < > : \" | ? * \\ or end with a dot or space")
             .with_detail(name.to_string())),
     }
+}
+
+/// [`check_portable`] for a new file in the project at `root`. Folders that are there already
+/// stay usable, whatever their name.
+pub fn check_new(root: &Path, path: &str) -> AppResult<()> {
+    let mut at = root.to_path_buf();
+    for name in path.split('/') {
+        at.push(name);
+        // Windows never has such a folder, but answers "exists" for its device names.
+        if cfg!(windows) || !at.exists() {
+            check_portable(name)?;
+        }
+    }
+    Ok(())
 }
 
 /// A generated name (slug) that is free to use: `aux` → `aux-1`.
@@ -61,9 +77,44 @@ pub fn stem_to_key(stem: &str) -> String {
     out + rest
 }
 
+/// Today's name of a paper file or paper note. Older versions wrote the cite key as it is
+/// (`library/papers/knuth:1984.toml`), also in every commit of that time.
+pub fn portable_paper_path(path: &str) -> String {
+    let renamed = ["library/papers/", "notes/papers/"].into_iter().find_map(|dir| {
+        let name = path.strip_prefix(dir)?;
+        let (stem, ext) = [".toml", ".toml.bak", ".md"].into_iter().find_map(|e| Some((name.strip_suffix(e)?, e)))?;
+        Some(format!("{dir}{}{ext}", key_to_stem(&stem_to_key(stem))))
+    });
+    renamed.unwrap_or_else(|| path.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_file_may_go_into_an_old_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = if cfg!(windows) { "Part 1" } else { "Part 1: Theory" };
+        std::fs::create_dir(dir.path().join(old)).unwrap();
+        assert!(check_new(dir.path(), &format!("{old}/intro.typ")).is_ok());
+        assert!(check_new(dir.path(), &format!("{old}/a:b.typ")).is_err());
+        assert!(check_new(dir.path(), "Part 2: Method/intro.typ").is_err());
+    }
+
+    #[test]
+    fn old_paper_files_have_a_name_of_today() {
+        for (old, new) in [
+            ("library/papers/knuth:1984.toml", "library/papers/knuth%3A1984.toml"),
+            ("library/papers/knuth%3A1984.toml", "library/papers/knuth%3A1984.toml"),
+            ("library/papers/aux.toml.bak", "library/papers/%61ux.toml.bak"),
+            ("notes/papers/a:b.md", "notes/papers/a%3Ab.md"),
+            ("library/papers/x.y.toml", "library/papers/x.y.toml"),
+            ("chapters/a:b.typ", "chapters/a:b.typ"),
+        ] {
+            assert_eq!(portable_paper_path(old), new);
+        }
+    }
 
     #[test]
     fn refuses_names_windows_cannot_store() {

@@ -198,6 +198,16 @@ impl Runner {
         if shadow.is_file() { shadow } else { self.root.join(&self.main) }
     }
 
+    /// `file` for TeX's command line, relative to the project folder (the passes run there).
+    /// TeX reads this argument as source text, so a `~`, `%` or `#` in the name of a folder
+    /// above the project would break it (`C:\Users\RUNNER~1\…`).
+    fn source_arg(&self, file: &Path) -> String {
+        match file.strip_prefix(&self.root) {
+            Ok(relative) => format!("./{}", tex_path(relative)),
+            Err(_) => tex_path(file),
+        }
+    }
+
     /// Append the text of `\input`/`\include` files pulled into the preamble, so
     /// editing a settings file (our LaTeX thesis uses `\input{settings.tex}`)
     /// rebuilds the format instead of keeping stale definitions.
@@ -319,7 +329,7 @@ impl Runner {
             format!("-output-directory={}", tex_path(dir)),
             base.into(),
             "mylatexformat.ltx".into(),
-            tex_path(&self.main_file()),
+            self.source_arg(&self.main_file()),
         ];
         self.run_program(&program, &args, &self.root, self.timeout).await
     }
@@ -346,7 +356,7 @@ impl Runner {
         } else {
             self.main_file()
         };
-        args.push(tex_path(&main));
+        args.push(self.source_arg(&main));
         let run = self.run_program(&program, &args, &self.root, self.timeout).await?;
         let log = std::fs::read_to_string(self.log_path()).unwrap_or_default();
         Ok(Pass {

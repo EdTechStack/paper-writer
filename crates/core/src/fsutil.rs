@@ -76,21 +76,44 @@ pub fn read_text(path: impl AsRef<Path>) -> std::io::Result<String> {
     Ok(if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text })
 }
 
-/// [`write_atomic`] for a source file. A file that has Windows line ends keeps them, so
+/// [`write_atomic`] for a source file. Lines keep the line ends they have in the file, so
 /// saving an adopted project never shows up as a change of every line.
 pub fn write_text(path: &Path, text: &str) -> std::io::Result<()> {
-    if first_line_end_is_crlf(path) {
-        write_atomic(path, text.replace('\n', "\r\n").as_bytes())
-    } else {
-        write_atomic(path, text.as_bytes())
-    }
+    let old = fs::read_to_string(path).unwrap_or_default();
+    write_atomic(path, with_line_ends_of(&old, text).as_bytes())
 }
 
-fn first_line_end_is_crlf(path: &Path) -> bool {
-    use std::io::BufRead;
-    let Ok(file) = File::open(path) else { return false };
-    let mut line = Vec::new();
-    std::io::BufReader::new(file).read_until(b'\n', &mut line).is_ok() && line.ends_with(b"\r\n")
+/// `text` (with `\n`) with the line ends of `old`: the unchanged lines before and after the
+/// edit keep theirs, new lines get what most lines of the file have.
+fn with_line_ends_of<'a>(old: &str, text: &'a str) -> std::borrow::Cow<'a, str> {
+    let windows = old.matches("\r\n").count();
+    let lines = old.matches('\n').count();
+    if windows == 0 {
+        return text.into();
+    }
+    if windows == lines {
+        return text.replace('\n', "\r\n").into();
+    }
+    let usual = if windows * 2 > lines { "\r\n" } else { "\n" };
+    let was: Vec<&str> = old.split('\n').collect();
+    let now: Vec<&str> = text.split('\n').collect();
+    let same = |(was, now): (&&str, &&str)| was.strip_suffix('\r').unwrap_or(was) == *now;
+    let before = was.iter().zip(&now).take_while(|&(w, n)| same((w, n))).count();
+    let rest = was.len().min(now.len()) - before;
+    let after = was.iter().rev().zip(now.iter().rev()).take(rest).take_while(|&(w, n)| same((w, n))).count();
+    let end = |i: usize| match i {
+        i if i < before && i + 1 < was.len() => Some(was[i]),
+        i if i >= now.len() - after => Some(was[was.len() - (now.len() - i)]),
+        _ => None,
+    };
+    let mut out = String::with_capacity(old.len().max(text.len()) + windows);
+    for (i, line) in now.iter().enumerate() {
+        out.push_str(line);
+        if i + 1 < now.len() {
+            out.push_str(end(i).map_or(usual, |was| if was.ends_with('\r') { "\r\n" } else { "\n" }));
+        }
+    }
+    out.into()
 }
 
 /// Like [`write_atomic`], but first keeps the current (valid TOML) file as
@@ -228,6 +251,15 @@ mod tests {
         assert_eq!(text, "= Einleitung\n\nMüller 😀\n");
         write_text(&path, &text.replace("Müller", "Meyer\nand")).unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), "= Einleitung\r\n\r\nMeyer\r\nand 😀\r\n".as_bytes());
+
+        // Mixed line ends: only the edited line changes.
+        std::fs::write(&path, "a\r\nb\nc\nd\r\ne\n").unwrap();
+        write_text(&path, "a\nb\nC\nx\nd\ne\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"a\r\nb\nC\nx\nd\r\ne\n");
+        write_text(&path, "d\ne\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"d\r\ne\n");
+        write_text(&path, "").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"");
 
         let new = dir.path().join("new.typ");
         write_text(&new, "a\nb\n").unwrap();

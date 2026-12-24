@@ -38,6 +38,7 @@ import { router, type HomeFilter, type ProjectView, type Route } from "./router"
 import { useScreenReady } from "./screens";
 import { bootstrap, ensureProjectSummary, projectById, projects } from "./stores";
 import { toggleSidebar } from "./ui";
+import { isMac } from "~/lib/platform";
 import { TitlebarStart } from "./AppMenu";
 import s from "./Sidebar.module.css";
 
@@ -66,7 +67,7 @@ export function contextualSection(route: Route): "collections" | "outline" | nul
  * Sidebar card (00B home mode, 01A project mode). One absolutely positioned
  * white pill slides between nav items with `spring.default`.
  */
-export function Sidebar() {
+export function Sidebar(props: { /** Over the reader, whose toolbar has the app menu already. */ overlay?: boolean }) {
   let nav!: HTMLElement;
   let pill!: HTMLDivElement;
   let header: HTMLButtonElement | undefined;
@@ -204,7 +205,9 @@ export function Sidebar() {
   return (
     <aside class={s.sidebar} aria-label={t("shell.sidebar.label")}>
       <div class={s.titlebar} data-tauri-drag-region>
-        <TitlebarStart lights={s.lights!} />
+        <Show when={isMac || !props.overlay} fallback={<span />}>
+          <TitlebarStart lights={s.lights!} />
+        </Show>
         <button
           ref={(el) => onCleanup(bindPress(el))}
           type="button"

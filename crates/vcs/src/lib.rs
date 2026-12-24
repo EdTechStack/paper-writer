@@ -41,7 +41,7 @@ pub use history::{
 pub use migrate::{MigrateOutcome, migrate};
 pub use milestone::{Milestone, MilestoneInfo, create_milestone, milestone_tag, milestones, next_number};
 pub use remote::{Credentials, RemoteCounts, fetch, push, remote_counts, remote_url, remove_remote, set_remote};
-pub use repo::{InitOutcome, clean_stale_index_lock, head_id, head_message, init, open};
+pub use repo::{InitOutcome, clean_stale_index_lock, configure, head_id, head_message, init, open};
 pub use restore::{RestoreOutcome, area_restore_paths, checkout_area, checkout_paths, restore_paths};
 pub use trailers::{Kind, Trailers};
 

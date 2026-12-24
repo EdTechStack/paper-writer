@@ -25,7 +25,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
-use crate::manifest::version_key;
+use crate::manifest::{ManifestEntry, version_key};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Installed {
@@ -49,6 +49,9 @@ impl Default for Installed {
 pub struct InstalledComponent {
     pub id: String,
     pub version: String,
+    /// [`ManifestEntry::revision`] of the installed pack.
+    #[serde(default, skip_serializing_if = "crate::manifest::is_zero")]
+    pub revision: u32,
     pub sha256: String,
     /// Relative to `<components>/`.
     pub path: String,
@@ -105,6 +108,11 @@ impl Installed {
         self.versions(id).pop()
     }
 
+    /// This very pack (or a newer pack of the same version) is installed.
+    pub fn has(&self, entry: &ManifestEntry) -> bool {
+        self.get(&entry.id, &entry.version).is_some_and(|c| c.revision >= entry.revision)
+    }
+
     pub fn get(&self, id: &str, version: &str) -> Option<&InstalledComponent> {
         self.components.get(&key(id, version))
     }
@@ -131,6 +139,7 @@ mod tests {
         InstalledComponent {
             id: id.into(),
             version: version.into(),
+            revision: 0,
             sha256: "ab".into(),
             path: crate::layout::install_rel_path(id, version).to_string_lossy().to_string(),
             size: 10,

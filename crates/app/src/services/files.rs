@@ -173,7 +173,7 @@ fn count_bib_file(root: &Path, rel: &str) -> usize {
 pub async fn create(state: &AppState, project_id: ProjectId, path: &str, is_dir: bool) -> AppResult<String> {
     let s = session(state, project_id)?;
     let abs = resolve(s.root(), path)?;
-    tw_core::names::check_portable(path)?;
+    tw_core::names::check_new(s.root(), path)?;
     if std::fs::symlink_metadata(&abs).is_ok() {
         return Err(AppError::conflict("An item with this name already exists").with_detail(path.to_string()));
     }
@@ -196,7 +196,7 @@ pub async fn rename(state: &AppState, project_id: ProjectId, from: &str, to: &st
     if to.rsplit('/').next().is_some_and(|n| n.trim().is_empty()) {
         return Err(AppError::invalid("Give it a name"));
     }
-    tw_core::names::check_portable(to)?;
+    tw_core::names::check_new(s.root(), to)?;
     s.move_path(from, to).await?;
     fs_changed(state, project_id, vec![from.to_string(), to.to_string()]);
     Ok(to.to_string())

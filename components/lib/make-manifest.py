@@ -25,6 +25,9 @@ import tomllib
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # One TeX archive serves two targets: universal Mac binaries, and x64 Windows binaries
 # that ARM64 PCs run under emulation.
+# Raise it when `TEXLIVE_PACKAGES` changes within one TeX Live year, so that people who have
+# the older pack get an update. The version stays the year: apps find the pack by it.
+TEX_REVISION = 1
 TEX_TARGETS = {
     "universal-apple-darwin": ["aarch64-apple-darwin", "x86_64-apple-darwin"],
     "x86_64-pc-windows-msvc": ["aarch64-pc-windows-msvc", "x86_64-pc-windows-msvc"],
@@ -87,7 +90,7 @@ def main():
             continue
         targets = TEX_TARGETS.get(m.group(2), [m.group(2)])
         for target in targets:
-            comps.append(entry(p, base, id="tex", version=m.group(1), label="TeX Live",
+            comps.append(entry(p, base, id="tex", version=m.group(1), revision=TEX_REVISION, label="TeX Live",
                                detail="pdfLaTeX · XeLaTeX · LuaLaTeX · biber", target=target))
 
     for p in sorted(glob.glob(os.path.join(a.dist, "fonts-thesis-*.tar.zst"))):

@@ -782,10 +782,8 @@ mod tests {
     #[test]
     fn binary_path_layout() {
         if std::env::var_os("TW_ENGINE_BIN").is_none() {
-            assert_eq!(
-                engine_binary_path(Path::new("/c"), "0.15.1"),
-                PathBuf::from("/c/typst-engine/0.15.1/tw-typst-engine")
-            );
+            let name = if cfg!(windows) { "tw-typst-engine.exe" } else { "tw-typst-engine" };
+            assert_eq!(engine_binary_path(Path::new("/c"), "0.15.1"), Path::new("/c/typst-engine/0.15.1").join(name));
         }
     }
 

@@ -215,6 +215,7 @@ describe("05H Papers history · added & removed", () => {
           papers: [
             {
               citekey: "ballard2020twotower",
+              file: "library/papers/ballard2020twotower.toml",
               title: "Two-Tower Models for Open-Domain Passage Search",
               authors: "Ballard, Rothwell, Underhill, et al.",
               year: 2020,
@@ -231,6 +232,7 @@ describe("05H Papers history · added & removed", () => {
             },
             {
               citekey: "gao2023ragsurvey",
+              file: "library/papers/gao2023ragsurvey.toml",
               title: "RAG for Large Language Models: A Survey",
               authors: "Halloran, Mensah, Rahman, et al.",
               year: 2023,
@@ -289,6 +291,7 @@ describe("05H Papers history · added & removed", () => {
           papers: [
             {
               citekey: "corrigan2024segmentlevel",
+              file: "library/papers/corrigan2024segmentlevel.toml",
               title: "Tessera: Learning to Retrieve, Generate, and Critique",
               authors: "Corrigan et al.",
               year: 2024,

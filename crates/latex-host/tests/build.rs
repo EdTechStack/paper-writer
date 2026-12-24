@@ -61,7 +61,8 @@ async fn compile_with(compiler: LatexCompiler, overlay: Option<&str>) -> Option<
         return None;
     };
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().to_path_buf();
+    // Signs that mean something to TeX may stand in the name of a folder.
+    let root = tmp.path().join("50% of ~my #1 thesis");
     project(&root);
     let mut config = LatexConfig::new(Some(dist), spec(compiler), tmp.path().join("components"));
     // Every compile in this test is a full build (not the "typing" draft).

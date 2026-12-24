@@ -2679,6 +2679,8 @@ export type PaletteSection = "actions" | "projects" |
 
 export type PaperChangeDto = {
 	citekey: string,
+	/**  Project path of the paper file, for a restore of this paper alone. */
+	file: string,
 	title: string,
 	/**  "Corrigan et al. 2024". */
 	authors: string,

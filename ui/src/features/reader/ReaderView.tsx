@@ -552,7 +552,7 @@ function SidebarOverlay(props: { onClose: () => void }) {
   // Navigating from the sidebar closes it (the route changes away from the reader anyway).
   return (
     <div ref={el} class={s.sidebarOverlay} onClick={(e) => (e.target as HTMLElement).closest("button,a") && props.onClose()}>
-      <Sidebar />
+      <Sidebar overlay />
     </div>
   );
 }

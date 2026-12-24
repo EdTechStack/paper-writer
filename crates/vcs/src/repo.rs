@@ -68,7 +68,7 @@ pub fn init(root: &Path, author: &Author) -> AppResult<InitOutcome> {
 
 /// Git for Windows turns `\n` into `\r\n` on checkout by default and refuses paths over
 /// 260 characters. Neither may happen in a project of ours.
-pub(crate) fn configure(repo: &Repository) -> Result<(), git2::Error> {
+pub fn configure(repo: &Repository) -> Result<(), git2::Error> {
     if cfg!(windows) {
         let mut cfg = repo.config()?.open_level(git2::ConfigLevel::Local)?;
         cfg.set_bool("core.autocrlf", false)?;

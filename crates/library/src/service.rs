@@ -96,10 +96,7 @@ impl LibraryService {
     /// Papers with the content hash of their file (index skips unchanged files).
     pub fn paper_files(&self) -> AppResult<Vec<(PaperFile, String)>> {
         let dir = self.papers_dir();
-        #[cfg(not(windows))]
-        for dir in [dir.clone(), self.root.join("notes/papers")] {
-            make_names_portable(&dir);
-        }
+        make_names_portable(&self.root);
         let entries = match fs::read_dir(&dir) {
             Ok(e) => e,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -677,14 +674,16 @@ fn foreign_of(text: &str) -> BTreeMap<String, ForeignEntry> {
 }
 
 /// `knuth:1984.toml` from an older version → `knuth%3A1984.toml`, which Windows can check out.
-#[cfg(not(windows))]
-fn make_names_portable(dir: &Path) {
-    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.contains(':')
-            && let Err(e) = fsutil::rename(entry.path(), dir.join(names::key_to_stem(&name)))
-        {
-            tracing::warn!(file = name, error = %e, "could not rename a paper file");
+fn make_names_portable(root: &Path) {
+    for dir in ["library/papers", "notes/papers"] {
+        for entry in fs::read_dir(root.join(dir)).into_iter().flatten().flatten() {
+            let old = format!("{dir}/{}", entry.file_name().to_string_lossy());
+            let new = names::portable_paper_path(&old);
+            if new != old
+                && let Err(e) = fsutil::rename(entry.path(), root.join(new))
+            {
+                tracing::warn!(file = old, error = %e, "could not rename a paper file");
+            }
         }
     }
 }

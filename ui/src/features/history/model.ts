@@ -18,9 +18,6 @@ export const FILTERS: { value: HistoryArea; label: string }[] = [
 /** Consecutive autosaves from this count on collapse into one row (05K). */
 export const COLLAPSE_OVER = 3;
 
-/** Project path of a paper's file; `:` is not allowed in Windows file names (`names.rs`). */
-export const paperFile = (citekey: string) => `library/papers/${citekey.replaceAll(":", "%3A")}.toml`;
-
 /** The working tree as a compare base (`svc::NOW`); "Now 14:36" in the picker. */
 export const NOW_ID = "now";
 
