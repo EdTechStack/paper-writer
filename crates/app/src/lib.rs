@@ -463,7 +463,11 @@ pub fn run() {
         std::process::exit(code);
     }
 
-    tracing::info!(ms = state.started.elapsed().as_millis() as u64, "startup: state ready");
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        ms = state.started.elapsed().as_millis() as u64,
+        "startup: state ready"
+    );
     // Linux WebKitGTK: pick the graphics environment before any webview exists.
     let mut settings = state.settings();
     graphics::apply_startup(&state.paths, &state.cli, &mut settings);

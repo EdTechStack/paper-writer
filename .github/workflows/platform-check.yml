@@ -355,6 +355,33 @@ jobs:
           TW_KILL_ITERATIONS: 50
         run: cargo test -q -p app services::write::journal::tests::kill_loop_no_data_loss -- --exact --nocapture
 
+  # Project round trip (Issue 9): the same fixture with umlauts, spaces and mixed
+  # case in file names is written and cloned on Linux and on Windows; the written
+  # files and paths must match the Mac fixture exactly.
+  round-trip:
+    name: Project round trip (${{ matrix.os }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: round-trip-${{ matrix.os }}
+          cache-on-failure: true
+
+      - name: Typst and LaTeX round trip (fixture files, paths, case, LF)
+        run: cargo test -p vcs --test round_trip -- --nocapture
+
   # The running app on Linux: smoke flow on every push, pictures of every deep
   # link with `[screens]` (Xvfb; the WebKitGTK snapshot captures the full page).
   linux-app:
