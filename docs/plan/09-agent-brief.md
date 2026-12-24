@@ -70,7 +70,20 @@ One design agent, in this order, in a new row below the Issue 8 row (y 18400). D
    colour), window corners and the 1 px window edge when the compositor draws none. Exact widths of `--chrome-trailing`
    and `--chrome-leading` for one, two and three buttons.
 
-Approved boards (gate 2): _pending_.
+**Approved by the owner 2026-12-24** (gate 2). File `01M6KMWEXRH83MJCS6E719RBDK`, page "Full Design", row at y 19640. Side
+frames on each board hold the states and exact values: follow them. PNGs:
+`/Users/juliusluckefahr/conductor/workspaces/paper-writer/richmond/.context/09/design/<code>.png`, `-board.png`, `-notes<n>.png`.
+| Code | Title | Window (board) | Slice | Deep links |
+|---|---|---|---|---|
+| 17A | Linux — Window buttons | a35SF (a35M1) | frame | `17A`, `17A-kde`, `17A-left`, `17A-left-collapsed`, `17A-split` |
+| 17B | Linux — No keyring | a34MK (a34MJ) | services | `17B`, `17B-backup`, `17B-onboarding` |
+| 17C | Linux — Safe graphics | a34YO (a34YN) | webview | `17C`, `17C-changed`, `17C-auto` |
+
+Decisions: the close button is grey on every Linux desktop (`--c-caption-close` stays Windows only). Once a keyring is
+there (or unlocked), the app stores the sign-in it already has: the card's button is **Try again** and never sends the student
+back to GitHub. "How to install" opens a new user guide page, `docs/user/linux-keyring.md` (owner: `packages`). Free toolbar
+width for 1 / 2 / 3 buttons: 64 / 98 / 132 px from the window edge, 56 / 90 / 124 px from the content edge (the Issue 8
+token counts from there).
 
 ## Slices
 Worktrees `.context/tmp/09-<slice>`, branches `09/<slice>`.

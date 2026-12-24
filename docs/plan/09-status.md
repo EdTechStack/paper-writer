@@ -4,7 +4,8 @@ Lead branch: `richmond/issue-9-orchestration` (workspace `richmond`), pushed as 
 Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richmond/.context/09/design`.
 
 ## Phase
-Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Wave 1 and the design agent are running; gate 2: the owner approves the boards.
+Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
+sign-in itself, keyring help page). Wave 1 and `frame` are running.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
@@ -17,7 +18,7 @@ Both arrive through `main` → `08/lead`; merge `08/lead` again before the revie
 ## Design agent
 | Agent id | State |
 |---|---|
-| af8f5f3a10fccea18 | drawing 17B, 17C, 17A |
+| af8f5f3a10fccea18 | 17A, 17B, 17C approved |
 
 ## Slices
 | Slice | Wave | Port | Session | State |
@@ -26,6 +27,6 @@ Both arrive through `main` → `08/lead`; merge `08/lead` again before the revie
 | services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | running since 2026-12-24 |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | running since 2026-12-24 |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | running since 2026-12-24 |
-| frame | 2 | 1535 | | waits for boards |
+| frame | 2 | 1535 | | running since 2026-12-24 |
 | packages | 2 | 1536 | | |
 | integrate | 3 | 1537 | | |
