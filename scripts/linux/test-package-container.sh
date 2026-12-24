@@ -64,6 +64,9 @@ run_app() {
   fi
 }
 
+# The app writes to files, so a failed step has to show them.
+trap 'code=$?; if [ "$code" -ne 0 ]; then for log in /tmp/smoke1.log /tmp/snap.log /tmp/smoke2.log; do [ ! -f "$log" ] || { echo "--- $log (exit $code)"; tail -n 80 "$log"; }; done; fi' EXIT
+
 install_app
 
 # Package metadata is valid and the engine is executable.
