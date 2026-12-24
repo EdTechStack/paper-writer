@@ -1,0 +1,26 @@
+# Runtime and test tools (second layer of scripts/linux/Dockerfile, shared with CI).
+# One package per line; comments and empty lines are ignored.
+# `libfuse2t64` (Ubuntu 24.04) is mapped to `libfuse2` on older releases by install-deps.sh.
+appstream
+desktop-file-utils
+libfuse2t64
+patchelf
+rpm
+squashfs-tools
+xdg-utils
+dbus
+dbus-x11
+dbus-user-session
+gnome-keyring
+libsecret-tools
+gstreamer1.0-plugins-base
+imagemagick
+mesa-utils
+openbox
+weston
+wl-clipboard
+x11-utils
+xauth
+xclip
+xdotool
+xvfb
