@@ -14,6 +14,7 @@ import { listenStoreEvents, loadBootstrap, refetchProjects } from "./stores";
 import { featuresReady } from "./startup";
 import { LiveRegion } from "./LiveRegion";
 import { Window } from "./Window";
+import { initCaptionChrome, revealCaptionWindow } from "./captionLayout";
 import { initZoom } from "./zoom";
 
 // The component gallery only exists in dev builds (tree-shaken from production).
@@ -42,8 +43,12 @@ export const App: Component = () => {
     // rAF does not fire while the window is still hidden, so use a macrotask.
     setTimeout(() => {
       marks.ready = Math.round(performance.now());
-      // First paint is committed: show the window, then start data + feature work.
-      void call(commands.appReady(marksJson())).then(() => void boot());
+      // First paint is committed; wait for the window chrome state so the
+      // Linux window shows its painted surface at the right corner shape.
+      void initCaptionChrome()
+        .then(() => call(commands.appReady(marksJson())))
+        .then(() => revealCaptionWindow())
+        .then(() => void boot());
     }, 0);
     onCleanup(installKeyboard());
     // Restore the saved UI zoom before the first content paint (⌘+ / ⌘−).

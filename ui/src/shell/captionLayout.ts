@@ -4,11 +4,12 @@
  * same layout drives CSS tokens for every toolbar and small window, and the
  * deep links 17A* force a layout so snapshots are deterministic.
  */
-import { createSignal } from "solid-js";
-import { call, commands, events, inTauri, type CaptionButton, type CaptionLayout } from "~/ipc/client";
+import { createSignal, untrack } from "solid-js";
+import { call, commands, events, inTauri, type CaptionButton, type CaptionLayout, type CaptionWindowState } from "~/ipc/client";
 import { isLinux } from "~/lib/platform";
 
 export type { CaptionButton, CaptionLayout };
+export type WindowState = "normal" | "tiled" | "maximized" | "fullscreen";
 
 /** GNOME default and board 17A: close only, on the right. */
 export const GNOME_LAYOUT: CaptionLayout = { left: [], right: ["close"] };
@@ -22,8 +23,13 @@ export const SPLIT_LAYOUT: CaptionLayout = { left: ["close"], right: ["maximize"
 const [layout, setLayoutSignal] = createSignal<CaptionLayout>(GNOME_LAYOUT);
 export { layout };
 
+const [windowState, setWindowStateSignal] = createSignal<WindowState>("normal");
+const [composited, setCompositedSignal] = createSignal(false);
+export { composited, windowState };
+
 let forced = false;
 let installed = false;
+let chromeInit: Promise<void> | null = null;
 
 /** Free toolbar width from the content edge for 1 / 2 / 3 buttons (17A: 56 / 90 / 124). */
 export function chromeInset(count: number): number {
@@ -73,7 +79,42 @@ export function captionGroups(next: CaptionLayout, closeOnly: boolean): Array<{ 
   return groups;
 }
 
-/** Install the layout listener and read the current desktop setting. */
+/** Rounded corners only when the composited desktop can blend the RGBA window. */
+export function windowCorners(state: WindowState, isComposited: boolean): "round" | "square" {
+  return isComposited && state === "normal" ? "round" : "square";
+}
+
+export function windowStateFrom(s: Pick<CaptionWindowState, "maximized" | "tiled" | "fullscreen">): WindowState {
+  // Some desktops report a maximized window as tiled too: maximized wins (no edge line).
+  return s.fullscreen ? "fullscreen" : s.maximized ? "maximized" : s.tiled ? "tiled" : "normal";
+}
+
+/** Publish the window chrome attributes used by the round-corner and edge CSS. */
+export function applyWindowChrome(
+  state: WindowState,
+  isComposited: boolean,
+  root: HTMLElement | undefined = typeof document !== "undefined" ? document.documentElement : undefined,
+) {
+  if (!root) return;
+  root.dataset.windowState = state;
+  root.dataset.composited = isComposited ? "1" : "0";
+  root.dataset.corners = windowCorners(state, isComposited);
+}
+
+export function setWindowChrome(state: WindowState, isComposited: boolean) {
+  setWindowStateSignal(state);
+  setCompositedSignal(isComposited);
+  if (isLinux) applyWindowChrome(state, isComposited);
+}
+
+/** Read maximized/tiled/full screen and whether the screen is composited. */
+export async function refreshCaptionChrome() {
+  if (!isLinux || !inTauri) return;
+  const r = await call(commands.captionWindowState());
+  if (r.ok) setWindowChrome(windowStateFrom(r.data), r.data.composited);
+}
+
+/** Install the layout + compositor listeners and read the current desktop state. */
 export async function initCaptionLayout() {
   if (!isLinux) return;
   applyCaptionTokens(layout());
@@ -88,11 +129,68 @@ export async function initCaptionLayout() {
   if (r.ok) setCaptionLayout(r.data);
 }
 
+async function setSurface(opacity: number, transparent: boolean) {
+  if (!isLinux || !inTauri) return;
+  await call(commands.captionWindowSurface(opacity, transparent));
+}
+
+/** Keep the Linux window invisible (composited) or white-opaque (no compositor) until shown. */
+async function prepareSurface() {
+  const comp = composited();
+  await setSurface(comp ? 0 : 1, comp);
+}
+
+/**
+ * Show after the page painted: two frames on the mapped window, with a timeout
+ * fallback; then reveal it with the right corner shape.
+ */
+export async function revealCaptionWindow() {
+  if (!isLinux || !inTauri) return;
+  await new Promise<void>((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+    setTimeout(finish, 200);
+  });
+  await setSurface(1, composited());
+}
+
+/** Resolves after the initial layout and window state are on the page. */
+export function initCaptionChrome(): Promise<void> {
+  if (!chromeInit) {
+    chromeInit = (async () => {
+      if (!isLinux) return;
+      applyCaptionTokens(layout());
+      applyWindowChrome(windowState(), false);
+      await initCaptionLayout();
+      if (!inTauri) return;
+      try {
+        await events.windowComposited.listen(({ payload }) => {
+          setWindowChrome(untrack(windowState), payload.composited);
+          void setSurface(1, payload.composited);
+        });
+      } catch (e) {
+        console.warn("[caption] composited listener failed", e);
+      }
+      await refreshCaptionChrome();
+      await prepareSurface();
+    })();
+  }
+  return chromeInit;
+}
+
 /** Test helper: forget the forced layout and listener. */
 export function resetCaptionLayoutForTests() {
   forced = false;
   installed = false;
+  chromeInit = null;
   setLayoutSignal(GNOME_LAYOUT);
+  setWindowStateSignal("normal");
+  setCompositedSignal(false);
 }
 
 const CLICKABLE_TAGS = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "LABEL", "SUMMARY"]);

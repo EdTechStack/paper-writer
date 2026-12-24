@@ -71,8 +71,17 @@ fn with_chrome<'a, R: Runtime>(
         // Fluent overlay scrollbars are a WebView2 (Windows) option.
         #[cfg(windows)]
         let b = b.scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay);
+        // Linux: RGBA surface for the rounded corners, shown after its first paint.
+        #[cfg(target_os = "linux")]
+        let b = b.transparent(true).visible(false);
         b
     }
+}
+
+/// Linux starts every window on an opaque white surface and `caption_window_surface`
+/// switches it to transparent only after the page has painted (when composited).
+fn window_background() -> tauri::webview::Color {
+    tauri::webview::Color(255, 255, 255, 255)
 }
 
 /// Main window: closing it (⌘W, red button) also closes every preview window,
@@ -192,7 +201,7 @@ pub fn open_preview_window<R: Runtime>(app: &AppHandle<R>, state: &AppState, pro
         .inner_size(frame.width.max(PREVIEW_MIN_SIZE.0), frame.height.max(PREVIEW_MIN_SIZE.1))
         .min_inner_size(PREVIEW_MIN_SIZE.0, PREVIEW_MIN_SIZE.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if let (Some(x), Some(y)) = (frame.x, frame.y)
         && !wayland
@@ -447,7 +456,7 @@ pub fn open_notes_window<R: Runtime>(
         .inner_size(frame.width.max(NOTES_MIN_SIZE.0), frame.height.max(NOTES_MIN_SIZE.1))
         .min_inner_size(NOTES_MIN_SIZE.0, NOTES_MIN_SIZE.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if let (Some(x), Some(y)) = (frame.x, frame.y)
         && !wayland
@@ -511,7 +520,7 @@ fn focus_or_open<R: Runtime>(
         .title(title)
         .inner_size(size.0, size.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if label == ABOUT_LABEL {
         b = b.resizable(false).minimizable(false).maximizable(false);

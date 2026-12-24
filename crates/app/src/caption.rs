@@ -84,13 +84,22 @@ pub fn parse_titlebar_double_click(raw: &str) -> TitlebarDoubleClick {
     }
 }
 
-/// Window state the page needs beyond maximized/full screen: tiled windows
-/// keep the 1 px edge but lose the rounded corners and the corner gap.
+/// Window state the page needs: tiled windows keep the 1 px edge; a composited
+/// screen can blend the RGBA window's rounded corners, an uncomposited one
+/// cannot (the page falls back to square corners and the line).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct CaptionWindowState {
     pub maximized: bool,
     pub tiled: bool,
     pub fullscreen: bool,
+    pub composited: bool,
+}
+
+/// `window://composited`: the desktop compositor appeared or went away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "window://composited")]
+pub struct CompositedChanged {
+    pub composited: bool,
 }
 
 #[cfg(target_os = "linux")]
@@ -125,6 +134,15 @@ pub fn install_layout_listener<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
                 let layout = parse_decoration_layout(raw.as_deref().unwrap_or(DEFAULT_DECORATION_LAYOUT));
                 if let Err(e) = layout.emit(&app) {
                     tracing::warn!("emit window://caption-layout failed: {e}");
+                }
+            });
+        }
+        if let Some(screen) = gtk::gdk::Screen::default() {
+            let app = app.clone();
+            screen.connect_composited_changed(move |screen| {
+                let event = CompositedChanged { composited: screen.is_composited() };
+                if let Err(e) = event.emit(&app) {
+                    tracing::warn!("emit window://composited failed: {e}");
                 }
             });
         }
@@ -207,28 +225,57 @@ pub async fn caption_double_click(window: tauri::WebviewWindow) -> AppResult<()>
 pub async fn caption_window_state(window: tauri::WebviewWindow) -> AppResult<CaptionWindowState> {
     let maximized = window.is_maximized().unwrap_or(false);
     let fullscreen = window.is_fullscreen().unwrap_or(false);
-    let tiled = {
-        #[cfg(target_os = "linux")]
-        {
-            let target = window.clone();
-            on_main_thread(
-                |f| window.run_on_main_thread(f),
-                move || {
-                    use gtk::prelude::*;
-                    target
-                        .gtk_window()
-                        .ok()
-                        .and_then(|w| w.window().map(|g| g.state().contains(gtk::gdk::WindowState::TILED)))
-                        .unwrap_or(false)
-                },
-            )?
-        }
-        #[cfg(not(target_os = "linux"))]
-        {
-            false
-        }
+    #[cfg(target_os = "linux")]
+    let (tiled, composited) = {
+        let target = window.clone();
+        on_main_thread(
+            |f| window.run_on_main_thread(f),
+            move || {
+                use gtk::prelude::*;
+                let gtk_window = target.gtk_window().ok();
+                let tiled = gtk_window
+                    .as_ref()
+                    .and_then(|w| w.window().map(|g| g.state().contains(gtk::gdk::WindowState::TILED)))
+                    .unwrap_or(false);
+                let composited = gtk_window
+                    .as_ref()
+                    .and_then(|w| gtk::prelude::WidgetExt::screen(w).map(|screen| screen.is_composited()))
+                    .unwrap_or(false);
+                (tiled, composited)
+            },
+        )?
     };
-    Ok(CaptionWindowState { maximized, tiled, fullscreen })
+    #[cfg(not(target_os = "linux"))]
+    let (tiled, composited) = (false, true);
+    Ok(CaptionWindowState { maximized, tiled, fullscreen, composited })
+}
+
+/// Paint gate for the RGBA Linux window: hidden start (opacity 0) and a white
+/// opaque fallback while there is no compositor; revealed once the page painted.
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_window_surface(window: tauri::WebviewWindow, opacity: f64, transparent: bool) -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let target = window.clone();
+        on_main_thread(
+            |f| window.run_on_main_thread(f),
+            move || {
+                use gtk::prelude::*;
+                if let Ok(gtk_window) = target.gtk_window() {
+                    gtk_window.set_opacity(opacity.clamp(0.0, 1.0));
+                }
+            },
+        )?;
+        let color =
+            if transparent { tauri::webview::Color(0, 0, 0, 0) } else { tauri::webview::Color(255, 255, 255, 255) };
+        window.set_background_color(Some(color)).map_err(|e| {
+            tw_core::AppError::internal("Could not change the window surface").with_detail(e.to_string())
+        })?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, opacity, transparent);
+    Ok(())
 }
 
 /// Right click on the title bar: ask the desktop for its window menu. Wayland

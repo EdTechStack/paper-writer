@@ -10,9 +10,10 @@
         "minWidth": 1100,
         "minHeight": 720,
         "decorations": false,
-        "transparent": false,
+        "transparent": true,
         "backgroundColor": "#FFFFFF",
         "theme": "Light",
+        "visible": false,
         "center": true,
         "dragDropEnabled": true
       }

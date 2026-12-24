@@ -58,6 +58,11 @@ export const commands = {
 	 *  compositors and some X11 WMs do not offer one; this is best-effort.
 	 */
 	captionWindowMenu: (x: number | null, y: number | null) => typedError<null, AppError>(__TAURI_INVOKE("caption_window_menu", { x, y })),
+	/**
+	 *  Paint gate for the RGBA Linux window: hidden start (opacity 0) and a white
+	 *  opaque fallback while there is no compositor; revealed once the page painted.
+	 */
+	captionWindowSurface: (opacity: number | null, transparent: boolean) => typedError<null, AppError>(__TAURI_INVOKE("caption_window_surface", { opacity, transparent })),
 	/**  Edit commands of the drawn app menu: presses the real keys for the focused field. */
 	editPressKey: (edit: EditKey) => typedError<null, AppError>(__TAURI_INVOKE("edit_press_key", { edit })),
 	/**
@@ -584,6 +589,7 @@ export const events = {
 	vcsStatus: makeEvent<VcsStatus, VcsStatus>("vcs://status"),
 	windowCaption: makeEvent<CaptionEvent, CaptionEvent>("window://caption"),
 	windowCaptionLayout: makeEvent<CaptionLayout, CaptionLayout>("window://caption-layout"),
+	windowComposited: makeEvent<CompositedChanged, CompositedChanged>("window://composited"),
 	windowNotes: makeEvent<NotesWindowEvent, NotesWindowEvent>("window://notes"),
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
@@ -855,13 +861,15 @@ export type CaptionState = "none" | "hover" | "pressed" |
 "click";
 
 /**
- *  Window state the page needs beyond maximized/full screen: tiled windows
- *  keep the 1 px edge but lose the rounded corners and the corner gap.
+ *  Window state the page needs: tiled windows keep the 1 px edge; a composited
+ *  screen can blend the RGBA window's rounded corners, an uncomposited one
+ *  cannot (the page falls back to square corners and the line).
  */
 export type CaptionWindowState = {
 	maximized: boolean,
 	tiled: boolean,
 	fullscreen: boolean,
+	composited: boolean,
 };
 
 /**  Where the editor puts the cursor after a restore. */
@@ -1118,6 +1126,11 @@ export type ComponentsOverview = {
 	latest_typst: string | null,
 	typst_ready: boolean,
 	offline: boolean,
+};
+
+/**  `window://composited`: the desktop compositor appeared or went away. */
+export type CompositedChanged = {
+	composited: boolean,
 };
 
 export type ConflictChoice = 

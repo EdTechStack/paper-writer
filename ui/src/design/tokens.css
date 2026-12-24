@@ -217,6 +217,7 @@
 
   /* ── 7.4 Layout metrics ────────────────────────────────────── */
   --window-inset: 8px;
+  --window-radius: 12px; /* Linux round window corners (17A) */
   --sidebar-w: 244px;
   --sidebar-pad: 14px 10px 12px;
   --nav-item-h: 28px;
