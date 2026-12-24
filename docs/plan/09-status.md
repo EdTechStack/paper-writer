@@ -10,10 +10,9 @@ sign-in itself, keyring help page). Wave 1 and `frame` are running.
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
 
-## To pull in later
-- Mac fixes that the Issue 8 chat prepares for `main` (`08-status.md`, "Fixes that Mac 0.9.0 needs too").
-- `fix/keychain-prompts` (workspace `kyoto`): GitHub sign-in and the Keychain.
-Both arrive through `main` → `08/lead`; merge `08/lead` again before the review.
+## Pulled in from `main`
+`main` `59d7a62` (0.9.0-rc.5: Mac 0.9.0 fixes and the new Keychain sign-in store, #31) is merged directly. The "macOS will
+ask" step is limited to the Mac here; the Issue 8 branch needs the same when it merges `main`.
 
 ## Design agent
 | Agent id | State |
@@ -24,7 +23,7 @@ Both arrive through `main` → `08/lead`; merge `08/lead` again before the revie
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
 | build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | running since 2026-12-24 |
-| services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | running since 2026-12-24 |
+| services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | reviewed; back at the worker: move onto the new sign-in store, board 17B |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | reviewed; back at the worker for deep links and small fixes |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | running since 2026-12-24 |

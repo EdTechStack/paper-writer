@@ -23,6 +23,15 @@ All notable changes to Paper Writer are documented here. The format follows
 - The TeX pack holds the packages that marked-change PDFs and PDF/A export need.
 - The sidebar highlight sits in the right place at every interface size.
 
+## [0.9.0-rc.5] - 2026-12-24
+
+### Fixed
+
+- After an update, macOS asks only once whether Paper Writer may use the GitHub
+  sign-in in the Keychain, and Paper Writer explains the dialog first. Choosing
+  Deny no longer brings the dialog back again and again: backups pause, and
+  Settings › Account offers Allow Access….
+
 ## [0.9.0-rc.4] - 2026-12-23
 
 ### Fixed
