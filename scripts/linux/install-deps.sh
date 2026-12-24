@@ -18,6 +18,10 @@ for file in apt-build.txt apt-tools.txt; do
     pkgs+=("$pkg")
   done < "$root/$file"
 done
+# Ubuntu 22.04 ships Python 3.10; build-dev.sh and make-manifest.py need 3.11+ (tomllib).
+if [ -n "$ver" ] && [ "${ver%%.*}" -lt 24 ]; then
+  pkgs+=(python3.11)
+fi
 sudo_cmd=""
 [ "$(id -u)" -ne 0 ] && sudo_cmd="sudo"
 $sudo_cmd apt-get update

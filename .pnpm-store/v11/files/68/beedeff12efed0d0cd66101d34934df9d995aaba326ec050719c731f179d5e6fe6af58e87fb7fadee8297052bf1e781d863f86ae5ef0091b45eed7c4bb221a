@@ -1,0 +1,5 @@
+import {
+  require_recommended
+} from "../chunk-ITE5AC2W.mjs";
+export default require_recommended();
+//# sourceMappingURL=recommended.mjs.map

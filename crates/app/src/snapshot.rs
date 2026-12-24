@@ -17,6 +17,7 @@ pub const DESIGN_WINDOW: (f64, f64) = (1520.0, 930.0);
 
 /// Zoom that lays the design out inside `width`×`height` logical pixels without
 /// exceeding `max` (never below 0.2: tiny screens still get a readable picture).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn fit_zoom(width: f64, height: f64, max: f64) -> f64 {
     if width <= 0.0 || height <= 0.0 {
         return max;

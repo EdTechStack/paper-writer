@@ -1,0 +1,6 @@
+import {
+  require_v2
+} from "../chunk-TWNHG65E.mjs";
+import "../chunk-ITE5AC2W.mjs";
+export default require_v2();
+//# sourceMappingURL=v2.mjs.map

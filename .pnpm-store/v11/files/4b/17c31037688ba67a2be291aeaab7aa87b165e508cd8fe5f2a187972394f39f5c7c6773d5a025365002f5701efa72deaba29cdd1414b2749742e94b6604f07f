@@ -1,0 +1,42 @@
+import {
+  require_typescript
+} from "./chunk-TNVJW2EL.mjs";
+import {
+  require_v2_strict
+} from "./chunk-C5ODAJOQ.mjs";
+import {
+  require_v2
+} from "./chunk-TWNHG65E.mjs";
+import {
+  __commonJS,
+  __toESM,
+  init_plugin,
+  plugin,
+  require_recommended
+} from "./chunk-ITE5AC2W.mjs";
+
+// src/index.ts
+var require_index = __commonJS({
+  "src/index.ts"(exports, module) {
+    init_plugin();
+    var import_recommended = __toESM(require_recommended());
+    var import_typescript = __toESM(require_typescript());
+    var import_v2 = __toESM(require_v2());
+    var import_v2_strict = __toESM(require_v2_strict());
+    var pluginWithConfigs = {
+      ...plugin,
+      configs: {
+        recommended: import_recommended.default,
+        typescript: import_typescript.default,
+        v2: import_v2.default,
+        "v2-strict": import_v2_strict.default,
+        // aliases kept for compatibility with the 0.14.x flat config names
+        "flat/recommended": import_recommended.default,
+        "flat/typescript": import_typescript.default
+      }
+    };
+    module.exports = pluginWithConfigs;
+  }
+});
+export default require_index();
+//# sourceMappingURL=index.mjs.map

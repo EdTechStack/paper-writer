@@ -1,0 +1,79 @@
+import { TSESLint } from '@typescript-eslint/utils';
+
+/**
+ * FIXME: remove this comments and import when below issue is fixed.
+ * This import is necessary for type generation due to a bug in the TypeScript compiler.
+ * See: https://github.com/microsoft/TypeScript/issues/42873
+ */
+
+declare const allRules: {
+    "components-return-once": TSESLint.RuleModule<"noEarlyReturn" | "noConditionalReturn", [], unknown, TSESLint.RuleListener>;
+    "event-handlers": TSESLint.RuleModule<"naming" | "capitalization" | "nonstandard" | "make-handler" | "make-attr" | "detected-attr" | "spread-handler" | "lowercase-attribute-v2" | "static-handler-v2", [({
+        ignoreCase?: boolean;
+        warnOnSpread?: boolean;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    imports: TSESLint.RuleModule<"prefer-source", [], unknown, TSESLint.RuleListener>;
+    "jsx-no-duplicate-props": TSESLint.RuleModule<"noDuplicateProps" | "noDuplicateClass" | "noDuplicateClassV2" | "noDuplicateChildren", [({
+        ignoreCase?: boolean;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "jsx-no-undef": TSESLint.RuleModule<"undefined" | "customDirectiveUndefined" | "autoImport", [({
+        allowGlobals?: boolean;
+        autoImport?: boolean;
+        typescriptEnabled?: boolean;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "jsx-no-script-url": TSESLint.RuleModule<"noJSURL", [], unknown, TSESLint.RuleListener>;
+    "jsx-uses-vars": TSESLint.RuleModule<never, [], unknown, TSESLint.RuleListener>;
+    "no-accessor-as-prop": TSESLint.RuleModule<"accessorAsProp" | "functionAsProp", [], unknown, TSESLint.RuleListener>;
+    "no-boolean-enumerated-attribute": TSESLint.RuleModule<"booleanValue" | "booleanExpression" | "useStrings", [], unknown, TSESLint.RuleListener>;
+    "no-browser-globals-in-server-function": TSESLint.RuleModule<"browserGlobal", [], unknown, TSESLint.RuleListener>;
+    "no-destructure": TSESLint.RuleModule<"noDestructure", [], unknown, TSESLint.RuleListener>;
+    "no-innerhtml": TSESLint.RuleModule<"dangerous" | "conflict" | "notHtml" | "useInnerText" | "dangerouslySetInnerHTML", [({
+        allowStatic?: boolean;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "no-invalid-server-capture": TSESLint.RuleModule<"invalidCapture", [], unknown, TSESLint.RuleListener>;
+    "no-module-scope-reactive-primitive": TSESLint.RuleModule<"moduleScopePrimitive", [], unknown, TSESLint.RuleListener>;
+    "no-proxy-apis": TSESLint.RuleModule<"noStore" | "spreadCall" | "spreadMember" | "proxyLiteral" | "mergeProps", [], unknown, TSESLint.RuleListener>;
+    "no-react-deps": TSESLint.RuleModule<"noUselessDep", [], unknown, TSESLint.RuleListener>;
+    "no-react-specific-props": TSESLint.RuleModule<"prefer" | "noUselessKey", [], unknown, TSESLint.RuleListener>;
+    "no-restated-default-options": TSESLint.RuleModule<"restatedDefault", [], unknown, TSESLint.RuleListener>;
+    "no-single-arg-create-effect": TSESLint.RuleModule<"singleArgEffect" | "singleArgRenderEffect", [], unknown, TSESLint.RuleListener>;
+    "no-store-mutation-outside-setter": TSESLint.RuleModule<"mutateStore" | "mutateProjection", [], unknown, TSESLint.RuleListener>;
+    "no-unknown-namespaces": TSESLint.RuleModule<"unknown" | "style" | "component" | "component-suggest" | "v2Namespace", [({
+        allowedNamespaces: Array<string>;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "no-unused-signal": TSESLint.RuleModule<"neverWritten" | "neverRead" | "replaceWithAccessor", [], unknown, TSESLint.RuleListener>;
+    "no-write-in-pure-computation": TSESLint.RuleModule<"writeInMemo" | "writeInCompute" | "writeInComponent", [], unknown, TSESLint.RuleListener>;
+    "prefer-classlist": TSESLint.RuleModule<"preferClasslist", [({
+        classnames?: Array<string>;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "prefer-for": TSESLint.RuleModule<"preferFor" | "preferForOrIndex", [], unknown, TSESLint.RuleListener>;
+    "prefer-onSettled-for-side-effects": TSESLint.RuleModule<"sideEffectInBody", [], unknown, TSESLint.RuleListener>;
+    "prefer-show": TSESLint.RuleModule<"preferShowAnd" | "preferShowTernary", [], unknown, TSESLint.RuleListener>;
+    "prefer-structured-class": TSESLint.RuleModule<"manualClassString" | "useStructuredForm", [], unknown, TSESLint.RuleListener>;
+    reactivity: TSESLint.RuleModule<"noWrite" | "untrackedReactive" | "expectedFunctionGotExpression" | "badSignal" | "badUnnamedDerivedSignal" | "shouldDestructure" | "shouldAssign" | "noAsyncTrackedScope" | "readAfterAwait" | "staleCapture" | "providerValue", [{
+        customReactiveFunctions: string[];
+    }], unknown, TSESLint.RuleListener>;
+    "removed-api": TSESLint.RuleModule<"renamed" | "removed" | "webMoved" | "storeMoved" | "classList", [], unknown, TSESLint.RuleListener>;
+    "require-async-server-function": TSESLint.RuleModule<"asyncServerFunction", [], unknown, TSESLint.RuleListener>;
+    "self-closing-comp": TSESLint.RuleModule<"selfClose" | "dontSelfClose", [({
+        component?: "all" | "none";
+        html?: "all" | "void" | "none";
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "style-prop": TSESLint.RuleModule<"kebabStyleProp" | "invalidStyleProp" | "numericStyleValue" | "stringStyle", [({
+        styleProps?: Array<string>;
+        allowString?: boolean;
+    } | undefined)?], unknown, TSESLint.RuleListener>;
+    "valid-use-server": TSESLint.RuleModule<"misplacedDirective" | "templateDirective" | "ineligiblePosition" | "nonFunctionExport" | "clientWrapper", [{
+        clientWrappers: string[];
+    }], unknown, TSESLint.RuleListener>;
+    "no-array-handlers": TSESLint.RuleModule<"noArrayHandlers", [], unknown, TSESLint.RuleListener>;
+};
+interface PublicRuleDefinition {
+    create: (context: any) => Record<string, ((...args: any[]) => void) | undefined>;
+    meta?: object | undefined;
+}
+type PublicRules = {
+    [K in keyof typeof allRules]: PublicRuleDefinition;
+};
+
+export type { PublicRules as P };

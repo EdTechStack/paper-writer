@@ -1,0 +1,6 @@
+import {
+  require_typescript
+} from "../chunk-TNVJW2EL.mjs";
+import "../chunk-ITE5AC2W.mjs";
+export default require_typescript();
+//# sourceMappingURL=typescript.mjs.map

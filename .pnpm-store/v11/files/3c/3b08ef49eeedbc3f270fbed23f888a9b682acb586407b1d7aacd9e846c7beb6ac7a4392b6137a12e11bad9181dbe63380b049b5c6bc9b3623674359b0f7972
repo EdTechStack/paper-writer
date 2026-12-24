@@ -1,0 +1,41 @@
+import {
+  require_v2
+} from "./chunk-TWNHG65E.mjs";
+import {
+  __commonJS,
+  __toESM
+} from "./chunk-ITE5AC2W.mjs";
+
+// src/configs/v2-strict.ts
+var require_v2_strict = __commonJS({
+  "src/configs/v2-strict.ts"(exports, module) {
+    var import_v2 = __toESM(require_v2());
+    var v2Strict = {
+      plugins: import_v2.default.plugins,
+      languageOptions: import_v2.default.languageOptions,
+      settings: import_v2.default.settings,
+      rules: {
+        ...import_v2.default.rules,
+        // module-scope reactive state is shared across SSR requests
+        "solid/no-module-scope-reactive-primitive": 2,
+        // side-effectful setup in component bodies belongs in onSettled;
+        // warn-level because detection is a heuristic over a known-call list
+        "solid/prefer-onSettled-for-side-effects": 1,
+        // restating default prop/option values is noise
+        "solid/no-restated-default-options": 2,
+        // graduate the class-string heuristic to an error
+        "solid/prefer-structured-class": 2,
+        // graduate the half-unused signal check to an error
+        "solid/no-unused-signal": 2
+      }
+      // Validate against ESLint's own config type so the export stays assignable
+      // to `defineConfig()` (#233); `satisfies` keeps the precise literal type.
+    };
+    module.exports = v2Strict;
+  }
+});
+
+export {
+  require_v2_strict
+};
+//# sourceMappingURL=chunk-C5ODAJOQ.mjs.map
