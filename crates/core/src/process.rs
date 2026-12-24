@@ -136,6 +136,7 @@ pub fn clean_env(cmd: &mut Command, extra: &[&str]) {
     }
 }
 
+/// Variables the AppImage start script points into its own mount.
 #[cfg(target_os = "linux")]
 fn is_appimage_key(key: &str) -> bool {
     matches!(key, "LD_LIBRARY_PATH" | "APPDIR" | "PERLLIB" | "PYTHONPATH")
@@ -143,15 +144,23 @@ fn is_appimage_key(key: &str) -> bool {
         || key.starts_with("GIO_")
 }
 
+/// The variables of `env` that lead into the AppImage at `appdir`. What the user has set
+/// (`GTK_IM_MODULE`, `GTK_THEME`, …) has another value and stays.
+#[cfg(target_os = "linux")]
+fn appimage_leaks(appdir: &str, env: impl Iterator<Item = (OsString, OsString)>) -> Vec<OsString> {
+    env.filter(|(key, value)| is_appimage_key(&key.to_string_lossy()) && value.to_string_lossy().contains(appdir))
+        .map(|(key, _)| key)
+        .collect()
+}
+
 /// Remove AppImage runtime variables from this process so launchers that inherit
-/// the environment (`tauri-plugin-opener` -> `xdg-open`/browser) and in-process
-/// tools (git/libgit2) never see the AppImage's private library paths. Call after
-/// the webview exists (WebKit needs them while starting) and before helpers run.
+/// the environment (`tauri-plugin-opener` -> `xdg-open`/browser) never see the AppImage's
+/// private library paths. Does nothing outside an AppImage. Call after the webview exists
+/// (WebKit needs them while starting) and before helpers run.
 #[cfg(target_os = "linux")]
 pub fn scrub_appimage_env() {
-    let keys: Vec<OsString> =
-        std::env::vars_os().map(|(key, _)| key).filter(|key| is_appimage_key(&key.to_string_lossy())).collect();
-    for key in keys {
+    let Some(appdir) = std::env::var("APPDIR").ok().filter(|dir| !dir.is_empty()) else { return };
+    for key in appimage_leaks(&appdir, std::env::vars_os()) {
         // SAFETY: called once during app setup, before background helper work starts.
         unsafe { std::env::remove_var(key) };
     }
@@ -458,44 +467,16 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn scrub_removes_appimage_variables() {
-        let keys = ["LD_LIBRARY_PATH", "APPDIR", "PERLLIB", "PYTHONPATH", "GTK_THEME", "GIO_EXTRA_MODULES"];
-        let old: Vec<(&str, Option<OsString>)> = keys.iter().map(|k| (*k, std::env::var_os(k))).collect();
-        for key in keys {
-            // SAFETY: serialized within this test module; restored below.
-            unsafe { std::env::set_var(key, "appimage") };
-        }
-        scrub_appimage_env();
-        for key in keys {
-            assert!(std::env::var_os(key).is_none(), "{key} survived the scrub");
-        }
-        for (key, value) in old {
-            // SAFETY: restores the environment captured above.
-            unsafe {
-                match value {
-                    Some(value) => std::env::set_var(key, value),
-                    None => std::env::remove_var(key),
-                }
-            }
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn appimage_variable_filter() {
-        for key in [
-            "LD_LIBRARY_PATH",
-            "APPDIR",
-            "PERLLIB",
-            "PYTHONPATH",
-            "GTK_THEME",
-            "GTK_DATA_PREFIX",
-            "GIO_EXTRA_MODULES",
-            "DISPLAY",
-            "HOME",
-        ] {
-            let expected = !matches!(key, "DISPLAY" | "HOME");
-            assert_eq!(is_appimage_key(key), expected, "{key}");
-        }
+    fn only_variables_into_the_appimage_leak() {
+        let env = [
+            ("LD_LIBRARY_PATH", "/tmp/.mount_Paper1/usr/lib:/opt/x"),
+            ("GTK_PATH", "/tmp/.mount_Paper1/usr/lib/gtk-3.0"),
+            ("GTK_IM_MODULE", "ibus"),
+            ("GTK_THEME", "Adwaita"),
+            ("PYTHONPATH", "/home/lena/python"),
+            ("PATH", "/tmp/.mount_Paper1/usr/bin:/usr/bin"),
+        ];
+        let env = env.into_iter().map(|(k, v)| (OsString::from(k), OsString::from(v)));
+        assert_eq!(appimage_leaks("/tmp/.mount_Paper1", env), ["LD_LIBRARY_PATH", "GTK_PATH"]);
     }
 }

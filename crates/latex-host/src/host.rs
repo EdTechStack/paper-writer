@@ -612,10 +612,9 @@ fn own_tex(name: &str) -> String {
     format!("Package {name} is needed. Install it in your own TeX installation (tlmgr install {name}).")
 }
 
-/// A Linux distribution's TeX Live has tlmgr disabled: name the distro package and both package managers.
+/// A Linux distribution's TeX Live has tlmgr disabled: say how its package manager gets the package.
 fn distro_tex(name: &str) -> String {
-    let package = dist::distro_package_name(name);
-    format!("Missing TeX package {name}. Install {package}: sudo apt install {package} or sudo dnf install {package}.")
+    format!("Package {name} is needed. {}", dist::distro_hint(name))
 }
 
 /// Managed TeX Live cannot install packages without system Perl on Linux.
@@ -755,7 +754,7 @@ mod tests {
         let msg = distro_tex("algorithm2e");
         assert!(msg.contains("texlive-science"), "{msg}");
         assert!(msg.contains("apt install texlive-science"), "{msg}");
-        assert!(msg.contains("dnf install texlive-science"), "{msg}");
+        assert!(msg.contains("dnf install texlive-algorithm2e"), "{msg}");
         assert!(perl_needed("siunitx").contains("perl"), "{}", perl_needed("siunitx"));
         assert!(perl_needed("siunitx").contains("apt install perl"));
         assert!(perl_needed("siunitx").contains("dnf install perl"));

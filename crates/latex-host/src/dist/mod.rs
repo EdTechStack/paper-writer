@@ -285,10 +285,8 @@ pub enum DistError {
         "tlmgr needs Perl, which is not installed. Install it with sudo apt install perl (Ubuntu/Debian) or sudo dnf install perl (Fedora)."
     )]
     PerlMissing,
-    #[error(
-        "This TeX Live comes from the system packages; its tlmgr cannot install packages. Install {package}: sudo apt install {package} or sudo dnf install {package}."
-    )]
-    Distro { package: String },
+    #[error("This TeX Live comes from the system packages; its tlmgr cannot install packages. {hint}")]
+    Distro { hint: String },
 }
 
 /// TeX Live package that provides `file` (`siunitx.sty` → `siunitx`), from the
@@ -373,17 +371,25 @@ pub(crate) fn perl_in(dirs: &[&str]) -> Option<PathBuf> {
     dirs.iter().map(|dir| Path::new(dir).join("perl")).find(|path| path.is_file())
 }
 
-/// Debian/Ubuntu and Fedora package hint for a missing TeX Live package.
-/// TeX Live packages that Debian groups into `texlive-science` map there; the
-/// rest use the `texlive-<package>` name on both distributions.
-pub fn distro_package_name(tex_package: &str) -> String {
-    match tex_package {
-        "algorithm2e" | "algorithmicx" | "algpseudocode" | "siunitx" | "physics" | "chemfig" | "mhchem"
-        | "circuitikz" | "pgfplots" => "texlive-science".into(),
-        "pgf" | "tikz" | "tikz-cd" => "texlive-pictures".into(),
-        "biblatex" | "biber" | "biblatex-apa" | "biblatex-ieee" | "biblatex-chicago" => "texlive-bibtex-extra".into(),
-        other => format!("texlive-{other}"),
-    }
+/// How to get `tex_package` from the system's package manager. Fedora has one package per
+/// TeX package; Debian and Ubuntu ship them in groups, most of them in `texlive-latex-extra`.
+pub fn distro_hint(tex_package: &str) -> String {
+    let debian = match tex_package {
+        "algorithm2e" | "algorithmicx" | "algorithms" | "algpseudocode" | "siunitx" | "physics" | "mhchem" => {
+            "texlive-science"
+        }
+        "pgf" | "tikz" | "tikz-cd" | "pgfplots" | "circuitikz" | "chemfig" => "texlive-pictures",
+        "biber" => "biber",
+        name if name.starts_with("biblatex") => "texlive-bibtex-extra",
+        "amsmath" | "graphics" | "hyperref" | "geometry" => "texlive-latex-base",
+        "booktabs" | "caption" | "koma-script" | "microtype" | "xcolor" => "texlive-latex-recommended",
+        "libertine" | "newpx" | "newtx" | "xcharter" | "ebgaramond" => "texlive-fonts-extra",
+        _ => "texlive-latex-extra",
+    };
+    format!(
+        "Ubuntu or Debian: sudo apt install {debian}. Fedora: sudo dnf install texlive-{}.",
+        if tex_package == "tikz" { "pgf" } else { tex_package }
+    )
 }
 
 /// Install `packages` into `dist` with `tlmgr` against the pinned HTTPS mirror.
@@ -395,7 +401,7 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
     if dist.kind == DistKind::System {
         if dist.is_distro() {
             return Err(DistError::Distro {
-                package: distro_package_name(packages.first().map(String::as_str).unwrap_or("texlive")),
+                hint: distro_hint(packages.first().map(String::as_str).unwrap_or("texlive")),
             });
         }
         // The user's own TeX (often MiKTeX) manages packages itself.
@@ -578,9 +584,13 @@ mod tests {
         assert!(perl_in(&[t.path().to_str().unwrap()]).is_none());
         std::fs::write(t.path().join("perl"), b"").unwrap();
         assert_eq!(perl_in(&[t.path().to_str().unwrap()]), Some(t.path().join("perl")));
-        assert_eq!(distro_package_name("algorithm2e"), "texlive-science");
-        assert_eq!(distro_package_name("siunitx"), "texlive-science");
-        assert_eq!(distro_package_name("booktabs"), "texlive-booktabs");
+        assert!(distro_hint("algorithm2e").contains("apt install texlive-science."));
+        assert!(distro_hint("algorithm2e").contains("dnf install texlive-algorithm2e."));
+        assert!(
+            distro_hint("booktabs").contains("apt install texlive-latex-recommended."),
+            "Debian has no texlive-booktabs"
+        );
+        assert!(distro_hint("todonotes").contains("apt install texlive-latex-extra."));
     }
 
     #[cfg(target_os = "linux")]
@@ -596,7 +606,7 @@ mod tests {
         let msg = err.to_string();
         assert!(msg.contains("texlive-science"), "{msg}");
         assert!(msg.contains("apt install texlive-science"), "{msg}");
-        assert!(msg.contains("dnf install texlive-science"), "{msg}");
+        assert!(msg.contains("dnf install texlive-algorithm2e"), "{msg}");
     }
 
     /// Network test (run once, ignored by default): install a small missing
