@@ -20,7 +20,7 @@ use crate::device::{self, CancelToken, DeviceFlow, PollOutcome};
 use crate::model::{
     DeviceCode, DeviceFlowEvent, GithubAccount, NameCheck, RepoAccessEvent, RepoInfo, RepoList, RepoSetup,
 };
-use crate::token::{KeychainStore, StoredToken, TokenStore, unix_now};
+use crate::token::{KeychainAccess, KeychainStore, StoredToken, TokenStore, unix_now};
 
 const ACCOUNT_FILE: &str = "github.toml";
 
@@ -87,7 +87,7 @@ impl GithubConfig {
             endpoints: Endpoints::default(),
             client_id: config::client_id(),
             app_slug: config::app_slug(),
-            tokens: Arc::new(KeychainStore),
+            tokens: Arc::new(KeychainStore::new(data_dir)),
             data_dir: data_dir.to_path_buf(),
             tick: Duration::from_secs(1),
             repo_wait: RepoWait::default(),
@@ -135,14 +135,18 @@ impl GithubService {
     }
 
     fn public(&self, a: &StoredAccount) -> GithubAccount {
-        // A remembered account without any token (demo world) isn't "expired".
-        let dead = matches!(self.load(&a.login), Ok(Some(t)) if t.is_dead(unix_now()));
+        // A remembered account without any token (demo world) isn't "expired". While the
+        // Keychain waits for the user, don't read it (that would show the macOS prompt).
+        let keychain = self.cfg.tokens.access(&a.login);
+        let dead =
+            keychain == KeychainAccess::Ready && matches!(self.load(&a.login), Ok(Some(t)) if t.is_dead(unix_now()));
         GithubAccount {
             login: a.login.clone(),
             name: a.name.clone(),
             avatar_url: self.avatar_path(&a.login).is_file().then(|| format!("twthumb://avatar/{}", a.login)),
             needs_reconnect: dead || self.expired.load(Ordering::Relaxed),
             id: a.id,
+            keychain: (keychain != KeychainAccess::Ready).then_some(keychain),
         }
     }
 
@@ -188,6 +192,16 @@ impl GithubService {
             return true; // the demo remembers the account but has no token
         }
         login.is_some_and(|l| matches!(self.load(&l), Ok(Some(_))))
+    }
+
+    /// The user continued past the Keychain note (or retried after a Deny): read the
+    /// sign-in now. Blocks while macOS shows its prompt.
+    pub fn allow_keychain(&self) -> AppResult<Option<GithubAccount>> {
+        let login = self.account.read().expect("account lock").as_ref().map(|a| a.login.clone());
+        if let Some(login) = login {
+            self.cfg.tokens.get_now(&login)?;
+        }
+        Ok(self.account())
     }
 
     /// A usable access token for the signed-in account (API calls and `git push` as

@@ -12,6 +12,10 @@ pub struct GithubAccount {
     #[serde(default)]
     #[specta(optional)]
     pub id: Option<u64>,
+    /// Whether backups can read the sign-in from the Keychain; absent = ready.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub keychain: Option<crate::KeychainAccess>,
 }
 
 impl GithubAccount {
