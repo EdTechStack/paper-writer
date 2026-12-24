@@ -235,7 +235,7 @@ async fn a_copy_of_an_app_made_latex_project_is_offered_and_gets_a_new_id() {
     let summary = apply(&d.state, p).await.unwrap();
     assert_ne!(summary.id, original.id, "the copy must not take over the original's id");
     assert_eq!(
-        d.state.store.require_project(original.id).unwrap().path.canonicalize().unwrap(),
-        d.root.canonicalize().unwrap()
+        dunce::canonicalize(&d.state.store.require_project(original.id).unwrap().path).unwrap(),
+        dunce::canonicalize(&d.root).unwrap()
     );
 }

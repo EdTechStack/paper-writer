@@ -50,7 +50,11 @@ pub fn clone(
         fo.remote_callbacks(cbs);
         let mut builder = RepoBuilder::new();
         builder.fetch_options(fo);
-        builder.remote_create(|repo, name, url| repo.remote(name, url));
+        // Runs before the first checkout, so the files already land with these settings.
+        builder.remote_create(|repo, name, url| {
+            crate::repo::configure(repo)?;
+            repo.remote(name, url)
+        });
         builder.clone(url, dest)
     };
     let repo = match result {
@@ -108,7 +112,7 @@ mod tests {
         project(&a);
         crate::init(&a, &author()).unwrap();
         bare_repo(&bare);
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&a, &url).unwrap();
         push(&a, None).unwrap();
 
@@ -126,7 +130,7 @@ mod tests {
         assert_eq!(clone(&url, &b, None, |_| {}).unwrap_err().kind, tw_core::ErrorKind::Conflict);
         // Bad URL leaves nothing behind.
         let c2 = tmp.path().join("Thesis/nope");
-        assert!(clone(&format!("file://{}", tmp.path().join("missing.git").display()), &c2, None, |_| {}).is_err());
+        assert!(clone(&tw_core::fsutil::file_url(&tmp.path().join("missing.git")), &c2, None, |_| {}).is_err());
         assert!(!c2.exists());
     }
 }

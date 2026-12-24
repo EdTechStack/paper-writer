@@ -170,7 +170,7 @@ fn move_paper_notes(repo: &Repository, root: &Path, author: &Author) -> AppResul
     let now = Utc::now();
     let mut paths: Vec<String> = Vec::new();
     for name in papers {
-        let citekey = name.trim_end_matches(".toml").to_string();
+        let citekey = tw_core::names::stem_to_key(name.trim_end_matches(".toml"));
         let rel = format!("library/papers/{name}");
         let abs = root.join(&rel);
         let text = std::fs::read_to_string(&abs)?;

@@ -202,7 +202,7 @@ impl CiteCache {
         for file in &files {
             let text = match texts.get(file) {
                 Some(t) => t.clone(),
-                None => match std::fs::read_to_string(root.join(file)) {
+                None => match tw_core::fsutil::read_text(root.join(file)) {
                     Ok(t) => t,
                     Err(_) => continue,
                 },

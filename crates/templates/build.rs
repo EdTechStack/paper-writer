@@ -24,7 +24,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 
 fn main() {
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let root = manifest_dir.join("../../templates").canonicalize().expect("templates/ dir");
+    let root = dunce::canonicalize(manifest_dir.join("../../templates")).expect("templates/ dir");
     // (embedded key prefix, source dir or file, key relative to)
     let mut entries: Vec<(String, PathBuf)> = Vec::new();
 

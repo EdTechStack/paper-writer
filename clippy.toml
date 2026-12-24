@@ -1,0 +1,5 @@
+disallowed-methods = [
+  { path = "std::fs::canonicalize", replacement = "dunce::canonicalize", reason = "Windows returns `\\\\?\\` paths that other programs and prefix checks do not understand" },
+  { path = "std::path::Path::canonicalize", replacement = "dunce::canonicalize", reason = "Windows returns `\\\\?\\` paths that other programs and prefix checks do not understand" },
+  { path = "std::fs::rename", replacement = "tw_core::fsutil::rename", reason = "a file held by a virus scanner or sync client makes the rename fail on Windows" },
+]

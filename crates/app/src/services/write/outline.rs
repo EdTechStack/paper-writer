@@ -229,7 +229,7 @@ impl WriteSession {
         if let Some(dir) = self.abs(to).parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::rename(self.abs(from), self.abs(to))?;
+        tw_core::fsutil::rename(self.abs(from), self.abs(to))?;
         let doc = store.docs.remove(from);
         let seq = self.current_seq();
         self.send(super::engine::EngineMsg::SetFile { path: from.to_string(), content: None, seq, compile: false });
@@ -246,7 +246,7 @@ impl WriteSession {
                 s
             }
             None => {
-                let text = std::fs::read_to_string(self.abs(to))?;
+                let text = tw_core::fsutil::read_text(self.abs(to))?;
                 DocSnapshot { path: to.to_string(), text, rev: 0, dirty: false, conflict: false }
             }
         };

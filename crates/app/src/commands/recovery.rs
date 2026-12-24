@@ -45,7 +45,7 @@ fn safe_project_path(root: &std::path::Path, rel: &str) -> AppResult<std::path::
     if rel.is_empty() || path.components().any(|c| !matches!(c, Component::Normal(_) | Component::CurDir)) {
         return Err(tw_core::AppError::invalid("That file is outside the project"));
     }
-    let root = root.canonicalize().map_err(|_| tw_core::AppError::not_found("Project folder not found"))?;
+    let root = dunce::canonicalize(root).map_err(|_| tw_core::AppError::not_found("Project folder not found"))?;
     Ok(root.join(path))
 }
 
@@ -56,7 +56,7 @@ mod tests {
     #[test]
     fn reveal_paths_stay_inside_the_project() {
         let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().canonicalize().unwrap();
+        let dir = dunce::canonicalize(tmp.path()).unwrap();
         assert_eq!(safe_project_path(&dir, "thesis.toml.corrupt").unwrap(), dir.join("thesis.toml.corrupt"));
         assert!(safe_project_path(&dir, "../escape").is_err());
         assert!(safe_project_path(&dir, "/etc/passwd").is_err());

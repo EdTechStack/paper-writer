@@ -272,7 +272,7 @@ impl LatexHost {
                         let Some(root) = root else {
                             return Ok(Response::Error { message: "no project open".into() });
                         };
-                        let disk = match std::fs::read_to_string(root.join(&path)) {
+                        let disk = match tw_core::fsutil::read_text(root.join(&path)) {
                             Ok(text) => text,
                             Err(e) => return Ok(Response::Error { message: format!("{path}: {e}") }),
                         };
@@ -380,7 +380,7 @@ impl LatexHost {
         if let Some(text) = state.overlays.get(path) {
             return text.clone();
         }
-        state.root.as_ref().and_then(|r| std::fs::read_to_string(r.join(path)).ok()).unwrap_or_default()
+        state.root.as_ref().and_then(|r| tw_core::fsutil::read_text(r.join(path)).ok()).unwrap_or_default()
     }
 
     /// Project index for completion/hover/definition; rebuilt after an edit.
@@ -662,7 +662,7 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
 fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
     if let Some(file) = &d.file
-        && let Some(text) = overlays.get(file).cloned().or_else(|| std::fs::read_to_string(root.join(file)).ok())
+        && let Some(text) = overlays.get(file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(file)).ok())
     {
         let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
         let line = d.line.unwrap_or(0).max(1);
@@ -899,6 +899,7 @@ mod tests {
         assert!(got.iter().any(|l| l == "sec:fresh"), "{got:?}");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn offline_install_reports_the_plain_diagnostic() {
         let tmp = tempfile::tempdir().unwrap();
@@ -922,7 +923,6 @@ Enter file name: \n\
 EOF\nexit 1\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -976,6 +976,7 @@ EOF\nexit 1\n",
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.pdf");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn export_waits_for_the_running_compile() {
         let tmp = tempfile::tempdir().unwrap();
@@ -996,7 +997,6 @@ printf 'This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026)\\n' > .t
 exit 0\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();

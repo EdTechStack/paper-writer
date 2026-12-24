@@ -100,7 +100,7 @@ pub fn find_library() -> Option<PathBuf> {
             candidates.push(dir.join("vendor/pdfium/lib").join(LIB_NAME));
         }
     }
-    candidates.into_iter().find(|p| p.is_file()).map(|p| p.canonicalize().unwrap_or(p))
+    candidates.into_iter().find(|p| p.is_file()).map(|p| dunce::canonicalize(&p).unwrap_or(p))
 }
 
 impl PdfEngine {

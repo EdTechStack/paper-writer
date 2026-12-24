@@ -333,7 +333,9 @@ pub fn twfile(state: &AppState, request: Request<Vec<u8>>) -> Response<Vec<u8>> 
     let Some(session) = state.write.existing(t.project_id) else { return not_found() };
     let Ok(abs) = crate::services::files::resolve(session.root(), &t.path) else { return not_found() };
     // Final check on the real path (the file itself may be a symlink).
-    let (Ok(real), Ok(root)) = (abs.canonicalize(), session.root().canonicalize()) else { return not_found() };
+    let (Ok(real), Ok(root)) = (dunce::canonicalize(&abs), dunce::canonicalize(session.root())) else {
+        return not_found();
+    };
     if !real.starts_with(&root) || !real.is_file() {
         return not_found();
     }

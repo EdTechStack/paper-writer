@@ -94,7 +94,7 @@ pub(crate) mod testutil {
     pub fn bare_repo(dir: &Path) {
         let mut opts = git2::RepositoryInitOptions::new();
         opts.initial_head(crate::DEFAULT_BRANCH).bare(true);
-        git2::Repository::init_opts(dir, &opts).unwrap();
+        crate::repo::configure(&git2::Repository::init_opts(dir, &opts).unwrap()).unwrap();
     }
 
     /// A project with its initial commit, in a temp dir.

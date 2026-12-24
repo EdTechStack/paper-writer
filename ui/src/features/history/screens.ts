@@ -19,7 +19,7 @@ import { call, commands, type BackupStatusEvent } from "~/ipc/client";
 import { writeSession } from "~/features/write/session";
 import { api } from "./api";
 import { openRestore, openSaveVersion } from "./dialogs";
-import { defaultBase } from "./model";
+import { defaultBase, paperFile } from "./model";
 import {
   focusUnmarkedForScreen,
   holdPreparingForScreen,
@@ -287,7 +287,7 @@ registerScreen("05L", {
     openRestore({
       projectId: id,
       entry: base,
-      files: paper ? [`library/papers/${paper.citekey}.toml`] : null,
+      files: paper ? [paperFile(paper.citekey)] : null,
       area: "papers",
     });
   },

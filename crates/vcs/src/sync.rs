@@ -559,7 +559,7 @@ mod tests {
         std::fs::write(a.join(CH3), format!("= Retrieval\n\nIntro paragraph.\n\n{PARA}\nClosing.\n")).unwrap();
         init(&a, &author()).unwrap();
         bare_repo(&bare);
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&a, &url).unwrap();
         push(&a, None).unwrap();
         crate::clone::clone(&url, &b, None, |_| {}).unwrap();
@@ -653,7 +653,7 @@ text = "Two"
         std::fs::write(a.join(PAPER), PAPER_BASE).unwrap();
         init(&a, &author()).unwrap();
         bare_repo(&bare);
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&a, &url).unwrap();
         push(&a, None).unwrap();
         crate::clone::clone(&url, &b, None, |_| {}).unwrap();

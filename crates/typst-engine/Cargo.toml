@@ -9,7 +9,9 @@ publish.workspace = true
 # This binary is released separately per Typst version (components). It only
 # depends on the protocol crate, never on app crates.
 [dependencies]
+dunce.workspace = true
 engine-protocol.workspace = true
+tw-core.workspace = true
 typst = "=0.15.1"
 typst-layout = "=0.15.1"
 typst-pdf = "=0.15.1"

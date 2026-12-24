@@ -218,7 +218,7 @@ pub(crate) async fn resolve_anchor(
 ) -> UsageDto {
     let text = match state.write.existing(project) {
         Some(s) => s.text_opt(&a.file).await,
-        None => std::fs::read_to_string(root.join(&a.file)).ok(),
+        None => tw_core::fsutil::read_text(root.join(&a.file)).ok(),
     };
     let lost = UsageDto { label: a.file.clone(), file: a.file.clone(), line: a.line_hint, offset: 0, lost: true };
     let Some(text) = text else { return lost };

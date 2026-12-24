@@ -168,6 +168,7 @@ pub async fn doc_create_file(
     content: Option<String>,
 ) -> AppResult<ProjectFile> {
     check_rel_path(path)?;
+    tw_core::names::check_portable(path)?;
     if path.split('/').next().is_some_and(|first| first.starts_with('.') || first == "exports") {
         return Err(AppError::invalid("Files can't be created there"));
     }
@@ -219,7 +220,7 @@ pub fn add_figure(root: &Path, src: &Path) -> AppResult<String> {
     let dir = root.join("figures");
     std::fs::create_dir_all(&dir)?;
     // Already inside figures/: reuse it.
-    if let (Ok(src_c), Ok(dir_c)) = (src.canonicalize(), dir.canonicalize())
+    if let (Ok(src_c), Ok(dir_c)) = (dunce::canonicalize(src), dunce::canonicalize(&dir))
         && let Ok(rel) = src_c.strip_prefix(&dir_c)
     {
         return Ok(format!("figures/{}", rel.to_string_lossy().replace('\\', "/")));

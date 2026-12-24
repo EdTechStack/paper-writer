@@ -294,7 +294,7 @@ pub async fn dev_a11y_report(json: String) -> tw_core::AppResult<String> {
     // Temp file + rename: a half-written report must never look valid.
     let tmp = out.with_extension("json.tmp");
     std::fs::write(&tmp, json)?;
-    std::fs::rename(&tmp, &out)?;
+    tw_core::fsutil::rename(&tmp, &out)?;
     println!("a11y: {}", out.display());
     Ok(out.display().to_string())
 }

@@ -2,6 +2,42 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// `fs::rename` that replaces an existing file. On Windows an antivirus scanner, the
+/// search indexer or a sync client may hold either file for a moment and the rename is
+/// refused; it is tried again for about two seconds before the error is returned.
+pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> std::io::Result<()> {
+    retry_locked(|| {
+        #[allow(clippy::disallowed_methods)]
+        fs::rename(from.as_ref(), to.as_ref())
+    })
+}
+
+/// `fs::remove_dir_all` with the same patience as [`rename`].
+pub fn remove_dir_all(dir: impl AsRef<Path>) -> std::io::Result<()> {
+    retry_locked(|| fs::remove_dir_all(dir.as_ref()))
+}
+
+#[cfg(not(windows))]
+fn retry_locked(run: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+    run()
+}
+
+#[cfg(windows)]
+fn retry_locked(run: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+    const BUSY: [u32; 3] = [ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION];
+    let mut wait = std::time::Duration::from_millis(5);
+    loop {
+        match run() {
+            Err(e) if wait.as_millis() < 1500 && e.raw_os_error().is_some_and(|code| BUSY.contains(&(code as u32))) => {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            result => return result,
+        }
+    }
+}
+
 /// Atomic write: temp file in the same dir + fsync + rename. Never leaves a
 /// half-written file behind (settings.toml, thesis.toml, installed.toml …).
 /// On failure the old file is untouched and the temp file is removed.
@@ -18,13 +54,43 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
             return Err(e);
         }
         f.sync_all()?;
-        fs::rename(&tmp, path)?;
+        rename(&tmp, path)?;
         Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// `file:///Users/…` or `file:///C:/…`, as git and the component downloader read it.
+pub fn file_url(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") }
+}
+
+/// Text of a source file with `\n` line ends, whatever the file uses. Every offset in the
+/// app (editor, engines, search) refers to this text; [`write_text`] is the way back.
+pub fn read_text(path: impl AsRef<Path>) -> std::io::Result<String> {
+    let text = fs::read_to_string(path)?;
+    Ok(if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text })
+}
+
+/// [`write_atomic`] for a source file. A file that has Windows line ends keeps them, so
+/// saving an adopted project never shows up as a change of every line.
+pub fn write_text(path: &Path, text: &str) -> std::io::Result<()> {
+    if first_line_end_is_crlf(path) {
+        write_atomic(path, text.replace('\n', "\r\n").as_bytes())
+    } else {
+        write_atomic(path, text.as_bytes())
+    }
+}
+
+fn first_line_end_is_crlf(path: &Path) -> bool {
+    use std::io::BufRead;
+    let Ok(file) = File::open(path) else { return false };
+    let mut line = Vec::new();
+    std::io::BufReader::new(file).read_until(b'\n', &mut line).is_ok() && line.ends_with(b"\r\n")
 }
 
 /// Like [`write_atomic`], but first keeps the current (valid TOML) file as
@@ -151,6 +217,53 @@ mod tests {
         title: String,
         #[serde(default)]
         count: u32,
+    }
+
+    #[test]
+    fn windows_line_ends_survive_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("chapter.typ");
+        std::fs::write(&path, "= Einleitung\r\n\r\nMüller 😀\r\n").unwrap();
+        let text = read_text(&path).unwrap();
+        assert_eq!(text, "= Einleitung\n\nMüller 😀\n");
+        write_text(&path, &text.replace("Müller", "Meyer\nand")).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), "= Einleitung\r\n\r\nMeyer\r\nand 😀\r\n".as_bytes());
+
+        let new = dir.path().join("new.typ");
+        write_text(&new, "a\nb\n").unwrap();
+        write_text(&new, "a\nc\n").unwrap();
+        assert_eq!(std::fs::read(&new).unwrap(), b"a\nc\n");
+    }
+
+    #[test]
+    fn case_only_rename_keeps_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Chapter.tex"), "x").unwrap();
+        rename(dir.path().join("Chapter.tex"), dir.path().join("chapter.tex")).unwrap();
+        let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["chapter.tex"]);
+    }
+
+    /// An antivirus scanner opens a file without sharing it for a moment.
+    #[cfg(windows)]
+    #[test]
+    fn a_save_waits_for_a_locked_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("thesis.toml");
+        std::fs::write(&path, "old").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+        write_atomic(&path, b"new").unwrap();
+        release.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+
+        let _held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        assert!(write_atomic(&path, b"never").is_err(), "a file that stays locked is an error, not a hang");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left behind");
     }
 
     #[test]

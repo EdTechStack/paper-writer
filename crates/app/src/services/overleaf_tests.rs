@@ -274,7 +274,7 @@ fn clone_from_a_local_bare_remote_removes_origin() {
     let bare = tmp.path().join("remote.git");
     // HEAD on the pushed branch, as on a real remote (not the machine's `init.defaultBranch`).
     git2::Repository::init_opts(&bare, git2::RepositoryInitOptions::new().bare(true).initial_head("main")).unwrap();
-    let url = format!("file://{}", bare.display());
+    let url = tw_core::fsutil::file_url(&bare);
     vcs::set_remote(&src, &url).unwrap();
     vcs::push(&src, None).unwrap();
 

@@ -146,7 +146,7 @@ fn has_tex(bin_dir: &Path) -> bool {
 /// "TeX Live 2026" (or "MacTeX 2025", "MiKTeX 2025") from the install path and
 /// `release-texlive.txt`.
 fn label_for(bin_dir: &Path, _kind: DistKind) -> String {
-    let canonical = std::fs::canonicalize(bin_dir).unwrap_or_else(|_| bin_dir.to_path_buf());
+    let canonical = dunce::canonicalize(bin_dir).unwrap_or_else(|_| bin_dir.to_path_buf());
     let year = canonical
         .components()
         .filter_map(|c| c.as_os_str().to_str())
@@ -242,7 +242,7 @@ fn dedupe(items: Vec<Distribution>) -> Vec<Distribution> {
     items
         .into_iter()
         .filter(|d| {
-            let key = std::fs::canonicalize(&d.bin_dir).unwrap_or_else(|_| d.bin_dir.clone());
+            let key = dunce::canonicalize(&d.bin_dir).unwrap_or_else(|_| d.bin_dir.clone());
             seen.insert(key)
         })
         .collect()

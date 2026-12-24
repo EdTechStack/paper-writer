@@ -803,7 +803,7 @@ pub fn write_source_bundle(root: &Path, out: &Path, progress: &mut dyn FnMut(u32
     })();
     match result {
         Ok(bytes) => {
-            std::fs::rename(&tmp, out)?;
+            tw_core::fsutil::rename(&tmp, out)?;
             Ok((files.len() as u32, bytes))
         }
         Err(e) => {
@@ -904,7 +904,7 @@ pub fn write_latex_source_bundle(
     })();
     match result {
         Ok(bytes) => {
-            std::fs::rename(&tmp, out)?;
+            tw_core::fsutil::rename(&tmp, out)?;
             Ok((total, bytes))
         }
         Err(e) => {

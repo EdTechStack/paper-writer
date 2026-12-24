@@ -475,11 +475,11 @@ pub async fn fix(state: &AppState, project: ProjectId, citekey: String, fix: Cit
 
 fn remove_foreign(root: &Path, source: &str) -> AppResult<()> {
     let path = root.join(bib::REFS_BIB);
-    let text = std::fs::read_to_string(&path)?;
+    let text = tw_core::fsutil::read_text(&path)?;
     if let Some(at) = text.find(source) {
         let mut out = text.clone();
         out.replace_range(at..at + source.len(), "");
-        tw_core::fsutil::write_atomic(&path, out.as_bytes())?;
+        tw_core::fsutil::write_text(&path, &out)?;
     }
     Ok(())
 }
@@ -657,9 +657,9 @@ pub async fn entry_save(
         apply_fields(&mut p, &entry_type, &fields);
         let rendered = entry_bibtex(&p);
         let path = root.join(bib::REFS_BIB);
-        let text = std::fs::read_to_string(&path)?;
+        let text = tw_core::fsutil::read_text(&path)?;
         let updated = text.replacen(&source, &rendered, 1);
-        tw_core::fsutil::write_atomic(&path, updated.as_bytes())?;
+        tw_core::fsutil::write_text(&path, &updated)?;
         if out_key != key {
             rewrite_citations(state, project, &key, &out_key).await?;
         }

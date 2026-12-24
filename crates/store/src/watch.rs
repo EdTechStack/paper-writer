@@ -24,10 +24,14 @@ impl ProjectWatcher {
     /// relative paths (`chapters/03-retrieval.typ`), never for `.git/`, `.thesis/`, `exports/`.
     pub fn start(root: &Path, on_change: impl Fn(Vec<String>) + Send + 'static) -> AppResult<ProjectWatcher> {
         // FSEvents reports canonical paths (/private/var/… for /var/…).
-        let canonical = root.canonicalize()?;
+        let canonical = dunce::canonicalize(root)?;
         let base = canonical.clone();
         let mut debouncer = new_debouncer(DEBOUNCE, None, move |res: DebounceEventResult| {
             let Ok(events) = res else { return };
+            // The system dropped events (many files changed at once): report every file.
+            if events.iter().any(|e| e.need_rescan()) {
+                return on_change(every_file(&base));
+            }
             let mut paths: Vec<String> = events
                 .iter()
                 .filter(|e| !e.kind.is_access() && !e.kind.is_other())
@@ -52,6 +56,23 @@ impl ProjectWatcher {
     }
 }
 
+fn every_file(base: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    let mut dirs = vec![base.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let Some(rel) = relevant(base, &path) else { continue };
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => dirs.push(path),
+                _ => files.push(rel),
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
 fn relevant(base: &Path, p: &Path) -> Option<String> {
     let rel = p.strip_prefix(base).ok()?;
     let mut comps = rel.components().map(|c| c.as_os_str().to_string_lossy());
@@ -70,6 +91,19 @@ fn relevant(base: &Path, p: &Path) -> Option<String> {
 mod tests {
     use super::*;
     use std::sync::mpsc;
+
+    #[test]
+    fn a_rescan_reports_every_project_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        for f in
+            ["main.typ", "chapters/01.typ", "chapters/deep/a.png", ".git/index", ".thesis/ui.json", "exports/a.pdf"]
+        {
+            let path = tmp.path().join(f);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "x").unwrap();
+        }
+        assert_eq!(every_file(tmp.path()), ["chapters/01.typ", "chapters/deep/a.png", "main.typ"]);
+    }
 
     #[test]
     fn reports_external_edits_and_ignores_git() {

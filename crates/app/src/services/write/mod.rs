@@ -319,7 +319,7 @@ impl WriteSession {
         if let Some(d) = self.store.lock().await.get(path) {
             return Ok((d.text(), d.rev));
         }
-        Ok((std::fs::read_to_string(self.abs(path))?, 0))
+        Ok((tw_core::fsutil::read_text(self.abs(path))?, 0))
     }
 
     /// Text of a file without failing (open buffer, else disk, else `None`).
@@ -327,7 +327,7 @@ impl WriteSession {
         if let Some(d) = self.store.lock().await.get(path) {
             return Some(d.text());
         }
-        std::fs::read_to_string(self.abs(path)).ok()
+        tw_core::fsutil::read_text(self.abs(path)).ok()
     }
 
     /// (path, text) of every open buffer.
@@ -339,7 +339,7 @@ impl WriteSession {
     fn ensure_open<'a>(&self, store: &'a mut DocumentStore, path: &str) -> AppResult<&'a mut Doc> {
         if !store.docs.contains_key(path) {
             check_rel_path(path)?;
-            let disk = std::fs::read_to_string(self.abs(path)).map_err(|e| {
+            let disk = tw_core::fsutil::read_text(self.abs(path)).map_err(|e| {
                 if e.kind() == std::io::ErrorKind::NotFound {
                     AppError::not_found("File not found").with_detail(path.to_string())
                 } else {
@@ -465,7 +465,7 @@ impl WriteSession {
                 continue;
             }
             let text = doc.text();
-            tw_core::fsutil::write_atomic(&self.abs(&p), text.as_bytes())?;
+            tw_core::fsutil::write_text(&self.abs(&p), &text)?;
             doc.disk_hash = content_hash(&text);
             doc.dirty = false;
             if let Some(j) = doc.journal.take() {
@@ -509,7 +509,7 @@ impl WriteSession {
             let doc = store.get_mut(path).ok_or_else(|| AppError::not_found("Document is not open"))?;
             match choice {
                 ConflictChoice::Disk => {
-                    let disk = std::fs::read_to_string(self.abs(path))?;
+                    let disk = tw_core::fsutil::read_text(self.abs(path))?;
                     doc.replace_all(&disk);
                     doc.dirty = false;
                     doc.conflict = false;
@@ -544,7 +544,7 @@ impl WriteSession {
             .iter()
             .filter(|p| {
                 let Some(doc) = store.get(p) else { return true };
-                match std::fs::read_to_string(self.abs(p)) {
+                match tw_core::fsutil::read_text(self.abs(p)) {
                     Ok(text) => content_hash(&text) != doc.disk_hash,
                     Err(_) => true,
                 }
@@ -564,7 +564,7 @@ impl WriteSession {
             let mut store = self.store.lock().await;
             for p in &paths {
                 let touched_outline = p == MANIFEST_FILE || doc_tools::Lang::is_prose_path(p);
-                let disk = match std::fs::read_to_string(self.abs(p)) {
+                let disk = match tw_core::fsutil::read_text(self.abs(p)) {
                     Ok(t) => Some(t),
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
                     Err(_) => continue,

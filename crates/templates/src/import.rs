@@ -120,7 +120,7 @@ pub fn import(components_dir: &Path, source: &Path) -> AppResult<Imported> {
     if let Some(parent) = dir.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::rename(&staging, &dir)?;
+    tw_core::fsutil::rename(&staging, &dir)?;
     Ok(Imported { id, version: IMPORTED_VERSION.into(), name, dir })
 }
 
@@ -161,7 +161,7 @@ fn import_latex(components_dir: &Path, source: &Path, name_hint: Option<&str>) -
     if let Some(parent) = dir.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::rename(&staging, &dir)?;
+    tw_core::fsutil::rename(&staging, &dir)?;
     Ok(Imported { id, version: IMPORTED_VERSION.into(), name, dir })
 }
 
@@ -427,7 +427,7 @@ fn import_package(components_dir: &Path, source: &Path) -> AppResult<Imported> {
     let _ = std::fs::remove_dir_all(&staging);
     copy_dir(source, &staging)?;
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::rename(&staging, &dir)?;
+    tw_core::fsutil::rename(&staging, &dir)?;
     Ok(Imported { id: manifest.id.clone(), version: manifest.version.clone(), name: manifest.name, dir })
 }
 
@@ -660,7 +660,7 @@ fn slugify(s: &str) -> String {
         }
     }
     let s = out.trim_end_matches('-').to_string();
-    if s.is_empty() { "imported-template".into() } else { s }
+    if s.is_empty() { "imported-template".into() } else { tw_core::names::portable_slug(s) }
 }
 
 /// Imported ids never shadow first-party templates.

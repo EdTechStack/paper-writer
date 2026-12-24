@@ -56,7 +56,7 @@ pub fn library(inputs: &BTreeMap<String, String>) -> LazyHash<Library> {
 
 impl EngineWorld {
     pub fn new(open: &OpenProject, fonts: Arc<Fonts>, events: EventSink) -> Result<Self, String> {
-        let root = open.root.canonicalize().map_err(|e| format!("project root {}: {e}", open.root.display()))?;
+        let root = dunce::canonicalize(&open.root).map_err(|e| format!("project root {}: {e}", open.root.display()))?;
         let main = file_id(&open.main)?;
 
         let packages = Packages {
@@ -255,9 +255,20 @@ struct Loader {
 impl FileLoader for Loader {
     fn load(&self, id: FileId) -> FileResult<Bytes> {
         match id.root() {
-            VirtualRoot::Project => self.project.load(id.vpath()),
+            VirtualRoot::Project => self.project.load(id.vpath()).map(|bytes| plain_line_ends(id, bytes)),
             VirtualRoot::Package(spec) => self.packages.obtain(spec)?.load(id.vpath()),
         }
+    }
+}
+
+/// Project sources use `\n` in the engine, like `tw_core::fsutil::read_text` in the app:
+/// positions in a file with Windows line ends must mean the same on both sides.
+fn plain_line_ends(id: FileId, bytes: Bytes) -> Bytes {
+    match std::str::from_utf8(&bytes) {
+        Ok(text) if id.vpath().get_with_slash().ends_with(".typ") && text.contains("\r\n") => {
+            Bytes::from_string(text.replace("\r\n", "\n"))
+        }
+        _ => bytes,
     }
 }
 

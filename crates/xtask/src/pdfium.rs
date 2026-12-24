@@ -186,7 +186,7 @@ fn fetch(root: &Path, pin: &Pinned) -> Result<()> {
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::rename(&next, &dest)?;
+        tw_core::fsutil::rename(&next, &dest)?;
         println!(
             "pdfium {VERSION} ({}) → {} ({:.1} MB)",
             pin.id,

@@ -88,7 +88,7 @@ pub struct PaperNote {
 impl PaperNote {
     /// Project-relative path of the paper-note file.
     pub fn rel_path(citekey: &str) -> String {
-        format!("notes/papers/{citekey}.md")
+        format!("notes/papers/{}.md", tw_core::names::key_to_stem(citekey))
     }
 
     /// True when the panel holds nothing the user wrote (an `edited` stamp alone is

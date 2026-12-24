@@ -253,7 +253,7 @@ pub fn dismiss(paths: &Paths, id: &str) -> AppResult<bool> {
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::rename(&from, &to)?;
+    tw_core::fsutil::rename(&from, &to)?;
     Ok(true)
 }
 

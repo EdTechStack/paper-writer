@@ -42,7 +42,7 @@ pub fn download(url: &str, dest: &Path) -> Result<()> {
         let _ = std::fs::remove_file(&part);
         bail!("download failed: {url}");
     }
-    std::fs::rename(&part, dest)?;
+    tw_core::fsutil::rename(&part, dest)?;
     Ok(())
 }
 

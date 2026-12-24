@@ -413,7 +413,7 @@ impl Engine {
             let _ = std::fs::create_dir_all(dir);
         }
         let tmp = out.with_extension("pdf.part");
-        match std::fs::write(&tmp, &pdf.bytes).and_then(|_| std::fs::rename(&tmp, out)) {
+        match std::fs::write(&tmp, &pdf.bytes).and_then(|_| tw_core::fsutil::rename(&tmp, out)) {
             Ok(()) => Response::Exported { out: out.clone(), bytes: pdf.bytes.len() as u64, pages: pdf.pages },
             Err(e) => {
                 let _ = std::fs::remove_file(&tmp);

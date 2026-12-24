@@ -63,7 +63,7 @@ impl WriteSession {
             if let Some(dir) = dst.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::rename(&src, &dst)?;
+            tw_core::fsutil::rename(&src, &dst)?;
             let seq = self.current_seq();
             let paths: Vec<String> = store.docs.keys().filter(|p| is_under(p, from)).cloned().collect();
             for old in paths {

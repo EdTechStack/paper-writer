@@ -151,7 +151,7 @@ fn snap(opt: &Options, code: &str, components: &Path, work: &Path) -> Result<()>
     std::fs::create_dir_all(demo.join("data"))?;
     let installed = demo.join("data/components");
     if components.is_dir() {
-        std::fs::rename(components, &installed)?;
+        tw_core::fsutil::rename(components, &installed)?;
     }
     let name = code.replace('′', "-browser");
     let picture = opt.out.join("png").join(format!("{name}.png"));
@@ -174,7 +174,7 @@ fn snap(opt: &Options, code: &str, components: &Path, work: &Path) -> Result<()>
     if installed.join("installed.toml").is_file() {
         // The sidecar may need a moment to let go of its files after the app ends.
         for _ in 0..20 {
-            if std::fs::rename(&installed, components).is_ok() {
+            if tw_core::fsutil::rename(&installed, components).is_ok() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));

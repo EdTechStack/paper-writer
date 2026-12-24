@@ -648,7 +648,7 @@ fn apply_to_mirror(m: &mut Mirror, request: &Request) -> Result<(), HostError> {
                         .as_ref()
                         .map(|o| o.root.clone())
                         .ok_or_else(|| HostError::Engine("no project open".into()))?;
-                    let disk = std::fs::read_to_string(root.join(path))
+                    let disk = tw_core::fsutil::read_text(root.join(path))
                         .map_err(|e| HostError::Engine(format!("{path}: {e}")))?;
                     m.overlays.entry(path.clone()).or_insert(disk)
                 }

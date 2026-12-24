@@ -66,11 +66,11 @@ fn unpack_atomic<R: Read>(reader: R, dest: &Path) -> Result<u64> {
     let _ = std::fs::remove_dir_all(&old);
     let had_old = dest.exists();
     if had_old {
-        std::fs::rename(dest, &old)?;
+        tw_core::fsutil::rename(dest, &old)?;
     }
-    if let Err(e) = std::fs::rename(&staging, dest) {
+    if let Err(e) = tw_core::fsutil::rename(&staging, dest) {
         if had_old {
-            let _ = std::fs::rename(&old, dest);
+            let _ = tw_core::fsutil::rename(&old, dest);
         }
         let _ = std::fs::remove_dir_all(&staging);
         return Err(e.into());

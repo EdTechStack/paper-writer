@@ -411,7 +411,7 @@ pub(crate) fn papers_compare_blocking(root: &Path, base: &str, target: &str) -> 
             .as_ref()
             .or(bp.as_ref())
             .map(|p| p.citekey.clone())
-            .or_else(|| path.rsplit('/').next().map(|n| n.trim_end_matches(".toml").to_string()))
+            .or_else(|| PaperFile::citekey_of(&path))
             .unwrap_or_else(|| path.clone());
         // A paper file rewritten without a semantic change (formatting) is not a paper change.
         let mut dto = paper_change(&citekey, bp.as_ref(), tp.as_ref(), &collections);
