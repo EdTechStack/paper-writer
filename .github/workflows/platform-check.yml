@@ -441,7 +441,10 @@ jobs:
           if ls components/dist/tex-*.tar.zst >/dev/null 2>&1; then
             tex="$RUNNER_TEMP/tex"
             mkdir -p "$tex"
-            zstd -dc components/dist/tex-*.tar.zst | tar -xf - -C "$tex"
+            # Not a pipe: tar stops reading at the end mark and zstd would fail.
+            zstd -dcq components/dist/tex-*.tar.zst >"$tex.tar"
+            tar -xf "$tex.tar" -C "$tex"
+            rm "$tex.tar"
             TW_TEX_ROOT="$tex"
             export TW_TEX_ROOT
             cargo test -p latex-host --no-fail-fast
@@ -530,6 +533,7 @@ jobs:
         run: scripts/linux/collect-packages.sh ${{ matrix.arch }} dist/packages
 
       - name: Upload packages
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: packages-linux-${{ matrix.arch }}
@@ -538,4 +542,5 @@ jobs:
           retention-days: 14
 
       - name: Install, start, reinstall, uninstall in containers
+        if: ${{ !cancelled() }}
         run: scripts/linux/test-package.sh dist/packages

@@ -1,7 +1,7 @@
 //! Linux keyring states on the lead's KeychainStore, through its injectable backend:
 //! no keyring -> memory only; keyring appears -> Try again saves; locked at start
-//! -> account remembered, access denied, Try again reads; sign out with a locked
-//! keyring reports an error and clears the memory copy; calls have a time limit.
+//! -> account remembered, access denied, Try again reads; signing out always works;
+//! a slow write never brings an old token back; calls have a time limit.
 
 mod common;
 
@@ -27,6 +27,8 @@ struct Inner {
     delay: Option<Duration>,
     /// How often a call reached the locked keyring (the desktop shows its unlock dialog).
     dialogs: u32,
+    /// No default collection yet: saving fails until the user lets the app make one.
+    empty: bool,
 }
 
 fn missing_error() -> keyring::Error {
@@ -91,12 +93,19 @@ impl KeyringBackend for FakeKeyring {
         let i = self.inner.lock().unwrap();
         if i.present { Ok(i.locked) } else { Err(missing_error()) }
     }
+    fn prepare(&self) -> Result<(), keyring::Error> {
+        self.inner.lock().unwrap().empty = false;
+        Ok(())
+    }
     fn get(&self, login: &str) -> Result<Option<String>, keyring::Error> {
         self.check()?;
         Ok(self.inner.lock().unwrap().entries.get(login).cloned())
     }
     fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error> {
         self.check()?;
+        if self.inner.lock().unwrap().empty {
+            return Err(locked_error());
+        }
         self.inner.lock().unwrap().entries.insert(login.into(), token.into());
         Ok(())
     }
@@ -206,7 +215,41 @@ fn no_keyring_and_no_token_at_start_is_not_remembered() {
 }
 
 #[test]
-fn sign_out_with_a_locked_keyring_reports_an_error_and_clears_memory() {
+fn a_keyring_that_is_late_at_startup_is_asked_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("data");
+    remember(&data);
+    let fake = FakeKeyring::missing();
+    fake.inner.lock().unwrap().entries.insert("lena".into(), "tok-4".into());
+    let service =
+        GithubService::new(config(Arc::new(KeychainStore::with_backend(&data, Arc::new(fake.clone()))), &data));
+    assert_eq!(service.account().unwrap().keychain, Some(KeychainAccess::NotRemembered));
+    assert!(!service.is_connected());
+
+    fake.appear();
+    assert_eq!(service.account().unwrap().keychain, None);
+    assert!(service.is_connected());
+}
+
+#[test]
+fn try_again_makes_the_first_keyring_and_background_work_does_not() {
+    let tmp = tempfile::tempdir().unwrap();
+    let fake = FakeKeyring::missing();
+    fake.appear();
+    fake.inner.lock().unwrap().empty = true;
+    let store = KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone()));
+    store.set("lena", "tok-8").unwrap();
+    assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-8"));
+    assert_eq!(store.access("lena"), KeychainAccess::SessionLocked);
+    assert_eq!(fake.stored("lena"), None);
+
+    store.get_now("lena").unwrap();
+    assert_eq!(fake.stored("lena").as_deref(), Some("tok-8"));
+    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+}
+
+#[test]
+fn signing_out_works_with_a_locked_keyring() {
     let tmp = tempfile::tempdir().unwrap();
     let data = tmp.path().join("data");
     remember(&data);
@@ -215,21 +258,49 @@ fn sign_out_with_a_locked_keyring_reports_an_error_and_clears_memory() {
     let service = GithubService::new(config(store.clone(), &data));
     assert_eq!(service.account().unwrap().keychain, Some(KeychainAccess::Denied));
 
-    let err = service.sign_out().unwrap_err();
-    assert!(err.message.contains("error") || err.detail.is_some(), "{err:?}");
-    assert_eq!(fake.stored("lena").as_deref(), Some("tok-5"), "still in the locked keyring");
-    // Memory copy was cleared: a background read now hits the locked keyring and fails.
-    assert_eq!(store.get("lena").unwrap_err().message, KEYCHAIN_DENIED);
-    assert_eq!(store.access("lena"), KeychainAccess::Denied);
+    service.sign_out().unwrap();
+    assert!(service.account().is_none() && !account_file(&data).exists());
+    assert_eq!(fake.inner.lock().unwrap().dialogs, 0, "no unlock dialog");
+    assert_eq!(store.get("lena").unwrap(), None, "the item in the locked keyring is not used again");
 
-    // The same is true for a session token that never reached the locked keyring.
-    let tmp2 = tempfile::tempdir().unwrap();
-    let fake2 = FakeKeyring::locked_with("other", "x");
-    let store2 = KeychainStore::with_backend(tmp2.path(), Arc::new(fake2));
-    store2.set("lena", "memory-only").unwrap();
-    assert_eq!(store2.access("lena"), KeychainAccess::SessionLocked);
-    assert!(store2.delete("lena").is_err(), "sign out must not claim success while the keyring is locked");
-    assert_eq!(store2.get("lena").unwrap_err().message, KEYCHAIN_DENIED);
+    // The next write of this session takes the item out.
+    fake.unlock();
+    store.set("other", "tok-6").unwrap();
+    assert_eq!(fake.stored("lena"), None);
+    assert_eq!(fake.stored("other").as_deref(), Some("tok-6"));
+}
+
+/// Start "Try again" on a slow keyring and run `meanwhile` while it saves the old token.
+fn during_a_slow_save(meanwhile: impl FnOnce(&KeychainStore)) -> (Arc<KeychainStore>, FakeKeyring) {
+    let tmp = tempfile::tempdir().unwrap();
+    let fake = FakeKeyring::missing();
+    let store = Arc::new(KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone())));
+    store.set("lena", "old").unwrap();
+    fake.appear();
+    fake.slow(Duration::from_millis(200));
+    let saving = std::thread::spawn({
+        let store = store.clone();
+        move || store.get_now("lena").unwrap()
+    });
+    std::thread::sleep(Duration::from_millis(60));
+    meanwhile(&store);
+    saving.join().unwrap();
+    (store, fake)
+}
+
+#[test]
+fn a_slow_save_never_overwrites_a_newer_token() {
+    let (store, fake) = during_a_slow_save(|store| store.set("lena", "new").unwrap());
+    assert_eq!(fake.stored("lena").as_deref(), Some("new"));
+    assert_eq!(store.get("lena").unwrap().as_deref(), Some("new"));
+    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+}
+
+#[test]
+fn a_slow_save_never_brings_a_signed_out_token_back() {
+    let (store, fake) = during_a_slow_save(|store| store.delete("lena").unwrap());
+    assert_eq!(fake.stored("lena"), None);
+    assert_eq!(store.get("lena").unwrap(), None);
 }
 
 #[test]
@@ -244,7 +315,8 @@ fn keyring_calls_have_a_time_limit() {
     assert!(started.elapsed() < Duration::from_millis(300), "set hung: {:?}", started.elapsed());
     assert_eq!(store.access("lena"), KeychainAccess::SessionLocked);
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-6"));
-    assert!(store.delete("lena").is_err(), "sign out must not claim success without an answer");
+    store.delete("lena").unwrap();
+    assert_eq!(store.get("lena").unwrap(), None);
 }
 
 #[test]

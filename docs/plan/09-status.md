@@ -38,14 +38,19 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
   `.pnpm-store`, then commit. Delete the remote slice branches after the run.
 - For `integrate`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
   `scrub_appimage_env()`; and one real update per package type, with a throwaway key.
-- Package sizes on a local build were over budget (AppImage 106 MB of 100, deb 23 and rpm 24 of 20). CI decides.
+- Package sizes on CI (x64/arm64): AppImage 107/105 MB before the stronger packing (limit 100; expected 98/96 after),
+  `.deb` 23.6/22.7 and `.rpm` 24.2/23.2 (limit 20). The 20 MB never counted the Typst engine inside (about 10 MB packed):
+  **owner decision open** (proposal: 25 MB). Until then the size step of the packages job is red; the tests after it still run.
+- Review of the merged change (11 findings, all fixed): token store rewritten around `Shared::flush`, first keyring on
+  "Try again", Overleaf says when the keyring is locked, own graphics variables survive no restart, failed installs offer
+  the download, nothing leads into the AppImage, `.deb` version `0.9.0~rc.5`, every hidden window shows after 8 s.
 - `09/packages` and `09/frame` have no report or an old one: both were stopped after the merge.
 - Round corners: the middle of nine paired runs is 4–5 % slower than square (noisy box, limit 10 %). `integrate` measures once
   more on a quiet Mac. The main window starts hidden, and is shown after 8 s even without a first paint.
 - A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
 - **Sign-in on Linux:** background work never opens the unlock dialog (it asks first whether the keyring is locked); only
-  "Try again" does. A slow or locked keyring is "locked", never "not remembered". Known limit: with a locked keyring the
-  Overleaf sheet asks for the token again, without naming the lock.
+  "Try again" does. A slow or locked keyring is "locked", never "not remembered". Signing out always works; an entry in a locked
+  keyring stays there, unused.
 - **Single instance** is our own `single_instance.rs` (D-Bus name), not the plugin: the plugin checked only after the crash
   marker, the graphics marker and the database were already touched.
 - Linux box tests need the PDF library once per checkout: `scripts/linux.sh cargo xtask fetch-pdfium`.

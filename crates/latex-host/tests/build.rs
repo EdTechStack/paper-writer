@@ -60,6 +60,8 @@ async fn compile_with(compiler: LatexCompiler, overlay: Option<&str>) -> Option<
         eprintln!("skipping: no TeX (TW_TEX_ROOT)");
         return None;
     };
+    // A failed biber says why only in the app's log: show it with a failed test.
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let tmp = tempfile::tempdir().unwrap();
     // Signs that mean something to TeX may stand in the name of a folder.
     let root = tmp.path().join("50% of ~my #1 thesis");

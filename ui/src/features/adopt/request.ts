@@ -4,7 +4,7 @@
  * without importing the sheet components (Issue 5 perf).
  */
 import { createSignal } from "solid-js";
-import type { AdoptDetection } from "~/ipc/client";
+import type { AdoptDetection, OverleafTokenState } from "~/ipc/client";
 
 export type AdoptRequest = {
   detection: AdoptDetection;
@@ -45,7 +45,7 @@ export type OverleafSeed = {
   remember?: boolean;
   tokenSaved?: boolean;
   /** Deep-link fixture: where the saved Overleaf token lives (production asks the backend). */
-  tokenState?: "none" | "saved" | "session";
+  tokenState?: OverleafTokenState;
   phase?: OverleafPhase;
   zipName?: string;
   error?: { field: OverleafErrorField; message: string } | null;

@@ -140,8 +140,9 @@ impl GithubService {
         let mut keychain = self.cfg.tokens.access(&a.login);
         let dead = if self.cfg.tokens.linux_session() {
             // Linux reads the keyring (bounded) so a locked/missing keyring shows its
-            // state; the account stays remembered either way.
-            if keychain == KeychainAccess::Ready {
+            // state; the account stays remembered either way. A keyring that was late at
+            // startup is asked again.
+            if matches!(keychain, KeychainAccess::Ready | KeychainAccess::NotRemembered) {
                 let dead = matches!(self.load(&a.login), Ok(Some(t)) if t.is_dead(unix_now()));
                 keychain = self.cfg.tokens.access(&a.login);
                 dead

@@ -316,9 +316,10 @@ pub async fn caption_window_menu(window: tauri::WebviewWindow, x: f64, y: f64) -
                         (*ptr).button = 3;
                         (*ptr).x = x;
                         (*ptr).y = y;
-                        let (ox, oy) = target.outer_position().map(|p| (p.x as f64, p.y as f64)).unwrap_or((0.0, 0.0));
-                        (*ptr).x_root = x + ox;
-                        (*ptr).y_root = y + oy;
+                        // GDK counts in logical pixels, as the page does.
+                        let (x_root, y_root) = gdk_window.root_coords(x as i32, y as i32);
+                        (*ptr).x_root = x_root.into();
+                        (*ptr).y_root = y_root.into();
                     }
                     let _ = gdk_window.show_window_menu(&mut event);
                 }

@@ -317,8 +317,10 @@ export const commands = {
 	overleafClone: (url: string, token: string | null, rememberToken: boolean, onProgress: Channel<CloneProgress>) => typedError<AdoptDetection, AppError>(__TAURI_INVOKE("overleaf_clone", { url, token, rememberToken, onProgress })),
 	/**  A token is saved in the Keychain (account `overleaf`). */
 	overleafTokenSaved: () => typedError<boolean, AppError>(__TAURI_INVOKE("overleaf_token_saved")),
-	/**  Where the Overleaf token lives ("none" | "saved" | "session"). */
+	/**  Where the Overleaf token lives ("none" | "saved" | "session" | "locked"). */
 	overleafTokenState: () => typedError<OverleafTokenState, AppError>(__TAURI_INVOKE("overleaf_token_state")),
+	/**  Unlock the Linux keyring (the desktop shows its dialog) and look for the token again. */
+	overleafUnlockToken: () => typedError<OverleafTokenState, AppError>(__TAURI_INVOKE("overleaf_unlock_token")),
 	overleafForgetToken: () => typedError<null, AppError>(__TAURI_INVOKE("overleaf_forget_token")),
 	/**
 	 *  Set up sheet cancelled after an import: delete the folder, only if this service created it
@@ -2689,7 +2691,9 @@ export type OverleafTokenState = "none" |
 /**  Saved in the platform keyring. */
 "saved" | 
 /**  Kept in memory for this session only (Linux, no usable keyring). */
-"session";
+"session" | 
+/**  The Linux keyring is locked: a token may be saved in it. */
+"locked";
 
 /**  `engine://package-progress` (status bar "Downloading package cetz 0.3…"). */
 export type PackageProgressEvent = {

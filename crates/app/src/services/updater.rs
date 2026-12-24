@@ -164,13 +164,20 @@ impl UpdaterService {
                 Some(bundle @ (LinuxBundle::Deb | LinuxBundle::Rpm)) => {
                     install_linux_package(app, bundle, &staged.bytes)
                 }
-                _ => staged.update.install(&staged.bytes).map_err(|e| e.to_string()),
+                _ => staged.update.install(&staged.bytes).map_err(|e| InstallEnd::Failed(e.to_string())),
             };
             match result {
                 Ok(()) => tracing::info!("updater: update installed; restarting"),
-                // A cancelled password prompt is not an error screen: reopen the
-                // current version quietly. The next check offers the update again.
-                Err(e) => tracing::warn!(error = %e, "updater: install did not finish"),
+                // Not an error screen: the current version opens again quietly and the next
+                // check offers the update again.
+                Err(InstallEnd::Cancelled) => tracing::info!("updater: the password prompt was closed"),
+                Err(InstallEnd::Failed(e)) => {
+                    tracing::warn!(error = %e, "updater: install failed; offering the download");
+                    let marker = failed_marker(app);
+                    if let Err(e) = tw_core::fsutil::write_atomic(&marker, staged.update.version.as_bytes()) {
+                        tracing::warn!(error = %e, "updater: could not remember the failed install");
+                    }
+                }
             }
             tauri::process::restart(&app.env());
         }
@@ -327,10 +334,11 @@ impl UpdaterService {
             }
         };
         let version = update.version.clone();
-        // Linux: an unknown package type or missing pkexec shows Download
-        // instead of downloading bytes that could not be installed.
+        // Linux: an unknown package type, missing pkexec or an install of this version that
+        // failed before shows Download instead of bytes that could not be installed.
         #[cfg(target_os = "linux")]
-        let package = linux_installer(current_linux_bundle(), pkexec_path().is_some());
+        let package = linux_installer(current_linux_bundle(), pkexec_path().is_some())
+            .filter(|_| !std::fs::read_to_string(failed_marker(app)).is_ok_and(|v| v == version));
         #[cfg(target_os = "linux")]
         if install && package.is_none() {
             self.set(app, UpdateState::Download { version: version.clone(), notes_url: Some(release_url(&version)) });
@@ -402,6 +410,33 @@ impl UpdaterService {
     }
 }
 
+/// Why a Linux package was not installed.
+#[cfg(target_os = "linux")]
+#[derive(Debug, PartialEq, Eq)]
+enum InstallEnd {
+    /// The user closed the password prompt.
+    Cancelled,
+    /// No password prompt on this desktop, the package manager is busy, …
+    Failed(String),
+}
+
+/// Holds the version whose install failed (`<data>/update-failed`).
+#[cfg(target_os = "linux")]
+fn failed_marker<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> PathBuf {
+    app.state::<AppState>().paths.data.join("update-failed")
+}
+
+/// `pkexec` ends with 126 when the prompt was closed, 127 when it could not ask, else with
+/// the package manager's own code.
+#[cfg(target_os = "linux")]
+fn install_end(code: Option<i32>, program: &str) -> Result<(), InstallEnd> {
+    match code {
+        Some(0) => Ok(()),
+        Some(126) => Err(InstallEnd::Cancelled),
+        code => Err(InstallEnd::Failed(format!("{program} ended with {code:?}"))),
+    }
+}
+
 /// Linux deb/rpm in-place install: write the verified package and run the
 /// system installer through `pkexec` (the desktop password prompt).
 #[cfg(target_os = "linux")]
@@ -409,32 +444,32 @@ fn install_linux_package<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
     bundle: LinuxBundle,
     bytes: &[u8],
-) -> Result<(), String> {
+) -> Result<(), InstallEnd> {
     use std::io::Write as _;
     let (program, arg, suffix) = match bundle {
         LinuxBundle::Deb => ("dpkg", "-i", ".deb"),
         LinuxBundle::Rpm => ("rpm", "-U", ".rpm"),
-        LinuxBundle::AppImage => return Err("AppImage is not a package".into()),
+        LinuxBundle::AppImage => return Err(InstallEnd::Failed("AppImage is not a package".into())),
     };
+    let failed = |what: &str, e: std::io::Error| InstallEnd::Failed(format!("{what}: {e}"));
     let cache = app.state::<AppState>().paths.cache.clone();
     let dir = cache.join("updates");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| failed("create the updates folder", e))?;
     let mut file = tempfile::Builder::new()
         .prefix("paper-writer-")
         .suffix(suffix)
         .tempfile_in(&dir)
-        .map_err(|e| format!("create update file: {e}"))?;
-    file.write_all(bytes).map_err(|e| format!("write update file: {e}"))?;
-    file.flush().map_err(|e| format!("write update file: {e}"))?;
+        .map_err(|e| failed("create the update file", e))?;
+    file.write_all(bytes).and_then(|()| file.flush()).map_err(|e| failed("write the update file", e))?;
     let path = file.path();
-    let pkexec = pkexec_path().ok_or("pkexec is missing")?;
+    let pkexec = pkexec_path().ok_or_else(|| InstallEnd::Failed("pkexec is missing".into()))?;
     let status = std::process::Command::new(pkexec)
         .arg(program)
         .arg(arg)
         .arg(path)
         .status()
-        .map_err(|e| format!("run pkexec {program}: {e}"))?;
-    if status.success() { Ok(()) } else { Err(format!("{program} exited with {status}")) }
+        .map_err(|e| failed("run pkexec", e))?;
+    install_end(status.code(), program)
 }
 
 /// "What's new" target: the release page of the announced version.
@@ -585,6 +620,16 @@ mod tests {
         assert_eq!(linux_installer(Some(LinuxBundle::Deb), false), None);
         assert_eq!(linux_installer(Some(LinuxBundle::Rpm), false), None);
         assert_eq!(linux_installer(None, true), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_closed_password_prompt_is_not_a_failed_install() {
+        assert_eq!(install_end(Some(0), "dpkg"), Ok(()));
+        assert_eq!(install_end(Some(126), "dpkg"), Err(InstallEnd::Cancelled));
+        for code in [Some(127), Some(2), None] {
+            assert!(matches!(install_end(code, "dpkg"), Err(InstallEnd::Failed(_))), "{code:?}");
+        }
     }
 
     #[test]
