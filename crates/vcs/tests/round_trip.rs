@@ -71,12 +71,7 @@ fn bare_repo(dir: &Path) {
 }
 
 fn commit(root: &Path, title: &str) {
-    let req = CommitRequest {
-        title: title.into(),
-        scope: Scope::All,
-        author: author(),
-        ..CommitRequest::default()
-    };
+    let req = CommitRequest { title: title.into(), scope: Scope::All, author: author(), ..CommitRequest::default() };
     vcs::commit(root, &req).unwrap().expect("a commit for the change");
 }
 
@@ -88,9 +83,7 @@ fn save_text(root: &Path, rel: &str, edit: impl FnOnce(String) -> String) {
 
 #[test]
 fn mac_linux_mac_round_trip_keeps_typst_and_latex_projects_identical() {
-    for (kind, edited) in
-        [("typst", "Kapitel/Übung Eins.typ"), ("latex", "Kapitel/Übung Eins.tex")]
-    {
+    for (kind, edited) in [("typst", "Kapitel/Übung Eins.typ"), ("latex", "Kapitel/Übung Eins.tex")] {
         let src = fixture(kind);
         let original = tree(&src);
         assert!(
@@ -102,10 +95,7 @@ fn mac_linux_mac_round_trip_keeps_typst_and_latex_projects_identical() {
             original.keys().any(|p| p.chars().any(|c| c.is_uppercase()) && p.chars().any(|c| c.is_lowercase())),
             "{kind}: fixture needs mixed case in file names"
         );
-        assert!(
-            original.values().all(|b| !b.windows(2).any(|w| w == b"\r\n")),
-            "{kind}: fixture files are LF on disk"
-        );
+        assert!(original.values().all(|b| !b.windows(2).any(|w| w == b"\r\n")), "{kind}: fixture files are LF on disk");
 
         let tmp = tempfile::tempdir().unwrap();
         let mac = tmp.path().join("mac").join(kind);

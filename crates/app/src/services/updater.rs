@@ -542,6 +542,7 @@ fn build_updater<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<tauri_p
 }
 
 /// The local auto-install hook needs both the flag and the endpoint override.
+#[cfg(any(target_os = "linux", test))]
 fn auto_install_armed(flag: Option<&str>, endpoint_set: bool) -> bool {
     endpoint_set && flag == Some("1")
 }
