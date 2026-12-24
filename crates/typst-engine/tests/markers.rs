@@ -84,7 +84,7 @@ fn identical_field_values_get_their_own_boxes() {
         assert!(second[0].y_pt > f.y_pt && second[0].width_pt > 40.0, "{:?}", second[0]);
         let title = fields(&info, "title");
         assert_eq!(title.len(), 1);
-        assert!(title[0].height_pt > 18.0 && title[0].y_pt < s.y_pt, "{:?}", title[0]);
+        assert!(title[0].height_pt > 1.5 * s.height_pt && title[0].y_pt < s.y_pt, "{:?}", title[0]);
 
         // Cursor in each literal → that field's boxes (not the first text match).
         let sup_at = main.find("\"Prof").unwrap();

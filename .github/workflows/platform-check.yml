@@ -128,7 +128,7 @@ jobs:
         run: cargo xtask fetch-pdfium
 
       - name: TeX pack cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             components/dist/tex-*
@@ -143,7 +143,18 @@ jobs:
           components/build-dev.sh
           echo "TW_COMPONENTS_MANIFEST=file:///$(cygpath -m "$PWD")/components/dist/dev-manifest.json" >> "$GITHUB_ENV"
 
+      # Saved even when a later step fails: building the pack takes minutes.
+      - name: Save the TeX pack
+        if: ${{ !cancelled() && hashFiles('components/dist/tex-*.tar.zst') != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
       - name: Build app
+        if: ${{ !cancelled() }}
         run: cargo build -p app --bin paper-writer
 
       - name: TeX Live on Windows (component install, compile, marked changes)
@@ -152,16 +163,19 @@ jobs:
         run: |
           set -euo pipefail
           cargo test -p components --test tex_component -- --nocapture
-          mkdir -p "$RUNNER_TEMP/tex"
-          zstd -dc components/dist/tex-*.tar.zst | tar -xf - -C "$RUNNER_TEMP/tex"
-          export TW_TEX_ROOT="$(cygpath -w "$RUNNER_TEMP/tex")"
+          tex="$(cygpath -u "$RUNNER_TEMP")/tex" # tar reads `D:` as a host name
+          mkdir -p "$tex"
+          zstd -dc components/dist/tex-*.tar.zst | tar -xf - -C "$tex"
+          TW_TEX_ROOT="$(cygpath -w "$tex")"
+          export TW_TEX_ROOT
           cargo test -p latex-host --no-fail-fast
 
       - name: Smoke (Typst)
         shell: bash
         run: |
           set -euo pipefail
-          export TW_DEMO_DIR="$(cygpath -m "$RUNNER_TEMP")/smoke"
+          TW_DEMO_DIR="$(cygpath -m "$RUNNER_TEMP")/smoke"
+          export TW_DEMO_DIR
           target/debug/paper-writer.exe --smoke 2>&1 | tee smoke.log
           if grep -q 'skip write flow' smoke.log; then echo "::error::the Typst smoke was skipped (components missing)"; exit 1; fi
 
