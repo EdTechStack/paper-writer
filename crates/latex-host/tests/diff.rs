@@ -1,23 +1,15 @@
 //! Rendered LaTeX diffs through latexdiff (skipped with a printed reason when no
 //! TeX is installed). The dev TeX Live from `TW_TEX_ROOT` must ship latexdiff.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use latex_host::diff::{self, ChangeKind, DiffRequest};
-use latex_host::dist::{DistKind, Distribution};
+use latex_host::dist::Distribution;
 use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 fn distribution() -> Option<Distribution> {
-    let root = std::env::var_os("TW_TEX_ROOT").map(PathBuf::from)?;
-    let bin = root.join("bin");
-    let bin_dir = if bin.join("universal-darwin").is_dir() {
-        bin.join("universal-darwin")
-    } else {
-        std::fs::read_dir(&bin).ok()?.filter_map(Result::ok).map(|e| e.path()).find(|p| p.is_dir())?
-    };
-    let dist = Distribution { kind: DistKind::Env, bin_dir, label: "TeX Live test".into() };
-    (dist.tool("pdflatex").is_file() && dist.tool("latexdiff").is_file()).then_some(dist)
+    latex_host::dist::from_env().filter(|dist| dist.tool("latexdiff").is_file())
 }
 
 fn use_dev_pdfium() {

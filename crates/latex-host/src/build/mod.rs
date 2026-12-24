@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use engine_host::PageMeta;
 use sha2::{Digest, Sha256};
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::{BibTool, LatexSpec};
 
 use crate::dist::Distribution;
@@ -75,8 +76,8 @@ pub struct Runner {
     pub timeout: Duration,
     /// Installed `fonts-thesis` dirs, exposed to fontspec via `OSFONTDIR`.
     pub font_dirs: Vec<PathBuf>,
-    /// PID (= process-group id) of the current pass; `None` between passes.
-    pub running: Arc<StdMutex<Option<u32>>>,
+    /// The current pass; `None` between passes.
+    pub running: Arc<StdMutex<Option<ProcessTree>>>,
     /// Set by a newer edit; checked between passes.
     pub cancelled: Arc<AtomicBool>,
     /// Issue 6b: TeX source compiled instead of the main file (export wrapper:
@@ -92,7 +93,7 @@ impl Runner {
         root: PathBuf,
         main: String,
         spec: LatexSpec,
-        running: Arc<StdMutex<Option<u32>>>,
+        running: Arc<StdMutex<Option<ProcessTree>>>,
         cancelled: Arc<AtomicBool>,
         timeout: Duration,
         font_dirs: Vec<PathBuf>,
@@ -315,10 +316,10 @@ impl Runner {
             "-interaction=nonstopmode".into(),
             "-halt-on-error".into(),
             format!("-jobname={hash}"),
-            format!("-output-directory={}", dir.display()),
+            format!("-output-directory={}", tex_path(dir)),
             base.into(),
             "mylatexformat.ltx".into(),
-            self.main_file().display().to_string(),
+            tex_path(&self.main_file()),
         ];
         self.run_program(&program, &args, &self.root, self.timeout).await
     }
@@ -330,11 +331,11 @@ impl Runner {
             "-interaction=nonstopmode".into(),
             "-file-line-error".into(),
             "-synctex=1".into(),
-            format!("-output-directory={}", self.output_dir.display()),
+            format!("-output-directory={}", tex_path(&self.output_dir)),
         ];
         args.push(if self.spec.shell_escape { "-shell-escape".into() } else { "-no-shell-escape".into() });
         if let Some(fmt) = fmt {
-            args.push(format!("-fmt={}", fmt.display()));
+            args.push(format!("-fmt={}", tex_path(fmt)));
         }
         // The shadow main wins over the file on disk (unsaved editor buffer).
         let main = if let Some(entry) = &self.entry {
@@ -345,7 +346,7 @@ impl Runner {
         } else {
             self.main_file()
         };
-        args.push(main.display().to_string());
+        args.push(tex_path(&main));
         let run = self.run_program(&program, &args, &self.root, self.timeout).await?;
         let log = std::fs::read_to_string(self.log_path()).unwrap_or_default();
         Ok(Pass {
@@ -410,14 +411,14 @@ impl Runner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        // Minimal environment (overview §11): no inherited secrets.
-        cmd.env_clear();
-        let path = format!("{}:/usr/bin:/bin", self.dist.bin_dir.display());
-        cmd.env("PATH", path);
-        cmd.env("TEXINPUTS", format!("{}//:{}//:", self.shadow_dir.display(), self.root.display()));
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&self.dist.bin_dir));
+        let (shadow, root) = (tex_path(&self.shadow_dir), tex_path(&self.root));
+        cmd.env("TEXINPUTS", format!("{shadow}//{LIST}{root}//{LIST}"));
         // biber/bibtex resolve `\addbibresource{refs.bib}` from their cwd (the build dir).
-        cmd.env("BIBINPUTS", format!("{}:", self.root.display()));
-        cmd.env("BSTINPUTS", format!("{}:", self.root.display()));
+        cmd.env("BIBINPUTS", format!("{root}{LIST}"));
+        cmd.env("BSTINPUTS", format!("{root}{LIST}"));
         cmd.env("TEXMFHOME", text_path);
         if !self.font_dirs.is_empty() {
             let dirs =
@@ -425,21 +426,12 @@ impl Runner {
             cmd.env("OSFONTDIR", dirs);
         }
         cmd.env("openout_any", "p");
-        for key in ["HOME", "TMPDIR", "LANG", "LC_ALL"] {
-            if let Some(v) = std::env::var_os(key) {
-                cmd.env(key, v);
-            }
-        }
-        #[cfg(unix)]
-        cmd.process_group(0);
 
         let child = cmd.spawn().map_err(|_| BuildError::Spawn(program.display().to_string()))?;
-        let pid = child.id().unwrap_or(0);
-        *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
+        let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+        *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
         let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;
-        if *self.running.lock().unwrap_or_else(|e| e.into_inner()) == Some(pid) {
-            *self.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        }
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).take_if(|t| t.pid() == tree.pid());
         match waited {
             Ok(Ok(output)) => {
                 let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -449,7 +441,7 @@ impl Runner {
             }
             Ok(Err(e)) => Err(BuildError::Spawn(format!("{}: {e}", program.display()))),
             Err(_) => {
-                kill_group(pid);
+                tree.kill();
                 Err(BuildError::Timeout)
             }
         }
@@ -463,19 +455,13 @@ struct RunResult {
     output: String,
 }
 
-/// Kill TeX and everything it started (its process group).
-pub fn kill_group(pid: u32) {
-    #[cfg(unix)]
-    {
-        if pid > 0 {
-            // SAFETY: `kill` is async-signal-safe; a negative pid addresses the group.
-            unsafe {
-                libc::kill(-(pid as i32), libc::SIGKILL);
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = pid;
+/// Separator of search path lists (`TEXINPUTS`, …).
+const LIST: char = if cfg!(windows) { ';' } else { ':' };
+
+/// `path` as TeX reads it: always `/`, because `\` starts a command.
+fn tex_path(path: &Path) -> String {
+    let text = path.display().to_string();
+    if cfg!(windows) { text.replace('\\', "/") } else { text }
 }
 
 /// Write unsaved buffers into `.thesis/build/src/`.
@@ -488,7 +474,7 @@ pub fn prepare_shadow(runner: &Runner, overlays: &BTreeMap<String, String>) -> R
 pub async fn install_package(
     dist: &Distribution,
     package: &str,
-    running: Arc<StdMutex<Option<u32>>>,
+    running: Arc<StdMutex<Option<ProcessTree>>>,
     timeout: Duration,
 ) -> Result<(), String> {
     let program = dist.tool("tlmgr");
@@ -501,18 +487,12 @@ pub async fn install_package(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    cmd.env_clear();
-    cmd.env("PATH", format!("{}:/usr/bin:/bin", dist.bin_dir.display()));
-    for key in ["HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
-        if let Some(v) = std::env::var_os(key) {
-            cmd.env(key, v);
-        }
-    }
-    #[cfg(unix)]
-    cmd.process_group(0);
+    process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&dist.bin_dir));
     let child = cmd.spawn().map_err(|e| format!("tlmgr: {e}"))?;
-    let pid = child.id().unwrap_or(0);
-    *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
+    let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+    *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
     let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;
     *running.lock().unwrap_or_else(|e| e.into_inner()) = None;
     match waited {
@@ -524,7 +504,7 @@ pub async fn install_package(
         }
         Ok(Err(e)) => Err(format!("tlmgr: {e}")),
         Err(_) => {
-            kill_group(pid);
+            tree.kill();
             Err(format!("tlmgr install {package} timed out"))
         }
     }

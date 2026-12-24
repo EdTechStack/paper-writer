@@ -396,7 +396,7 @@ pub fn installed_engine_version(components_dir: &Path) -> Option<String> {
     std::fs::read_dir(components_dir.join("typst-engine"))
         .ok()?
         .flatten()
-        .filter(|e| e.path().join("tw-typst-engine").is_file())
+        .filter(|e| e.path().join(tw_core::product::ENGINE_FILE).is_file())
         .map(|e| e.file_name().to_string_lossy().to_string())
         .max_by_key(|v| version_key(v))
 }
@@ -851,7 +851,7 @@ mod tests {
         for v in ["0.15.1", "0.16.0"] {
             let d = t.path().join("typst-engine").join(v);
             std::fs::create_dir_all(&d).unwrap();
-            std::fs::write(d.join("tw-typst-engine"), b"").unwrap();
+            std::fs::write(d.join(tw_core::product::ENGINE_FILE), b"").unwrap();
         }
         std::fs::create_dir_all(t.path().join("typst-engine/0.99.0")).unwrap();
         assert_eq!(installed_engine_version(t.path()).as_deref(), Some("0.16.0"));

@@ -5,6 +5,7 @@ pub mod error;
 pub mod fsutil;
 pub mod ids;
 pub mod paths;
+pub mod process;
 pub mod product;
 pub mod profile;
 pub mod project;

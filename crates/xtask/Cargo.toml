@@ -13,6 +13,11 @@ serde_json.workspace = true
 toml.workspace = true
 resvg = "0.47"
 icns = "0.3"
+sha2.workspace = true
+hex.workspace = true
+flate2.workspace = true
+tar.workspace = true
+png = "0.18"
 
 [dev-dependencies]
 tempfile.workspace = true

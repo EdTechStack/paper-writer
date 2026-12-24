@@ -16,13 +16,17 @@ FREEFONT_URL=https://ftp.gnu.org/gnu/freefont/freefont-otf-20120503.tar.gz
 FREEFONT_SHA256=3a6c51868c71b006c33c4bcde63d90927e6fcca8f51c965b8ad62d021614a860
 
 # TinyTeX-based TeX Live 2026 (`tex` component, Issue 6 §3.1). The darwin
-# archive contains universal binaries, so one build runs on both Mac targets.
+# archive contains universal binaries, so one build runs on both Mac targets. TeX
+# Live has x64 binaries only for Windows; ARM64 PCs run them under emulation.
 # `TEXLIVE_PACKAGES` is the thesis package set installed with tlmgr; keep the
 # list free of `<pkg>.<arch>` dependency entries (tlmgr resolves those).
 TEXLIVE_VERSION=2026
 TINYTEX_RELEASE=2026.12.04
-TINYTEX_URL=https://github.com/rstudio/tinytex-releases/releases/download/v${TINYTEX_RELEASE}/TinyTeX-1-darwin-v${TINYTEX_RELEASE}.tar.xz
-TINYTEX_SHA256=e2e921e6f5af4a49ff326c7082f82657228dda3fe6294187ee0177b88824b268
+TINYTEX_BASE=https://github.com/rstudio/tinytex-releases/releases/download/v${TINYTEX_RELEASE}
+TINYTEX_MAC=TinyTeX-1-darwin-v${TINYTEX_RELEASE}.tar.xz
+TINYTEX_MAC_SHA256=e2e921e6f5af4a49ff326c7082f82657228dda3fe6294187ee0177b88824b268
+TINYTEX_WINDOWS=TinyTeX-1-windows-v${TINYTEX_RELEASE}.exe
+TINYTEX_WINDOWS_SHA256=2b2293bfbdf03557b5a680f32a6aaee7f35ec9653a776c4e215522b83155e8c0
 # Same URL as `latex_host::dist::CTAN_MIRROR` (pinned, never user input).
 TEX_CTAN_MIRROR=https://mirror.ctan.org/systems/texlive/tlnet
 TEXLIVE_PACKAGES="amscls amsfonts amsmath atbegshi atveryend auxhook babel babel-english \
@@ -32,13 +36,13 @@ etexcmds etoolbox euenc extractbb fancyvrb filehook firstaid float fontspec fp f
 gettitlestring glossaries glyphlist graphics graphics-cfg graphics-def helvetic hycolor hyperref \
 hyph-utf8 hyphen-base hyphen-english ieeetran iftex inconsolata infwarerr intcalc kastrup \
 knuth-lib koma-script kpathsea kvdefinekeys kvoptions kvsetkeys l3kernel l3packages latex \
-latex-bin latex-fonts latexconfig latexdiff latexmk letltxmacro libertinus libertinus-fonts \
+latex-bin latex-fonts latex-lab latexconfig latexdiff latexmk letltxmacro libertinus libertinus-fonts \
 libertinus-otf listings lm lm-math logreq ltxcmds lua-alt-getopt lua-uni-algos luahbtex \
 lualatex-math lualibs luaotfload luatex luatexbase makeindex mdwtools memoir metafont mfirstuc \
-mfware microtype modes mylatexformat nameref natbib newtx pdfescape pdftex pdftexcmds pgf plain \
-psnfss refcount rerunfilecheck siunitx stringenc substr symbol tex tex-ini-files texcount \
-texlive-scripts texlive-scripts-extra texlive.infra times tipa tools tracklang unicode-data \
-unicode-math uniquecounter url xcolor xetex xetexconfig xfor xkeyval xpatch xunicode zapfding zref"
+mfware microtype modes mylatexformat nameref natbib newtx pdfescape pdfmanagement pdftex pdftexcmds pgf plain \
+psnfss refcount rerunfilecheck siunitx stringenc substr symbol tagpdf tex tex-ini-files texcount \
+texlive-scripts texlive-scripts-extra texlive.infra times tipa tools tracklang ulem unicode-data \
+unicode-math uniquecounter url xcolor xetex xetexconfig xfor xkeyval xpatch xunicode zapfding zref colorprofiles"
 
 # CSL styles (CC BY-SA 3.0) at a pinned commit of citation-style-language/styles.
 CSL_COMMIT=af0aea3fffd44fe798cce9285598d0d5cf62ef23

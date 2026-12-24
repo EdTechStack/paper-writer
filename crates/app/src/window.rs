@@ -73,6 +73,7 @@ pub const PREVIEW_MIN_SIZE: (f64, f64) = (420.0, 480.0);
 /// 03C: traffic lights 20 px from the left, centred in the 52 px toolbar (top 28 px);
 /// tao's inset is offset by (−2, +2) from the drawn position (same as the main window:
 /// drawn at 24/24, configured 22/26).
+#[cfg(target_os = "macos")]
 const PREVIEW_TRAFFIC_LIGHTS: (f64, f64) = (18.0, 30.0);
 const FRAME_SAVE_DEBOUNCE: Duration = Duration::from_millis(400);
 /// Gap between the main window and a fresh preview window.
@@ -383,6 +384,7 @@ pub const ABOUT_HASH: &str = "#about-window";
 pub const ACKNOWLEDGEMENTS_HASH: &str = "#acknowledgements-window";
 /// tao offsets the configured traffic-light position by (−2, +2) from the drawn
 /// one (main window: drawn 24/24, configured 22/26).
+#[cfg(target_os = "macos")]
 const INFO_TRAFFIC_LIGHTS: (f64, f64) = (22.0, 24.0);
 
 pub fn is_info_label(label: &str) -> bool {

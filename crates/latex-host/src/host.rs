@@ -19,6 +19,7 @@ use engine_host::{
 use latex_tools::ide::ProjectIndex;
 use tokio::sync::{Mutex, broadcast, oneshot};
 use tokio::time::Instant;
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::LatexSpec;
 
 use crate::build::{self, BuildError, Mode, Runner};
@@ -99,7 +100,7 @@ pub struct LatexHost {
     compiles: StdMutex<CompileQueue>,
     events: broadcast::Sender<HostEvent>,
     /// PID (= process group) of a running pass, if any.
-    running: Arc<StdMutex<Option<u32>>>,
+    running: Arc<StdMutex<Option<ProcessTree>>>,
     /// Set by a newer edit; a build in flight returns `Ok(None)`.
     cancelled: Arc<AtomicBool>,
 }
@@ -191,11 +192,9 @@ impl LatexHost {
         let program = dist.tool(self.config.spec.compiler.program());
         let mut cmd = tokio::process::Command::new(program);
         cmd.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-        cmd.env_clear();
-        cmd.env("PATH", format!("{}:/usr/bin:/bin", dist.bin_dir.display()));
-        if let Some(home) = std::env::var_os("HOME") {
-            cmd.env("HOME", home);
-        }
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&dist.bin_dir));
         let out = tokio::time::timeout(Duration::from_secs(10), cmd.output()).await.ok()?.ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
         text.lines().next().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string)
@@ -203,7 +202,7 @@ impl LatexHost {
 
     /// PID of a running TeX pass, if any.
     pub async fn pid(&self) -> Option<u32> {
-        *self.running.lock().unwrap_or_else(|e| e.into_inner())
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(ProcessTree::pid)
     }
 
     pub async fn overlay_text(&self, path: &str) -> Option<String> {
@@ -354,9 +353,9 @@ impl LatexHost {
     /// Stop the current process group (a newer edit or shutdown).
     fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        let pid = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(pid) = pid {
-            build::kill_group(pid);
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(tree) = running {
+            tree.kill();
         }
     }
 
@@ -368,8 +367,8 @@ impl LatexHost {
         let pdf = build.join(format!("{stem}.pdf"));
         // A running pass truncates the output PDF. Serve the last good copy so a
         // preview request during the build never reads a half-written file.
-        let running = *self.running.lock().unwrap_or_else(|e| e.into_inner());
-        if running.is_some() {
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if running {
             let good = build.join(format!("{stem}.good.pdf"));
             return good.is_file().then_some(good);
         }
@@ -971,7 +970,7 @@ EOF\nexit 1\n",
             state.root = Some(tmp.path().to_path_buf());
             state.main = "main.tex".into();
         }
-        *host.running.lock().unwrap() = Some(12345);
+        *host.running.lock().unwrap() = Some(ProcessTree::adopt(12345));
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.good.pdf");
         *host.running.lock().unwrap() = None;
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.pdf");

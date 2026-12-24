@@ -10,6 +10,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Deserialize;
+use tw_core::process;
 
 /// Component id of the managed distribution (`tex:2026` in the manifest).
 pub const COMPONENT_ID: &str = "tex";
@@ -43,7 +44,7 @@ pub struct Distribution {
 impl Distribution {
     /// Absolute path of a tool in `bin_dir`.
     pub fn tool(&self, name: &str) -> PathBuf {
-        self.bin_dir.join(name)
+        process::tool(&self.bin_dir, name)
     }
 
     /// TeX Live root (`bin_dir` is `<root>/bin/<arch>`).
@@ -53,7 +54,7 @@ impl Distribution {
 
     /// A usable TeX distribution has `pdflatex`.
     pub fn is_valid(&self) -> bool {
-        self.tool("pdflatex").is_file()
+        has_tex(&self.bin_dir)
     }
 
     /// `tlpdb-files.json`, generated into the component at pack time.
@@ -66,8 +67,13 @@ impl Distribution {
 /// `TW_TEX_ROOT` first, then the managed component, then (for `system`) the
 /// user's own installation.
 pub fn find(components_dir: &Path, version: &str) -> Option<Distribution> {
-    let env_root = std::env::var_os(ENV_TEX_ROOT).filter(|v| !v.is_empty()).map(PathBuf::from);
-    find_with(components_dir, version, env_root.as_deref(), &system_candidates())
+    from_env().or_else(|| find_with(components_dir, version, None, &system_candidates()))
+}
+
+/// The distribution `TW_TEX_ROOT` points at.
+pub fn from_env() -> Option<Distribution> {
+    let root = std::env::var_os(ENV_TEX_ROOT).filter(|v| !v.is_empty())?;
+    distribution_at_kind(Path::new(&root), DistKind::Env)
 }
 
 /// Testable form of [`find`]: explicit env root and system candidates.
@@ -113,25 +119,28 @@ fn distribution_at_kind(path: &Path, kind: DistKind) -> Option<Distribution> {
 
 /// Resolve a root (`<root>/bin/<arch>`) or a bin dir to the dir with `pdflatex`.
 fn find_bin_dir(path: &Path) -> Option<PathBuf> {
-    if path.join("pdflatex").is_file() {
+    if has_tex(path) {
         return Some(path.to_path_buf());
     }
-    // Prefer the universal macOS binary, then the host arch.
-    let preferred = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin"];
-    for arch in preferred {
-        let dir = path.join("bin").join(arch);
-        if dir.join("pdflatex").is_file() {
-            return Some(dir);
-        }
+    // Prefer the universal macOS binary, then the host arch. MiKTeX on Windows has its own layout.
+    let preferred = [
+        "bin/universal-darwin",
+        "bin/aarch64-apple-darwin",
+        "bin/x86_64-apple-darwin",
+        "bin/windows",
+        "miktex/bin/x64",
+    ];
+    if let Some(dir) = preferred.iter().map(|dir| path.join(dir)).find(|dir| has_tex(dir)) {
+        return Some(dir);
     }
-    let mut found: Vec<PathBuf> = std::fs::read_dir(path.join("bin"))
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.join("pdflatex").is_file())
-        .collect();
+    let mut found: Vec<PathBuf> =
+        std::fs::read_dir(path.join("bin")).ok()?.flatten().map(|e| e.path()).filter(|p| has_tex(p)).collect();
     found.sort();
     found.into_iter().next()
+}
+
+fn has_tex(bin_dir: &Path) -> bool {
+    process::tool(bin_dir, "pdflatex").is_file()
 }
 
 /// "TeX Live 2026" (or "MacTeX 2025", "MiKTeX 2025") from the install path and
@@ -163,7 +172,8 @@ fn release_year(bin_dir: &Path) -> Option<String> {
     (year.len() == 4).then_some(year)
 }
 
-/// Own TeX installations found in known locations (GUI apps don't inherit `PATH`).
+/// Own TeX installations found in known locations (Mac GUI apps don't inherit `PATH`).
+#[cfg(not(windows))]
 pub fn system_candidates() -> Vec<Distribution> {
     let mut out: Vec<Distribution> = Vec::new();
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -186,6 +196,24 @@ pub fn system_candidates() -> Vec<Distribution> {
     }
     out.extend(miktex.iter().filter_map(|p| distribution_at_kind(p, DistKind::System)));
 
+    dedupe(out)
+}
+
+/// Own TeX installations: TeX Live, TinyTeX and MiKTeX in their default folders, then `PATH`
+/// (the installers add themselves there, also from a folder the user picked).
+#[cfg(windows)]
+pub fn system_candidates() -> Vec<Distribution> {
+    let var = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    // Newest TeX Live first.
+    let mut out = scan_texlive_base(Path::new(&format!("{drive}\\texlive")));
+    out.reverse();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    dirs.extend(var("APPDATA").map(|d| d.join("TinyTeX")));
+    dirs.extend(var("LOCALAPPDATA").map(|d| d.join(r"Programs\MiKTeX")));
+    dirs.extend(var("ProgramFiles").map(|d| d.join("MiKTeX")));
+    dirs.extend(std::env::var_os("PATH").iter().flat_map(std::env::split_paths).filter(|p| has_tex(p)));
+    out.extend(dirs.iter().filter_map(|p| distribution_at_kind(p, DistKind::System)));
     dedupe(out)
 }
 
@@ -316,6 +344,7 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
     let mut cmd = tokio::process::Command::new(&tlmgr);
     cmd.arg("--repository").arg(CTAN_MIRROR).arg("install").args(packages);
     cmd.env("TEXLIVE_INSTALL_NO_CONTEXT_CACHE", "1");
+    process::isolate(cmd.as_std_mut());
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let output = tokio::time::timeout(Duration::from_secs(600), cmd.output())
         .await
@@ -337,7 +366,7 @@ mod tests {
     fn fake_dist(root: &Path, year: &str) {
         let bin = root.join("bin").join("universal-darwin");
         std::fs::create_dir_all(&bin).unwrap();
-        std::fs::write(bin.join("pdflatex"), b"#!/bin/sh\n").unwrap();
+        std::fs::write(process::tool(&bin, "pdflatex"), b"#!/bin/sh\n").unwrap();
         std::fs::write(root.join("release-texlive.txt"), format!("TeX Live version {year}\n")).unwrap();
     }
 
@@ -351,7 +380,7 @@ mod tests {
         assert_eq!(d.bin_dir, root.join("bin/universal-darwin"));
         assert_eq!(d.label, "TeX Live 2026");
         assert!(d.is_valid());
-        assert_eq!(d.tool("pdflatex"), d.bin_dir.join("pdflatex"));
+        assert!(d.tool("pdflatex").is_file());
     }
 
     #[test]
