@@ -45,22 +45,6 @@ pub fn recorder() -> Arc<Recorder> {
 }
 
 impl Recorder {
-    /// First compile event that arrived after `t`.
-    async fn wait_after(&self, t: Instant, timeout: Duration) -> Result<CompileEvent, String> {
-        let deadline = Instant::now() + timeout;
-        loop {
-            let notified = self.notify.notified();
-            if let Some((_, c)) = self.compiled.lock().expect("recorder").iter().find(|(at, _)| *at > t).cloned() {
-                return Ok(c);
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(format!("no engine://compiled within {timeout:?}"));
-            }
-            let _ = tokio::time::timeout(left.min(Duration::from_millis(50)), notified).await;
-        }
-    }
-
     /// First compile of `project` that arrived after `t`.
     pub async fn wait_project(&self, project: &str, t: Instant, timeout: Duration) -> Result<CompileEvent, String> {
         let deadline = Instant::now() + timeout;
@@ -284,14 +268,15 @@ async fn files(state: &AppState, rec: &Recorder, id: tw_core::ProjectId) -> Resu
     );
 
     let (from, to) = ("chapters/05-discussion.typ", "chapters/05-discussion-renamed.typ");
+    let session = state.write.existing(id).ok_or("project is not open")?;
     let t = Instant::now();
     f::rename(state, id, from, to).await.map_err(e)?;
-    let ev = rec.wait_after(t, Duration::from_secs(30)).await?;
+    // The build of the rename itself: one that a file event started halfway has an older rev.
+    let (_, ev) = rec.wait(session.current_seq(), Duration::from_secs(30)).await?;
     let renamed_ok = ev.ok;
-    let t2 = Instant::now();
     f::rename(state, id, to, from).await.map_err(e)?;
     check!(renamed_ok, "build broke after renaming a chapter: {:?}", ev.diagnostics.first());
-    let ev = rec.wait_after(t2, Duration::from_secs(30)).await?;
+    let (_, ev) = rec.wait(session.current_seq(), Duration::from_secs(30)).await?;
     check!(ev.ok, "build broke after renaming the chapter back: {:?}", ev.diagnostics.first());
     println!("smoke: ok  chapter rename round trip keeps the build ({} ms)", t.elapsed().as_millis());
     Ok(())
