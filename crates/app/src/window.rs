@@ -28,6 +28,8 @@ use crate::state::AppState;
 
 pub fn setup<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.set_theme(Some(tauri::Theme::Light));
+    #[cfg(target_os = "linux")]
+    show_when_blank(window);
     #[cfg(any(windows, target_os = "linux"))]
     crate::app_icon::apply_to(window, window.state::<AppState>().settings().general.app_icon);
     #[cfg(windows)]
@@ -84,8 +86,8 @@ fn window_background() -> tauri::webview::Color {
     tauri::webview::Color(255, 255, 255, 255)
 }
 
-/// The main window starts hidden until its first paint. A page that never paints (graphics
-/// driver) must still give the student a window to close.
+/// Windows start hidden until their first paint. A page that never paints (graphics driver,
+/// a script error) must still give the student a window to close.
 #[cfg(target_os = "linux")]
 fn show_when_blank<R: Runtime>(window: &WebviewWindow<R>) {
     let window = window.clone();
@@ -108,8 +110,6 @@ fn show_when_blank<R: Runtime>(window: &WebviewWindow<R>) {
 /// Main window: closing it (⌘W, red button) also closes every preview window,
 /// so the app quits as it did before Issue 2 (no window left).
 pub fn setup_main<R: Runtime>(window: &WebviewWindow<R>) {
-    #[cfg(target_os = "linux")]
-    show_when_blank(window);
     setup(window);
     #[cfg(target_os = "linux")]
     {

@@ -118,6 +118,15 @@ pub async fn token_state(_state: &AppState) -> AppResult<token::OverleafTokenSta
     token::keychain().state()
 }
 
+/// The user asked for the token in a locked keyring (Linux): waits for the desktop's dialog.
+pub async fn unlock_token(_state: &AppState) -> AppResult<token::OverleafTokenState> {
+    blocking(|| {
+        token::unlock()?;
+        token::keychain().state()
+    })
+    .await
+}
+
 pub async fn forget_token(_state: &AppState) -> AppResult<()> {
     token::keychain().forget()
 }

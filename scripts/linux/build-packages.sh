@@ -32,12 +32,26 @@ else
   "$tauri" build --bundles "$bundles" "${common[@]}"
 fi
 
-# Tauri packs .deb with gzip; xz keeps the package inside the 20 MB budget.
+# Pack again. The .deb: xz instead of gzip, and `0.9.0~rc.5` as its version, because dpkg
+# reads `0.9.0-rc.5` as newer than `0.9.0`.
 shopt -s nullglob
 for deb in "${CARGO_TARGET_DIR:-target}"/release/bundle/deb/*.deb; do
   tmp="$(mktemp -d)"
   dpkg-deb -R "$deb" "$tmp/root"
+  sed -i -E '/^Version:/s/-/~/' "$tmp/root/DEBIAN/control"
   dpkg-deb --root-owner-group -Zxz -z9 -b "$tmp/root" "$deb.xz"
   mv "$deb.xz" "$deb"
+  rm -rf "$tmp"
+done
+
+# The AppImage: 1 MB blocks compress about 6 % better than the 128 KB default.
+for app in "$(realpath "${CARGO_TARGET_DIR:-target}")"/release/bundle/appimage/*.AppImage; do
+  tmp="$(mktemp -d)"
+  offset="$("$app" --appimage-offset)"
+  (cd "$tmp" && "$app" --appimage-extract >/dev/null)
+  mksquashfs "$tmp/squashfs-root" "$tmp/image" -comp zstd -Xcompression-level 19 -b 1M \
+    -root-owned -noappend -quiet -no-progress
+  { head -c "$offset" "$app"; cat "$tmp/image"; } >"$tmp/new"
+  install -m 0755 "$tmp/new" "$app"
   rm -rf "$tmp"
 done

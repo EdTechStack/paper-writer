@@ -655,6 +655,8 @@ export const shell = {
     windows: "Kept until you quit",
     linux: "Kept until you quit",
   },
+  "shell.overleaf.keyringLocked": "Your keyring is locked. A token saved there can’t be read.",
+  "shell.overleaf.unlockKeyring": "Unlock…",
   "shell.overleaf.remember": {
     mac: "Remember token in Keychain",
     windows: "Remember token in Windows Credential Manager",

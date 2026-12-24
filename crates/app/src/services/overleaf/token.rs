@@ -12,6 +12,8 @@
 #[cfg(any(test, target_os = "linux"))]
 use std::sync::Mutex;
 
+#[cfg(target_os = "linux")]
+use github::token::KeyringProblem;
 use serde::{Deserialize, Serialize};
 use tw_core::{AppError, AppResult, product};
 
@@ -27,11 +29,13 @@ pub enum OverleafTokenState {
     Saved,
     /// Kept in memory for this session only (Linux, no usable keyring).
     Session,
+    /// The Linux keyring is locked: a token may be saved in it.
+    Locked,
 }
 
 impl OverleafTokenState {
     pub fn has_token(self) -> bool {
-        !matches!(self, OverleafTokenState::None)
+        matches!(self, OverleafTokenState::Saved | OverleafTokenState::Session)
     }
 }
 
@@ -108,25 +112,37 @@ fn delete_keyring() -> AppResult<()> {
     }
 }
 
+#[cfg(target_os = "linux")]
+const KEYRING_LOCKED: &str = "Your keyring is locked. Unlock it, then try again.";
+
+#[cfg(target_os = "linux")]
+fn find_saved() -> Result<Option<String>, keyring::Error> {
+    for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
+        match keyring::Entry::new(service, KEYCHAIN_ACCOUNT)?.get_password() {
+            Ok(t) => return Ok(Some(t)),
+            Err(keyring::Error::NoEntry) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(None)
+}
+
+/// The user asked for the saved token: the desktop may show its unlock dialog.
+pub fn unlock() -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    find_saved().map_err(|e| AppError::auth(KEYRING_LOCKED).with_detail(e.to_string()))?;
+    Ok(())
+}
+
 /// Linux: bounded Secret Service calls, session-only when no keyring answers.
 #[cfg(target_os = "linux")]
 fn read_keyring() -> AppResult<Option<String>> {
     if let Some(tok) = live().lock().expect("overleaf token").session.clone() {
         return Ok(Some(tok));
     }
-    let res = github::token::keyring_quiet(|| {
-        for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-            let entry = keyring::Entry::new(service, KEYCHAIN_ACCOUNT)?;
-            match entry.get_password() {
-                Ok(t) => return Ok(Some(t)),
-                Err(keyring::Error::NoEntry) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(None)
-    });
-    match res {
+    match github::token::keyring_quiet(find_saved) {
         Ok(found) => Ok(found),
+        Err(f) if f.problem == KeyringProblem::Locked => Err(AppError::auth(KEYRING_LOCKED).with_detail(f.detail)),
         Err(f) => {
             tracing::debug!(error = %f.detail, "Overleaf keyring unavailable");
             Ok(None)
@@ -169,7 +185,7 @@ fn delete_keyring() -> AppResult<()> {
     });
     match res {
         Ok(()) => Ok(()),
-        Err(f) if f.problem == github::token::KeyringProblem::Missing => Ok(()),
+        Err(f) if f.problem == KeyringProblem::Missing => Ok(()),
         Err(f) => Err(kc_err_detail(&f.detail)),
     }
 }
@@ -192,11 +208,13 @@ impl TokenStore for Keychain {
         if live().lock().expect("overleaf token").session.is_some() {
             return Ok(OverleafTokenState::Session);
         }
-        Ok(if self.get()?.is_some_and(|t| !t.trim().is_empty()) {
-            OverleafTokenState::Saved
-        } else {
-            OverleafTokenState::None
-        })
+        match self.get() {
+            #[cfg(target_os = "linux")]
+            Err(e) if e.message == KEYRING_LOCKED => Ok(OverleafTokenState::Locked),
+            Err(e) => Err(e),
+            Ok(Some(t)) if !t.trim().is_empty() => Ok(OverleafTokenState::Saved),
+            Ok(_) => Ok(OverleafTokenState::None),
+        }
     }
 }
 
@@ -248,6 +266,7 @@ mod linux_tests {
             return;
         }
         let store = keychain();
+        assert_eq!(store.state().unwrap(), OverleafTokenState::Locked, "a saved token may be in it");
         store.set("ov_session_token").unwrap();
         assert_eq!(store.state().unwrap(), OverleafTokenState::Session);
         assert_eq!(store.get().unwrap().as_deref(), Some("ov_session_token"));

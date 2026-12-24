@@ -158,33 +158,44 @@ pub fn clean_env(cmd: &mut Command, extra: &[&str]) {
     }
 }
 
-/// Variables the AppImage start script points into its own mount.
+/// How to change `env` so that nothing in it leads into the AppImage at `appdir`: `None` removes
+/// the variable. Lists (`XDG_DATA_DIRS`, `LD_LIBRARY_PATH`) keep the entries of the system and
+/// of the user.
 #[cfg(target_os = "linux")]
-fn is_appimage_key(key: &str) -> bool {
-    matches!(key, "LD_LIBRARY_PATH" | "APPDIR" | "PERLLIB" | "PYTHONPATH")
-        || key.starts_with("GTK_")
-        || key.starts_with("GIO_")
+fn without_appimage(
+    appdir: &str,
+    env: impl Iterator<Item = (OsString, OsString)>,
+) -> Vec<(OsString, Option<OsString>)> {
+    let inside = |entry: &str| entry.strip_prefix(appdir).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'));
+    env.filter_map(|(key, value)| {
+        // The start script sets its own theme and `/usr/share` on top of what it got.
+        if key == "GTK_THEME" {
+            return Some((key, None));
+        }
+        let value = value.to_str()?;
+        if !value.split(':').any(inside) {
+            return None;
+        }
+        let rest: Vec<&str> = value.split(':').filter(|entry| !entry.is_empty() && !inside(entry)).collect();
+        let default = rest.is_empty() || (key == "XDG_DATA_DIRS" && rest == ["/usr/share"]);
+        Some((key, (!default).then(|| rest.join(":").into())))
+    })
+    .collect()
 }
 
-/// The variables of `env` that lead into the AppImage at `appdir`. What the user has set
-/// (`GTK_IM_MODULE`, `GTK_THEME`, …) has another value and stays.
-#[cfg(target_os = "linux")]
-fn appimage_leaks(appdir: &str, env: impl Iterator<Item = (OsString, OsString)>) -> Vec<OsString> {
-    env.filter(|(key, value)| is_appimage_key(&key.to_string_lossy()) && value.to_string_lossy().contains(appdir))
-        .map(|(key, _)| key)
-        .collect()
-}
-
-/// Remove AppImage runtime variables from this process so launchers that inherit
-/// the environment (`tauri-plugin-opener` -> `xdg-open`/browser) never see the AppImage's
-/// private library paths. Does nothing outside an AppImage. Call after the webview exists
-/// (WebKit needs them while starting) and before helpers run.
+/// Take the AppImage out of this process's environment so launchers that inherit it
+/// (`tauri-plugin-opener` -> `xdg-open`/browser) never see the AppImage's private libraries,
+/// settings schemas and image loaders. Does nothing outside an AppImage. Call after the
+/// webview exists (WebKit and GTK need them while starting) and before helpers run.
 #[cfg(target_os = "linux")]
 pub fn scrub_appimage_env() {
     let Some(appdir) = std::env::var("APPDIR").ok().filter(|dir| !dir.is_empty()) else { return };
-    for key in appimage_leaks(&appdir, std::env::vars_os()) {
+    for (key, value) in without_appimage(&appdir, std::env::vars_os()) {
         // SAFETY: called once during app setup, before background helper work starts.
-        unsafe { std::env::remove_var(key) };
+        match value {
+            Some(value) => unsafe { std::env::set_var(key, value) },
+            None => unsafe { std::env::remove_var(key) },
+        }
     }
 }
 
@@ -507,16 +518,35 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn only_variables_into_the_appimage_leak() {
+    fn nothing_leads_into_the_appimage_any_more() {
         let env = [
+            ("APPDIR", "/tmp/.mount_Paper1"),
             ("LD_LIBRARY_PATH", "/tmp/.mount_Paper1/usr/lib:/opt/x"),
-            ("GTK_PATH", "/tmp/.mount_Paper1/usr/lib/gtk-3.0"),
+            ("GTK_PATH", "/tmp/.mount_Paper1//usr/lib/gtk-3.0"),
+            ("GSETTINGS_SCHEMA_DIR", "/tmp/.mount_Paper1//usr/share/glib-2.0/schemas"),
+            ("GDK_PIXBUF_MODULE_FILE", "/tmp/.mount_Paper1//usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"),
+            ("XDG_DATA_DIRS", "/tmp/.mount_Paper1/usr/share:/usr/share:/usr/local/share:/var/lib/snapd/desktop"),
+            ("GTK_THEME", "Adwaita:light"),
             ("GTK_IM_MODULE", "ibus"),
-            ("GTK_THEME", "Adwaita"),
             ("PYTHONPATH", "/home/lena/python"),
-            ("PATH", "/tmp/.mount_Paper1/usr/bin:/usr/bin"),
+            ("APPIMAGE", "/home/lena/PaperWriter.AppImage"),
+            ("OTHER", "/tmp/.mount_Paper12/usr"),
         ];
-        let env = env.into_iter().map(|(k, v)| (OsString::from(k), OsString::from(v)));
-        assert_eq!(appimage_leaks("/tmp/.mount_Paper1", env), ["LD_LIBRARY_PATH", "GTK_PATH"]);
+        let os = |s: &str| OsString::from(s);
+        let changes = without_appimage("/tmp/.mount_Paper1", env.iter().map(|(k, v)| (os(k), os(v))));
+        let expected = [
+            ("APPDIR", None),
+            ("LD_LIBRARY_PATH", Some("/opt/x")),
+            ("GTK_PATH", None),
+            ("GSETTINGS_SCHEMA_DIR", None),
+            ("GDK_PIXBUF_MODULE_FILE", None),
+            ("XDG_DATA_DIRS", Some("/usr/share:/usr/local/share:/var/lib/snapd/desktop")),
+            ("GTK_THEME", None),
+        ];
+        assert_eq!(changes, expected.map(|(k, v)| (os(k), v.map(os))));
+
+        // Nothing was set before the start script: back to the system's default.
+        let only = [(os("XDG_DATA_DIRS"), os("/tmp/.mount_Paper1/usr/share:/usr/share:"))];
+        assert_eq!(without_appimage("/tmp/.mount_Paper1", only.into_iter()), [(os("XDG_DATA_DIRS"), None)]);
     }
 }

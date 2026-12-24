@@ -174,6 +174,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::overleaf::overleaf_clone,
             commands::overleaf::overleaf_token_saved,
             commands::overleaf::overleaf_token_state,
+            commands::overleaf::overleaf_unlock_token,
             commands::overleaf::overleaf_forget_token,
             commands::overleaf::overleaf_discard,
             commands::export::export_overview,
@@ -529,7 +530,12 @@ pub fn run() {
             // The webview is up with the AppImage's library paths; helpers and
             // external launchers (`xdg-open`, browser, TeX, git) must not get them.
             #[cfg(target_os = "linux")]
-            tw_core::process::scrub_appimage_env();
+            {
+                // GTK reads these once, when first needed; a file dialog needs them later.
+                let _ = gtk::gio::SettingsSchemaSource::default();
+                let _ = gtk::gdk_pixbuf::Pixbuf::formats();
+                tw_core::process::scrub_appimage_env();
+            }
             tracing::info!(
                 ms = app.state::<AppState>().started.elapsed().as_millis() as u64,
                 "startup: tauri setup (window + webview created)"

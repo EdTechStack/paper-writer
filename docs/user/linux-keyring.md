@@ -45,6 +45,14 @@ it can stay locked:
 
 You can also log out and log in again. The keyring is ready when its window shows it unlocked.
 
+If you sign out in Paper Writer while the keyring is locked, the old entry can stay in it. The app no
+longer uses it; to delete it, open the keyring as above and remove the entry whose name contains "Paper Writer".
+
+## Create the first keyring
+
+A small desktop without a login keyring has none yet. Click **Try again** in **Settings › Account**:
+your system asks for a new keyring password, and the app saves the sign-in.
+
 ## Save the sign-in you already have
 
 You do not need to sign in again or go back to GitHub. Open **Settings › Account** in Paper Writer

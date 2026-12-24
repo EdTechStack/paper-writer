@@ -44,6 +44,11 @@ pub const COMPOSITING_ENV: &str = "WEBKIT_DISABLE_COMPOSITING_MODE";
 
 const MARKER_FILE: &str = "graphics-last-start";
 
+/// Names of the two variables above that the app has set itself. "Restart" and updates start
+/// the new process with this one's environment, and it must not take them for the user's.
+#[cfg(target_os = "linux")]
+const OWN_ENV: &str = "TW_GRAPHICS_ENV";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GraphicsMode {
     Default,
@@ -361,6 +366,13 @@ fn dir_has_entries(dir: &Path) -> bool {
     std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some())
 }
 
+/// The variables an earlier run of the app has set, from its [`OWN_ENV`].
+#[cfg(any(target_os = "linux", test))]
+fn own_vars(list: Option<&str>) -> Vec<&'static str> {
+    let names: Vec<&str> = list.unwrap_or_default().split(',').collect();
+    [DMABUF_ENV, COMPOSITING_ENV].into_iter().filter(|name| names.contains(name)).collect()
+}
+
 #[cfg(any(target_os = "linux", test))]
 fn user_env_set() -> bool {
     [DMABUF_ENV, COMPOSITING_ENV].iter().any(|name| std::env::var_os(name).is_some())
@@ -389,6 +401,10 @@ pub fn read_facts(settings: &Settings, last_start: Option<GraphicsMode>) -> Fact
 pub fn apply_startup(paths: &Paths, cli: &Cli, settings: &mut Settings) {
     #[cfg(target_os = "linux")]
     {
+        for name in own_vars(std::env::var(OWN_ENV).ok().as_deref()) {
+            // SAFETY: called from `main` before the Tauri runtime or any worker thread exists.
+            unsafe { std::env::remove_var(name) };
+        }
         let track = tracks_marker(cli);
         let last_start = if track { read_last_start(paths) } else { None };
         let before = (
@@ -401,9 +417,12 @@ pub fn apply_startup(paths: &Paths, cli: &Cli, settings: &mut Settings) {
         if decision.apply {
             // SAFETY: called from `main` before the Tauri runtime or any worker
             // thread exists, so no other thread reads the environment.
-            for (name, value) in decision.mode.env_vars() {
+            let vars = decision.mode.env_vars();
+            for (name, value) in vars {
                 unsafe { std::env::set_var(name, value) };
             }
+            let names: Vec<_> = vars.iter().map(|(name, _)| *name).collect();
+            unsafe { std::env::set_var(OWN_ENV, names.join(",")) };
         }
         let env_set = facts.user_env_set;
         let _ = RUNTIME.set(GraphicsStatus { env_set, running_safe: decision.mode != GraphicsMode::Default });
@@ -467,6 +486,14 @@ mod tests {
 
     fn facts() -> Facts {
         Facts::default()
+    }
+
+    #[test]
+    fn a_restart_knows_the_apps_own_variables() {
+        assert!(own_vars(None).is_empty(), "set by the user, not by the app");
+        assert!(own_vars(Some("")).is_empty());
+        assert_eq!(own_vars(Some(DMABUF_ENV)), [DMABUF_ENV]);
+        assert_eq!(own_vars(Some(&format!("{DMABUF_ENV},{COMPOSITING_ENV},HOME"))), [DMABUF_ENV, COMPOSITING_ENV]);
     }
 
     #[test]
