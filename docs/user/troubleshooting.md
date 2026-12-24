@@ -22,14 +22,28 @@ On macOS 14, Control-click Paper Writer in Applications, choose **Open**, then *
 Make sure the app is in **Applications**, not still on the disk image. If the button does not appear,
 open the app once more and return to the panel.
 
+## Windows protected your PC
+
+Paper Writer has no code signing certificate yet, so Windows shows a blue warning for the installer.
+
+1. Click **More info**, then **Run anyway**.
+2. If the browser holds the download back, open its menu there and choose **Keep**.
+
+A managed PC (university or company) can forbid this. Ask your IT department to allow the app.
+
+## Where Paper Writer keeps its own files
+
+| | Mac | Windows |
+|---|---|---|
+| Settings, index, components | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter` |
+| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\logs` |
+
+On Windows, paste the path into the address bar of the File Explorer.
+
 ## Find the logs
 
-Paper Writer writes rolling logs for seven days:
-
-```text
-~/Library/Logs/Paper Writer/
-~/Library/Logs/Paper Writer/crash/
-```
+Paper Writer writes rolling logs for seven days to the logs folder above. Crash logs are in its
+`crash` subfolder.
 
 After a crash, the next launch shows a short notice with **Show log**; nothing is uploaded. When you
 report a bug, attach the newest log file from that folder.
@@ -81,13 +95,10 @@ network once.
 
 ## Reset the index or caches
 
-The SQLite index and the caches are rebuildable; projects are the truth. Safe to delete:
+The SQLite index and the caches are rebuildable; projects are the truth. Safe to delete while the app is closed:
 
-```text
-~/Library/Application Support/Paper Writer/app.db
-~/Library/Application Support/Paper Writer/cache/
-<project>/.thesis/
-```
+- `app.db` and the `cache` folder in the settings folder above,
+- `.thesis` in a project folder.
 
 The app rebuilds them on the next launch or first open. Do **not** delete project folders in
 `~/Thesis`, and do not delete `thesis.toml`, chapters, `refs.bib`, `library/` or `notes/`.
@@ -100,7 +111,7 @@ configured in a development build, the row stays quiet instead of showing an err
 
 ## Report a bug
 
-Use **Help › Report a Bug…**. It opens the GitHub form with your app version, macOS version and
+Use **Help › Report a Bug…**. It opens the GitHub form with your app version, system version and
 writing engine filled in; nothing is sent automatically. Add the steps to reproduce and the newest
 log file. Questions and ideas go to
 [GitHub Discussions](https://github.com/EdTechStack/paper-writer/discussions). See [Report a bug](report-a-bug.md)

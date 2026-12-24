@@ -244,8 +244,16 @@ jobs:
       - name: PDFium (pinned, sha256-checked)
         run: cargo xtask fetch-pdfium
 
+      # No updater signature here: the key belongs to the release environment.
       - name: Build NSIS installer
-        run: pnpm -C ui exec tauri build --bundles nsis
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./ui/node_modules/.bin/tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          setup="$(find target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' -print -quit)"
+          bytes=$(stat -c%s "$setup")
+          echo "Installer: $((bytes / 1024)) KiB (budget 20 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$bytes" -gt $((20 * 1024 * 1024)) ]; then echo "::error::Installer exceeds 20 MB"; exit 1; fi
 
       - name: Upload installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -254,3 +262,8 @@ jobs:
           path: target/release/bundle/nsis/*
           if-no-files-found: error
           retention-days: 14
+
+      - name: Install, smoke, install again, uninstall
+        shell: pwsh
+        timeout-minutes: 15
+        run: ./scripts/test-installer.ps1

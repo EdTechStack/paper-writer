@@ -6,6 +6,23 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Paper Writer for Windows 11, on x64 and ARM64: the same app with Windows title bar, menus,
+  shortcuts and wording, installed per user without administrator rights.
+- A warning when a project you open lies in OneDrive, Dropbox or Google Drive.
+
+### Changed
+
+- Projects move between Mac and Windows: new projects get a `.gitattributes`, and new files can't
+  get names that Windows can't store.
+
+### Fixed
+
+- File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
+- The TeX pack holds the packages that marked-change PDFs and PDF/A export need.
+- The sidebar highlight sits in the right place at every interface size.
+
 ## [0.9.0-rc.4] - 2026-12-23
 
 ### Fixed

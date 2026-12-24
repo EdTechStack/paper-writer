@@ -23,9 +23,9 @@ body:
   - type: input
     id: os
     attributes:
-      label: macOS version and chip
-      description: Apple menu › About This Mac. Include Apple silicon or Intel.
-      placeholder: "macOS 14.6 (23G80), Apple silicon"
+      label: System version and chip
+      description: "Mac: Apple menu › About This Mac. Windows: Settings › System › About."
+      placeholder: "macOS 14.6 (23G80), Apple silicon, or Windows 11 24H2 (26100), x64"
     validations:
       required: true
   - type: input

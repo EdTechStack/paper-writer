@@ -72,5 +72,6 @@ pub async fn updater_restart(app: tauri::AppHandle, state: State<'_, AppState>) 
     if state.cli.demo {
         return Ok(());
     }
-    app.restart()
+    state.updater.restart(&app);
+    Ok(())
 }

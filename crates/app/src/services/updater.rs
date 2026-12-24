@@ -58,6 +58,15 @@ pub struct UpdaterService {
     checking: AtomicBool,
     clock: Mutex<CheckClock>,
     last_activity: Mutex<Instant>,
+    /// Windows: the verified installer, held until "Restart to Update".
+    staged: Mutex<Option<StagedUpdate>>,
+}
+
+struct StagedUpdate {
+    update: tauri_plugin_updater::Update,
+    bytes: Vec<u8>,
+    /// The user asked for it: run the installer once the app has saved everything.
+    wanted: bool,
 }
 
 impl UpdaterService {
@@ -75,6 +84,31 @@ impl UpdaterService {
             checking: AtomicBool::new(false),
             clock: Mutex::new(CheckClock::new(now)),
             last_activity: Mutex::new(now),
+            staged: Mutex::new(None),
+        }
+    }
+
+    /// "Restart to Update". The Mac bundle is already replaced, so a relaunch is
+    /// enough. The Windows installer ends the app the moment it starts, so it
+    /// waits for the regular quit, which saves open text first
+    /// (see [`Self::install_on_exit`]).
+    pub fn restart<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
+        if let Some(staged) = self.staged.lock().expect("staged update lock").as_mut() {
+            staged.wanted = true;
+            app.exit(0);
+            return;
+        }
+        app.restart()
+    }
+
+    /// Last step of a quit: run the installer the user asked for. It starts the
+    /// new version itself. When it can't run, the current version comes back.
+    pub fn install_on_exit<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
+        let staged = self.staged.lock().expect("staged update lock").take();
+        let Some(staged) = staged.filter(|s| s.wanted) else { return };
+        if let Err(e) = staged.update.install(&staged.bytes) {
+            tracing::warn!(error = %e, "updater: install failed");
+            tauri::process::restart(&app.env());
         }
     }
 
@@ -179,8 +213,9 @@ impl UpdaterService {
         });
     }
 
-    /// Check, download and (in a real app) install. `Ready` means the update is
-    /// on disk and "Restart to Update" only has to relaunch.
+    /// Check, download and (in a real app) install. `Ready` means "Restart to
+    /// Update" has everything it needs: the Mac bundle is replaced, the Windows
+    /// installer is downloaded and verified.
     async fn run<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>, install: bool) {
         match build_updater(app) {
             Some(updater) => self.run_updater(app, updater, install).await,
@@ -255,7 +290,9 @@ impl UpdaterService {
                 return Err(());
             }
         };
-        if install && let Err(e) = update.install(&bytes) {
+        if install && cfg!(windows) {
+            *self.staged.lock().expect("staged update lock") = Some(StagedUpdate { update, bytes, wanted: false });
+        } else if install && let Err(e) = update.install(&bytes) {
             tracing::warn!(error = %e, "updater: install failed");
             return Err(());
         }

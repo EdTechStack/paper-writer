@@ -6,20 +6,22 @@
 
 **Write your thesis without the tooling getting in the way.**
 
-Paper Writer is a free, open-source macOS app for students. Write in **Typst** or **LaTeX**
+Paper Writer is a free, open-source app for Mac and Windows, made for students. Write in **Typst** or **LaTeX**
 with a live preview, keep your papers, notes and citations in one place, and export a PDF for
 submission.
 
 ![Paper Writer writing view](docs/assets/readme-hero.png)
 
-## Download for Mac
+## Download
 
-[**Download the latest release**](https://github.com/EdTechStack/paper-writer/releases/latest) ·
-macOS 14 or later · Apple silicon and Intel.
+[**Download the latest release**](https://github.com/EdTechStack/paper-writer/releases/latest)
 
-Windows and Linux are coming.
+- **Mac:** macOS 14 or later, Apple silicon and Intel (`.dmg`).
+- **Windows:** Windows 11, `x64` for most PCs, `arm64` for PCs with a Snapdragon chip (`-setup.exe`).
 
-### First start (macOS says the app cannot be checked)
+Linux is coming.
+
+### First start on the Mac (macOS says the app cannot be checked)
 
 Paper Writer is signed ad-hoc, not notarized by Apple. macOS asks once before the app opens the
 first time.
@@ -33,10 +35,20 @@ On macOS 14 you can also Control-click Paper Writer in Applications, choose **Op
 again in the dialog. After that the app opens normally. Later versions install through the built-in
 updater; check **Settings › General** or the app menu.
 
+### First start on Windows ("Windows protected your PC")
+
+Paper Writer has no code signing certificate yet, so Windows asks once before it runs the installer.
+
+1. Download the `-setup.exe`. If your browser holds the file back, choose **Keep**.
+2. Open it. In **Windows protected your PC**, click **More info**, then **Run anyway**.
+3. Follow the installer. It installs for your account only and needs no administrator rights.
+
+### Check the download
+
 The download is covered by `SHA256SUMS` and a GitHub build-provenance attestation:
 
 ```sh
-gh attestation verify Paper-Writer.dmg --repo EdTechStack/paper-writer
+gh attestation verify <file> --repo EdTechStack/paper-writer
 ```
 
 ## What it does
@@ -50,7 +62,7 @@ gh attestation verify Paper-Writer.dmg --repo EdTechStack/paper-writer
 - **Version history per area.** Writing, notes and papers each have their own timeline, plus named
   milestones that you can compare and restore.
 - **GitHub backup.** Push the project to your own private repository a couple of minutes after
-  changes, and open it on another Mac.
+  changes, and open it on another computer, Mac or Windows.
 - **Export for submission.** PDF, PDF/A-2b for archiving, or a source bundle as `.zip`, with presets,
   page budgets and a record of past exports.
 - **Small by default.** The Typst engine, thesis fonts, citation styles and templates download on
@@ -68,15 +80,15 @@ Paper Writer uses the network only for:
 - GitHub sign-in, backup, and opening a project from GitHub,
 - metadata and open-access PDF lookups that you start (Crossref, arXiv, Unpaywall, Semantic Scholar).
 
-The GitHub token is stored in the macOS Keychain. Projects are plain files in `~/Thesis`, each a git
+The GitHub token is stored in the macOS Keychain or the Windows Credential Manager. Projects are plain files in `~/Thesis`, each a git
 repository, so your work is readable without the app.
 
 ## FAQ
 
 **Is it really free?** Yes. MIT or Apache-2.0, no account, no paid tier.
 
-**Does it work on Windows or Linux?** Not yet. macOS 14+ is the first release; Windows and Linux are
-planned.
+**Does it work on Windows or Linux?** Windows 11 yes, Linux is planned. A project moves between Mac and
+Windows unchanged.
 
 **Does it work offline?** Writing, reading and exporting work offline once the components are
 installed. GitHub backup and metadata lookups need the network and retry later.

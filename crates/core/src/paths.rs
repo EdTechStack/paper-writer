@@ -6,7 +6,8 @@ use crate::product;
 /// and pass around; never compute these paths ad hoc.
 #[derive(Debug, Clone)]
 pub struct Paths {
-    /// `~/Library/Application Support/Paper Writer/`, `%LOCALAPPDATA%\Paper Writer\`
+    /// `~/Library/Application Support/Paper Writer/`,
+    /// `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\`
     /// (or `$TMPDIR/tw-demo/` in demo mode)
     pub data: PathBuf,
     /// `~/Library/Logs/Paper Writer/`, `<data>\logs\` on Windows
@@ -37,10 +38,13 @@ impl Paths {
     /// Production locations.
     pub fn system() -> Self {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-        // Windows: `%LOCALAPPDATA%`, not the roaming profile (components are large and per machine).
-        let data = if cfg!(windows) { dirs::data_local_dir() } else { dirs::data_dir() }
-            .unwrap_or_else(|| home.join("Library/Application Support"))
-            .join(APP_DIR_NAME);
+        // Windows: `%LOCALAPPDATA%`, not the roaming profile (components are large and per
+        // machine), and not `Paper Writer` in it: that is where the installer puts the app.
+        let data = if cfg!(windows) {
+            dirs::data_local_dir().unwrap_or_else(|| home.join("AppData/Local")).join(product::BUNDLE_ID)
+        } else {
+            dirs::data_dir().unwrap_or_else(|| home.join("Library/Application Support")).join(APP_DIR_NAME)
+        };
         let logs =
             if cfg!(target_os = "macos") { home.join("Library/Logs").join(APP_DIR_NAME) } else { data.join("logs") };
         Self::with_root(data, logs, home.join("Thesis"))

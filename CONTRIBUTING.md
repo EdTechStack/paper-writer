@@ -1,6 +1,6 @@
 # Contributing to Paper Writer
 
-Thanks for helping. Paper Writer is a calm, native macOS app for writing a
+Thanks for helping. Paper Writer is a calm, native Mac and Windows app for writing a
 thesis or paper in Typst or LaTeX. It is free and open source under
 `MIT OR Apache-2.0`.
 
@@ -42,8 +42,26 @@ Tauri app. Give each parallel worktree its own port.
 | Rust checks | `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | UI checks | `pnpm -C ui typecheck && pnpm -C ui test && pnpm -C ui lint` |
 
-Windows and Linux builds are planned; Issues 8 and 9 add them. Until then the
-app builds on macOS only.
+### Windows
+
+Requirements: Windows 11, the Visual Studio C++ build tools, Rust, Node 24 and
+pnpm 12. The scripts are written for `sh`; these commands work in PowerShell:
+
+```powershell
+pnpm -C ui install
+cargo xtask fetch-pdfium
+pnpm -C ui exec tauri dev -- -- --demo
+```
+
+No Windows PC? From a Mac, `cargo xwin clippy --workspace --all-targets --target
+x86_64-pc-windows-msvc` checks the Windows code (`cargo install cargo-xwin`,
+`brew install llvm`, and `cargo xtask fetch-pdfium --target win-x64` once), and
+`VITE_TW_PLATFORM=windows scripts/snap.sh 00B` shows the Windows look. On branches
+the workflow `platform-check.yml` runs the tests on a real Windows machine;
+`[screens]`, `[installer]` and `[arm]` in the commit message add screenshots of
+every screen, the installer test and ARM64.
+
+A Linux build is planned (Issue 9).
 
 ## Pull request checklist
 

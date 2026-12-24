@@ -541,6 +541,7 @@ pub fn run() {
                     services::vcs::on_quit_blocking(&state.vcs, std::time::Duration::from_secs(3));
                     services::sync::on_quit_blocking(&state.sync, std::time::Duration::from_secs(5));
                 }
+                state.updater.install_on_exit(app);
             }
         });
 }

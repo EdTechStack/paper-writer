@@ -51,7 +51,7 @@ folder; you can pick another folder for one export.
 ## Last exports and milestones
 
 Every export is recorded under **Last exports** with its preset, page count, size and whether the
-file still exists. **Reveal in Finder** and **Open** are one click away.
+file still exists. **Reveal in Finder** (**Show in Explorer** on Windows) and **Open** are one click away.
 
 You can attach an export to a **milestone**: the sheet offers **Save as milestone** and the next
 version number. The PDF is recorded with the milestone, so you can find the exact file you submitted
