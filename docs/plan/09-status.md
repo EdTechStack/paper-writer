@@ -5,7 +5,7 @@ Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richm
 
 ## Phase
 Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
-sign-in itself, keyring help page). All slices except `integrate` are merged.
+sign-in itself, keyring help page). All slices are merged; the final review runs.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
@@ -28,7 +28,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squashes of `f5da7ac`, `53abae0`): text lines, text width, clean pictures |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | merged (`5b1330e`, `be93447` round corners) |
 | packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | merged (`6cbd4d4`) with review fixes (`ec08ad3`) |
-| integrate | 3 | 1537 | `ses_d56e688e3ffeyegD8yRZK0qbL5` | running since 2026-12-24 18:40; task in `.context/09/run/prompts/integrate.md` |
+| integrate | 3 | 1537 | `ses_d56e688e3ffeyegD8yRZK0qbL5` | merged (`0008b43`) with review fixes (`0c90a5b`) |
 
 ## Notes
 - Lead CI `51595798473` green (clippy, tests, smoke, 79 pictures); compared with the Mac pictures from `madrid`. Faults found went
@@ -36,17 +36,16 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - **Merge rule:** `build`, `services` and `webview` hold 8978 files of `.pnpm-store` (170 MB) in their history, from a wrong
   variable in `scripts/linux/Dockerfile` (fixed). Take these branches into the lead only with `git merge --squash`, drop
   `.pnpm-store`, then commit. Delete the remote slice branches after the run.
-- For `integrate`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
-  `scrub_appimage_env()`; and one real update per package type, with a throwaway key.
-- Package sizes on CI (x64/arm64): AppImage 107/105 MB before the stronger packing (limit 100; expected 98/96 after),
-  `.deb` 23.6/22.7 and `.rpm` 24.2/23.2 (limit 20). The 20 MB never counted the Typst engine inside (about 10 MB packed):
+- Proven in the real AppImage: second window, page reload, file dialog. Real updates proven per package type in containers
+  (`scripts/linux/test-update.sh`): success, closed prompt, failed install, bad signature.
+- Package sizes on CI in KiB (x64/arm64): AppImage 102290/100242 (limit 102400, so x64 has 0.1 MB left),
+  `.deb` 24219/23233 and `.rpm` 24774/23782 (limit 20). The 20 MB never counted the Typst engine inside (about 10 MB packed):
   **owner decision open** (proposal: 25 MB). Until then the size step of the packages job is red; the tests after it still run.
 - Review of the merged change (11 findings, all fixed): token store rewritten around `Shared::flush`, first keyring on
   "Try again", Overleaf says when the keyring is locked, own graphics variables survive no restart, failed installs offer
   the download, nothing leads into the AppImage, `.deb` version `0.9.0~rc.5`, every hidden window shows after 8 s.
 - `09/packages` and `09/frame` have no report or an old one: both were stopped after the merge.
-- Round corners: the middle of nine paired runs is 4–5 % slower than square (noisy box, limit 10 %). `integrate` measures once
-  more on a quiet Mac. The main window starts hidden, and is shown after 8 s even without a first paint.
+- Round corners cost nothing that can be measured: 5 paired runs, 33.1 ms round, 33.3 ms square. The main window starts hidden, and is shown after 8 s even without a first paint.
 - A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
 - **Sign-in on Linux:** background work never opens the unlock dialog (it asks first whether the keyring is locked); only
   "Try again" does. A slow or locked keyring is "locked", never "not remembered". Signing out always works; an entry in a locked
@@ -56,3 +55,11 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - Linux box tests need the PDF library once per checkout: `scripts/linux.sh cargo xtask fetch-pdfium`.
 - CTAN mirrors sometimes have a bad certificate: component downloads now try again with another mirror.
 - For the Issue 8 chat: Settings › General › App icon says "Dock" on Windows too.
+- **Links from the UI never opened, on every system and in every release up to rc.5**: `opener:allow-open-url` was allowed
+  without any address. Fixed here with `opener:allow-default-urls`; `main` needs the same line.
+- **ARM and LaTeX**: TeX Live's aarch64 biber needs glibc 2.36 (Ubuntu 24.04, Debian 12), so CI tests TeX on ARM on 24.04.
+- The smoke test's chapter rename took a build that a file event had started halfway; it now waits for the rename's own rev.
+- Not fixed, old, every system, only read in the code: `write/engine.rs` skips a build that is asked for with the same rev while
+  one runs, so a closed file (a picture) that changes on disk just then stays old in the preview until the next edit.
+- Speed in the box is software rendering (Library scroll about 34 fps, keystroke to paint 42 ms): it says nothing about a real
+  graphics card. Cold start 320 ms to the first paint. The window menu on HiDPI needs a real GNOME or KDE desktop.
