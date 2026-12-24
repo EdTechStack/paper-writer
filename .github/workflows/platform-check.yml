@@ -153,9 +153,29 @@ jobs:
             components/dist/.cache
           key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
 
-      - name: Build app
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: ${{ !cancelled() }}
-        run: cargo build -p app --bin paper-writer
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Build app (UI inside, with the release's security rules)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm -C ui build
+          cargo build -p app --bin paper-writer --features tauri/custom-protocol
 
       - name: TeX Live on Windows (component install, compile, marked changes)
         if: ${{ !cancelled() }}
@@ -180,25 +200,9 @@ jobs:
           target/debug/paper-writer.exe --smoke 2>&1 | tee smoke.log
           if grep -q 'skip write flow' smoke.log; then echo "::error::the Typst smoke was skipped (components missing)"; exit 1; fi
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
-        with:
-          version: 12
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: ui/pnpm-lock.yaml
-
-      - name: Install UI dependencies
-        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
-        run: pnpm -C ui install --frozen-lockfile
-
       - name: Snapshots of every deep link
         if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
-        run: cargo xtask snap --all --out .context/screens/win
+        run: cargo xtask snap --all --bundled --out .context/screens/win
 
       - name: Upload screenshots + logs
         if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}

@@ -343,6 +343,8 @@ pub async fn crash_report_ui(
     stack: Option<String>,
 ) -> AppResult<Option<CrashReport>> {
     if state.cli.demo {
+        // `cargo xtask snap` fails a screen that logs this.
+        tracing::error!("uncaught UI error: {message}");
         return Ok(None);
     }
     write_ui_error(&state.paths, &message, stack.as_deref())

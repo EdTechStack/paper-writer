@@ -45,7 +45,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' twpreview: http://twpreview.localhost twpdf: http://twpdf.localhost twthumb: http://twthumb.localhost twfile: http://twfile.localhost data: blob:; frame-src twfile: http://twfile.localhost; object-src twfile: http://twfile.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; img-src 'self' twpreview: http://twpreview.localhost twpdf: http://twpdf.localhost twthumb: http://twthumb.localhost twfile: http://twfile.localhost data: blob:; frame-src twfile: http://twfile.localhost; object-src twfile: http://twfile.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost",
       "devCsp": "default-src 'self' http://localhost:* ws://localhost:*; img-src 'self' twpreview: http://twpreview.localhost twpdf: http://twpdf.localhost twthumb: http://twthumb.localhost twfile: http://twfile.localhost data: blob: http://localhost:*; frame-src twfile: http://twfile.localhost; object-src twfile: http://twfile.localhost; style-src 'self' 'unsafe-inline' http://localhost:*; font-src 'self' http://localhost:*; script-src 'self' http://localhost:*; connect-src ipc: http://ipc.localhost ws://localhost:* http://localhost:*"
     }
   },

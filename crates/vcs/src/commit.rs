@@ -333,29 +333,6 @@ mod tests {
     use crate::trailers::Kind;
 
     #[test]
-    fn comparing_survives_files_that_are_being_replaced() {
-        let (_t, dir) = repo();
-        let stop = std::sync::atomic::AtomicBool::new(false);
-        let (long, short) = ("word ".repeat(200_000), "word ".repeat(1_000));
-        std::thread::scope(|s| {
-            s.spawn(|| {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    for text in [&long, &short] {
-                        tw_core::fsutil::write_atomic(&dir.join("main.typ"), text.as_bytes()).unwrap();
-                        std::thread::sleep(std::time::Duration::from_millis(3));
-                    }
-                }
-            });
-            let repo = open(&dir).unwrap();
-            let tree = tree_of(&repo, Some("HEAD")).unwrap();
-            let results: Vec<_> = (0..300).map(|_| diff_tree_workdir(&repo, tree.as_ref(), &Scope::All)).collect();
-            stop.store(true, std::sync::atomic::Ordering::Relaxed);
-            let failed: Vec<_> = results.iter().filter_map(|r| r.as_ref().err()).collect();
-            assert!(failed.is_empty(), "{} of {} failed: {:?}", failed.len(), results.len(), failed[0]);
-        });
-    }
-
-    #[test]
     fn commit_stages_only_changed_paths_in_scope() {
         let (_t, dir) = repo();
         assert!(changed_paths(&dir, &Scope::All).unwrap().is_empty());

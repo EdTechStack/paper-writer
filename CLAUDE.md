@@ -33,6 +33,10 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   which includes the presentation gradient). Pull exact values with `get_jsx`
   (`includeNodeIds: false`) / `get_computed_styles`; never eyeball from screenshots.
 
+- **Check a release, not only Vite**: the release's security rules (CSP) apply only to a UI that is inside the app.
+  `pnpm -C ui build && cargo build -p app --features tauri/custom-protocol`, then
+  `cargo xtask snap --bundled 03A 05A` (`00S` and `A11Y` are dev-only). A screen whose UI throws an error fails.
+
 ## Windows (Issue 8)
 - **One codebase, one look**: only the window frame, shortcuts, words and platform services differ. UI asks
   `~/lib/platform` (`isMac`), Rust uses `cfg!`/`#[cfg]`; paths and words live in `tw_core::{paths, words}`.

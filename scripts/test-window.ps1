@@ -42,10 +42,10 @@ function Until($seconds, $check) {
   return $false
 }
 function Rect { $r = New-Object Win+Rect; [void][Win]::GetWindowRect($script:w, [ref]$r); $r }
-function Move($x, $y) { [void][Win]::SetCursorPos($x, $y); [Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
+function MoveTo($x, $y) { [void][Win]::SetCursorPos($x, $y); [Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150 }
 function Down { [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
 function Up { [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80 }
-function Click($x, $y) { Move $x $y; Down; Up }
+function Click($x, $y) { MoveTo $x $y; Down; Up }
 # Middle of a title bar button: 0 = close, 1 = maximize, 2 = minimize (46 px each, 100 % scaling).
 function Button($n) { $r = Rect; @(($r.Right - 23 - 46 * $n), ($r.Top + 16)) }
 function HitTest($x, $y) {
@@ -65,7 +65,7 @@ try {
 
   $x, $y = Button 1
   Assert (Until 10 { (HitTest $x $y) -eq 9 }) "Windows knows the maximize button (HTMAXBUTTON)"
-  Move $x $y
+  MoveTo $x $y
   Start-Sleep -Seconds 2
   Shot "2-snap-layouts"
 
@@ -78,10 +78,10 @@ try {
   Assert (Until 5 { -not [Win]::IsZoomed($script:w) }) "the button restores"
 
   $before = Rect
-  Move ($before.Left + 700) ($before.Top + 12)
+  MoveTo ($before.Left + 700) ($before.Top + 12)
   Down
-  Move ($before.Left + 720) ($before.Top + 30)
-  Move ($before.Left + 760) ($before.Top + 52)
+  MoveTo ($before.Left + 720) ($before.Top + 30)
+  MoveTo ($before.Left + 760) ($before.Top + 52)
   Up
   $after = Rect
   Assert ($after.Left -ne $before.Left -and $after.Top -ne $before.Top) "the title bar moves the window"
@@ -100,9 +100,16 @@ try {
   $x, $y = Button 0
   Click $x $y
   Assert ($app.WaitForExit(20000)) "the button closes the app"
+
+  # Again, now that the demo project exists and WebView2 ran once: the start a user sees every day.
+  $app = Start-Process -FilePath $Exe -ArgumentList "--demo" -PassThru
+  Start-Sleep -Seconds 12
+  Shot "5-second-start"
+  [void]$app.CloseMainWindow()
+  Assert ($app.WaitForExit(20000)) "closes when Windows asks"
 } finally {
   if (-not $app.HasExited) { $app.Kill() }
   # Start times of the release build on this machine.
   Get-ChildItem (Join-Path $env:TW_DEMO_DIR "logs") -File -ErrorAction SilentlyContinue |
-    Select-String "first_paint_ms|interactive_ms|compile_ms" | ForEach-Object { Write-Host $_.Line }
+    Select-String "starting|startup:|first_paint_ms|interactive_ms" | ForEach-Object { Write-Host $_.Line }
 }

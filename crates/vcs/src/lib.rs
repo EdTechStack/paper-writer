@@ -119,3 +119,31 @@ pub(crate) mod testutil {
         (tmp, dir)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::settled;
+    use git2::{Error, ErrorClass, ErrorCode};
+
+    #[test]
+    fn settled_reads_again_when_a_file_changed_and_passes_other_errors_on() {
+        // What git says when a file got shorter between its look at the size and the read.
+        let changed = || Error::new(ErrorCode::GenericError, ErrorClass::Os, "error reading file for hashing");
+        let mut calls = 0;
+        let read = settled(|| {
+            calls += 1;
+            if calls < 4 { Err(changed()) } else { Ok(calls) }
+        });
+        assert_eq!(read.unwrap(), 4);
+
+        assert!(settled(|| Err::<(), _>(changed())).is_err(), "gives up in the end");
+
+        let mut calls = 0;
+        let missing = settled(|| {
+            calls += 1;
+            Err::<(), _>(Error::new(ErrorCode::NotFound, ErrorClass::Reference, "no such branch"))
+        });
+        assert!(missing.is_err());
+        assert_eq!(calls, 1);
+    }
+}

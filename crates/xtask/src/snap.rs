@@ -1,9 +1,12 @@
-//! `cargo xtask snap [--out <dir>] [--app <binary>] (--all | <code>…)` (Issue 8 §1, §7):
+//! `cargo xtask snap [--out <dir>] [--app <binary>] [--bundled] (--all | <code>…)` (Issue 8 §1, §7):
 //! one PNG per deep link, on macOS, Windows and Linux without a shell.
 //!
 //! Every screen starts from a fresh demo world. The installed demo components (Typst engine,
 //! fonts) move from world to world, so they are unpacked only once. A screen that writes no
-//! picture, or an empty one, fails the run by name.
+//! picture or an empty one, or whose UI throws an error, fails the run by name.
+//!
+//! `--bundled`: the app has its UI inside, as in a release (`pnpm -C ui build`, then build with
+//! `--features tauri/custom-protocol`). Only then do the release's security rules (CSP) apply.
 
 use anyhow::{Context, Result, bail};
 use std::collections::HashSet;
@@ -21,16 +24,18 @@ struct Options {
     out: PathBuf,
     app: PathBuf,
     codes: Vec<String>,
+    bundled: bool,
 }
 
 fn options(root: &Path, args: &[String]) -> Result<Options> {
     let mut out = root.join(".context/screens/snap");
     let mut app = target_dir(root)?.join("debug").join(exe_name("paper-writer"));
-    let (mut all, mut codes) = (false, Vec::new());
+    let (mut all, mut bundled, mut codes) = (false, false, Vec::new());
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--all" => all = true,
+            "--bundled" => bundled = true,
             "--out" => out = root.join(it.next().context("--out needs a folder")?),
             "--app" => app = root.join(it.next().context("--app needs a file")?),
             flag if flag.starts_with('-') => bail!("snap: unknown option {flag}"),
@@ -43,9 +48,9 @@ fn options(root: &Path, args: &[String]) -> Result<Options> {
         codes = deep_links(&table, &pending);
     }
     if codes.is_empty() {
-        bail!("usage: cargo xtask snap [--out <dir>] [--app <binary>] (--all | <code>…)");
+        bail!("usage: cargo xtask snap [--out <dir>] [--app <binary>] [--bundled] (--all | <code>…)");
     }
-    Ok(Options { out, app, codes })
+    Ok(Options { out, app, codes, bundled })
 }
 
 /// Artboards with a deep link: every row of `artboards.tsv` that is not listed as pending.
@@ -156,7 +161,8 @@ fn snap(opt: &Options, code: &str, components: &Path, work: &Path) -> Result<()>
     let name = code.replace('′', "-browser");
     let picture = opt.out.join("png").join(format!("{name}.png"));
     let _ = std::fs::remove_file(&picture);
-    let log = std::fs::File::create(opt.out.join("logs").join(format!("{name}.log")))?;
+    let log_file = opt.out.join("logs").join(format!("{name}.log"));
+    let log = std::fs::File::create(&log_file)?;
     let child = Command::new(&opt.app)
         .args(screen_args(code))
         .arg("--snapshot")
@@ -183,7 +189,12 @@ fn snap(opt: &Options, code: &str, components: &Path, work: &Path) -> Result<()>
     if !ended {
         bail!("no answer within {} s", SCREEN_TIMEOUT.as_secs());
     }
-    check_png(&picture)
+    check_png(&picture)?;
+    let log = std::fs::read_to_string(&log_file).unwrap_or_default();
+    match log.lines().find(|line| line.contains("uncaught UI error")) {
+        Some(line) => bail!("{line}"),
+        None => Ok(()),
+    }
 }
 
 pub fn run(root: &Path, args: &[String]) -> Result<()> {
@@ -196,7 +207,7 @@ pub fn run(root: &Path, args: &[String]) -> Result<()> {
     }
     let work = std::env::temp_dir().join(format!("tw-snap-{}", std::process::id()));
     std::fs::create_dir_all(&work)?;
-    let _server = vite(root, &opt.out.join("logs"))?;
+    let _server = if opt.bundled { None } else { vite(root, &opt.out.join("logs"))? };
     let mut failed = Vec::new();
     for code in &opt.codes {
         let start = Instant::now();
