@@ -1,5 +1,5 @@
 /** The app menu button off the Mac (16C): it stands where the Mac has its traffic lights. */
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Menu, type MenuEntry } from "~/components/Menu";
 import { Popover } from "~/components/Popover";
 import { bindPress } from "~/design/motion";
@@ -10,8 +10,9 @@ import { appMenuEntries } from "./menuModel";
 import { cx } from "~/components/lib/overlay";
 import s from "./AppMenu.module.css";
 
-/** Deep link 16C: the submenu that is open when the menu appears. */
-export const appMenuScreen: { open?: string } = {};
+/** Deep link 16C: opens the menu with this submenu. */
+const [screen, openAppMenu] = createSignal<string>();
+export { openAppMenu };
 
 export function AppMenu(props: { /** 28 px, in a toolbar (the sidebar has a 22 px one). */ large?: boolean }) {
   let button!: HTMLButtonElement;
@@ -31,8 +32,9 @@ export function AppMenu(props: { /** 28 px, in a toolbar (the sidebar has a 22 p
     dispatch(id);
   };
 
+  createEffect(() => screen() && untrack(open));
+
   onMount(() => {
-    if (appMenuScreen.open) queueMicrotask(open);
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "F10" || e.shiftKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
@@ -72,7 +74,7 @@ export function AppMenu(props: { /** 28 px, in a toolbar (the sidebar has a 22 p
         label={t("menu.label")}
         class={s.menu}
       >
-        <Menu items={entries() ?? []} label={t("menu.label")} onSelect={run} onClose={close} openSubmenu={appMenuScreen.open} />
+        <Menu items={entries() ?? []} label={t("menu.label")} onSelect={run} onClose={close} openSubmenu={screen()} />
       </Popover>
     </>
   );

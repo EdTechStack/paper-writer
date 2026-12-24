@@ -104,10 +104,10 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
       }
       await refresh();
     });
-    // UI zoom and a move to a screen with another scale change the button without a window resize.
+    // The UI zoom moves the button without a window resize.
     if (maximizeButton) {
       const watch = new ResizeObserver(placeNativeButton);
-      watch.observe(maximizeButton, { box: "device-pixel-content-box" });
+      watch.observe(maximizeButton);
       cleanups.push(() => watch.disconnect());
     }
   });
@@ -143,4 +143,13 @@ export function mountCaptionButtons(closeOnly: boolean) {
   const host = document.createElement("div");
   document.body.append(host);
   render(() => <CaptionButtons closeOnly={closeOnly} />, host);
+}
+
+/** For the small windows, which have no shell keyboard. */
+export function closeWindowOnCtrlW() {
+  window.addEventListener("keydown", (e) => {
+    if (!e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "w") return;
+    e.preventDefault();
+    if (inTauri) void currentWindow().then((w) => w.close());
+  });
 }
