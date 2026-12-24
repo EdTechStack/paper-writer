@@ -3,14 +3,15 @@ import { t } from "~/i18n";
  * 02B Highlights: a centered 720 column — title, "14 from <paper> · @key",
  * one filter & sort button, groups per page. Items: color bar, serif quote,
  * note (click to edit inline), cite keys, "Used in … · edited …", "p. 2 ↗"
- * (hover: "Show in paper →"). Items can be dragged into an editor as a Typst
- * quote.
+ * (hover: "Show in paper →"). ⌘C on a focused item copies it as a Typst quote;
+ * on the Mac it can also be dragged into another window.
  */
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
-import { Button, FilterSortButton, type FilterSortSection } from "~/components";
+import { Button, FilterSortButton, toast, type FilterSortSection } from "~/components";
 import { Pencil } from "~/design/icons";
 import { quoteText } from "~/features/research";
 import { editorNav } from "~/features/write/seams";
+import { isMac, primaryKey } from "~/lib/platform";
 import type { HighlightColor, HighlightDto, PaperDetail } from "~/ipc/client";
 import { now } from "~/shell/stores";
 import { colorVar, editedLabel, noteText, quoted, usedInLabel } from "./format";
@@ -171,20 +172,23 @@ function Item(props: {
 }) {
   const used = () => usedInLabel(props.h.used_in);
   const edited = () => editedLabel(props.h, now());
+  const quote = () => (props.h.kind === "area" ? `@${props.h.citekey}[p. ${props.h.page + 1}]` : quoteText(props.h.text, props.h.citekey, props.h.page));
   return (
     <article
       class={s.item}
       classList={{ [s.itemSelected!]: props.selected }}
       tabIndex={0}
-      draggable={!props.editing}
+      draggable={isMac && !props.editing /* WebView2 has no drags out of the page */}
       onClick={props.onSelect}
       onFocus={props.onSelect}
-      onDragStart={(e) => {
-        const text = props.h.kind === "area" ? `@${props.h.citekey}[p. ${props.h.page + 1}]` : quoteText(props.h.text, props.h.citekey, props.h.page);
-        e.dataTransfer?.setData("text/plain", text);
-      }}
+      onDragStart={(e) => e.dataTransfer?.setData("text/plain", quote())}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && e.target === e.currentTarget) props.onShow();
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter") props.onShow();
+        else if (primaryKey(e) && e.key.toLowerCase() === "c" && !getSelection()?.toString()) {
+          e.preventDefault();
+          void navigator.clipboard.writeText(quote()).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
+        }
       }}
     >
       <div class={s.bar} style={{ background: props.h.kind === "section" ? "var(--c-accent)" : colorVar(props.h.color) }} />

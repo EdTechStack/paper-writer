@@ -16,6 +16,7 @@
         "backgroundColor": "#FFFFFF",
         "theme": "Light",
         "center": true,
+        "scrollBarStyle": "fluentOverlay",
         "dragDropEnabled": true
       }
     ]

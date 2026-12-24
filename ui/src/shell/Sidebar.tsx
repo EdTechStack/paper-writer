@@ -155,8 +155,7 @@ export function Sidebar() {
       pill.style.opacity = "0";
       return;
     }
-    // `offsetTop` is in unzoomed layout units; `top` is painted in the zoomed
-    // space, so convert (UI zoom 90–130 %). `top` instead of a transform: WebKit
+    // UI zoom 90–130 %: `zoomed` turns the offset into a CSS length. `top` instead of a transform: WebKit
     // scales transforms by the zoom factor and the pill would land on another row.
     const to = { top: `${zoomed(el.offsetTop)}px`, height: `${el.offsetHeight}px` };
     // Same target as the slide already running (or at rest): leave it alone.

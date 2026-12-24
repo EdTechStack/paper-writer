@@ -11,6 +11,9 @@ use tauri::http::{Request, Response, StatusCode};
 
 use crate::state::AppState;
 
+/// Custom asset schemes the app registers (and the UI addresses).
+pub const SCHEMES: [&str; 4] = ["twthumb", "twfile", "twpdf", "twpreview"];
+
 /// What a `twthumb://` URL points at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ThumbTarget {

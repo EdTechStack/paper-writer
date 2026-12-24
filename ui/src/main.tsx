@@ -20,6 +20,11 @@ installErrorReporting();
 const infoWindow = infoWindowFromHash();
 const previewProject = previewWindowProject();
 if (!isMac) {
+  // WebView2's menu offers Back, Refresh and Print; only text keeps it (Copy, Paste).
+  window.addEventListener("contextmenu", (e) => {
+    const text = e.target instanceof Element && e.target.closest("input, textarea, [contenteditable=true]");
+    if (!text && !getSelection()?.toString()) e.preventDefault();
+  });
   mountCaptionButtons(infoWindow === "about");
   // On the Mac the native menu closes them; the main window has the shell's keyboard map.
   if (infoWindow || previewProject || notesWindowParams()) closeWindowOnCtrlW();

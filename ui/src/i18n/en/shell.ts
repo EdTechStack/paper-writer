@@ -148,6 +148,7 @@ export const shell = {
   "shell.projects.folderMissing": "Folder not found",
   "shell.projects.locate": "Locate…",
   "shell.projects.locateTitle": "Locate “{name}”",
+  "shell.projects.openFailed": "Couldn’t open that folder",
   "shell.projects.locateFailed": "Couldn’t use that folder",
 
   // ── Settings (10A) ───────────────────────────────────────────────────────

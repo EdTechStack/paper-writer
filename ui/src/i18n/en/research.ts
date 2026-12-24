@@ -264,6 +264,7 @@ export const research = {
   // ── Highlights (07S) ─────────────────────────────────────────────────────
   "highlights.empty": "No highlights yet. Select text in the paper to highlight it.",
   "highlights.backToPaper": "Back to the paper",
+  "highlights.copied": "Highlight copied",
   "highlights.noMatch": "No highlights match this filter.",
   "highlights.showAllColors": "Show all colors",
 

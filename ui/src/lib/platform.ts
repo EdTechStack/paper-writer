@@ -31,6 +31,17 @@ export const computer = byPlatform({ mac: "Mac", windows: "PC", linux: "computer
 /** The primary modifier is down: ⌘ on the Mac (where ⌃-click is a right click), Ctrl elsewhere. */
 export const primaryKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (isMac ? e.metaKey : e.ctrlKey);
 
+/**
+ * Whether the real webview needs `http://<scheme>.localhost/…` URLs instead of
+ * custom schemes (WebView2). Deliberately ignores `VITE_TW_PLATFORM`: a Windows
+ * UI preview running in macOS WebKit still uses the custom schemes.
+ */
+export function detectHttpSchemes(nav: { userAgent?: string } | undefined): boolean {
+  return /Windows/i.test(nav?.userAgent ?? "");
+}
+
+export const usesHttpSchemes = detectHttpSchemes(typeof navigator === "undefined" ? undefined : navigator);
+
 /** Pick a value for a platform; Linux falls back to the Windows one. */
 export function byPlatform<T>(values: { mac: T; windows: T; linux?: T }, on: Platform = platform): T {
   if (on === "mac") return values.mac;

@@ -65,7 +65,7 @@ fn with_chrome<'a, R: Runtime>(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = lights;
-        b.decorations(false).shadow(true)
+        b.decorations(false).shadow(true).scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
     }
 }
 

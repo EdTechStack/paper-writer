@@ -1,4 +1,5 @@
 import { createSignal, Show } from "solid-js";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { CheckBold } from "~/design/icons";
 import { cx } from "./lib/overlay";
 import s from "./Avatar.module.css";
@@ -36,7 +37,7 @@ export function Avatar(props: AvatarProps) {
       aria-label={props.name}
     >
       <Show when={props.src && !failed()} fallback={<span class={s.initials}>{initials(props.name)}</span>}>
-        <img class={s.img} src={props.src!} alt="" onError={() => setFailed(true)} />
+        <img class={s.img} src={rewriteSchemeUrl(props.src!)} alt="" onError={() => setFailed(true)} />
       </Show>
       <Show when={props.badge}>
         <span class={s.badge}>

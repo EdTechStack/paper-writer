@@ -32,7 +32,6 @@ import {
 } from "~/ipc/client";
 import { ClockSmall } from "~/design/icons";
 import { KIND_LABEL } from "~/lib/format";
-import { registerAction } from "~/shell/actions";
 import { router } from "~/shell/router";
 import { bootstrap, refetchProjects } from "~/shell/stores";
 import { openBackupProjectSheet } from "./backupProjectSheet";
@@ -94,7 +93,6 @@ type Phase = { kind: "idle" } | { kind: "installing"; bytes: number; total: numb
 
 /** 00C New Project sheet (always mounted via `registerOverlay`). */
 export function NewProjectSheet() {
-  onMount(() => onCleanup(registerAction("project.new", () => openNewProjectSheet())));
   return (
     <Sheet
       open={open()}

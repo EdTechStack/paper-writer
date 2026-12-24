@@ -9,6 +9,7 @@
  * `scale = k × devicePixelRatio` (overview §6).
  */
 import type { PageSize, Rect } from "~/ipc/client";
+import { schemeUrl } from "~/ipc/scheme";
 import { rubberband } from "~/design/motion";
 
 export const TILE = 512;
@@ -195,8 +196,6 @@ export function tilesFor(w: number, h: number, scale: number): Tile[] {
   return out;
 }
 
-const windows = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
-
 /** `twpdf://<project>/<sha>/<page>/<scale>/<tx>_<ty>.png` (WebView2: `http://twpdf.localhost/…`). */
 export function tileUrl(projectId: string, sha: string, page: number, scale: string, tx: number, ty: number): string {
   return `${pdfBase(projectId)}/${sha}/${page}/${scale}/${tx}_${ty}.png`;
@@ -209,11 +208,11 @@ export function lowUrl(projectId: string, sha: string, page: number): string {
 
 /** First-page thumbnail (01D inspector). */
 export function thumbUrl(projectId: string, sha: string): string {
-  return windows ? `http://twthumb.localhost/paper/${projectId}/${sha}` : `twthumb://paper/${projectId}/${sha}`;
+  return schemeUrl("twthumb", `paper/${projectId}/${sha}`);
 }
 
 function pdfBase(projectId: string): string {
-  return windows ? `http://twpdf.localhost/${projectId}` : `twpdf://${projectId}`;
+  return schemeUrl("twpdf", projectId);
 }
 
 // ── Selection ↔ PDF rects ────────────────────────────────────────────────────

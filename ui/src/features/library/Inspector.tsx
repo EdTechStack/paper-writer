@@ -10,6 +10,7 @@ import { Button, cx, toast } from "~/components";
 import { Check } from "~/design/icons";
 import { move, setInstant, Swap } from "~/design/motion";
 import type { HighlightDto, PaperDetail } from "~/ipc/client";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { now } from "~/shell/stores";
 import { choosePdfFile } from "~/features/reader/missingPdf";
 import { highlightColor, projectLabel } from "./Cells";
@@ -103,7 +104,7 @@ export function Inspector(props: InspectorProps) {
                     </div>
                   }
                 >
-                  <img class={s.thumb} src={r().thumb_url!} alt="" draggable={false} />
+                  <img class={s.thumb} src={rewriteSchemeUrl(r().thumb_url!)} alt="" draggable={false} />
                 </Show>
               </div>
             </div>

@@ -277,7 +277,7 @@
   --c-bib-number: #b25e00; /* {2020} */
 }
 [data-chrome="pc"] {
-  --chrome-trailing: 146px;
+  --chrome-trailing: calc(146px / var(--ui-zoom, 1)); /* the buttons do not grow with the UI zoom */
   --c-caption-close: #c42b1c;
 }
 
