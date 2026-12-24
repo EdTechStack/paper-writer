@@ -9,6 +9,9 @@
 # the repo, in a temp folder) hold the public key and the higher version. The app
 # binary's own version comes from crates/app/Cargo.toml, which is restored on exit.
 set -euo pipefail
+# Throwaway proof build: skip fat LTO so the 7 GB Linux box can link it.
+export CARGO_PROFILE_RELEASE_LTO="${CARGO_PROFILE_RELEASE_LTO:-off}"
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS="${CARGO_PROFILE_RELEASE_CODEGEN_UNITS:-16}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 out="${1:-.context/update-packages}"
@@ -85,16 +88,31 @@ PY
   else
     "$tauri" build --bundles appimage,deb,rpm --config "$bundle_cfg" --config "$cfg"
   fi
-  # Same xz repack of the .deb as scripts/linux/build-packages.sh.
+  # Same repack as scripts/linux/build-packages.sh: xz .deb with `~` for a
+  # prerelease version (dpkg reads `0.9.0-rc.5` as newer than `0.9.0`).
   local deb
   while IFS= read -r deb; do
     local dtmp
     dtmp="$(mktemp -d)"
     dpkg-deb -R "$deb" "$dtmp/root"
+    sed -i -E '/^Version:/s/-/~/' "$dtmp/root/DEBIAN/control"
     dpkg-deb --root-owner-group -Zxz -z9 -b "$dtmp/root" "$deb.xz"
     mv "$deb.xz" "$deb"
     rm -rf "$dtmp"
   done < <(find "$target_dir/release/bundle/deb" -maxdepth 1 -name '*.deb' 2>/dev/null)
+  # Same 1 MB-block zstd repack of the AppImage as build-packages.sh.
+  local app
+  while IFS= read -r app; do
+    local atmp offset
+    atmp="$(mktemp -d)"
+    offset="$("$app" --appimage-offset)"
+    (cd "$atmp" && "$app" --appimage-extract >/dev/null)
+    mksquashfs "$atmp/squashfs-root" "$atmp/image" -comp zstd -Xcompression-level 19 -b 1M \
+      -root-owned -noappend -quiet -no-progress
+    { head -c "$offset" "$app"; cat "$atmp/image"; } >"$atmp/new"
+    install -m 0755 "$atmp/new" "$app"
+    rm -rf "$atmp"
+  done < <(find "$target_dir/release/bundle/appimage" -maxdepth 1 -name '*.AppImage' 2>/dev/null)
   local src
   src="$(find "$target_dir/release/bundle/appimage" -maxdepth 1 -name '*.AppImage' -print -quit)"
   install -m 0755 "$src" "$dest/PaperWriter_${ver}_${pkg_arch}.AppImage"

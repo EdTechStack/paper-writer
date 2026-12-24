@@ -341,6 +341,7 @@ impl UpdaterService {
             .filter(|_| !std::fs::read_to_string(failed_marker(app)).is_ok_and(|v| v == version));
         #[cfg(target_os = "linux")]
         if install && package.is_none() {
+            tracing::info!(%version, "updater: showing Download instead of an in-place install");
             self.set(app, UpdateState::Download { version: version.clone(), notes_url: Some(release_url(&version)) });
             return Ok(());
         }

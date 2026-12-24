@@ -94,15 +94,19 @@ echo "[$format/$case_name] old installed: $old_installed"
 install_pkexec() {
   local mode="$1"
   rm -f /usr/local/bin/pkexec
-  if [ "$mode" = ok ]; then
-    printf '#!/bin/sh\nexec "$@"\n' > /usr/local/bin/pkexec
-  else
-    printf '#!/bin/sh\nexit 126\n' > /usr/local/bin/pkexec
-  fi
+  case "$mode" in
+    ok) printf '#!/bin/sh\nexec "$@"\n' > /usr/local/bin/pkexec ;;
+    cancel) printf '#!/bin/sh\nexit 126\n' > /usr/local/bin/pkexec ;;
+    fail) printf '#!/bin/sh\nexit 127\n' > /usr/local/bin/pkexec ;;
+  esac
   chmod +x /usr/local/bin/pkexec
 }
 if [ "$format" != appimage ]; then
-  if [ "$case_name" = cancel ]; then install_pkexec fail; else install_pkexec ok; fi
+  case "$case_name" in
+    cancel) install_pkexec cancel ;;
+    failed) install_pkexec fail ;;
+    *) install_pkexec ok ;;
+  esac
 fi
 
 launch() {
@@ -160,13 +164,29 @@ case "$case_name" in
     ;;
   cancel)
     launch "$endpoint_good"
-    wait_for "old version back after cancelled prompt" 90 'test "$(startups | grep -c "$old_version")" -ge 2'
-    startups | grep -q "$new_version" && { echo "new version started after cancelled prompt"; exit 1; }
-    app_log | grep -q 'updater: install did not finish' || { echo "no cancelled-prompt warning"; exit 1; }
+    wait_for "old version back after closed prompt" 90 'test "$(startups | grep -c "$old_version")" -ge 2'
+    startups | grep -q "$new_version" && { echo "new version started after closed prompt"; exit 1; }
+    app_log | grep -q 'updater: the password prompt was closed' || { echo "no closed-prompt log line"; exit 1; }
     app_log | grep -q 'updater: update installed' && { echo "update reported installed"; exit 1; }
+    [ ! -f "$XDG_DATA_HOME/paper-writer/update-failed" ] || { echo "closed prompt wrote update-failed"; exit 1; }
     now="$(package_version)"
-    [ "$now" = "$old_installed" ] || { echo "package changed on cancelled prompt: $now"; exit 1; }
-    echo "[$format/cancel] ok: old $old_version started again, package unchanged"
+    [ "$now" = "$old_installed" ] || { echo "package changed on closed prompt: $now"; exit 1; }
+    echo "[$format/cancel] ok: old $old_version started again, nothing changed"
+    ;;
+  failed)
+    launch "$endpoint_good"
+    wait_for "failed install logged" 90 'app_log | grep -q "updater: install failed; offering the download"'
+    wait_for "old version restarted after failed install" 90 'test "$(startups | grep -c "$old_version")" -ge 2'
+    wait_for "next check shows Download" 90 'app_log | grep -q "updater: showing Download"'
+    startups | grep -q "$new_version" && { echo "new version started after failed install"; exit 1; }
+    app_log | grep -q 'updater: update installed' && { echo "update reported installed"; exit 1; }
+    marker="$XDG_DATA_HOME/paper-writer/update-failed"
+    [ -f "$marker" ] || { echo "update-failed marker missing"; exit 1; }
+    [ "$(cat "$marker")" = "$new_version" ] || { echo "update-failed has $(cat "$marker")"; exit 1; }
+    now="$(package_version)"
+    [ "$now" = "$old_installed" ] || { echo "package changed after failed install: $now"; exit 1; }
+    kill -0 "$launch_pid" 2>/dev/null || { echo "old app not running after failed install"; exit 1; }
+    echo "[$format/failed] ok: failed install remembered, next check offers Download"
     ;;
   bad-sig)
     [ -n "$endpoint_bad" ] || { echo "ENDPOINT_BAD missing"; exit 1; }
