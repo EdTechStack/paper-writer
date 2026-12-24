@@ -31,7 +31,6 @@ import {
   type Profile,
   type WritingLanguage,
 } from "~/ipc/client";
-import { openKeychainSheet } from "~/features/sync/KeychainSheet";
 import { useScreenReady } from "~/shell/screens";
 import { projects } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
@@ -211,7 +210,7 @@ function flowMessage(e: DeviceFlowEvent): string | null {
 }
 
 function GithubSection() {
-  const [account, { mutate, refetch }] = createResource(async () => {
+  const [account, { mutate }] = createResource(async () => {
     const r = await call(commands.githubAccount());
     return r.ok ? r.data : null;
   });
@@ -256,14 +255,10 @@ function GithubSection() {
   };
 
   const busy = () => flow().state === "starting" || flow().state === "code";
-  const keychainBlocked = () => account()?.keychain === "confirm" || account()?.keychain === "denied";
-  const allowKeychain = () => openKeychainSheet(account()?.keychain === "denied", () => void refetch());
   const subtitle = (a: GithubAccount | null | undefined) =>
     a
-      ? keychainBlocked()
-        ? `@${a.login} · ${t("sync.keychain.paused")}`
-        : a.needs_reconnect
-        ? `@${a.login} · Your sign-in expired. Reconnect to keep backing up.`
+      ? a.needs_reconnect
+        ? `@${a.login} · Reconnect to keep backing up to GitHub.`
         : `@${a.login}${a.name ? ` · ${a.name}` : ""} · signed in`
       : "Back up every version to a private repository you own.";
 
@@ -308,11 +303,6 @@ function GithubSection() {
               }
             >
               <div class={s.controls}>
-                <Show when={keychainBlocked()}>
-                  <Button variant="link" onClick={allowKeychain}>
-                    {t("sync.keychain.allow")}
-                  </Button>
-                </Show>
                 <Button variant="link" onClick={() => void signIn()}>
                   {account()?.needs_reconnect ? t("shell.settings.account.reconnect") : t("shell.settings.account.switchAccount")}
                 </Button>

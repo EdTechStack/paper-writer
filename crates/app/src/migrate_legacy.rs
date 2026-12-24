@@ -74,6 +74,8 @@ fn kc_err(e: keyring::Error) -> AppError {
     AppError::internal("Keychain error").with_detail(e.to_string())
 }
 
+/// Old items were created by the app itself and are read in-process (the prompt names
+/// Paper Writer); new ones go through Apple's `security` tool like every token now.
 impl Keychain for MacKeychain {
     fn get(&self, service: &str, account: &str) -> AppResult<Option<String>> {
         let entry = keyring::Entry::new(service, account).map_err(kc_err)?;
@@ -84,7 +86,7 @@ impl Keychain for MacKeychain {
         }
     }
     fn set(&self, service: &str, account: &str, value: &str) -> AppResult<()> {
-        keyring::Entry::new(service, account).and_then(|e| e.set_password(value)).map_err(kc_err)
+        tw_core::keychain::write(service, account, value)
     }
     fn delete(&self, service: &str, account: &str) -> AppResult<()> {
         let entry = keyring::Entry::new(service, account).map_err(kc_err)?;
@@ -204,16 +206,18 @@ fn aside_path(new_data: &Path) -> PathBuf {
 /// Best effort: a denied or failed item is logged and the user signs in again;
 /// it never blocks the marker (that would prompt on every launch).
 fn move_keychain(m: &Migration, keychain: &dyn Keychain) -> usize {
+    use crate::services::overleaf::token as overleaf;
+    // (account, service the current app reads it from)
     let mut accounts = Vec::new();
     if let Ok(account) = fsutil::read_toml::<RememberedAccount>(&m.new_data.join("github.toml")) {
-        accounts.push(github::token::keychain_account(&account.login));
+        accounts.push((github::token::keychain_account(&account.login), github::token::KEYCHAIN_SERVICE));
     }
-    accounts.push(crate::services::overleaf::token::KEYCHAIN_ACCOUNT.to_string());
+    accounts.push((overleaf::KEYCHAIN_ACCOUNT.to_string(), overleaf::KEYCHAIN_SERVICE));
     let mut moved = 0;
-    for account in accounts {
+    for (account, service) in accounts {
         let step = || -> AppResult<bool> {
             let Some(value) = keychain.get(product::LEGACY_NAME, &account)? else { return Ok(false) };
-            keychain.set(product::NAME, &account, &value)?;
+            keychain.set(service, &account, &value)?;
             keychain.delete(product::LEGACY_NAME, &account)?;
             Ok(true)
         };
@@ -393,8 +397,14 @@ mod tests {
         keys.set(product::LEGACY_NAME, "overleaf", "ol-token").unwrap();
         let out = run_with(&m, &keys).unwrap();
         assert_eq!(out.keychain_moved, 2);
-        assert_eq!(keys.get(product::NAME, "github:lenahoffmann").unwrap().as_deref(), Some("gh-token"));
-        assert_eq!(keys.get(product::NAME, "overleaf").unwrap().as_deref(), Some("ol-token"));
+        assert_eq!(
+            keys.get(github::token::KEYCHAIN_SERVICE, "github:lenahoffmann").unwrap().as_deref(),
+            Some("gh-token")
+        );
+        assert_eq!(
+            keys.get(crate::services::overleaf::token::KEYCHAIN_SERVICE, "overleaf").unwrap().as_deref(),
+            Some("ol-token")
+        );
         assert_eq!(keys.get(product::LEGACY_NAME, "github:lenahoffmann").unwrap(), None);
         assert_eq!(keys.get(product::LEGACY_NAME, "overleaf").unwrap(), None);
     }

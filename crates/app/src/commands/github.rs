@@ -70,17 +70,6 @@ pub async fn github_sign_out(state: State<'_, AppState>) -> AppResult<()> {
     Ok(())
 }
 
-/// The user continued past the Keychain note (Settings › Account "Allow access…" or
-/// the sheet after an update): read the sign-in, which shows the macOS prompt once.
-#[tauri::command]
-#[specta::specta]
-pub async fn github_allow_keychain(state: State<'_, AppState>) -> AppResult<Option<GithubAccount>> {
-    let github = state.github.clone();
-    let account = crate::services::blocking(move || github.allow_keychain()).await?;
-    state.sync.wake();
-    Ok(account)
-}
-
 /// 11F name field: GitHub naming rules + availability (`GET /repos/{login}/{name}`).
 /// A private repository the app can't access also reads as available; creation then
 /// reports the conflict.

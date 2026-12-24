@@ -6,6 +6,13 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- No more Keychain password dialogs after updates or during backups: the GitHub
+  and Overleaf sign-ins are now stored through Apple's `security` tool, which
+  keeps access across every Paper Writer update. Sign in to GitHub once more
+  after updating (Settings › Account › Reconnect).
+
 ## [0.9.0-rc.5] - 2026-12-24
 
 ### Fixed
@@ -14,6 +21,14 @@ All notable changes to Paper Writer are documented here. The format follows
   sign-in in the Keychain, and Paper Writer explains the dialog first. Choosing
   Deny no longer brings the dialog back again and again: backups pause, and
   Settings › Account offers Allow Access….
+- The editor shows syntax colours and spelling marks again (release builds
+  blocked WebAssembly).
+- With Reduce Motion on, a new highlight in a PDF is visible right away.
+- Text recovered after a crash is compiled without waiting for the next key.
+- Restore, compare and autosave no longer fail while a file is being replaced.
+- LaTeX builds a PDF even when a folder name contains `~`, `%` or `#`.
+- TeX Live includes the packages for marked changes and PDF/A export; an
+  installed TeX Live is offered the update in Settings.
 
 ## [0.9.0-rc.4] - 2026-12-23
 
