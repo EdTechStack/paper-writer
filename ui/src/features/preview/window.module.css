@@ -19,7 +19,7 @@
   padding-right: max(14px, var(--chrome-trailing));
 }
 :global([data-chrome="pc"]) .toolbar {
-  padding-left: 20px;
+  padding-left: max(20px, var(--chrome-leading));
 }
 .lights {
   flex-shrink: 0;

@@ -79,7 +79,13 @@ fn with_chrome<'a, R: Runtime>(
 /// so the app quits as it did before Issue 2 (no window left).
 pub fn setup_main<R: Runtime>(window: &WebviewWindow<R>) {
     setup(window);
+    #[cfg(target_os = "linux")]
+    {
+        // GDK must be asked on the main thread; commands read the cached answer.
+        let _ = WAYLAND.set(gtk_wayland());
+    }
     let app = window.app_handle().clone();
+    crate::caption::install_layout_listener(&app);
     window.on_window_event(move |e| {
         if matches!(e, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
             close_all_preview_windows(&app);
@@ -176,11 +182,8 @@ pub fn open_preview_window<R: Runtime>(app: &AppHandle<R>, state: &AppState, pro
         .map(|p| format!("Preview — {}", p.title))
         .unwrap_or_else(|| "Preview".into());
     let saved = read_ui_file(&root).preview_window;
-    let frame = saved
-        .as_ref()
-        .filter(|s| frame_visible(app, s))
-        .cloned()
-        .unwrap_or_else(|| default_frame(app, FrameSlot::Preview));
+    let wayland = is_wayland();
+    let frame = restored_frame(wayland, saved, |s| frame_visible(app, s), || default_frame(app, FrameSlot::Preview));
 
     let label = preview_label(&project_id.to_string());
     let url = WebviewUrl::App(PathBuf::from(format!("#preview-window={project_id}")));
@@ -191,7 +194,9 @@ pub fn open_preview_window<R: Runtime>(app: &AppHandle<R>, state: &AppState, pro
         .theme(Some(tauri::Theme::Light))
         .background_color(tauri::webview::Color(255, 255, 255, 255))
         .focused(true);
-    if let (Some(x), Some(y)) = (frame.x, frame.y) {
+    if let (Some(x), Some(y)) = (frame.x, frame.y)
+        && !wayland
+    {
         b = b.position(x, y);
     }
     let w = with_chrome(b, PREVIEW_TRAFFIC_LIGHTS)
@@ -234,19 +239,71 @@ fn watch_frame<R: Runtime>(
     });
 }
 
+#[cfg(target_os = "linux")]
+static WAYLAND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "linux")]
+fn gtk_wayland() -> bool {
+    use gtk::prelude::*;
+    gtk::gdk::Display::default().map(|d| d.backend().is_wayland()).unwrap_or(false)
+}
+
+/// Wayland has no global window coordinates: frames keep only their size.
+fn is_wayland() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        *WAYLAND.get().unwrap_or(&false)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+/// The frame to save: Wayland stores size only (the compositor owns position).
+fn saved_frame(wayland: bool, pos: Option<(f64, f64)>, size: (f64, f64), zoom: Option<f64>) -> PreviewWindowState {
+    let pos = if wayland { None } else { pos };
+    PreviewWindowState { x: pos.map(|p| p.0), y: pos.map(|p| p.1), width: size.0, height: size.1, zoom }
+}
+
+/// The frame to restore: Wayland drops the saved position and keeps the size,
+/// without asking whether the old position was on a screen.
+fn restored_frame(
+    wayland: bool,
+    saved: Option<PreviewWindowState>,
+    on_screen: impl FnOnce(&PreviewWindowState) -> bool,
+    default: impl FnOnce() -> PreviewWindowState,
+) -> PreviewWindowState {
+    match saved {
+        Some(saved) if wayland => PreviewWindowState { x: None, y: None, ..saved },
+        Some(saved) if on_screen(&saved) => saved,
+        _ => default(),
+    }
+}
+
 fn save_frame<R: Runtime>(w: &WebviewWindow<R>, root: &Path, slot: FrameSlot) {
     if w.is_minimized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) {
         return;
     }
     let Ok(scale) = w.scale_factor() else { return };
-    let (Ok(pos), Ok(size)) = (w.outer_position(), w.inner_size()) else { return };
-    let pos = pos.to_logical::<f64>(scale);
+    let Ok(size) = w.inner_size() else { return };
+    let wayland = is_wayland();
+    let pos = if wayland {
+        None
+    } else {
+        match w.outer_position() {
+            Ok(pos) => {
+                let pos = pos.to_logical::<f64>(scale);
+                Some((pos.x, pos.y))
+            }
+            Err(_) => return,
+        }
+    };
     let size = size.to_logical::<f64>(scale);
     let r = update_ui_file(root, |f| {
         let slot = slot.slot(f);
         let zoom = slot.as_ref().and_then(|s| s.zoom);
-        *slot =
-            Some(PreviewWindowState { x: Some(pos.x), y: Some(pos.y), width: size.width, height: size.height, zoom });
+        *slot = Some(saved_frame(wayland, pos, (size.width, size.height), zoom));
     });
     if let Err(e) = r {
         tracing::warn!(error = %e, ?slot, "saving the window frame failed");
@@ -262,7 +319,11 @@ fn monitor_rect(m: &tauri::Monitor) -> (f64, f64, f64, f64) {
 }
 
 /// A saved frame is restored only if ≥ 100×100 of it is on a connected screen.
+/// Wayland restores size only (the compositor places the window).
 fn frame_visible<R: Runtime>(app: &AppHandle<R>, s: &PreviewWindowState) -> bool {
+    if is_wayland() {
+        return true;
+    }
     let (Some(x), Some(y)) = (s.x, s.y) else { return true };
     app.available_monitors().unwrap_or_default().iter().any(|m| {
         let (mx, my, mw, mh) = monitor_rect(m);
@@ -277,6 +338,9 @@ fn frame_visible<R: Runtime>(app: &AppHandle<R>, s: &PreviewWindowState) -> bool
 fn default_frame<R: Runtime>(app: &AppHandle<R>, slot: FrameSlot) -> PreviewWindowState {
     let (mut width, mut height) = slot.default_size();
     let mut frame = PreviewWindowState { x: None, y: None, width, height, zoom: None };
+    if is_wayland() {
+        return frame;
+    }
     let Some(main) = app.get_webview_window("main") else { return frame };
     let (Ok(scale), Ok(pos), Ok(size)) = (main.scale_factor(), main.outer_position(), main.outer_size()) else {
         return frame;
@@ -373,11 +437,8 @@ pub fn open_notes_window<R: Runtime>(
     let project = state.store.require_project(project_id)?;
     let root = project.path.clone();
     let saved = read_ui_file(&root).notes_window;
-    let frame = saved
-        .as_ref()
-        .filter(|s| frame_visible(app, s))
-        .cloned()
-        .unwrap_or_else(|| default_frame(app, FrameSlot::Notes));
+    let wayland = is_wayland();
+    let frame = restored_frame(wayland, saved, |s| frame_visible(app, s), || default_frame(app, FrameSlot::Notes));
 
     let label = notes_label(&project_id.to_string());
     let url = WebviewUrl::App(PathBuf::from(notes_window_hash(project_id, note_id.as_deref())));
@@ -388,7 +449,9 @@ pub fn open_notes_window<R: Runtime>(
         .theme(Some(tauri::Theme::Light))
         .background_color(tauri::webview::Color(255, 255, 255, 255))
         .focused(true);
-    if let (Some(x), Some(y)) = (frame.x, frame.y) {
+    if let (Some(x), Some(y)) = (frame.x, frame.y)
+        && !wayland
+    {
         b = b.position(x, y);
     }
     let w = with_chrome(b, PREVIEW_TRAFFIC_LIGHTS)
@@ -494,6 +557,32 @@ mod tests {
         assert!(!is_info_label("main"));
         assert_eq!(ABOUT_HASH, "#about-window");
         assert_eq!(ACKNOWLEDGEMENTS_HASH, "#acknowledgements-window");
+    }
+
+    #[test]
+    fn wayland_saves_and_restores_only_the_size() {
+        let state = saved_frame(true, Some((100.0, 200.0)), (720.0, 900.0), Some(1.0));
+        assert_eq!(state, PreviewWindowState { x: None, y: None, width: 720.0, height: 900.0, zoom: Some(1.0) });
+        let restored = restored_frame(
+            true,
+            Some(PreviewWindowState { x: Some(100.0), y: Some(200.0), width: 800.0, height: 600.0, zoom: None }),
+            |_| panic!("Wayland must not check screens"),
+            || panic!("Wayland must restore the saved size"),
+        );
+        assert_eq!(restored, PreviewWindowState { x: None, y: None, width: 800.0, height: 600.0, zoom: None });
+    }
+
+    #[test]
+    fn x11_keeps_the_window_position() {
+        let state = saved_frame(false, Some((100.0, 200.0)), (720.0, 900.0), None);
+        assert_eq!(
+            state,
+            PreviewWindowState { x: Some(100.0), y: Some(200.0), width: 720.0, height: 900.0, zoom: None }
+        );
+        let off_screen =
+            PreviewWindowState { x: Some(-5000.0), y: Some(10.0), width: 720.0, height: 900.0, zoom: None };
+        let default = PreviewWindowState { x: None, y: None, width: 720.0, height: 900.0, zoom: None };
+        assert_eq!(restored_frame(false, Some(off_screen), |_| false, || default.clone()), default);
     }
 
     #[test]

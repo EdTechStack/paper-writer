@@ -75,6 +75,11 @@
 A11Y	Focus, zoom & contrast	1IT1-0	1IT2-0
 ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 16C	Windows — App menu open	a32RD	a32UA
+17A	Linux — Window buttons	a35M1	a35SF
+17A-kde	Linux — Window buttons: KDE three right	a35M1	a35SF
+17A-left	Linux — Window buttons: left, sidebar open	a35M1	a35SF
+17A-left-collapsed	Linux — Window buttons: left, sidebar collapsed	a35M1	a35SF
+17A-split	Linux — Window buttons: split	a35M1	a35SF
 17C	Linux — Safe graphics	a34YN	a34YO
 17C-changed	Linux — Safe graphics — Switched on	a34YN	a34YO
 17C-auto	Linux — Safe graphics — Turned on by app	a34YN	a34YO

@@ -223,6 +223,7 @@
   --toolbar-h: 52px;
   /* Free space at the right end of a title bar for the window buttons (16A): none on the
      Mac; elsewhere 138 px of buttons + 16 px, from the content edge (window - 8 px). */
+  --chrome-leading: 0px;
   --chrome-trailing: 0px;
   --inspector-w: 340px;
   --control-h: 30px;

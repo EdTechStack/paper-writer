@@ -50,6 +50,14 @@ export const commands = {
 	appInteractive: (ui: string | null) => typedError<number, AppError>(__TAURI_INVOKE("app_interactive", { ui })),
 	/**  Windows: where the page draws its maximize button, so the native one lies over it. */
 	captionPlace: (rect: CaptionRect) => typedError<null, AppError>(__TAURI_INVOKE("caption_place", { rect })),
+	captionLayout: () => typedError<CaptionLayout, AppError>(__TAURI_INVOKE("caption_layout")),
+	captionDoubleClick: () => typedError<null, AppError>(__TAURI_INVOKE("caption_double_click")),
+	captionWindowState: () => typedError<CaptionWindowState, AppError>(__TAURI_INVOKE("caption_window_state")),
+	/**
+	 *  Right click on the title bar: ask the desktop for its window menu. Wayland
+	 *  compositors and some X11 WMs do not offer one; this is best-effort.
+	 */
+	captionWindowMenu: (x: number | null, y: number | null) => typedError<null, AppError>(__TAURI_INVOKE("caption_window_menu", { x, y })),
 	/**  Edit commands of the drawn app menu: presses the real keys for the focused field. */
 	editPressKey: (edit: EditKey) => typedError<null, AppError>(__TAURI_INVOKE("edit_press_key", { edit })),
 	/**
@@ -575,6 +583,7 @@ export const events = {
 	vcsHistory: makeEvent<HistoryChanged, HistoryChanged>("vcs://history"),
 	vcsStatus: makeEvent<VcsStatus, VcsStatus>("vcs://status"),
 	windowCaption: makeEvent<CaptionEvent, CaptionEvent>("window://caption"),
+	windowCaptionLayout: makeEvent<CaptionLayout, CaptionLayout>("window://caption-layout"),
 	windowNotes: makeEvent<NotesWindowEvent, NotesWindowEvent>("window://notes"),
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
@@ -816,12 +825,21 @@ export type CachedPart = {
 	title: string,
 };
 
+/**  A window button the page draws off the Mac. */
+export type CaptionButton = "minimize" | "maximize" | "close";
+
 /**
  *  The native button over the page's maximize button (Windows, `caption.rs`), sent only to
  *  its own window.
  */
 export type CaptionEvent = {
 	state: CaptionState,
+};
+
+/**  The desktop's button layout (`gtk-decoration-layout`): each side in drawing order. */
+export type CaptionLayout = {
+	left: CaptionButton[],
+	right: CaptionButton[],
 };
 
 /**  The maximize button in physical pixels of the window's page. */
@@ -835,6 +853,16 @@ export type CaptionRect = {
 export type CaptionState = "none" | "hover" | "pressed" | 
 /**  Pressed and released on the button; `Hover` came just before. */
 "click";
+
+/**
+ *  Window state the page needs beyond maximized/full screen: tiled windows
+ *  keep the 1 px edge but lose the rounded corners and the corner gap.
+ */
+export type CaptionWindowState = {
+	maximized: boolean,
+	tiled: boolean,
+	fullscreen: boolean,
+};
 
 /**  Where the editor puts the cursor after a restore. */
 export type ChangeLocation = {

@@ -11,6 +11,8 @@
 import { setProjectNav } from "./projectNav";
 import { registerScreen, frame } from "./screens";
 import { openShortcuts } from "./KeyboardShortcutsSheet";
+import { forceCaptionLayout, GNOME_LAYOUT, KDE_LAYOUT, LEFT_LAYOUT, SPLIT_LAYOUT } from "./captionLayout";
+import { setSidebarCollapsed } from "./ui";
 
 const DEMO_COUNTS = { library: 128, reading: 3, notes: 46, citations: 64, history: "v24" } as const;
 
@@ -62,6 +64,49 @@ export function registerShellScreens() {
       setProjectNav(MANUSCRIPT_NAV());
       await frame();
       openShortcuts();
+    },
+  });
+
+  // Issue 9, board 17A: the same shell with each Linux button layout forced.
+  const home = { kind: "home" as const, filter: "all" as const };
+  registerScreen("17A", {
+    description: "Linux window buttons — GNOME: close only, right",
+    route: home,
+    setup: () => {
+      setSidebarCollapsed(false);
+      forceCaptionLayout(GNOME_LAYOUT);
+    },
+  });
+  registerScreen("17A-kde", {
+    description: "Linux window buttons — KDE: minimize, maximize, close, right",
+    route: home,
+    setup: () => {
+      setSidebarCollapsed(false);
+      forceCaptionLayout(KDE_LAYOUT);
+    },
+  });
+  registerScreen("17A-left", {
+    description: "Linux window buttons — three on the left, sidebar open",
+    route: home,
+    setup: () => {
+      setSidebarCollapsed(false);
+      forceCaptionLayout(LEFT_LAYOUT);
+    },
+  });
+  registerScreen("17A-left-collapsed", {
+    description: "Linux window buttons — three on the left, sidebar collapsed",
+    route: home,
+    setup: () => {
+      setSidebarCollapsed(true);
+      forceCaptionLayout(LEFT_LAYOUT);
+    },
+  });
+  registerScreen("17A-split", {
+    description: "Linux window buttons — close left, maximize right (elementary OS)",
+    route: home,
+    setup: () => {
+      setSidebarCollapsed(true);
+      forceCaptionLayout(SPLIT_LAYOUT);
     },
   });
 

@@ -11,14 +11,14 @@
   padding-inline: var(--content-pad-x) max(var(--content-pad-x), var(--chrome-trailing));
 }
 .collapsed {
-  padding-inline: 14px max(14px, var(--chrome-trailing));
+  padding-inline: max(14px, var(--chrome-leading)) max(14px, var(--chrome-trailing));
 }
 /* Column layout: the grid owns the gutters, so the bar has none. */
 .columnsMode {
   padding-inline: 0;
 }
 .columnsMode.collapsed {
-  padding-inline: 14px 0;
+  padding-inline: max(14px, var(--chrome-leading)) 0;
 }
 .columns {
   display: grid;
