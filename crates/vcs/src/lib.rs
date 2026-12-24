@@ -58,6 +58,19 @@ pub(crate) fn git_err(context: &str) -> impl FnOnce(git2::Error) -> AppError + '
     move |e| AppError::internal(context.to_string()).with_detail(e.message().to_string())
 }
 
+/// Run a git call that reads the working folder. The app and other programs replace files at any
+/// time; git gives up when a file changes between its look at the size and the read, so look again.
+pub fn settled<T>(mut read: impl FnMut() -> Result<T, git2::Error>) -> Result<T, git2::Error> {
+    use git2::ErrorClass::{Filesystem, Os};
+    for _ in 0..5 {
+        match read() {
+            Err(e) if matches!(e.class(), Os | Filesystem) => std::thread::sleep(std::time::Duration::from_millis(40)),
+            done => return done,
+        }
+    }
+    read()
+}
+
 /// Commit author. `None` fields fall back to the user's git config, then to "Paper Writer".
 #[derive(Debug, Clone, Default)]
 pub struct Author {

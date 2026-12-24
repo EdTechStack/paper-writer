@@ -12,9 +12,9 @@ use tw_core::{AppError, AppResult};
 
 use crate::area::Area;
 use crate::commit::{Scope, diff_tree_workdir};
-use crate::git_err;
 use crate::history::resolve_in;
 use crate::repo::open;
+use crate::{git_err, settled};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RestoreOutcome {
@@ -144,8 +144,8 @@ fn area_diff(
     let only: Option<HashSet<&str>> = only.filter(|p| !p.is_empty()).map(|p| p.iter().map(String::as_str).collect());
     let mut opts = git2::DiffOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true);
-    let diff =
-        repo.diff_tree_to_workdir(tree, Some(&mut opts)).map_err(git_err("Could not compare with the version"))?;
+    let diff = settled(|| repo.diff_tree_to_workdir(tree, Some(&mut opts)))
+        .map_err(git_err("Could not compare with the version"))?;
     let mut out = BTreeMap::new();
     for d in diff.deltas() {
         let Some(path) = d.new_file().path().or_else(|| d.old_file().path()) else { continue };
