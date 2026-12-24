@@ -43,7 +43,7 @@ rm -f "$dist"/template-uni-ms-thesis-*.tar.zst*
 "$COMPONENTS_ROOT/lib/pack-template-uni-ms.sh" "$dist"
 "$COMPONENTS_ROOT/lib/pack-dicts.sh" "$dist"
 
-# 3. Dev manifest (unsigned, file:// URLs). make-manifest.py needs Python ≥ 3.11 (tomllib).
+# 3. Dev manifest (unsigned, file:// URLs).
 py=python3
 for c in python3.13 python3.12 python3.11; do command -v "$c" >/dev/null && { py="$c"; break; }; done
 "$py" -I "$COMPONENTS_ROOT/lib/make-manifest.py" \

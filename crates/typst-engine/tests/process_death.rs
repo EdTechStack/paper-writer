@@ -110,8 +110,8 @@ fn engine_survives_a_finished_spawning_thread() {
     let pid = child.id();
     std::thread::sleep(Duration::from_millis(250));
     assert!(alive(pid), "engine {pid} died when its spawning thread ended");
-    let status = Command::new("kill").args(["-9", &format!("-{pid}")]).status().unwrap();
-    assert!(status.success(), "kill engine process group");
+    let tree = ProcessTree::adopt(pid);
+    tree.kill();
     let _ = child.wait();
 }
 
