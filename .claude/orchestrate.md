@@ -66,3 +66,7 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
   `scripts/vite.sh` per worktree and run the copy directly (`TW_DEV_PORT` picks the Vite).
 - DSSIM ≤ 0.02 is reachable only for simple screens. Text-heavy ones stay at 0.1–0.5 even when right: judge side by side.
 - For a motion-only issue an interactive gate (Motion Lab) replaced Paper and worked.
+- Vite pictures don't show release faults (CSP). Also run `cargo xtask snap --bundled` before the review ends.
+- Tests with `TW_ENGINE_BIN` or `TW_TEX_ROOT` are skipped or thin without them. Set both once per issue, and compare
+  failures with `main` before you blame the branch.
+- Snapshots stop waiting after 8 s and shoot anyway: an empty picture can be a slow disk. Repeat it before you debug.
