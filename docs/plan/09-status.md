@@ -25,8 +25,17 @@ Both arrive through `main` → `08/lead`; merge `08/lead` again before the revie
 |---|---|---|---|---|
 | build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | running since 2026-12-24 |
 | services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | running since 2026-12-24 |
-| engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | running since 2026-12-24 |
-| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | running since 2026-12-24 |
+| engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
+| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | reviewed; back at the worker for deep links and small fixes |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | running since 2026-12-24 |
 | packages | 2 | 1536 | | |
 | integrate | 3 | 1537 | | |
+
+## Notes
+- **Merge rule:** `build`, `services` and `webview` hold 8978 files of `.pnpm-store` (170 MB) in their history, from a wrong
+  variable in `scripts/linux/Dockerfile` (fixed). Take these branches into the lead only with `git merge --squash`, drop
+  `.pnpm-store`, then commit. Delete the remote slice branches after the run.
+- For `packages`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
+  `scrub_appimage_env()`: WebKit starts a new web process then, without the AppImage's `LD_LIBRARY_PATH`.
+- A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
+- CTAN mirrors sometimes have a bad certificate: a CI run without components then fails at "Smoke (Typst)". Run again.
