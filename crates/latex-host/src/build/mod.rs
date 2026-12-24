@@ -318,9 +318,19 @@ impl Runner {
             format!("-output-directory={}", dir.display()),
             base.into(),
             "mylatexformat.ltx".into(),
-            self.main_file().display().to_string(),
+            self.source_arg(&self.main_file()),
         ];
         self.run_program(&program, &args, &self.root, self.timeout).await
+    }
+
+    /// `file` for TeX's command line, relative to the project folder (the passes run there).
+    /// TeX reads this argument as source text, so a `~`, `%` or `#` in the name of a folder
+    /// above the project would break it.
+    fn source_arg(&self, file: &Path) -> String {
+        match file.strip_prefix(&self.root) {
+            Ok(relative) => format!("./{}", relative.display()),
+            Err(_) => file.display().to_string(),
+        }
     }
 
     /// One `pdflatex`/`lualatex`/`xelatex` pass.
@@ -345,7 +355,7 @@ impl Runner {
         } else {
             self.main_file()
         };
-        args.push(main.display().to_string());
+        args.push(self.source_arg(&main));
         let run = self.run_program(&program, &args, &self.root, self.timeout).await?;
         let log = std::fs::read_to_string(self.log_path()).unwrap_or_default();
         Ok(Pass {

@@ -23,6 +23,9 @@ import re
 import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+# Raise it when `TEXLIVE_PACKAGES` changes within one TeX Live year, so that people who have
+# the older pack get an update. The version stays the year: apps find the pack by it.
+TEX_REVISION = 1
 UNIVERSAL_TARGETS = {"universal-apple-darwin": ["aarch64-apple-darwin", "x86_64-apple-darwin"]}
 
 
@@ -83,7 +86,7 @@ def main():
         # A universal macOS archive is one file listed for both Mac targets.
         targets = UNIVERSAL_TARGETS.get(m.group(2), [m.group(2)])
         for target in targets:
-            comps.append(entry(p, base, id="tex", version=m.group(1), label="TeX Live",
+            comps.append(entry(p, base, id="tex", version=m.group(1), revision=TEX_REVISION, label="TeX Live",
                                detail="pdfLaTeX · XeLaTeX · LuaLaTeX · biber", target=target))
 
     for p in sorted(glob.glob(os.path.join(a.dist, "fonts-thesis-*.tar.zst"))):

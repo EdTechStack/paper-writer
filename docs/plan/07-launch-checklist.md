@@ -264,7 +264,13 @@ cargo xtask release 0.9.0-rc.4 --push
 - [ ] About shows `0.9.0 (rc.4)`; no error row, no modal while typing.
 - [ ] Note whether macOS asks for Keychain access (GitHub/Overleaf tokens) after
       the update. Ad-hoc builds get a new code identity per release, so one
-      "Always Allow" prompt per update is a known limit until a Developer ID.
+      "Always Allow" prompt per update is a known limit until a Developer ID
+      (owner, 2026-12-24: Developer ID later).
+- [ ] rc.4 asked again and again after Deny (fixed in rc.5). Update rc.4 → rc.5:
+      the "One more step after the update" sheet appears before the macOS
+      dialog; Deny shows "Backups are paused" (no repeated dialog); Settings ›
+      Account › Allow Access… brings the dialog back once; Always Allow → no
+      more prompts until the next update.
 - [ ] This proves an ad-hoc signed app replaces itself; if it fails, stop the
       launch and fix the updater before the public release.
 

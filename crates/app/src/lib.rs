@@ -95,6 +95,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::github::github_sign_in,
             commands::github::github_cancel_sign_in,
             commands::github::github_sign_out,
+            commands::github::github_allow_keychain,
             commands::github::github_check_name,
             commands::github::github_create_repo,
             commands::github::github_wait_repo_access,

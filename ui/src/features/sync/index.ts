@@ -10,6 +10,7 @@ import { toast } from "~/components";
 import { t } from "~/i18n";
 import { registerSettingsPane } from "~/features/settings";
 import { ConflictSheetHost } from "./ConflictSheet";
+import { KeychainSheetHost } from "./KeychainSheet";
 import { OpenFromGithubHost } from "./OpenFromGithub";
 import { SyncPane } from "./SyncPane";
 import { backupNow, listenSyncEvents } from "./store";
@@ -18,6 +19,7 @@ import "./screens";
 registerSettingsPane("sync", SyncPane);
 registerOverlay("sync-conflict", ConflictSheetHost);
 registerOverlay("open-from-github", OpenFromGithubHost);
+registerOverlay("github-keychain", KeychainSheetHost);
 listenSyncEvents();
 registerAction("backup.now", () => {
   const r = router.current();
@@ -32,4 +34,5 @@ registerAction("backup.now", () => {
 export { SyncBanners } from "./Banners";
 export { BackupIndicator } from "./BackupIndicator";
 export { closeConflictReview, openConflictReview } from "./store";
+export { openKeychainSheet } from "./KeychainSheet";
 export { openOpenFromGithub, closeOpenFromGithub } from "./openFromGithubRequest";

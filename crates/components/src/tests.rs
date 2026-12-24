@@ -25,6 +25,7 @@ struct Fixture {
 
 fn entry(id: &str, version: &str, url: String, bytes: &[u8], key: Option<&TestKey>) -> ManifestEntry {
     ManifestEntry {
+        revision: 0,
         id: id.into(),
         version: version.into(),
         label: None,
@@ -254,6 +255,33 @@ async fn installs_signed_components_with_extras_and_packages() {
     assert!(!d.join("typst-engine/0.15.1").exists());
     assert!(mgr.installed().latest("typst-engine").is_none());
     assert!(matches!(mgr.remove("typst-engine"), Err(ComponentError::NotFound(_))));
+}
+
+/// More packages for the same TeX Live year: everybody who has the older pack is offered the new one.
+#[tokio::test]
+async fn a_new_pack_of_the_same_version_is_an_update() {
+    let f = Fixture::new().await;
+    let mut manifest = f.standard_manifest().await;
+    f.publish(&manifest).await;
+    let mgr = f.manager();
+    mgr.install(&["typst-engine".into()], recorder().0).await;
+
+    f.server.reset().await;
+    let engine = archive(f.work.path(), "engine2", &[("tw-typst-engine", b"second pack")]);
+    f.serve("/engine2.tar.zst", engine.clone()).await;
+    manifest.components[0] = ManifestEntry {
+        revision: 1,
+        ..entry("typst-engine", "0.15.1", f.url("/engine2.tar.zst"), &engine, Some(&f.key))
+    };
+    f.publish(&manifest).await;
+    let mgr = f.manager();
+    mgr.refresh().await;
+    let state = |o: crate::model::ComponentsOverview| o.components[0].state.clone();
+    assert_eq!(state(mgr.overview().await), ComponentState::UpdateAvailable);
+
+    mgr.install(&["typst-engine".into()], recorder().0).await;
+    assert_eq!(state(mgr.overview().await), ComponentState::Installed);
+    assert_eq!(std::fs::read(f.dir().join("typst-engine/0.15.1/tw-typst-engine")).unwrap(), b"second pack");
 }
 
 #[tokio::test]

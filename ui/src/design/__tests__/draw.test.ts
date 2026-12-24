@@ -65,8 +65,11 @@ describe("paintIn", () => {
 
   it("fades only under reduced motion", () => {
     setReducedMotionOverride(true);
-    paintIn(document.createElement("span"), "left");
+    const el = document.createElement("span");
+    el.style.transform = "scaleX(0)";
+    paintIn(el, "left");
 
+    expect(el.style.transform).toBe("");
     expect(calls[0]!.to).toEqual({ opacity: [0, 1] });
     expect(calls[0]!.transition).toMatchObject({ duration: 0.15 });
   });
