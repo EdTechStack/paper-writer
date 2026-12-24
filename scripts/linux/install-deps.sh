@@ -22,4 +22,6 @@ sudo_cmd=""
 [ "$(id -u)" -ne 0 ] && sudo_cmd="sudo"
 $sudo_cmd apt-get update
 DEBIAN_FRONTEND=noninteractive $sudo_cmd apt-get install -y --no-install-recommends "${pkgs[@]}"
+# GitHub's runner images carry an old CA bundle; CTAN mirrors now use newer roots.
+DEBIAN_FRONTEND=noninteractive $sudo_cmd apt-get install -y --only-upgrade ca-certificates
 $sudo_cmd rm -rf /var/lib/apt/lists/*
