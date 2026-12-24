@@ -464,6 +464,7 @@ pub fn run() {
     // Linux WebKitGTK: pick the graphics environment before any webview exists.
     let mut settings = state.settings();
     graphics::apply_startup(&state.paths, &state.cli, &mut settings);
+    graphics::tune_text_rendering();
     *state.settings.write().expect("settings lock") = settings;
     let builder = specta_builder();
 

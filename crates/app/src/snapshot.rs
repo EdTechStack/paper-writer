@@ -234,6 +234,27 @@ mod webkitgtk {
     /// Preferred Linux zoom: 1 CSS px = 1 physical px on a 1x Xvfb screen.
     const PREFERRED_ZOOM: f64 = 1.0;
 
+    /// Pictures only: WebKitGTK paints overlay scrollbars into a snapshot even
+    /// when live they are faded out, and a scroll list's bar runs over an open
+    /// sheet. Hide every scrollbar by clipping scroll containers (keeping their
+    /// scroll offsets) while the picture is taken; live windows keep their
+    /// overlay bars (shown while scrolling).
+    pub(super) const HIDE_SCROLLBARS_JS: &str = r#"(() => {
+      if (window.__twSnapScroll) return;
+      window.__twSnapScroll = true;
+      const saved = [];
+      for (const el of document.querySelectorAll('*')) {
+        const cs = getComputedStyle(el);
+        if (!/auto|scroll/.test(cs.overflowY) && !/auto|scroll/.test(cs.overflowX)) continue;
+        saved.push([el, el.scrollTop, el.scrollLeft]);
+        el.style.setProperty('overflow', 'hidden', 'important');
+      }
+      for (const [el, top, left] of saved) {
+        el.scrollTop = top;
+        el.scrollLeft = left;
+      }
+    })()"#;
+
     pub fn size_like_design(window: &WebviewWindow) {
         let (w, h) = DESIGN_WINDOW;
         let mut zoom = PREFERRED_ZOOM;
@@ -356,6 +377,11 @@ pub fn capture_and_exit(app: &AppHandle, out: PathBuf) {
     }
     let Some(window) = app.get_webview_window("main") else { return };
     let app = app.clone();
+    // Linux pictures: hide overlay scrollbars 1.2 s before the capture.
+    #[cfg(target_os = "linux")]
+    if let Err(e) = window.eval(webkitgtk::HIDE_SCROLLBARS_JS) {
+        tracing::warn!("snapshot: hiding scrollbars failed: {e}");
+    }
     // Let springs settle and images decode.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(1200));

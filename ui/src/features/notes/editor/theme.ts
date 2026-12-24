@@ -51,7 +51,7 @@ export const noteTheme = EditorView.theme({
   ".cm-md-gap-list": { lineHeight: "11px", height: "11px" },
   ".cm-md-strong": { fontWeight: "var(--w-bold)" },
   ".cm-md-em": { fontStyle: "italic" },
-  ".cm-md-strike": { textDecoration: "line-through 1px" },
+  ".cm-md-strike": { textDecorationLine: "line-through", textDecorationThickness: "1px" },
   ".cm-md-code": { fontFamily: "var(--f-code)", fontSize: "0.88em", color: "var(--c-text-2)" },
   ".cm-md-codeblock": { fontFamily: "var(--f-code)", fontSize: "13px", backgroundColor: "var(--c-field)" },
   ".cm-md-link": { color: "var(--c-accent)" },
@@ -83,7 +83,11 @@ export const noteTheme = EditorView.theme({
     cursor: "default",
   },
   ".cm-md-check-on": { backgroundColor: "var(--c-accent)", boxShadow: "none" },
-  ".cm-md-done": { color: "var(--c-text-4)", textDecoration: "line-through 1px" },
+  ".cm-md-done": {
+    color: "var(--c-text-4)",
+    textDecorationLine: "line-through",
+    textDecorationThickness: "1px",
+  },
   ".cm-md-done .cm-md-match, .cm-md-match .cm-md-done": { color: "var(--c-accent)" },
 
   // Blockquote: serif with a 3 px bar (07A 18/26, gap 14).

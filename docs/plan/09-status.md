@@ -25,7 +25,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | merged (squash of `cccbb3b`) |
 | services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | merged (squash of `6bf531a`, with review fixes) |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
-| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squash of `f5da7ac`); back at the worker: missing text lines, scrollbars over sheets, wide text |
+| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squashes of `f5da7ac`, `53abae0`): text lines, text width, clean pictures |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | merged (`5b1330e`); back at the worker for the round corners of 17A |
 | packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | running since 2026-12-24 |
 | integrate | 3 | 1537 | | |

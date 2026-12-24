@@ -426,6 +426,30 @@ pub fn apply_startup(paths: &Paths, cli: &Cli, settings: &mut Settings) {
     }
 }
 
+/// WebKitGTK 2.52's Skia font backend rounds glyph advances to whole pixels
+/// under GTK's default "hintmedium" hint style (uneven gaps, wider text than
+/// the Mac). Slight hinting keeps subpixel advances. Process-local GtkSettings;
+/// the student's DPI (font scale), the theme/contrast and a desktop that already
+/// uses slight or no hinting stay untouched.
+#[cfg(target_os = "linux")]
+pub fn tune_text_rendering() {
+    use gtk::prelude::*;
+    if gtk::init().is_err() {
+        tracing::warn!("text: GTK init failed; keeping the default hint style");
+        return;
+    }
+    let Some(settings) = gtk::Settings::default() else { return };
+    let before = settings.gtk_xft_hintstyle().map(|s| s.to_string());
+    if matches!(before.as_deref(), Some("hintslight" | "hintnone")) {
+        return;
+    }
+    settings.set_gtk_xft_hintstyle(Some("hintslight"));
+    tracing::info!(?before, dpi = settings.gtk_xft_dpi(), "graphics: slight text hinting");
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn tune_text_rendering() {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
