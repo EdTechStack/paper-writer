@@ -84,9 +84,14 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: cargo test
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         if: ${{ !cancelled() }}
-        run: cargo test --workspace --no-fail-fast
+        with:
+          tool: nextest@0.9.154
+
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --no-fail-fast
 
       - name: Kill loop (50 iterations)
         if: ${{ !cancelled() }}
