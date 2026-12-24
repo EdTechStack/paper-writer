@@ -468,6 +468,18 @@ fn install_end(code: Option<i32>, program: &str) -> Result<(), InstallEnd> {
     }
 }
 
+/// Program and arguments that install a verified update package. RPM packages
+/// are not GPG-signed here (the updater checks the minisign signature of the
+/// bytes first); Fedora's `rpm` otherwise refuses them ("no signature").
+#[cfg(any(target_os = "linux", test))]
+fn package_installer(bundle: LinuxBundle) -> Option<(&'static str, &'static [&'static str], &'static str)> {
+    match bundle {
+        LinuxBundle::Deb => Some(("dpkg", &["-i"], ".deb")),
+        LinuxBundle::Rpm => Some(("rpm", &["-U", "--nosignature", "--nodigest"], ".rpm")),
+        LinuxBundle::AppImage => None,
+    }
+}
+
 /// Linux deb/rpm in-place install: write the verified package and run the
 /// system installer through `pkexec` (the desktop password prompt).
 #[cfg(target_os = "linux")]
@@ -477,10 +489,8 @@ fn install_linux_package<R: tauri::Runtime>(
     bytes: &[u8],
 ) -> Result<(), InstallEnd> {
     use std::io::Write as _;
-    let (program, arg, suffix) = match bundle {
-        LinuxBundle::Deb => ("dpkg", "-i", ".deb"),
-        LinuxBundle::Rpm => ("rpm", "-U", ".rpm"),
-        LinuxBundle::AppImage => return Err(InstallEnd::Failed("AppImage is not a package".into())),
+    let Some((program, args, suffix)) = package_installer(bundle) else {
+        return Err(InstallEnd::Failed("AppImage is not a package".into()));
     };
     let failed = |what: &str, e: std::io::Error| InstallEnd::Failed(format!("{what}: {e}"));
     let cache = app.state::<AppState>().paths.cache.clone();
@@ -496,7 +506,7 @@ fn install_linux_package<R: tauri::Runtime>(
     let pkexec = pkexec_path().ok_or_else(|| InstallEnd::Failed("pkexec is missing".into()))?;
     let status = std::process::Command::new(pkexec)
         .arg(program)
-        .arg(arg)
+        .args(args)
         .arg(path)
         .status()
         .map_err(|e| failed("run pkexec", e))?;
@@ -789,6 +799,16 @@ mod tests {
         let service = UpdaterService::new(false, None, None);
         tauri::async_runtime::block_on(service.run_updater(app.handle(), updater, false));
         service.snapshot()
+    }
+
+    #[test]
+    fn rpm_update_skips_gpg_signature_check_after_the_updater_verified_it() {
+        assert_eq!(package_installer(LinuxBundle::Deb), Some(("dpkg", &["-i"][..], ".deb")));
+        assert_eq!(
+            package_installer(LinuxBundle::Rpm),
+            Some(("rpm", &["-U", "--nosignature", "--nodigest"][..], ".rpm"))
+        );
+        assert_eq!(package_installer(LinuxBundle::AppImage), None);
     }
 
     #[test]
