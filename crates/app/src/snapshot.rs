@@ -27,6 +27,8 @@ pub fn size_like_design(window: &WebviewWindow) {
     let _ = window.set_zoom(SNAPSHOT_ZOOM);
     #[cfg(windows)]
     webview2::size_like_design(window);
+    #[cfg(target_os = "linux")]
+    webkitgtk::size_like_design(window);
 }
 
 /// Take a snapshot of `window`'s webview and write it to `out` as PNG.
@@ -106,11 +108,12 @@ pub fn capture(window: &WebviewWindow, out: PathBuf, done: impl FnOnce(Result<Pa
     }
     #[cfg(windows)]
     webview2::capture(window, out, done);
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
+    webkitgtk::capture(window, out, done);
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
-        // LATER(issue-9): WebKitGTK snapshot.
         let _ = (window, out);
-        done(Err("snapshots are only implemented on macOS and Windows".into()));
+        done(Err("snapshots are only implemented on macOS, Windows and Linux".into()));
     }
 }
 
@@ -198,6 +201,121 @@ mod webview2 {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
         std::fs::write(out, png).map_err(|e| e.to_string())
+    }
+}
+
+/// WebKitGTK (WebKit2GTK 4.1): `webkit_web_view_get_snapshot` renders the page offscreen,
+/// independent of the X server, and returns a cairo image surface. The window is sized to
+/// fit the Xvfb screen (1520×930 CSS px at 1x when it fits, smaller zoom when not); the
+/// webview zoom is recomputed from the window's real allocation so the page always lays
+/// out at exactly 1520×930 CSS px, and the surface is cropped to that rectangle.
+#[cfg(target_os = "linux")]
+mod webkitgtk {
+    use std::path::{Path, PathBuf};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use cairo::{Context, Format, ImageSurface};
+    use tauri::WebviewWindow;
+    use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
+
+    use super::DESIGN_WINDOW;
+
+    /// Preferred Linux zoom: 1 CSS px = 1 physical px on a 1x Xvfb screen.
+    const PREFERRED_ZOOM: f64 = 1.0;
+
+    pub fn size_like_design(window: &WebviewWindow) {
+        let (w, h) = DESIGN_WINDOW;
+        let mut zoom = PREFERRED_ZOOM;
+        if let Some(m) = window.current_monitor().ok().flatten() {
+            let size = m.size().to_logical::<f64>(m.scale_factor());
+            // Leave a pixel for the window manager's frame check.
+            zoom = zoom.min(((size.width - 1.0).max(1.0)) / w).min(((size.height - 1.0).max(1.0)) / h);
+        }
+        let zoom = zoom.clamp(0.2, PREFERRED_ZOOM);
+        let _ = window.set_size(tauri::LogicalSize::new((w * zoom).floor().max(1.0), (h * zoom).floor().max(1.0)));
+        let _ = window.set_zoom(zoom);
+    }
+
+    pub fn capture(window: &WebviewWindow, out: PathBuf, done: impl FnOnce(Result<PathBuf, String>) + Send + 'static) {
+        let window = window.clone();
+        let scale = window.scale_factor().unwrap_or(1.0);
+        // Wait off the main thread: WebKit answers on the GLib main context.
+        std::thread::spawn(move || {
+            let (tx, rx) = mpsc::channel();
+            let (tx_cb, out_cb) = (tx.clone(), out.clone());
+            let (w, h) = DESIGN_WINDOW;
+            let (vw, vh) = match window.inner_size() {
+                Ok(s) => {
+                    let l = s.to_logical::<f64>(scale);
+                    (l.width, l.height)
+                }
+                Err(_) => (w, h),
+            };
+            let sent = window.with_webview(move |wv| {
+                let view = wv.inner();
+                // Fit the CSS viewport to the window the WM actually gave us. If it was
+                // clamped to a smaller screen, a smaller zoom still lays out 1520×930 CSS px.
+                let zoom = ((vw / w).min(vh / h)).clamp(0.2, PREFERRED_ZOOM);
+                view.set_zoom_level(zoom);
+                webkit2gtk::glib::timeout_add_local_once(Duration::from_millis(250), move || {
+                    view.snapshot(
+                        SnapshotRegion::FullDocument,
+                        SnapshotOptions::NONE,
+                        None::<&webkit2gtk::gio::Cancellable>,
+                        move |res| {
+                            let result = match res {
+                                Ok(surface) => write_png(&surface, zoom, scale, &out_cb),
+                                Err(e) => Err(format!("snapshot failed: {e}")),
+                            };
+                            let _ = tx_cb.send(result);
+                        },
+                    );
+                });
+            });
+            if let Err(e) = sent {
+                let _ = tx.send(Err(format!("with_webview failed: {e}")));
+            }
+            let result = rx
+                .recv_timeout(Duration::from_secs(25))
+                .map_err(|_| "snapshot failed: WebKitGTK did not answer".to_string())
+                .and_then(|r| r);
+            done(result);
+        });
+    }
+
+    fn surface_size(surface: &cairo::Surface) -> (i32, i32) {
+        // SAFETY: WebKit returns a cairo image surface; the getters only read its fields.
+        unsafe {
+            (
+                cairo::ffi::cairo_image_surface_get_width(surface.to_raw_none()),
+                cairo::ffi::cairo_image_surface_get_height(surface.to_raw_none()),
+            )
+        }
+    }
+
+    fn write_png(surface: &cairo::Surface, zoom: f64, scale: f64, out: &Path) -> Result<PathBuf, String> {
+        if let Some(dir) = out.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let (w, h) = DESIGN_WINDOW;
+        let (sw, sh) = surface_size(surface);
+        let want_w = ((w * zoom * scale).round() as i32).clamp(1, sw.max(1));
+        let want_h = ((h * zoom * scale).round() as i32).clamp(1, sh.max(1));
+        let mut file = std::fs::File::create(out).map_err(|e| e.to_string())?;
+        if sw > 0 && sh > 0 && (want_w < sw || want_h < sh) {
+            // The viewport was larger than the design in one direction: keep the top-left
+            // 1520×930 CSS px rectangle like the Mac/Windows pictures.
+            let dst = ImageSurface::create(Format::Rgb24, want_w, want_h).map_err(|e| e.to_string())?;
+            let ctx = Context::new(&dst).map_err(|e| e.to_string())?;
+            ctx.set_source_surface(surface, 0.0, 0.0).map_err(|e| e.to_string())?;
+            ctx.paint().map_err(|e| e.to_string())?;
+            drop(ctx);
+            dst.write_to_png(&mut file).map_err(|e| e.to_string())?;
+        } else {
+            surface.write_to_png(&mut file).map_err(|e| e.to_string())?;
+        }
+        Ok(out.to_path_buf())
     }
 }
 

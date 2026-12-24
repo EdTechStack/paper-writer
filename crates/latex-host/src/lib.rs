@@ -21,3 +21,13 @@ pub mod view;
 pub use engine_host::{CompileResult, HostError, HostEvent, Request, Response};
 pub use host::{InstallMode, LatexConfig, LatexHost};
 pub use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
+
+/// Spawn a helper through the process-lifetime anchor thread (Linux `PR_SET_PDEATHSIG`
+/// follows the spawning thread; see `tw_core::process::spawn_anchored`).
+pub(crate) fn spawn_command(mut cmd: tokio::process::Command) -> std::io::Result<tokio::process::Child> {
+    let handle = tokio::runtime::Handle::current();
+    tw_core::process::spawn_anchored(move || {
+        let _entered = handle.enter();
+        cmd.spawn()
+    })
+}

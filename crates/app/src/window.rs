@@ -67,7 +67,11 @@ fn with_chrome<'a, R: Runtime>(
     #[cfg(not(target_os = "macos"))]
     {
         let _ = lights;
-        b.decorations(false).shadow(true).scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+        let b = b.decorations(false).shadow(true);
+        // Fluent overlay scrollbars are a WebView2 (Windows) option.
+        #[cfg(windows)]
+        let b = b.scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay);
+        b
     }
 }
 

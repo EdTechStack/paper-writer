@@ -355,7 +355,8 @@ async fn offline_without_cache_fails_cleanly() {
     assert!(o.offline && !o.typst_ready);
     assert_eq!(o.components.len(), 5, "fallback rows with design sizes incl. TeX Live");
     let tex = o.components.iter().find(|c| c.id == "tex").expect("TeX Live row");
-    assert_eq!((tex.size, tex.installed_size), (205 << 20, 544 << 20));
+    let tex_sizes = if cfg!(target_os = "linux") { (125 << 20, 368 << 20) } else { (205 << 20, 544 << 20) };
+    assert_eq!((tex.size, tex.installed_size), tex_sizes);
     let plan = mgr.plan(&["typst-engine".into(), "fonts-thesis".into()]).await;
     assert!(plan.offline && plan.download_size == (12 << 20) + (28 << 20));
     let (cb, log) = recorder();

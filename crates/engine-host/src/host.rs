@@ -153,8 +153,8 @@ type Pending = Arc<StdMutex<HashMap<u64, oneshot::Sender<Result<Response, HostEr
 
 struct Process {
     child: Child,
-    /// Ends the engine with the app (Windows).
-    _tree: ProcessTree,
+    /// Ends the engine (and its children) with the app.
+    tree: ProcessTree,
     stdin: ChildStdin,
     pending: Pending,
     alive: Arc<AtomicBool>,
@@ -339,6 +339,7 @@ impl EngineHost {
         st.sticky = false;
         st.restarts.clear();
         if let Some(mut p) = st.process.take() {
+            p.tree.kill();
             let _ = p.child.kill().await;
         }
     }
@@ -423,6 +424,7 @@ impl EngineHost {
         let mut st = self.state.lock().await;
         if let Some(mut p) = st.process.take() {
             let _ = tokio::time::timeout(Duration::from_secs(2), p.child.wait()).await;
+            p.tree.kill();
             let _ = p.child.kill().await;
         }
     }
@@ -430,6 +432,7 @@ impl EngineHost {
     async fn kill(&self) {
         let mut st = self.state.lock().await;
         if let Some(mut p) = st.process.take() {
+            p.tree.kill();
             let _ = p.child.kill().await;
         }
     }
@@ -455,6 +458,7 @@ impl EngineHost {
                 return Ok(());
             }
             tracing::warn!("engine process exited");
+            p.tree.kill();
             let _ = p.child.kill().await;
             st.process = None;
         }
@@ -537,7 +541,12 @@ impl EngineHost {
         process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
         process::isolate(cmd.as_std_mut());
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-        let mut child = cmd.spawn().map_err(|e| HostError::Spawn(e.to_string()))?;
+        let handle = tokio::runtime::Handle::current();
+        let mut child = process::spawn_anchored(move || {
+            let _entered = handle.enter();
+            cmd.spawn()
+        })
+        .map_err(|e| HostError::Spawn(e.to_string()))?;
         let tree = ProcessTree::adopt(child.id().unwrap_or(0));
         let stdin = child.stdin.take().ok_or_else(|| HostError::Spawn("no stdin".into()))?;
         let mut stdout = child.stdout.take().ok_or_else(|| HostError::Spawn("no stdout".into()))?;
@@ -553,10 +562,12 @@ impl EngineHost {
         let hello = match tokio::time::timeout(self.config.handshake_timeout, read_response(&mut stdout)).await {
             Ok(Ok(frame)) => frame,
             Ok(Err(_)) => {
+                tree.kill();
                 let _ = child.kill().await;
                 return Err(HostError::Crashed);
             }
             Err(_) => {
+                tree.kill();
                 let _ = child.kill().await;
                 return Err(HostError::Timeout);
             }
@@ -564,6 +575,7 @@ impl EngineHost {
         let version = match hello {
             ResponseFrame { id: HELLO_ID, response: Response::Hello { protocol, typst_version } } => {
                 if protocol != PROTOCOL_VERSION {
+                    tree.kill();
                     let _ = child.kill().await;
                     return Err(HostError::Protocol { got: protocol, expected: PROTOCOL_VERSION });
                 }
@@ -571,6 +583,7 @@ impl EngineHost {
                 typst_version
             }
             other => {
+                tree.kill();
                 let _ = child.kill().await;
                 return Err(HostError::Spawn(format!("unexpected handshake {other:?}")));
             }
@@ -579,7 +592,7 @@ impl EngineHost {
         let pending: Pending = Arc::default();
         let alive = Arc::new(AtomicBool::new(true));
         tokio::spawn(read_loop(stdout, pending.clone(), alive.clone(), self.events.clone()));
-        Ok((Process { child, _tree: tree, stdin, pending, alive }, version))
+        Ok((Process { child, tree, stdin, pending, alive }, version))
     }
 }
 
