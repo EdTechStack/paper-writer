@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use crate::download::CancelToken;
-use crate::installed::Installed;
+use crate::installed::{Installed, InstalledComponent};
 use crate::layout::default_label;
 use crate::model::{ComponentState, ComponentStatus};
 
@@ -51,6 +51,7 @@ pub fn rows(
                 installed_version: inst.map(|i| i.version.clone()),
                 size: *size,
                 installed_size: inst.map(|i| i.size).filter(|s| *s > 0).unwrap_or(*installed_size),
+                bundled: inst.is_some_and(InstalledComponent::bundled),
                 state,
             }
         })

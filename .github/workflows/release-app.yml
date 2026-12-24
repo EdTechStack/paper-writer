@@ -1,6 +1,7 @@
-# Release the app (Issue 7 §2, Issue 8): one tag builds the macOS universal app
-# (signed ad-hoc, DMG with the 14A background) and the Windows installers for
-# x64 and ARM64, signs the updater artifacts, and opens one draft GitHub release
+# Release the app (Issue 7 §2, Issue 8, Issue 9 §6): one tag builds the macOS
+# universal app (signed ad-hoc, DMG with the 14A background), the Windows
+# installers for x64 and ARM64, and the Linux AppImage, .deb and .rpm for x64
+# and ARM64, signs the updater artifacts, and opens one draft GitHub release
 # with all of them. The owner publishes the draft; this workflow never creates
 # tags and never marks a release latest.
 name: Release app
@@ -242,9 +243,76 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    environment: release
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-linux-${{ matrix.arch }}
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: Build AppImage, .deb and .rpm
+        run: scripts/linux/build-packages.sh
+
+      - name: Collect packages and check sizes
+        run: scripts/linux/collect-packages.sh ${{ matrix.arch }} artifacts
+
+      # The updater signature covers the file's bytes, so it is made last.
+      - name: Updater signatures
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
+          version="$(python3 -c 'import json; print(json.load(open("crates/app/tauri.conf.json"))["version"])')"
+          for file in artifacts/*; do
+            ./ui/node_modules/.bin/tauri signer sign --app-version "$version" "$file"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Draft release
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # contents: draft release; id-token + attestations: provenance.
@@ -276,6 +344,12 @@ jobs:
               "windows-x86_64": f"PaperWriter_{version}_x64-setup.exe",
               "windows-aarch64": f"PaperWriter_{version}_arm64-setup.exe",
           }
+          for arch, keyarch in (("x64", "x86_64"), ("arm64", "aarch64")):
+              app = f"PaperWriter_{version}_{arch}.AppImage"
+              files[f"linux-{keyarch}-appimage"] = app
+              files[f"linux-{keyarch}-deb"] = f"PaperWriter_{version}_{arch}.deb"
+              files[f"linux-{keyarch}-rpm"] = f"PaperWriter_{version}_{arch}.rpm"
+              files[f"linux-{keyarch}"] = app
           platforms = {}
           for key, name in files.items():
               assert os.path.isfile(f"artifacts/{name}"), name
@@ -313,7 +387,7 @@ jobs:
           print("## What's new\n")
           print(m.group(1).strip())
           print("\n")
-          for name in ("macos", "windows", "verify"):
+          for name in ("macos", "windows", "linux", "verify"):
               print(open(f".github/release-notes-{name}.md").read().strip())
               print("")
           PY

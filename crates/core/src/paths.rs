@@ -36,6 +36,18 @@ pub fn display(path: &Path) -> String {
     }
 }
 
+/// Folder of the files a Linux package ships beside the app (`tw-typst-engine`,
+/// `libpdfium.so`): `/usr/lib/paper-writer` for .deb and .rpm, the same place in a
+/// mounted AppImage. `None` for a build that runs from the source tree.
+pub fn package_dir() -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?.parent()?.join("lib").join(product::BINARY);
+    dir.is_dir().then_some(dir)
+}
+
 pub const APP_DIR_NAME: &str = product::NAME;
 
 impl Paths {

@@ -39,7 +39,7 @@ export const DEMO_ACCOUNT: GithubAccount = {
 };
 
 function component(id: string, label: string, detail: string | null, version: string, size: number): ComponentStatus {
-  return { id, label, detail, version, installed_version: null, size, installed_size: size * 2, state: { phase: "not-installed" } };
+  return { id, label, detail, version, installed_version: null, size, installed_size: size * 2, bundled: false, state: { phase: "not-installed" } };
 }
 
 /** The four Typst 11D rows (sizes as in the demo manifest: 12 + 28 + 1 + 2 MB) plus LaTeX. */

@@ -19,7 +19,7 @@ pub mod verify;
 
 pub use error::ComponentError;
 pub use installed::Installed;
-pub use manager::{ComponentsManager, ManagerConfig, ProgressFn};
+pub use manager::{BundledEngine, ComponentsManager, ManagerConfig, ProgressFn};
 pub use manifest::{Manifest, ManifestEntry, Requirement};
 pub use model::*;
 

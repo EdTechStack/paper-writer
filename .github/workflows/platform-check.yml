@@ -478,3 +478,64 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  # Linux packages (Issue 9 §6): AppImage, .deb and .rpm on the Ubuntu 22.04
+  # baseline, sizes checked, then install/start/reinstall/uninstall in plain
+  # Ubuntu, Debian and Fedora containers. No signing key here: the release
+  # workflow signs the updater artifacts.
+  linux-packages:
+    name: Linux packages (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true' && needs.flags.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-linux-packages-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Build AppImage, .deb and .rpm
+        run: scripts/linux/build-packages.sh
+
+      - name: Collect packages and check sizes
+        run: scripts/linux/collect-packages.sh ${{ matrix.arch }} dist/packages
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packages-linux-${{ matrix.arch }}
+          path: dist/packages/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install, start, reinstall, uninstall in containers
+        run: scripts/linux/test-package.sh dist/packages

@@ -53,7 +53,8 @@ pub struct InstalledComponent {
     #[serde(default, skip_serializing_if = "crate::manifest::is_zero")]
     pub revision: u32,
     pub sha256: String,
-    /// Relative to `<components>/`.
+    /// Relative to `<components>/`; absolute only for the engine in the app package,
+    /// which is never written to the file (see [`Self::bundled`]).
     pub path: String,
     /// Bytes on disk.
     #[serde(default)]
@@ -74,6 +75,13 @@ pub struct InstalledExtra {
     /// The download failed and the shipped placeholder is used (04A "Replace").
     #[serde(default)]
     pub placeholder: bool,
+}
+
+impl InstalledComponent {
+    /// Part of the app package (Linux): there is nothing to download or remove.
+    pub fn bundled(&self) -> bool {
+        Path::new(&self.path).is_absolute()
+    }
 }
 
 pub fn key(id: &str, version: &str) -> String {

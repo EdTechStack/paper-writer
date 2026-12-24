@@ -378,6 +378,7 @@ export function unusedEngines(
     (c) =>
       c.id.startsWith("typst-engine") &&
       isInstalled(c) &&
+      !c.bundled &&
       c.installed_version !== null &&
       !pinned.has(c.installed_version) &&
       c.installed_version !== latest,
@@ -534,9 +535,11 @@ function ComponentsSection() {
                         {t("shell.settings.account.update")}
                       </Button>
                     </Show>
-                    <Button variant="link" tone="muted" onClick={() => void remove(c.id)}>
-                      {t("shell.settings.account.remove")}
-                    </Button>
+                    <Show when={!c.bundled}>
+                      <Button variant="link" tone="muted" onClick={() => void remove(c.id)}>
+                        {t("shell.settings.account.remove")}
+                      </Button>
+                    </Show>
                   </div>
                 </Match>
                 <Match when={true}>

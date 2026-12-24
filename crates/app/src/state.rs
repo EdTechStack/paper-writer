@@ -201,6 +201,11 @@ impl AppState {
 /// when `TW_COMPONENTS_MANIFEST` is unset, so `--demo` works out of the box.
 fn components_config(paths: &Paths) -> ManagerConfig {
     let mut cfg = ManagerConfig::from_env(paths.components.clone());
+    #[cfg(target_os = "linux")]
+    if let Some(path) = engine_host::bundled_engine_path() {
+        cfg.bundled_engine =
+            Some(components::BundledEngine { version: tw_core::project::DEFAULT_TYPST_VERSION.to_string(), path });
+    }
     if cfg!(debug_assertions) && !cfg.dev_override {
         let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../components/dist/dev-manifest.json");
         if let Ok(abs) = dunce::canonicalize(&local) {

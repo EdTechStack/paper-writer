@@ -59,8 +59,8 @@ describe("release workflow provides the stable DMG asset name", () => {
   });
 
   it("includes the stable name in SHA256SUMS and the release upload", () => {
-    expect(workflow).toContain("(cd artifacts && shasum -a 256 ./*.dmg");
-    expect(workflow).toContain("artifacts/*.dmg");
+    expect(workflow).toContain("sha256sum -- * > ../SHA256SUMS");
+    expect(workflow).toMatch(/gh release create[\s\S]*artifacts\/\*\n/);
     expect(product.macDownloadUrl.endsWith("/PaperWriter-mac.dmg")).toBe(true);
   });
 });

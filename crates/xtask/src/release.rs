@@ -19,6 +19,8 @@ const CHANGELOG: &str = "CHANGELOG.md";
 const CARGO_LOCK: &str = "Cargo.lock";
 /// Holds the compiled-in components key (`COMPONENTS_PUBLIC_KEY`).
 const COMPONENTS_PUBKEY: &str = "crates/components/src/pubkey.rs";
+/// AppStream metainfo: the newest `<release>` entry matches the app version.
+const METAINFO: &str = "crates/app/linux/io.github.edtechstack.paperwriter.metainfo.xml";
 
 pub fn run(root: &Path, version: &str, push: bool, dry_run: bool) -> Result<()> {
     let version = version.trim().trim_start_matches('v');
@@ -69,7 +71,7 @@ pub fn run(root: &Path, version: &str, push: bool, dry_run: bool) -> Result<()> 
         bail!("cargo update --workspace --offline failed");
     }
 
-    git(root, &["add", CARGO_TOML, CARGO_LOCK, TAURI_CONF, UI_PACKAGE, CHANGELOG])?;
+    git(root, &["add", CARGO_TOML, CARGO_LOCK, TAURI_CONF, UI_PACKAGE, CHANGELOG, METAINFO])?;
     git(root, &["-c", "commit.gpgsign=false", "commit", "-m", &plan.commit_message])?;
     git(root, &["-c", "tag.gpgsign=false", "tag", "-a", &plan.tag, "-m", &format!("Paper Writer {}", plan.tag)])?;
 
@@ -120,14 +122,26 @@ fn plan(root: &Path, version: &str) -> Result<Plan> {
         bail!("CHANGELOG.md has no [Unreleased] section");
     }
 
+    let date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let metainfo_path = root.join(METAINFO);
+    let metainfo = fs::read_to_string(&metainfo_path).with_context(|| format!("read {METAINFO}"))?;
+    let (metainfo_new, metainfo_old) = replace_metainfo_release(&metainfo, version, &date).context(METAINFO)?;
+
     Ok(Plan {
-        date: chrono::Local::now().format("%Y-%m-%d").to_string(),
+        date,
         tag: format!("v{version}"),
         commit_message: format!("Release v{version}"),
         edits: vec![
             Edit { path: cargo_path, old: cargo, new: cargo_new, old_label: cargo_old, new_label: version.to_string() },
             Edit { path: tauri_path, old: tauri, new: tauri_new, old_label: tauri_old, new_label: version.to_string() },
             Edit { path: ui_path, old: ui, new: ui_new, old_label: ui_old, new_label: version.to_string() },
+            Edit {
+                path: metainfo_path,
+                old: metainfo,
+                new: metainfo_new,
+                old_label: metainfo_old,
+                new_label: version.to_string(),
+            },
         ],
     })
 }
@@ -187,6 +201,23 @@ fn replace_workspace_version(text: &str, version: &str) -> Result<(String, Strin
     let old_version = &text[old_start..old_end];
     let new = text.replacen(&format!("version = \"{old_version}\""), &format!("version = \"{version}\""), 1);
     Ok((new, old_version.to_string()))
+}
+
+/// Replace the newest `<release version="…" date="…"/>` entry in the AppStream metainfo.
+fn replace_metainfo_release(text: &str, version: &str, date: &str) -> Result<(String, String)> {
+    let key = "<release version=\"";
+    let at = text.find(key).context("no <release> entry")?;
+    let old_start = at + key.len();
+    let old_end = text[old_start..].find('"').context("unterminated release version")? + old_start;
+    let old_version = &text[old_start..old_end];
+    let date_key = "date=\"";
+    let date_at = text[old_end..].find(date_key).context("no release date")? + old_end + date_key.len();
+    let date_end = text[date_at..].find('"').context("unterminated release date")? + date_at;
+    let old_date = &text[date_at..date_end];
+    let old = format!("<release version=\"{old_version}\" date=\"{old_date}\"/>");
+    let new = format!("<release version=\"{version}\" date=\"{date}\"/>");
+    let next = text.replacen(&old, &new, 1);
+    Ok((next, old_version.to_string()))
 }
 
 /// Replace the first top-level `"version": "…"` value in a JSON file.
@@ -281,6 +312,12 @@ mod tests {
         fs::write(dir.path().join(UI_PACKAGE), "{\n  \"name\": \"paper-writer-ui\",\n  \"version\": \"0.1.0\"\n}\n")
             .unwrap();
         fs::write(dir.path().join(CHANGELOG), "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing.\n").unwrap();
+        fs::create_dir_all(dir.path().join("crates/app/linux")).unwrap();
+        fs::write(
+            dir.path().join(METAINFO),
+            "<component>\n  <releases>\n    <release version=\"0.1.0\" date=\"2026-01-01\"/>\n  </releases>\n</component>\n",
+        )
+        .unwrap();
         git(dir.path(), &["init", "-q", "-b", "main"]).unwrap();
         git(dir.path(), &["config", "user.name", "Test"]).unwrap();
         git(dir.path(), &["config", "user.email", "test@example.com"]).unwrap();
@@ -306,6 +343,8 @@ mod tests {
         assert!(fs::read_to_string(dir.path().join(CARGO_LOCK)).unwrap().contains("version = \"0.9.0-rc.1\""));
         assert!(fs::read_to_string(dir.path().join(TAURI_CONF)).unwrap().contains("\"version\": \"0.9.0-rc.1\""));
         assert!(fs::read_to_string(dir.path().join(UI_PACKAGE)).unwrap().contains("\"version\": \"0.9.0-rc.1\""));
+        let metainfo = fs::read_to_string(dir.path().join(METAINFO)).unwrap();
+        assert!(metainfo.contains("<release version=\"0.9.0-rc.1\" date=\""), "{metainfo}");
         let changelog = fs::read_to_string(dir.path().join(CHANGELOG)).unwrap();
         assert!(changelog.contains("## [Unreleased]\n\n## [0.9.0-rc.1] - "));
         assert_eq!(git(dir.path(), &["tag", "-l", "v0.9.0-rc.1"]).unwrap().trim(), "v0.9.0-rc.1");

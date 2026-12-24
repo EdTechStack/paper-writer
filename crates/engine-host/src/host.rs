@@ -18,11 +18,22 @@ use tw_core::{AppError, ErrorKind};
 /// File name of the engine binary inside `<components>/typst-engine/<ver>/`.
 pub const ENGINE_BIN_NAME: &str = tw_core::product::ENGINE_FILE;
 
+/// The engine inside a Linux package (.deb, .rpm, AppImage): the default Typst
+/// version, built from the same source as the app.
+pub fn bundled_engine_path() -> Option<PathBuf> {
+    Some(tw_core::paths::package_dir()?.join(ENGINE_BIN_NAME)).filter(|p| p.is_file())
+}
+
 /// `<components>/typst-engine/<version>/tw-typst-engine`, unless `TW_ENGINE_BIN`
-/// points at a locally built engine (dev only).
+/// points at a locally built engine (dev only) or a Linux package ships that version.
 pub fn engine_binary_path(components_dir: &Path, version: &str) -> PathBuf {
     if let Some(p) = std::env::var_os("TW_ENGINE_BIN").filter(|p| !p.is_empty()) {
         return PathBuf::from(p);
+    }
+    if version == tw_core::project::DEFAULT_TYPST_VERSION
+        && let Some(bundled) = bundled_engine_path()
+    {
+        return bundled;
     }
     components_dir.join("typst-engine").join(version).join(ENGINE_BIN_NAME)
 }

@@ -62,6 +62,7 @@ async fn tex_component_installs_a_working_pdflatex() {
         allow_unsigned_dev: true,
         packages_url: "https://packages.typst.org".into(),
         max_parallel: 3,
+        bundled_engine: None,
     };
     let manager = Arc::new(ComponentsManager::new(cfg));
     let results = manager.install(&["tex".into()], Arc::new(|_| {})).await;

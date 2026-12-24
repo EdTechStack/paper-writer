@@ -1,5 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "productName": "paper-writer",
+  "build": {
+    "beforeBuildCommand": {
+      "script": "scripts/linux/before-build.sh",
+      "cwd": "../.."
+    },
+    "beforeBundleCommand": null
+  },
   "app": {
     "windows": [
       {
@@ -18,5 +26,84 @@
         "dragDropEnabled": true
       }
     ]
+  },
+  "bundle": {
+    "targets": [
+      "appimage",
+      "deb",
+      "rpm"
+    ],
+    "publisher": "EdTechStack",
+    "homepage": "https://edtechstack.github.io/paper-writer/",
+    "shortDescription": "Write your thesis in Typst or LaTeX",
+    "longDescription": "Paper Writer is a free, open-source app for students who write a thesis or paper in Typst or LaTeX. It has a live preview, a research library with notes and citations, version history, GitHub backup and PDF export.",
+    "category": "Education",
+    "icon": [
+      "icons/hicolor/32x32/apps/paper-writer.png",
+      "icons/hicolor/128x128/apps/paper-writer.png",
+      "icons/hicolor/256x256/apps/paper-writer.png",
+      "icons/hicolor/512x512/apps/paper-writer.png"
+    ],
+    "resources": {
+      "../../vendor/pdfium/lib/libpdfium.so": "libpdfium.so",
+      "icons/variants/*.png": null
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libssl3",
+          "librsvg2-2"
+        ],
+        "recommends": [
+          "gnome-keyring",
+          "xdg-utils"
+        ],
+        "desktopTemplate": "linux/desktop-template.hbs",
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/paper-writer.png": "icons/hicolor/16x16/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/24x24/apps/paper-writer.png": "icons/hicolor/24x24/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/48x48/apps/paper-writer.png": "icons/hicolor/48x48/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/64x64/apps/paper-writer.png": "icons/hicolor/64x64/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/scalable/apps/paper-writer.svg": "icons/hicolor/scalable/apps/paper-writer.svg"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3",
+          "librsvg2",
+          "libssl.so.3()(64bit)",
+          "libcrypto.so.3()(64bit)"
+        ],
+        "recommends": [
+          "gnome-keyring",
+          "xdg-utils"
+        ],
+        "desktopTemplate": "linux/desktop-template.hbs",
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/paper-writer.png": "icons/hicolor/16x16/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/24x24/apps/paper-writer.png": "icons/hicolor/24x24/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/48x48/apps/paper-writer.png": "icons/hicolor/48x48/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/64x64/apps/paper-writer.png": "icons/hicolor/64x64/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/scalable/apps/paper-writer.svg": "icons/hicolor/scalable/apps/paper-writer.svg"
+        },
+        "compression": {
+          "type": "xz",
+          "level": 9
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/paper-writer.png": "icons/hicolor/16x16/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/24x24/apps/paper-writer.png": "icons/hicolor/24x24/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/48x48/apps/paper-writer.png": "icons/hicolor/48x48/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/64x64/apps/paper-writer.png": "icons/hicolor/64x64/apps/paper-writer.png",
+          "/usr/share/icons/hicolor/scalable/apps/paper-writer.svg": "icons/hicolor/scalable/apps/paper-writer.svg"
+        }
+      }
+    }
   }
 }

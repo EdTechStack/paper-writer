@@ -80,6 +80,7 @@ dirs.workspace = true
 zstd.workspace = true
 zip = { version = "2", default-features = false, features = ["deflate"] }
 tempfile.workspace = true
+semver = "1"
 
 [dev-dependencies]
 tempfile.workspace = true

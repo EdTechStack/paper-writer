@@ -219,6 +219,8 @@ export const shell = {
   "shell.settings.updates.downloadingUnknown": "Keep writing, nothing changes until you restart.",
   "shell.settings.updates.ready": "Update available · v{version}",
   "shell.settings.updates.readyHint": "Downloaded. Installs when you restart; your work is saved first.",
+  "shell.settings.updates.downloadHint": "Get the new version from the releases page. Your projects and settings stay.",
+  "shell.settings.updates.download": "Download",
   "shell.settings.updates.whatsNew": "What’s new",
   "shell.settings.updates.restart": "Restart to Update",
   "shell.settings.updates.error": "Couldn’t check for updates. Try again later.",

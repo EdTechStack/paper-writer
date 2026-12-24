@@ -1118,6 +1118,8 @@ export type ComponentStatus = {
 	/**  Download size (bytes). */
 	size: number,
 	installed_size: number,
+	/**  The installed version is part of the app package (Linux) and can't be removed. */
+	bundled: boolean,
 	state: ComponentState,
 };
 
@@ -3742,7 +3744,12 @@ export type UpdateState =
  */
 { state: "downloading"; version: string; progress: number | null; downloaded: number | null; total: number | null } | 
 /**  Downloaded and verified; "Restart to Update" installs it. */
-{ state: "ready"; version: string; notes_url: string | null } | { state: "error"; message: string };
+{ state: "ready"; version: string; notes_url: string | null } | 
+/**
+ *  Update available, but this build cannot install it in place (unknown
+ *  package type or missing `pkexec` on Linux). The UI offers Download.
+ */
+{ state: "download"; version: string; notes_url: string | null } | { state: "error"; message: string };
 
 export type UpdateStatus = {
 	state: UpdateState,

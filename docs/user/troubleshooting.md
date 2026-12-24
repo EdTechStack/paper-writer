@@ -33,10 +33,12 @@ A managed PC (university or company) can forbid this. Ask your IT department to 
 
 ## Where Paper Writer keeps its own files
 
-| | Mac | Windows |
-|---|---|---|
-| Settings, index, components | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter` |
-| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\logs` |
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| Index, components | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter` | `~/.local/share/paper-writer` |
+| Settings | same folder | same folder | `~/.config/paper-writer` |
+| Cache | same folder | same folder | `~/.cache/paper-writer` |
+| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\logs` | `~/.local/state/paper-writer/logs` |
 
 On Windows, paste the path into the address bar of the File Explorer.
 
@@ -47,6 +49,32 @@ Paper Writer writes rolling logs for seven days to the logs folder above. Crash 
 
 After a crash, the next launch shows a short notice with **Show log**; nothing is uploaded. When you
 report a bug, attach the newest log file from that folder.
+
+## Linux: the AppImage does not start
+
+The AppImage needs FUSE 2. On Ubuntu 24.04 and later install `libfuse2t64`; on Ubuntu 22.04 and
+Debian 12 install `libfuse2`:
+
+```sh
+sudo apt install libfuse2t64   # Ubuntu 24.04 and later
+sudo apt install libfuse2      # Ubuntu 22.04 and Debian 12
+```
+
+Make sure the file is executable (`chmod +x PaperWriter_*.AppImage`). On Ubuntu, the `.deb` is the
+recommended choice and needs none of this.
+
+## Linux: sign-in is not remembered
+
+Paper Writer stores sign-ins in GNOME Keyring or KWallet. If this computer has no keyring, or it is
+locked, the app keeps the sign-in for this session only and shows a quiet notice. See
+[Keyring on Linux](linux-keyring.md) for how to install or unlock one and save the sign-in you
+already have.
+
+## Linux: the window is blank or flickers
+
+Turn on **Settings › General › Use safe graphics mode** and restart Paper Writer. The app also turns
+it on by itself when it detects a graphics driver that cannot draw the window. On Wayland or X11,
+the logs folder above shows what was chosen.
 
 ## Components will not download
 
