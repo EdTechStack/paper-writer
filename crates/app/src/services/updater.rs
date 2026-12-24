@@ -383,7 +383,37 @@ impl UpdaterService {
             return Err(());
         }
         self.set(app, UpdateState::Ready { version: version.clone(), notes_url: Some(release_url(&version)) });
+        #[cfg(target_os = "linux")]
+        if install {
+            self.auto_install_once(app);
+        }
         Ok(())
+    }
+
+    /// Throwaway local update tests drive "Restart to Update" without a
+    /// pointer. `TW_UPDATER_AUTO_INSTALL=1` only acts together with the local
+    /// endpoint override (`TW_UPDATER_ENDPOINT`), and only once per data folder:
+    /// after the app restarts (the new version, or the old one when the password
+    /// prompt was cancelled) it stays open. A normal release ignores the flag,
+    /// and the downloaded bytes still need a valid signature.
+    #[cfg(target_os = "linux")]
+    fn auto_install_once<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
+        let flag = std::env::var("TW_UPDATER_AUTO_INSTALL").ok();
+        let endpoint = std::env::var_os("TW_UPDATER_ENDPOINT").is_some();
+        if !auto_install_armed(flag.as_deref(), endpoint) {
+            return;
+        }
+        let data = &app.state::<AppState>().paths.data;
+        let marker = data.join("updater-auto-install-used");
+        if std::fs::create_dir_all(data).is_err() || marker.exists() {
+            return;
+        }
+        if let Err(e) = std::fs::write(&marker, b"1") {
+            tracing::warn!(error = %e, "updater: could not write the auto-install marker");
+            return;
+        }
+        tracing::info!("updater: auto-install (local test hook)");
+        self.restart(app);
     }
 
     /// Shared tail after a check: clear the guard, stamp the time, reschedule.
@@ -473,6 +503,11 @@ fn build_updater<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<tauri_p
             None
         }
     }
+}
+
+/// The local auto-install hook needs both the flag and the endpoint override.
+fn auto_install_armed(flag: Option<&str>, endpoint_set: bool) -> bool {
+    endpoint_set && flag == Some("1")
 }
 
 fn is_newer_release(current: &str, remote: &str) -> bool {
@@ -585,6 +620,14 @@ mod tests {
         assert_eq!(linux_installer(Some(LinuxBundle::Deb), false), None);
         assert_eq!(linux_installer(Some(LinuxBundle::Rpm), false), None);
         assert_eq!(linux_installer(None, true), None);
+    }
+
+    #[test]
+    fn auto_install_hook_needs_flag_and_local_endpoint() {
+        assert!(auto_install_armed(Some("1"), true));
+        assert!(!auto_install_armed(Some("1"), false));
+        assert!(!auto_install_armed(None, true));
+        assert!(!auto_install_armed(Some("0"), true));
     }
 
     #[test]
