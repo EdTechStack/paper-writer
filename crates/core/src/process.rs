@@ -300,13 +300,13 @@ for g in $list; do kill -9 "-$g" 2>/dev/null; done
     fn write_line(line: String) {
         let mut guard = pipe().lock().unwrap_or_else(|e| e.into_inner());
         ensure(&mut guard);
-        if let Some(stdin) = guard.as_mut() {
-            if writeln!(stdin, "{line}").and_then(|_| stdin.flush()).is_err() {
-                *guard = None;
-                ensure(&mut guard);
-                if let Some(stdin) = guard.as_mut() {
-                    let _ = writeln!(stdin, "{line}").and_then(|_| stdin.flush());
-                }
+        if let Some(stdin) = guard.as_mut()
+            && writeln!(stdin, "{line}").and_then(|_| stdin.flush()).is_err()
+        {
+            *guard = None;
+            ensure(&mut guard);
+            if let Some(stdin) = guard.as_mut() {
+                let _ = writeln!(stdin, "{line}").and_then(|_| stdin.flush());
             }
         }
     }
