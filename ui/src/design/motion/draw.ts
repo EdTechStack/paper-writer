@@ -34,6 +34,8 @@ export function drawCheck(el: SVGElement): AnimationPlaybackControls {
 export function paintIn(el: HTMLElement | SVGElement, from: "left" | "right" = "left"): AnimationPlaybackControls {
   el.style.transformOrigin = from === "left" ? "left center" : "right center";
   if (reducedMotion()) {
+    // Callers hide the element with `scaleX(0)` until this runs; a fade must undo that.
+    el.style.transform = "";
     const c = animate(el, { opacity: [0, 1] }, REDUCED);
     if (c.state === "finished") el.style.opacity = "1";
     return c;

@@ -733,6 +733,8 @@ impl WriteSession {
         // Baseline build from disk first: when recovered/unsaved buffers don't
         // compile, the preview still has the last good pages (03E).
         let baseline_seq = self.current_seq();
+        // Taken now: a buffer saved while this build runs is clean afterwards, yet not in it.
+        let mut any_dirty = self.store.lock().await.docs.values().any(|d| d.dirty);
         self.status(EngineState::Compiling, None);
         match host.compile(baseline_seq).await {
             Ok(Some(r)) => self.on_compiled(r, baseline_seq).await,
@@ -744,7 +746,6 @@ impl WriteSession {
             // Install the inbox atomically with a snapshot of the buffers, so no
             // edit falls between the snapshot and the first forwarded batch.
             let store = self.store.lock().await;
-            let mut any_dirty = false;
             for (path, doc) in &store.docs {
                 any_dirty |= doc.dirty;
                 let _ = tx.send(EngineMsg::SetFile {

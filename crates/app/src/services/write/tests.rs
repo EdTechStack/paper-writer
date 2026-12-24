@@ -440,6 +440,44 @@ async fn compile_scheduling_keystroke_vs_pause() {
     }
 }
 
+/// A buffer that is saved while the first build runs is still compiled afterwards.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_save_during_the_first_build_is_compiled() {
+    if std::env::var_os("TW_ENGINE_BIN").is_none_or(|v| !Path::new(&v).is_file()) {
+        eprintln!("skipped: TW_ENGINE_BIN not set");
+        return;
+    }
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, ev) = session(t.path(), LivePreview::Keystroke);
+    s.open_doc(INTRO).await.unwrap();
+    s.edit(INTRO, 0, vec![ch(0, 0, "#unknownthing ")]).await.unwrap();
+    let start = tokio::spawn({
+        let s = s.clone();
+        async move { s.engine().await.map(|_| ()) }
+    });
+    let compiling = |e: &WriteEvent| matches!(e, WriteEvent::EngineStatus(x) if x.state == crate::commands::engine::EngineState::Compiling);
+    while !ev.0.lock().unwrap().iter().any(compiling) {
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    // The build reads the old file while the save waits first in line for the buffers.
+    let buffers = s.store.lock().await;
+    let save = tokio::spawn({
+        let s = s.clone();
+        async move { s.flush().await }
+    });
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    drop(buffers);
+    save.await.unwrap().unwrap();
+    start.await.unwrap().unwrap();
+    let t0 = std::time::Instant::now();
+    while ev.compiled().last().is_none_or(|c| c.ok) && t0.elapsed() < Duration::from_secs(5) {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(!ev.compiled().last().unwrap().ok, "the saved text was never built");
+    s.stop_engine().await;
+}
+
 /// §10: `kill -9` the engine → "Restarting compiler…", recovery well within 1 s,
 /// and the engine's copy of the buffer matches the store again.
 #[cfg(unix)]

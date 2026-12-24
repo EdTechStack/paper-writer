@@ -36,7 +36,12 @@ $installed = Get-ChildItem $app -Recurse -File | Measure-Object Length -Sum
 Write-Host ("installed size: {0:N1} MB, {1} files" -f ($installed.Sum / 1MB), $installed.Count)
 
 $env:TW_DEMO_DIR = Join-Path $env:RUNNER_TEMP "installed-smoke"
-Run $exe "--smoke"
+# The app has no console of its own, so its words go to files.
+$out = Join-Path $env:RUNNER_TEMP "smoke-out.txt"
+$err = Join-Path $env:RUNNER_TEMP "smoke-err.txt"
+$p = Start-Process $exe "--smoke" -PassThru -Wait -RedirectStandardOutput $out -RedirectStandardError $err
+Get-Content $out, $err | Write-Host
+Assert ($p.ExitCode -eq 0) "the installed app runs its smoke flow (exit code $($p.ExitCode))"
 
 & (Join-Path $PSScriptRoot "test-window.ps1") -Exe $exe
 
