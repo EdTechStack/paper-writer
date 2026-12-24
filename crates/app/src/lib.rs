@@ -59,6 +59,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             caption::caption_double_click,
             caption::caption_window_state,
             caption::caption_window_menu,
+            caption::caption_window_surface,
             commands::app::edit_press_key,
             commands::app::dev_screen_ready,
             commands::app::dev_log,
@@ -304,6 +305,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::MenuAction,
             events::CaptionEvent,
             caption::CaptionLayout,
+            caption::CompositedChanged,
             events::FsChanged,
             events::VcsStatus,
             events::ComponentsChanged,
@@ -559,7 +561,7 @@ pub fn run() {
                 // Clean quit: the next launch shows no "quit unexpectedly" banner,
                 // and a fast close before first paint is not a graphics failure.
                 crash::mark_clean_exit(&state.paths);
-                graphics::clear_pending(&state.paths);
+                graphics::clean_exit(&state.paths, state.started.elapsed());
                 tauri::async_runtime::block_on(state.write.flush_all());
                 tauri::async_runtime::block_on(state.diff.shutdown());
                 // Issue 4: everything unsaved in history becomes an autosave, then

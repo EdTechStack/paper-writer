@@ -160,3 +160,8 @@
   font-size: 11.5px;
   font-weight: var(--w-regular);
 }
+
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"])) .window {
+  border-radius: var(--window-radius);
+  overflow: hidden;
+}

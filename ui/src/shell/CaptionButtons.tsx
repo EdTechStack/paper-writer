@@ -15,7 +15,7 @@ import { t } from "~/i18n";
 import { call, commands, events, inTauri } from "~/ipc/client";
 import { isLinux, isWindows } from "~/lib/platform";
 import { registerAction } from "./actions";
-import { captionGroups, isDragRegionPath, layout } from "./captionLayout";
+import { captionGroups, isDragRegionPath, layout, refreshCaptionChrome, windowState } from "./captionLayout";
 import s from "./CaptionButtons.module.css";
 
 type Which = "minimize" | "maximize" | "close";
@@ -103,7 +103,6 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
   const [maximized, setMaximized] = createSignal(false);
   const [fullScreen, setFullScreen] = createSignal(false);
   const [active, setActive] = createSignal(true);
-  const [windowState, setWindowState] = createSignal<"normal" | "tiled" | "maximized" | "fullscreen">("normal");
   /** What the native button over the maximize button reports. */
   const [native, setNative] = createSignal<"none" | "hover" | "pressed">("none");
   let maximizeButton: HTMLButtonElement | undefined;
@@ -189,14 +188,7 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
         setMaximized(isMax);
         setFullScreen(isFull);
         placeNativeButton();
-        if (isLinux) {
-          const r = await call(commands.captionWindowState());
-          const state = r.ok ? r.data : { maximized: isMax, tiled: false, fullscreen: isFull };
-          // Some desktops report a maximized window as tiled too: maximized wins (no edge line).
-          const next = state.fullscreen ? "fullscreen" : state.maximized ? "maximized" : state.tiled ? "tiled" : "normal";
-          setWindowState(next);
-          document.documentElement.dataset.windowState = next;
-        }
+        if (isLinux) await refreshCaptionChrome();
       };
       cleanups.push(await win.onResized(() => void refresh()));
       cleanups.push(await win.onFocusChanged((e) => setActive(e.payload)));

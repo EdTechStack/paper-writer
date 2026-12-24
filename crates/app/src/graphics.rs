@@ -12,8 +12,8 @@
 //!
 //! A value the user has set in the environment is never overwritten. A marker
 //! in the data folder remembers a start that never reached its first paint;
-//! it is cleared by `app_ready` and by a clean exit, so simply closing the app
-//! quickly does not escalate. Snapshot, smoke and demo runs never write it.
+//! it is cleared by `app_ready` and by a quick clean exit, so simply closing the
+//! app quickly does not escalate, but closing a blank window does. Snapshot, smoke and demo runs never write it.
 //!
 //! Limit of the marker: a window can be blank while the page's script runs,
 //! and then `app_ready` clears the marker. It only sees a start that never
@@ -263,9 +263,20 @@ fn write_last_start(paths: &Paths, mode: GraphicsMode) {
     let _ = tw_core::fsutil::write_atomic(&marker_path(paths), mode.marker().as_bytes());
 }
 
-/// First paint reached (or a clean exit): the next start is not a retry.
+/// First paint reached: the next start is not a retry.
 pub fn clear_pending(paths: &Paths) {
     let _ = std::fs::remove_file(marker_path(paths));
+}
+
+/// Without a first paint after this time the window counts as blank.
+pub const BLANK_AFTER: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// Clean exit after `running`. A quick close before the first paint is no graphics failure; a
+/// student who closes a window that stayed blank gets the safer mode at the next start.
+pub fn clean_exit(paths: &Paths, running: std::time::Duration) {
+    if running < BLANK_AFTER {
+        clear_pending(paths);
+    }
 }
 
 /// Real GPU vendor ids (PCI): NVIDIA, AMD/ATI, Intel, ARM, Qualcomm.
@@ -657,6 +668,14 @@ mod tests {
         clear_pending(&paths);
         assert_eq!(read_last_start(&paths), None);
         clear_pending(&paths); // idempotent
+
+        // Closed quickly before the first paint: no retry. Closed while blank: retry safer.
+        write_last_start(&paths, GraphicsMode::Default);
+        clean_exit(&paths, BLANK_AFTER / 2);
+        assert_eq!(read_last_start(&paths), None);
+        write_last_start(&paths, GraphicsMode::Default);
+        clean_exit(&paths, BLANK_AFTER);
+        assert_eq!(read_last_start(&paths), Some(GraphicsMode::Default));
     }
 
     #[test]

@@ -71,13 +71,45 @@ fn with_chrome<'a, R: Runtime>(
         // Fluent overlay scrollbars are a WebView2 (Windows) option.
         #[cfg(windows)]
         let b = b.scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay);
+        // Linux: RGBA surface for the rounded corners, shown after its first paint.
+        #[cfg(target_os = "linux")]
+        let b = b.transparent(true).visible(false);
         b
     }
+}
+
+/// Linux starts every window on an opaque white surface and `caption_window_surface`
+/// switches it to transparent only after the page has painted (when composited).
+fn window_background() -> tauri::webview::Color {
+    tauri::webview::Color(255, 255, 255, 255)
+}
+
+/// The main window starts hidden until its first paint. A page that never paints (graphics
+/// driver) must still give the student a window to close.
+#[cfg(target_os = "linux")]
+fn show_when_blank<R: Runtime>(window: &WebviewWindow<R>) {
+    let window = window.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(crate::graphics::BLANK_AFTER);
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            use gtk::prelude::*;
+            if let Ok(gtk_window) = target.gtk_window() {
+                gtk_window.set_opacity(1.0);
+            }
+            if !target.is_visible().unwrap_or(true) {
+                tracing::warn!("no first paint yet; showing the window anyway");
+                let _ = target.show();
+            }
+        });
+    });
 }
 
 /// Main window: closing it (⌘W, red button) also closes every preview window,
 /// so the app quits as it did before Issue 2 (no window left).
 pub fn setup_main<R: Runtime>(window: &WebviewWindow<R>) {
+    #[cfg(target_os = "linux")]
+    show_when_blank(window);
     setup(window);
     #[cfg(target_os = "linux")]
     {
@@ -192,7 +224,7 @@ pub fn open_preview_window<R: Runtime>(app: &AppHandle<R>, state: &AppState, pro
         .inner_size(frame.width.max(PREVIEW_MIN_SIZE.0), frame.height.max(PREVIEW_MIN_SIZE.1))
         .min_inner_size(PREVIEW_MIN_SIZE.0, PREVIEW_MIN_SIZE.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if let (Some(x), Some(y)) = (frame.x, frame.y)
         && !wayland
@@ -447,7 +479,7 @@ pub fn open_notes_window<R: Runtime>(
         .inner_size(frame.width.max(NOTES_MIN_SIZE.0), frame.height.max(NOTES_MIN_SIZE.1))
         .min_inner_size(NOTES_MIN_SIZE.0, NOTES_MIN_SIZE.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if let (Some(x), Some(y)) = (frame.x, frame.y)
         && !wayland
@@ -511,7 +543,7 @@ fn focus_or_open<R: Runtime>(
         .title(title)
         .inner_size(size.0, size.1)
         .theme(Some(tauri::Theme::Light))
-        .background_color(tauri::webview::Color(255, 255, 255, 255))
+        .background_color(window_background())
         .focused(true);
     if label == ABOUT_LABEL {
         b = b.resizable(false).minimizable(false).maximizable(false);

@@ -59,3 +59,8 @@
   min-height: 0;
   padding-left: 8px;
 }
+
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"])) .window {
+  border-radius: var(--window-radius);
+  overflow: hidden;
+}

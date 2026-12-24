@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   applyCaptionTokens,
+  applyWindowChrome,
   captionGroups,
   chromeInset,
   GNOME_LAYOUT,
@@ -9,6 +10,8 @@ import {
   LEFT_LAYOUT,
   resetCaptionLayoutForTests,
   SPLIT_LAYOUT,
+  windowCorners,
+  windowStateFrom,
 } from "../captionLayout";
 
 afterEach(() => {
@@ -17,6 +20,9 @@ afterEach(() => {
   for (const name of ["--chrome-leading", "--chrome-trailing"]) root.style.removeProperty(name);
   delete root.dataset.captionLeading;
   delete root.dataset.captionTrailing;
+  delete root.dataset.windowState;
+  delete root.dataset.composited;
+  delete root.dataset.corners;
 });
 
 describe("Linux window button layout (17A)", () => {
@@ -57,6 +63,31 @@ describe("Linux window button layout (17A)", () => {
     expect(captionGroups(KDE_LAYOUT, true)).toEqual([{ side: "right", buttons: ["close"] }]);
     expect(captionGroups(LEFT_LAYOUT, true)).toEqual([{ side: "left", buttons: ["close"] }]);
     expect(captionGroups({ left: [], right: [] }, false)).toEqual([]);
+  });
+
+  it("rounds corners only on a composited normal window; otherwise square", () => {
+    expect(windowCorners("normal", true)).toBe("round");
+    expect(windowCorners("normal", false)).toBe("square");
+    expect(windowCorners("maximized", true)).toBe("square");
+    expect(windowCorners("tiled", true)).toBe("square");
+    expect(windowCorners("fullscreen", true)).toBe("square");
+    expect(windowStateFrom({ maximized: false, tiled: false, fullscreen: false })).toBe("normal");
+    expect(windowStateFrom({ maximized: true, tiled: false, fullscreen: false })).toBe("maximized");
+    expect(windowStateFrom({ maximized: true, tiled: true, fullscreen: false })).toBe("maximized");
+    expect(windowStateFrom({ maximized: false, tiled: true, fullscreen: false })).toBe("tiled");
+    expect(windowStateFrom({ maximized: false, tiled: false, fullscreen: true })).toBe("fullscreen");
+
+    const root = document.documentElement;
+    applyWindowChrome("normal", true, root);
+    expect(root.dataset.windowState).toBe("normal");
+    expect(root.dataset.composited).toBe("1");
+    expect(root.dataset.corners).toBe("round");
+    applyWindowChrome("normal", false, root);
+    expect(root.dataset.composited).toBe("0");
+    expect(root.dataset.corners).toBe("square");
+    applyWindowChrome("tiled", true, root);
+    expect(root.dataset.windowState).toBe("tiled");
+    expect(root.dataset.corners).toBe("square");
   });
 
   it("uses the same drag-region hit rule as Tauri", () => {
