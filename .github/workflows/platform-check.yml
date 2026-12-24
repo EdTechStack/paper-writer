@@ -365,7 +365,8 @@ jobs:
       fail-fast: false
       matrix:
         arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
-    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    # TeX Live's aarch64 biber needs glibc 2.36, so not the 22.04 baseline there.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 90
     env:
       TW_ENGINE_PROFILE: dev
@@ -380,7 +381,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: platform-linux-app-${{ matrix.arch }}
+          key: platform-linux-app-${{ matrix.arch == 'arm64' && 'arm64-24.04' || matrix.arch }}
           cache-on-failure: true
 
       - name: PDFium (pinned, sha256-checked)

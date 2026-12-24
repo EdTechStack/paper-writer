@@ -63,6 +63,12 @@ sudo apt install libfuse2      # Ubuntu 22.04 and Debian 12
 Make sure the file is executable (`chmod +x PaperWriter_*.AppImage`). On Ubuntu, the `.deb` is the
 recommended choice and needs none of this.
 
+## Linux on ARM: citations stay empty in LaTeX papers
+
+On ARM computers the LaTeX citation tool (biber) needs Ubuntu 24.04, Debian 12 or later. On Ubuntu
+22.04 for ARM, LaTeX papers with `biblatex` compile without their references. Typst papers, and
+computers with an Intel or AMD processor, are not affected.
+
 ## Linux: sign-in is not remembered
 
 Paper Writer stores sign-ins in GNOME Keyring or KWallet. If this computer has no keyring, or it is
