@@ -25,7 +25,8 @@
   background: var(--c-fill-pressed);
   color: var(--c-text-2);
 }
-/* The submenus stand outside the card. */
+/* The submenus stand outside the card. Its left edge is the sidebar's row edge. */
 .menu {
+  margin-left: -6px;
   overflow: visible;
 }

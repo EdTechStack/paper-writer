@@ -289,6 +289,10 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 Keychain: service "Paper Writer", account "github:<login>", the GitHub App user token (+ refresh token, expiry)
 ```
 
+On Windows the same tree is `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\` (`%LOCALAPPDATA%\Paper Writer` is where
+the installer puts the app), with the logs in `logs\` inside it and the token in the Credential Manager.
+`crates/core/src/paths.rs` owns these places; no other crate builds platform paths.
+
 ### 5.2 Project folder (a git repository; default parent `~/Thesis/`)
 
 ```

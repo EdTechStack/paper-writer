@@ -33,6 +33,22 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   which includes the presentation gradient). Pull exact values with `get_jsx`
   (`includeNodeIds: false`) / `get_computed_styles`; never eyeball from screenshots.
 
+## Windows (Issue 8)
+- **One codebase, one look**: only the window frame, shortcuts, words and platform services differ. UI asks
+  `~/lib/platform` (`isMac`), Rust uses `cfg!`/`#[cfg]`; paths and words live in `tw_core::{paths, words}`.
+- **See the Windows look on the Mac**: `VITE_TW_PLATFORM=windows scripts/snap.sh 00B 16C` (Vite keeps the platform it
+  was started with: stop it before you change).
+- **Check the Windows code on the Mac**: `cargo xwin clippy --workspace --all-targets --target
+  x86_64-pc-windows-msvc -- -D warnings`. It needs `vendor/pdfium/lib/pdfium.dll`; `cargo xtask fetch-pdfium --target
+  win-x64` replaces the folder, so put the Mac library back beside it.
+- **Real Windows**: `.github/workflows/platform-check.yml` runs clippy, tests, smoke and TeX on every pushed branch.
+  Words in the last commit message add more: `[screens]`, `[installer]`, `[arm]`; `[skip ci]` = nothing.
+- **Strings**: shortcuts come from `~/shell/keyboardMap.ts`, never as glyphs in text; copy that names the computer uses
+  the `{ mac, windows, linux }` form in `ui/src/i18n/en`.
+- **Frame**: windows are frameless off the Mac. `CaptionButtons.tsx` draws the buttons, `caption.rs` gives the maximize
+  button Snap Layouts, `AppMenu.tsx` + `menuModel.ts` mirror `menu.rs` (a test fails when they drift).
+- **Files**: names that Windows can't store are refused (`tw_core::fsutil`); projects are LF on every system.
+
 ## Layout & naming
 - Crates live in `crates/<name>`; the package name equals the dir name, except `crates/core`
   whose package is **`tw-core`** (`core` collides with Rust's `core`).
