@@ -207,7 +207,10 @@ jobs:
           cargo test -p components --test tex_component -- --nocapture
           tex="$(cygpath -u "$RUNNER_TEMP")/tex" # tar reads `D:` as a host name
           mkdir -p "$tex"
-          zstd -dc components/dist/tex-*.tar.zst | tar -xf - -C "$tex"
+          # Not a pipe: tar stops reading at the end mark and zstd would fail.
+          zstd -dcq components/dist/tex-*.tar.zst >"$tex.tar"
+          tar -xf "$tex.tar" -C "$tex"
+          rm "$tex.tar"
           TW_TEX_ROOT="$(cygpath -w "$tex")"
           export TW_TEX_ROOT
           cargo test -p latex-host --no-fail-fast
