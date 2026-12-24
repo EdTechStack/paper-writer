@@ -92,7 +92,7 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
 - **Pictures and round trip**: Linux snapshots are 1520×930 under Xvfb (`screens-linux-<arch>` artifacts; compare with
   the Mac pictures via `sheets.py`); `00S`, `A11Y` and the scrollbar in snapshots are dev-only differences. A project
   with umlauts, spaces and mixed case in file names round-trips Mac ⇄ Linux ⇄ Windows
-  (`crates/app/tests/round_trip.rs`, `fixtures/roundtrip/{typst,latex}`).
+  (`crates/vcs/tests/round_trip.rs`, `fixtures/roundtrip/{typst,latex}`).
 - **Helpers**: `tw_core::{paths,fsutil,process,names,words}`, `ui/src/lib/platform.ts`, `ui/src/ipc/scheme.ts`,
   `scripts/linux/{build-packages,collect-packages,test-package*,build-update-packages,test-update*}.sh`,
   `scripts/linux.sh`, `crates/app/src/{graphics,window,caption,single_instance}.rs`.

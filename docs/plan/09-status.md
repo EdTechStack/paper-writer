@@ -5,7 +5,8 @@ Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richm
 
 ## Phase
 Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
-sign-in itself, keyring help page). All slices are merged; the final review runs.
+sign-in itself, keyring help page). **Review done** (2026-12-24).
+Lead CI `51663400633` (`22bf318`): everything green except the 20 MB size step (owner decision open). Next: hand-over.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
