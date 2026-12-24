@@ -6,6 +6,7 @@
  */
 import { EditorSelection, type ChangeSpec, type EditorState, type SelectionRange, type TransactionSpec } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
+import { headingKey } from "~/shell/keyboardMap";
 
 type StateCommand = (state: EditorState) => TransactionSpec | null;
 
@@ -143,9 +144,9 @@ export const formatKeymap = [
   { key: "Mod-b", run: toggleStrong },
   { key: "Mod-i", run: toggleEmph },
   { key: "Mod-/", run: commentCommand },
-  { key: "Mod-Alt-1", run: headingCommand(1) },
-  { key: "Mod-Alt-2", run: headingCommand(2) },
-  { key: "Mod-Alt-3", run: headingCommand(3) },
-  { key: "Mod-Alt-4", run: headingCommand(4) },
+  { key: headingKey(1), run: headingCommand(1) },
+  { key: headingKey(2), run: headingCommand(2) },
+  { key: headingKey(3), run: headingCommand(3) },
+  { key: headingKey(4), run: headingCommand(4) },
   { key: "Mod-Shift-g", run: figureCommand },
 ];

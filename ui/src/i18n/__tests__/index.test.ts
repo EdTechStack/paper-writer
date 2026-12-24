@@ -4,7 +4,10 @@ import { history } from "../en/history";
 import { research } from "../en/research";
 import { shell } from "../en/shell";
 import { write } from "../en/write";
-import { en, t, tn } from "../index";
+import { en, t, tn, type Entry } from "../index";
+
+/** Every wording of an entry: plural forms, and each platform's. */
+const texts = (entry: Entry): string[] => (typeof entry === "string" ? [entry] : Object.values(entry).flatMap((v) => texts(v as Entry)));
 
 describe("i18n catalog", () => {
   it("merges the area catalogs without duplicate keys", () => {
@@ -20,16 +23,30 @@ describe("i18n catalog", () => {
 
   it("keeps every message non-empty and free of trailing whitespace", () => {
     for (const [key, value] of Object.entries(en)) {
-      const text = typeof value === "string" ? value : `${value.one}${value.other}`;
-      expect(text.trim(), key).not.toBe("");
-      expect(text, key).toBe(text.trimEnd());
+      for (const text of texts(value)) {
+        expect(text.trim(), key).not.toBe("");
+        expect(text, key).toBe(text.trimEnd());
+      }
     }
   });
 
   it("uses only simple {name} placeholders", () => {
     for (const [key, value] of Object.entries(en)) {
-      const text = typeof value === "string" ? value : `${value.one}${value.other}`;
-      for (const match of text.matchAll(/\{(\w+)\}/g)) expect(match[1], key).toMatch(/^[a-zA-Z]+$/);
+      for (const text of texts(value)) for (const match of text.matchAll(/\{(\w+)\}/g)) expect(match[1], key).toMatch(/^[a-zA-Z]+$/);
+    }
+  });
+
+  it("writes no shortcut into a message (they come from the keyboard map)", () => {
+    for (const [key, value] of Object.entries(en)) {
+      for (const text of texts(value)) expect(text, key).not.toMatch(/[⌘⌥⇧⌃⌫⎋↩⇥]|Ctrl|\bAlt\+/);
+    }
+  });
+
+  it("never names the Mac or its parts off the Mac", () => {
+    for (const [key, value] of Object.entries(en)) {
+      const elsewhere = typeof value === "object" && "mac" in value ? { ...value, mac: "" } : value;
+      const words = key.startsWith("about.") ? /\bFinder\b|Keychain/ : /\bMac\b|macOS|\bFinder\b|Keychain|\bTrash\b|menu bar/;
+      for (const text of texts({ ...(typeof elsewhere === "object" ? { ...elsewhere, linux: "" } : { one: elsewhere, other: "" }) } as Entry)) expect(text, key).not.toMatch(words);
     }
   });
 });

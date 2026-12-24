@@ -159,7 +159,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <GridMenu color="var(--c-text-3)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.allProjects")}</span>
-          <Kbd keys={SHORTCUTS["go.all-projects"] ?? "⌘⇧P"} />
+          <Kbd keys={SHORTCUTS["go.all-projects"]!} />
         </div>
         <div
           id={rowId("new-project")}
@@ -173,7 +173,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <Plus size={16} color="var(--c-accent)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.newProject")}</span>
-          <Kbd keys={SHORTCUTS["project.new"] ?? "⌘⇧N"} />
+          <Kbd keys={SHORTCUTS["project.new"]!} />
         </div>
       </div>
     </div>

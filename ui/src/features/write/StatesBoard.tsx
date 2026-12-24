@@ -14,6 +14,7 @@ import { t } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
 import { Doc, ExportSmall, FolderSmall } from "~/design/icons";
 import { Spinner } from "~/components/Spinner";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import s from "./StatesBoard.module.css";
 
 const [open, setOpen] = createSignal(false);
@@ -68,7 +69,7 @@ export function StatesBoard() {
                   <div class={s.emptyCopy}>{t("states.write.exportEmptyBody")}</div>
                   <div class={s.emptyAction}>
                     <span class={s.primarySmall}>{t("states.write.exportPdfEllipsis")}</span>
-                    <span class={s.shortcut}>{"⇧⌘E"}</span>
+                    <span class={s.shortcut}>{SHORTCUTS["export.pdf"]}</span>
                   </div>
                 </div>
               </div>

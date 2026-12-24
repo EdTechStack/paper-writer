@@ -11,6 +11,7 @@ import { useScreenReady } from "~/shell/screens";
 import { bootstrap, now, projects, refetchProjects, setProjectsQuery } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
 import { ComingLater } from "~/shell/Window";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import {
   hiddenProjects,
   importProjectFolder,
@@ -149,7 +150,7 @@ function ProjectsBrowser(props: { filter: ProjectFilter }) {
         <Button
           ref={(el) => (newButton = el)}
           variant="create"
-          label={`${t("shell.projects.new")} ⌘⇧N`}
+          label={`${t("shell.projects.new")} ${SHORTCUTS["project.new"]}`}
           icon={<Create />}
           onClick={() => setNewMenu((v) => !v)}
         />
@@ -213,7 +214,7 @@ function ProjectsBrowser(props: { filter: ProjectFilter }) {
         width={230}
         label={t("shell.projects.newMenu")}
         items={[
-          { id: "new", label: t("shell.action.newProject"), shortcut: "⌘⇧N" },
+          { id: "new", label: t("shell.action.newProject"), shortcut: SHORTCUTS["project.new"] },
           { id: "github", label: t("shell.projects.openFromGithub") },
         ]}
         onSelect={(id) => {
@@ -418,7 +419,7 @@ export function menuEntries(p: ProjectSummary): MenuEntry[] {
   const archived = p.archived || p.status === "archived";
   return [
     { id: "open", label: "Open", disabled: p.missing },
-    { id: "reveal", label: "Reveal in Finder", disabled: p.missing },
+    { id: "reveal", label: t("folder.reveal"), disabled: p.missing },
     { kind: "separator" },
     { id: "submitted", label: p.status === "submitted" ? "Mark as Writing" : "Mark as Submitted", disabled: archived },
     { id: "archive", label: archived ? "Restore from Archive" : "Archive" },

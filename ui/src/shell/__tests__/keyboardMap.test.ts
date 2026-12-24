@@ -11,8 +11,7 @@ import {
 } from "../keyboardMap";
 
 function key(code: string, extra: Partial<KeyboardEvent> = {}) {
-  // jsdom is not macOS, so the modifier is ⌃ here (⌘ on macOS).
-  return { code, key: "", metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, ...extra } as KeyboardEvent;
+  return { code, key: "", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra } as KeyboardEvent;
 }
 
 type Layout = "us" | "qwertz";
@@ -63,7 +62,7 @@ function eventFor(c: Combo, layout: Layout): KeyboardEvent {
   const code = c.code!;
   const produced =
     code.startsWith("Digit") ? code.slice(5) : code === "NumpadAdd" ? "+" : code === "NumpadSubtract" ? "-" : code;
-  return key(code, { key: produced, shiftKey: shift, altKey: alt });
+  return key(code, { key: produced, shiftKey: shift, altKey: alt, ctrlKey: !!c.ctrl });
 }
 
 describe("keyboard map", () => {
@@ -80,8 +79,6 @@ describe("keyboard map", () => {
 
   it("fires every binding on both a US and an ABC-QWERTZ keyboard (key + code pairs)", () => {
     for (const [combo, action] of KEYMAP) {
-      // ⌃⌘ combos are macOS-only; actions.test covers them with a Mac navigator.
-      if (combo.ctrl === true) continue;
       for (const layout of ["us", "qwertz"] as const) {
         expect(matchShortcut(eventFor(combo, layout)), `${layout} ${comboLabel(combo)}`).toBe(action);
       }
@@ -104,8 +101,8 @@ describe("keyboard map", () => {
     expect(matchShortcut(key("KeyP", { key: "π", altKey: true }))).toBe("view.preview-window");
   });
 
-  it("ignores shortcuts without ⌘/⌃", () => {
-    expect(matchShortcut(key("KeyK", { key: "k", ctrlKey: false }))).toBeUndefined();
+  it("ignores shortcuts without ⌘", () => {
+    expect(matchShortcut(key("KeyK", { key: "k", metaKey: false }))).toBeUndefined();
     expect(matchShortcut(key("KeyQ", { key: "q" }))).toBeUndefined();
   });
 

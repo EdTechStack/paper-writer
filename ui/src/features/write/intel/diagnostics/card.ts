@@ -2,12 +2,13 @@
  * Inline diagnostic card (03E, Paper `MOO-0` › "Error Bubble Row"): a block
  * widget under the error line. White card, 2 px severity border on the left,
  * radius 10, title 13/600 (source token in mono), body with the suggestion in
- * accent mono, link-button actions and the "⌘." hint. It never takes focus:
+ * accent mono, link-button actions and the KEY_LABELS.quickFix hint. It never takes focus:
  * pointer-down is swallowed so the caret stays in the editor.
  */
 import { t } from "~/i18n";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { move } from "~/design/motion";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { DiagEntry } from "./model";
 import { splitTitle } from "./model";
 import { packageNeed } from "./latex";
@@ -119,7 +120,7 @@ export class DiagnosticCard extends WidgetType {
       actions.append(el("div", "tw-diag-spacer"));
       if (this.entry.fixes.length) {
         const kbd = el("kbd", "tw-diag-kbd");
-        kbd.textContent = "⌘.";
+        kbd.textContent = KEY_LABELS.quickFix;
         kbd.title = t("write.diag.applyFix");
         actions.append(kbd);
       }

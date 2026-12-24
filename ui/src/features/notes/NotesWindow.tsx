@@ -16,6 +16,7 @@ import { cursorSync, setCursorSync, setEditorNav, editorNav } from "~/features/w
 import { call, commands, events, inTauri, type NoteListItem } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
 import { projectById, projects, refetchProjects } from "~/shell/stores";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { ChapterNotesHeader, createChapterNotes } from "./ChapterNotes";
 import { NoteBody } from "./NoteBody";
@@ -172,7 +173,7 @@ export function NotesWindow(props: NotesWindowProps) {
                   <Show when={canQuote(x())}>
                     <button type="button" class={s.action} onClick={() => void insertQuote(x())}>
                       {anchorLine() ? `Insert quote at line ${anchorLine()}` : "Insert quote"}{" "}
-                      <span class={s.kbd}>⌘↩</span>
+                      <span class={s.kbd}>{KEY_LABELS.modEnter}</span>
                     </button>
                   </Show>
                   <Show when={x().item.paper}>

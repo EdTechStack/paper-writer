@@ -21,6 +21,8 @@ import { useNarrowWindow } from "~/features/tables/narrow";
 import { useScreenReady } from "~/shell/screens";
 import { projectById, projects } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
+import { SHORTCUTS } from "~/shell/keyboardMap";
+import { isMac } from "~/lib/platform";
 import { openCollectionPicker } from "./collections";
 import { ALL_SCOPES, createLibrary, type LibraryInit } from "./controller";
 import { beginRowDrag } from "./dragRows";
@@ -313,11 +315,11 @@ function LibraryScreen(props: { projectId: string | null; select?: string }) {
         forceFocus={focusSearch && searching()}
       />
       <Show when={empty()}>
-        <Button variant="create" label={`${t("research.addPaper")} ⌘⇧A`} icon={<Create />} onClick={addPaper} />
+        <Button variant="create" label={`${t("research.addPaper")} ${SHORTCUTS["library.add-paper"]}`} icon={<Create />} onClick={addPaper} />
       </Show>
     </>
   );
-  const actions = <Button variant="create" label={`${t("research.addPaper")} ⌘⇧A`} icon={<Create />} onClick={addPaper} />;
+  const actions = <Button variant="create" label={`${t("research.addPaper")} ${SHORTCUTS["library.add-paper"]}`} icon={<Create />} onClick={addPaper} />;
   useToolbar(() => ({
     title: lib.across() ? "All Papers" : "Library",
     subtitle: subtitle(),
@@ -401,7 +403,7 @@ function LibraryScreen(props: { projectId: string | null; select?: string }) {
         e.preventDefault();
         const f = lib.selection().focus;
         if (lib.selectMode() && f) onRowClick(f, new MouseEvent("click"), true);
-        else void quickLook();
+        else if (isMac) void quickLook();
       } else if (e.key === "Enter" && !mod) {
         const row = lib.focusRow();
         if (row) {

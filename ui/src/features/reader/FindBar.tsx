@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 /**
  * ⌘F find in PDF (issue §5.2): a glass bar at the top right of the column.
  * Typing searches (`reader_find`, debounced), ↩ / ⇧↩ step through matches
@@ -82,10 +83,10 @@ export function FindBar(props: {
       />
       <span class={s.findCount}>{findCount(st.find().query, st.find().hits.length, st.find().active, st.find().searching)}</span>
       <Show when={st.find().hits.length > 1}>
-        <button type="button" class={s.findStep} aria-label={t("research.previousMatch")} onClick={() => step(-1)}>
+        <button type="button" class={s.findStep} aria-label={t("research.previousMatch", { prevEnter: KEY_LABELS.shiftEnter })} onClick={() => step(-1)}>
           <ChevronDown style={{ transform: "rotate(180deg)" }} />
         </button>
-        <button type="button" class={s.findStep} aria-label={t("research.nextMatch")} onClick={() => step(1)}>
+        <button type="button" class={s.findStep} aria-label={t("research.nextMatch", { enter: KEY_LABELS.enter })} onClick={() => step(1)}>
           <ChevronDown />
         </button>
       </Show>

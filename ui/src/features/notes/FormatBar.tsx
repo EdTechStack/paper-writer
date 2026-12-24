@@ -9,6 +9,7 @@ import type { EditorView } from "@codemirror/view";
 import { Show, type JSX } from "solid-js";
 import { cx } from "~/components";
 import { Checklist, ListBullets } from "~/design/icons";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import {
   insertTrigger,
   toggleBold,
@@ -52,8 +53,8 @@ export function FormatBar(props: FormatBarProps) {
   );
   return (
     <div class={cx(s.formatBar, props.variant === "panel" && s.panel, props.class)} role="toolbar" aria-label={t("research.format")}>
-      {btn("Bold (⌘B)", toggleBold, "B", s.fmtBold)}
-      {btn("Italic (⌘I)", toggleItalic, "I", s.fmtItalic)}
+      {btn(`Bold (${KEY_LABELS.bold})`, toggleBold, "B", s.fmtBold)}
+      {btn(`Italic (${KEY_LABELS.italic})`, toggleItalic, "I", s.fmtItalic)}
       {btn("Heading", toggleHeading, "H")}
       {btn("Bulleted list", toggleBullet, <ListBullets />)}
       {btn("Checklist", toggleTask, <Checklist />)}

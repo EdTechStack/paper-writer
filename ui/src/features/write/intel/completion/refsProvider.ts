@@ -22,6 +22,7 @@ import {
   type DocumentInfoDto,
   type HeadingDto,
 } from "~/ipc/client";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type {
   CompletionGroup,
   CompletionProvider,
@@ -34,7 +35,7 @@ import { rankMatches, type MatchFields } from "./fuzzy";
 
 export const REFS_PROVIDER_ID = "refs";
 export const REFS_PRIORITY = 5;
-export const REFS_HINTS = "↑↓ select · ↩ cite · esc";
+export const REFS_HINTS = `↑↓ select · ${KEY_LABELS.enter} cite · esc`;
 
 /** `@key` typed after a space, bracket or line start (not inside `name@host`). */
 export const REFS_TRIGGER = /(?:^|[^\w@])@([\w:.-]*)$/u;

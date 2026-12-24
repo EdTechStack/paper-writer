@@ -15,6 +15,7 @@ import {
   setSearchQuery,
 } from "@codemirror/search";
 import type { EditorView, Panel, ViewUpdate } from "@codemirror/view";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text?: string) {
   const e = document.createElement(tag);
@@ -61,8 +62,8 @@ export function createSearchPanel(view: EditorView): Panel {
     b.innerHTML = svg;
     return b;
   };
-  const prevBtn = iconBtn(ICONS.prev, "Previous match (⇧↩)");
-  const nextBtn = iconBtn(ICONS.next, "Next match (↩)");
+  const prevBtn = iconBtn(ICONS.prev, `Previous match (${KEY_LABELS.shiftEnter})`);
+  const nextBtn = iconBtn(ICONS.next, `Next match (${KEY_LABELS.enter})`);
   const closeBtn = iconBtn(ICONS.close, "Close (Esc)");
   const replaceBtn = el("button", { type: "button", class: "tw-search-text" }, "Replace");
   const allBtn = el("button", { type: "button", class: "tw-search-text" }, "All");

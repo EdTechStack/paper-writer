@@ -209,7 +209,7 @@ export function Sidebar() {
           ref={(el) => onCleanup(bindPress(el))}
           type="button"
           class={s.toggle}
-          aria-label={t("shell.sidebar.hide")}
+          aria-label={t("shell.sidebar.hide", { sidebar: SHORTCUTS["view.toggle-sidebar"]! })}
           title={t("shell.sidebar.hideTitle")}
           onClick={toggleSidebar}
         >
@@ -247,7 +247,7 @@ export function Sidebar() {
       <SearchField
         variant="sidebar"
         placeholder={projectId() ? t("shell.sidebar.search") : t("shell.sidebar.searchAll")}
-        shortcut="⌘K"
+        shortcut={SHORTCUTS["search.palette"]}
         onActivate={() => palette.open()}
       />
 
@@ -353,7 +353,7 @@ export function Sidebar() {
           <IconButton
             variant="plain"
             class={s.gear}
-            label={t("shell.sidebar.settings")}
+            label={t("shell.sidebar.settings", { settings: SHORTCUTS["settings.open"]! })}
             icon={<Gear size={17} />}
             onClick={() => (settings.isOpen() ? settings.close() : dispatch("settings.open"))}
           />

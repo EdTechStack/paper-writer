@@ -62,6 +62,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Tests read as the Mac app; Windows cases stub this (`shell/__tests__/keyboardMap.pc.test.ts`).
+    env: { VITE_TW_PLATFORM: "mac" },
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     server: { deps: { inline: [/solid-js/] } },

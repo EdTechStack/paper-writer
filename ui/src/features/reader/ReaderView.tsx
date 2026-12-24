@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 /**
  * The reader (02A Paper / 02B Highlights / 02C zoomed): full window (no app
  * sidebar), a 64 px toolbar with the paper title (popup + "‹ 1 of N ›" when
@@ -18,6 +19,7 @@ import { router, type Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { Sidebar } from "~/shell/Sidebar";
 import { bootstrap, projectById } from "~/shell/stores";
+import { isMac } from "~/lib/platform";
 import { closeCurrentPaper, markMounted, openList, savedView, saveView, setActiveReader, stepPaper, takeReaderTarget, type ReaderTarget } from "./api";
 import { FindBar } from "./FindBar";
 import { pageOf } from "./format";
@@ -167,12 +169,14 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
     onCleanup(() => window.removeEventListener("keydown", onKey, true));
   });
 
-  // ⌘Z / ⇧⌘Z: undo / redo highlight and paper-note changes. Text fields keep their own undo, and with
+  // ⌘Z / ⇧⌘Z (also Ctrl+Y on a PC): undo / redo highlight and paper-note changes. Text fields keep their own undo, and with
   // nothing to undo the key passes on to the Edit menu.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTextTarget(e.target) || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "z") return;
-      const redo = e.shiftKey;
+      if (e.defaultPrevented || isTextTarget(e.target) || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && (isMac || key !== "y")) return;
+      const redo = e.shiftKey || key === "y";
       if (!(redo ? store.canRedo() : store.canUndo())) return;
       e.preventDefault();
       void (redo ? store.redo() : store.undo());
@@ -360,8 +364,8 @@ function PaperColumn(props: {
           onOut: () => props.state.setZoom((z) => stepZoom(z, -1)),
           onIn: () => props.state.setZoom((z) => stepZoom(z, 1)),
           onSet: (p) => props.state.setZoom(clampZoom(p / 100)),
-          outLabel: t("research.zoomOut2"),
-          inLabel: t("research.zoomIn2"),
+          outLabel: t("research.zoomOut2", { zoomOut: KEY_LABELS.zoomOut }),
+          inLabel: t("research.zoomIn2", { zoomIn: KEY_LABELS.zoomIn }),
         }}
       />
       <Show when={!props.doc.has_text}>
