@@ -27,7 +27,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | reviewed; back at the worker for deep links and small fixes |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | running since 2026-12-24 |
-| packages | 2 | 1536 | | |
+| packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | running since 2026-12-24 |
 | integrate | 3 | 1537 | | |
 
 ## Notes
