@@ -4,7 +4,7 @@ members = ["crates/*", "fixtures/demo"]
 default-members = ["crates/*", "fixtures/demo"]
 
 [workspace.package]
-version = "0.9.0-rc.4"
+version = "0.9.0-rc.5"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT OR Apache-2.0"

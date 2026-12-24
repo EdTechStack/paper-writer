@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0-rc.5] - 2026-12-24
+
 ### Fixed
 
 - After an update, macOS asks only once whether Paper Writer may use the GitHub
