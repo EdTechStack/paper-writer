@@ -3,16 +3,15 @@
 FROM ubuntu:24.04
 
 # Two layers, so that a changed tool list does not fetch WebKit again.
-# Package lists are shared with CI (scripts/linux/apt-*.txt).
-COPY apt-build.txt apt-tools.txt /tmp/
-RUN apt-get update \
-    && grep -Ev '^[[:space:]]*(#|$)' /tmp/apt-build.txt \
-      | xargs env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
-RUN apt-get update \
-    && grep -Ev '^[[:space:]]*(#|$)' /tmp/apt-tools.txt \
-      | xargs env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* /tmp/apt-*.txt
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl file git perl pkg-config python3 unzip xz-utils zstd \
+    libgtk-3-dev librsvg2-dev libsoup-3.0-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+  && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    appstream desktop-file-utils libfuse2t64 patchelf rpm squashfs-tools xdg-utils \
+    dbus dbus-x11 dbus-user-session gnome-keyring libsecret-tools \
+    gstreamer1.0-plugins-base imagemagick mesa-utils openbox weston wl-clipboard x11-utils xauth xclip xdotool xvfb \
+  && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/cargo PATH=/opt/cargo/bin:/opt/node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ARG RUST=1.99.1
