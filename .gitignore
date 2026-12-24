@@ -10,3 +10,6 @@ node_modules/
 /crates/app/gen/schemas/
 /vendor/
 __pycache__/
+
+# pnpm puts its cache here when the project is on another disk (Docker)
+/.pnpm-store/

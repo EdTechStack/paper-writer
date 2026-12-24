@@ -30,5 +30,5 @@ RUN userdel -r ubuntu 2>/dev/null || true; useradd -m -u 1000 dev \
 USER dev
 ENV XDG_RUNTIME_DIR=/run/user/1000 LANG=C.UTF-8 \
     CARGO_TARGET_DIR=/target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 \
-    npm_config_store_dir=/pnpm APPIMAGE_EXTRACT_AND_RUN=1
+    pnpm_config_store_dir=/pnpm APPIMAGE_EXTRACT_AND_RUN=1
 RUN git config --global --add safe.directory '*'
