@@ -25,7 +25,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | merged (squash of `cccbb3b`) |
 | services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | reviewed; back at the worker: move onto the new sign-in store, board 17B |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
-| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | reviewed; back at the worker for deep links and small fixes |
+| webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squash of `f5da7ac`) |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | running since 2026-12-24 |
 | packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | running since 2026-12-24 |
 | integrate | 3 | 1537 | | |
@@ -37,4 +37,5 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - For `packages`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
   `scrub_appimage_env()`: WebKit starts a new web process then, without the AppImage's `LD_LIBRARY_PATH`.
 - A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
-- CTAN mirrors sometimes have a bad certificate: a CI run without components then fails at "Smoke (Typst)". Run again.
+- CTAN mirrors sometimes have a bad certificate: component downloads now try again with another mirror.
+- For the Issue 8 chat: Settings › General › App icon says "Dock" on Windows too.

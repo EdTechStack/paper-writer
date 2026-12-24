@@ -11,6 +11,7 @@ import type { AnimationPlaybackControls } from "motion";
 import { IconButton, Spinner } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
+import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
 import { SHORTCUTS } from "~/shell/keyboardMap";
 import { startInstall } from "~/features/onboarding/install";
@@ -412,7 +413,7 @@ export function PreviewPane(props: PreviewPaneProps) {
       e.preventDefault();
       if (!zoomable() || pinch?.kind === "gesture") return;
       const wheel = pinch ?? beginPinch("wheel", e);
-      pinchTo(wheel.raw * Math.exp(-e.deltaY * 0.01), pointIn(e));
+      pinchTo(wheel.raw * wheelZoomScale(e.deltaY, e.deltaMode, 0.01), pointIn(e));
       clearTimeout(wheelEnd);
       wheelEnd = setTimeout(endPinch, PINCH_SETTLE_MS);
       return;

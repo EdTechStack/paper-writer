@@ -8,6 +8,16 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appBootstrap: () => typedError<Bootstrap, AppError>(__TAURI_INVOKE("app_bootstrap")),
+	/**
+	 *  Linux safe graphics state of this run (board 17C): env set outside, and
+	 *  whether safe graphics is active until the next restart.
+	 */
+	graphicsStatus: () => typedError<GraphicsStatus, AppError>(__TAURI_INVOKE("graphics_status")),
+	/**
+	 *  "Restart" next to the safe graphics switch (board 17C): saves everything
+	 *  on exit, quits and opens the app again.
+	 */
+	appRestart: () => typedError<null, AppError>(__TAURI_INVOKE("app_restart")),
 	appAbout: () => typedError<AboutInfo, AppError>(__TAURI_INVOKE("app_about")),
 	appAcknowledgements: () => typedError<Notice[], AppError>(__TAURI_INVOKE("app_acknowledgements")),
 	/**
@@ -1786,6 +1796,12 @@ export type GeneralSettings = {
 	check_updates_automatically?: boolean,
 	/**  RFC 3339 time of the last finished update check (Issue 7). */
 	last_update_check?: string | null,
+	/**  Linux: safe graphics mode on/off (Issue 9 §3, board 17C). */
+	safe_graphics_mode?: boolean,
+	/**  The student flipped the safe graphics switch; their choice wins. */
+	safe_graphics_user_set?: boolean,
+	/**  Why Paper Writer turned safe graphics on by itself. */
+	safe_graphics_auto?: SafeGraphicsAuto | null,
 };
 
 export type GithubAccount = {
@@ -1805,6 +1821,14 @@ export type GithubBinding = {
 	/**  Existing remote to push to (`https://github.com/<owner>/<name>.git`), or `None` to create `<slug>`. */
 	remote: string | null,
 	private: boolean,
+};
+
+/**  What the settings pane needs to show the running state (board 17C). */
+export type GraphicsStatus = {
+	/**  WebKit environment was set outside Paper Writer; the switch is read-only. */
+	env_set: boolean,
+	/**  Safe graphics is active in this run (until the next restart). */
+	running_safe: boolean,
 };
 
 export type HeadingDto = {
@@ -3345,6 +3369,15 @@ export type RevealSourceEvent = {
 	offset: number,
 	flash: boolean,
 };
+
+/**  Why the Linux graphics fallback switched safe graphics on by itself. */
+export type SafeGraphicsAuto = 
+/**  Known graphics case: NVIDIA driver or VM without a usable GPU. */
+"known" | 
+/**  Last window stayed blank; DMA-BUF renderer off. */
+"blank-dmabuf" | 
+/**  Last window stayed blank even with DMA-BUF off; compositing off. */
+"blank-compositing";
 
 /**  Toast "Saved v25 · Backing up…" uses `entry.label`. */
 export type SavedMilestone = {

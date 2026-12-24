@@ -8,6 +8,7 @@ pub mod crash;
 pub mod devinput;
 pub mod edit_keys;
 pub mod events;
+pub mod graphics;
 pub mod logging;
 pub mod menu;
 pub mod migrate_legacy;
@@ -38,6 +39,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .disable_serde_phases()
         .commands(collect_commands![
             commands::app::app_bootstrap,
+            commands::app::graphics_status,
+            commands::app::app_restart,
             // Issue 7
             commands::about::app_about,
             commands::about::app_acknowledgements,
@@ -451,6 +454,10 @@ pub fn run() {
     }
 
     tracing::info!(ms = state.started.elapsed().as_millis() as u64, "startup: state ready");
+    // Linux WebKitGTK: pick the graphics environment before any webview exists.
+    let mut settings = state.settings();
+    graphics::apply_startup(&state.paths, &state.cli, &mut settings);
+    *state.settings.write().expect("settings lock") = settings;
     let builder = specta_builder();
 
     let host = tauri::Builder::default();
@@ -535,8 +542,10 @@ pub fn run() {
             // Quit: write every unsaved buffer (the crash journal covers the rest).
             if let tauri::RunEvent::Exit = event {
                 let state = app.state::<AppState>();
-                // Clean quit: the next launch shows no "quit unexpectedly" banner.
+                // Clean quit: the next launch shows no "quit unexpectedly" banner,
+                // and a fast close before first paint is not a graphics failure.
                 crash::mark_clean_exit(&state.paths);
+                graphics::clear_pending(&state.paths);
                 tauri::async_runtime::block_on(state.write.flush_all());
                 tauri::async_runtime::block_on(state.diff.shutdown());
                 // Issue 4: everything unsaved in history becomes an autosave, then

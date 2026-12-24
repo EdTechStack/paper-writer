@@ -295,6 +295,22 @@
   }
 }
 
+/* Webviews without backdrop-filter (some WebKitGTK builds): same solid glass as
+   reduced transparency, through tokens only. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-pop-bg: #fcfcfd;
+    --glass-menu-bg: #ffffff;
+    --glass-palette-bg: #ffffff;
+    --glass-pill-bg: #fcfcfd;
+    --toast-bg: #ffffff;
+    --glass-selection-bg: #ffffff;
+    --glass-blur: none;
+    --glass-menu-blur: none;
+    --glass-palette-blur: none;
+  }
+}
+
 /*
  * Increase contrast (macOS Accessibility › Display › Increase contrast): stronger
  * hairlines, solid materials, darker meta text. Same layout, more separation.

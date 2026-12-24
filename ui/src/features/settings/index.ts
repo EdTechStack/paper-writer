@@ -15,7 +15,14 @@ import { CitationsPane } from "./panes/Citations";
 import { LibraryPane } from "./panes/Library";
 import { registerSettingsPane, setPlaceholderNotes, type PaneId } from "./panes";
 import { SettingsPanel } from "./SettingsPanel";
-import { loadSettings, updateSettings } from "./store";
+import type { SafeGraphicsAuto } from "~/ipc/client";
+import {
+  loadSettings,
+  patchGeneral,
+  requestGraphicsSection,
+  requestSettingsScrollEnd,
+  updateSettings,
+} from "./store";
 
 export { registerSettingsPane, type PaneId } from "./panes";
 export { SPane, SRow, SSection } from "./SettingsSearch";
@@ -101,6 +108,38 @@ registerScreen("10A-account", {
   description: "Settings › Account",
   route: behindSettings,
   setup: open("account"),
+});
+
+// Board 17C: Linux — Safe graphics (side frames are separate deep links).
+const safeGraphics =
+  (state: { mode: boolean; userSet: boolean; auto: SafeGraphicsAuto | null }) => async () => {
+    await loadSettings();
+    await updateSettings(
+      patchGeneral({
+        safe_graphics_mode: state.mode,
+        safe_graphics_user_set: state.userSet,
+        safe_graphics_auto: state.auto,
+      }),
+    );
+    requestGraphicsSection();
+    requestSettingsScrollEnd();
+    open("general", false)();
+  };
+
+registerScreen("17C", {
+  description: "Linux — Safe graphics (switch off)",
+  route: behindSettings,
+  setup: safeGraphics({ mode: false, userSet: true, auto: null }),
+});
+registerScreen("17C-changed", {
+  description: "Linux — Safe graphics switched on, Restart visible",
+  route: behindSettings,
+  setup: safeGraphics({ mode: true, userSet: true, auto: null }),
+});
+registerScreen("17C-auto", {
+  description: "Linux — Safe graphics turned on by the app (blank window)",
+  route: behindSettings,
+  setup: safeGraphics({ mode: true, userSet: false, auto: "blank-dmabuf" }),
 });
 
 // Issue 7: the update row (10A-update). The state comes from the backend demo

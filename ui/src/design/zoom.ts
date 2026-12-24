@@ -45,3 +45,19 @@ function offsetFactor(): number {
 export function zoomed(offset: number): number {
   return offset * offsetFactor();
 }
+
+/**
+ * Zoom scale for one Ctrl+wheel / trackpad pinch wheel event. WebKit sends pixel
+ * deltas (`deltaMode` 0), WebKitGTK may send lines (1) or pages (2); each mode
+ * gets its own step and the exponent is clamped so one event never jumps far.
+ */
+export function wheelZoomScale(
+  deltaY: number,
+  deltaMode: number,
+  perPixel: number,
+  perLine = 0.05,
+  perPage = 0.5,
+): number {
+  const exponent = deltaMode === 1 ? deltaY * perLine : deltaMode === 2 ? deltaY * perPage : deltaY * perPixel;
+  return Math.exp(-Math.max(-1.5, Math.min(1.5, exponent)));
+}
