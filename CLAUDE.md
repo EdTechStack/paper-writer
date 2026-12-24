@@ -47,7 +47,7 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   the `{ mac, windows, linux }` form in `ui/src/i18n/en`.
 - **Frame**: windows are frameless off the Mac. `CaptionButtons.tsx` draws the buttons, `caption.rs` gives the maximize
   button Snap Layouts, `AppMenu.tsx` + `menuModel.ts` mirror `menu.rs` (a test fails when they drift).
-- **Files**: names that Windows can't store are refused (`tw_core::fsutil`); projects are LF on every system.
+- **Files**: names that Windows can't store are refused (`tw_core::names`); projects are LF on every system.
 
 ## Layout & naming
 - Crates live in `crates/<name>`; the package name equals the dir name, except `crates/core`

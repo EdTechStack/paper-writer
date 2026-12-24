@@ -171,6 +171,7 @@ jobs:
           cargo test -p latex-host --no-fail-fast
 
       - name: Smoke (Typst)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
