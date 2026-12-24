@@ -149,11 +149,6 @@ export const commands = {
 	githubCancelSignIn: () => typedError<null, AppError>(__TAURI_INVOKE("github_cancel_sign_in")),
 	githubSignOut: () => typedError<null, AppError>(__TAURI_INVOKE("github_sign_out")),
 	/**
-	 *  The user continued past the Keychain note (Settings › Account "Allow access…" or
-	 *  the sheet after an update): read the sign-in, which shows the macOS prompt once.
-	 */
-	githubAllowKeychain: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_allow_keychain")),
-	/**
 	 *  11F name field: GitHub naming rules + availability (`GET /repos/{login}/{name}`).
 	 *  A private repository the app can't access also reads as available; creation then
 	 *  reports the conflict.
@@ -1764,12 +1759,13 @@ export type GithubAccount = {
 	name: string | null,
 	/**  Local cached avatar (`twthumb://avatar/<login>`), falls back to initials. */
 	avatar_url: string | null,
-	/**  The sign-in expired (refresh token expired or refused): show "Reconnect". */
+	/**
+	 *  The sign-in expired (refresh token expired or refused) or is missing from the
+	 *  Keychain: show "Reconnect".
+	 */
 	needs_reconnect: boolean,
 	/**  GitHub user id (known after sign-in; older sign-ins learn it on the next refresh). */
 	id?: number | null,
-	/**  Whether backups can read the sign-in from the Keychain; absent = ready. */
-	keychain?: KeychainAccess | null,
 };
 
 export type GithubBinding = {
@@ -2008,18 +2004,6 @@ export type IssueKind =
 export type Jump = 
 /**  UTF-16 offset in a project file (package files are not jumped to). */
 { kind: "source"; path: string; offset: number; line: number; col: number } | { kind: "url"; url: string } | { kind: "position"; page: number; x_pt: number | null; y_pt: number | null };
-
-/**  Can background work read the sign-in without a surprise macOS prompt? */
-export type KeychainAccess = 
-/**  Read this launch, or nothing stands in the way of a background read. */
-"ready" | 
-/**
- *  The app changed since the Keychain last let it in: macOS will ask once.
- *  Backups wait until the user continues past the in-app note.
- */
-"confirm" | 
-/**  macOS refused this launch (Deny, wrong password): backups wait for a retry. */
-"denied";
 
 export type LabelDto = {
 	name: string,

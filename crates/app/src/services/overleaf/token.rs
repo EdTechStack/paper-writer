@@ -1,15 +1,14 @@
-//! Overleaf personal token. Production: macOS Keychain (service "Paper Writer",
-//! account `overleaf`). Tests: in memory. Tokens never touch disk or logs.
-//!
-//! Items written before the rename live under the legacy service; reads fall
-//! back to it until the startup migration has copied them.
+//! Overleaf personal token. Production: the macOS Keychain through Apple's
+//! `security` tool ([`tw_core::keychain`]: no prompts after updates), service
+//! "Paper Writer Overleaf", account `overleaf`. Tests: in memory. Tokens never touch
+//! disk or logs.
 
 #[cfg(test)]
 use std::sync::Mutex;
 
-use tw_core::{AppError, AppResult, product};
+use tw_core::{AppResult, keychain};
 
-pub const KEYCHAIN_SERVICE: &str = product::NAME;
+pub const KEYCHAIN_SERVICE: &str = "Paper Writer Overleaf";
 pub const KEYCHAIN_ACCOUNT: &str = "overleaf";
 
 /// The one saved token (set, read, forget). No usernames: Overleaf uses one token.
@@ -26,33 +25,17 @@ pub fn keychain() -> Box<dyn TokenStore> {
 
 struct Keychain;
 
-fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal("Keychain error").with_detail(e.to_string())
-}
-
 impl TokenStore for Keychain {
     fn get(&self) -> AppResult<Option<String>> {
-        for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-            let entry = keyring::Entry::new(service, KEYCHAIN_ACCOUNT).map_err(kc_err)?;
-            match entry.get_password() {
-                Ok(t) => return Ok(Some(t)),
-                Err(keyring::Error::NoEntry) => {}
-                Err(e) => return Err(kc_err(e)),
-            }
-        }
-        Ok(None)
+        keychain::read(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
     }
 
     fn set(&self, token: &str) -> AppResult<()> {
-        keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).and_then(|e| e.set_password(token)).map_err(kc_err)
+        keychain::write(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, token)
     }
 
     fn forget(&self) -> AppResult<()> {
-        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).map_err(kc_err)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(kc_err(e)),
-        }
+        keychain::delete(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
     }
 }
 

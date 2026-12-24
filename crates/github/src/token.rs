@@ -1,28 +1,19 @@
-//! Token storage. Production: macOS Keychain via `keyring` (service "Paper Writer",
-//! account `github:<login>`). Tests: in memory. Tokens never touch disk or logs.
-//!
-//! macOS asks before an app it doesn't recognize reads the item. An ad-hoc signed
-//! build is a new app to the Keychain after every update, so [`KeychainStore`]
-//! reads at most once per launch (cached), never reads in the background right
-//! after an update until the user has seen the in-app note ([`KeychainAccess::Confirm`]),
-//! and stops asking after a Deny ([`KeychainAccess::Denied`]) until the user retries.
-//!
-//! Items written before the rename live under the legacy service; reads fall
-//! back to it until the startup migration has copied them.
+//! Token storage. Production: the macOS Keychain through Apple's `security` tool
+//! ([`tw_core::keychain`]: no prompts after updates), service "Paper Writer GitHub",
+//! account `github:<login>`. Tests: in memory. Tokens never touch disk or logs.
 //!
 //! The Keychain item holds a [`StoredToken`] as JSON: GitHub App user access tokens
 //! expire after 8 h and come with a refresh token (valid 6 months). A plain-string item
 //! (written by the earlier OAuth App build) still reads as a non-expiring token.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tw_core::{AppError, AppResult, product};
+use tw_core::{AppError, AppResult};
 
-pub const KEYCHAIN_SERVICE: &str = product::NAME;
+pub const KEYCHAIN_SERVICE: &str = "Paper Writer GitHub";
 
 pub fn keychain_account(login: &str) -> String {
     format!("github:{login}")
@@ -129,172 +120,73 @@ impl StoredToken {
     }
 }
 
-/// Can background work read the sign-in without a surprise macOS prompt?
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "kebab-case")]
-pub enum KeychainAccess {
-    /// Read this launch, or nothing stands in the way of a background read.
-    Ready,
-    /// The app changed since the Keychain last let it in: macOS will ask once.
-    /// Backups wait until the user continues past the in-app note.
-    Confirm,
-    /// macOS refused this launch (Deny, wrong password): backups wait for a retry.
-    Denied,
-}
-
 pub trait TokenStore: Send + Sync {
-    /// Background read: never shows a macOS prompt the user wasn't told about.
     fn get(&self, login: &str) -> AppResult<Option<String>>;
+    /// A failed write still keeps `token` for this launch: GitHub rotates the refresh
+    /// token, so dropping the fresh one would sign the user out.
     fn set(&self, login: &str, token: &str) -> AppResult<()>;
     fn delete(&self, login: &str) -> AppResult<()>;
-    /// The user asked for it: read even if macOS asks (also after a Deny).
-    fn get_now(&self, login: &str) -> AppResult<Option<String>> {
-        self.get(login)
-    }
-    fn access(&self, _login: &str) -> KeychainAccess {
-        KeychainAccess::Ready
-    }
 }
 
-pub const KEYCHAIN_CONFIRM: &str = "Allow Paper Writer to use your GitHub sign-in to resume backups";
-pub const KEYCHAIN_DENIED: &str = "macOS didn't allow Paper Writer to use your GitHub sign-in";
-
-pub struct KeychainStore {
-    /// Holds the app version the Keychain last let in (`<data>/keychain-version`).
-    marker: PathBuf,
-    state: Mutex<KeychainState>,
-}
+/// The Keychain, read at most once per launch per login (status checks, backups and
+/// projects all ask). A failed read isn't retried until the next launch or sign-in.
+#[derive(Default)]
+pub struct KeychainStore(Mutex<KeychainState>);
 
 #[derive(Default)]
 struct KeychainState {
-    /// Read or written this launch (`None` = no item).
+    /// `None` = no item.
     tokens: HashMap<String, Option<String>>,
-    denied: HashSet<String>,
-    /// This version was let in before, or the user continued past the note.
-    confirmed: bool,
+    failed: HashSet<String>,
 }
 
-fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal("Keychain error").with_detail(e.to_string())
-}
-
-const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const KEYCHAIN_UNREADABLE: &str = "Paper Writer couldn't read your GitHub sign-in from the Keychain";
 
 impl KeychainStore {
-    pub fn new(data_dir: &std::path::Path) -> Self {
-        Self { marker: data_dir.join("keychain-version"), state: Mutex::default() }
-    }
-
     fn state(&self) -> std::sync::MutexGuard<'_, KeychainState> {
-        self.state.lock().expect("keychain state")
-    }
-
-    fn confirmed(&self, st: &mut KeychainState) -> bool {
-        if !st.confirmed {
-            st.confirmed = std::fs::read_to_string(&self.marker).is_ok_and(|v| v.trim() == VERSION);
-        }
-        st.confirmed
-    }
-
-    fn let_in(&self, st: &mut KeychainState) {
-        st.confirmed = true;
-        if let Err(e) = tw_core::fsutil::write_atomic(&self.marker, VERSION.as_bytes()) {
-            tracing::warn!(error = %e, "could not record the Keychain version");
-        }
-    }
-
-    /// Read the item (may show the macOS prompt) and remember the outcome.
-    fn read(&self, login: &str) -> AppResult<Option<String>> {
-        let result = (|| {
-            for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-                let entry = keyring::Entry::new(service, &keychain_account(login))?;
-                match entry.get_password() {
-                    Ok(t) => return Ok(Some(t)),
-                    Err(keyring::Error::NoEntry) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            Ok(None)
-        })();
-        let mut st = self.state();
-        match result {
-            Ok(token) => {
-                if token.is_some() {
-                    self.let_in(&mut st);
-                }
-                st.tokens.insert(login.to_string(), token.clone());
-                Ok(token)
-            }
-            Err(e) => {
-                tracing::warn!(error = %e, "Keychain refused the GitHub sign-in; backups wait for a retry");
-                st.denied.insert(login.to_string());
-                Err(AppError::auth(KEYCHAIN_DENIED).with_detail(e.to_string()))
-            }
-        }
+        self.0.lock().expect("keychain state")
     }
 }
 
 impl TokenStore for KeychainStore {
     fn get(&self, login: &str) -> AppResult<Option<String>> {
         {
-            let mut st = self.state();
+            let st = self.state();
             if let Some(token) = st.tokens.get(login) {
                 return Ok(token.clone());
             }
-            if st.denied.contains(login) {
-                return Err(AppError::auth(KEYCHAIN_DENIED));
-            }
-            if !self.confirmed(&mut st) {
-                return Err(AppError::auth(KEYCHAIN_CONFIRM));
+            if st.failed.contains(login) {
+                return Err(AppError::auth(KEYCHAIN_UNREADABLE));
             }
         }
-        self.read(login)
-    }
-
-    fn get_now(&self, login: &str) -> AppResult<Option<String>> {
-        {
-            let mut st = self.state();
-            if let Some(token) = st.tokens.get(login) {
-                return Ok(token.clone());
-            }
-            st.confirmed = true;
-            st.denied.remove(login);
-        }
-        self.read(login)
-    }
-
-    fn access(&self, login: &str) -> KeychainAccess {
+        let read = tw_core::keychain::read(KEYCHAIN_SERVICE, &keychain_account(login));
         let mut st = self.state();
-        if st.tokens.contains_key(login) {
-            KeychainAccess::Ready
-        } else if st.denied.contains(login) {
-            KeychainAccess::Denied
-        } else if !self.confirmed(&mut st) {
-            KeychainAccess::Confirm
-        } else {
-            KeychainAccess::Ready
+        match read {
+            Ok(token) => {
+                st.tokens.insert(login.to_string(), token.clone());
+                Ok(token)
+            }
+            Err(e) => {
+                tracing::warn!(detail = ?e.detail, "could not read the GitHub sign-in from the Keychain");
+                st.failed.insert(login.to_string());
+                Err(AppError::auth(KEYCHAIN_UNREADABLE))
+            }
         }
     }
 
     fn set(&self, login: &str, token: &str) -> AppResult<()> {
-        keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login))
-            .and_then(|e| e.set_password(token))
-            .map_err(kc_err)?;
-        let mut st = self.state();
-        st.denied.remove(login);
-        st.tokens.insert(login.to_string(), Some(token.to_string()));
-        self.let_in(&mut st);
-        Ok(())
+        {
+            let mut st = self.state();
+            st.failed.remove(login);
+            st.tokens.insert(login.to_string(), Some(token.to_string()));
+        }
+        tw_core::keychain::write(KEYCHAIN_SERVICE, &keychain_account(login), token)
     }
 
     fn delete(&self, login: &str) -> AppResult<()> {
-        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login)).map_err(kc_err)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(kc_err(e)),
-        }
+        tw_core::keychain::delete(KEYCHAIN_SERVICE, &keychain_account(login))?;
         let mut st = self.state();
-        st.denied.remove(login);
+        st.failed.remove(login);
         st.tokens.insert(login.to_string(), None);
         Ok(())
     }
@@ -321,35 +213,20 @@ impl TokenStore for MemoryStore {
 mod tests {
     use super::*;
 
-    // None of these reach the real Keychain: every path returns before `read`.
+    // Never reaches the real Keychain: every path returns before the tool runs.
     #[test]
-    fn keychain_waits_after_an_update_and_after_a_deny() {
-        let tmp = tempfile::tempdir().unwrap();
-        let store = KeychainStore::new(tmp.path());
+    fn keychain_is_read_once_per_launch() {
+        let store = KeychainStore::default();
+        store.state().tokens.insert("me".into(), Some("tok".into()));
+        assert_eq!(store.get("me").unwrap().as_deref(), Some("tok"));
+        store.state().failed.insert("you".into());
+        assert_eq!(store.get("you").unwrap_err().message, KEYCHAIN_UNREADABLE);
+        assert!(KEYCHAIN_SERVICE.starts_with(tw_core::product::NAME));
 
-        // No record of this version: background reads wait for the user.
-        assert_eq!(store.access("me"), KeychainAccess::Confirm);
-        assert_eq!(store.get("me").unwrap_err().message, KEYCHAIN_CONFIRM);
-
-        // An older version was let in: still waits (the update changed the signature).
-        std::fs::write(tmp.path().join("keychain-version"), "0.0.1").unwrap();
-        assert_eq!(store.access("me"), KeychainAccess::Confirm);
-
-        // This version was let in before: no note.
-        std::fs::write(tmp.path().join("keychain-version"), VERSION).unwrap();
-        assert_eq!(store.access("me"), KeychainAccess::Ready);
-
-        // A Deny this launch: no more background reads (no prompt loop).
-        store.state().denied.insert("me".into());
-        assert_eq!(store.access("me"), KeychainAccess::Denied);
-        assert_eq!(store.get("me").unwrap_err().message, KEYCHAIN_DENIED);
-
-        // A token read once is served from memory, whatever the gate says.
-        let fresh = KeychainStore::new(tmp.path().join("other").as_path());
-        fresh.state().tokens.insert("me".into(), Some("tok".into()));
-        assert_eq!(fresh.access("me"), KeychainAccess::Ready);
-        assert_eq!(fresh.get("me").unwrap().as_deref(), Some("tok"));
-        assert_eq!(fresh.get_now("me").unwrap().as_deref(), Some("tok"));
+        // A failed save (here: a name the tool can't take, so it never runs) still keeps
+        // the fresh token for this launch; GitHub has already rotated the old one.
+        assert!(store.set("bad\"login", "fresh").is_err());
+        assert_eq!(store.get("bad\"login").unwrap().as_deref(), Some("fresh"));
     }
 
     #[test]

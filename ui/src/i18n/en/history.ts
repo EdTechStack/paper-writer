@@ -340,25 +340,6 @@ export const history = {
   "sync.open.openFailed": "Couldn’t open “{title}”",
   "sync.open.tryAgain": "Try again",
 
-  // ── GitHub sign-in in the Keychain (after an update / after a Deny) ─────────
-  "sync.keychain.eyebrow": "GitHub backup",
-  "sync.keychain.title": "One more step after the update",
-  "sync.keychain.text":
-    "Your GitHub sign-in is kept safe in the macOS Keychain. Because Paper Writer was updated, macOS asks once whether the new version may use it. Backups wait until then.",
-  "sync.keychain.deniedTitle": "Backups are paused",
-  "sync.keychain.deniedText":
-    "macOS didn’t let Paper Writer use your GitHub sign-in, so nothing is backed up right now. Try again and allow it in the macOS dialog.",
-  "sync.keychain.stepPassword": "Enter the password you use to log in to your Mac.",
-  "sync.keychain.stepClick": "Click",
-  "sync.keychain.alwaysAllow": "Always Allow",
-  "sync.keychain.note":
-    "The dialog comes from macOS. Paper Writer only reads its own GitHub sign-in and never sees your password.",
-  "sync.keychain.later": "Later",
-  "sync.keychain.continue": "Continue",
-  "sync.keychain.tryAgain": "Try Again",
-  "sync.keychain.resumed": "GitHub backup is back on",
-  "sync.keychain.paused": "Backups are paused until you allow access to your GitHub sign-in.",
-  "sync.keychain.allow": "Allow Access…",
   "sync.connect.eyebrow": "GitHub",
   "sync.connect.finishTitle": "Finish in your browser",
   "sync.connect.title": "Where your history is backed up",
