@@ -5,7 +5,7 @@ Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richm
 
 ## Phase
 Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
-sign-in itself, keyring help page). `engines` and `build` are merged; the others run.
+sign-in itself, keyring help page). All slices except `integrate` are merged.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
@@ -27,8 +27,8 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squashes of `f5da7ac`, `53abae0`): text lines, text width, clean pictures |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | merged (`5b1330e`, `be93447` round corners) |
-| packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | running since 2026-12-24 |
-| integrate | 3 | 1537 | | |
+| packages | 2 | 1536 | `ses_d57c1e86bffe2sHQUa17j7PvAK` | merged (`6cbd4d4`) with review fixes (`ec08ad3`) |
+| integrate | 3 | 1537 | `ses_d56e688e3ffeyegD8yRZK0qbL5` | running since 2026-12-24 18:40; task in `.context/09/run/prompts/integrate.md` |
 
 ## Notes
 - Lead CI `51595798473` green (clippy, tests, smoke, 79 pictures); compared with the Mac pictures from `madrid`. Faults found went
@@ -36,8 +36,10 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - **Merge rule:** `build`, `services` and `webview` hold 8978 files of `.pnpm-store` (170 MB) in their history, from a wrong
   variable in `scripts/linux/Dockerfile` (fixed). Take these branches into the lead only with `git merge --squash`, drop
   `.pnpm-store`, then commit. Delete the remote slice branches after the run.
-- For `packages`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
-  `scrub_appimage_env()`: WebKit starts a new web process then, without the AppImage's `LD_LIBRARY_PATH`.
+- For `integrate`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
+  `scrub_appimage_env()`; and one real update per package type, with a throwaway key.
+- Package sizes on a local build were over budget (AppImage 106 MB of 100, deb 23 and rpm 24 of 20). CI decides.
+- `09/packages` and `09/frame` have no report or an old one: both were stopped after the merge.
 - Round corners: the middle of nine paired runs is 4–5 % slower than square (noisy box, limit 10 %). `integrate` measures once
   more on a quiet Mac. The main window starts hidden, and is shown after 8 s even without a first paint.
 - A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
