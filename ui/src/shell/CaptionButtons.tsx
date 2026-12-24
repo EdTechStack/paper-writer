@@ -126,12 +126,33 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
     onCleanup(() => cleanups.forEach((f) => f()));
 
     if (isLinux) {
-      // Tauri's drag script maximizes on every double click; follow the desktop setting instead.
-      const onDoubleClick = (e: MouseEvent) => {
-        if (e.button !== 0 || e.detail !== 2 || !isDragRegionPath(e.composedPath())) return;
+      // Tauri's drag script maximizes on every double click and starts a move drag on
+      // the first click, which can swallow the second click. Drag after a small move
+      // instead and follow the desktop's own double-click setting.
+      let pressed: { x: number; y: number } | null = null;
+      const onMouseDown = (e: MouseEvent) => {
+        if (e.button !== 0 || !isDragRegionPath(e.composedPath())) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        void call(commands.captionDoubleClick());
+        if (e.detail === 2) {
+          pressed = null;
+          void call(commands.captionDoubleClick());
+        } else if (e.detail === 1) {
+          pressed = { x: e.clientX, y: e.clientY };
+        }
+      };
+      const onMouseMove = (e: MouseEvent) => {
+        if (!pressed) return;
+        if ((e.buttons & 1) === 0) {
+          pressed = null;
+          return;
+        }
+        if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 3) return;
+        pressed = null;
+        void currentWindow().then((w) => w.startDragging());
+      };
+      const onMouseUp = () => {
+        pressed = null;
       };
       // Right click on a drag region asks GTK for the window menu (Wayland/X11 if offered).
       const onContextMenu = (e: MouseEvent) => {
@@ -140,9 +161,13 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
         e.stopPropagation();
         void call(commands.captionWindowMenu(e.clientX, e.clientY));
       };
-      document.addEventListener("mousedown", onDoubleClick, true);
+      document.addEventListener("mousedown", onMouseDown, true);
+      document.addEventListener("mousemove", onMouseMove, true);
+      document.addEventListener("mouseup", onMouseUp, true);
       document.addEventListener("contextmenu", onContextMenu, true);
-      cleanups.push(() => document.removeEventListener("mousedown", onDoubleClick, true));
+      cleanups.push(() => document.removeEventListener("mousedown", onMouseDown, true));
+      cleanups.push(() => document.removeEventListener("mousemove", onMouseMove, true));
+      cleanups.push(() => document.removeEventListener("mouseup", onMouseUp, true));
       cleanups.push(() => document.removeEventListener("contextmenu", onContextMenu, true));
     }
 
@@ -205,7 +230,11 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => press(id)}
     >
-      {glyphButton(id, maximized() || fullScreen())}
+      {isLinux ? (
+        <span class={s.circle}>{glyphButton(id, maximized() || fullScreen())}</span>
+      ) : (
+        glyphButton(id, maximized() || fullScreen())
+      )}
     </button>
   );
 

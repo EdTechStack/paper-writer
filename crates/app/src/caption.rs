@@ -250,7 +250,12 @@ pub async fn caption_window_menu(window: tauri::WebviewWindow, x: f64, y: f64) -
                     let mut event = gtk::gdk::Event::new(gtk::gdk::EventType::ButtonPress);
                     // SAFETY: ButtonPress is a GdkEventButton; GDK takes the window ref when the event is freed.
                     unsafe {
-                        let ptr = event.to_glib_none_mut().0 as *mut gtk::gdk::ffi::GdkEventButton;
+                        let raw = <gtk::gdk::Event as gtk::glib::translate::ToGlibPtrMut<
+                            '_,
+                            *mut gtk::gdk::ffi::GdkEvent,
+                        >>::to_glib_none_mut(&mut event)
+                        .0;
+                        let ptr = raw as *mut gtk::gdk::ffi::GdkEventButton;
                         let win = gdk_window.to_glib_none().0;
                         gtk::glib::gobject_ffi::g_object_ref(win as *mut _);
                         (*ptr).window = win;

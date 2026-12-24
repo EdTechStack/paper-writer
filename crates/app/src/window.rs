@@ -79,6 +79,11 @@ fn with_chrome<'a, R: Runtime>(
 /// so the app quits as it did before Issue 2 (no window left).
 pub fn setup_main<R: Runtime>(window: &WebviewWindow<R>) {
     setup(window);
+    #[cfg(target_os = "linux")]
+    {
+        // GDK must be asked on the main thread; commands read the cached answer.
+        let _ = WAYLAND.set(gtk_wayland());
+    }
     let app = window.app_handle().clone();
     crate::caption::install_layout_listener(&app);
     window.on_window_event(move |e| {
@@ -234,12 +239,20 @@ fn watch_frame<R: Runtime>(
     });
 }
 
+#[cfg(target_os = "linux")]
+static WAYLAND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "linux")]
+fn gtk_wayland() -> bool {
+    use gtk::prelude::*;
+    gtk::gdk::Display::default().map(|d| d.backend().is_wayland()).unwrap_or(false)
+}
+
 /// Wayland has no global window coordinates: frames keep only their size.
 fn is_wayland() -> bool {
     #[cfg(target_os = "linux")]
     {
-        use gtk::prelude::*;
-        gtk::gdk::Display::default().map(|d| d.backend().is_wayland()).unwrap_or(false)
+        *WAYLAND.get().unwrap_or(&false)
     }
     #[cfg(not(target_os = "linux"))]
     {
