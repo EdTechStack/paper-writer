@@ -1,0 +1,89 @@
+/* 17B Linux — No keyring (Settings card + quiet line under the account). */
+.card {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--c-field);
+  font-size: 12px;
+  line-height: 16px;
+}
+.icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  color: var(--c-text-3);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.title {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: var(--w-semibold);
+  line-height: 17px;
+}
+.subtitle {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 14px;
+}
+.link {
+  flex-shrink: 0;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.tryButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 26px;
+  padding-inline: 12px;
+  border-radius: 13px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: var(--w-medium);
+  line-height: 16px;
+}
+.tryButton:disabled {
+  opacity: 0.55;
+}
+.quiet {
+  flex-shrink: 0;
+  padding: 10px 14px 10px 60px;
+  border-top: 1px solid var(--c-separator);
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 17px;
+}
+.quietLink {
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 17px;
+}
+.quietLink:hover {
+  text-decoration: underline;
+}

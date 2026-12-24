@@ -22,16 +22,41 @@ pub const DB_FILE: &str = "zotero.sqlite";
 pub const BBT_FILE: &str = "better-bibtex.sqlite";
 
 /// Zotero's data folder: `~/Zotero`, else the one chosen in Zotero's own settings.
+/// On Linux the Flatpak (`~/.var/app/org.zotero.Zotero`) and Snap
+/// (`~/snap/zotero-snap/...`) data folders are checked too.
 pub fn default_dir() -> Option<PathBuf> {
-    let home = dirs::home_dir()?;
-    let profiles = if cfg!(target_os = "macos") {
-        home.join("Library/Application Support/Zotero/Profiles")
+    default_dir_in(&dirs::home_dir()?)
+}
+
+fn default_dir_in(home: &Path) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = vec![home.join("Zotero")];
+    let mut profiles: Vec<PathBuf> = Vec::new();
+    if cfg!(target_os = "macos") {
+        profiles.push(home.join("Library/Application Support/Zotero/Profiles"));
     } else if cfg!(windows) {
-        dirs::config_dir()?.join("Zotero\\Zotero\\Profiles")
+        if let Some(config) = dirs::config_dir() {
+            profiles.push(config.join("Zotero\\Zotero\\Profiles"));
+        }
     } else {
-        home.join(".zotero/zotero")
-    };
-    std::iter::once(home.join("Zotero")).chain(moved_dirs(&profiles)).find(|d| d.join(DB_FILE).is_file())
+        profiles.push(home.join(".zotero/zotero"));
+        // Flatpak app id `org.zotero.Zotero`.
+        let flatpak = home.join(".var/app/org.zotero.Zotero");
+        candidates.push(flatpak.join("Zotero"));
+        candidates.push(flatpak.join("data/Zotero"));
+        profiles.push(flatpak.join(".zotero/zotero"));
+        // Snap package `zotero-snap` (and older `zotero`).
+        for snap in ["zotero-snap", "zotero"] {
+            let root = home.join("snap").join(snap);
+            for sub in ["current", "common"] {
+                candidates.push(root.join(sub).join("Zotero"));
+                profiles.push(root.join(sub).join(".zotero/zotero"));
+            }
+        }
+    }
+    for dir in &profiles {
+        candidates.extend(moved_dirs(dir));
+    }
+    candidates.into_iter().find(|d| d.join(DB_FILE).is_file())
 }
 
 /// The data folders named in the `prefs.js` of every Zotero profile.
@@ -806,5 +831,62 @@ pub(crate) mod tests {
         assert_eq!(extra_value("tex.x: 1\nCitation Key: abc2020\n", "citation key").as_deref(), Some("abc2020"));
         assert_eq!(year_of("2020-11-00 November 2020"), Some(2020));
         assert_eq!(year_of("n.d."), None);
+    }
+}
+
+#[cfg(test)]
+mod sandbox_tests {
+    use super::*;
+
+    fn fake_db(dir: &Path) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(DB_FILE), b"sqlite").unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn finds_flatpak_and_snap_data_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        assert_eq!(default_dir_in(home), None);
+
+        let flatpak = home.join(".var/app/org.zotero.Zotero/Zotero");
+        fake_db(&flatpak);
+        assert_eq!(default_dir_in(home).as_deref(), Some(flatpak.as_path()));
+
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let snap = home.join("snap/zotero-snap/current/Zotero");
+        fake_db(&snap);
+        assert_eq!(default_dir_in(home).as_deref(), Some(snap.as_path()));
+
+        // A plain `~/Zotero` wins over the sandboxed locations.
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        fake_db(&home.join("Zotero"));
+        fake_db(&home.join(".var/app/org.zotero.Zotero/Zotero"));
+        assert_eq!(default_dir_in(home).as_deref(), Some(home.join("Zotero").as_path()));
+    }
+
+    #[test]
+    fn follows_a_data_dir_chosen_in_zotero_prefs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path();
+        let chosen = tmp.path().join("uni-ablage");
+        fake_db(&chosen);
+        let profile = if cfg!(target_os = "macos") {
+            home.join("Library/Application Support/Zotero/Profiles/abc.default")
+        } else if cfg!(windows) {
+            dirs::config_dir().unwrap().join("Zotero/Zotero/Profiles/abc.default")
+        } else {
+            home.join(".zotero/zotero/abc.default")
+        };
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::write(
+            profile.join("prefs.js"),
+            format!("user_pref(\"extensions.zotero.dataDir\", \"{}\");\n", chosen.display()),
+        )
+        .unwrap();
+        assert_eq!(default_dir_in(home).as_deref(), Some(chosen.as_path()));
     }
 }

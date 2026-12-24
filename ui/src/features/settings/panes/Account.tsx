@@ -32,8 +32,10 @@ import {
   type WritingLanguage,
 } from "~/ipc/client";
 import { openKeychainSheet } from "~/features/sync/KeychainSheet";
+import { KeyringCard, sessionOnly } from "~/features/sync/KeyringNotice";
 import { useScreenReady } from "~/shell/screens";
 import { projects } from "~/shell/stores";
+import { isLinux } from "~/lib/platform";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, profileDoc, updateProfile } from "../store";
 import { t } from "~/i18n";
@@ -255,22 +257,40 @@ function GithubSection() {
     }
   };
 
+  const [retrying, setRetrying] = createSignal(false);
   const busy = () => flow().state === "starting" || flow().state === "code";
-  const keychainBlocked = () => account()?.keychain === "confirm" || account()?.keychain === "denied";
+  const keychainBlocked = () => !isLinux && (account()?.keychain === "confirm" || account()?.keychain === "denied");
   const allowKeychain = () => openKeychainSheet(account()?.keychain === "denied", () => void refetch());
-  const subtitle = (a: GithubAccount | null | undefined) =>
-    a
-      ? keychainBlocked()
-        ? `@${a.login} · ${t("sync.keychain.paused")}`
-        : a.needs_reconnect
-        ? `@${a.login} · Your sign-in expired. Reconnect to keep backing up.`
-        : `@${a.login}${a.name ? ` · ${a.name}` : ""} · signed in`
-      : "Back up every version to a private repository you own.";
+  const nextStart = () => isLinux && account()?.keychain === "not-remembered";
+  const keyringCard = () => {
+    if (!isLinux) return null;
+    const k = account()?.keychain;
+    if (k === "session-missing") return "missing" as const;
+    if (k === "session-locked" || k === "denied") return "locked" as const;
+    return null;
+  };
+  const tryAgain = async () => {
+    setRetrying(true);
+    const r = await call(commands.githubAllowKeychain());
+    setRetrying(false);
+    if (r.ok && r.data) mutate(r.data);
+    else void refetch();
+  };
+  const subtitle = (a: GithubAccount | null | undefined) => {
+    if (!a) return "Back up every version to a private repository you own.";
+    if (nextStart()) return t("shell.keyring.nextStart");
+    if (keychainBlocked()) return `@${a.login} · ${t("sync.keychain.paused")}`;
+    if (isLinux && sessionOnly(a.keychain)) {
+      return `@${a.login}${a.name ? ` · ${a.name}` : ""} · ${t("shell.keyring.signedInUntilQuit")}`;
+    }
+    if (a.needs_reconnect) return `@${a.login} · Your sign-in expired. Reconnect to keep backing up.`;
+    return `@${a.login}${a.name ? ` · ${a.name}` : ""} · signed in`;
+  };
 
   return (
     <SSection title={t("shell.settings.account.github")}>
       <SRow
-        title={account() ? "GitHub account" : "Connect GitHub"}
+        title={nextStart() || !account() ? "Connect GitHub" : "GitHub account"}
         subtitle={subtitle(account())}
         keywords="github backup sign in sign out switch login"
         error={error() ?? (flow().state === "failed" ? (flow() as { message: string }).message : null)}
@@ -300,10 +320,14 @@ function GithubSection() {
             }
           >
             <Show
-              when={account()}
+              when={account() && !nextStart()}
               fallback={
                 <Button variant="link" onClick={() => void signIn()}>
-                  {flow().state === "failed" ? t("shell.settings.account.tryAgain") : t("shell.settings.account.connect")}
+                  {nextStart()
+                    ? t("shell.keyring.connectGithub")
+                    : flow().state === "failed"
+                      ? t("shell.settings.account.tryAgain")
+                      : t("shell.settings.account.connect")}
                 </Button>
               }
             >
@@ -324,6 +348,9 @@ function GithubSection() {
           </Show>
         }
       />
+      <Show when={keyringCard()}>
+        {(state) => <KeyringCard state={state()} busy={retrying()} onTryAgain={() => void tryAgain()} />}
+      </Show>
     </SSection>
   );
 }

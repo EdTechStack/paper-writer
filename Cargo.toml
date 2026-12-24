@@ -61,7 +61,10 @@ nucleo-matcher = "0.3"
 # vendored-openssl: link OpenSSL statically. Without it the release binary links
 # Homebrew's libssl dynamically and fails to launch on Macs without Homebrew.
 git2 = { version = "0.20", default-features = false, features = ["https", "vendored-libgit2", "vendored-openssl"] }
-keyring = { version = "3", features = ["apple-native", "windows-native"] }
+# Linux: Secret Service over pure-Rust D-Bus (zbus) + pure-Rust crypto; no libdbus/libsecret.
+keyring = { version = "3", features = ["apple-native", "windows-native", "async-secret-service", "crypto-rust", "async-io"] }
+# The same crate `keyring` uses on Linux; asks whether the keyring is locked without unlocking it.
+secret-service = { version = "4", features = ["rt-async-io-crypto-rust"] }
 notify = "8"
 notify-debouncer-full = "0.5"
 tempfile = "3"

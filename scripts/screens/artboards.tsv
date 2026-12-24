@@ -80,6 +80,9 @@ ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 17A-left	Linux — Window buttons: left, sidebar open	a35M1	a35SF
 17A-left-collapsed	Linux — Window buttons: left, sidebar collapsed	a35M1	a35SF
 17A-split	Linux — Window buttons: split	a35M1	a35SF
+17B	Linux — No keyring	a34MK	a34MJ
+17B-backup	Linux — No keyring — Backup sheet	a35D8	a34MJ
+17B-onboarding	Linux — No keyring — Onboarding	a35EK	a34MJ
 17C	Linux — Safe graphics	a34YN	a34YO
 17C-changed	Linux — Safe graphics — Switched on	a34YN	a34YO
 17C-auto	Linux — Safe graphics — Turned on by app	a34YN	a34YO

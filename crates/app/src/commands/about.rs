@@ -107,6 +107,21 @@ pub async fn help_bug_report_url(engine: Option<String>) -> AppResult<String> {
     Ok(bug_report_url(env!("CARGO_PKG_VERSION"), &os_label(), engine.as_deref()))
 }
 
+/// User guide URL for a docs page (e.g. `linux-keyring`). Shared by help links.
+#[tauri::command]
+#[specta::specta]
+pub async fn help_page_url(page: String) -> AppResult<String> {
+    docs_page_url(&page).ok_or_else(|| tw_core::AppError::invalid("Unknown help page"))
+}
+
+/// `product::DOCS_URL` ends with `/`; docs pages live at `<docs>/<page>/`.
+fn docs_page_url(page: &str) -> Option<String> {
+    let ok = !page.is_empty()
+        && page.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && !page.starts_with('-');
+    ok.then(|| format!("{}{page}/", product::DOCS_URL))
+}
+
 fn bug_report_url(version: &str, os: &str, engine: Option<&str>) -> String {
     let engine = match engine {
         Some(ENGINE_TYPST) => ENGINE_TYPST,
@@ -141,7 +156,37 @@ fn os_label() -> String {
             return format!("Windows {name} ({})", v.dwBuildNumber);
         }
     }
+    #[cfg(target_os = "linux")]
+    if let Some(label) = linux_os_label() {
+        return label;
+    }
     std::env::consts::OS.to_string()
+}
+
+/// "Ubuntu 24.04.1 LTS", "Fedora Linux 41" from `/etc/os-release`; `None` when missing.
+#[cfg(target_os = "linux")]
+fn linux_os_label() -> Option<String> {
+    let text = std::fs::read_to_string("/etc/os-release").ok()?;
+    parse_os_release(&text)
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_os_release(text: &str) -> Option<String> {
+    let unquote = |v: &str| v.trim().trim_matches('"').to_string();
+    let mut name = None;
+    let mut version = None;
+    for line in text.lines() {
+        if let Some(v) = line.strip_prefix("NAME=") {
+            name = Some(unquote(v));
+        } else if let Some(v) = line.strip_prefix("VERSION=") {
+            version = Some(unquote(v));
+        }
+    }
+    let name = name.filter(|s| !s.is_empty())?;
+    Some(match version.filter(|s| !s.is_empty()) {
+        Some(v) if !v.starts_with(&name) => format!("{name} {v}"),
+        _ => name,
+    })
 }
 
 #[tauri::command]
@@ -201,5 +246,29 @@ mod tests {
         assert!(bug_report_url("0.1.0", "macOS", None).ends_with("engine=none"));
         assert!(bug_report_url("0.1.0", "macOS", Some("pdf")).ends_with("engine=none"));
         assert!(bug_report_url("0.1.0", "macOS", Some(ENGINE_LATEX)).ends_with("engine=latex"));
+    }
+
+    #[test]
+    fn reads_the_linux_distribution_name() {
+        assert_eq!(
+            super::parse_os_release("NAME=\"Ubuntu\"\nVERSION=\"24.04.1 LTS (Noble Numbat)\"\n").as_deref(),
+            Some("Ubuntu 24.04.1 LTS (Noble Numbat)")
+        );
+        assert_eq!(
+            super::parse_os_release("PRETTY_NAME=\"Fedora Linux 41\"\nNAME=\"Fedora Linux\"\n").as_deref(),
+            Some("Fedora Linux")
+        );
+        assert_eq!(super::parse_os_release("VERSION=\"1\"\n"), None);
+    }
+
+    #[test]
+    fn help_page_urls_point_at_the_docs_site() {
+        assert_eq!(
+            super::docs_page_url("linux-keyring").as_deref(),
+            Some("https://edtechstack.github.io/paper-writer/docs/linux-keyring/")
+        );
+        assert_eq!(super::docs_page_url(""), None);
+        assert_eq!(super::docs_page_url("../evil"), None);
+        assert_eq!(super::docs_page_url("Linux"), None);
     }
 }

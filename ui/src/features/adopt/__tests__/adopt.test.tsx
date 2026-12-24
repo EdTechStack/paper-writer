@@ -81,6 +81,7 @@ describe("6b one flow into the Set up sheet", () => {
         return null;
       },
       overleaf_token_saved: () => false,
+      overleaf_token_state: () => "none",
     });
   });
 

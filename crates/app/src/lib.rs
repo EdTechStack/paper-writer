@@ -45,6 +45,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::about::app_about,
             commands::about::app_acknowledgements,
             commands::about::help_bug_report_url,
+            commands::about::help_page_url,
             commands::about::about_window_open,
             commands::about::acknowledgements_window_open,
             commands::updater::updater_status,
@@ -171,6 +172,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::overleaf::overleaf_import_zip,
             commands::overleaf::overleaf_clone,
             commands::overleaf::overleaf_token_saved,
+            commands::overleaf::overleaf_token_state,
             commands::overleaf::overleaf_forget_token,
             commands::overleaf::overleaf_discard,
             commands::export::export_overview,
@@ -469,8 +471,10 @@ pub fn run() {
     // Elsewhere the page draws the app menu (`ui/src/shell/AppMenu.tsx`).
     #[cfg(target_os = "macos")]
     let host = host.menu(menu::build).on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
-    host.plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
+    let host = host.plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "linux")]
+    let host = host.plugin(tauri_plugin_clipboard_manager::init());
+    host.plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
@@ -526,6 +530,8 @@ pub fn run() {
             // The window (and its WKWebView) exists now; the menu is built by the
             // builder above (4 ms).
             builder.mount_events(app);
+            #[cfg(target_os = "linux")]
+            single_instance::linux::opened(app.handle());
             app_icon::apply(app.handle(), app.state::<AppState>().settings().general.app_icon);
             app.state::<AppState>().set_notifier(std::sync::Arc::new(notify::TauriNotifier(app.handle().clone())));
             // Issue 7: first update check 3 s after launch, then daily (demo: quiet).
@@ -546,6 +552,8 @@ pub fn run() {
         .run(|app, event| {
             // Quit: write every unsaved buffer (the crash journal covers the rest).
             if let tauri::RunEvent::Exit = event {
+                #[cfg(target_os = "linux")]
+                single_instance::linux::closing();
                 let state = app.state::<AppState>();
                 // Clean quit: the next launch shows no "quit unexpectedly" banner,
                 // and a fast close before first paint is not a graphics failure.

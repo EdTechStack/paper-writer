@@ -108,9 +108,14 @@ pub async fn clone(
     Ok(located(detection, target))
 }
 
-/// A token is saved in the Keychain (account `overleaf`).
+/// A token is saved in the keyring (account `overleaf`) or kept for this session.
 pub async fn token_saved(_state: &AppState) -> AppResult<bool> {
-    Ok(token::keychain().get()?.is_some_and(|t| !t.trim().is_empty()))
+    Ok(token::keychain().state()?.has_token())
+}
+
+/// Where the Overleaf token lives: none, saved in the keyring, or kept until quitting.
+pub async fn token_state(_state: &AppState) -> AppResult<token::OverleafTokenState> {
+    token::keychain().state()
 }
 
 pub async fn forget_token(_state: &AppState) -> AppResult<()> {

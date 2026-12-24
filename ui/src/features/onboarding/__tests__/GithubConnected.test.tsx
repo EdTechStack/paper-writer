@@ -182,6 +182,19 @@ describe("backup copy (11E/11F)", () => {
     expect(screen.queryByText(/version/i, { selector: "legend, span, div" })).not.toBeInTheDocument();
   });
 
+  it("11F shows the quiet no-keyring line under a session-only account", () => {
+    resetOnboardingForTests();
+    setFixture(true);
+    setOnboarding({
+      account: { ...account, keychain: "session-missing" },
+      repo: { name: "masters-thesis", isPrivate: true, autoBackup: true },
+    });
+    render(() => <GithubConnected next={() => {}} back={() => {}} />);
+    expect(screen.getByText("There’s no keyring on this computer to remember it.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How to fix this" })).toBeInTheDocument();
+    expect(screen.getByText("@lenahoffmann · signed in until you quit")).toBeInTheDocument();
+  });
+
   it("11F removes the export-version toggle and updates the copy", () => {
     resetOnboardingForTests();
     setFixture(true);

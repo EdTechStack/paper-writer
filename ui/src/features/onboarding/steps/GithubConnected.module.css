@@ -5,13 +5,16 @@
   gap: 22px;
   width: 520px;
 }
+.accountCard {
+  border-radius: var(--r-card);
+  background: var(--c-field);
+  overflow: hidden;
+}
 .account {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px 12px 12px;
-  border-radius: var(--r-card);
-  background: var(--c-field);
 }
 .who {
   display: flex;

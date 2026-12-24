@@ -87,6 +87,28 @@ pub fn isolate(cmd: &mut Command) {
     }
 }
 
+/// Spawn a detached process that must outlive the calling thread and the app
+/// (for example the file manager opened by `xdg-open`). On Linux it gets its own
+/// process group but **no** `PR_SET_PDEATHSIG` (the signal follows the spawning
+/// thread); the child is waited for on a background thread so no zombie stays.
+pub fn launch_detached(cmd: &mut Command) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+    }
+    let mut child = cmd.spawn()?;
+    let _ = std::thread::Builder::new().name("tw-reaper".into()).spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
 /// Run a spawn closure on the process-lifetime anchor thread on Linux.
 ///
 /// `PR_SET_PDEATHSIG` follows the **thread** that called `fork`. Spawning from a
@@ -408,6 +430,24 @@ mod tests {
         out.read_to_end(&mut rest).unwrap();
         assert!(!child.wait().unwrap().success());
         assert!(killed.elapsed() < Duration::from_secs(10), "a child survived: {:?}", killed.elapsed());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn launch_detached_outlives_the_calling_thread() {
+        let tmp = tempfile::tempdir().unwrap();
+        let marker = tmp.path().join("opened");
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", &format!("sleep 0.2; touch {}", marker.display())]);
+        cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        std::thread::scope(|s| {
+            s.spawn(|| launch_detached(&mut cmd).unwrap()).join().unwrap();
+        });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline && !marker.exists() {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        assert!(marker.exists(), "detached child was killed when its spawning thread ended");
     }
 
     #[test]

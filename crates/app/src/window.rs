@@ -28,7 +28,7 @@ use crate::state::AppState;
 
 pub fn setup<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.set_theme(Some(tauri::Theme::Light));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     crate::app_icon::apply_to(window, window.state::<AppState>().settings().general.app_icon);
     #[cfg(windows)]
     if let Err(e) = window.with_webview(|webview| {

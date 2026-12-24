@@ -41,6 +41,15 @@ pub async fn overleaf_token_saved(state: State<'_, AppState>) -> AppResult<bool>
     svc::token_saved(&state).await
 }
 
+/// Where the Overleaf token lives ("none" | "saved" | "session").
+#[tauri::command]
+#[specta::specta]
+pub async fn overleaf_token_state(
+    state: State<'_, AppState>,
+) -> AppResult<crate::services::overleaf::token::OverleafTokenState> {
+    svc::token_state(&state).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn overleaf_forget_token(state: State<'_, AppState>) -> AppResult<()> {

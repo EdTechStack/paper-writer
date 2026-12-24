@@ -47,7 +47,7 @@ the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the termin
 - [ ] Desktop entry (`.desktop`: name, icon, categories `Office;Education;`, `StartupWMClass`), hicolor icons
       (16–512 PNG + SVG) from `cargo xtask icons`, AppStream metainfo (`io.github.edtechstack.paperwriter.metainfo.xml`)
       so software centres show a description and screenshots.
-- [ ] Single instance (D-Bus based via `tauri-plugin-single-instance`).
+- [ ] Single instance (D-Bus name, `crates/app/src/single_instance.rs`).
 - [ ] App menu button + shortcuts exactly as on Windows (Ctrl, AltGr-safe); no global menu bar integration.
 - [ ] HiDPI: integer and fractional scaling (GNOME 125/150 %, KDE): crisp tiles, previews, hairlines (same checks
       as Issue 8 §3).

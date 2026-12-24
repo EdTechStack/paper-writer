@@ -51,7 +51,10 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
   const [url, setUrl] = createSignal(seed?.url ?? "");
   const [token, setToken] = createSignal(seed?.token ?? "");
   const [remember, setRemember] = createSignal(seed?.remember ?? true);
-  const [tokenSaved, setTokenSaved] = createSignal(seed?.tokenSaved ?? false);
+  const [tokenState, setTokenState] = createSignal<"none" | "saved" | "session">(
+    seed?.tokenState ?? (seed?.tokenSaved ? "saved" : "none"),
+  );
+  const tokenSaved = () => tokenState() !== "none";
   const [tokenChecked, setTokenChecked] = createSignal(!inTauri || !!seed);
   const [zipName, setZipName] = createSignal<string | null>(seed?.zipName ?? null);
   const [phase, setPhase] = createSignal<OverleafPhase>(seed?.phase ?? { kind: "idle" });
@@ -82,8 +85,8 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
 
   onMount(async () => {
     if (seed || !inTauri) return;
-    const r = await call(commands.overleafTokenSaved());
-    if (r.ok) setTokenSaved(r.data);
+    const r = await call(commands.overleafTokenState());
+    if (r.ok) setTokenState(r.data);
     setTokenChecked(true);
   });
 
@@ -288,7 +291,13 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
                     setToken(e.currentTarget.value);
                     if (error()?.field === "token") setError(null);
                   }}
-                  placeholder={tokenSaved() ? t("shell.overleaf.savedInKeychain") : ""}
+                  placeholder={
+                    tokenState() === "saved"
+                      ? t("shell.overleaf.savedInKeychain")
+                      : tokenState() === "session"
+                        ? t("shell.overleaf.keptUntilQuit")
+                        : ""
+                  }
                   spellcheck={false}
                   autocomplete="off"
                 />

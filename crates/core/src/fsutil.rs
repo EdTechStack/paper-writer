@@ -38,6 +38,38 @@ fn retry_locked(run: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
     }
 }
 
+/// Find `rel` under `root` when only capitalization differs from what is on disk
+/// (a project moved from macOS/Windows to Linux). Returns the real relative path
+/// with each existing path segment's own case, or `None` when `rel` already
+/// matches or nothing matches ignoring case. Never resolves `..` or absolute paths.
+pub fn actual_case_path(root: &Path, rel: &str) -> Option<String> {
+    let rel = rel.replace('\\', "/");
+    let wanted: Vec<&str> = rel.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
+    if wanted.is_empty() || wanted.contains(&"..") || Path::new(rel.trim_start_matches('/')).is_absolute() {
+        return None;
+    }
+    let mut cur = root.to_path_buf();
+    let mut actual: Vec<String> = Vec::with_capacity(wanted.len());
+    for seg in &wanted {
+        let entries = fs::read_dir(&cur).ok()?;
+        let mut names: Vec<String> =
+            entries.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).collect();
+        names.sort();
+        let found = names
+            .iter()
+            .find(|n| n.as_str() == *seg)
+            .or_else(|| names.iter().find(|n| n.to_lowercase() == seg.to_lowercase()))?
+            .clone();
+        cur.push(&found);
+        actual.push(found);
+    }
+    if !cur.exists() {
+        return None;
+    }
+    let out = actual.join("/");
+    (out != wanted.join("/")).then_some(out)
+}
+
 /// Atomic write: temp file in the same dir + fsync + rename. Never leaves a
 /// half-written file behind (settings.toml, thesis.toml, installed.toml …).
 /// On failure the old file is untouched and the temp file is removed.
@@ -396,5 +428,20 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
+    }
+
+    #[test]
+    fn actual_case_path_finds_real_capitalization_and_rejects_exact_or_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("Chapters")).unwrap();
+        std::fs::write(root.join("Chapters/chapter1.tex"), "x").unwrap();
+        std::fs::write(root.join("Refs.bib"), "x").unwrap();
+        assert_eq!(actual_case_path(root, "chapters/Chapter1.tex").as_deref(), Some("Chapters/chapter1.tex"));
+        assert_eq!(actual_case_path(root, "Chapters/chapter1.tex"), None, "exact match is not a problem");
+        assert_eq!(actual_case_path(root, "refs.bib").as_deref(), Some("Refs.bib"));
+        assert_eq!(actual_case_path(root, "chapters/missing.tex"), None);
+        assert_eq!(actual_case_path(root, "../outside"), None);
+        assert_eq!(actual_case_path(root, "/etc/passwd"), None);
     }
 }

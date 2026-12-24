@@ -44,6 +44,8 @@ export type OverleafSeed = {
   token?: string;
   remember?: boolean;
   tokenSaved?: boolean;
+  /** Deep-link fixture: where the saved Overleaf token lives (production asks the backend). */
+  tokenState?: "none" | "saved" | "session";
   phase?: OverleafPhase;
   zipName?: string;
   error?: { field: OverleafErrorField; message: string } | null;

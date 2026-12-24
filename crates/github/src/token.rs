@@ -1,11 +1,21 @@
-//! Token storage. Production: macOS Keychain via `keyring` (service "Paper Writer",
-//! account `github:<login>`). Tests: in memory. Tokens never touch disk or logs.
+//! Token storage. Production: macOS Keychain / Windows Credential Manager /
+//! Linux Secret Service via `keyring` (service "Paper Writer", account
+//! `github:<login>`). Tests: in memory or an injected backend. Tokens never touch
+//! disk or logs.
 //!
 //! macOS asks before an app it doesn't recognize reads the item. An ad-hoc signed
 //! build is a new app to the Keychain after every update, so [`KeychainStore`]
 //! reads at most once per launch (cached), never reads in the background right
 //! after an update until the user has seen the in-app note ([`KeychainAccess::Confirm`]),
 //! and stops asking after a Deny ([`KeychainAccess::Denied`]) until the user retries.
+//!
+//! Linux has no such prompt. When no keyring is there (or it is locked) a token is
+//! kept in memory for this session only ([`KeychainAccess::SessionMissing`] /
+//! [`KeychainAccess::SessionLocked`]), never in a plain file. `get_now` ("Try
+//! again") looks for the keyring anew and saves the token the app already has; the
+//! next backup also retries by itself. Using a locked keyring makes the desktop show
+//! its unlock dialog, so only "Try again" does that: every other call first asks
+//! whether the keyring is locked ([`KeyringBackend::locked`]) and has a short time limit.
 //!
 //! Items written before the rename live under the legacy service; reads fall
 //! back to it until the startup migration has copied them.
@@ -16,8 +26,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tw_core::{AppError, AppResult, product};
@@ -138,8 +148,16 @@ pub enum KeychainAccess {
     /// The app changed since the Keychain last let it in: macOS will ask once.
     /// Backups wait until the user continues past the in-app note.
     Confirm,
-    /// macOS refused this launch (Deny, wrong password): backups wait for a retry.
+    /// macOS refused this launch (Deny, wrong password), or Linux's keyring was
+    /// locked when the app started. Backups wait for a retry.
     Denied,
+    /// Linux: the token is kept in memory for this session only; no keyring is there.
+    SessionMissing,
+    /// Linux: the token is kept in memory for this session only; the keyring is locked.
+    SessionLocked,
+    /// Linux: the account is remembered, but no sign-in token was found (the
+    /// computer did not remember the sign-in).
+    NotRemembered,
 }
 
 pub trait TokenStore: Send + Sync {
@@ -147,12 +165,17 @@ pub trait TokenStore: Send + Sync {
     fn get(&self, login: &str) -> AppResult<Option<String>>;
     fn set(&self, login: &str, token: &str) -> AppResult<()>;
     fn delete(&self, login: &str) -> AppResult<()>;
-    /// The user asked for it: read even if macOS asks (also after a Deny).
+    /// The user asked for it: read even if macOS asks (also after a Deny), or on
+    /// Linux look for the keyring anew and save the token in memory.
     fn get_now(&self, login: &str) -> AppResult<Option<String>> {
         self.get(login)
     }
     fn access(&self, _login: &str) -> KeychainAccess {
         KeychainAccess::Ready
+    }
+    /// True for the Linux session-only store (also the injected test backend).
+    fn linux_session(&self) -> bool {
+        false
     }
 }
 
@@ -163,10 +186,182 @@ pub const KEYCHAIN_DENIED: &str = if cfg!(target_os = "macos") {
     "Paper Writer couldn't read your GitHub sign-in"
 };
 
+/// Time limit for one background keyring D-Bus call on Linux.
+pub const KEYRING_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Why Linux has no persistent token right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyringProblem {
+    /// There is no Secret Service.
+    Missing,
+    /// The keyring is locked, refused access or did not answer in time. It is there, so a
+    /// saved sign-in may be in it: never treat this as "nothing saved".
+    Locked,
+}
+
+impl KeyringProblem {
+    fn access(self) -> KeychainAccess {
+        match self {
+            KeyringProblem::Missing => KeychainAccess::SessionMissing,
+            KeyringProblem::Locked => KeychainAccess::SessionLocked,
+        }
+    }
+}
+
+/// A failed keyring call with its plain reason and detail (for logs/errors).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyringFailure {
+    pub problem: KeyringProblem,
+    pub detail: String,
+}
+
+/// The keyring operations the store needs. Production uses [`SystemKeyring`];
+/// tests and the demo world inject their own backend.
+pub trait KeyringBackend: Send + Sync {
+    /// Would using the keyring now make the desktop show its unlock dialog? An error
+    /// means there is no keyring.
+    fn locked(&self) -> Result<bool, keyring::Error> {
+        Ok(false)
+    }
+    fn get(&self, login: &str) -> Result<Option<String>, keyring::Error>;
+    fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error>;
+    fn delete(&self, login: &str) -> Result<(), keyring::Error>;
+}
+
+/// The real platform keyring (`keyring` crate).
+pub struct SystemKeyring;
+
+impl KeyringBackend for SystemKeyring {
+    fn locked(&self) -> Result<bool, keyring::Error> {
+        system_keyring_locked()
+    }
+
+    fn get(&self, login: &str) -> Result<Option<String>, keyring::Error> {
+        for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
+            let entry = keyring::Entry::new(service, &keychain_account(login))?;
+            match entry.get_password() {
+                Ok(t) => return Ok(Some(t)),
+                Err(keyring::Error::NoEntry) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(None)
+    }
+
+    fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error> {
+        keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login))?.set_password(token)
+    }
+
+    fn delete(&self, login: &str) -> Result<(), keyring::Error> {
+        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login))?;
+        match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Asks the Secret Service without unlocking anything (no dialog).
+#[cfg(target_os = "linux")]
+fn system_keyring_locked() -> Result<bool, keyring::Error> {
+    use secret_service::{EncryptionType, blocking::SecretService};
+    let service =
+        SecretService::connect(EncryptionType::Plain).map_err(|e| keyring::Error::PlatformFailure(Box::new(e)))?;
+    // No default collection yet: nothing is locked, the first save makes one.
+    Ok(service.get_default_collection().and_then(|c| c.is_locked()).unwrap_or(false))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn system_keyring_locked() -> Result<bool, keyring::Error> {
+    Ok(false)
+}
+
+fn locked_error() -> keyring::Error {
+    keyring::Error::NoStorageAccess("the keyring is locked".into())
+}
+
+/// A backend that always refuses: the demo world's "no keyring" state and tests.
+#[derive(Debug, Clone, Copy)]
+pub struct RefusingKeyring {
+    pub locked: bool,
+}
+
+impl RefusingKeyring {
+    pub fn missing() -> Self {
+        Self { locked: false }
+    }
+    pub fn locked() -> Self {
+        Self { locked: true }
+    }
+    fn error(&self) -> keyring::Error {
+        if self.locked {
+            locked_error()
+        } else {
+            keyring::Error::PlatformFailure(Box::new(std::io::Error::new(std::io::ErrorKind::NotFound, "no keyring")))
+        }
+    }
+}
+
+impl KeyringBackend for RefusingKeyring {
+    fn get(&self, _login: &str) -> Result<Option<String>, keyring::Error> {
+        Err(self.error())
+    }
+    fn set(&self, _login: &str, _token: &str) -> Result<(), keyring::Error> {
+        Err(self.error())
+    }
+    fn delete(&self, _login: &str) -> Result<(), keyring::Error> {
+        Err(self.error())
+    }
+}
+
+fn problem_of(e: &keyring::Error) -> KeyringProblem {
+    match e {
+        keyring::Error::NoStorageAccess(_) => KeyringProblem::Locked,
+        _ => KeyringProblem::Missing,
+    }
+}
+
+fn failure_of(e: keyring::Error) -> KeyringFailure {
+    KeyringFailure { problem: problem_of(&e), detail: e.to_string() }
+}
+
+fn bounded<T: Send + 'static>(
+    timeout: Duration,
+    f: impl FnOnce() -> Result<T, keyring::Error> + Send + 'static,
+) -> Result<T, KeyringFailure> {
+    let (tx, rx) = mpsc::sync_channel(1);
+    let spawned = std::thread::Builder::new().name("tw-keyring".into()).spawn(move || {
+        let _ = tx.send(f());
+    });
+    if spawned.is_err() {
+        return Err(KeyringFailure { problem: KeyringProblem::Missing, detail: "could not start keyring call".into() });
+    }
+    match rx.recv_timeout(timeout) {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(e)) => Err(failure_of(e)),
+        Err(_) => Err(KeyringFailure {
+            problem: KeyringProblem::Locked,
+            detail: format!("keyring did not answer within {} s", timeout.as_secs_f32()),
+        }),
+    }
+}
+
+/// Run one call on the system keyring with the standard Linux time limit and without
+/// the desktop's unlock dialog (used by Overleaf too).
+pub fn keyring_quiet<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, keyring::Error> + Send + 'static,
+) -> Result<T, KeyringFailure> {
+    bounded(KEYRING_TIMEOUT, move || if system_keyring_locked()? { Err(locked_error()) } else { f() })
+}
+
 pub struct KeychainStore {
     /// Holds the app version the Keychain last let in (`<data>/keychain-version`).
     marker: PathBuf,
     state: Mutex<KeychainState>,
+    backend: Arc<dyn KeyringBackend>,
+    /// Linux session-only fallback; Mac/Windows keep the lead's behaviour.
+    linux: bool,
+    timeout: Duration,
 }
 
 #[derive(Default)]
@@ -176,17 +371,39 @@ struct KeychainState {
     denied: HashSet<String>,
     /// This version was let in before, or the user continued past the note.
     confirmed: bool,
+    /// Linux: token is in `tokens` but not saved, with the reason.
+    unsaved: HashMap<String, KeyringProblem>,
 }
 
-fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(e.to_string())
+fn kc_err_detail(detail: &str) -> AppError {
+    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(detail.to_string())
 }
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 impl KeychainStore {
     pub fn new(data_dir: &std::path::Path) -> Self {
-        Self { marker: data_dir.join("keychain-version"), state: Mutex::default() }
+        Self {
+            marker: data_dir.join("keychain-version"),
+            state: Mutex::default(),
+            backend: Arc::new(SystemKeyring),
+            linux: cfg!(target_os = "linux"),
+            timeout: KEYRING_TIMEOUT,
+        }
+    }
+
+    /// Test/demo seam: Linux semantics with an injected keyring backend.
+    pub fn with_backend(data_dir: &std::path::Path, backend: Arc<dyn KeyringBackend>) -> Self {
+        Self::with_backend_timeout(data_dir, backend, KEYRING_TIMEOUT)
+    }
+
+    /// Test seam with a custom time limit (so timeout tests stay fast).
+    pub fn with_backend_timeout(
+        data_dir: &std::path::Path,
+        backend: Arc<dyn KeyringBackend>,
+        timeout: Duration,
+    ) -> Self {
+        Self { marker: data_dir.join("keychain-version"), state: Mutex::default(), backend, linux: true, timeout }
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, KeychainState> {
@@ -211,19 +428,40 @@ impl KeychainStore {
         }
     }
 
+    /// One keyring call. With a time limit (Linux background work) it never opens the
+    /// desktop's unlock dialog; without one the user asked for it.
+    fn call<T: Send + 'static>(
+        &self,
+        timeout: Option<Duration>,
+        f: impl FnOnce(&dyn KeyringBackend) -> Result<T, keyring::Error> + Send + 'static,
+    ) -> Result<T, KeyringFailure> {
+        match timeout {
+            Some(limit) if self.linux => {
+                let backend = self.backend.clone();
+                bounded(limit, move || if backend.locked()? { Err(locked_error()) } else { f(&*backend) })
+            }
+            _ => f(&*self.backend).map_err(failure_of),
+        }
+    }
+
+    fn call_get(&self, login: &str, timeout: Option<Duration>) -> Result<Option<String>, KeyringFailure> {
+        let login = login.to_string();
+        self.call(timeout, move |k| k.get(&login))
+    }
+
+    fn call_set(&self, login: &str, token: &str, timeout: Option<Duration>) -> Result<(), KeyringFailure> {
+        let (login, token) = (login.to_string(), token.to_string());
+        self.call(timeout, move |k| k.set(&login, &token))
+    }
+
+    fn call_delete(&self, login: &str, timeout: Option<Duration>) -> Result<(), KeyringFailure> {
+        let login = login.to_string();
+        self.call(timeout, move |k| k.delete(&login))
+    }
+
     /// Read the item (may show the macOS prompt) and remember the outcome.
     fn read(&self, login: &str) -> AppResult<Option<String>> {
-        let result = (|| {
-            for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-                let entry = keyring::Entry::new(service, &keychain_account(login))?;
-                match entry.get_password() {
-                    Ok(t) => return Ok(Some(t)),
-                    Err(keyring::Error::NoEntry) => {}
-                    Err(e) => return Err(e),
-                }
-            }
-            Ok(None)
-        })();
+        let result = self.backend.get(login);
         let mut st = self.state();
         match result {
             Ok(token) => {
@@ -240,10 +478,193 @@ impl KeychainStore {
             }
         }
     }
+
+    fn access_linux(&self, login: &str) -> KeychainAccess {
+        let st = self.state();
+        if let Some(token) = st.tokens.get(login) {
+            return match token {
+                Some(_) => st.unsaved.get(login).map(|p| p.access()).unwrap_or(KeychainAccess::Ready),
+                None => KeychainAccess::NotRemembered,
+            };
+        }
+        if st.denied.contains(login) { KeychainAccess::Denied } else { KeychainAccess::Ready }
+    }
+
+    fn get_linux(&self, login: &str, timeout: Option<Duration>) -> AppResult<Option<String>> {
+        enum Plan {
+            SaveMemory(String),
+            Read { retry: bool },
+        }
+        let plan = {
+            let st = self.state();
+            if let Some(token) = st.tokens.get(login) {
+                match token {
+                    Some(tok) if st.unsaved.contains_key(login) => Plan::SaveMemory(tok.clone()),
+                    _ => return Ok(token.clone()),
+                }
+            } else if st.denied.contains(login) {
+                Plan::Read { retry: true }
+            } else {
+                Plan::Read { retry: false }
+            }
+        };
+        match plan {
+            Plan::SaveMemory(tok) => {
+                // The app tries by itself at the next backup: save the token in memory if the keyring is back.
+                let res = self.call_set(login, &tok, timeout);
+                let mut st = self.state();
+                match res {
+                    Ok(()) => {
+                        st.unsaved.remove(login);
+                        st.denied.remove(login);
+                        st.tokens.insert(login.to_string(), Some(tok.clone()));
+                        self.let_in(&mut st);
+                    }
+                    Err(f) => {
+                        tracing::warn!(error = %f.detail, "keyring still unavailable; keeping the sign-in for this session");
+                        st.unsaved.insert(login.to_string(), f.problem);
+                    }
+                }
+                Ok(Some(tok))
+            }
+            Plan::Read { retry } => {
+                let res = self.call_get(login, timeout);
+                let mut st = self.state();
+                match res {
+                    Ok(Some(tok)) => {
+                        st.tokens.insert(login.to_string(), Some(tok.clone()));
+                        st.denied.remove(login);
+                        st.unsaved.remove(login);
+                        self.let_in(&mut st);
+                        Ok(Some(tok))
+                    }
+                    Ok(None) => {
+                        st.tokens.insert(login.to_string(), None);
+                        st.denied.remove(login);
+                        st.unsaved.remove(login);
+                        Ok(None)
+                    }
+                    Err(f) => match f.problem {
+                        KeyringProblem::Locked => {
+                            st.denied.insert(login.to_string());
+                            st.unsaved.remove(login);
+                            tracing::warn!(error = %f.detail, "keyring is locked; backups wait for a retry");
+                            Err(AppError::auth(KEYCHAIN_DENIED).with_detail(f.detail))
+                        }
+                        KeyringProblem::Missing => {
+                            if retry {
+                                st.denied.remove(login);
+                            }
+                            st.tokens.insert(login.to_string(), None);
+                            st.unsaved.remove(login);
+                            Ok(None)
+                        }
+                    },
+                }
+            }
+        }
+    }
+
+    fn get_now_linux(&self, login: &str) -> AppResult<Option<String>> {
+        let memory = {
+            let mut st = self.state();
+            st.denied.remove(login);
+            st.tokens.get(login).cloned()
+        };
+        match memory {
+            Some(Some(tok)) => {
+                if !self.state().unsaved.contains_key(login) {
+                    return Ok(Some(tok));
+                }
+                // Try again: the desktop may show its unlock dialog, so no time limit.
+                match self.call_set(login, &tok, None) {
+                    Ok(()) => {
+                        let mut st = self.state();
+                        st.unsaved.remove(login);
+                        st.denied.remove(login);
+                        st.tokens.insert(login.to_string(), Some(tok.clone()));
+                        self.let_in(&mut st);
+                    }
+                    Err(f) => {
+                        tracing::warn!(error = %f.detail, "Try again: keyring still unavailable; keeping the session sign-in");
+                        self.state().unsaved.insert(login.to_string(), f.problem);
+                    }
+                }
+                Ok(Some(tok))
+            }
+            _ => {
+                // No token in memory: read the keyring anew (may show the unlock dialog).
+                let res = self.call_get(login, None);
+                let mut st = self.state();
+                match res {
+                    Ok(Some(tok)) => {
+                        st.tokens.insert(login.to_string(), Some(tok.clone()));
+                        st.denied.remove(login);
+                        st.unsaved.remove(login);
+                        self.let_in(&mut st);
+                        Ok(Some(tok))
+                    }
+                    Ok(None) => {
+                        st.tokens.insert(login.to_string(), None);
+                        st.denied.remove(login);
+                        st.unsaved.remove(login);
+                        Ok(None)
+                    }
+                    Err(f) => {
+                        st.denied.insert(login.to_string());
+                        st.tokens.remove(login);
+                        Err(AppError::auth(KEYCHAIN_DENIED).with_detail(f.detail))
+                    }
+                }
+            }
+        }
+    }
+
+    fn set_linux(&self, login: &str, token: &str) -> AppResult<()> {
+        let res = self.call_set(login, token, Some(self.timeout));
+        let mut st = self.state();
+        match res {
+            Ok(()) => {
+                st.unsaved.remove(login);
+                st.denied.remove(login);
+                st.tokens.insert(login.to_string(), Some(token.to_string()));
+                self.let_in(&mut st);
+            }
+            Err(f) => {
+                tracing::warn!(error = %f.detail, "keyring refused to save the sign-in; keeping it for this session only");
+                st.unsaved.insert(login.to_string(), f.problem);
+                st.denied.remove(login);
+                st.tokens.insert(login.to_string(), Some(token.to_string()));
+            }
+        }
+        Ok(())
+    }
+
+    fn delete_linux(&self, login: &str) -> AppResult<()> {
+        let res = self.call_delete(login, Some(self.timeout));
+        // Clear the memory copy in every case, also when the keyring refused.
+        let mut st = self.state();
+        st.tokens.remove(login);
+        st.unsaved.remove(login);
+        st.denied.remove(login);
+        match res {
+            Ok(()) => Ok(()),
+            // No keyring there: nothing was saved, so signing out is complete.
+            Err(f) if f.problem == KeyringProblem::Missing => Ok(()),
+            Err(f) => Err(kc_err_detail(&f.detail)),
+        }
+    }
 }
 
 impl TokenStore for KeychainStore {
+    fn linux_session(&self) -> bool {
+        self.linux
+    }
+
     fn get(&self, login: &str) -> AppResult<Option<String>> {
+        if self.linux {
+            return self.get_linux(login, Some(self.timeout));
+        }
         {
             let mut st = self.state();
             if let Some(token) = st.tokens.get(login) {
@@ -260,6 +681,9 @@ impl TokenStore for KeychainStore {
     }
 
     fn get_now(&self, login: &str) -> AppResult<Option<String>> {
+        if self.linux {
+            return self.get_now_linux(login);
+        }
         {
             let mut st = self.state();
             if let Some(token) = st.tokens.get(login) {
@@ -272,6 +696,9 @@ impl TokenStore for KeychainStore {
     }
 
     fn access(&self, login: &str) -> KeychainAccess {
+        if self.linux {
+            return self.access_linux(login);
+        }
         let mut st = self.state();
         if st.tokens.contains_key(login) {
             KeychainAccess::Ready
@@ -285,9 +712,10 @@ impl TokenStore for KeychainStore {
     }
 
     fn set(&self, login: &str, token: &str) -> AppResult<()> {
-        keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login))
-            .and_then(|e| e.set_password(token))
-            .map_err(kc_err)?;
+        if self.linux {
+            return self.set_linux(login, token);
+        }
+        self.call_set(login, token, None).map_err(|f| kc_err_detail(&f.detail))?;
         let mut st = self.state();
         st.denied.remove(login);
         st.tokens.insert(login.to_string(), Some(token.to_string()));
@@ -296,11 +724,10 @@ impl TokenStore for KeychainStore {
     }
 
     fn delete(&self, login: &str) -> AppResult<()> {
-        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, &keychain_account(login)).map_err(kc_err)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(kc_err(e)),
+        if self.linux {
+            return self.delete_linux(login);
         }
+        self.call_delete(login, None).map_err(|f| kc_err_detail(&f.detail))?;
         let mut st = self.state();
         st.denied.remove(login);
         st.tokens.insert(login.to_string(), None);

@@ -609,6 +609,22 @@ export const shell = {
   "shell.adopt.setUp": "Set Up",
 
   // ── Import from Overleaf (00P-tex) ───────────────────────────────────────
+  // ── Linux 17B: no keyring (Settings › Account, 00K, 11F) ─────────────────
+  "shell.keyring.cardTitle": "GitHub will ask you to sign in again next time",
+  "shell.keyring.noKeyring": "This computer has no keyring to keep your sign-in safe. Install GNOME Keyring or KWallet, then try again.",
+  "shell.keyring.locked": "Your keyring is locked. Unlock it, then try again.",
+  "shell.keyring.howToInstall": "How to install",
+  "shell.keyring.tryAgain": "Try again",
+  "shell.keyring.signedInUntilQuit": {
+    mac: "signed in until you quit",
+    windows: "signed in until you quit",
+    linux: "signed in until you quit",
+  },
+  "shell.keyring.quietLine": "There’s no keyring on this computer to remember it.",
+  "shell.keyring.howToFix": "How to fix this",
+  "shell.keyring.nextStart": "This computer didn’t remember your sign-in. Your work is safe here and backs up once you sign in.",
+  "shell.keyring.connectGithub": "Connect GitHub…",
+
   "shell.overleaf.title": "Import from Overleaf",
   "shell.overleaf.subtitle": {
     mac: "Bring an Overleaf project to this Mac. We make a copy; your Overleaf project stays as it is.",
@@ -631,6 +647,11 @@ export const shell = {
     mac: "Saved in Keychain",
     windows: "Saved in Windows Credential Manager",
     linux: "Saved in keyring",
+  },
+  "shell.overleaf.keptUntilQuit": {
+    mac: "Kept until you quit",
+    windows: "Kept until you quit",
+    linux: "Kept until you quit",
   },
   "shell.overleaf.remember": {
     mac: "Remember token in Keychain",

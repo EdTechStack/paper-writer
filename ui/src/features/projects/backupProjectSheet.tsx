@@ -8,6 +8,7 @@ import { Channel } from "@tauri-apps/api/core";
 import { createSignal, onMount, Show, untrack } from "solid-js";
 import { Avatar, Button, Eyebrow, Sheet, toast } from "~/components";
 import { t } from "~/i18n";
+import { KeyringQuietLine, sessionOnly, showKeyringQuietLine } from "~/features/sync/KeyringNotice";
 import { call, commands, inTauri, type GithubAccount, type RepoAccessEvent, type RepoSetup } from "~/ipc/client";
 import { settings } from "~/shell/slots";
 import { bootstrap } from "~/shell/stores";
@@ -185,15 +186,24 @@ function SheetBody(props: { project: BackupProjectSeed; close: () => void }) {
       <div class={s.content}>
         <Show when={account()}>
           {(gh) => (
-            <div class={s.account}>
-              <Avatar name={gh().name ?? gh().login} src={gh().avatar_url} size={36} gradient="github" badge />
-              <div class={s.who}>
-                <span class={s.name}>{gh().name ?? gh().login}</span>
-                <span class={s.login}>{t("shell.backupSheet.signedIn", { login: gh().login })}</span>
+            <div class={s.accountCard}>
+              <div class={s.account}>
+                <Avatar name={gh().name ?? gh().login} src={gh().avatar_url} size={36} gradient="github" badge />
+                <div class={s.who}>
+                  <span class={s.name}>{gh().name ?? gh().login}</span>
+                  <span class={s.login}>
+                    {sessionOnly(gh().keychain)
+                      ? `@${gh().login} · ${t("shell.keyring.signedInUntilQuit")}`
+                      : t("shell.backupSheet.signedIn", { login: gh().login })}
+                  </span>
+                </div>
+                <button type="button" class={s.switch} onClick={() => settings.open("account")}>
+                  {t("shell.backupSheet.switchAccount")}
+                </button>
               </div>
-              <button type="button" class={s.switch} onClick={() => settings.open("account")}>
-                {t("shell.backupSheet.switchAccount")}
-              </button>
+              <Show when={showKeyringQuietLine(gh().keychain)}>
+                <KeyringQuietLine />
+              </Show>
             </div>
           )}
         </Show>

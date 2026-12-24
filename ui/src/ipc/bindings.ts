@@ -25,6 +25,8 @@ export const commands = {
 	 *  `engine`: engine of the open project ("typst" | "latex"), `None` = no project open.
 	 */
 	helpBugReportUrl: (engine: string | null) => typedError<string, AppError>(__TAURI_INVOKE("help_bug_report_url", { engine })),
+	/**  User guide URL for a docs page (e.g. `linux-keyring`). Shared by help links. */
+	helpPageUrl: (page: string) => typedError<string, AppError>(__TAURI_INVOKE("help_page_url", { page })),
 	aboutWindowOpen: () => typedError<null, AppError>(__TAURI_INVOKE("about_window_open")),
 	acknowledgementsWindowOpen: () => typedError<null, AppError>(__TAURI_INVOKE("acknowledgements_window_open")),
 	/**  Current updater state (no network). */
@@ -310,6 +312,8 @@ export const commands = {
 	overleafClone: (url: string, token: string | null, rememberToken: boolean, onProgress: Channel<CloneProgress>) => typedError<AdoptDetection, AppError>(__TAURI_INVOKE("overleaf_clone", { url, token, rememberToken, onProgress })),
 	/**  A token is saved in the Keychain (account `overleaf`). */
 	overleafTokenSaved: () => typedError<boolean, AppError>(__TAURI_INVOKE("overleaf_token_saved")),
+	/**  Where the Overleaf token lives ("none" | "saved" | "session"). */
+	overleafTokenState: () => typedError<OverleafTokenState, AppError>(__TAURI_INVOKE("overleaf_token_state")),
 	overleafForgetToken: () => typedError<null, AppError>(__TAURI_INVOKE("overleaf_forget_token")),
 	/**
 	 *  Set up sheet cancelled after an import: delete the folder, only if this service created it
@@ -2099,8 +2103,20 @@ export type KeychainAccess =
  *  Backups wait until the user continues past the in-app note.
  */
 "confirm" | 
-/**  macOS refused this launch (Deny, wrong password): backups wait for a retry. */
-"denied";
+/**
+ *  macOS refused this launch (Deny, wrong password), or Linux's keyring was
+ *  locked when the app started. Backups wait for a retry.
+ */
+"denied" | 
+/**  Linux: the token is kept in memory for this session only; no keyring is there. */
+"session-missing" | 
+/**  Linux: the token is kept in memory for this session only; the keyring is locked. */
+"session-locked" | 
+/**
+ *  Linux: the account is remembered, but no sign-in token was found (the
+ *  computer did not remember the sign-in).
+ */
+"not-remembered";
 
 export type LabelDto = {
 	name: string,
@@ -2652,6 +2668,13 @@ export type OutlinePartDto = {
 	/**  Project files of this part (never empty), e.g. `abstract.typ` + `abstract-de.typ` for EN + DE. */
 	files: PartFileDto[],
 };
+
+/**  Where the Overleaf token lives right now. */
+export type OverleafTokenState = "none" | 
+/**  Saved in the platform keyring. */
+"saved" | 
+/**  Kept in memory for this session only (Linux, no usable keyring). */
+"session";
 
 /**  `engine://package-progress` (status bar "Downloading package cetz 0.3…"). */
 export type PackageProgressEvent = {

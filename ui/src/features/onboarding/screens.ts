@@ -179,6 +179,16 @@ export function registerOnboardingScreens() {
     setOnboarding({ account: DEMO_ACCOUNT, backupChoice: "github" });
     setFixtureFocus("repo");
   });
+  registerScreen("17B-onboarding", {
+    description: "Onboarding: Connected to GitHub (Linux, no keyring)",
+    route: (ctx) => {
+      seed(ctx);
+      // The keychain state comes from the backend demo seam (bootstrap account).
+      setOnboarding({ account: ctx.bootstrap?.github ?? DEMO_ACCOUNT, backupChoice: "github" });
+      setFixtureFocus("repo");
+      return at("github-connected");
+    },
+  });
   screen("11F-browser", "github-connected", "Onboarding: GitHub browser steps (create repo, give access)", () => {
     setOnboarding({
       account: DEMO_ACCOUNT,

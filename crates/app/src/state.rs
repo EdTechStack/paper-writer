@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 use components::{ComponentsManager, ManagerConfig};
-use github::{GithubConfig, GithubService};
+use github::{GithubConfig, GithubService, TokenStore};
 use search::StaticProvider;
 use store::{ProjectWatcher, Store};
 use tw_core::{AppResult, Paths, ProjectId, profile::Profile, settings::Settings};
@@ -100,6 +100,18 @@ impl AppState {
         let profile: Profile = tw_core::fsutil::read_toml_or_default(&paths.profile()).unwrap_or_default();
         let mut github_config = GithubConfig::production(&paths.data);
         github_config.demo = cli.demo;
+        // 17B deep links: the backend demo seam seeds a session-only keyring state.
+        if cli.demo
+            && let Some(access) = tw_demo::states_keyring::keychain_access(cli.screen.as_deref())
+        {
+            let backend = match access {
+                github::KeychainAccess::SessionLocked => github::RefusingKeyring::locked(),
+                _ => github::RefusingKeyring::missing(),
+            };
+            let store = github::KeychainStore::with_backend(&paths.data, Arc::new(backend));
+            let _ = store.set(tw_demo::GITHUB_LOGIN, "demo-session-token");
+            github_config.tokens = Arc::new(store);
+        }
         let github = GithubService::new(github_config);
         let components = ComponentsManager::new(components_config(&paths));
         // The built-in Plain Report must resolve offline as `@tw/plain-report:<ver>`.

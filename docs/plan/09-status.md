@@ -23,7 +23,7 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
 | build | 1 | 1531 | `ses_d585f2babffeOJjKqhCcab2L6c` | merged (squash of `cccbb3b`) |
-| services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | reviewed; back at the worker: move onto the new sign-in store, board 17B |
+| services | 1 | 1532 | `ses_d585f2bb3ffex6wMtIqR6CLPKg` | merged (squash of `6bf531a`, with review fixes) |
 | engines | 1 | 1533 | `ses_d585f2bacffeT3bOpe9NDCwnb2` | merged (`2d71771` + review fixes) |
 | webview | 1 | 1534 | `ses_d585f2b94ffe77M60ktUDnyuaZ` | merged (squash of `f5da7ac`); back at the worker: missing text lines, scrollbars over sheets, wide text |
 | frame | 2 | 1535 | `ses_d5842e00affeH2dx9Qz50Ho8ph` | merged (`5b1330e`); back at the worker for the round corners of 17A |
@@ -39,5 +39,11 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - For `packages`: test in a real AppImage that a second window (Preview) and a reloaded page still work after
   `scrub_appimage_env()`: WebKit starts a new web process then, without the AppImage's `LD_LIBRARY_PATH`.
 - A window can be blank while its script runs; the "never painted" marker does not see that. Needs a real desktop.
+- **Sign-in on Linux:** background work never opens the unlock dialog (it asks first whether the keyring is locked); only
+  "Try again" does. A slow or locked keyring is "locked", never "not remembered". Known limit: with a locked keyring the
+  Overleaf sheet asks for the token again, without naming the lock.
+- **Single instance** is our own `single_instance.rs` (D-Bus name), not the plugin: the plugin checked only after the crash
+  marker, the graphics marker and the database were already touched.
+- Linux box tests need the PDF library once per checkout: `scripts/linux.sh cargo xtask fetch-pdfium`.
 - CTAN mirrors sometimes have a bad certificate: component downloads now try again with another mirror.
 - For the Issue 8 chat: Settings › General › App icon says "Dock" on Windows too.

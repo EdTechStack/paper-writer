@@ -14,5 +14,6 @@ pub use device::{CancelToken, DeviceCodeResponse, DeviceFlow, PollOutcome};
 pub use model::*;
 pub use service::{GithubConfig, GithubService, RepoWait, StoredAccount, repo_wait_timeout};
 pub use token::{
-    KEYCHAIN_CONFIRM, KEYCHAIN_DENIED, KeychainAccess, KeychainStore, MemoryStore, StoredToken, TokenGrant, TokenStore,
+    KEYCHAIN_CONFIRM, KEYCHAIN_DENIED, KEYRING_TIMEOUT, KeychainAccess, KeychainStore, KeyringBackend, KeyringFailure,
+    KeyringProblem, MemoryStore, RefusingKeyring, StoredToken, SystemKeyring, TokenGrant, TokenStore, keyring_quiet,
 };

@@ -110,6 +110,13 @@ registerScreen("10A-account", {
   setup: open("account"),
 });
 
+// 17B Linux — No keyring (approved board): the state comes from the backend demo seam.
+registerScreen("17B", {
+  description: "Settings › Account (Linux, no keyring)",
+  route: behindSettings,
+  setup: open("account"),
+});
+
 // Board 17C: Linux — Safe graphics (side frames are separate deep links).
 const safeGraphics =
   (state: { mode: boolean; userSet: boolean; auto: SafeGraphicsAuto | null }) => async () => {
