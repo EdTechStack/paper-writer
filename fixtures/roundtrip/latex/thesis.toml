@@ -1,0 +1,27 @@
+schema = 1
+id = "01JC8ZK6Q3MZ2T5YH0A1B2C3F1"
+title = "LaTeX Rundreise Übung"
+kind = "paper"
+status = "writing"
+language = "de"
+created = 2026-10-01T09:12:00Z
+
+[engine]
+kind = "latex"
+version = "tex-2026"
+main = "main.tex"
+
+[engine.latex]
+compiler = "pdflatex"
+bibliography = "bibtex"
+shell_escape = false
+
+[template]
+id = "latex-blank"
+version = "0"
+
+[outline]
+chapters = [
+  { file = "Kapitel/Übung Eins.tex", title = "Übung Eins" },
+  { file = "Kapitel/zweites Kapitel.tex", title = "Zweites Kapitel" },
+]

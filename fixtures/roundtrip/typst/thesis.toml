@@ -1,0 +1,22 @@
+schema = 1
+id = "01JC8ZK6Q3MZ2T5YH0A1B2C3E9"
+title = "Rundreise Übung"
+kind = "paper"
+status = "writing"
+language = "de"
+created = 2026-10-01T09:12:00Z
+
+[engine]
+kind = "typst"
+version = "0.15.1"
+main = "main.typ"
+
+[template]
+id = "custom"
+version = "0"
+
+[outline]
+chapters = [
+  { file = "Kapitel/Übung Eins.typ", title = "Übung Eins" },
+  { file = "Kapitel/zweites Kapitel.typ", title = "Zweites Kapitel" },
+]
