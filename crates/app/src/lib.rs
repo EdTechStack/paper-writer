@@ -1,10 +1,12 @@
 //! Paper Writer Tauri host.
 
 pub mod app_icon;
+pub mod caption;
 pub mod cli;
 pub mod commands;
 pub mod crash;
 pub mod devinput;
+pub mod edit_keys;
 pub mod events;
 pub mod logging;
 pub mod menu;
@@ -47,6 +49,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app::app_bootstrap_cache,
             commands::app::app_ready,
             commands::app::app_interactive,
+            commands::app::caption_place,
+            commands::app::edit_press_key,
             commands::app::dev_screen_ready,
             commands::app::dev_log,
             commands::app::dev_native_drag,
@@ -287,6 +291,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ProjectsChanged,
             commands::updater::UpdaterChanged,
             events::MenuAction,
+            events::CaptionEvent,
             events::FsChanged,
             events::VcsStatus,
             events::ComponentsChanged,
@@ -442,8 +447,11 @@ pub fn run() {
     tracing::info!(ms = state.started.elapsed().as_millis() as u64, "startup: state ready");
     let builder = specta_builder();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let host = tauri::Builder::default();
+    // Elsewhere the page draws the app menu (`ui/src/shell/AppMenu.tsx`).
+    #[cfg(target_os = "macos")]
+    let host = host.menu(menu::build).on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
+    host.plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -488,8 +496,6 @@ pub fn run() {
                 responder.respond(schemes::twpreview(&state, req).await);
             });
         })
-        .menu(menu::build)
-        .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
         .setup(move |app| {
             tracing::info!(
                 ms = app.state::<AppState>().started.elapsed().as_millis() as u64,

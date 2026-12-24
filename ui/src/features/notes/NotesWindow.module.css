@@ -16,8 +16,11 @@
   gap: 12px;
   height: 52px;
   padding-left: 12px;
-  padding-right: 14px;
+  padding-right: max(14px, var(--chrome-trailing));
   border-bottom: 0.5px solid var(--c-hairline);
+}
+:global([data-chrome="pc"]) .toolbar {
+  padding-left: 24px;
 }
 .lights {
   flex-shrink: 0;

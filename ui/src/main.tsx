@@ -10,11 +10,15 @@ import { afterFirstPaint, featuresReady } from "./shell/startup";
 import { notesWindowParams } from "./features/notes/window";
 import { previewWindowProject } from "./features/preview/platform";
 import { infoWindowFromHash } from "./features/about/window";
+import { isMac } from "./lib/platform";
+import { mountCaptionButtons } from "./shell/CaptionButtons";
 import { mountLaunch } from "./features/launch";
 
+document.documentElement.dataset.chrome = isMac ? "mac" : "pc";
 installDevConsole();
 installErrorReporting();
 const infoWindow = infoWindowFromHash();
+if (!isMac) mountCaptionButtons(infoWindow === "about");
 const previewProject = previewWindowProject();
 if (infoWindow === "about") {
   // The stand-alone About window (13A): no shell, no sidebar.

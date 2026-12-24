@@ -34,6 +34,30 @@
   font-size: 13px;
   line-height: 16px;
 }
+.chevron {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+.item:has(> .submenu) {
+  position: relative;
+}
+.item:has(> .submenu):active {
+  background: var(--c-accent-soft);
+}
+/* 4 px beside the menu card, first row level with the row it belongs to. */
+.submenu {
+  position: absolute;
+  top: -6px;
+  left: calc(100% + 10px);
+  width: max-content;
+  min-width: 200px;
+  max-width: 320px;
+  padding: 6px;
+  border-radius: var(--r-menu);
+  background: var(--glass-menu-bg);
+  box-shadow: var(--sh-glass-menu);
+  cursor: default;
+}
 .twoLine {
   padding-block: 7px;
 }

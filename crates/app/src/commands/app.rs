@@ -212,6 +212,21 @@ pub fn spawn_cache_refresh(app: tauri::AppHandle) {
     });
 }
 
+/// Windows: where the page draws its maximize button, so the native one lies over it.
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_place(window: tauri::WebviewWindow, rect: crate::caption::CaptionRect) -> AppResult<()> {
+    crate::caption::place(&window, rect)
+}
+
+/// Edit commands of the drawn app menu: presses the real keys for the focused field.
+#[tauri::command]
+#[specta::specta]
+pub async fn edit_press_key(edit: crate::edit_keys::EditKey) -> AppResult<()> {
+    crate::edit_keys::press(edit);
+    Ok(())
+}
+
 /// Called by the UI when its first paint is committed: shows the (initially hidden)
 /// window, so there is never a white flash. Returns ms since process start (launch budget).
 #[tauri::command]

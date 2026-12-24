@@ -221,6 +221,9 @@
   --sidebar-pad: 14px 10px 12px;
   --nav-item-h: 28px;
   --toolbar-h: 52px;
+  /* Free space at the right end of a title bar for the window buttons (16A): none on the
+     Mac; elsewhere 138 px of buttons + 16 px, from the content edge (window - 8 px). */
+  --chrome-trailing: 0px;
   --inspector-w: 340px;
   --control-h: 30px;
   --content-pad-x: 28px; /* home content + toolbar inset (00B) */
@@ -272,6 +275,10 @@
   --c-code-block: #f7f8fa; /* BIBTEX block */
   --c-bib-type: #a23ea8; /* @inproceedings */
   --c-bib-number: #b25e00; /* {2020} */
+}
+[data-chrome="pc"] {
+  --chrome-trailing: 146px;
+  --c-caption-close: #c42b1c;
 }
 
 @media (prefers-reduced-transparency: reduce) {

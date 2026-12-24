@@ -17,6 +17,7 @@ import { call, commands, type HighlightDto, type PaperDetail, type ReaderDoc } f
 import { isTextTarget, registerAction } from "~/shell/actions";
 import { router, type Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
+import { TitlebarStart } from "~/shell/AppMenu";
 import { Sidebar } from "~/shell/Sidebar";
 import { bootstrap, projectById } from "~/shell/stores";
 import { isMac } from "~/lib/platform";
@@ -214,7 +215,7 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
     <div class={s.reader}>
       <header class={s.toolbar} data-tauri-drag-region>
         <div class={s.toolbarLeft} data-tauri-drag-region>
-          <div class={s.lights} data-tauri-drag-region />
+          <TitlebarStart lights={s.lights!} large />
           <button type="button" class={s.sidebarToggle} aria-label={t("research.showSidebar")} title={t("research.showSidebar")} onClick={() => setSidebar((v) => !v)}>
             <SidebarLeft size={18} />
           </button>

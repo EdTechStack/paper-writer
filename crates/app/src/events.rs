@@ -15,6 +15,24 @@ pub struct MenuAction {
     pub id: String,
 }
 
+/// The native button over the page's maximize button (Windows, `caption.rs`), sent only to
+/// its own window.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[tauri_specta(event_name = "window://caption")]
+pub struct CaptionEvent {
+    pub state: CaptionState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptionState {
+    None,
+    Hover,
+    Pressed,
+    /// Pressed and released on the button; `Hover` came just before.
+    Click,
+}
+
 /// External file change in the open project (debounced 150 ms).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[tauri_specta(event_name = "fs://changed")]

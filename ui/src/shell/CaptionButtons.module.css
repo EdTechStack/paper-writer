@@ -1,0 +1,49 @@
+/* 16A: 3 × 46×32, flush in the top right corner; above sheets, toasts and the launch screen. */
+.caption {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+}
+.drawn {
+  position: absolute;
+  z-index: 1;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 32px;
+  color: var(--c-text);
+}
+.button:hover,
+.button[data-native="hover"] {
+  background: var(--c-fill-hover);
+}
+.button:active,
+.button[data-native="pressed"] {
+  background: var(--c-fill-pressed);
+}
+.inactive .button:not(:hover, [data-native="hover"], [data-native="pressed"]) {
+  color: var(--c-text-4);
+}
+.close:hover,
+.inactive .close:hover {
+  background: var(--c-caption-close);
+  color: #ffffff;
+}
+.close:active {
+  background: color-mix(in srgb, var(--c-caption-close) 90%, transparent);
+  color: #ffffffb3;
+}
+.button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+/* The deep links of the small windows show those windows only. */
+:global(body:has([data-info-stage])) .caption:not(.drawn) {
+  display: none;
+}

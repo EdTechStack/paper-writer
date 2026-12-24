@@ -38,6 +38,10 @@ export const commands = {
 	 *  end of the startup trace, next to `first paint`.
 	 */
 	appInteractive: (ui: string | null) => typedError<number, AppError>(__TAURI_INVOKE("app_interactive", { ui })),
+	/**  Windows: where the page draws its maximize button, so the native one lies over it. */
+	captionPlace: (rect: CaptionRect) => typedError<null, AppError>(__TAURI_INVOKE("caption_place", { rect })),
+	/**  Edit commands of the drawn app menu: presses the real keys for the focused field. */
+	editPressKey: (edit: EditKey) => typedError<null, AppError>(__TAURI_INVOKE("edit_press_key", { edit })),
 	/**
 	 *  The UI calls this when the current screen is fully rendered (data loaded,
 	 *  fonts ready, entrance animations settled). In `--snapshot` mode this triggers
@@ -555,6 +559,7 @@ export const events = {
 	vcsBackup: makeEvent<BackupStatusEvent, BackupStatusEvent>("vcs://backup"),
 	vcsHistory: makeEvent<HistoryChanged, HistoryChanged>("vcs://history"),
 	vcsStatus: makeEvent<VcsStatus, VcsStatus>("vcs://status"),
+	windowCaption: makeEvent<CaptionEvent, CaptionEvent>("window://caption"),
 	windowNotes: makeEvent<NotesWindowEvent, NotesWindowEvent>("window://notes"),
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
@@ -793,6 +798,26 @@ export type CachedPart = {
 	key: string,
 	title: string,
 };
+
+/**
+ *  The native button over the page's maximize button (Windows, `caption.rs`), sent only to
+ *  its own window.
+ */
+export type CaptionEvent = {
+	state: CaptionState,
+};
+
+/**  The maximize button in physical pixels of the window's page. */
+export type CaptionRect = {
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+};
+
+export type CaptionState = "none" | "hover" | "pressed" | 
+/**  Pressed and released on the button; `Hover` came just before. */
+"click";
 
 /**  Where the editor puts the cursor after a restore. */
 export type ChangeLocation = {
@@ -1352,6 +1377,8 @@ export type DocumentInfoDto = {
 	/**  First page after the main text (`<tw-back-matter-start>`), if the document has back matter. */
 	back_matter_page: number | null,
 };
+
+export type EditKey = "undo" | "redo" | "cut" | "copy" | "paste" | "select-all";
 
 /**  Settings › Editor (10A). Issue 3 adds the CITATIONS rows. */
 export type EditorSettings = {

@@ -37,6 +37,9 @@ export function registerAction(id: ActionId, handler: Handler): () => void {
   };
 }
 
+/** Does anything on the current screen handle this action? */
+export const hasHandler = (id: string): boolean => !!handlers.get(id)?.length;
+
 let fallback: (id: string) => void = () => {};
 /** What happens for actions nobody handles yet (dev: "Coming in a later step" toast). */
 export function setFallbackAction(fn: (id: string) => void) {

@@ -20,6 +20,7 @@
   flex-shrink: 0;
   gap: 8px;
   height: 52px;
+  padding-right: max(0px, var(--chrome-trailing) - 14px);
 }
 
 /* 07B "1 of 2 matches ⌃ ⌄": white pill 30, padding 12/2, 26 round buttons. */

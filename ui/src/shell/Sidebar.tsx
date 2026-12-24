@@ -38,6 +38,7 @@ import { router, type HomeFilter, type ProjectView, type Route } from "./router"
 import { useScreenReady } from "./screens";
 import { bootstrap, ensureProjectSummary, projectById, projects } from "./stores";
 import { toggleSidebar } from "./ui";
+import { TitlebarStart } from "./AppMenu";
 import s from "./Sidebar.module.css";
 
 type NavDef = { id: string; label: string; icon: IconComponent; count?: () => string | number | null | undefined };
@@ -204,7 +205,7 @@ export function Sidebar() {
   return (
     <aside class={s.sidebar} aria-label={t("shell.sidebar.label")}>
       <div class={s.titlebar} data-tauri-drag-region>
-        <div class={s.lights} data-tauri-drag-region />
+        <TitlebarStart lights={s.lights!} />
         <button
           ref={(el) => onCleanup(bindPress(el))}
           type="button"

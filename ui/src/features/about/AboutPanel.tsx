@@ -6,6 +6,8 @@
 import { Show } from "solid-js";
 import { cx } from "~/components/lib/overlay";
 import { t } from "~/i18n";
+import { isMac } from "~/lib/platform";
+import { CaptionDrawing } from "~/shell/CaptionButtons";
 import type { AboutInfo } from "~/ipc/client";
 import { appIconSrc } from "~/features/settings/appIcon";
 import { openExternal } from "~/features/preview/platform";
@@ -34,14 +36,17 @@ export function AboutPanel(props: AboutPanelProps) {
     return { typst: typst(), tex: tex() };
   };
   return (
-    <div class={cx(s.card, props.stage ? s.stage : s.framed)}>
+    <div class={cx(s.card, props.stage ? s.stage : s.framed)} data-tauri-drag-region={isMac ? undefined : ""}>
       <div class={s.lights} aria-hidden="true">
-        <Show when={props.stage}>
+        <Show when={props.stage && isMac}>
           <span class={cx(s.light, s.close)} />
           <span class={cx(s.light, s.disabled)} />
           <span class={cx(s.light, s.disabled)} />
         </Show>
       </div>
+      <Show when={props.stage && !isMac}>
+        <CaptionDrawing closeOnly />
+      </Show>
       <img class={s.icon} src={appIconSrc()} alt="" width={96} height={96} draggable={false} />
       <div class={s.titleBlock}>
         <h1 class={s.name}>{props.info.name}</h1>

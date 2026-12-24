@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { isMac } from "~/lib/platform";
 /**
  * The Notes window (03D, Paper M1Q-0 "Window"): toolbar "Notes — Retrieval
  * Strategies" / "12 notes linked to chapter 3 · 46 in project", the list column
@@ -121,7 +122,7 @@ export function NotesWindow(props: NotesWindowProps) {
       }}
     >
       <header class={s.toolbar} data-tauri-drag-region>
-        <div class={s.lights} data-tauri-drag-region />
+        {isMac && <div class={s.lights} data-tauri-drag-region />}
         <div class={s.titles} data-tauri-drag-region>
           <h1 class={s.heading} data-tauri-drag-region>
             {title()}

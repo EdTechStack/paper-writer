@@ -21,6 +21,7 @@ import { Sheet } from "~/components/Sheet";
 import { trapFocus } from "~/components/lib/focus";
 import { createPresence } from "~/components/lib/presence";
 import { overlayRoot } from "~/components/lib/overlay";
+import { WindowDragStrip } from "~/components/WindowDragStrip";
 import s from "./overlays.module.css";
 
 import { palette, registeredOverlays as registered, settings, switcher, switcherAnchor } from "./slots";
@@ -91,7 +92,9 @@ function SettingsHost() {
     <Show when={presence.mounted()}>
       <Portal mount={overlayRoot()}>
         <div ref={presence.ref} class={s.settingsLayer} data-overlay-layer onKeyDown={onKey}>
-          <div ref={scrim} class={s.settingsScrim} onClick={settings.close} />
+          <div ref={scrim} class={s.settingsScrim} onClick={settings.close}>
+            <WindowDragStrip />
+          </div>
           <div ref={panel} class={s.settingsPanel} role="dialog" aria-modal="true" aria-label={t("shell.overlay.settings")}>
             <Show
               when={settings.content()}

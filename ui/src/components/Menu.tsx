@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { CheckMenu } from "~/design/icons";
 import { Swap } from "~/design/motion";
 import { t } from "~/i18n";
@@ -26,6 +26,8 @@ export type MenuItem = {
   comingSoon?: boolean;
   /** Trailing JSX (pills like "Unofficial"). */
   trailing?: JSX.Element;
+  /** Opens to the right on hover, → or ↩ (app menu, 16C). */
+  submenu?: readonly MenuEntry[];
 };
 export type MenuEntry = MenuItem | { kind: "separator" } | { kind: "header"; label: string };
 
@@ -39,7 +41,12 @@ export type MenuProps = {
   /** Called on Escape (Popover also handles it). */
   onClose?: () => void;
   class?: string;
+  /** Submenu that is open from the start (deep link). */
+  openSubmenu?: string;
 };
+
+/** Hover time before a submenu opens or changes; short diagonal moves cross other rows. */
+const SUBMENU_DELAY = 120;
 
 const isItem = (e: MenuEntry): e is MenuItem => !e.kind || e.kind === "item";
 
@@ -49,7 +56,12 @@ const isItem = (e: MenuEntry): e is MenuItem => !e.kind || e.kind === "item";
  * focus stays on the list.
  */
 export function Menu(props: MenuProps) {
+  return <MenuLevel {...props} />;
+}
+
+function MenuLevel(props: MenuProps & { /** Set in a submenu: ← returns to the menu it belongs to. */ onBack?: () => void }) {
   const base = createId("menu");
+  let root!: HTMLDivElement;
   const [query, setQuery] = createSignal("");
   const visible = createMemo(() => {
     const q = query().trim().toLowerCase();
@@ -60,23 +72,64 @@ export function Menu(props: MenuProps) {
   });
   const selectable = createMemo(() => visible().filter(isItem).filter((i) => !i.disabled && !i.comingSoon));
   const [active, setActive] = createSignal<string | null>(null);
-  const activeId = () => active() ?? selectable().find((i) => i.checked)?.id ?? selectable()[0]?.id ?? null;
+  /** A submenu opened by hover shows no active row until the pointer or the focus enters it. */
+  const [entered, setEntered] = createSignal(!props.onBack);
+  const [openSub, setOpenSub] = createSignal<string | null>(props.openSubmenu ?? null);
+  let hover: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(hover));
+  const activeId = () => (entered() ? firstActive() : null);
+  const firstActive = () => openSub() ?? active() ?? selectable().find((i) => i.checked)?.id ?? selectable()[0]?.id ?? null;
 
+  const enterSub = (id: string) => {
+    setOpenSub(id);
+    setActive(id);
+    root.querySelector<HTMLElement>("[data-submenu]")?.focus({ preventScroll: true });
+  };
+  const leaveSub = () => {
+    setActive(openSub());
+    setOpenSub(null);
+    root.focus({ preventScroll: true });
+  };
+  const choose = (item: MenuItem) => (item.submenu ? enterSub(item.id) : props.onSelect(item.id));
+
+  const onRowMove = (item: MenuItem) => {
+    setEntered(true);
+    if (openSub() === item.id) return clearTimeout(hover);
+    if (!openSub() && !item.submenu) return void setActive(item.id);
+    if (active() === item.id && hover) return;
+    setActive(item.id);
+    clearTimeout(hover);
+    hover = setTimeout(() => {
+      hover = undefined;
+      setOpenSub(item.submenu ? item.id : null);
+      root.focus({ preventScroll: true });
+    }, SUBMENU_DELAY);
+  };
+
+  const activate = (id: string | undefined) => {
+    setOpenSub(null);
+    setActive(id ?? null);
+  };
   const step = (d: number) => {
     const list = selectable();
     if (!list.length) return;
     const i = list.findIndex((x) => x.id === activeId());
-    setActive(list[(i + d + list.length) % list.length]!.id);
+    activate(list[(i + d + list.length) % list.length]!.id);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "ArrowDown") step(1);
+    if (props.onBack) e.stopPropagation();
+    if (e.key === "ArrowLeft" && props.onBack) props.onBack();
+    else if (e.key === "ArrowRight" && !props.filterable) {
+      const item = selectable().find((i) => i.id === activeId());
+      if (item?.submenu) enterSub(item.id);
+    } else if (e.key === "ArrowDown") step(1);
     else if (e.key === "ArrowUp") step(-1);
-    else if (e.key === "Home") setActive(selectable()[0]?.id ?? null);
-    else if (e.key === "End") setActive(selectable().at(-1)?.id ?? null);
+    else if (e.key === "Home") activate(selectable()[0]?.id);
+    else if (e.key === "End") activate(selectable().at(-1)?.id);
     else if (e.key === "Enter" || e.key === " ") {
-      const id = activeId();
-      if (id) props.onSelect(id);
+      const item = selectable().find((i) => i.id === activeId());
+      if (item) choose(item);
     } else if (e.key === "Escape") {
       if (query()) setQuery("");
       else props.onClose?.();
@@ -93,13 +146,16 @@ export function Menu(props: MenuProps) {
 
   return (
     <div
+      ref={root}
       role="menu"
       aria-label={props.label}
       aria-activedescendant={activeId() ? `${base}-${activeId()}` : undefined}
       tabIndex={0}
-      data-autofocus
+      data-autofocus={props.onBack ? undefined : ""}
+      data-submenu={props.onBack ? "" : undefined}
       class={cx(s.menu, props.class)}
       onKeyDown={onKeyDown}
+      onFocus={() => setEntered(true)}
     >
       <Show when={props.filterable && query()}>
         <div class={s.query} aria-live="polite">
@@ -125,6 +181,8 @@ export function Menu(props: MenuProps) {
                     role={item.checked !== undefined ? "menuitemradio" : "menuitem"}
                     aria-checked={item.checked}
                     aria-disabled={inert || undefined}
+                    aria-haspopup={item.submenu ? "menu" : undefined}
+                    aria-expanded={item.submenu ? openSub() === item.id : undefined}
                     class={cx(
                       s.item,
                       !!item.subtitle && s.twoLine,
@@ -133,8 +191,8 @@ export function Menu(props: MenuProps) {
                       item.checked && s.current,
                       inert && s.inert,
                     )}
-                    onPointerMove={() => !inert && setActive(item.id)}
-                    onClick={() => !inert && props.onSelect(item.id)}
+                    onPointerMove={() => !inert && onRowMove(item)}
+                    onClick={() => !inert && choose(item)}
                   >
                     <Show when={item.icon}>
                       <span class={s.icon}>{item.icon}</span>
@@ -151,6 +209,25 @@ export function Menu(props: MenuProps) {
                     </Show>
                     <Show when={item.shortcut}>
                       <Kbd keys={item.shortcut!} />
+                    </Show>
+                    <Show when={item.submenu}>
+                      <svg class={s.chevron} width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M5.2 3l4 4-4 4" />
+                      </svg>
+                      <Show when={openSub() === item.id}>
+                        <div
+                          ref={keepInWindow}
+                          class={s.submenu}
+                          onPointerMove={(e) => {
+                            e.stopPropagation();
+                            clearTimeout(hover);
+                            hover = undefined;
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <MenuLevel items={item.submenu!} label={item.label} onSelect={props.onSelect} onClose={props.onClose} onBack={leaveSub} />
+                        </div>
+                      </Show>
                     </Show>
                     <Show when={item.checked !== undefined}>
                       <span class={s.check}>
@@ -172,6 +249,15 @@ export function Menu(props: MenuProps) {
       </Show>
     </div>
   );
+}
+
+/** A submenu starts level with its row and moves up when the window ends first. */
+function keepInWindow(el: HTMLElement) {
+  onMount(() => {
+    const rect = el.getBoundingClientRect();
+    const over = rect.bottom + 8 - window.innerHeight;
+    if (over > 0) el.style.marginTop = `${-over * (el.offsetHeight / rect.height)}px`;
+  });
 }
 
 export type MenuPopoverProps = MenuProps & {

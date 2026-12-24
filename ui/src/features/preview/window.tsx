@@ -15,6 +15,7 @@ import { createMemo, createResource, createSignal, onCleanup, onMount, Show } fr
 import { render } from "solid-js/web";
 import { call, commands, events, inTauri, type PreviewWindowState } from "~/ipc/client";
 import { t } from "~/i18n";
+import { isMac } from "~/lib/platform";
 import { KIND_LABEL } from "~/lib/format";
 import { projectById, projects, refetchProjects } from "~/shell/stores";
 import { setCursorSync, setEditorNav } from "~/features/write/seams";
@@ -95,7 +96,7 @@ export function PreviewWindow(props: PreviewWindowProps) {
     <div class={s.window} role="region" aria-label={title()}>
       <div class={s.toolbar} role="toolbar" aria-label={t("preview.title")} data-tauri-drag-region>
         {/* Native traffic lights sit here (`TRAFFIC_LIGHTS` in platform.ts). */}
-        <div class={s.lights} data-tauri-drag-region />
+        {isMac && <div class={s.lights} data-tauri-drag-region />}
         <div class={s.title} data-tauri-drag-region>
           <h1 class={s.heading} data-tauri-drag-region>
             {title()}

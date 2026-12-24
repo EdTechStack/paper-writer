@@ -11,6 +11,7 @@ import { activeToolbar, type ToolbarConfig } from "./toolbarStore";
 import { router, VIEW_LABEL, type HomeFilter, type Route } from "./router";
 import { projectById, projects } from "./stores";
 import { sidebarCollapsed, toggleSidebar } from "./ui";
+import { TitlebarStart } from "./AppMenu";
 import s from "./Toolbar.module.css";
 
 const HOME_TITLE: Record<HomeFilter, string> = {
@@ -123,7 +124,7 @@ export function Toolbar() {
       style={config().gap ? { gap: `${config().gap}px` } : undefined}
     >
       <Show when={sidebarCollapsed()}>
-        <div class={s.lights} data-tauri-drag-region />
+        <TitlebarStart lights={s.lights!} large />
         <button
           ref={(el) => onCleanup(bindPress(el))}
           type="button"

@@ -11,6 +11,10 @@ import { t } from "~/i18n";
 import { isMac } from "~/lib/platform";
 import type { ProjectView } from "./router";
 
+/** The Edit menu off the Mac; each one presses its key in the focused field. */
+export const EDIT_ACTIONS = ["undo", "redo", "cut", "copy", "paste", "select-all"] as const;
+export type EditAction = (typeof EDIT_ACTIONS)[number];
+
 export type ActionId =
   | "settings.open"
   | "app.check-updates"
@@ -46,6 +50,10 @@ export type ActionId =
   | "help.report-bug"
   | "help.discussions"
   | "window.close"
+  | "window.minimize"
+  | "window.maximize"
+  | "app.quit"
+  | `edit.${EditAction}`
   | "note.new"
   | "library.add-paper"
   | "library.import-zotero";
@@ -262,7 +270,10 @@ export const KEY_LABELS = {
   prevPaper: comboLabel({ key: "Tab", ctrl: true, shift: true, bare: true }),
   zoomIn: comboLabel({ key: "+" }),
   zoomOut: comboLabel({ key: "-" }),
+  cut: comboLabel({ key: "x" }),
+  copy: comboLabel({ key: "c" }),
   paste: comboLabel({ key: "v" }),
+  selectAll: comboLabel({ key: "a" }),
   undo: comboLabel({ key: "z" }),
   redo: isMac ? comboLabel({ key: "z", shift: true }) : comboLabel({ key: "y" }),
   bold: comboLabel({ key: "b" }),
