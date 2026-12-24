@@ -10,11 +10,14 @@ import { afterFirstPaint, featuresReady } from "./shell/startup";
 import { notesWindowParams } from "./features/notes/window";
 import { previewWindowProject } from "./features/preview/platform";
 import { infoWindowFromHash } from "./features/about/window";
-import { isMac } from "./lib/platform";
+import { isMac, platform } from "./lib/platform";
 import { closeWindowOnCtrlW, mountCaptionButtons } from "./shell/CaptionButtons";
+import { initCaptionLayout } from "./shell/captionLayout";
 import { mountLaunch } from "./features/launch";
 
 document.documentElement.dataset.chrome = isMac ? "mac" : "pc";
+document.documentElement.dataset.platform = platform;
+void initCaptionLayout();
 installDevConsole();
 installErrorReporting();
 const infoWindow = infoWindowFromHash();

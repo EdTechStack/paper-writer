@@ -12,6 +12,16 @@
   font-size: 12px;
   line-height: 16px;
 }
+/* 17A-left: buttons on the left push the app menu to --chrome-leading. The
+   title bar drops 4 px to the toolbar centre line and the gap below shrinks by 4
+   so nothing else in the sidebar moves. */
+:global(html[data-caption-leading="1"]) .sidebar {
+  gap: 14px;
+  padding-top: 18px;
+}
+:global(html[data-caption-leading="1"]) .titlebar {
+  padding-left: calc(var(--chrome-leading) - 10px);
+}
 .titlebar {
   display: flex;
   align-items: center;

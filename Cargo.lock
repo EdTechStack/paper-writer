@@ -87,6 +87,7 @@ dependencies = [
  "engine-host",
  "git2",
  "github",
+ "gtk",
  "hex",
  "keyring",
  "latex-host",

@@ -18,6 +18,264 @@ pub struct CaptionRect {
     pub height: i32,
 }
 
+/// A window button the page draws off the Mac.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum CaptionButton {
+    Minimize,
+    Maximize,
+    Close,
+}
+
+/// The desktop's button layout (`gtk-decoration-layout`): each side in drawing order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "window://caption-layout")]
+pub struct CaptionLayout {
+    pub left: Vec<CaptionButton>,
+    pub right: Vec<CaptionButton>,
+}
+
+/// GTK's default when no settings daemon sets the layout.
+#[cfg(target_os = "linux")]
+const DEFAULT_DECORATION_LAYOUT: &str = "menu:minimize,maximize,close";
+
+/// Parse `gtk-decoration-layout` (e.g. `icon,menu:minimize,maximize,close`).
+/// Names are comma-separated; `:` separates left from right. Unknown names
+/// (menu, icon, …) are not drawn by the page and are ignored.
+pub fn parse_decoration_layout(raw: &str) -> CaptionLayout {
+    let (left, right) = match raw.split_once(':') {
+        Some((left, right)) => (left, right),
+        None => ("", raw),
+    };
+    CaptionLayout { left: parse_decoration_side(left), right: parse_decoration_side(right) }
+}
+
+fn parse_decoration_side(raw: &str) -> Vec<CaptionButton> {
+    let mut buttons = Vec::new();
+    for name in raw.split(',') {
+        let button = match name.trim().to_ascii_lowercase().as_str() {
+            "minimize" => Some(CaptionButton::Minimize),
+            "maximize" => Some(CaptionButton::Maximize),
+            "close" => Some(CaptionButton::Close),
+            _ => None,
+        };
+        if let Some(button) = button
+            && !buttons.contains(&button)
+        {
+            buttons.push(button);
+        }
+    }
+    buttons
+}
+
+/// What a double click on the title bar does (`gtk-titlebar-double-click`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitlebarDoubleClick {
+    Maximize,
+    Minimize,
+    None,
+}
+
+pub fn parse_titlebar_double_click(raw: &str) -> TitlebarDoubleClick {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "minimize" => TitlebarDoubleClick::Minimize,
+        "none" => TitlebarDoubleClick::None,
+        _ => TitlebarDoubleClick::Maximize,
+    }
+}
+
+/// Window state the page needs beyond maximized/full screen: tiled windows
+/// keep the 1 px edge but lose the rounded corners and the corner gap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct CaptionWindowState {
+    pub maximized: bool,
+    pub tiled: bool,
+    pub fullscreen: bool,
+}
+
+#[cfg(target_os = "linux")]
+fn gtk_decoration_layout() -> Option<String> {
+    use gtk::prelude::*;
+    gtk::Settings::default().and_then(|s| s.gtk_decoration_layout()).map(|s| s.to_string())
+}
+
+/// Current layout. Off Linux (dev previews with `VITE_TW_PLATFORM=linux`) use
+/// GNOME's default so the board 17A matches.
+pub fn current_layout() -> CaptionLayout {
+    #[cfg(target_os = "linux")]
+    {
+        parse_decoration_layout(gtk_decoration_layout().as_deref().unwrap_or(DEFAULT_DECORATION_LAYOUT))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        parse_decoration_layout(":close")
+    }
+}
+
+/// Live layout changes from the desktop's settings daemon.
+pub fn install_layout_listener<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::*;
+        use tauri_specta::Event;
+        if let Some(settings) = gtk::Settings::default() {
+            let app = app.clone();
+            settings.connect_gtk_decoration_layout_notify(move |settings| {
+                let raw = settings.gtk_decoration_layout();
+                let layout = parse_decoration_layout(raw.as_deref().unwrap_or(DEFAULT_DECORATION_LAYOUT));
+                if let Err(e) = layout.emit(&app) {
+                    tracing::warn!("emit window://caption-layout failed: {e}");
+                }
+            });
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+    }
+}
+
+/// Run a GTK call on the main thread and wait for its result.
+#[cfg(target_os = "linux")]
+fn on_main_thread<R: Send + 'static>(
+    schedule: impl FnOnce(Box<dyn FnOnce() + Send>) -> tauri::Result<()>,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> AppResult<R> {
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    schedule(Box::new(move || {
+        let _ = tx.send(f());
+    }))
+    .map_err(|e| tw_core::AppError::internal("Could not reach the window").with_detail(e.to_string()))?;
+    rx.recv().map_err(|e| tw_core::AppError::internal("Could not reach the window").with_detail(e.to_string()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_layout(app: tauri::AppHandle) -> AppResult<CaptionLayout> {
+    #[cfg(target_os = "linux")]
+    {
+        on_main_thread(|f| app.run_on_main_thread(f), current_layout)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        Ok(current_layout())
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_double_click(window: tauri::WebviewWindow) -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    {
+        if !window.is_resizable().unwrap_or(true) {
+            return Ok(());
+        }
+        let raw = on_main_thread(
+            |f| window.run_on_main_thread(f),
+            || {
+                use gtk::prelude::*;
+                gtk::Settings::default()
+                    .and_then(|s| s.gtk_titlebar_double_click())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| "maximize".into())
+            },
+        )?;
+        let result = match parse_titlebar_double_click(&raw) {
+            TitlebarDoubleClick::Minimize => window.minimize(),
+            TitlebarDoubleClick::Maximize => {
+                if window.is_fullscreen().unwrap_or(false) {
+                    Ok(())
+                } else {
+                    window.toggle_maximize()
+                }
+            }
+            TitlebarDoubleClick::None => Ok(()),
+        };
+        result
+            .map_err(|e| tw_core::AppError::internal("Could not change the window state").with_detail(e.to_string()))?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_window_state(window: tauri::WebviewWindow) -> AppResult<CaptionWindowState> {
+    let maximized = window.is_maximized().unwrap_or(false);
+    let fullscreen = window.is_fullscreen().unwrap_or(false);
+    let tiled = {
+        #[cfg(target_os = "linux")]
+        {
+            let target = window.clone();
+            on_main_thread(
+                |f| window.run_on_main_thread(f),
+                move || {
+                    use gtk::prelude::*;
+                    target
+                        .gtk_window()
+                        .ok()
+                        .and_then(|w| w.window().map(|g| g.state().contains(gtk::gdk::WindowState::TILED)))
+                        .unwrap_or(false)
+                },
+            )?
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    };
+    Ok(CaptionWindowState { maximized, tiled, fullscreen })
+}
+
+/// Right click on the title bar: ask the desktop for its window menu. Wayland
+/// compositors and some X11 WMs do not offer one; this is best-effort.
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_window_menu(window: tauri::WebviewWindow, x: f64, y: f64) -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let target = window.clone();
+        let _ = on_main_thread(
+            |f| window.run_on_main_thread(f),
+            move || {
+                use gtk::glib::translate::*;
+                use gtk::prelude::*;
+                if let Ok(gtk_window) = target.gtk_window()
+                    && let Some(gdk_window) = gtk_window.window()
+                {
+                    let mut event = gtk::gdk::Event::new(gtk::gdk::EventType::ButtonPress);
+                    // SAFETY: ButtonPress is a GdkEventButton; GDK takes the window ref when the event is freed.
+                    unsafe {
+                        let ptr = event.to_glib_none_mut().0 as *mut gtk::gdk::ffi::GdkEventButton;
+                        let win = gdk_window.to_glib_none().0;
+                        gtk::glib::ffi::g_object_ref(win as *mut _);
+                        (*ptr).window = win;
+                        if let Some(pointer) = gtk_window.display().default_seat().and_then(|seat| seat.pointer()) {
+                            let device = pointer.to_glib_none().0;
+                            gtk::glib::ffi::g_object_ref(device as *mut _);
+                            (*ptr).device = device;
+                        }
+                        (*ptr).send_event = 1;
+                        (*ptr).time = 0;
+                        (*ptr).button = 3;
+                        (*ptr).x = x;
+                        (*ptr).y = y;
+                        let (ox, oy) = target.outer_position().map(|p| (p.x as f64, p.y as f64)).unwrap_or((0.0, 0.0));
+                        (*ptr).x_root = x + ox;
+                        (*ptr).y_root = y + oy;
+                    }
+                    let _ = gdk_window.show_window_menu(&mut event);
+                }
+            },
+        );
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, x, y);
+    Ok(())
+}
+
 /// Puts the native maximize button at `rect` (Windows; nothing to do elsewhere).
 pub fn place(window: &tauri::WebviewWindow, rect: CaptionRect) -> AppResult<()> {
     #[cfg(windows)]
@@ -163,5 +421,43 @@ mod win {
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn layout(left: &[CaptionButton], right: &[CaptionButton]) -> CaptionLayout {
+        CaptionLayout { left: left.to_vec(), right: right.to_vec() }
+    }
+
+    #[test]
+    fn parses_gtk_decoration_layouts() {
+        use CaptionButton::{Close, Maximize, Minimize};
+        // GNOME: close only, on the right.
+        assert_eq!(parse_decoration_layout(":close"), layout(&[], &[Close]));
+        // Custom left layout.
+        assert_eq!(parse_decoration_layout("close:"), layout(&[Close], &[]));
+        // Split, as on elementary OS.
+        assert_eq!(parse_decoration_layout("close:maximize"), layout(&[Close], &[Maximize]));
+        // KDE: icon and menu are not page buttons.
+        assert_eq!(
+            parse_decoration_layout("icon,menu:minimize,maximize,close"),
+            layout(&[], &[Minimize, Maximize, Close])
+        );
+        // No buttons (tiling desktops) and no colon means the right side.
+        assert_eq!(parse_decoration_layout(""), layout(&[], &[]));
+        assert_eq!(parse_decoration_layout("minimize,close"), layout(&[], &[Minimize, Close]));
+        // Unknown names, duplicates and spacing are ignored.
+        assert_eq!(parse_decoration_layout(" icon , menu : close, banana, close "), layout(&[], &[Close]));
+    }
+
+    #[test]
+    fn parses_titlebar_double_click() {
+        assert_eq!(parse_titlebar_double_click("maximize"), TitlebarDoubleClick::Maximize);
+        assert_eq!(parse_titlebar_double_click("minimize"), TitlebarDoubleClick::Minimize);
+        assert_eq!(parse_titlebar_double_click("none"), TitlebarDoubleClick::None);
+        assert_eq!(parse_titlebar_double_click("something-new"), TitlebarDoubleClick::Maximize);
     }
 }

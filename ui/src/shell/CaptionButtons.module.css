@@ -43,7 +43,104 @@
   outline-offset: -2px;
   box-shadow: none;
 }
+
+/* ── Issue 9, board 17A: Linux window buttons ─────────────────────────────
+   24 px circle in a 34 × 34 click area, on the toolbar's centre line (top 17).
+   19 px from the window edge puts the circle 24 px from it; the trailing /
+   leading space grows with the number of buttons on that side (captionLayout.ts). */
+.linux {
+  top: 17px;
+  right: 19px;
+  height: 34px;
+}
+.linux[data-side="left"] {
+  left: 19px;
+  right: auto;
+}
+.drawn.linux {
+  top: 17px;
+}
+.linux .button {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  background: none;
+}
+.linux .button:hover,
+.linux .button[data-native="hover"],
+.linux .button:active,
+.linux .button[data-native="pressed"] {
+  background: none;
+}
+.linux .circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+.linux .button:hover .circle {
+  background: color-mix(in srgb, var(--c-text) 10%, transparent);
+}
+.linux .button:active .circle {
+  background: color-mix(in srgb, var(--c-text) 16%, transparent);
+}
+/* The close button is grey on every Linux desktop (no Windows red). */
+.linux .close:hover,
+.linux .close:active,
+.linux.inactive .close:hover {
+  background: none;
+  color: var(--c-text);
+}
+.linux.inactive .button:not(:hover, :active, [data-native="hover"], [data-native="pressed"]) .circle {
+  background: transparent;
+}
+.linux .button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.linux .button:focus-visible .circle {
+  box-shadow: 0 0 0 2px var(--c-accent);
+}
+.hidden {
+  display: none;
+}
+/* Maximized or tiled: the outer button's click area reaches into the screen corner. */
+.linux.corner[data-side="right"] .button:last-child::after {
+  content: "";
+  position: absolute;
+  top: -17px;
+  right: -19px;
+  bottom: 0;
+  left: 0;
+}
+.linux.corner[data-side="left"] .button:first-child::after {
+  content: "";
+  position: absolute;
+  top: -17px;
+  right: 0;
+  bottom: 0;
+  left: -19px;
+}
+
 /* The deep links of the small windows show those windows only. */
 :global(body:has([data-info-stage])) .caption:not(.drawn) {
+  display: none;
+}
+
+/* No compositor shadow: an opaque window with the board's 1 px inside edge
+   (--c-text at 18 %). Maximized and full screen have no edge; tiled keeps it. */
+:global(html[data-platform="linux"] body:not(:has([data-info-stage]))::after) {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-text) 18%, transparent);
+}
+:global(html[data-platform="linux"][data-window-state="maximized"] body::after),
+:global(html[data-platform="linux"][data-window-state="fullscreen"] body::after) {
   display: none;
 }

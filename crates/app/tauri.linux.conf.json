@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Paper Writer",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1100,
+        "minHeight": 720,
+        "decorations": false,
+        "transparent": false,
+        "backgroundColor": "#FFFFFF",
+        "theme": "Light",
+        "center": true,
+        "dragDropEnabled": true
+      }
+    ]
+  }
+}
