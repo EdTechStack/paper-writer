@@ -12,6 +12,9 @@ same app as on Mac and Windows: Typst and LaTeX, research, history, GitHub backu
 the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the terminal.
 
 ## Owner decisions to confirm at gate 1 (recommendation first)
+> Decided 2026-12-24, see `09-agent-brief.md`. Different from the table: deb and rpm update in place too; tested on Ubuntu
+> 24.04, 26.04 and Fedora, x86_64 and aarch64 (built on 22.04); this run ends before the public release.
+
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | L1 | Download formats | **AppImage** (runs everywhere, auto-updates) + **`.deb`** (Ubuntu/Debian) + **`.rpm`** (Fedora/openSUSE). Flatpak/Flathub later. | Tauri builds all three; its updater supports AppImage. Flatpak's sandbox fights with git, TeX, Zotero and `~/Thesis` access and needs its own review. |
