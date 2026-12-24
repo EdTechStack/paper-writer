@@ -24,7 +24,6 @@
   </provides>
   <url type="homepage">https://edtechstack.github.io/paper-writer/</url>
   <url type="bugtracker">https://github.com/EdTechStack/paper-writer/issues</url>
-  <url type="vcs-browser">https://github.com/EdTechStack/paper-writer</url>
   <developer id="io.github.edtechstack">
     <name>EdTechStack</name>
   </developer>
