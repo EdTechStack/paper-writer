@@ -15,6 +15,16 @@ use crate::state::AppState;
 
 pub const DESIGN_WINDOW: (f64, f64) = (1520.0, 930.0);
 
+/// Zoom that lays the design out inside `width`×`height` logical pixels without
+/// exceeding `max` (never below 0.2: tiny screens still get a readable picture).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn fit_zoom(width: f64, height: f64, max: f64) -> f64 {
+    if width <= 0.0 || height <= 0.0 {
+        return max;
+    }
+    ((width / DESIGN_WINDOW.0).min(height / DESIGN_WINDOW.1)).clamp(0.2, max)
+}
+
 /// Page zoom used in snapshot mode. macOS clamps windows to the screen, so we
 /// lay out exactly 1520×930 CSS px inside a 1216×744 pt window (zoom 0.8). The
 /// PNG is therefore 1.6× the design size on a Retina screen.
@@ -230,9 +240,8 @@ mod webkitgtk {
         if let Some(m) = window.current_monitor().ok().flatten() {
             let size = m.size().to_logical::<f64>(m.scale_factor());
             // Leave a pixel for the window manager's frame check.
-            zoom = zoom.min(((size.width - 1.0).max(1.0)) / w).min(((size.height - 1.0).max(1.0)) / h);
+            zoom = super::fit_zoom((size.width - 1.0).max(1.0), (size.height - 1.0).max(1.0), PREFERRED_ZOOM);
         }
-        let zoom = zoom.clamp(0.2, PREFERRED_ZOOM);
         let _ = window.set_size(tauri::LogicalSize::new((w * zoom).floor().max(1.0), (h * zoom).floor().max(1.0)));
         let _ = window.set_zoom(zoom);
     }
@@ -256,7 +265,7 @@ mod webkitgtk {
                 let view = wv.inner();
                 // Fit the CSS viewport to the window the WM actually gave us. If it was
                 // clamped to a smaller screen, a smaller zoom still lays out 1520×930 CSS px.
-                let zoom = ((vw / w).min(vh / h)).clamp(0.2, PREFERRED_ZOOM);
+                let zoom = super::fit_zoom(vw, vh, PREFERRED_ZOOM);
                 view.set_zoom_level(zoom);
                 webkit2gtk::glib::timeout_add_local_once(Duration::from_millis(250), move || {
                     view.snapshot(
@@ -415,4 +424,18 @@ pub async fn dev_a11y_report(json: String) -> tw_core::AppResult<String> {
     tw_core::fsutil::rename(&tmp, &out)?;
     println!("a11y: {}", out.display());
     Ok(out.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_zoom;
+
+    #[test]
+    fn fit_zoom_scales_to_smaller_screens_and_never_exceeds_the_cap() {
+        assert_eq!(fit_zoom(1919.0, 1199.0, 1.0), 1.0);
+        assert!((fit_zoom(1023.0, 767.0, 1.0) - 1023.0 / 1520.0).abs() < 1e-9);
+        assert!((fit_zoom(1279.0, 1023.0, 1.0) - 1279.0 / 1520.0).abs() < 1e-9);
+        assert_eq!(fit_zoom(0.0, 0.0, 1.0), 1.0);
+        assert_eq!(fit_zoom(10.0, 10.0, 1.0), 0.2);
+    }
 }

@@ -21,7 +21,9 @@ fn open(name: &str) -> (tempfile::TempDir, Engine) {
     let open = OpenProject {
         root: dir.path().to_path_buf(),
         main: "main.typ".into(),
-        system_fonts: true,
+        // Pin one known font: system fonts differ per OS and change line wrapping.
+        system_fonts: false,
+        font_dirs: vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app/icons/src")],
         ..Default::default()
     };
     assert_eq!(engine.handle(Request::Open(open)).0, Response::Ok);
