@@ -216,8 +216,6 @@ export const history = {
   "sync.backup.largeFile": "{path} is too large to back up ({size})",
   "sync.remote.alreadyOnMac": { mac: "Already on this Mac", windows: "Already on this PC", linux: "Already on this computer" },
   "sync.remote.updated": "Updated {ago}",
-  "sync.remote.targetPath": "Saves to ~/Thesis/{name}",
-  "sync.remote.targetPathPlain": "Saves to {path}",
   "sync.conflict.bannerOne": "This chapter was also changed on another device.",
   "sync.conflict.bannerMany": "These files were also changed on another device.",
   "sync.conflict.bannerNone": "Changes from another device.",

@@ -29,6 +29,8 @@ pub struct Bootstrap {
     pub app_version: String,
     /// "macos" | "windows" | "linux"
     pub platform: String,
+    /// Where new projects go without a choice in Settings, as people read it ("~/Thesis").
+    pub default_folder: String,
 }
 
 /// Cached first-paint data of the last run (write-after-paint, read-next-launch).
@@ -88,6 +90,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
         frozen_now: state.frozen_now().map(|_| tw_demo::SEED_NOW.to_string()),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
+        default_folder: tw_core::paths::display(&tw_core::Paths::system().projects_default),
     });
     tracing::info!(
         ms = state.started.elapsed().as_millis() as u64,

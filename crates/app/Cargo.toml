@@ -104,9 +104,17 @@ objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfigura
 [target.'cfg(windows)'.dependencies]
 # Same versions Tauri/wry already link: WebView2 self-snapshot and settings, window buttons, edit keys.
 webview2-com = "0.39"
+tauri = { workspace = true, features = ["image-png"] } # window icons
 windows = { version = "0.62", features = [
+    "Wdk_System_SystemServices",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
     "Win32_UI_Controls",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",

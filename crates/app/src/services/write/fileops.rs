@@ -237,7 +237,8 @@ pub(crate) fn move_to_trash(abs: &Path) -> AppResult<()> {
     #[cfg(not(target_os = "macos"))]
     let result = trash::delete(abs);
     result.map_err(|e| {
-        AppError::new(tw_core::ErrorKind::Io, "Could not move the item to the Trash").with_detail(e.to_string())
+        AppError::new(tw_core::ErrorKind::Io, format!("Could not move the item to the {}", tw_core::words::TRASH))
+            .with_detail(e.to_string())
     })
 }
 

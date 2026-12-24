@@ -148,6 +148,9 @@ export const shell = {
   "shell.projects.folderMissing": "Folder not found",
   "shell.projects.locate": "Locate…",
   "shell.projects.locateTitle": "Locate “{name}”",
+  "shell.projects.cloudTitle": "This project is in {service}",
+  "shell.projects.cloudMeta": "Live sync can damage its version history. Better keep it in {folder} and back up with GitHub.",
+  "shell.settings.general.cloudHint": "This folder is in {service}. Live sync can damage the version history of your projects.",
   "shell.projects.openFailed": "Couldn’t open that folder",
   "shell.projects.locateFailed": "Couldn’t use that folder",
 
@@ -159,7 +162,7 @@ export const shell = {
   "shell.settings.choose": "Choose…",
   "shell.settings.general.projects": "Projects",
   "shell.settings.general.location": "Default project location",
-  "shell.settings.general.useDefault": "Use ~/Thesis",
+  "shell.settings.general.useDefault": "Use {folder}",
   "shell.settings.general.openLast": "Open last project on launch",
   "shell.settings.general.appearance": "Appearance",
   "shell.settings.general.quote": "Show launch quote",

@@ -131,7 +131,7 @@ pub trait TokenStore: Send + Sync {
 pub struct KeychainStore;
 
 fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal("Keychain error").with_detail(e.to_string())
+    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(e.to_string())
 }
 
 impl TokenStore for KeychainStore {
@@ -180,6 +180,18 @@ impl TokenStore for MemoryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows' Credential Manager stores 2560 bytes, as UTF-16.
+    #[test]
+    fn fits_the_windows_credential_manager() {
+        let token = StoredToken {
+            access_token: "a".repeat(520),
+            refresh_token: Some("r".repeat(520)),
+            expires_at: Some(i64::from(i32::MAX)),
+            refresh_expires_at: Some(i64::from(i32::MAX)),
+        };
+        assert!(token.encode().encode_utf16().count() * 2 <= 2560);
+    }
 
     #[test]
     fn decodes_json_and_plain_tokens() {

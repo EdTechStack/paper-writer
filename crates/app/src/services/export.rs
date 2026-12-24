@@ -256,16 +256,6 @@ pub fn export_folder(settings: &ExportSettings, project_root: &Path) -> PathBuf 
     settings.folder.clone().unwrap_or_else(|| project_root.join(EXPORTS_DIR))
 }
 
-/// `/tmp/lena/Thesis/x/exports` → `~/Thesis/x/exports`.
-pub fn display_path(path: &Path) -> String {
-    if let Some(home) = dirs::home_dir()
-        && let Ok(rest) = path.strip_prefix(&home)
-    {
-        return if rest.as_os_str().is_empty() { "~".into() } else { format!("~/{}", rest.display()) };
-    }
-    path.display().to_string()
-}
-
 /// Sheet title: the part of the project title before the first colon.
 fn sheet_title(title: &str) -> String {
     title.split(':').next().unwrap_or(title).trim().to_string()
@@ -345,7 +335,7 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
         presets: presets.iter().map(|p| preset_dto(p, base.as_deref())).collect(),
         last_exports: index.records.iter().map(ExportRecord::dto).collect(),
         budget: budget(state, &session, &m).await,
-        folder_display: display_path(&folder),
+        folder_display: tw_core::paths::display(&folder),
         folder: folder.display().to_string(),
         typst_version: m.engine.version.clone(),
         compiler_sha,

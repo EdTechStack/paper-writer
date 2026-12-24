@@ -3,6 +3,7 @@
  * template matching per kind, validation and the `projects_create` payload.
  * Kept free of Solid/DOM so it is unit-tested directly.
  */
+import { defaultFolder } from "~/lib/paths";
 import type {
   CreateProjectParams,
   EngineKind,
@@ -156,7 +157,7 @@ export function formatSize(bytes: number): string {
 
 /** "/tmp/lena/Thesis" → "~/Thesis" (when we know the home dir). */
 export function prettyPath(path: string | null | undefined): string {
-  if (!path) return "~/Thesis";
+  if (!path) return defaultFolder();
   const m = /^\/Users\/[^/]+(\/.*)?$/.exec(path);
   return m ? `~${m[1] ?? ""}` : path;
 }

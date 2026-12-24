@@ -13,7 +13,7 @@ import {
   resolveToastTitle,
   retryHint,
   shortWhen,
-  targetPathLabel,
+  targetPath,
 } from "../model";
 import { CONFLICTS, REMOTE, SEED_NOW, status } from "./fixtures";
 
@@ -69,7 +69,7 @@ describe("backup copy", () => {
 describe("remote project copy", () => {
   it("describes a repository from GitHub", () => {
     expect(remoteProjectMeta(REMOTE, SEED_NOW)).toBe("Master’s Thesis · Typst · Updated 22 h ago");
-    expect(targetPathLabel("/tmp/lena/Thesis/masters-thesis")).toBe("Saves to ~/Thesis/masters-thesis");
+    expect(targetPath("/tmp/lena/Thesis/masters-thesis")).toBe("~/Thesis/masters-thesis");
   });
 });
 

@@ -87,7 +87,7 @@ fn registered_project(state: &AppState, path: &Path) -> Option<ProjectId> {
 fn dto(root: &Path, found: tex::Detection) -> AdoptDetection {
     AdoptDetection {
         path: root.display().to_string(),
-        path_display: crate::services::export::display_path(root),
+        path_display: tw_core::paths::display(root),
         registered: None,
         title: found.title,
         kind: match found.kind {

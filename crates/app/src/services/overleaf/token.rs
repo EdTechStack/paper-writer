@@ -27,7 +27,7 @@ pub fn keychain() -> Box<dyn TokenStore> {
 struct Keychain;
 
 fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal("Keychain error").with_detail(e.to_string())
+    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(e.to_string())
 }
 
 impl TokenStore for Keychain {

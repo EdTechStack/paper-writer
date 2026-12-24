@@ -14,7 +14,7 @@ import { bootstrap, now } from "~/shell/stores";
 import { settings } from "~/shell/slots";
 import { KIND_SENTENCE } from "~/features/projects/format";
 import { githubProjects, loadGithubProjects, openRemoteProject } from "./store";
-import { targetPathLabel, updatedLabel } from "./model";
+import { targetPath, updatedLabel } from "./model";
 import { closeOpenFromGithub, openFromGithubOpen as isOpen } from "./openFromGithubRequest";
 import s from "./OpenFromGithub.module.css";
 
@@ -172,12 +172,10 @@ function Body() {
 const key = (p: RemoteProject) => `${p.owner}/${p.name}`;
 
 function savesTo(path: string) {
-  const label = targetPathLabel(path);
-  const at = label.indexOf("~/Thesis/");
   return (
     <>
       {t("sync.open.savesTo")}{" "}
-      <span class={s.path}>{at >= 0 ? label.slice(at) : label}</span>
+      <span class={s.path}>{targetPath(path)}</span>
     </>
   );
 }

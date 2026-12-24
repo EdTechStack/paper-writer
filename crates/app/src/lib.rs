@@ -15,6 +15,7 @@ pub mod notify;
 pub mod probe;
 pub mod schemes;
 pub mod services;
+pub mod single_instance;
 pub mod smoke;
 pub mod smoke_latex;
 pub mod smoke_write;
@@ -425,7 +426,11 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
 }
 
 pub fn run() {
-    let (state, _log_guard) = match prepare(Cli::parse()) {
+    let cli = Cli::parse();
+    if !cli.demo && !cli.smoke && !single_instance::claim() {
+        return;
+    }
+    let (state, _log_guard) = match prepare(cli) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{} failed to start: {e}", tw_core::product::NAME);

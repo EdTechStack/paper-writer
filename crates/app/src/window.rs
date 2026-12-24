@@ -29,6 +29,8 @@ use crate::state::AppState;
 pub fn setup<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.set_theme(Some(tauri::Theme::Light));
     #[cfg(windows)]
+    crate::app_icon::apply_to(window, window.state::<AppState>().settings().general.app_icon);
+    #[cfg(windows)]
     if let Err(e) = window.with_webview(|webview| {
         if let Err(e) = browser_keys_off(&webview) {
             tracing::warn!("turning the browser shortcuts off failed: {e}");

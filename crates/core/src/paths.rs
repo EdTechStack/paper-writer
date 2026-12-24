@@ -6,9 +6,10 @@ use crate::product;
 /// and pass around; never compute these paths ad hoc.
 #[derive(Debug, Clone)]
 pub struct Paths {
-    /// `~/Library/Application Support/Paper Writer/` (or `$TMPDIR/tw-demo/` in demo mode)
+    /// `~/Library/Application Support/Paper Writer/`, `%LOCALAPPDATA%\Paper Writer\`
+    /// (or `$TMPDIR/tw-demo/` in demo mode)
     pub data: PathBuf,
-    /// `~/Library/Logs/Paper Writer/`
+    /// `~/Library/Logs/Paper Writer/`, `<data>\logs\` on Windows
     pub logs: PathBuf,
     /// `<data>/cache/`: thumbnails, tiles; safe to delete
     pub cache: PathBuf,
@@ -18,13 +19,28 @@ pub struct Paths {
     pub projects_default: PathBuf,
 }
 
+/// A path as people know it: `~/Thesis/x` on the Mac, `C:\Users\lena\Thesis\x` on Windows.
+pub fn display(path: &Path) -> String {
+    match dirs::home_dir()
+        .filter(|_| !cfg!(windows))
+        .and_then(|home| path.strip_prefix(home).ok().map(Path::to_path_buf))
+    {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
+    }
+}
+
 pub const APP_DIR_NAME: &str = product::NAME;
 
 impl Paths {
     /// Production locations.
     pub fn system() -> Self {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-        let data = dirs::data_dir().unwrap_or_else(|| home.join("Library/Application Support")).join(APP_DIR_NAME);
+        // Windows: `%LOCALAPPDATA%`, not the roaming profile (components are large and per machine).
+        let data = if cfg!(windows) { dirs::data_local_dir() } else { dirs::data_dir() }
+            .unwrap_or_else(|| home.join("Library/Application Support"))
+            .join(APP_DIR_NAME);
         let logs =
             if cfg!(target_os = "macos") { home.join("Library/Logs").join(APP_DIR_NAME) } else { data.join("logs") };
         Self::with_root(data, logs, home.join("Thesis"))

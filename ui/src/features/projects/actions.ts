@@ -9,6 +9,7 @@ import { flip } from "~/design/motion";
 import { t } from "~/i18n";
 import { call, commands, inTauri, type AppError, type ProjectSummary } from "~/ipc/client";
 import { optimistic } from "~/lib/optimistic";
+import { cloudService, defaultFolder } from "~/lib/paths";
 import { router } from "~/shell/router";
 import { refetchProjects, setProjectStatus } from "~/shell/stores";
 import { openAdoptSheet } from "~/features/adopt/request";
@@ -171,6 +172,15 @@ export async function importFolderAt(path: string): Promise<FolderImport> {
   if (r.ok) {
     await refetchProjects();
     router.navigate({ kind: "project", projectId: r.data.id, view: "manuscript" });
+    const service = cloudService(path);
+    if (service) {
+      toast.show({
+        title: t("shell.projects.cloudTitle", { service }),
+        meta: t("shell.projects.cloudMeta", { folder: defaultFolder() }),
+        tone: "error",
+        duration: 12_000,
+      });
+    }
     return { kind: "done", project: r.data };
   }
   return { kind: "error", message: r.error.message };

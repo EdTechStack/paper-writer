@@ -34,8 +34,10 @@ pub async fn recovery_reveal(state: State<'_, AppState>, project_id: ProjectId, 
     if !abs.exists() {
         return Err(tw_core::AppError::not_found("That file is no longer there"));
     }
-    tauri_plugin_opener::reveal_item_in_dir(&abs)
-        .map_err(|e| tw_core::AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    tauri_plugin_opener::reveal_item_in_dir(&abs).map_err(|e| {
+        tw_core::AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER))
+            .with_detail(e.to_string())
+    })
 }
 
 /// Join a project-relative path, refusing absolute paths and `..` escapes.

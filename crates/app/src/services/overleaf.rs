@@ -179,7 +179,7 @@ async fn move_to_projects(parent: &Path, root: &Path, title: &str) -> AppResult<
 
 fn located(mut detection: AdoptDetection, path: PathBuf) -> AdoptDetection {
     detection.path = path.display().to_string();
-    detection.path_display = crate::services::export::display_path(&path);
+    detection.path_display = tw_core::paths::display(&path);
     detection.registered = None;
     detection
 }

@@ -761,6 +761,8 @@ export type Bootstrap = {
 	app_version: string,
 	/**  "macos" | "windows" | "linux" */
 	platform: string,
+	/**  Where new projects go without a choice in Settings, as people read it ("~/Thesis"). */
+	default_folder: string,
 };
 
 /**  Cached first-paint data of the last run (write-after-paint, read-next-launch). */

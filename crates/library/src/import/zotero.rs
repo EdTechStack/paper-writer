@@ -21,11 +21,31 @@ use crate::service::{normalize_arxiv, normalize_doi};
 pub const DB_FILE: &str = "zotero.sqlite";
 pub const BBT_FILE: &str = "better-bibtex.sqlite";
 
-/// `~/Zotero` when it holds a `zotero.sqlite`.
+/// Zotero's data folder: `~/Zotero`, else the one chosen in Zotero's own settings.
 pub fn default_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").map(PathBuf::from)?;
-    let dir = home.join("Zotero");
-    dir.join(DB_FILE).is_file().then_some(dir)
+    let home = dirs::home_dir()?;
+    let profiles = if cfg!(target_os = "macos") {
+        home.join("Library/Application Support/Zotero/Profiles")
+    } else if cfg!(windows) {
+        dirs::config_dir()?.join("Zotero\\Zotero\\Profiles")
+    } else {
+        home.join(".zotero/zotero")
+    };
+    std::iter::once(home.join("Zotero")).chain(moved_dirs(&profiles)).find(|d| d.join(DB_FILE).is_file())
+}
+
+/// The data folders named in the `prefs.js` of every Zotero profile.
+fn moved_dirs(profiles: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(profiles) else { return Vec::new() };
+    entries
+        .flatten()
+        .filter_map(|e| std::fs::read_to_string(e.path().join("prefs.js")).ok())
+        .filter_map(|prefs| {
+            let line = prefs.lines().find_map(|l| l.trim().strip_prefix("user_pref(\"extensions.zotero.dataDir\","))?;
+            // The value is a JavaScript string; for paths that is the same as JSON.
+            serde_json::from_str::<String>(line.trim().strip_suffix(");")?.trim()).ok().map(PathBuf::from)
+        })
+        .collect()
 }
 
 /// The data dir for a user pick: the dir itself or the `zotero.sqlite` inside it.
@@ -638,6 +658,22 @@ fn to_source_annotation(pdf: usize, a: &ZAnnotation) -> Option<SourceAnnotation>
 pub(crate) mod tests {
     use super::*;
     use crate::model::HighlightColor;
+
+    #[test]
+    fn finds_a_data_folder_that_was_moved() {
+        let profiles = tempfile::tempdir().unwrap();
+        let profile = profiles.path().join("abc.default");
+        std::fs::create_dir(&profile).unwrap();
+        let moved = Path::new(r"D:\Bibliothek\Zotero");
+        let prefs = [
+            r#"user_pref("extensions.zotero.automaticSnapshots", false);"#,
+            r#"user_pref("extensions.zotero.dataDir", "D:\\Bibliothek\\Zotero");"#,
+            r#"user_pref("extensions.zotero.useDataDir", true);"#,
+        ];
+        std::fs::write(profile.join("prefs.js"), prefs.join("\r\n")).unwrap();
+        assert_eq!(moved_dirs(profiles.path()), [moved]);
+        assert!(moved_dirs(&profile).is_empty());
+    }
 
     /// Build the fixture library (`fixtures/zotero/*.sql` + `storage/`) in a temp dir.
     pub fn fixture_dir(bbt: bool) -> tempfile::TempDir {

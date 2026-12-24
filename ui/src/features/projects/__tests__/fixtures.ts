@@ -222,6 +222,7 @@ export function bootstrapFixture(over: Partial<Bootstrap> = {}): Bootstrap {
     frozen_now: SEED_NOW,
     app_version: "0.1.0",
     platform: "macos",
+    default_folder: "~/Thesis",
     ...over,
   } as Bootstrap;
 }

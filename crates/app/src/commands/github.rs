@@ -30,7 +30,7 @@ pub async fn github_sign_in(
     Ok(account)
 }
 
-/// Copy the user code to the clipboard and open github.com/login/device.
+/// Copy the user code (plain ASCII) to the clipboard and open github.com/login/device.
 fn open_and_copy(code: &DeviceCode) -> bool {
     if let Err(e) = tauri_plugin_opener::open_url(&code.verification_uri, None::<&str>) {
         tracing::warn!("could not open the browser: {e}");
@@ -39,20 +39,22 @@ fn open_and_copy(code: &DeviceCode) -> bool {
 }
 
 fn copy_to_clipboard(text: &str) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        use std::io::Write;
-        use std::process::{Command, Stdio};
-        let Ok(mut child) = Command::new("/usr/bin/pbcopy").stdin(Stdio::piped()).spawn() else { return false };
-        let ok = child.stdin.take().is_some_and(|mut s| s.write_all(text.as_bytes()).is_ok());
-        ok && child.wait().is_ok_and(|s| s.success())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        // LATER(issue-8): Windows/Linux clipboard.
-        let _ = text;
-        false
-    }
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let program = if cfg!(target_os = "macos") {
+        std::path::PathBuf::from("/usr/bin/pbcopy")
+    } else if cfg!(windows) {
+        let Some(system) = std::env::var_os("SystemRoot") else { return false };
+        std::path::PathBuf::from(system).join("System32").join("clip.exe")
+    } else {
+        // LATER(issue-9): Linux clipboard.
+        return false;
+    };
+    let mut cmd = Command::new(program);
+    tw_core::process::isolate(&mut cmd);
+    let Ok(mut child) = cmd.stdin(Stdio::piped()).spawn() else { return false };
+    let ok = child.stdin.take().is_some_and(|mut s| s.write_all(text.as_bytes()).is_ok());
+    ok && child.wait().is_ok_and(|s| s.success())
 }
 
 #[tauri::command]

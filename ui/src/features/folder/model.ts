@@ -3,6 +3,7 @@
  * tree (visible rows, keyboard moves, expansion persistence, paths) and the
  * file viewer (`twfile://` URLs, figure snippets).
  */
+import { nativeName } from "~/lib/paths";
 import type { FileNode } from "~/ipc/client";
 import { schemeUrl } from "~/ipc/scheme";
 import { usesHttpSchemes } from "~/lib/platform";
@@ -196,7 +197,7 @@ export function tildify(path: string, home: string | null | undefined): string {
 export const IMPORT_EXTENSIONS: readonly string[] = ["png", "jpg", "jpeg", "gif", "svg", "pdf", "webp"];
 
 export function extensionOf(path: string): string {
-  const name = baseName(path);
+  const name = nativeName(path);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }

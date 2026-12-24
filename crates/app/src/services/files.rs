@@ -271,7 +271,7 @@ pub async fn reveal(state: &AppState, project_id: ProjectId, path: Option<&str>)
     let abs = match path {
         Some(p) if !p.is_empty() => existing(state, project_id, p)?,
         _ => {
-            // The project folder itself: open it in Finder.
+            // The project folder itself: open it in the file manager.
             let root = session(state, project_id)?.root().to_path_buf();
             return open_path(&root);
         }

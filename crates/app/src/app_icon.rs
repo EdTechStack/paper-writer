@@ -8,6 +8,9 @@
 //! - The choice is mirrored into the app's user defaults (`AppIcon`) and announced with a distributed
 //!   notification, so the Dock tile plug-in (`dock-tile/`) shows it while the app is closed.
 //!
+//! Windows: the icon of every window, so also of its taskbar button. `Automatic` follows the taskbar's
+//! light or dark mode when the app starts. The Start menu keeps the icon of the `.exe`.
+//!
 //! Nothing is ever written into the `.app` (that would break its signature; owner decision R1).
 
 use tauri::AppHandle;
@@ -19,10 +22,63 @@ pub fn apply(app: &AppHandle, icon: AppIcon) {
     {
         let _ = app.run_on_main_thread(move || macos::apply(icon));
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
-        // LATER(issue-8): window/taskbar icon on Windows. LATER(issue-9): Linux.
+        use tauri::Manager;
+        for window in app.webview_windows().values() {
+            apply_to(window, icon);
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        // LATER(issue-9): Linux.
         let _ = (app, icon);
+    }
+}
+
+/// A new window starts with the icon of the `.exe`; the Mac has one icon for the whole app.
+#[cfg(windows)]
+pub fn apply_to<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, icon: AppIcon) {
+    let id = match icon {
+        AppIcon::Automatic if taskbar_is_dark() => "dark",
+        AppIcon::Automatic => "white",
+        fixed => fixed.id(),
+    };
+    let result = tauri::image::Image::from_bytes(artwork(id)).and_then(|image| window.set_icon(image));
+    if let Err(e) = result {
+        tracing::warn!("setting the window icon failed: {e}");
+    }
+}
+
+#[cfg(windows)]
+fn taskbar_is_dark() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::core::w;
+    let (mut light, mut size) = (0u32, size_of::<u32>() as u32);
+    // SAFETY: `light` holds the 4 bytes that `size` promises.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut light).cast()),
+            Some(&mut size),
+        )
+    };
+    result.is_ok() && light == 0
+}
+
+#[cfg(any(target_os = "macos", windows))]
+fn artwork(id: &str) -> &'static [u8] {
+    match id {
+        "dark" => include_bytes!("../icons/variants/dark.png"),
+        "ink" => include_bytes!("../icons/variants/ink.png"),
+        "hyperlink" => include_bytes!("../icons/variants/hyperlink.png"),
+        "graphite" => include_bytes!("../icons/variants/graphite.png"),
+        "vellum" => include_bytes!("../icons/variants/vellum.png"),
+        _ => include_bytes!("../icons/variants/white.png"),
     }
 }
 
@@ -48,17 +104,6 @@ mod macos {
         static CHOICE: Cell<AppIcon> = const { Cell::new(AppIcon::Automatic) };
         static THEME_OBSERVER: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>> =
             const { RefCell::new(None) };
-    }
-
-    fn artwork(id: &str) -> &'static [u8] {
-        match id {
-            "dark" => include_bytes!("../icons/variants/dark.png"),
-            "ink" => include_bytes!("../icons/variants/ink.png"),
-            "hyperlink" => include_bytes!("../icons/variants/hyperlink.png"),
-            "graphite" => include_bytes!("../icons/variants/graphite.png"),
-            "vellum" => include_bytes!("../icons/variants/vellum.png"),
-            _ => include_bytes!("../icons/variants/white.png"),
-        }
     }
 
     pub fn apply(icon: AppIcon) {
@@ -87,7 +132,7 @@ mod macos {
             AppIcon::Automatic => "white",
             fixed => fixed.id(),
         };
-        let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(artwork(id)));
+        let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(super::artwork(id)));
         // SAFETY: main thread (marker).
         unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
     }

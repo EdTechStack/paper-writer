@@ -202,7 +202,7 @@ async fn a_detected_import_is_renamed_under_the_title() {
     std::fs::write(root.join("main.tex"), "\\documentclass{article}\n").unwrap();
     let detection = AdoptDetection {
         path: root.display().to_string(),
-        path_display: crate::services::export::display_path(&root),
+        path_display: tw_core::paths::display(&root),
         registered: None,
         title: "Seminar Thesis".into(),
         kind: ProjectKind::SeminarReport,
