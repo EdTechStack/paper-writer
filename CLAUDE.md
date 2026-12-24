@@ -67,20 +67,26 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   signatures are made in `release-app.yml` (`Updater signatures`), and `latest.json` has the `linux-<arch>-{appimage,deb,rpm}`
   entries plus `linux-<arch>` for the AppImage.
 - **Update proof**: `scripts/linux/build-update-packages.sh` builds throwaway old/new versions with a temp key and
-  temp configs (never the real key, repo version unchanged); `scripts/linux/test-update.sh` serves `latest.json`
-  and checks AppImage, deb (Ubuntu) and rpm (Fedora) in containers, including a failing `pkexec` and a bad signature.
-  The local test hook is `TW_UPDATER_AUTO_INSTALL=1` with `TW_UPDATER_ENDPOINT` (and a one-time marker in the data
-  folder); a release build ignores it without the local endpoint and still verifies the signature.
+  temp configs (never the real key, repo version unchanged; the proof build skips fat LTO for the 7 GB box);
+  `scripts/linux/test-update.sh` serves `latest.json` and checks AppImage (plain `.AppImage`), deb (Ubuntu) and rpm
+  (Fedora) in containers: install + restart new, closed prompt (`pkexec` 126: old starts again, nothing changes),
+  failed install (`pkexec` 127/dpkg error: writes `<data>/update-failed`, next check offers Download instead of
+  installing again) and bad signature. The local test hook is `TW_UPDATER_AUTO_INSTALL=1` with `TW_UPDATER_ENDPOINT`
+  (one-time marker in the data folder); a release build ignores it without the local endpoint and still verifies the
+  signature.
 - **System services**: XDG paths live in `tw_core::paths` (data/config/cache/state, env overrides, relative values
   ignored); every child goes through `tw_core::process` (minimal env, own process group, `PR_SET_PDEATHSIG`), and
-  `scrub_appimage_env()` removes AppImage variables from the app after the webview starts. Keyring is the Secret
+  `scrub_appimage_env()` removes everything that leads into the AppImage from the app after the webview starts (GTK
+  settings schemas and pixbuf loaders are pre-warmed first for the native file dialog; helpers only get the base
+  env). Keyring is the Secret
   Service via pure-Rust D-Bus (`crates/github` + `keyring`); without a keyring the sign-in is session-only and the
   quiet notice follows board 17B (`ui/src/features/settings/panes/Account.tsx`, `docs/user/linux-keyring.md`).
   Reveal uses `FileManager1.ShowItems` with `xdg-open` fallback; Trash uses the freedesktop trash.
 - **Graphics**: `crates/app/src/graphics.rs` picks the WebKitGTK environment before the webview starts (DMA-BUF off,
   then compositing off; never overrides the user's env), stores the safe-graphics setting, and marks a start that
-  never painted (`graphics-last-start` in the data folder). `window.rs` shows the main window after 8 s even when no
-  paint arrived; `tune_text_rendering()` picks slight hinting. Settings › General follows board 17C.
+  never painted (`graphics-last-start` in the data folder); `TW_GRAPHICS_ENV` marks the variables the app set so a
+  Restart does not take them for the user's. `window.rs` shows every window (main, Preview, Notes, About) after 8 s
+  even when no paint arrived; `tune_text_rendering()` picks slight hinting. Settings › General follows board 17C.
 - **Frame and look**: Linux windows are frameless, rounded when composited (12 px), square with an inside line
   without a compositor; caption buttons follow `gtk-decoration-layout` (`caption.rs`, `ui/src/shell/CaptionButtons.*`).
   Words and shortcuts use the `linux` variants (`ui/src/i18n/en`, `~/lib/platform.ts`, `~/shell/keyboardMap.ts`).

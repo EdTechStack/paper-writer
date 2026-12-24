@@ -185,7 +185,11 @@ case "$case_name" in
     [ "$(cat "$marker")" = "$new_version" ] || { echo "update-failed has $(cat "$marker")"; exit 1; }
     now="$(package_version)"
     [ "$now" = "$old_installed" ] || { echo "package changed after failed install: $now"; exit 1; }
-    kill -0 "$launch_pid" 2>/dev/null || { echo "old app not running after failed install"; exit 1; }
+    running=false
+    for c in /proc/[0-9]*/comm; do
+      [ "$(cat "$c" 2>/dev/null)" = paper-writer ] && running=true
+    done
+    [ "$running" = true ] || { echo "old app not running after failed install"; exit 1; }
     echo "[$format/failed] ok: failed install remembered, next check offers Download"
     ;;
   bad-sig)

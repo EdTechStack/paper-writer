@@ -98,12 +98,16 @@ run_case() {
     "$image" bash /test.sh
 }
 
-for case_name in success cancel failed bad-sig; do
+deb_cases="${TW_UPDATE_DEB_CASES:-success cancel failed bad-sig}"
+rpm_cases="${TW_UPDATE_RPM_CASES:-success cancel failed bad-sig}"
+appimage_cases="${TW_UPDATE_APPIMAGE_CASES:-success bad-sig}"
+for case_name in $deb_cases; do
   run_case ubuntu:24.04 deb "$case_name"
 done
-run_case ubuntu:24.04 appimage success
-run_case ubuntu:24.04 appimage bad-sig
-for case_name in success cancel failed bad-sig; do
+for case_name in $appimage_cases; do
+  run_case ubuntu:24.04 appimage "$case_name"
+done
+for case_name in $rpm_cases; do
   run_case fedora:latest rpm "$case_name"
 done
 echo "all update container tests passed"
