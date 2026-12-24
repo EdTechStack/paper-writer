@@ -71,9 +71,8 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   `scripts/linux/test-update.sh` serves `latest.json` and checks AppImage (plain `.AppImage`), deb (Ubuntu) and rpm
   (Fedora) in containers: install + restart new, closed prompt (`pkexec` 126: old starts again, nothing changes),
   failed install (`pkexec` 127/dpkg error: writes `<data>/update-failed`, next check offers Download instead of
-  installing again) and bad signature. The local test hook is `TW_UPDATER_AUTO_INSTALL=1` with `TW_UPDATER_ENDPOINT`
-  (one-time marker in the data folder); a release build ignores it without the local endpoint and still verifies the
-  signature.
+  installing again) and bad signature. `TW_UPDATER_AUTO_INSTALL=1` (install without a click, once
+  per data folder) exists only in these packages: cargo feature `update-proof`, never in a release.
 - **System services**: XDG paths live in `tw_core::paths` (data/config/cache/state, env overrides, relative values
   ignored); every child goes through `tw_core::process` (minimal env, own process group, `PR_SET_PDEATHSIG`), and
   `scrub_appimage_env()` removes everything that leads into the AppImage from the app after the webview starts (GTK

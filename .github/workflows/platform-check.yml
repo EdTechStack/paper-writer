@@ -155,7 +155,7 @@ jobs:
           path: |
             components/dist/tex-*
             components/dist/.cache
-          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
 
       - name: Dev components (engine, TeX, fonts, styles, template, dictionaries)
         shell: bash
@@ -173,7 +173,7 @@ jobs:
           path: |
             components/dist/tex-*
             components/dist/.cache
-          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: ${{ !cancelled() }}
@@ -420,7 +420,7 @@ jobs:
           path: |
             components/dist/tex-*
             components/dist/.cache
-          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
 
       - name: Dev components (engine, TeX, fonts, styles, template, dictionaries)
         shell: bash
@@ -437,7 +437,7 @@ jobs:
           path: |
             components/dist/tex-*
             components/dist/.cache
-          key: tex-${{ runner.os }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: ${{ !cancelled() }}

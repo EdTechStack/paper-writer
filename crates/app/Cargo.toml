@@ -27,6 +27,9 @@ required-features = ["bindings"]
 custom-protocol = ["tauri/custom-protocol"]
 # Enables the `export-bindings` dev binary.
 bindings = []
+# Test packages only (scripts/linux/build-update-packages.sh): `TW_UPDATER_AUTO_INSTALL=1` installs a
+# found update without a click. Never in a release.
+update-proof = []
 
 [build-dependencies]
 tauri-build.workspace = true

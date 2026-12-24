@@ -205,6 +205,14 @@ pub async fn acknowledgements_window_open(app: tauri::AppHandle) -> AppResult<()
 mod tests {
     use super::*;
 
+    /// `allow-open-url` alone allows no address at all: every web link in the UI would do nothing.
+    #[test]
+    fn the_ui_may_open_web_links() {
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../../capabilities/default.json")).unwrap();
+        let has = |p: &str| cap["permissions"].as_array().unwrap().iter().any(|v| v == p);
+        assert!(has("opener:allow-open-url") && has("opener:allow-default-urls"));
+    }
+
     #[test]
     fn about_uses_the_product_constants() {
         let a = about_info(Some("0.15.1".into()), None);

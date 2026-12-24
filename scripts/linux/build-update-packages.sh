@@ -81,7 +81,7 @@ json.dump({
     "plugins": {"updater": {"pubkey": pubkey, "dangerousInsecureTransportProtocol": True}},
 }, open(cfg, "w"))
 PY
-  "$tauri" build --bundles appimage,deb,rpm --config "$bundle_cfg" --config "$cfg"
+  "$tauri" build --features update-proof --bundles appimage,deb,rpm --config "$bundle_cfg" --config "$cfg"
 
   # Same repack as scripts/linux/build-packages.sh: xz .deb with `~` for a
   # prerelease version (dpkg reads `0.9.0-rc.5` as newer than `0.9.0`).

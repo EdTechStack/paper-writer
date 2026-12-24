@@ -107,7 +107,7 @@ test -s /tmp/00B.png
 echo "[$format] reinstall over it"
 case "$format" in
   deb) DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall --no-install-recommends "$pkg" >/dev/null ;;
-  rpm) rpm -U --replacepkgs --nosignature --nodigest "$pkg" >/dev/null ;;
+  rpm) rpm -U --replacepkgs --nosignature "$pkg" >/dev/null ;;
   appimage) cp "$pkg" "$appimage_dir/PaperWriter.AppImage" && chmod +x "$appimage_dir/PaperWriter.AppImage" ;;
 esac
 run_app /tmp/smoke2.log --smoke

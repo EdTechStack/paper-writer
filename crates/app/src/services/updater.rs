@@ -392,24 +392,19 @@ impl UpdaterService {
             return Err(());
         }
         self.set(app, UpdateState::Ready { version: version.clone(), notes_url: Some(release_url(&version)) });
-        #[cfg(target_os = "linux")]
+        #[cfg(all(target_os = "linux", feature = "update-proof"))]
         if install {
             self.auto_install_once(app);
         }
         Ok(())
     }
 
-    /// Throwaway local update tests drive "Restart to Update" without a
-    /// pointer. `TW_UPDATER_AUTO_INSTALL=1` only acts together with the local
-    /// endpoint override (`TW_UPDATER_ENDPOINT`), and only once per data folder:
-    /// after the app restarts (the new version, or the old one when the password
-    /// prompt was cancelled) it stays open. A normal release ignores the flag,
-    /// and the downloaded bytes still need a valid signature.
-    #[cfg(target_os = "linux")]
+    /// The update proof (scripts/linux/test-update.sh) drives "Restart to Update" without a pointer.
+    /// Only once per data folder: after the restart (the new version, or the old one when the
+    /// password prompt was closed) the app stays open.
+    #[cfg(all(target_os = "linux", feature = "update-proof"))]
     fn auto_install_once<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
-        let flag = std::env::var("TW_UPDATER_AUTO_INSTALL").ok();
-        let endpoint = std::env::var_os("TW_UPDATER_ENDPOINT").is_some();
-        if !auto_install_armed(flag.as_deref(), endpoint) {
+        if std::env::var("TW_UPDATER_AUTO_INSTALL").as_deref() != Ok("1") {
             return;
         }
         let data = &app.state::<AppState>().paths.data;
@@ -470,12 +465,13 @@ fn install_end(code: Option<i32>, program: &str) -> Result<(), InstallEnd> {
 
 /// Program and arguments that install a verified update package. RPM packages
 /// are not GPG-signed here (the updater checks the minisign signature of the
-/// bytes first); Fedora's `rpm` otherwise refuses them ("no signature").
+/// bytes first); Fedora's `rpm` otherwise refuses them ("no signature"). The
+/// digest check stays on: it refuses a damaged file before anything is unpacked.
 #[cfg(any(target_os = "linux", test))]
 fn package_installer(bundle: LinuxBundle) -> Option<(&'static str, &'static [&'static str], &'static str)> {
     match bundle {
         LinuxBundle::Deb => Some(("dpkg", &["-i"], ".deb")),
-        LinuxBundle::Rpm => Some(("rpm", &["-U", "--nosignature", "--nodigest"], ".rpm")),
+        LinuxBundle::Rpm => Some(("rpm", &["-U", "--nosignature"], ".rpm")),
         LinuxBundle::AppImage => None,
     }
 }
@@ -549,12 +545,6 @@ fn build_updater<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<tauri_p
             None
         }
     }
-}
-
-/// The local auto-install hook needs both the flag and the endpoint override.
-#[cfg(any(target_os = "linux", test))]
-fn auto_install_armed(flag: Option<&str>, endpoint_set: bool) -> bool {
-    endpoint_set && flag == Some("1")
 }
 
 fn is_newer_release(current: &str, remote: &str) -> bool {
@@ -680,14 +670,6 @@ mod tests {
     }
 
     #[test]
-    fn auto_install_hook_needs_flag_and_local_endpoint() {
-        assert!(auto_install_armed(Some("1"), true));
-        assert!(!auto_install_armed(Some("1"), false));
-        assert!(!auto_install_armed(None, true));
-        assert!(!auto_install_armed(Some("0"), true));
-    }
-
-    #[test]
     fn update_comparison_uses_the_cargo_version_not_the_rpm_package_version() {
         assert!(is_newer_release("0.9.0-rc.5", "0.9.0-rc.6"));
         assert!(is_newer_release("0.9.0-rc.5", "0.9.0"));
@@ -804,10 +786,7 @@ mod tests {
     #[test]
     fn rpm_update_skips_gpg_signature_check_after_the_updater_verified_it() {
         assert_eq!(package_installer(LinuxBundle::Deb), Some(("dpkg", &["-i"][..], ".deb")));
-        assert_eq!(
-            package_installer(LinuxBundle::Rpm),
-            Some(("rpm", &["-U", "--nosignature", "--nodigest"][..], ".rpm"))
-        );
+        assert_eq!(package_installer(LinuxBundle::Rpm), Some(("rpm", &["-U", "--nosignature"][..], ".rpm")));
         assert_eq!(package_installer(LinuxBundle::AppImage), None);
     }
 
