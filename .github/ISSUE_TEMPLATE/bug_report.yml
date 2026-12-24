@@ -10,8 +10,9 @@ body:
         **Report a Bug…** pre-fills the version, OS and engine fields for you.
 
         **Never include private keys, GitHub tokens or unpublished paper text.**
-        Logs live in `~/Library/Logs/Paper Writer/`; remove personal paths and
-        tokens before attaching them.
+        Logs live in `~/Library/Logs/Paper Writer/` on Mac, `%LOCALAPPDATA%\\io.github.edtechstack.paperwriter\\logs`
+        on Windows and `~/.local/state/paper-writer/logs` on Linux; remove personal paths and tokens
+        before attaching them.
   - type: input
     id: version
     attributes:
@@ -24,8 +25,8 @@ body:
     id: os
     attributes:
       label: System version and chip
-      description: "Mac: Apple menu › About This Mac. Windows: Settings › System › About."
-      placeholder: "macOS 14.6 (23G80), Apple silicon, or Windows 11 24H2 (26100), x64"
+      description: "Mac: Apple menu › About This Mac. Windows: Settings › System › About. Linux: your distribution and version (for example Ubuntu 24.04) and x64 or ARM64."
+      placeholder: "macOS 14.6 (23G80), Apple silicon, or Windows 11 24H2 (26100), x64, or Ubuntu 24.04, x64"
     validations:
       required: true
   - type: input

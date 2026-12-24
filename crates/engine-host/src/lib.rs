@@ -19,7 +19,7 @@ pub use engine_protocol::{
     PROTOCOL_VERSION, PageMeta, PageRange, PdfStandard, RenderFormat, Request, Response, Severity, SourcePos,
     SourceRange, TextEdit,
 };
-pub use host::{EngineConfig, EngineHost, HostError, HostEvent, engine_binary_path};
+pub use host::{EngineConfig, EngineHost, HostError, HostEvent, bundled_engine_path, engine_binary_path};
 pub use project::{
     THUMBNAIL_WIDTH_PX, default_inputs, open_for_project, render_project_thumbnail, render_thumbnail, tw_package_spec,
 };

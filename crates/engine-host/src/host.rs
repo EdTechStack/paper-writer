@@ -18,11 +18,56 @@ use tw_core::{AppError, ErrorKind};
 /// File name of the engine binary inside `<components>/typst-engine/<ver>/`.
 pub const ENGINE_BIN_NAME: &str = tw_core::product::ENGINE_FILE;
 
+/// Where a Linux package ships the engine: `/usr/lib/Paper Writer/tw-typst-engine`
+/// (deb/rpm) or `$APPDIR/usr/lib/Paper Writer/tw-typst-engine` (AppImage).
+/// Resolved from the executable path so it still works after
+/// `scrub_appimage_env()` drops `APPDIR`.
+#[cfg(target_os = "linux")]
+pub fn bundled_engine_path() -> Option<PathBuf> {
+    let name = tw_core::product::ENGINE_FILE;
+    let mut dirs = Vec::new();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        for lib in [tw_core::product::NAME, tw_core::product::BINARY] {
+            dirs.push(dir.join("../lib").join(lib));
+        }
+        dirs.push(dir.to_path_buf());
+    }
+    if let Some(appdir) = std::env::var_os("APPDIR").filter(|v| !v.is_empty()) {
+        let root = PathBuf::from(appdir).join("usr/lib");
+        for lib in [tw_core::product::NAME, tw_core::product::BINARY] {
+            dirs.push(root.join(lib));
+        }
+    }
+    for lib in [tw_core::product::NAME, tw_core::product::BINARY] {
+        dirs.push(Path::new("/usr/lib").join(lib));
+    }
+    dirs.into_iter().map(|d| d.join(name)).find(|p| is_executable(p))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn bundled_engine_path() -> Option<PathBuf> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
 /// `<components>/typst-engine/<version>/tw-typst-engine`, unless `TW_ENGINE_BIN`
-/// points at a locally built engine (dev only).
+/// points at a locally built engine (dev only), or the Linux package ships the
+/// same Typst version in its resources.
 pub fn engine_binary_path(components_dir: &Path, version: &str) -> PathBuf {
     if let Some(p) = std::env::var_os("TW_ENGINE_BIN").filter(|p| !p.is_empty()) {
         return PathBuf::from(p);
+    }
+    if version == tw_core::project::DEFAULT_TYPST_VERSION
+        && let Some(bundled) = bundled_engine_path()
+    {
+        return bundled;
     }
     components_dir.join("typst-engine").join(version).join(ENGINE_BIN_NAME)
 }
@@ -794,9 +839,11 @@ mod tests {
 
     #[test]
     fn binary_path_layout() {
-        if std::env::var_os("TW_ENGINE_BIN").is_none() {
+        if std::env::var_os("TW_ENGINE_BIN").is_none() && bundled_engine_path().is_none() {
             let name = if cfg!(windows) { "tw-typst-engine.exe" } else { "tw-typst-engine" };
             assert_eq!(engine_binary_path(Path::new("/c"), "0.15.1"), Path::new("/c/typst-engine/0.15.1").join(name));
+            // Another pinned version never uses the bundled engine.
+            assert_eq!(engine_binary_path(Path::new("/c"), "0.14.2"), Path::new("/c/typst-engine/0.14.2").join(name));
         }
     }
 

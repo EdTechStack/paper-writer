@@ -104,6 +104,7 @@ dependencies = [
  "ropey",
  "rusqlite",
  "search",
+ "semver",
  "serde",
  "serde_json",
  "sha2",

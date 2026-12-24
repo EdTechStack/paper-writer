@@ -25,6 +25,7 @@ New here? Start with [Getting started](getting-started.md).
 - [GitHub backup explained](github-backup.md) — what is backed up and how to use a second Mac.
 - [Exporting for submission](exporting.md) — PDF, PDF/A-2b, source bundles and page budgets.
 - [Troubleshooting](troubleshooting.md) — first start, components, logs and LaTeX problems.
+- [Keyring on Linux](linux-keyring.md) — why sign-in needs a keyring, how to install or unlock one.
 - [Report a bug](report-a-bug.md) — the bug form, logs and where to ask questions.
 - [FAQ](faq.md) — short answers about privacy, updates, files and platforms.
 

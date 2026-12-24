@@ -1,0 +1,10 @@
+[Desktop Entry]
+Categories=Office;Education;
+Comment=Write your thesis in Typst
+Exec=paper-writer %U
+Icon=paper-writer
+Name=Paper Writer
+StartupNotify=true
+StartupWMClass=paper-writer
+Terminal=false
+Type=Application

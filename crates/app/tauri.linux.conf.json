@@ -1,0 +1,101 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "paper-writer",
+  "build": {
+    "beforeBuildCommand": {
+      "script": "scripts/linux/before-build.sh",
+      "cwd": "../.."
+    },
+    "beforeBundleCommand": null
+  },
+  "bundle": {
+    "targets": [
+      "appimage",
+      "deb",
+      "rpm"
+    ],
+    "publisher": "EdTechStack",
+    "homepage": "https://edtechstack.github.io/paper-writer/",
+    "longDescription": "Paper Writer is a free, open-source app for students who write a thesis or paper in Typst or LaTeX. It has a live preview, a research library with notes and citations, version history, GitHub backup and PDF export.",
+    "category": "Education",
+    "icon": [
+      "icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png",
+      "icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png",
+      "icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png",
+      "icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png"
+    ],
+    "resources": {
+      "../../vendor/pdfium/lib/libpdfium.so": "libpdfium.so",
+      "icons/variants/*.png": null
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libssl3",
+          "librsvg2-2"
+        ],
+        "recommends": [
+          "gnome-keyring",
+          "xdg-utils"
+        ],
+        "desktopTemplate": "linux/desktop-template.hbs",
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg": "icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3",
+          "librsvg2",
+          "libssl.so.3()(64bit)",
+          "libcrypto.so.3()(64bit)"
+        ],
+        "recommends": [
+          "gnome-keyring",
+          "xdg-utils"
+        ],
+        "desktopTemplate": "linux/desktop-template.hbs",
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg": "icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg"
+        },
+        "compression": {
+          "type": "xz",
+          "level": 9
+        }
+      },
+      "appimage": {
+        "files": {
+          "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
+          "/usr/share/icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/16x16/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/24x24/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/32x32/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/48x48/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/64x64/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/128x128/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/256x256/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png": "icons/hicolor/512x512/apps/io.github.edtechstack.paperwriter.png",
+          "/usr/share/icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg": "icons/hicolor/scalable/apps/io.github.edtechstack.paperwriter.svg"
+        }
+      }
+    }
+  }
+}

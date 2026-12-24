@@ -11,8 +11,10 @@ Yes. It is open source under MIT or Apache-2.0. There is no account, no subscrip
 tier.
 
 **Which computers are supported?**
-Macs with macOS 14 or later, on Apple silicon and Intel (one universal `.dmg`), and PCs with
-Windows 11, on x64 and ARM64 (one installer each). Linux is planned.
+Macs with macOS 14 or later, on Apple silicon and Intel (one universal `.dmg`), PCs with
+Windows 11, on x64 and ARM64 (one installer each), and Linux on x64 and ARM64: Ubuntu 24.04 and
+later, Debian 12 and Fedora. On Linux use the `.deb` on Ubuntu and Debian (recommended on Ubuntu),
+the `.rpm` on Fedora, or the AppImage anywhere.
 
 **Are the shortcuts the same on Windows?**
 This guide shows Mac keys. On Windows press **Ctrl** for **⌘**, **Alt** for **⌥** and **Shift** for
@@ -63,13 +65,18 @@ Control-click the app and choose **Open**. See [Troubleshooting](troubleshooting
 
 **How do I update?**
 The app checks after launch and once a day, and **Settings › General** has **Check Now**. When a
-version is ready, click **Restart to Update**. You can turn the automatic check off.
+version is ready, click **Restart to Update**. On Linux, the `.deb`, `.rpm` and AppImage update in
+place; the system asks for your password. If the package type is unknown or the password prompt is
+not available, the row shows **Download** instead. You can turn the automatic check off.
 
 **How do I uninstall?**
 Projects always stay in `~/Thesis`. On the Mac, quit the app and drag it to the Trash; delete
 `~/Library/Application Support/Paper Writer` and `~/Library/Logs/Paper Writer` only if you also want
 to remove settings, caches and logs. On Windows, open **Settings › Apps › Installed apps** and
-uninstall Paper Writer; the uninstaller asks whether to delete the application data too.
+uninstall Paper Writer; the uninstaller asks whether to delete the application data too. On Linux,
+remove the `.deb` with `sudo apt remove paper-writer`, the `.rpm` with `sudo dnf remove paper-writer`,
+or delete the AppImage file. Projects and settings stay; to remove settings and caches too, delete
+`~/.local/share/paper-writer`, `~/.config/paper-writer` and `~/.cache/paper-writer`.
 
 **Where do I ask a question or report a bug?**
 Questions and ideas: [GitHub Discussions](https://github.com/EdTechStack/paper-writer/discussions).

@@ -27,6 +27,14 @@ const DOWNLOADS_DIR: &str = ".downloads";
 /// Display order of the core components (11D rows).
 const CORE: [&str; 3] = ["typst-engine", "fonts-thesis", "styles-csl"];
 
+/// A Typst engine shipped inside the app package (Linux deb/rpm/AppImage)
+/// instead of downloaded into the components folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BundledEngine {
+    pub version: String,
+    pub path: PathBuf,
+}
+
 #[derive(Debug, Clone)]
 pub struct ManagerConfig {
     pub components_dir: PathBuf,
@@ -41,6 +49,8 @@ pub struct ManagerConfig {
     /// Typst Universe base URL for package pre-fetch.
     pub packages_url: String,
     pub max_parallel: usize,
+    /// Engine inside the package, reported as installed when present.
+    pub bundled_engine: Option<BundledEngine>,
 }
 
 impl ManagerConfig {
@@ -55,6 +65,7 @@ impl ManagerConfig {
             allow_unsigned_dev: cfg!(debug_assertions) || std::env::var(ENV_ALLOW_UNSIGNED).is_ok_and(|v| v == "1"),
             packages_url: "https://packages.typst.org".into(),
             max_parallel: 3,
+            bundled_engine: None,
         }
     }
 }
@@ -109,6 +120,27 @@ impl ComponentsManager {
     pub fn installed(&self) -> Installed {
         let mut i = Installed::load(&self.cfg.components_dir);
         i.prune_missing(&self.cfg.components_dir);
+        if let Some(bundled) = &self.cfg.bundled_engine {
+            let newer_installed = i.latest("typst-engine").is_some_and(|c| {
+                crate::manifest::version_key(&c.version) >= crate::manifest::version_key(&bundled.version)
+            });
+            if !newer_installed {
+                i.components.insert(
+                    key("typst-engine", &bundled.version),
+                    InstalledComponent {
+                        id: "typst-engine".into(),
+                        version: bundled.version.clone(),
+                        revision: 0,
+                        sha256: String::new(),
+                        path: bundled.path.to_string_lossy().into_owned(),
+                        size: 0,
+                        installed_at: chrono::DateTime::<chrono::Utc>::UNIX_EPOCH,
+                        extras: Default::default(),
+                        packages: Vec::new(),
+                    },
+                );
+            }
+        }
         i
     }
 
@@ -638,7 +670,7 @@ impl ComponentsManager {
         }
         let dir = &self.cfg.components_dir;
         let _g = self.registry.lock().expect("registry lock");
-        let mut installed = Installed::load(dir);
+        let mut installed = self.installed();
         let victims: Vec<InstalledComponent> = installed
             .versions(&req.id)
             .into_iter()
@@ -649,6 +681,11 @@ impl ComponentsManager {
             return Err(ComponentError::NotFound(spec.to_string()));
         }
         for c in victims {
+            // A bundled engine lives in the app package, not in the components folder.
+            if std::path::Path::new(&c.path).is_absolute() {
+                installed.components.remove(&key(&c.id, &c.version));
+                continue;
+            }
             let p = dir.join(&c.path);
             if p.exists() {
                 std::fs::remove_dir_all(&p)?;

@@ -81,8 +81,9 @@ const LIB_NAME: &str = if cfg!(target_os = "macos") {
 };
 
 /// Where PDFium is loaded from: `TW_PDFIUM_LIB`, the app bundle's
-/// `Contents/Frameworks`, next to the executable, else (dev) `vendor/pdfium/lib` of the
-/// source tree or the current directory.
+/// `Contents/Frameworks`, the Linux package's `/usr/lib/Paper Writer` (also inside
+/// the AppImage, relative to `/usr/bin`), next to the executable, else (dev)
+/// `vendor/pdfium/lib` of the source tree or the current directory.
 pub fn find_library() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("TW_PDFIUM_LIB") {
         return Some(PathBuf::from(p));
@@ -92,7 +93,14 @@ pub fn find_library() -> Option<PathBuf> {
         && let Some(dir) = exe.parent()
     {
         candidates.push(dir.join("../Frameworks").join(LIB_NAME));
+        for lib in [tw_core::product::NAME, tw_core::product::BINARY] {
+            candidates.push(dir.join("../lib").join(lib).join(LIB_NAME));
+        }
         candidates.push(dir.join(LIB_NAME));
+    }
+    #[cfg(target_os = "linux")]
+    for lib in [tw_core::product::NAME, tw_core::product::BINARY] {
+        candidates.push(Path::new("/usr/lib").join(lib).join(LIB_NAME));
     }
     candidates.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/pdfium/lib").join(LIB_NAME));
     if let Ok(cwd) = std::env::current_dir() {

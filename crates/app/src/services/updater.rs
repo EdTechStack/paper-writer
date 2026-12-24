@@ -5,6 +5,8 @@
 //! `tauri.conf.json` `plugins.updater`, `TW_UPDATER_ENDPOINT` overrides it for
 //! local tests). Nothing here runs in demo mode: the seeded state is the truth.
 
+#[cfg(target_os = "linux")]
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -65,8 +67,65 @@ pub struct UpdaterService {
 struct StagedUpdate {
     update: tauri_plugin_updater::Update,
     bytes: Vec<u8>,
+    /// Linux: which package the bytes are (AppImage replaces itself; deb/rpm
+    /// install through `pkexec`). `None` on Windows.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    package: Option<LinuxBundle>,
     /// The user asked for it: run the installer once the app has saved everything.
     wanted: bool,
+}
+
+/// Linux package kinds the updater can install in place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+enum LinuxBundle {
+    AppImage,
+    Deb,
+    Rpm,
+}
+
+/// In-place update is possible for an AppImage, or for a deb/rpm when `pkexec`
+/// is available. Unknown package types and missing `pkexec` fall back to the
+/// Download button instead of a failed install.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn linux_installer(bundle: Option<LinuxBundle>, pkexec: bool) -> Option<LinuxBundle> {
+    match bundle? {
+        LinuxBundle::AppImage => Some(LinuxBundle::AppImage),
+        bundle @ (LinuxBundle::Deb | LinuxBundle::Rpm) => pkexec.then_some(bundle),
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn current_linux_bundle() -> Option<LinuxBundle> {
+    use tauri::utils::config::BundleType;
+    match tauri::utils::platform::bundle_type()? {
+        BundleType::AppImage => Some(LinuxBundle::AppImage),
+        BundleType::Deb => Some(LinuxBundle::Deb),
+        BundleType::Rpm => Some(LinuxBundle::Rpm),
+        _ => None,
+    }
+}
+
+/// `pkexec` on `PATH` (or in the usual system folders, for minimal desktops).
+#[cfg(target_os = "linux")]
+fn pkexec_path() -> Option<PathBuf> {
+    let mut dirs: Vec<PathBuf> =
+        std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    dirs.extend([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]);
+    dirs.into_iter().map(|d| d.join("pkexec")).find(|p| is_executable(p))
+}
+
+#[cfg(target_os = "linux")]
+fn is_executable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        path.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        path.is_file()
+    }
 }
 
 impl UpdaterService {
@@ -106,9 +165,28 @@ impl UpdaterService {
     pub fn install_on_exit<R: tauri::Runtime>(&self, app: &tauri::AppHandle<R>) {
         let staged = self.staged.lock().expect("staged update lock").take();
         let Some(staged) = staged.filter(|s| s.wanted) else { return };
-        if let Err(e) = staged.update.install(&staged.bytes) {
-            tracing::warn!(error = %e, "updater: install failed");
+        #[cfg(target_os = "linux")]
+        {
+            let result = match staged.package {
+                Some(bundle @ (LinuxBundle::Deb | LinuxBundle::Rpm)) => {
+                    install_linux_package(app, bundle, &staged.bytes)
+                }
+                _ => staged.update.install(&staged.bytes).map_err(|e| e.to_string()),
+            };
+            match result {
+                Ok(()) => tracing::info!("updater: update installed; restarting"),
+                // A cancelled password prompt is not an error screen: reopen the
+                // current version quietly. The next check offers the update again.
+                Err(e) => tracing::warn!(error = %e, "updater: install did not finish"),
+            }
             tauri::process::restart(&app.env());
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            if let Err(e) = staged.update.install(&staged.bytes) {
+                tracing::warn!(error = %e, "updater: install failed");
+                tauri::process::restart(&app.env());
+            }
         }
     }
 
@@ -127,8 +205,11 @@ impl UpdaterService {
         self.snapshot()
     }
 
-    fn is_ready(&self) -> bool {
-        matches!(self.status.lock().expect("updater status lock").state, UpdateState::Ready { .. })
+    fn has_update(&self) -> bool {
+        matches!(
+            self.status.lock().expect("updater status lock").state,
+            UpdateState::Ready { .. } | UpdateState::Download { .. }
+        )
     }
 
     fn snapshot(&self) -> UpdateStatus {
@@ -156,7 +237,7 @@ impl UpdaterService {
         }
         // A downloaded update waits for "Restart to Update"; a new check would
         // hide that row and download the same version again.
-        if self.is_ready() || self.checking.swap(true, Ordering::SeqCst) {
+        if self.has_update() || self.checking.swap(true, Ordering::SeqCst) {
             return self.status(app);
         }
         self.set(app, UpdateState::Checking);
@@ -180,7 +261,7 @@ impl UpdaterService {
             let last = *self.last_activity.lock().expect("updater activity lock");
             clock.due(now, last)
         };
-        if !due || self.is_ready() {
+        if !due || self.has_update() {
             return;
         }
         if !configured(app) {
@@ -253,6 +334,17 @@ impl UpdaterService {
             }
         };
         let version = update.version.clone();
+        // Linux: an unknown package type or missing pkexec shows Download
+        // instead of downloading bytes that could not be installed.
+        #[cfg(target_os = "linux")]
+        let package = linux_installer(current_linux_bundle(), pkexec_path().is_some());
+        #[cfg(target_os = "linux")]
+        if install && package.is_none() {
+            self.set(app, UpdateState::Download { version: version.clone(), notes_url: Some(release_url(&version)) });
+            return Ok(());
+        }
+        #[cfg(not(target_os = "linux"))]
+        let package: Option<LinuxBundle> = None;
         self.set(
             app,
             UpdateState::Downloading { version: version.clone(), progress: None, downloaded: None, total: None },
@@ -290,8 +382,9 @@ impl UpdaterService {
                 return Err(());
             }
         };
-        if install && cfg!(windows) {
-            *self.staged.lock().expect("staged update lock") = Some(StagedUpdate { update, bytes, wanted: false });
+        if install && (cfg!(windows) || cfg!(target_os = "linux")) {
+            *self.staged.lock().expect("staged update lock") =
+                Some(StagedUpdate { update, bytes, package, wanted: false });
         } else if install && let Err(e) = update.install(&bytes) {
             tracing::warn!(error = %e, "updater: install failed");
             return Err(());
@@ -314,6 +407,40 @@ impl UpdaterService {
         let status = self.status.lock().expect("updater status lock").clone();
         let _ = UpdaterChanged(status).emit(app);
     }
+}
+
+/// Linux deb/rpm in-place install: write the verified package and run the
+/// system installer through `pkexec` (the desktop password prompt).
+#[cfg(target_os = "linux")]
+fn install_linux_package<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    bundle: LinuxBundle,
+    bytes: &[u8],
+) -> Result<(), String> {
+    use std::io::Write as _;
+    let (program, arg, suffix) = match bundle {
+        LinuxBundle::Deb => ("dpkg", "-i", ".deb"),
+        LinuxBundle::Rpm => ("rpm", "-U", ".rpm"),
+        LinuxBundle::AppImage => return Err("AppImage is not a package".into()),
+    };
+    let cache = app.state::<AppState>().paths.cache.clone();
+    let dir = cache.join("updates");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    let mut file = tempfile::Builder::new()
+        .prefix("paper-writer-")
+        .suffix(suffix)
+        .tempfile_in(&dir)
+        .map_err(|e| format!("create update file: {e}"))?;
+    file.write_all(bytes).map_err(|e| format!("write update file: {e}"))?;
+    file.flush().map_err(|e| format!("write update file: {e}"))?;
+    let path = file.path();
+    let status = std::process::Command::new("pkexec")
+        .arg(program)
+        .arg(arg)
+        .arg(path)
+        .status()
+        .map_err(|e| format!("run pkexec {program}: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("{program} exited with {status}")) }
 }
 
 /// "What's new" target: the release page of the announced version.
@@ -340,12 +467,24 @@ fn build_updater<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<tauri_p
             }
         };
     }
+    // Compare against the Cargo version: the RPM package uses a sanitized
+    // package_info version (RPM forbids `-`), while the binary is still the
+    // SemVer release from Cargo.toml.
+    let current = env!("CARGO_PKG_VERSION");
+    builder = builder.version_comparator(move |_, release| is_newer_release(current, &release.version.to_string()));
     match builder.build() {
         Ok(updater) => Some(updater),
         Err(e) => {
             tracing::warn!(error = %e, "updater: build failed");
             None
         }
+    }
+}
+
+fn is_newer_release(current: &str, remote: &str) -> bool {
+    match (semver::Version::parse(current), semver::Version::parse(remote)) {
+        (Ok(current), Ok(remote)) => remote > current,
+        _ => false,
     }
 }
 
@@ -442,6 +581,24 @@ mod tests {
         let error = demo_status(Some("10A-update-error"), "0.9.0", None);
         assert!(matches!(error.state, UpdateState::Error { .. }));
         assert_eq!(state_for_screen(Some("10A-general")), None);
+    }
+
+    #[test]
+    fn linux_update_mode_uses_appimage_or_pkexec_and_falls_back_to_download() {
+        assert_eq!(linux_installer(Some(LinuxBundle::AppImage), false), Some(LinuxBundle::AppImage));
+        assert_eq!(linux_installer(Some(LinuxBundle::Deb), true), Some(LinuxBundle::Deb));
+        assert_eq!(linux_installer(Some(LinuxBundle::Rpm), true), Some(LinuxBundle::Rpm));
+        assert_eq!(linux_installer(Some(LinuxBundle::Deb), false), None);
+        assert_eq!(linux_installer(Some(LinuxBundle::Rpm), false), None);
+        assert_eq!(linux_installer(None, true), None);
+    }
+
+    #[test]
+    fn update_comparison_uses_the_cargo_version_not_the_rpm_package_version() {
+        assert!(is_newer_release("0.9.0-rc.5", "0.9.0-rc.6"));
+        assert!(is_newer_release("0.9.0-rc.5", "0.9.0"));
+        assert!(!is_newer_release("0.9.0-rc.5", "0.9.0-rc.5"));
+        assert!(!is_newer_release("0.9.0-rc.5", "0.8.0"));
     }
 
     #[test]

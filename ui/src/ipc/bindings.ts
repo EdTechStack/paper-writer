@@ -1786,6 +1786,12 @@ export type GeneralSettings = {
 	check_updates_automatically?: boolean,
 	/**  RFC 3339 time of the last finished update check (Issue 7). */
 	last_update_check?: string | null,
+	/**  Linux: safe graphics mode on/off (Issue 9 §3, board 17C). */
+	safe_graphics_mode?: boolean,
+	/**  The student flipped the safe graphics switch; their choice wins. */
+	safe_graphics_user_set?: boolean,
+	/**  Why Paper Writer turned safe graphics on by itself. */
+	safe_graphics_auto?: SafeGraphicsAuto | null,
 };
 
 export type GithubAccount = {
@@ -3346,6 +3352,15 @@ export type RevealSourceEvent = {
 	flash: boolean,
 };
 
+/**  Why the Linux graphics fallback switched safe graphics on by itself. */
+export type SafeGraphicsAuto = 
+/**  Known graphics case: NVIDIA driver or VM without a usable GPU. */
+"known" | 
+/**  Last window stayed blank; DMA-BUF renderer off. */
+"blank-dmabuf" | 
+/**  Last window stayed blank even with DMA-BUF off; compositing off. */
+"blank-compositing";
+
 /**  Toast "Saved v25 · Backing up…" uses `entry.label`. */
 export type SavedMilestone = {
 	entry: HistoryEntry,
@@ -3645,7 +3660,12 @@ export type UpdateState =
  */
 { state: "downloading"; version: string; progress: number | null; downloaded: number | null; total: number | null } | 
 /**  Downloaded and verified; "Restart to Update" installs it. */
-{ state: "ready"; version: string; notes_url: string | null } | { state: "error"; message: string };
+{ state: "ready"; version: string; notes_url: string | null } | 
+/**
+ *  Update available, but this build cannot install it in place (unknown
+ *  package type or missing `pkexec` on Linux). The UI offers Download.
+ */
+{ state: "download"; version: string; notes_url: string | null } | { state: "error"; message: string };
 
 export type UpdateStatus = {
 	state: UpdateState,

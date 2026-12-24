@@ -478,3 +478,88 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
+
+  # Linux packages (Issue 9 §6): AppImage, .deb and .rpm on the Ubuntu 22.04
+  # baseline, sizes checked, then install/start/reinstall/uninstall in plain
+  # Ubuntu, Debian and Fedora containers. No signing key here: the release
+  # workflow signs the updater artifacts.
+  linux-packages:
+    name: Linux packages (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true' && needs.flags.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-linux-packages-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Validate desktop entry and AppStream metadata
+        run: |
+          desktop-file-validate crates/app/linux/io.github.edtechstack.paperwriter.desktop
+          appstreamcli validate --no-net crates/app/linux/io.github.edtechstack.paperwriter.metainfo.xml
+
+      - name: Build AppImage, .deb and .rpm (no signing key)
+        run: TW_PACKAGE_NO_SIGN=1 scripts/linux/build-packages.sh appimage,deb,rpm
+
+      - name: Collect packages and check sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/packages
+          cp target/release/bundle/appimage/*.AppImage dist/packages/
+          cp target/release/bundle/deb/*.deb dist/packages/
+          cp target/release/bundle/rpm/*.rpm dist/packages/
+          ls -lh dist/packages
+          appimage="$(find dist/packages -name '*.AppImage' -print -quit)"
+          deb="$(find dist/packages -name '*.deb' -print -quit)"
+          rpm="$(find dist/packages -name '*.rpm' -print -quit)"
+          check() {
+            local label="$1" file="$2" limit="$3" bytes
+            bytes=$(stat -c%s "$file")
+            echo "$label: $((bytes / 1024)) KiB (budget $((limit / 1024 / 1024)) MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$bytes" -gt "$limit" ]; then echo "::error::$label exceeds budget"; exit 1; fi
+          }
+          check "AppImage" "$appimage" $((100 * 1024 * 1024))
+          check "deb" "$deb" $((20 * 1024 * 1024))
+          check "rpm" "$rpm" $((20 * 1024 * 1024))
+
+      - name: Upload packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packages-linux-${{ matrix.arch }}
+          path: dist/packages/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install, start, reinstall, uninstall in containers
+        run: scripts/linux/test-package.sh dist/packages

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.edtechstack.paperwriter</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <name>Paper Writer</name>
+  <summary>Write your thesis in Typst or LaTeX</summary>
+  <description>
+    <p>
+      Paper Writer is a free, open-source app for students who write a thesis or paper in Typst or
+      LaTeX. It keeps your writing, research papers, notes, citations, version history and exports
+      in one calm window.
+    </p>
+    <ul>
+      <li>Write in Typst or LaTeX with a live preview and diagnostics.</li>
+      <li>Read and annotate papers in a research library with citations.</li>
+      <li>Keep version history locally and back up to your own GitHub repository.</li>
+      <li>Export a PDF, PDF/A-2b or a source bundle for submission.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">paper-writer.desktop</launchable>
+  <provides>
+    <binary>paper-writer</binary>
+  </provides>
+  <url type="homepage">https://edtechstack.github.io/paper-writer/</url>
+  <url type="bugtracker">https://github.com/EdTechStack/paper-writer/issues</url>
+  <url type="vcs-browser">https://github.com/EdTechStack/paper-writer</url>
+  <developer id="io.github.edtechstack">
+    <name>EdTechStack</name>
+  </developer>
+  <categories>
+    <category>Office</category>
+    <category>Education</category>
+  </categories>
+  <keywords>
+    <keyword>thesis</keyword>
+    <keyword>typst</keyword>
+    <keyword>latex</keyword>
+    <keyword>writing</keyword>
+    <keyword>research</keyword>
+  </keywords>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Write with a live preview and keep your library beside the draft</caption>
+      <image type="source">https://raw.githubusercontent.com/EdTechStack/paper-writer/main/docs/assets/readme-hero.png</image>
+    </screenshot>
+  </screenshots>
+  <releases>
+    <release version="0.9.0-rc.5" date="2026-12-24"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

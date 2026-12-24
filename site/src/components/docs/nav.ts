@@ -42,6 +42,7 @@ export const docsNav: DocsNavGroup[] = [
     label: "Help",
     items: [
       { slug: "troubleshooting", title: "Troubleshooting" },
+      { slug: "linux-keyring", title: "Keyring on Linux" },
       { slug: "report-a-bug", title: "Report a bug" },
     ],
   },

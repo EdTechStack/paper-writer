@@ -1,6 +1,6 @@
 # Contributing to Paper Writer
 
-Thanks for helping. Paper Writer is a calm, native Mac and Windows app for writing a
+Thanks for helping. Paper Writer is a calm, native Mac, Windows and Linux app for writing a
 thesis or paper in Typst or LaTeX. It is free and open source under
 `MIT OR Apache-2.0`.
 
@@ -61,7 +61,32 @@ the workflow `platform-check.yml` runs the tests on a real Windows machine;
 `[screens]`, `[installer]` and `[arm]` in the commit message add screenshots of
 every screen, the installer test and ARM64.
 
-A Linux build is planned (Issue 9).
+### Linux
+
+Requirements: Ubuntu 22.04 or later (or Debian 12+), Rust, Node 24, pnpm 12, and the system packages
+in `scripts/linux/apt-build.txt` and `scripts/linux/apt-tools.txt`. `scripts/linux/install-deps.sh`
+installs them on Ubuntu/Debian.
+
+```sh
+scripts/linux/install-deps.sh
+pnpm -C ui install
+cargo xtask fetch-pdfium
+pnpm -C ui exec tauri dev -- -- --demo
+```
+
+On a Mac, `scripts/linux.sh <command>` runs the same commands in an Ubuntu 24.04 Docker box (target
+folder, vendor, components, `node_modules` and `dist` are separate Docker volumes). Build the three
+packages with:
+
+```sh
+./ui/node_modules/.bin/tauri build --bundles appimage,deb,rpm \
+  --config crates/app/tauri.linux.package.conf.json
+```
+
+`scripts/linux/test-package.sh` installs the packages in Ubuntu, Debian and Fedora containers and
+checks `--smoke`, reinstall and uninstall. The release workflow signs the updater artifacts; local
+package builds need no signing key. On `09/**` branches, `platform-check.yml` builds the packages
+with `[packages]` in the commit message (`[arm]` adds aarch64).
 
 ## Pull request checklist
 
