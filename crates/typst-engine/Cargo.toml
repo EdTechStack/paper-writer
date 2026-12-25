@@ -23,7 +23,7 @@ typst-kit = { version = "=0.15.1", default-features = false, features = [
   "datetime",
 ] }
 comemo = "0.5.1"
-ecow = "0.2"
+ecow = "0.3"
 # Same version Typst 0.15.1 uses (no extra build): bibliography formatting.
 hayagriva = "=0.10.1"
 serde.workspace = true
