@@ -12,8 +12,8 @@ Gate 1 passed (2026-12-25). No gate 2 (no visible change). Building.
 | freeze | 1 | merged (6a38db8) | `10/freeze` |
 | npm | 1 | merged (d961481) | `10/npm` |
 | codeql | 1 | merged (0456648) | `10/codeql` |
-| rust | 1 | running | `10/rust` |
-| rust-extra | 2 | waits for rust | `10/rust-extra` |
+| rust | 1 | merged (b00b4f2) | `10/rust` |
+| rust-extra | 2 | running | `10/rust-extra` |
 
 ## Owner decisions
 See the plan. Most important: no push, no PR, no release. Windows and Linux merge first; this branch comes after and
