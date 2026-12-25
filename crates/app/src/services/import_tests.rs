@@ -51,7 +51,7 @@ fn fx(rel: &str) -> String {
 }
 
 /// A PDF whose first page says what a real paper's does (title, authors, arXiv stamp).
-fn paper_pdf(title: &str, authors: &str, stamp: &str, salt: &str) -> Vec<u8> {
+fn paper_pdf(title: &str, authors: &str, stamp: &str, variant: &str) -> Vec<u8> {
     use tw_demo::research::pdf::{Block, Page, Run, build, layout};
     let page = Page {
         blocks: vec![
@@ -59,7 +59,7 @@ fn paper_pdf(title: &str, authors: &str, stamp: &str, salt: &str) -> Vec<u8> {
             Block::Title(title.to_string()),
             Block::Centered(authors.to_string()),
             Block::Heading("Abstract".into()),
-            Block::Para(vec![Run::plain(format!("We study {salt}. Language models are evaluated on many tasks."))]),
+            Block::Para(vec![Run::plain(format!("We study {variant}. Language models are evaluated on many tasks."))]),
         ],
     };
     let (streams, _) = layout(&[page]);

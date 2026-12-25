@@ -29,19 +29,25 @@ function escapeText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function decodeEntities(value: string): string {
+export function decodeEntities(value: string): string {
   return value
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&#x27;/g, "'")
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
 }
 
-function plainText(html: string): string {
-  return decodeEntities(html.replace(/<[^>]+>/g, "")).trim();
+export function plainText(html: string): string {
+  let text = html;
+  for (;;) {
+    const next = text.replace(/<[^>]+>/g, "");
+    if (next === text) break;
+    text = next;
+  }
+  return decodeEntities(text).trim();
 }
 
 /** ToC label: heading text without a leading "1." / "2." step number. */
