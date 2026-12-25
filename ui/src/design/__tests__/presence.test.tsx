@@ -17,12 +17,14 @@ function pendingExit(el: HTMLElement) {
   return { finished: new Promise<void>(() => {}) } as unknown as AnimationPlaybackControls;
 }
 
-function harness(opts: {
-  appear?: boolean;
-  initiallyOpen?: boolean;
-  enter?: (el: HTMLElement) => AnimationPlaybackControls | void;
-  exit?: (el: HTMLElement) => AnimationPlaybackControls | void;
-} = {}) {
+function harness(
+  opts: {
+    appear?: boolean;
+    initiallyOpen?: boolean;
+    enter?: (el: HTMLElement) => AnimationPlaybackControls | void;
+    exit?: (el: HTMLElement) => AnimationPlaybackControls | void;
+  } = {},
+) {
   const [open, setOpen] = createSignal(opts.initiallyOpen ?? false);
   let node: HTMLElement | undefined;
   let presence!: ReturnType<typeof createPresence>;
@@ -98,6 +100,24 @@ describe("createPresence", () => {
     expect(Number(h.node()?.style.opacity)).toBeGreaterThan(0);
     await motionIdle();
     expect(Number(h.node()?.style.opacity)).toBe(1);
+  });
+
+  it("disables pointer events while exiting and restores the element's own value on re-open", async () => {
+    const h = harness({ exit: pendingExit });
+    h.setOpen(true);
+    await tick();
+    const node = h.node()!;
+    node.style.pointerEvents = "auto";
+
+    h.setOpen(false);
+    await tick();
+    expect(h.presence().exiting()).toBe(true);
+    expect(node.style.pointerEvents).toBe("none");
+
+    h.setOpen(true);
+    await tick();
+    expect(h.presence().exiting()).toBe(false);
+    expect(node.style.pointerEvents).toBe("auto");
   });
 
   it("unmounts only after the exit animation finishes", async () => {

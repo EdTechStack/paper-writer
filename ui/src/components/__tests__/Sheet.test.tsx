@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { setInstantMotion, tapMotion } from "~/design/motion";
+import { motionIdle, setInstantMotion, tapMotion } from "~/design/motion";
 import { Sheet } from "../Sheet";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -91,6 +91,58 @@ describe("Sheet", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
     expect((dialog.parentElement as HTMLElement).style.opacity).toBe("1");
   });
+
+  it("restores pointer events and ends fully visible when reopened during the exit", async () => {
+    const [open, setOpen] = createSignal(false);
+    render(() => (
+      <Sheet open={open()} onClose={() => setOpen(false)} label="Reopen">
+        <button>inside</button>
+      </Sheet>
+    ));
+    setOpen(true);
+    await tick();
+    await motionIdle();
+    setOpen(false);
+    await tick();
+    const layer = document.querySelector("[data-overlay-layer]") as HTMLElement;
+    const dialog = screen.getByRole("dialog") as HTMLElement;
+    expect(layer.style.pointerEvents).toBe("none");
+
+    setOpen(true);
+    await tick();
+    expect(layer.style.pointerEvents).toBe("");
+    await motionIdle();
+    expect(layer.style.opacity).toBe("1");
+    expect(dialog.style.opacity).toBe("1");
+    expect(dialog.style.transform === "" || dialog.style.transform === "none").toBe(true);
+  });
+
+  it("leaves no layer behind when a second sheet opens during the first one's exit", async () => {
+    const [first, setFirst] = createSignal(false);
+    const [second, setSecond] = createSignal(false);
+    render(() => (
+      <>
+        <Sheet open={first()} onClose={() => setFirst(false)} label="First">
+          <button>base</button>
+        </Sheet>
+        <Sheet open={second()} onClose={() => setSecond(false)} label="Second">
+          <button>top</button>
+        </Sheet>
+      </>
+    ));
+    setFirst(true);
+    await tick();
+    await motionIdle();
+    setFirst(false);
+    await tick();
+    setSecond(true);
+    await tick();
+    await motionIdle();
+    setSecond(false);
+    await tick();
+    await motionIdle();
+    expect(document.querySelectorAll("[data-overlay-layer]")).toHaveLength(0);
+  }, 10000);
 
   it("scales and dims the parent when a second sheet stacks on top (A10)", async () => {
     const [first, setFirst] = createSignal(true);
