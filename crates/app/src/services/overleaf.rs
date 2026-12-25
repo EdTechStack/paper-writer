@@ -277,7 +277,8 @@ fn safe_name<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> AppResult<Option<Pat
     if entry.is_symlink() {
         return Err(AppError::invalid("This zip contains a symbolic link. Import refused."));
     }
-    let raw = Path::new(entry.name());
+    let name = entry.name().map_err(zip_err)?;
+    let raw = Path::new(name.as_ref());
     if raw.is_absolute() || raw.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(AppError::invalid("This zip contains an unsafe file path. Import refused."));
     }
@@ -308,7 +309,9 @@ fn extract_zip(zip_path: &Path, root: &Path) -> AppResult<()> {
     let mut all_nested = true;
     let mut total = 0u64;
     for i in 0..archive.len() {
-        let entry = archive.by_index(i).map_err(zip_err)?;
+        let entry = archive
+            .by_index_with_options(i, zip::ZipReadOptions::new().enforce_header_consistency(true))
+            .map_err(zip_err)?;
         let Some(rel) = safe_name(&entry)? else { continue };
         let size = entry.size();
         total = total.saturating_add(size);
@@ -330,7 +333,9 @@ fn extract_zip(zip_path: &Path, root: &Path) -> AppResult<()> {
     std::fs::create_dir_all(root)?;
     let mut written = 0u64;
     for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(zip_err)?;
+        let mut entry = archive
+            .by_index_with_options(i, zip::ZipReadOptions::new().enforce_header_consistency(true))
+            .map_err(zip_err)?;
         let Some(rel) = safe_name(&entry)? else { continue };
         let rel = match &top {
             Some(top) => match rel.strip_prefix(top) {

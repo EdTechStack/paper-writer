@@ -36,6 +36,19 @@ fn zip_file(path: &Path, entries: &[(&str, &[u8])]) {
     zip.finish().unwrap();
 }
 
+/// Rewrite one entry's local header name so it differs from the central
+/// directory name (same length, so no offsets move).
+fn zip_with_mismatched_local_name(path: &Path, central: &str, local: &str) {
+    assert_eq!(central.len(), local.len());
+    let mut bytes = std::fs::read(path).unwrap();
+    let at = (0..bytes.len().saturating_sub(30 + central.len()))
+        .filter(|&i| bytes[i..i + 4] == *b"PK\x03\x04")
+        .find(|&i| &bytes[i + 30..i + 30 + central.len()] == central.as_bytes())
+        .expect("local file header");
+    bytes[at + 30..at + 30 + local.len()].copy_from_slice(local.as_bytes());
+    std::fs::write(path, bytes).unwrap();
+}
+
 fn make_state(tmp: &Path) -> (AppState, PathBuf) {
     let state = state(tmp);
     let parent = state.paths.projects_default.clone();
@@ -162,6 +175,27 @@ async fn bad_zip_file_is_refused_without_leftovers() {
     let err = import_zip(&state, not_a_zip).await.unwrap_err();
     assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
     assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0, "staging folder removed");
+}
+
+#[tokio::test]
+async fn zip_with_a_different_local_header_name_is_refused() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (state, parent) = make_state(tmp.path());
+    let zip_path = tmp.path().join("mismatch.zip");
+    zip_file(
+        &zip_path,
+        &[
+            ("main.tex", b"\\documentclass{article}\n\\begin{document}x\\end{document}\n"),
+            ("main-01.tex", b"\\section{X}\n"),
+        ],
+    );
+    zip_with_mismatched_local_name(&zip_path, "main-01.tex", "../evil.txt");
+    let err = import_zip(&state, zip_path).await.unwrap_err();
+    assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+    assert!(err.detail.as_deref().is_some_and(|d| d.contains("header inconsistency")), "{err:?}");
+    assert!(!parent.join("evil.txt").exists(), "nothing lands beside the project folder");
+    assert!(!tmp.path().join("evil.txt").exists(), "nothing lands outside the target folder");
+    assert_eq!(std::fs::read_dir(&parent).unwrap().count(), 0, "no folder left behind");
 }
 
 #[test]
