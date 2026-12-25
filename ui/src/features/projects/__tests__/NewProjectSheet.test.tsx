@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import type { CreateProjectParams } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { router } from "~/shell/router";
+import { resetSyncStoreForTests } from "~/features/sync/store";
 import { setBootstrapForTests } from "~/shell/stores";
+import { BackupProjectSheetHost } from "../backupProjectSheet";
 import { NewProjectSheet, openNewProjectSheet, resetTemplatesCacheForTests } from "../NewProjectSheet";
 import {
   defaultLatexTemplateId,
@@ -14,13 +16,43 @@ import {
   validate,
 } from "../newProjectForm";
 import { openNewProject } from "../newProjectRequest";
-import { bootstrapFixture, COUNTS, DEMO, LATEX_TEMPLATES, project, TEMPLATES } from "./fixtures";
+import { bootstrapFixture, COUNTS, DEMO, LATEX_TEMPLATES, project, SEED_NOW, TEMPLATES } from "./fixtures";
+
+const ACCOUNT = { login: "lenahoffmann", name: "Lena Hoffmann", avatar_url: null, needs_reconnect: false };
+const BROWSER = {
+  status: "needs-browser" as const,
+  owner: "lenahoffmann",
+  name: "when-to-retrieve",
+  new_repo_url: "https://github.com/new?name=when-to-retrieve",
+  access_url: "https://github.com/apps/paper-writer/installations/new",
+  installed: false,
+  repo_exists: true,
+};
+const SYNC_SETTINGS = {
+  project_id: "new1",
+  repository: null,
+  backup: true,
+  github_connected: true,
+  status: {
+    project_id: "new1",
+    state: "local-only" as const,
+    last_push_at: null,
+    ahead_by: 0,
+    reason: null,
+    next_retry_at: null,
+    queued: false,
+    milestones_backed_up: 0,
+    conflicts: 0,
+    large_files: [],
+  },
+};
 
 const MATCH = {
   template_id: "uni-ms-thesis",
   label: "Münster template available",
   unofficial: true,
-  disclaimer: "Community template, not endorsed by the University of Münster. Check your examination office's requirements.",
+  disclaimer:
+    "Community template, not endorsed by the University of Münster. Check your examination office's requirements.",
   university: "University of Münster",
 };
 
@@ -45,14 +77,28 @@ describe("new project form logic", () => {
     expect(defaultLatexTemplateId("paper")).toBe("latex-blank");
   });
   it("validates title and template", () => {
-    const base = { title: "", kind: "masters-thesis" as const, engine: "typst" as const, field: "", due: "", language: "en" as const, location: null, github: null };
+    const base = {
+      title: "",
+      kind: "masters-thesis" as const,
+      engine: "typst" as const,
+      field: "",
+      due: "",
+      language: "en" as const,
+      location: null,
+      github: null,
+    };
     expect(validate({ ...base, templateKey: templateKey(TEMPLATES[0]!) }, TEMPLATES).title).toBeTruthy();
-    expect(validate({ ...base, title: "x", templateKey: templateKey(TEMPLATES[1]!) }, TEMPLATES).template).toBeTruthy();
+    expect(
+      validate({ ...base, title: "x", templateKey: templateKey(TEMPLATES[1]!) }, TEMPLATES).template,
+    ).toBeTruthy();
     expect(validate({ ...base, title: "x", templateKey: templateKey(TEMPLATES[0]!) }, TEMPLATES)).toEqual({});
   });
   it("lists the components a template still needs", () => {
     expect(requiredComponents(TEMPLATES[0], true)).toEqual([]);
-    expect(requiredComponents({ ...TEMPLATES[0]!, installed: false }, false)).toEqual(["typst-engine", "template:uni-ms-thesis"]);
+    expect(requiredComponents({ ...TEMPLATES[0]!, installed: false }, false)).toEqual([
+      "typst-engine",
+      "template:uni-ms-thesis",
+    ]);
     expect(requiredComponents({ ...TEMPLATES[3]!, installed: false }, true)).toEqual([]); // built-in
     expect(requiredComponents(LATEX_TEMPLATES[0], true, "latex", false)).toEqual(["tex"]);
     expect(requiredComponents(LATEX_TEMPLATES[0], true, "latex", true)).toEqual([]);
@@ -74,7 +120,74 @@ describe("00C sheet", () => {
       },
     });
   });
-  afterEach(() => clearMocks());
+  afterEach(() => {
+    clearMocks();
+    resetSyncStoreForTests();
+  });
+
+  for (const engine of ["typst", "latex"] as const)
+    it(`leaves no layer after Create → backup sheet → Later (${engine})`, async () => {
+      resetTemplatesCacheForTests();
+      setBootstrapForTests(bootstrapFixture({ github: ACCOUNT, frozen_now: SEED_NOW, demo: false }));
+      mockCommands({
+        templates_list: () => [...TEMPLATES.filter((t) => t.engine === "typst"), ...LATEX_TEMPLATES],
+        templates_match_university: () => MATCH,
+        projects_list: () => ({ projects: DEMO, counts: COUNTS }),
+        projects_create: (a) =>
+          project({ id: "new1", title: (a as { params: CreateProjectParams }).params.title }),
+        latex_status: () => ({
+          managed: null,
+          system: [],
+          use_system: null,
+          auto_install: true,
+          disk_bytes: 0,
+          download_bytes: 205 << 20,
+        }),
+        components_plan: () => ({
+          items: [
+            {
+              id: "tex",
+              label: "TeX Live",
+              detail: "pdfLaTeX · XeLaTeX · LuaLaTeX · biber",
+              version: "2026",
+              installed_version: null,
+              size: 205 << 20,
+              installed_size: 544 << 20,
+              state: { phase: "not-installed" },
+            },
+          ],
+          download_size: 205 << 20,
+          installed_size: 544 << 20,
+          offline: false,
+        }),
+        components_install: () => null,
+        sync_connect: () => BROWSER,
+        sync_disconnect: () => SYNC_SETTINGS,
+        sync_settings: () => SYNC_SETTINGS,
+      });
+
+      render(() => (
+        <>
+          <NewProjectSheet />
+          <BackupProjectSheetHost />
+        </>
+      ));
+      openNewProjectSheet();
+      await screen.findByText("Uni Münster");
+      if (engine === "latex") {
+        fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
+        expect(await screen.findByText("Downloading LaTeX")).toBeInTheDocument();
+      }
+      fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), {
+        target: { value: "Adaptive Retrieval" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      const later = await screen.findByRole("button", { name: "Later" });
+      fireEvent.click(later);
+      await waitFor(() => expect(document.querySelectorAll("[data-overlay-layer]")).toHaveLength(0), {
+        timeout: 5000,
+      });
+    }, 10000);
 
   it("blocks ⌘↩ with an empty title, then creates with the profile defaults", async () => {
     render(() => <NewProjectSheet />);
@@ -101,7 +214,9 @@ describe("00C sheet", () => {
       language: "en",
       due: null,
     });
-    await waitFor(() => expect(router.current()).toMatchObject({ kind: "project", projectId: "new1", view: "manuscript" }));
+    await waitFor(() =>
+      expect(router.current()).toMatchObject({ kind: "project", projectId: "new1", view: "manuscript" }),
+    );
   });
 
   it("takes the prefill from openNewProject (templates gallery) and follows the kind", async () => {
@@ -113,9 +228,17 @@ describe("00C sheet", () => {
     expect(screen.getByText("25–60 pages · chapters")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /^Paper$/ }));
     expect(screen.getByText("Plain Report")).toBeInTheDocument();
-    fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), { target: { value: "A paper" } });
+    fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), {
+      target: { value: "A paper" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    await waitFor(() => expect(created.at(-1)).toMatchObject({ kind: "paper", template_id: "plain-report", template_variant: null }));
+    await waitFor(() =>
+      expect(created.at(-1)).toMatchObject({
+        kind: "paper",
+        template_id: "plain-report",
+        template_variant: null,
+      }),
+    );
   });
 
   it("picks LaTeX, shows the inline install and creates with the LaTeX Thesis", async () => {
@@ -124,7 +247,14 @@ describe("00C sheet", () => {
       templates_list: () => [...TEMPLATES.filter((t) => t.engine === "typst"), ...LATEX_TEMPLATES],
       templates_match_university: () => MATCH,
       projects_list: () => ({ projects: DEMO, counts: COUNTS }),
-      latex_status: () => ({ managed: null, system: [], use_system: null, auto_install: true, disk_bytes: 0, download_bytes: 205 << 20 }),
+      latex_status: () => ({
+        managed: null,
+        system: [],
+        use_system: null,
+        auto_install: true,
+        disk_bytes: 0,
+        download_bytes: 205 << 20,
+      }),
       components_plan: () => ({
         items: [
           {
@@ -154,10 +284,16 @@ describe("00C sheet", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
     expect(await screen.findByText("Downloading LaTeX")).toBeInTheDocument();
     expect(screen.getAllByText("LaTeX Thesis").length).toBeGreaterThan(0);
-    fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), { target: { value: "A LaTeX thesis" } });
+    fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), {
+      target: { value: "A LaTeX thesis" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() =>
-      expect(created.at(-1)).toMatchObject({ engine: "latex", template_id: "latex-thesis", kind: "masters-thesis" }),
+      expect(created.at(-1)).toMatchObject({
+        engine: "latex",
+        template_id: "latex-thesis",
+        kind: "masters-thesis",
+      }),
     );
   });
 

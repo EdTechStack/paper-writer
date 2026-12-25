@@ -35,10 +35,21 @@ export function createPresence(open: Accessor<boolean>, opts: PresenceOptions) {
   const [exiting, setExiting] = createSignal(false);
   let el: HTMLElement | undefined;
   let token = 0;
+  // Inline value before the exit locked the layer; restored on re-open.
+  let savedPointerEvents: string | undefined;
   // Only a presence that is open from the start may skip its first enter.
   let skipFirstEnter = opts.appear === false && untrack(open);
 
   const settle = (node: HTMLElement) => move(node, { opacity: 1, x: 0, y: 0, scale: 1 }, "snappy");
+  const lockPointer = (node: HTMLElement) => {
+    if (savedPointerEvents === undefined) savedPointerEvents = node.style.pointerEvents;
+    node.style.pointerEvents = "none";
+  };
+  const restorePointer = (node: HTMLElement) => {
+    if (savedPointerEvents === undefined) return;
+    node.style.pointerEvents = savedPointerEvents;
+    savedPointerEvents = undefined;
+  };
 
   createEffect(
     on(open, (isOpen, wasOpen) => {
@@ -48,18 +59,22 @@ export function createPresence(open: Accessor<boolean>, opts: PresenceOptions) {
         setExiting(false);
         setMounted(true);
         if (wasOpen === undefined) return;
+        if (el) restorePointer(el);
         if (wasExiting && el) (opts.reenter ?? settle)(el);
         return;
       }
       if (wasOpen === undefined) return;
       if (!el || !opts.exit) {
+        savedPointerEvents = undefined;
         setMounted(false);
         return;
       }
       setExiting(true);
+      lockPointer(el);
       const c = opts.exit(el);
       const finish = () => {
         if (t === token) {
+          savedPointerEvents = undefined;
           setExiting(false);
           setMounted(false);
         }
@@ -71,6 +86,7 @@ export function createPresence(open: Accessor<boolean>, opts: PresenceOptions) {
 
   const ref = (node: HTMLElement) => {
     el = node;
+    savedPointerEvents = undefined;
     if (!opts.enter) return;
     if (skipFirstEnter) {
       skipFirstEnter = false;

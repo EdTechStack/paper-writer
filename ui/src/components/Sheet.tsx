@@ -82,15 +82,17 @@ export function Sheet(props: SheetProps) {
   // sheet below the top one) scales to 0.98 and dims; closing the top returns it.
   const id = createId("sheet");
   let lastCovered: boolean | undefined;
+  // An exiting sheet is not in the stack: a new sheet opening during its exit
+  // must not count it as covered and interrupt the exit animation.
   createEffect(() => {
-    if (presence.mounted()) {
+    if (presence.mounted() && !presence.exiting()) {
       setSheetStack((list) => (list.includes(id) ? list : [...list, id]));
     } else {
       setSheetStack((list) => list.filter((entry) => entry !== id));
     }
   });
   createEffect(() => {
-    if (!presence.mounted() || !sheet) {
+    if (!presence.mounted() || presence.exiting() || !sheet) {
       lastCovered = undefined;
       return;
     }
@@ -126,7 +128,12 @@ export function Sheet(props: SheetProps) {
   return (
     <Show when={presence.mounted()}>
       <Portal mount={overlayRoot()}>
-        <div ref={presence.ref} class={s.layer} data-overlay-layer style={{ "padding-top": props.top ?? "var(--sheet-top)" }}>
+        <div
+          ref={presence.ref}
+          class={s.layer}
+          data-overlay-layer
+          style={{ "padding-top": props.top ?? "var(--sheet-top)" }}
+        >
           <div
             ref={scrim}
             class={cx(s.scrim, props.scrim === "light" && s.scrimLight)}
