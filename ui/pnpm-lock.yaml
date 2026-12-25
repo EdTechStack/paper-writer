@@ -101,7 +101,7 @@ importers:
         specifier: ^8.75.0
         version: 8.77.0(eslint@10.17.0)(typescript@5.9.3)
       vite:
-        specifier: ~8.3.7
+        specifier: ^8.3.7
         version: 8.3.8(@types/node@24.19.2)
       vite-plugin-solid:
         specifier: ^2.11.15
