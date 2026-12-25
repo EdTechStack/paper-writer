@@ -62,7 +62,7 @@ pub fn parse_feed(xml: &str) -> Vec<Entry> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                let name = String::from_utf8_lossy(e.name().as_ref()).into_owned();
+                let name = e.name().as_ref().to_string();
                 if name == "entry" {
                     cur = Some(Entry::default());
                 }
@@ -72,21 +72,21 @@ pub fn parse_feed(xml: &str) -> Vec<Entry> {
                 path.push(name);
             }
             Ok(Event::Empty(e)) => {
-                if e.name().as_ref() == b"link" {
+                if e.name().as_ref() == "link" {
                     link(&e, cur.as_mut());
                 }
             }
             Ok(Event::Text(t)) => {
                 let Some(entry) = cur.as_mut() else { continue };
-                let text = t.decode().map(|s| s.into_owned()).unwrap_or_default();
-                let text = quick_xml::escape::unescape(&text).map(|s| s.into_owned()).unwrap_or(text);
+                let raw = t.into_inner();
+                let text =
+                    quick_xml::escape::unescape(&raw).map(|s| s.into_owned()).unwrap_or_else(|_| raw.into_owned());
                 push_text(entry, &path, &text);
             }
             Ok(Event::GeneralRef(r)) => {
                 // `&amp;` etc. arrive separately from the text around them in quick-xml ≥ 0.38.
                 let Some(entry) = cur.as_mut() else { continue };
-                let name = String::from_utf8_lossy(r.as_ref()).into_owned();
-                let ch = match name.as_str() {
+                let ch = match r.as_ref() {
                     "amp" => "&".to_string(),
                     "lt" => "<".into(),
                     "gt" => ">".into(),
@@ -101,12 +101,12 @@ pub fn parse_feed(xml: &str) -> Vec<Entry> {
             }
             Ok(Event::CData(t)) => {
                 if let Some(entry) = cur.as_mut() {
-                    push_text(entry, &path, &String::from_utf8_lossy(&t));
+                    push_text(entry, &path, t.as_ref());
                 }
             }
             Ok(Event::End(e)) => {
                 path.pop();
-                if e.name().as_ref() == b"entry"
+                if e.name().as_ref() == "entry"
                     && let Some(entry) = cur.take()
                     && !entry.id.is_empty()
                     && entry.title.trim() != "Error"
@@ -162,10 +162,10 @@ fn link(e: &quick_xml::events::BytesStart<'_>, entry: Option<&mut Entry>) {
     let mut href = None;
     let mut title = None;
     for a in e.attributes().flatten() {
-        let v = String::from_utf8_lossy(&a.value).into_owned();
+        let v = a.value.to_string();
         match a.key.as_ref() {
-            b"href" => href = Some(v),
-            b"title" => title = Some(v),
+            "href" => href = Some(v),
+            "title" => title = Some(v),
             _ => {}
         }
     }
@@ -230,6 +230,36 @@ mod tests {
         assert_eq!(published.journal_ref.as_deref(), Some("Array 32 (2026) 101399"));
         assert!(parse_feed(&fixture("not-found.xml")).is_empty());
         assert!(parse_feed("<not xml").is_empty());
+    }
+
+    #[test]
+    fn keeps_entities_cdata_and_whitespace() {
+        let feed = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2401.00001v2</id>
+    <title>  A&amp;B:&#233;tude  </title>
+    <summary><![CDATA[We test <tags> & raw text.]]></summary>
+    <author><name>Renée O'Neill</name></author>
+    <published>2024-01-02T03:04:05Z</published>
+    <arxiv:doi>10.5555/2024.0001</arxiv:doi>
+    <arxiv:journal_ref>
+  Array 32 (2026) 101399
+</arxiv:journal_ref>
+    <link href="https://arxiv.org/pdf/2401.00001v2" title="pdf"/>
+  </entry>
+</feed>"#;
+        let entries = parse_feed(feed);
+        assert_eq!(entries.len(), 1);
+        let e = &entries[0];
+        assert_eq!(e.id, "2401.00001");
+        assert_eq!(e.title, "A&B:étude");
+        assert_eq!(e.summary, "We test <tags> & raw text.");
+        assert_eq!(e.authors, vec!["Renée O'Neill"]);
+        assert_eq!(e.published, "2024-01-02T03:04:05Z");
+        assert_eq!(e.doi.as_deref(), Some("10.5555/2024.0001"));
+        assert_eq!(e.journal_ref.as_deref(), Some("Array 32 (2026) 101399"));
+        assert_eq!(e.pdf.as_deref(), Some("https://arxiv.org/pdf/2401.00001v2"));
     }
 
     #[test]
