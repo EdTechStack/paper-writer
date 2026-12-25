@@ -88,7 +88,7 @@ wiremock.workspace = true
 rusqlite.workspace = true
 # Updater endpoint test: a mock Tauri app + a real minisign key pair.
 tauri = { workspace = true, features = ["test"] }
-minisign = "0.7"
+minisign = "0.11"
 base64 = "0.22"
 
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -29,7 +29,7 @@ flate2 = "1"
 [dev-dependencies]
 tempfile.workspace = true
 wiremock.workspace = true
-minisign = "0.7"
+minisign = "0.11"
 engine-host.workspace = true
 templates.workspace = true
 store.workspace = true
