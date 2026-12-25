@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0-rc.6] - 2026-12-25
+
 ### Fixed
 
 - No more Keychain password dialogs after updates or during backups: the GitHub
