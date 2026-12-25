@@ -72,14 +72,18 @@ categories, pinned posts and the social preview are manual (see the launch
 checklist).
 
 Rules on `main`: pull request required, linear history, the **CI summary** check
-required, no force push, no deletion. Tags `v*` cannot be moved or deleted. The
+required, no force push, no deletion. A PR does not have to be up to date with
+`main` before it merges, so one merge never re-tests the other open PRs; CI on
+`main` catches two PRs that break each other. `gh pr merge --auto --squash` merges
+a PR as soon as it is green. Tags `v*` cannot be moved or deleted. The
 owner (repository admin) has a bypass so `cargo xtask release --push` can land
 the release commit and tag.
 
 ## Every release
 
 1. Update `CHANGELOG.md` under `## [Unreleased]` in user words.
-2. Make sure `main` is green on CI.
+2. Make sure `main` is green on CI, including last night's release build. Tags
+   run only `release-app.yml`, not the tests again.
 3. `cargo xtask release <version> --dry-run` and read the edits.
 4. `cargo xtask release <version> --push`.
 5. Approve the `release` environment when GitHub asks.
@@ -96,6 +100,9 @@ marked "latest"; the fixed `components-current` release only holds
 
 ## If something goes wrong
 
+- A macOS job was cancelled after about 15 minutes without a runner: nothing to do,
+  `rerun-lost-jobs.yml` starts it again (up to 6 attempts). A retried release job
+  asks for your approval again.
 - Bad app release: publish a fixed patch. Never delete or move a release that
   installed apps may already have updated from.
 - Bad components: publish a new `components-YYYY.MM.N`; `components-current`
