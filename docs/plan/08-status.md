@@ -7,7 +7,8 @@ Run dir: `madrid/.context/08/run`. Designs: `madrid/.context/08/design`.
 Gate 1 passed (2026-12-23): owner accepted the split and all recommendations and asked for an autonomous run with no
 further questions; review in the morning. Gate 2 is provisional (orchestrator approves, owner reviews later).
 Orchestrator runs on Opus 5.6 (owner OK).
-**Review done 2026-12-24. The run pauses here: next is the owner's review, then `08-launch-checklist.md`.**
+Review done 2026-12-24. Mac 0.9.0 shipped on 2026-12-25 and is merged in; the owner asked for the pull request.
+**Next: merge the pull request (before Issue 9, which builds on this branch), then `08-launch-checklist.md`.**
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI installer; no release, no tag, no merge to `main`.
@@ -34,7 +35,8 @@ built the slices itself.
 | integrate | done, see "Checks" |
 
 ## Checks
-Windows runs on GitHub (Windows Server 2025 x64, Windows 11 ARM), all on `08/lead`.
+Windows runs on GitHub (Windows Server 2025 x64, Windows 11 ARM), all on `08/lead`, before Mac 0.9.0 was merged in. The
+numbers after that are in the pull request.
 
 | Check | Result |
 |---|---|
@@ -62,13 +64,11 @@ nothing at all while it waits.
 
 Never run: a release (`release-app.yml` is only linted), the auto-update, a real PC with a person at it.
 
-## Fixes that Mac 0.9.0 needs too
-Found in the Windows runs, present on `main`:
-- `f93701d` (`tauri.conf.json`): in a release the editor has no syntax colours and no spelling marks.
-- `35bda62` (`draw.ts`, `write/mod.rs`): with "Reduce motion" a new highlight is invisible; text recovered after a crash
-  may not be compiled until the next key.
-- `f96ee0f`: the restore sheet or an autosave can fail while a file is being replaced.
-- `components/lib/sources.sh`: the TeX pack lacks packages for marked changes and PDF/A; needs a components release.
+## Merge with Mac 0.9.0
+- The Mac fixes found here (release CSP, reduced motion, first build, `settled`, folder names in LaTeX, TeX pack) shipped
+  in 0.9.0. The branch keeps its own version of those files.
+- Sign-ins: `tw_core::keychain` is the one place for secrets. On the Mac it is Apple's `security` tool as in 0.9.0, on
+  Windows the Credential Manager. Same names and checks on both.
 
 ## Notes
 - 2026-12-23: Mac was on battery at 10 % when the run started. If it stopped, resume from here.

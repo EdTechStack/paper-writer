@@ -221,7 +221,7 @@ On Windows these become `http://<scheme>.localhost/…`. CSP allows exactly thes
 └── cache/                  thumbnails and PDF tiles (LRU, capped)
 
 ~/Library/Logs/Paper Writer/   rolling logs, 7 days; crash/ for crash reports
-Keychain: service "Paper Writer" — GitHub App token and Overleaf token
+Keychain: services "Paper Writer GitHub" and "Paper Writer Overleaf" (Credential Manager on Windows)
 ```
 
 ### 4.2 Project folder

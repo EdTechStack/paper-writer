@@ -286,7 +286,8 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 │   └── cache/font-index.json  # engine's font face index (path+size+mtime keyed), safe to delete
 └── cache/                     # thumbnails, pdf tiles (LRU, max 1 GB), safe to delete
 ~/Library/Logs/Paper Writer/  # rolling logs (7 days)
-Keychain: service "Paper Writer", account "github:<login>", the GitHub App user token (+ refresh token, expiry)
+Keychain (through /usr/bin/security, so ad-hoc updates never prompt): service "Paper Writer GitHub", account "github:<login>",
+  the GitHub App user token (+ refresh token, expiry); service "Paper Writer Overleaf", account "overleaf"
 ```
 
 On Windows the same tree is `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\` (`%LOCALAPPDATA%\Paper Writer` is where
@@ -732,7 +733,10 @@ Mandatory techniques: release profile with LTO; lazy-load route chunks (CodeMirr
 ## 11. Security & privacy
 
 - No telemetry, no analytics. Network calls only to: GitHub (auth/API/git), Crossref, arXiv, Unpaywall (with the user's email only if they provide one, default none), Semantic Scholar, the components host, Typst Universe (packages).
-- GitHub token only in Keychain; never written to disk/logs. Git push uses the token via credential callback in memory.
+- GitHub token only in Keychain (Credential Manager on Windows); never written to disk/logs. Git push uses the token via credential callback in memory.
+  Items are created and read through Apple's `security` tool (owner decision 2026-12-25, no Developer ID): the
+  tool owns them, so ad-hoc signed updates never ask for the Mac password (same as `gh`). Trade-off: any program
+  running as the user can read them through the tool. Secrets go to the tool as hex on stdin, never on a command line.
 - All downloaded components verified (sha256 + minisign). Engine runs with minimal environment and no network except package downloads (allow-list `packages.typst.org`).
 - Tauri capabilities: restrict FS scope to project folders + app data; CSP locked to `self` + custom schemes; no remote content in the webview.
 - PDFs are untrusted input: PDFium is fuzz-hardened; render in `spawn_blocking` with timeouts. Metadata from APIs is sanitized (no HTML injection; render as text).

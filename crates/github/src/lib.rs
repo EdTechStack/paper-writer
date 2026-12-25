@@ -13,4 +13,4 @@ pub use config::Endpoints;
 pub use device::{CancelToken, DeviceCodeResponse, DeviceFlow, PollOutcome};
 pub use model::*;
 pub use service::{GithubConfig, GithubService, RepoWait, StoredAccount, repo_wait_timeout};
-pub use token::{KeychainStore, MemoryStore, StoredToken, TokenGrant, TokenStore};
+pub use token::{KEYCHAIN_UNREADABLE, KeychainStore, MemoryStore, StoredToken, TokenGrant, TokenStore};

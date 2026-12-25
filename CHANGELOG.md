@@ -20,8 +20,60 @@ All notable changes to Paper Writer are documented here. The format follows
 ### Fixed
 
 - File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
-- The TeX pack holds the packages that marked-change PDFs and PDF/A export need.
 - The sidebar highlight sits in the right place at every interface size.
+
+## [0.9.0] - 2026-12-25
+
+First public release. Everything below was tested in the release candidates
+0.9.0-rc.3 to rc.6.
+
+### Added
+
+- Paper Writer: write a thesis or paper in Typst or LaTeX in one calm, native
+  macOS app.
+- Live preview with fast Typst rendering and a LaTeX quick-preview loop.
+- Research library: import PDFs, search their text, read them beside the draft,
+  and keep notes and highlights linked to the text.
+- Citation support: BibTeX and CSL styles, the citation studio, and one-click
+  export of the bibliography.
+- Templates for common thesis formats, including a German university template,
+  with a guided start for a new project.
+- Version history with named milestones and restore, stored locally.
+- GitHub backup: every project gets its own private repository, using the
+  GitHub App with access only to the repositories you choose. The sign-in stays
+  in the macOS Keychain and updates never ask for your password.
+- Export for submission: PDF (including PDF/A), DOCX and LaTeX source.
+- On-demand components: Typst engine, TeX Live 2026, thesis fonts, citation
+  styles, spelling dictionaries and templates are verified downloads, not part
+  of the app bundle.
+- Automatic updates through the built-in updater.
+- Paper Writer is free and open source under MIT or Apache-2.0.
+
+## [0.9.0-rc.6] - 2026-12-25
+
+### Fixed
+
+- No more Keychain password dialogs after updates or during backups: the GitHub
+  and Overleaf sign-ins are now stored through Apple's `security` tool, which
+  keeps access across every Paper Writer update. Sign in to GitHub once more
+  after updating (Settings › Account › Reconnect).
+
+## [0.9.0-rc.5] - 2026-12-24
+
+### Fixed
+
+- After an update, macOS asks only once whether Paper Writer may use the GitHub
+  sign-in in the Keychain, and Paper Writer explains the dialog first. Choosing
+  Deny no longer brings the dialog back again and again: backups pause, and
+  Settings › Account offers Allow Access….
+- The editor shows syntax colours and spelling marks again (release builds
+  blocked WebAssembly).
+- With Reduce Motion on, a new highlight in a PDF is visible right away.
+- Text recovered after a crash is compiled without waiting for the next key.
+- Restore, compare and autosave no longer fail while a file is being replaced.
+- LaTeX builds a PDF even when a folder name contains `~`, `%` or `#`.
+- TeX Live includes the packages for marked changes and PDF/A export; an
+  installed TeX Live is offered the update in Settings.
 
 ## [0.9.0-rc.4] - 2026-12-23
 

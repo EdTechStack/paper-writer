@@ -6,7 +6,8 @@ pub struct GithubAccount {
     pub name: Option<String>,
     /// Local cached avatar (`twthumb://avatar/<login>`), falls back to initials.
     pub avatar_url: Option<String>,
-    /// The sign-in expired (refresh token expired or refused): show "Reconnect".
+    /// The sign-in expired (refresh token expired or refused) or is missing from the
+    /// Keychain: show "Reconnect".
     pub needs_reconnect: bool,
     /// GitHub user id (known after sign-in; older sign-ins learn it on the next refresh).
     #[serde(default)]

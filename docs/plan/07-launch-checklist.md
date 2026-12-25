@@ -262,9 +262,13 @@ cargo xtask release 0.9.0-rc.4 --push
 - [ ] On the installed rc.3: **Paper Writer › Check for Updates…** finds rc.4,
       downloads quietly, and **Restart to Update** relaunches into rc.4.
 - [ ] About shows `0.9.0 (rc.4)`; no error row, no modal while typing.
-- [ ] Note whether macOS asks for Keychain access (GitHub/Overleaf tokens) after
-      the update. Ad-hoc builds get a new code identity per release, so one
-      "Always Allow" prompt per update is a known limit until a Developer ID.
+- [ ] No Keychain dialog after the update. rc.3–rc.5 stored tokens in items owned
+      by the app build, so every ad-hoc update asked again (several times per
+      launch). From rc.6 tokens go through Apple's `security` tool (owner,
+      2026-12-25: no Developer ID). Update rc.5 → rc.6: Settings › Account says
+      "Reconnect"; sign in once; then no dialog on launch, backup or the next update.
+      Optionally delete the old `github:<login>` items ("Paper Writer", "Thesis
+      Writer") in Keychain Access.
 - [ ] This proves an ad-hoc signed app replaces itself; if it fails, stop the
       launch and fix the updater before the public release.
 

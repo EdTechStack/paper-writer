@@ -1788,7 +1788,10 @@ export type GithubAccount = {
 	name: string | null,
 	/**  Local cached avatar (`twthumb://avatar/<login>`), falls back to initials. */
 	avatar_url: string | null,
-	/**  The sign-in expired (refresh token expired or refused): show "Reconnect". */
+	/**
+	 *  The sign-in expired (refresh token expired or refused) or is missing from the
+	 *  Keychain: show "Reconnect".
+	 */
 	needs_reconnect: boolean,
 	/**  GitHub user id (known after sign-in; older sign-ins learn it on the next refresh). */
 	id?: number | null,

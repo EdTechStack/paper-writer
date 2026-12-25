@@ -258,7 +258,7 @@ function GithubSection() {
   const subtitle = (a: GithubAccount | null | undefined) =>
     a
       ? a.needs_reconnect
-        ? `@${a.login} · Your sign-in expired. Reconnect to keep backing up.`
+        ? `@${a.login} · Reconnect to keep backing up to GitHub.`
         : `@${a.login}${a.name ? ` · ${a.name}` : ""} · signed in`
       : "Back up every version to a private repository you own.";
 
