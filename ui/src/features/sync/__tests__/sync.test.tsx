@@ -8,7 +8,7 @@ import { router } from "~/shell/router";
 import { setBootstrapForTests, setProjectsForTests } from "~/shell/stores";
 import { BackupIndicator } from "../BackupIndicator";
 import { SyncBanners } from "../Banners";
-import { ConflictSheetHost } from "../ConflictSheet";
+import { ConflictSheetHost, prose } from "../ConflictSheet";
 import { OpenFromGithubHost } from "../OpenFromGithub";
 import { closeOpenFromGithub, openOpenFromGithub } from "../openFromGithubRequest";
 import { SyncPane } from "../SyncPane";
@@ -123,6 +123,15 @@ describe("sidebar cloud", () => {
     render(() => <BackupIndicator />);
     const button = screen.getByRole("button", { name: /Backup: Only on this Mac/ });
     expect(button).toHaveAttribute("data-tone", "off");
+  });
+});
+
+describe("conflict prose", () => {
+  it("removes nested label markup until stable and keeps plain angle brackets", () => {
+    expect(prose("<scr<label>ipt>x")).toBe("x");
+    expect(prose("see @citekey")).toBe("see");
+    expect(prose("<label>note")).toBe("note");
+    expect(prose("a < b and c > d")).toBe("a < b and c > d");
   });
 });
 

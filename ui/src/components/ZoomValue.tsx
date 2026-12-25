@@ -10,7 +10,7 @@ import s from "./ZoomValue.module.css";
 
 /** "150", "150%", " 87.5 % " → 150 / 87.5; `null` for anything that is not a positive number. */
 export function parsePercent(v: string): number | null {
-  const n = Number.parseFloat(v.replace(",", ".").replace("%", "").trim());
+  const n = Number.parseFloat(v.replace(",", ".").replaceAll("%", "").trim());
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
