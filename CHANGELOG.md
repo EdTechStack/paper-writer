@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-25
+
 First public release. Everything below was tested in the release candidates
 0.9.0-rc.3 to rc.6.
 
