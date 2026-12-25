@@ -9,10 +9,10 @@ Gate 1 passed (2026-12-25). No gate 2 (no visible change). Building.
 ## Slices
 | Slice | Wave | State | Branch |
 |---|---|---|---|
-| freeze | 1 | not started | `10/freeze` |
-| npm | 1 | not started | `10/npm` |
-| codeql | 1 | not started | `10/codeql` |
-| rust | 1 | not started | `10/rust` |
+| freeze | 1 | merged (6a38db8) | `10/freeze` |
+| npm | 1 | running | `10/npm` |
+| codeql | 1 | running | `10/codeql` |
+| rust | 1 | running | `10/rust` |
 | rust-extra | 2 | waits for rust | `10/rust-extra` |
 
 ## Owner decisions
