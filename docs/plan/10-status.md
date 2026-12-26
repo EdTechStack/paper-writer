@@ -5,7 +5,7 @@ Run dir: `sydney/.context/10/run`. Baseline snapshots of `main`: `sydney/.contex
 
 ## Phase
 Gate 1 passed (2026-12-25). No gate 2 (no visible change). Review done (2026-12-26), nothing pushed. `main` with Windows and
-Linux is merged in (2026-12-26). Next: pull request.
+Linux is merged in. The pull request is open (2026-12-26); alerts close after the merge and the next CodeQL run.
 
 ## Slices
 | Slice | Wave | State | Branch |
