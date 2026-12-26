@@ -399,6 +399,10 @@ export const commands = {
 	libraryAddToProject: (fromProject: string, citekeys: string[], toProject: string) => typedError<number, AppError>(__TAURI_INVOKE("library_add_to_project", { fromProject, citekeys, toProject })),
 	/**  Merge duplicates (`merge` is folded into `keep`; its citations are rewritten). */
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
+	/**  §5: printed label of every PDF page and where the labels come from. */
+	libraryPrintedPages: (projectId: string, citekey: string) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_printed_pages", { projectId, citekey })),
+	/**  §5: "This page is printed as page …" (`printed = None` clears the manual value). */
+	librarySetFirstPage: (projectId: string, citekey: string, pdfPage: number, printed: string | null) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_set_first_page", { projectId, citekey, pdfPage, printed })),
 	/**  §8: download one paper's missing PDF (source_url, arXiv or open-access DOI). */
 	libraryDownloadPdf: (projectId: string, citekey: string) => typedError<PaperDetail, AppError>(__TAURI_INVOKE("library_download_pdf", { projectId, citekey })),
 	/**  §8: "Download missing PDFs (12)" — queued in the background, progress on `import://progress`. */
@@ -990,8 +994,10 @@ export type CitationRow = {
 
 /**  Settings › Citations (Issue 3 §10). */
 export type CitationSettings = {
-	/**  CSL style id known to Typst for new projects (`ieee`, `apa`, `chicago-author-date`). */
-	default_style?: string,
+	/**  Style for new projects (Issue 11 G2); `None` = Template default. */
+	default_style?: string | null,
+	/**  The user picked `default_style` themselves (Issue 11): an old stored `ieee` reads as `None` once. */
+	default_style_user_set?: boolean,
 	/**  Cite key pattern; tokens `{author}`, `{year}`, `{shorttitle}` (Issue 3 §1.2). */
 	citekey_pattern?: string,
 	/**  "Citation autocomplete": trigger the library `@` provider while typing. */
@@ -3109,6 +3115,15 @@ export type PreviewWindowState = {
 	height: number | null,
 	/**  1.0 = 100 %; `None` = fit width. */
 	zoom: number | null,
+};
+
+export type PrintedPageSource = "manual" | "label" | "entry" | "pdf";
+
+export type PrintedPages = {
+	/**  One printed label per PDF page; empty = no printed page (web page, no PDF). */
+	labels: string[],
+	/**  Which rule produced the labels; `None` when there are no labels. */
+	source: PrintedPageSource | null,
 };
 
 /**  `profile.toml`, filled during onboarding 11B (all fields optional: "I'll do this later"). */

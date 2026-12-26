@@ -301,6 +301,30 @@ pub async fn cite_candidates(state: State<'_, AppState>, project_id: ProjectId) 
     svc::cite_candidates(&state, project_id).await
 }
 
+/// §5: printed label of every PDF page and where the labels come from.
+#[tauri::command]
+#[specta::specta]
+pub async fn library_printed_pages(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    citekey: String,
+) -> AppResult<crate::services::printed_pages::PrintedPages> {
+    crate::services::printed_pages::printed_pages(&state, project_id, citekey).await
+}
+
+/// §5: "This page is printed as page …" (`printed = None` clears the manual value).
+#[tauri::command]
+#[specta::specta]
+pub async fn library_set_first_page(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    citekey: String,
+    pdf_page: u32,
+    printed: Option<String>,
+) -> AppResult<crate::services::printed_pages::PrintedPages> {
+    crate::services::printed_pages::set_first_page(&state, project_id, citekey, pdf_page, printed).await
+}
+
 /// §8: download one paper's missing PDF (source_url, arXiv or open-access DOI).
 #[tauri::command]
 #[specta::specta]

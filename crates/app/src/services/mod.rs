@@ -21,6 +21,7 @@ pub mod library_index;
 pub mod library_pdf;
 pub mod notes;
 pub mod overleaf;
+pub mod printed_pages;
 pub mod projects;
 pub mod reader;
 pub mod search;
