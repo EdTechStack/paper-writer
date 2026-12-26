@@ -265,6 +265,115 @@ pub fn style_name(id: &str) -> String {
     id.to_string()
 }
 
+/// A page text that could not be rewritten (or restored), for the toast detail list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StylePlace {
+    /// Project-relative file (`chapters/03-retrieval.typ`).
+    pub file: String,
+    /// Chapter label ("Ch 3") or the file stem.
+    pub chapter: String,
+    /// 1-based line of the page text.
+    pub line: u32,
+    /// The page text as written.
+    pub text: String,
+}
+
+/// What `citations_set_style` changed (Issue 11 §2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StyleChange {
+    pub old_style: String,
+    pub new_style: String,
+    /// Number of recognised page texts rewritten.
+    pub adjusted: u32,
+    /// Page texts that are not one of the recognised forms.
+    pub unrecognised: Vec<StylePlace>,
+    /// Token for `citations_undo_style`.
+    pub undo_token: String,
+}
+
+/// What `citations_undo_style` restored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StyleUndo {
+    pub restored: u32,
+    /// Places whose text changed after the style change (never overwritten).
+    pub failed: Vec<StylePlace>,
+}
+
+/// A style file added to the project (`styles/<name>.csl`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StyleFile {
+    /// Style id to pass to `citations_set_style` (`styles/<name>.csl`).
+    pub id: String,
+    /// Name shown in the picker (from the file name).
+    pub name: String,
+    /// Project-relative path (`styles/<name>.csl`).
+    pub path: String,
+}
+
+/// Field → suggested citation style (Issue 11 C9). English and German field
+/// names; unknown fields give no hint.
+pub fn field_hint(field: &str) -> Option<&'static str> {
+    let norm = field.trim().to_lowercase();
+    let norm = norm.split(['(', '/', ',']).next().unwrap_or(&norm).trim();
+    let has = |words: &[&str]| words.iter().any(|w| norm.contains(w));
+    const PSYCHOLOGY: &[&str] = &[
+        "psychology",
+        "psychologie",
+        "education",
+        "pädagogik",
+        "pedagogy",
+        "social sciences",
+        "sozialwissenschaften",
+        "soziologie",
+        "sociology",
+        "business",
+        "wirtschaftswissenschaften",
+        "bwl",
+        "economics",
+        "volkswirtschaftslehre",
+        "vWL",
+    ];
+    const COMPUTER: &[&str] = &[
+        "computer science",
+        "informatik",
+        "engineering",
+        "ingenieurwesen",
+        "ingenieurwissenschaften",
+        "electrical engineering",
+        "elektrotechnik",
+        "software engineering",
+        "computer engineering",
+        "data science",
+    ];
+    const LANGUAGES: &[&str] = &[
+        "languages",
+        "sprachen",
+        "literature",
+        "literatur",
+        "literaturwissenschaft",
+        "linguistics",
+        "linguistik",
+        "language and literature",
+        "englisch",
+        "germanistik",
+        "anglistik",
+        "romanistik",
+    ];
+    const HISTORY: &[&str] =
+        &["history", "geschichte", "geschichtswissenschaft", "art history", "kunstgeschichte", "theology", "theologie"];
+    if has(PSYCHOLOGY) {
+        Some("apa")
+    } else if has(COMPUTER) {
+        Some("ieee")
+    } else if has(LANGUAGES) {
+        Some("mla")
+    } else if has(HISTORY) {
+        Some("chicago-notes")
+    } else {
+        None
+    }
+}
+
 /// Every citation style, in the order the UI shows them.
 pub fn styles() -> Vec<CitationStyle> {
     use CitationKind::*;
@@ -370,5 +479,23 @@ mod tests {
         assert_eq!(style_name("mla"), "MLA 9");
         assert_eq!(style_name("styles/uni-bonn.csl"), "uni-bonn");
         assert_eq!(style_name("weird-id"), "weird-id");
+    }
+
+    #[test]
+    fn field_hints_cover_english_and_german_names() {
+        assert_eq!(field_hint("Computer Science"), Some("ieee"));
+        assert_eq!(field_hint("Informatik"), Some("ieee"));
+        assert_eq!(field_hint("Psychology"), Some("apa"));
+        assert_eq!(field_hint("Psychologie"), Some("apa"));
+        assert_eq!(field_hint("Education"), Some("apa"));
+        assert_eq!(field_hint("Business Administration"), Some("apa"));
+        assert_eq!(field_hint("English Literature"), Some("mla"));
+        assert_eq!(field_hint("Literaturwissenschaft"), Some("mla"));
+        assert_eq!(field_hint("History"), Some("chicago-notes"));
+        assert_eq!(field_hint("Kunstgeschichte"), Some("chicago-notes"));
+        assert_eq!(field_hint("Theologie"), Some("chicago-notes"));
+        assert_eq!(field_hint("Chemistry"), None);
+        assert_eq!(field_hint(""), None);
+        assert_eq!(field_hint("Unbekannt"), None);
     }
 }

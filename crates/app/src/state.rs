@@ -78,6 +78,8 @@ pub struct AppState {
     pub write: Arc<crate::services::write::WriteSessions>,
     /// Issue 3 per-slice state (each owned by its slice; see docs/plan/03-agent-brief.md).
     pub library: Arc<crate::services::library::LibraryState>,
+    /// Issue 11: undo tokens of citation style changes.
+    pub style: Arc<crate::services::citation_style::StyleState>,
     pub import: Arc<crate::services::import::ImportState>,
     pub notes: Arc<crate::services::notes::NotesState>,
     pub reader: Arc<crate::services::reader::ReaderState>,
@@ -143,6 +145,7 @@ impl AppState {
             engines: Arc::new(engines),
             write,
             library: Arc::default(),
+            style: Arc::default(),
             import: Arc::default(),
             notes: Arc::default(),
             reader: Arc::default(),

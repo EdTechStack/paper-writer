@@ -441,9 +441,20 @@ export const commands = {
 	 *  style, page wording and main language, from the live document text.
 	 */
 	citationsContext: (projectId: string, path: string) => typedError<CiteContext, AppError>(__TAURI_INVOKE("citations_context", { projectId, path })),
+	/**
+	 *  Change the document's citation style (Issue 11 §2), rewriting recognised
+	 *  page texts in all chapters and returning an undo token.
+	 */
+	citationsSetStyle: (projectId: string, style: string) => typedError<StyleChange, AppError>(__TAURI_INVOKE("citations_set_style", { projectId, style })),
+	/**  Undo a style change on the current text (never overwrites later typing). */
+	citationsUndoStyle: (projectId: string, token: string) => typedError<StyleUndo, AppError>(__TAURI_INVOKE("citations_undo_style", { projectId, token })),
+	/**  Add an own `.csl` style file to the project (`styles/<name>.csl`). */
+	citationsAddStyleFile: (projectId: string, path: string) => typedError<StyleFile, AppError>(__TAURI_INVOKE("citations_add_style_file", { projectId, path })),
+	/**  Suggested citation style for a field of study (`None` = no hint). */
+	citationsHint: (field: string) => __TAURI_INVOKE<string | null>("citations_hint", { field }),
 	citationsList: (projectId: string, filter: CitationFilter, search: string | null) => typedError<CitationsPage, AppError>(__TAURI_INVOKE("citations_list", { projectId, filter, search })),
 	/**  Inspector: formatted reference (IEEE/APA via the engine), USED IN, BibTeX. */
-	citationsDetail: (projectId: string, citekey: string, style: CiteStyle) => typedError<CitationDetail, AppError>(__TAURI_INVOKE("citations_detail", { projectId, citekey, style })),
+	citationsDetail: (projectId: string, citekey: string) => typedError<CitationDetail, AppError>(__TAURI_INVOKE("citations_detail", { projectId, citekey })),
 	/**  One-click fixes ("Did you mean …?", Fetch from Crossref, Merge, Add to library). */
 	citationsFix: (projectId: string, citekey: string, fix: CitationFix) => typedError<null, AppError>(__TAURI_INVOKE("citations_fix", { projectId, citekey, fix })),
 	citationsEntryGet: (projectId: string, citekey: string) => typedError<EntryForm, AppError>(__TAURI_INVOKE("citations_entry_get", { projectId, citekey })),
@@ -924,8 +935,12 @@ export type CitationCounts = {
 export type CitationDetail = {
 	row: CitationRow,
 	authors: Author[],
-	/**  IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in `style`. */
+	/**  IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in the document's style. */
 	formatted: StyledRun[],
+	/**  The document's citation style id (`apa`, `chicago-author-date`, `styles/own.csl`). */
+	style: string,
+	/**  Style name shown in the inspector (unknown ids as they are). */
+	style_name: string,
 	/**  USED IN: manuscript places + notes that cite it. */
 	used_in: UsageDto[],
 	notes: NoteRef[],
@@ -1061,8 +1076,6 @@ export type CiteContext = {
 	/**  Main document language (`en`, `de`). */
 	language: string,
 };
-
-export type CiteStyle = "ieee" | "apa";
 
 /**  The engine the target file uses. */
 export type CiteSyntax = "typst" | "latex";
@@ -3608,6 +3621,47 @@ export type StagedLibraryImport = {
 	path: string,
 	/**  Item count shown on 11G ("214 papers imported from Zotero"). */
 	items: number,
+};
+
+/**  What `citations_set_style` changed (Issue 11 §2). */
+export type StyleChange = {
+	old_style: string,
+	new_style: string,
+	/**  Number of recognised page texts rewritten. */
+	adjusted: number,
+	/**  Page texts that are not one of the recognised forms. */
+	unrecognised: StylePlace[],
+	/**  Token for `citations_undo_style`. */
+	undo_token: string,
+};
+
+/**  A style file added to the project (`styles/<name>.csl`). */
+export type StyleFile = {
+	/**  Style id to pass to `citations_set_style` (`styles/<name>.csl`). */
+	id: string,
+	/**  Name shown in the picker (from the file name). */
+	name: string,
+	/**  Project-relative path (`styles/<name>.csl`). */
+	path: string,
+};
+
+/**  A page text that could not be rewritten (or restored), for the toast detail list. */
+export type StylePlace = {
+	/**  Project-relative file (`chapters/03-retrieval.typ`). */
+	file: string,
+	/**  Chapter label ("Ch 3") or the file stem. */
+	chapter: string,
+	/**  1-based line of the page text. */
+	line: number,
+	/**  The page text as written. */
+	text: string,
+};
+
+/**  What `citations_undo_style` restored. */
+export type StyleUndo = {
+	restored: number,
+	/**  Places whose text changed after the style change (never overwritten). */
+	failed: StylePlace[],
 };
 
 /**  A run of formatted reference text (Libertinus 15/22; italic venue). */

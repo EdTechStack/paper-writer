@@ -1,0 +1,254 @@
+//! Issue 11 §2: style changes, page rewrite across chapters, undo on later text,
+//! own `.csl` files and the LaTeX seam.
+
+use super::*;
+use crate::services::frontmatter::set_typography;
+use crate::services::frontmatter::tests::demo;
+use tw_core::citation::StylePlace;
+
+fn read(root: &Path, rel: &str) -> String {
+    std::fs::read_to_string(root.join(rel)).unwrap()
+}
+
+async fn save(d: &crate::services::frontmatter::tests::Demo) {
+    d.state.write.get(&d.state, d.thesis).unwrap().save(None).await.unwrap();
+}
+
+const CH1: &str = "\
+= Intro
+
+See @khan2018[p. 4], @a[pp. 4–5], @b[pp. 4–5], @c[p. iv] and @d[see p. 9].
+";
+const CH2: &str = "\
+= Main
+
+One @k1[p. 1]. Two @k2[p. 2]. Three @k3[p. 3]. Four @k4[p. 4]. Five @k5[p. 5].
+Six @k6[p. 6]. Seven @k7[p. 7]. Eight @k8[p. 8]. Nine @k9[p. 9]. Ten @k10[p. 10].
+";
+const CH3: &str = "\
+= End
+
+Eleven @k11[p. 11]. Twelve @k12[p. 12]. Thirteen @k13[p. 13]. Fourteen @k14[p. 14].
+Fifteen @k15[p. 15]. Sixteen @k16[p. 16]. Seventeen @k17[p. 17]. Eighteen @k18[p. 18].
+";
+const CH4: &str = "= Discussion\n\nNo pages here.\n";
+
+fn seed_chapters(d: &crate::services::frontmatter::tests::Demo) {
+    std::fs::write(d.thesis_root.join("chapters/01-introduction.typ"), CH1).unwrap();
+    std::fs::write(d.thesis_root.join("chapters/02-background.typ"), CH2).unwrap();
+    std::fs::write(d.thesis_root.join("chapters/03-retrieval.typ"), CH3).unwrap();
+    std::fs::write(d.thesis_root.join("chapters/04-evaluation.typ"), CH4).unwrap();
+}
+
+#[tokio::test]
+async fn style_change_rewrites_pages_and_undo_round_trips() {
+    let d = demo();
+    seed_chapters(&d);
+    let before: Vec<(String, String)> = [
+        "template.typ",
+        "chapters/01-introduction.typ",
+        "chapters/02-background.typ",
+        "chapters/03-retrieval.typ",
+        "chapters/04-evaluation.typ",
+    ]
+    .iter()
+    .map(|f| (f.to_string(), read(&d.thesis_root, f)))
+    .collect();
+
+    // Same style changes nothing; IEEE (labelled) → Chicago (bare): 22 pages, one unrecognised.
+    let same = set_style(&d.state, d.thesis, "ieee").await.unwrap();
+    assert_eq!((same.adjusted, same.unrecognised.len(), same.old_style.as_str()), (0, 1, "ieee"));
+    let change = set_style(&d.state, d.thesis, "chicago-author-date").await.unwrap();
+    save(&d).await;
+    assert_eq!((change.old_style.as_str(), change.new_style.as_str()), ("ieee", "chicago-author-date"));
+    assert_eq!(change.adjusted, 22);
+    assert_eq!(
+        change.unrecognised,
+        vec![StylePlace {
+            file: "chapters/01-introduction.typ".into(),
+            chapter: "Ch 1".into(),
+            line: 3,
+            text: "see p. 9".into(),
+        }]
+    );
+    let tpl = read(&d.thesis_root, "template.typ");
+    assert!(tpl.contains("citation-style: \"chicago-author-date\""), "{tpl}");
+    let ch1 = read(&d.thesis_root, "chapters/01-introduction.typ");
+    assert!(ch1.contains("@khan2018[4]"), "{ch1}");
+    assert!(ch1.contains("@a[4–5]"), "{ch1}");
+    assert!(ch1.contains("@b[4–5]"), "{ch1}");
+    assert!(ch1.contains("@c[iv]"), "{ch1}");
+    assert!(ch1.contains("@d[see p. 9]"), "{ch1}");
+    assert!(read(&d.thesis_root, "chapters/02-background.typ").contains("@k10[10]"));
+    assert!(read(&d.thesis_root, "chapters/03-retrieval.typ").contains("@k18[18]"));
+
+    // Undo restores both the style and every page text, byte for byte.
+    let undo = undo_style(&d.state, d.thesis, &change.undo_token).await.unwrap();
+    assert_eq!((undo.restored, undo.failed.len()), (22, 0));
+    save(&d).await;
+    for (file, old) in &before {
+        assert_eq!(&read(&d.thesis_root, file), old, "{file} not restored");
+    }
+}
+
+#[tokio::test]
+async fn apa_chicago_apa_is_byte_identical() {
+    let d = demo();
+    seed_chapters(&d);
+    let before: Vec<(String, String)> = [
+        "chapters/01-introduction.typ",
+        "chapters/02-background.typ",
+        "chapters/03-retrieval.typ",
+        "chapters/04-evaluation.typ",
+    ]
+    .iter()
+    .map(|f| (f.to_string(), read(&d.thesis_root, f)))
+    .collect();
+    set_style(&d.state, d.thesis, "chicago-author-date").await.unwrap();
+    set_style(&d.state, d.thesis, "apa").await.unwrap();
+    save(&d).await;
+    for (file, old) in &before {
+        assert_eq!(&read(&d.thesis_root, file), old, "{file}");
+    }
+}
+
+#[tokio::test]
+async fn undo_keeps_text_typed_later_and_reports_restore_blocks() {
+    let d = demo();
+    seed_chapters(&d);
+    let before_ch2 = read(&d.thesis_root, "chapters/02-background.typ");
+    let change = set_style(&d.state, d.thesis, "chicago-author-date").await.unwrap();
+    let session = d.state.write.get(&d.state, d.thesis).unwrap();
+
+    // Typing elsewhere after the change survives the undo.
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
+    session
+        .apply_edits(
+            "chapters/02-background.typ",
+            vec![ByteEdit { range: 0..0, text: "Typed later. ".into() }],
+            EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let undo = undo_style(&d.state, d.thesis, &change.undo_token).await.unwrap();
+    assert_eq!((undo.restored, undo.failed.len()), (22, 0));
+    save(&d).await;
+    assert_eq!(read(&d.thesis_root, "chapters/02-background.typ"), format!("Typed later. {before_ch2}"));
+    assert!(read(&d.thesis_root, "template.typ").contains("citation-style: \"ieee\""));
+
+    // A page text changed after the style change is not overwritten; reported.
+    let change = set_style(&d.state, d.thesis, "chicago-author-date").await.unwrap();
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
+    let at = text.find("@k2[2]").unwrap();
+    session
+        .apply_edits(
+            "chapters/02-background.typ",
+            vec![ByteEdit { range: at + 4..at + 5, text: "5".into() }],
+            EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let undo = undo_style(&d.state, d.thesis, &change.undo_token).await.unwrap();
+    assert_eq!(undo.restored, 21);
+    assert_eq!(undo.failed.len(), 1);
+    assert_eq!(undo.failed[0].text, "p. 2");
+    assert_eq!(undo.failed[0].chapter, "Ch 2");
+    save(&d).await;
+    assert!(read(&d.thesis_root, "chapters/02-background.typ").contains("@k2[5]"));
+    assert!(read(&d.thesis_root, "template.typ").contains("citation-style: \"ieee\""));
+}
+
+#[tokio::test]
+async fn document_settings_uses_the_same_change() {
+    let d = demo();
+    seed_chapters(&d);
+    let form = set_typography(&d.state, d.thesis, None, None, Some("chicago-author-date".into())).await.unwrap();
+    save(&d).await;
+    assert_eq!(form.typography.citation_style, "chicago-author-date");
+    assert!(read(&d.thesis_root, "template.typ").contains("citation-style: \"chicago-author-date\""));
+    assert!(read(&d.thesis_root, "chapters/01-introduction.typ").contains("@khan2018[4]"));
+}
+
+#[tokio::test]
+async fn mla_copies_the_corrected_file_and_reads_it_from_template() {
+    let d = demo();
+    seed_chapters(&d);
+    let change = set_style(&d.state, d.thesis, "mla").await.unwrap();
+    save(&d).await;
+    assert_eq!((change.old_style.as_str(), change.new_style.as_str()), ("ieee", "mla"));
+    let csl = read(&d.thesis_root, "styles/mla.csl");
+    assert!(csl.contains("Sebastian Karcher") && csl.contains("Creative Commons Attribution-ShareAlike 3.0"));
+    assert!(csl.contains("locator=\"line page timestamp\""), "the (Khan 4) layout");
+    let tpl = read(&d.thesis_root, "template.typ");
+    assert!(tpl.contains("citation-style: path(\"styles/mla.csl\")"), "{tpl}");
+    assert!(read(&d.thesis_root, "chapters/01-introduction.typ").contains("@khan2018[4]"));
+    let undo = undo_style(&d.state, d.thesis, &change.undo_token).await.unwrap();
+    save(&d).await;
+    assert_eq!(undo.failed.len(), 0);
+    assert!(read(&d.thesis_root, "template.typ").contains("citation-style: \"ieee\""));
+    assert!(read(&d.thesis_root, "chapters/01-introduction.typ").contains("@khan2018[p. 4]"));
+}
+
+#[tokio::test]
+async fn own_csl_file_is_checked_then_usable() {
+    let d = demo();
+    let tmp = tempfile::tempdir().unwrap();
+    let good = tmp.path().join("uni-bonn-history.csl");
+    std::fs::write(&good, MLA_CSL).unwrap();
+    let added = add_style_file(&d.state, d.thesis, good.to_str().unwrap()).await.unwrap();
+    assert_eq!(
+        (added.id.as_str(), added.name.as_str(), added.path.as_str()),
+        ("styles/uni-bonn-history.csl", "uni-bonn-history", "styles/uni-bonn-history.csl")
+    );
+    assert!(d.thesis_root.join("styles/uni-bonn-history.csl").is_file());
+    let change = set_style(&d.state, d.thesis, &added.id).await.unwrap();
+    save(&d).await;
+    assert_eq!(change.new_style, "styles/uni-bonn-history.csl");
+    let tpl = read(&d.thesis_root, "template.typ");
+    assert!(tpl.contains("citation-style: path(\"styles/uni-bonn-history.csl\")"), "{tpl}");
+
+    // Bad files change nothing: no copy, no style change.
+    let before_tpl = read(&d.thesis_root, "template.typ");
+    let before_files: Vec<_> = std::fs::read_dir(d.thesis_root.join("styles"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    let cases: Vec<(&str, String)> = vec![
+        ("not-csl.csl", "<not-a-style/>".into()),
+        ("broken.csl", "<style".into()),
+        ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into()),
+        ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into()),
+        ("big.csl", " ".repeat(MAX_CSL_BYTES + 10)),
+        ("bad name!.csl", MLA_CSL.into()),
+    ];
+    for (name, body) in cases {
+        let path = tmp.path().join(name);
+        std::fs::write(&path, body).unwrap();
+        let err = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap_err();
+        assert!(!err.message.is_empty(), "{name}");
+    }
+    let after_tpl = read(&d.thesis_root, "template.typ");
+    assert_eq!(before_tpl, after_tpl);
+    let after_files: Vec<_> = std::fs::read_dir(d.thesis_root.join("styles"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert_eq!(before_files.len(), after_files.len(), "{after_files:?}");
+}
+
+#[tokio::test]
+async fn latex_style_changes_without_touching_pages() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+    let before_main = session.text("main.tex").await.unwrap().0;
+    let change = set_style(&d.state, id, "apa").await.unwrap();
+    assert_eq!(change.new_style, "apa");
+    assert_eq!(change.adjusted, 0);
+    let main = session.text("main.tex").await.unwrap().0;
+    assert!(main.contains("style=apa"), "{main}");
+    assert_ne!(before_main, main);
+    let undo = undo_style(&d.state, id, &change.undo_token).await.unwrap();
+    assert_eq!(undo.failed.len(), 0);
+    assert_eq!(session.text("main.tex").await.unwrap().0, before_main);
+}

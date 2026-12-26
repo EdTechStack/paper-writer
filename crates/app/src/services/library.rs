@@ -787,13 +787,8 @@ pub async fn citations(
 ) -> AppResult<CitationsPage> {
     crate::services::library_citations::list(state, project_id, filter, search).await
 }
-pub async fn citation_detail(
-    state: &AppState,
-    project_id: ProjectId,
-    citekey: String,
-    style: CiteStyle,
-) -> AppResult<CitationDetail> {
-    crate::services::library_citations::detail(state, project_id, citekey, style).await
+pub async fn citation_detail(state: &AppState, project_id: ProjectId, citekey: String) -> AppResult<CitationDetail> {
+    crate::services::library_citations::detail(state, project_id, citekey).await
 }
 pub async fn citation_fix(state: &AppState, project_id: ProjectId, citekey: String, fix: CitationFix) -> AppResult<()> {
     crate::services::library_citations::fix(state, project_id, citekey, fix).await

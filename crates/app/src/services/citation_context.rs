@@ -45,6 +45,7 @@ async fn typst_context(
         .and_then(|d| d.get("citation-style"))
         .and_then(|e| match &e.value {
             ConfigValue::Str(s) if !s.trim().is_empty() => Some(s.trim().to_string()),
+            ConfigValue::Path(p) if !p.trim().is_empty() => Some(citation::style_id_from_path(p.trim())),
             _ => None,
         })
         .or_else(|| template.and_then(|t| t.typography.as_ref()).and_then(|ty| ty.citation_styles.first().cloned()))

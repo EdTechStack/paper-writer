@@ -552,6 +552,7 @@ fn field_value(v: &ConfigValue, src: &str) -> FieldValue {
         ConfigValue::Auto => FieldValue::Auto,
         ConfigValue::None => FieldValue::None,
         ConfigValue::Image(p) => FieldValue::Image { path: p.clone() },
+        ConfigValue::Path(p) => FieldValue::Text { value: p.clone() },
         _ => FieldValue::Raw { source: src.to_string() },
     }
 }
@@ -909,6 +910,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
     };
     let citation_style = match get("citation-style") {
         Some(ConfigValue::Str(s)) => s.clone(),
+        Some(ConfigValue::Path(p)) => tw_core::citation::style_id_from_path(p),
         _ => ty.citation_styles.first().cloned().unwrap_or_else(|| "ieee".into()),
     };
     let mut font_options = if engine_fonts.is_empty() { ty.body_font.clone() } else { engine_fonts };
@@ -923,7 +925,11 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
         size_options.push(body_size);
         size_options.sort_by(f64::total_cmp);
     }
-    let mut styles = ty.citation_styles.clone();
+    // Issue 11 §2: every Typst style is offered in every template (also older
+    // pinned ones); the template's first style is only the default. Unknown
+    // current ids (an own style file) are shown as they are.
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.typst_name.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -935,7 +941,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: tw_core::citation::style_name(id) })
             .collect(),
     }
 }
@@ -1383,8 +1389,19 @@ pub async fn set_typography(
     body_size: Option<f64>,
     citation_style: Option<String>,
 ) -> AppResult<FrontMatterForm> {
+    let style = citation_style.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let ctx = Ctx::load(state, project_id)?;
-    set_typography_in(&ctx, body_font, body_size, citation_style).await
+    // Font and size first (they only touch typography), then the style through
+    // the one style-change command (Issue 11 §2): same page rewrite and undo.
+    let has_typography = body_font.as_deref().is_some_and(|f| !f.trim().is_empty()) || body_size.is_some();
+    if has_typography || style.is_none() {
+        set_typography_in(&ctx, body_font, body_size, None).await?;
+    }
+    if let Some(style) = style {
+        crate::services::citation_style::set_style(state, project_id, &style).await?;
+    }
+    let ctx = Ctx::load(state, project_id)?;
+    if is_latex(&ctx) { latex_form(&ctx).await } else { form(&ctx).await }
 }
 
 async fn set_typography_in(
@@ -1629,7 +1646,7 @@ async fn switch_template_in(
     let has_value = |key: &str| {
         doc.get(key).is_some_and(|e| match &e.value {
             ConfigValue::None | ConfigValue::Auto => false,
-            ConfigValue::Str(s) => !s.trim().is_empty(),
+            ConfigValue::Str(s) | ConfigValue::Path(s) => !s.trim().is_empty(),
             _ => true,
         })
     };

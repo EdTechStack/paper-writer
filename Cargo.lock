@@ -91,6 +91,7 @@ dependencies = [
  "block2",
  "cairo-rs",
  "chrono",
+ "citationberg",
  "components",
  "dirs 6.0.0",
  "doc-tools",
