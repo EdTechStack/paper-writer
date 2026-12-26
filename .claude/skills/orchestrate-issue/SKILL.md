@@ -2,17 +2,17 @@
 name: orchestrate-issue
 description: Run one big Paper Writer issue end to end as orchestrator. Plan it with the owner in a dialogue, have one Opus subagent design it in Paper, then build it with parallel opencode workers (DeepSeek V4.1 Flash), review it, and start the app. Use on /orchestrate-issue <issue>, or when the owner asks to plan, orchestrate or build a whole issue with agents.
 argument-hint: "<issue, e.g. 5 or 04b>"
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 
 # Orchestrate an issue
 
-You are the **orchestrator** (Opus 5.5, high effort). You plan, split the work, gate on the owner, launch agents, merge, review. You don't write feature code. Exceptions: thin cross-slice contracts and small review fixes.
+You are the **orchestrator** (Opus 5.6, high effort). You plan, split the work, gate on the owner, launch agents, merge, review. You don't write feature code. Exceptions: thin cross-slice contracts and small review fixes.
 
 | Role | Runs on | How |
 |---|---|---|
-| Orchestrator | this session, Opus 5.5 high | — |
+| Orchestrator | this session, Opus 5.6 high | — |
 | Design agent (one) | Opus 5.5 medium | `Agent` tool, `model: "opus"`, `effort: "medium"`, prompt from `design-agent.md` |
 | Worker | DeepSeek V4.1 Flash high, OpenCode Go | `scripts/launch.sh` → `opencode run -m opencode-go/deepseek-v4.1-flash#high` |
 
@@ -21,7 +21,7 @@ You are the **orchestrator** (Opus 5.5, high effort). You plan, split the work, 
 `$S` = this skill's directory (`.claude/skills/orchestrate-issue`). `<id>` = issue id from the argument (e.g. `05`, `04b`). Run dir `$R` = `.context/<id>/run` (gitignored): `env.sh`, `slices.tsv`, `prompts/`, `logs/`, `mon/`. Designs go in `.context/<id>/design/`.
 
 ## 0 · Start or resume
-- Check this session is Opus 5.5 with high effort. If not, tell the owner to switch (`/model`, `/effort high`) and stop.
+- Check this session is Opus 5.6 with high effort. If not, tell the owner to switch (`/model`, `/effort high`) and stop.
 - If `docs/plan/<id>-status.md` exists, this is a resume. Read it and the brief. Check `ps aux | grep 'opencode run'` and `git worktree list`, then continue at the recorded phase. Never launch a second worker for a slice that is still running.
 - Fresh start: read `docs/plan/00-overview.md`, the issue file `docs/plan/<id>-*.md`, the latest `*-status.md`, recent `git log`, and your memory notes on this project. Read only the code you need to judge scope. The lead branch is the current branch. Don't rename it.
 

@@ -25,6 +25,15 @@ All notable changes to Paper Writer are documented here. The format follows
 - File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
 - The sidebar highlight sits in the right place at every interface size.
 - Links to web pages open in the browser again.
+- Creating a project with GitHub backup on no longer leaves the app unclickable
+  until a restart.
+
+### Security
+
+- Overleaf and template import refuse zip files whose entries carry two
+  different names.
+- Updated the libraries behind zip files, the local database, version history
+  and the app window to releases without known vulnerabilities.
 
 ## [0.9.0] - 2026-12-25
 

@@ -4,31 +4,24 @@
 targets = [
   { triple = "aarch64-apple-darwin" },
   { triple = "x86_64-apple-darwin" },
+  { triple = "x86_64-pc-windows-msvc" },
+  { triple = "aarch64-pc-windows-msvc" },
+  { triple = "x86_64-unknown-linux-gnu" },
+  { triple = "aarch64-unknown-linux-gnu" },
 ]
 
 [advisories]
 version = 2
 yanked = "warn"
 unmaintained = "workspace"
-# Accepted until the dependency itself has a fixed release. None is reachable
-# from untrusted input in the app: git2/git operations run on local repos or the
-# user's own GitHub backup, zip reads the app's own exports, quick-xml parses
-# imported files the user chose, and the SQLite DB is local.
+# Accepted until a fixed release is available. The quick-xml 0.38 copy is only
+# reached through citationberg 0.7.0 (Typst's hayagriva), which still requires
+# 0.38; our own feed parser uses the fixed release. chrono is unmaintained and
+# only formats output.
 ignore = [
-  "RUSTSEC-2026-0183", # git2 Remote::list null pointer; no newer 0.20 release
-  "RUSTSEC-2026-0184", # git2 BlameHunk signature; not used with untrusted data
-  "RUSTSEC-2026-0194", # quick-xml duplicate attributes; no fixed 0.42 release yet
-  "RUSTSEC-2026-0195", # quick-xml namespace allocation; same
-  "RUSTSEC-2026-0367", # zip SUID/SGID extraction; only our own archives
-  "RUSTSEC-2026-0368", # zip symlink target escape; only our own archives
-  "RUSTSEC-2026-0369", # zip permissions through symlinks; only our own archives
-  "RUSTSEC-2026-0429", # zip symlink size abort; only our own archives
-  "RUSTSEC-2026-0459", # bundled SQLite WAL page size; local DB only
-  "RUSTSEC-2026-0543", # chrono unmaintained; formatting only, no parser input
-  "RUSTSEC-2026-0545", # zip AES early end; no encrypted archives are read
-  "RUSTSEC-2026-0548", # zip local-header names; only our own archives
-  "RUSTSEC-2026-0594", # cookie nonce fork reuse; Tauri internal cookie store
-  "RUSTSEC-2026-0706", # git2 DiffBinaryFile::data(); we never read binary diff data
+  { id = "RUSTSEC-2026-0194", reason = "only through citationberg 0.7.0 (Typst's hayagriva), which still requires 0.38; our own feed parser uses the fixed release" },
+  { id = "RUSTSEC-2026-0195", reason = "only through citationberg 0.7.0 (Typst's hayagriva), which still requires 0.38; our own feed parser uses the fixed release" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained; it only formats output, no parser input" },
 ]
 
 [licenses]

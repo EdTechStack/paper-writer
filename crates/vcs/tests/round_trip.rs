@@ -66,7 +66,8 @@ fn author() -> Author {
 
 fn bare_repo(dir: &Path) {
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.initial_head(vcs::DEFAULT_BRANCH).bare(true);
+    opts.initial_head(vcs::DEFAULT_BRANCH).unwrap();
+    opts.bare(true);
     vcs::repo::configure(&git2::Repository::init_opts(dir, &opts).unwrap()).unwrap();
 }
 

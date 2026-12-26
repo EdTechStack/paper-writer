@@ -437,7 +437,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
             .unwrap()
             .iter()
             .filter(|e| e.status().contains(git2::Status::WT_NEW))
-            .filter_map(|e| e.path().map(|p| d.thesis_root.join(p)))
+            .filter_map(|e| e.path().ok().map(|p| d.thesis_root.join(p)))
             .collect();
         for path in untracked {
             std::fs::remove_file(path).unwrap();
@@ -497,7 +497,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let rec = f.record.unwrap();
     assert_eq!(rec.file_name, format!("Thesis_v{v}-source.zip"));
     let zip = zip::ZipArchive::new(std::fs::File::open(&rec.path).unwrap()).unwrap();
-    let names: Vec<_> = zip.file_names().map(str::to_string).collect();
+    let names: Vec<_> = zip.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(names.contains(&"masters-thesis/chapters/03-retrieval.typ".to_string()));
     assert!(names.iter().all(|n| !n.contains("/exports/")), "{names:?}");
     assert!(f.summary.unwrap().contains(" files · "));

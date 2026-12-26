@@ -40,8 +40,13 @@ async function fetchConflicts(projectId: string): Promise<SyncConflicts | null> 
 }
 
 /** Prose for the review sheet: citations and label markup stay in the source diff, not here. */
-function prose(text: string): string {
-  return text.replace(/\s*@[A-Za-z0-9_:.-]+/g, "").replace(/\s*<[A-Za-z0-9_:.-]+>/g, "");
+export function prose(text: string): string {
+  let out = text;
+  for (;;) {
+    const next = out.replace(/\s*@[A-Za-z0-9_:.-]+/g, "").replace(/\s*<[A-Za-z0-9_:.-]+>/g, "");
+    if (next === out) return out;
+    out = next;
+  }
 }
 function words(spans: ConflictHunk["mine"]): Array<{ text: string; changed: boolean }> {
   return spans

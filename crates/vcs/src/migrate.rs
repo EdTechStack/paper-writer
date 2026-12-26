@@ -80,7 +80,7 @@ fn untrack_pdfs(repo: &Repository, root: &Path, author: &Author) -> AppResult<Op
     let mut tracked = Vec::new();
     tree.walk(TreeWalkMode::PreOrder, |dir, entry| {
         if entry.kind() == Some(git2::ObjectType::Blob)
-            && let Some(name) = entry.name()
+            && let Ok(name) = entry.name()
         {
             let path = format!("{dir}{name}");
             if path.starts_with(PDF_DIR) {

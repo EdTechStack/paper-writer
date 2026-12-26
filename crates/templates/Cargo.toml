@@ -17,7 +17,7 @@ tracing.workspace = true
 typst-syntax.workspace = true
 latex-tools.workspace = true
 tempfile.workspace = true
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 insta.workspace = true

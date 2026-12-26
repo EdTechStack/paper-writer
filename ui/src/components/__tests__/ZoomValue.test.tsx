@@ -5,6 +5,8 @@ describe("ZoomValue (pager zoom %)", () => {
   it("reads typed percentages", () => {
     expect(parsePercent("150")).toBe(150);
     expect(parsePercent(" 87,5 % ")).toBe(87.5);
+    expect(parsePercent("150%%")).toBe(150);
+    expect(parsePercent("%120%%")).toBe(120);
     expect(parsePercent("abc")).toBeNull();
     expect(parsePercent("0")).toBeNull();
     expect(parsePercent("-20")).toBeNull();

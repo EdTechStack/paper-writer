@@ -103,10 +103,10 @@ pub fn milestones(root: &Path) -> AppResult<Vec<Milestone>> {
         let (message, time) = match r.peel(ObjectType::Tag).ok().and_then(|o| o.into_tag().ok()) {
             Some(tag) => {
                 let t = tag.tagger().map(|s| s.when().seconds()).unwrap_or(commit.time().seconds());
-                (tag.message().unwrap_or_default().to_string(), t)
+                (tag.message().ok().flatten().unwrap_or_default().to_string(), t)
             }
             // A lightweight tag: title from the commit.
-            None => (commit.summary().unwrap_or_default().to_string(), commit.time().seconds()),
+            None => (commit.summary().ok().flatten().unwrap_or_default().to_string(), commit.time().seconds()),
         };
         let msg = trailers::parse(&message);
         out.push(Milestone {
@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(m.commit, crate::head_id(&dir).unwrap());
         let repo = git2::Repository::open(&dir).unwrap();
         let tag = repo.find_reference("refs/tags/milestone/v2").unwrap().peel(ObjectType::Tag).unwrap();
-        let msg = tag.as_tag().unwrap().message().unwrap().to_string();
+        let msg = tag.as_tag().unwrap().message().unwrap().unwrap().to_string();
         assert!(msg.contains("Thesis-Export: exports/Thesis_v1_review.pdf"));
         assert!(msg.contains("Thesis-Export-Pages: 38"));
         // Idempotent; never rewritten.

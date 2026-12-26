@@ -371,11 +371,11 @@ fn unpack_zip(path: &Path, dest: &Path) -> AppResult<()> {
     }
     let mut total = 0u64;
     for i in 0..zip.len() {
-        let mut entry =
-            zip.by_index(i).map_err(|e| AppError::invalid("Couldn't unpack the zip").with_detail(e.to_string()))?;
-        let raw = entry.name().replace('\\', "/");
-        let drive = raw.as_bytes().get(1) == Some(&b':');
-        if raw.starts_with('/') || raw.split('/').any(|c| c == "..") || raw.starts_with("\\\\") || drive {
+        let mut entry = zip
+            .by_index_with_options(i, zip::ZipReadOptions::new().enforce_header_consistency(true))
+            .map_err(|e| AppError::invalid("Couldn't unpack the zip").with_detail(e.to_string()))?;
+        let name = entry.name().map_err(|e| AppError::invalid("Couldn't unpack the zip").with_detail(e.to_string()))?;
+        if tw_core::names::leaves_folder(&name) {
             return Err(AppError::invalid("The zip contains an unsafe path"));
         }
         let Some(rel) = entry.enclosed_name() else {
@@ -925,6 +925,39 @@ mod tests {
         zip.finish().unwrap();
         let e = import(&comps, &link_zip).unwrap_err();
         assert!(e.message.contains("symlink"), "{e}");
+    }
+
+    /// Rewrite one entry's local header name so it differs from the central
+    /// directory name (same length, so no offsets move).
+    fn zip_with_mismatched_local_name(path: &Path, central: &str, local: &str) {
+        assert_eq!(central.len(), local.len());
+        let mut bytes = std::fs::read(path).unwrap();
+        let at = (0..bytes.len().saturating_sub(30 + central.len()))
+            .filter(|&i| bytes[i..i + 4] == *b"PK\x03\x04")
+            .find(|&i| &bytes[i + 30..i + 30 + central.len()] == central.as_bytes())
+            .expect("local file header");
+        bytes[at + 30..at + 30 + local.len()].copy_from_slice(local.as_bytes());
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn zip_with_a_different_local_header_name_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let comps = tmp.path().join("components");
+        let archive = tmp.path().join("mismatch.zip");
+        zip_of(
+            &archive,
+            &[
+                ("main.tex", b"\\documentclass{article}\n\\begin{document}x\\end{document}\n"),
+                ("uni/uni.sty", b"% style\n"),
+            ],
+        );
+        zip_with_mismatched_local_name(&archive, "uni/uni.sty", "../evil.txt");
+        let e = import(&comps, &archive).unwrap_err();
+        assert!(e.message.contains("Couldn't unpack the zip"), "{e}");
+        assert!(e.detail.as_deref().is_some_and(|d| d.contains("header inconsistency")), "{e:?}");
+        assert!(!tmp.path().join("evil.txt").exists(), "nothing lands outside the target folder");
+        assert!(!comps.exists(), "no template package is written");
     }
 
     #[test]

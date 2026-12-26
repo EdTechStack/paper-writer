@@ -91,7 +91,9 @@ export function Sheet(props: SheetProps) {
     }
   });
   createEffect(() => {
-    if (!presence.mounted() || !sheet) {
+    // Never animate an exiting sheet: a sheet opening on top would interrupt the
+    // exit, whose `finished` then never settles, and the layer would stay forever.
+    if (!presence.mounted() || presence.exiting() || !sheet) {
       lastCovered = undefined;
       return;
     }
@@ -127,7 +129,12 @@ export function Sheet(props: SheetProps) {
   return (
     <Show when={presence.mounted()}>
       <Portal mount={overlayRoot()}>
-        <div ref={presence.ref} class={s.layer} data-overlay-layer style={{ "padding-top": props.top ?? "var(--sheet-top)" }}>
+        <div
+          ref={presence.ref}
+          class={s.layer}
+          data-overlay-layer
+          style={{ "padding-top": props.top ?? "var(--sheet-top)" }}
+        >
           <div
             ref={scrim}
             class={cx(s.scrim, props.scrim === "light" && s.scrimLight)}

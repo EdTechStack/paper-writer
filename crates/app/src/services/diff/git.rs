@@ -76,6 +76,8 @@ pub fn changed_files(repo: &Repository, base: Side, target: Side) -> AppResult<V
     }
     let mut opts = DiffOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true).ignore_submodules(true);
+    // libgit2 2.0 refreshes the index on a read by default; that would race a commit's index lock.
+    opts.update_index(false);
     // Diff `from → to`; with `now` on the left we diff the other way round and swap.
     let (from, to, swapped) = match (base, target) {
         (Side::Now, Side::Commit(_)) => (target, base, true),
@@ -200,6 +202,19 @@ mod tests {
         let parents: Vec<git2::Commit> = repo.head().ok().and_then(|h| h.peel_to_commit().ok()).into_iter().collect();
         let refs: Vec<&git2::Commit> = parents.iter().collect();
         repo.commit(Some("HEAD"), &sig, &sig, msg, &tree, &refs).unwrap()
+    }
+
+    /// Comparing runs without the git lock: it must not write `.git/index` next to a commit.
+    #[test]
+    fn comparing_never_writes_the_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = Repository::init(dir.path()).unwrap();
+        let a = commit(&repo, &[("main.typ", "a")], "a");
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(dir.path().join("main.typ")).unwrap().set_modified(later).unwrap();
+        let before = std::fs::read(dir.path().join(".git/index")).unwrap();
+        assert!(changed_files(&repo, Side::Commit(a), Side::Now).unwrap().is_empty());
+        assert!(before == std::fs::read(dir.path().join(".git/index")).unwrap(), "the index was rewritten");
     }
 
     #[test]

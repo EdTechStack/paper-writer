@@ -25,7 +25,7 @@ fn clean_working_tree(root: &Path) {
         .unwrap()
         .iter()
         .filter(|e| e.status().contains(git2::Status::WT_NEW))
-        .filter_map(|e| e.path().map(|p| root.join(p)))
+        .filter_map(|e| e.path().ok().map(|p| root.join(p)))
         .collect();
     for path in untracked {
         std::fs::remove_file(path).unwrap();

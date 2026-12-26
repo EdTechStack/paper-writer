@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { estimateReadingTime, renderDocsMarkdown, rewriteDocsHref, tocLabel } from "~/components/docs/markdown";
+import {
+  decodeEntities,
+  estimateReadingTime,
+  plainText,
+  renderDocsMarkdown,
+  rewriteDocsHref,
+  tocLabel,
+} from "~/components/docs/markdown";
 
 describe("rewriteDocsHref", () => {
   it("rewrites docs page links under the site base", () => {
@@ -55,5 +62,17 @@ describe("renderDocsMarkdown", () => {
   it("estimates reading time", () => {
     expect(estimateReadingTime("one two three")).toBe(1);
     expect(estimateReadingTime(Array.from({ length: 800 }, () => "word").join(" "))).toBe(4);
+  });
+});
+
+describe("heading text safety", () => {
+  it("decodes &amp; last so double-escaped entities stay escaped once", () => {
+    expect(decodeEntities("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;");
+    expect(decodeEntities("&lt;b&gt; &amp;")).toBe("<b> &");
+  });
+
+  it("strips markup in headings and keeps angle brackets that are plain text", () => {
+    expect(plainText("<b>One</b> <i>two</i>")).toBe("One two");
+    expect(plainText("a &lt; b and c &gt; d")).toBe("a < b and c > d");
   });
 });

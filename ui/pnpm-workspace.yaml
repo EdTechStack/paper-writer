@@ -2,3 +2,9 @@ minimumReleaseAgeExclude:
   - framer-motion@14.10.1
   - motion-dom@14.10.1
   - motion@14.10.1
+
+overrides:
+  # parse5 7 has a DoS advisory; jsdom 26 and the babel plugin still ask for ^7.
+  # Drop when jsdom and babel-plugin-jsx-dom-expressions allow parse5 8.
+  'jsdom>parse5': ^8.1.1
+  'babel-plugin-jsx-dom-expressions>parse5': ^8.1.1

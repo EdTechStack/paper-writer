@@ -81,7 +81,7 @@ keyring.workspace = true
 ulid.workspace = true
 dirs.workspace = true
 zstd.workspace = true
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 tempfile.workspace = true
 semver = "1"
 
@@ -113,10 +113,10 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 # Device-code copy on the clipboard without helper programs.
 tauri-plugin-clipboard-manager = "2"
 # Same GTK the webview already links (no duplicate): window button layout and double-click settings.
-gtk = "0.18"
+gtk = "0.19"
 # Same WebKitGTK the webview already links (no duplicate): self-snapshot (`--snapshot`).
-webkit2gtk = { version = "=2.0.2", features = ["v2_38"] }
-cairo-rs = { version = "0.18", features = ["png"] }
+webkit2gtk = { version = "3.1", features = ["v2_38"] }
+cairo-rs = { version = "0.22", features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
 # Same versions Tauri/wry already link: WebView2 self-snapshot and settings, window buttons, edit keys.

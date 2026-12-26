@@ -1038,7 +1038,7 @@ pub fn build(root: &Path, lib: &DemoLibrary, remote: Option<&Path>) -> AppResult
         replug_before: crate::research::masters::replug_before(replug),
     };
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.initial_head(vcs::DEFAULT_BRANCH);
+    opts.initial_head(vcs::DEFAULT_BRANCH).map_err(git_err("Could not create the git repository"))?;
     let repo = Repository::init_opts(root, &opts).map_err(git_err("Could not create the git repository"))?;
     vcs::configure(&repo).map_err(git_err("Could not write git config"))?;
     let mut blobs = HashMap::new();
@@ -1284,9 +1284,14 @@ mod tests {
         for id in all {
             let c = repo.find_commit(id).unwrap();
             let files = touched(&repo, &c);
-            assert!(!files.is_empty(), "empty commit {}", c.summary().unwrap_or_default());
+            assert!(!files.is_empty(), "empty commit {}", c.summary().ok().flatten().unwrap_or_default());
             let areas: BTreeSet<Area> = files.iter().filter_map(|p| Area::of(p)).collect();
-            assert_eq!(areas.len(), 1, "{} touches {areas:?}: {files:?}", c.summary().unwrap_or_default());
+            assert_eq!(
+                areas.len(),
+                1,
+                "{} touches {areas:?}: {files:?}",
+                c.summary().ok().flatten().unwrap_or_default()
+            );
             assert!(files.iter().all(|p| !p.starts_with("library/pdf/")), "PDF committed: {files:?}");
         }
     }
