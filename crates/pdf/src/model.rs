@@ -38,6 +38,9 @@ pub struct PdfInfo {
     pub has_text: bool,
     /// Bookmarks (sections for "§2 Methods"); empty when the PDF has none.
     pub outline: Vec<PdfSection>,
+    /// Printed page labels (`/PageLabels`), one per page, when they differ from 1, 2, 3….
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_labels: Option<Vec<String>>,
 }
 
 /// A section from the outline/bookmarks or the font-size heuristic.

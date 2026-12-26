@@ -123,6 +123,20 @@ fn renders_tiles_pages_thumbnails_regions() {
 }
 
 #[test]
+fn page_labels_are_cached_with_the_pdf_info() {
+    let Some(e) = engine() else { return };
+    let info = e.info(&fixture("labels.pdf")).unwrap();
+    assert_eq!(info.page_count, 4);
+    assert_eq!(
+        info.page_labels.as_deref(),
+        Some(&["i".to_string(), "ii".to_string(), "4455".to_string(), "4456".to_string()][..])
+    );
+    // No /PageLabels → PDFium's default 1, 2, 3… is not a printed page label.
+    assert_eq!(e.info(&fixture("text.pdf")).unwrap().page_labels, None);
+    assert_eq!(e.info(&fixture("scanned.pdf")).unwrap().page_labels, None);
+}
+
+#[test]
 fn scanned_pdf_has_an_empty_text_layer() {
     let Some(e) = engine() else { return };
     let pdf = fixture("scanned.pdf");
