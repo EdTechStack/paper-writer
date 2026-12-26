@@ -16,7 +16,7 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 ## Slices
 | Slice | Wave | Branch | Port | Session | State | Last sha |
 |---|---|---|---|---|---|---|
-| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | running | |
+| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | review fixes sent (def2fa3) | def2fa3 |
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | running | |
 | pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | running | |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | running | |
@@ -31,6 +31,6 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 ## Notes
 - `target/` and `components/dist` in `rabat` started as copies of the `sydney` ones (same source tree).
 - Contracts of `insert` (b261090) are merged into the lead; wave 1 starts from there.
-- Send to `insert` when it stops: `#cite` takes one key (several keys in a sentence = several cites); a LaTeX block quote has no quotation marks.
+- `insert` review 2026-12-26: 9 fixes sent (`run/msg-insert.md`), worst: APA default broke new LaTeX theses.
 - Boards (page "Full Design", y 20880): 18A a36OF, 18B a36OG, 18C a36OH, 18D a36OI, 18E a36OJ, 18F a36OK, 18G a36OL, 18H a36OM, 18I a36ON,
   18J a36OO, 18K a36OP, 18L a36OQ; changed in place: 08A 2623-0, 03I 1ZRC-0.
