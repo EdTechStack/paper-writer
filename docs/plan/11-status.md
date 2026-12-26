@@ -18,7 +18,7 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 |---|---|---|---|---|---|---|
 | insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | fixes in and reviewed, full checks running | 4fd4f73 |
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | running | |
-| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | review fixes sent | ffe4ad5 |
+| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | merged | 956af4d |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | running | |
 | latex | 2 | 11/latex | 1514 | | waits for styles | |
 | paste | 2 | 11/paste | 1515 | | waits for pages, gate 2 | |
