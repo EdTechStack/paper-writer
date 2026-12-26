@@ -16,7 +16,7 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 ## Slices
 | Slice | Wave | Branch | Port | Session | State | Last sha |
 |---|---|---|---|---|---|---|
-| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | review fixes sent (def2fa3) | def2fa3 |
+| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | fixes in and reviewed, full checks running | 4fd4f73 |
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | running | |
 | pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | review fixes sent | ffe4ad5 |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | running | |
