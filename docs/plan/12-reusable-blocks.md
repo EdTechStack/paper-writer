@@ -39,6 +39,8 @@ Scope: **all three steps in one run**. B1, B2, B3, B5 and B7 as recommended. Cha
   selected words as its default. Reason: an old name must never be exported unnoticed.
 - **Save as Block…** is only in menus (Edit, ⌘K, block menu); nothing pops up at the selection.
 - **Export with empty fields** asks first and can go on anyway.
+- **One + button** (gate 2 feedback, 2026-12-26): New chapter, Add figure and Insert block share one + button and one menu in the document
+  bar. Where §1 and §5 speak of a button next to Add figure, this wins.
 - No push and no pull request without the owner's word.
 
 | # | Decision | Recommendation | Why / alternatives |

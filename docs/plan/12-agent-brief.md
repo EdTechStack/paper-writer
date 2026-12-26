@@ -51,14 +51,16 @@ the row is free, else go further down, and never touch boards you did not make o
 they are unused. States go in side frames on the same board, as in the 17A–17C boards.
 
 ### Group 1: 19A Write — Block menu (from 03A)
-- The document bar gets a third button **＋ Insert block** after "Add figure". Main frame: its menu is open.
-- Menu: search field, then rows with name, first line of the text and a small language label (Text, Typst); this document's
-  language first. A "…" on the hovered row. At the bottom, separated: **Save Selection as Block…** (greyed with a hint when nothing is
-  selected) and **Import…**.
+- **One + button** (owner, 2026-12-26) replaces "New chapter" and "Add figure" in the document bar; there is no third button. Main frame:
+  its menu is open.
+- One menu, no second level: **New Chapter** ("New Section" where it is called that today), **Add Figure…**, then the part **Blocks**: search
+  field, rows with name, first line of the text and a small language label (Text, Typst), this document's language first, a "…" on the
+  hovered row. At the bottom, separated: **Save Selection as Block…** (greyed with a hint when nothing is selected) and **Import…**.
+  A block is two clicks away. "Insert Block…" in the Edit menu and ⌘K opens the same menu with the cursor in the search field.
 - Side frames: row menu (Edit…, Duplicate, Show in Finder, Delete) · empty state that explains the idea with one example · no search result ·
   a damaged file and one "Made with a newer version" · the line "3 LaTeX blocks are not shown" · the document bar at the smallest
-  window (1100 px wide, sidebar open, preview open): how three buttons fit.
-- Also change **03A** itself: only the third button in the document bar.
+  window (1100 px wide, sidebar open, preview open): the chapter title keeps its room.
+- Also change **03A** itself: only the + button in place of the two buttons. The other write boards keep their old bar; 03A wins.
 
 ### Group 2: 19B Write — Save as Block (sheet; closest: 08B Edit Entry sheet or 05C Save Milestone)
 - Name (first words suggested), the text, below it one quiet line on what it needs ("Cites 2 papers. They must be in the other project's
@@ -115,7 +117,7 @@ Outcome: "Blank Typst" in the gallery and in New Project makes a one-page docume
   "Add figure" must behave sensibly in it.
 
 ### insert (wave 2; needs blocks-core)
-Outcome: insert a block from the document bar, Edit menu or ⌘K and fill its fields with Tab. §1 Insert and Manage, §3. Boards 19A, 03A, 19C.
+Outcome: one + menu in the document bar for chapter, figure and blocks; insert a block from it, the Edit menu or ⌘K and fill its fields with Tab. §1 Insert and Manage, §3. Boards 19A, 03A, 19C.
 - Owns: `features/blocks/{BlockMenu,insert,store}*`, `write/DocumentBar.*`, the wiring in `ManuscriptView.tsx`, `write/intel/completion/snippet.ts`,
   the action, menu and palette lines for both commands, `docs/user/blocks.md`.
 - The Tab template is built from the parts, not by replacing text. CodeMirror reads `${1…}` as a number and strips `\{`: test names that

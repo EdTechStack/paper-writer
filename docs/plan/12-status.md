@@ -26,3 +26,4 @@ the plan with design first; no push and no pull request.
 Row y 22120, artboard / Window: 19A `a36CK` / `a36CL` · 19B `a3757` / `a3758` · 19C `a37PA` / `a37RR` · 19D `a38JP` / `a38KM` ·
 19E `a39BB` / `a39BC`. Changed: 03A `1LAY-0` / `1LAZ-0`, 00D `1QDP-0` / `1QDQ-0`. PNGs in `.context/12/design`.
 Open: does the preview page colour empty fields (needs their places from the engine), or show plain text like the PDF?
+Owner feedback 2026-12-26: one + button for chapter, figure and block. Sent to the design agent. The other boards are not approved yet.
