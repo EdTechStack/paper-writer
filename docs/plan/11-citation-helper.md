@@ -49,7 +49,9 @@ G1 and G2 are bugs in the released 0.9.0. The owner has small fixes done separat
 
 ## Owner decisions (recommendation first)
 **Decided 2026-12-26:** C4 (⌘V pastes the quote with its citation) and N1 (New Project fills the window), both as recommended.
-The others are confirmed at gate 1.
+All others were confirmed as recommended at gate 1 (2026-12-26). Field hints (C9): APA for psychology, education, social sciences and business;
+IEEE for computer science and engineering; MLA for languages and literature; Chicago notes for history, art history and theology; no hint
+for any other field.
 
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
