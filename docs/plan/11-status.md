@@ -4,7 +4,8 @@ Lead branch: `rabat/orchestrate-issue-11` (workspace `rabat`). Brief: `docs/plan
 Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26). Wave 0 (`insert`) and the design agent are running. Gate 2 open.
+Gate 1 passed (2026-12-26). Wave 0 (`insert`) and wave 1 (`styles`, `pages`, `create`, all without new screens) are running.
+Designs are drawn and checked; gate 2 (owner approval) is open.
 
 ## Owner decisions
 - 2026-12-26 (gate 1): all five steps in this run; step 1 as its own early pull request; page texts are rewritten when the style changes;
@@ -16,16 +17,20 @@ Gate 1 passed (2026-12-26). Wave 0 (`insert`) and the design agent are running. 
 | Slice | Wave | Branch | Port | Session | State | Last sha |
 |---|---|---|---|---|---|---|
 | insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | running | |
-| styles | 1 | 11/styles | 1511 | | waits for insert | |
-| pages | 1 | 11/pages | 1512 | | waits for insert | |
-| create | 1 | 11/create | 1513 | | waits for insert | |
+| styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | running | |
+| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | running | |
+| create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | running | |
 | latex | 2 | 11/latex | 1514 | | waits for styles | |
 | paste | 2 | 11/paste | 1515 | | waits for pages, gate 2 | |
 | picker | 2 | 11/picker | 1516 | | waits for styles, gate 2 | |
 | flow | 3 | 11/flow | 1517 | | waits for create, picker, gate 2 | |
 
 ## Design agent
-`ada17e097254f0921` (Sonnet, running since 2026-12-26). All revisions go to this agent.
+`ada17e097254f0921` (Sonnet, boards drawn 2026-12-26). All revisions go to this agent.
 
 ## Notes
 - `target/` and `components/dist` in `rabat` started as copies of the `sydney` ones (same source tree).
+- Contracts of `insert` (b261090) are merged into the lead; wave 1 starts from there.
+- Send to `insert` when it stops: `#cite` takes one key (several keys in a sentence = several cites); a LaTeX block quote has no quotation marks.
+- Boards (page "Full Design", y 20880): 18A a36OF, 18B a36OG, 18C a36OH, 18D a36OI, 18E a36OJ, 18F a36OK, 18G a36OL, 18H a36OM, 18I a36ON,
+  18J a36OO, 18K a36OP, 18L a36OQ; changed in place: 08A 2623-0, 03I 1ZRC-0.
