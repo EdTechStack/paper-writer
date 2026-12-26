@@ -121,7 +121,6 @@ async fn undo_keeps_text_typed_later_and_reports_restore_blocks() {
     let session = d.state.write.get(&d.state, d.thesis).unwrap();
 
     // Typing elsewhere after the change survives the undo.
-    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
     session
         .apply_edits(
             "chapters/02-background.typ",
@@ -178,10 +177,13 @@ async fn mla_copies_the_corrected_file_and_reads_it_from_template() {
     assert_eq!((change.old_style.as_str(), change.new_style.as_str()), ("ieee", "mla"));
     let csl = read(&d.thesis_root, "styles/mla.csl");
     assert!(csl.contains("Sebastian Karcher") && csl.contains("Creative Commons Attribution-ShareAlike 3.0"));
-    assert!(csl.contains("locator=\"line page timestamp\""), "the (Khan 4) layout");
+    assert!(csl.contains("MLA prints (Khan 4), not (Khan, 4)"), "the (Khan 4) layout");
     let tpl = read(&d.thesis_root, "template.typ");
     assert!(tpl.contains("citation-style: path(\"styles/mla.csl\")"), "{tpl}");
     assert!(read(&d.thesis_root, "chapters/01-introduction.typ").contains("@khan2018[4]"));
+    let ctx =
+        crate::services::citation_context::context(&d.state, d.thesis, "chapters/01-introduction.typ").await.unwrap();
+    assert_eq!((ctx.style.as_str(), ctx.page_wording), ("mla", tw_core::citation::PageWording::Bare));
     let undo = undo_style(&d.state, d.thesis, &change.undo_token).await.unwrap();
     save(&d).await;
     assert_eq!(undo.failed.len(), 0);

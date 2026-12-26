@@ -496,3 +496,21 @@ fn format_references_plain_text() {
         assert!(matches!(f.req(req("no-such-style")), Response::Error { .. }));
     });
 }
+
+#[test]
+fn format_references_reads_a_project_csl_file() {
+    big_stack(|| {
+        let mut f = Fixture::new("thesis");
+        std::fs::create_dir_all(f.dir.path().join("styles")).unwrap();
+        std::fs::write(f.dir.path().join("styles/mla.csl"), include_str!("../../app/resources/mla.csl")).unwrap();
+        let req = Request::FormatReferences(engine_protocol::FormatReferences {
+            bib_paths: vec!["refs.bib".into()],
+            keys: vec!["abernathy2020selecting".into()],
+            style: "styles/mla.csl".into(),
+            locale: "en".into(),
+        });
+        let Response::References(refs) = f.req(req) else { panic!("expected references") };
+        assert_eq!(refs.len(), 1);
+        assert!(refs[0].text.contains("Abernathy"), "{refs:?}");
+    });
+}

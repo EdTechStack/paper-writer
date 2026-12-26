@@ -1143,20 +1143,13 @@
   </macro>
   <citation disambiguate-add-givenname="true" disambiguate-add-names="true" et-al-min="3" et-al-use-first="1">
     <layout delimiter="; " prefix="(" suffix=")">
-      <choose>
-        <if locator="line page timestamp" match="any">
-          <group delimiter=" ">
-            <text macro="author-short"/>
-            <text variable="locator"/>
-          </group>
-        </if>
-        <else>
-          <group delimiter=", ">
-            <text macro="author-short"/>
-            <text macro="label-locator"/>
-          </group>
-        </else>
-      </choose>
+      <!-- Paper Writer fix (Issue 11 C2): MLA prints (Khan 4), not (Khan, 4).
+           Typst passes the supplement as a custom locator, so use a space
+           delimiter and the locator as written for every locator type. -->
+      <group delimiter=" ">
+        <text macro="author-short"/>
+        <text variable="locator"/>
+      </group>
     </layout>
   </citation>
   <bibliography entry-spacing="0" et-al-min="3" et-al-use-first="1" hanging-indent="true" line-spacing="2" subsequent-author-substitute="&#8212;&#8212;&#8212;">

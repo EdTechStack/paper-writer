@@ -635,3 +635,7 @@ fn clone_config(c: &ConfigUndo) -> ConfigUndo {
 #[cfg(test)]
 #[path = "citation_style_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "citation_engine_tests.rs"]
+mod engine_tests;
