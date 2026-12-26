@@ -35,7 +35,13 @@ What stands in the way (checked in the code 2026-12-26):
 
 F3 and F6 are small. The owner has small fixes done separately (2026-12-26): check `main` first, fix here only what is left.
 
-## Owner decisions to confirm at gate 1 (recommendation first)
+## Owner decisions (gate 1, 2026-12-26)
+All recommendations K1–K7 and S1–S4 below are **confirmed**. Also decided:
+- **One pull request** for the whole issue (steps 1 and 2 and Settings together), not one per step.
+- ⌘[ and ⌘] mean **Back and Forward** everywhere, also in the editor. Tab and ⇧Tab change the indent.
+- The owner alone judges the Settings boards at gate 2; there is no test with five people.
+- **Nothing is pushed** before the owner has seen the result. Windows and Linux are checked from the Mac until then.
+
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | K1 | What is "any shortcut"? | **Every command of the app, the editor, the reader and History**, including commands without a shortcut today (Back up now, Compare with last milestone, …). **Fixed:** typing keys (↩, Tab, Esc, arrows, `@`), standard editing (⌘C X V Z A) and system keys (⌘Q, ⌘H, Alt+F4). Fixed keys are shown with a lock. | Changing ↩ or ⌘C only breaks things. The editor library's own keys (F5) are visible but locked in this version. |
@@ -197,8 +203,8 @@ P4 and P7 are small; same rule as for F3 and F6: check `main` first.
       and Linux.
 - [ ] Bold and headings changed in the settings work in Typst, LaTeX and (bold, italic) in notes.
 - [ ] A broken `[shortcuts]` table does not change any other setting.
-- [ ] Settings: shown any page, five people out of five can say whether it changes all projects or one. Asked before code, with
-      the Paper boards.
+- [ ] Settings: every page says whether it changes all projects or only this one. The owner judges it on the Paper boards, before
+      code.
 - [ ] Every setting of 0.9.0 still exists, exactly once, with its value kept. A test lists all fields of `Settings` and of the
       project and fails for one without a page.
 - [ ] Changing any setting under This project leaves `settings.toml` and all other projects byte-identical, and the other way

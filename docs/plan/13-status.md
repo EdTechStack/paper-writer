@@ -1,0 +1,22 @@
+# Issue 13 status
+
+Lead branch: `tel-aviv/issue-13-orchestration` (workspace `tel-aviv`). Brief: `13-agent-brief.md`. Run dir: `tel-aviv/.context/13/run`.
+Designs: `tel-aviv/.context/13/design`.
+
+## Phase
+Gate 1 passed (2026-12-26). Next: proof that ⌘K and ⌘S can be recorded, then the boards (gate 2).
+
+## Owner decisions
+See the issue file. Most important: one pull request, nothing pushed before the owner has seen the result, no feature code before gate 2.
+The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
+
+## Slices
+| Slice | Wave | Port | Session | State |
+|---|---|---|---|---|
+| map | 1 | 1541 | | waiting |
+| native | 1 | 1542 | | waiting |
+| settings-core | 1 | 1543 | | waiting |
+| feature-keys | 2 | 1544 | | waiting |
+| settings-ui | 2 | 1545 | | waiting |
+| keyboard-ui | 2 | 1546 | | waiting |
+| finish | 3 | 1547 | | waiting |
