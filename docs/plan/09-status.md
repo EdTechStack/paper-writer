@@ -65,3 +65,7 @@ state in `GithubAccount.keyring`. The services are "Paper Writer GitHub" and "Pa
   one runs, so a closed file (a picture) that changes on disk just then stays old in the preview until the next edit.
 - Speed in the box is software rendering (Library scroll about 34 fps, keystroke to paint 42 ms): it says nothing about a real
   graphics card. Cold start 320 ms to the first paint. The window menu on HiDPI needs a real GNOME or KDE desktop.
+- **Umlauts on Windows ARM** (found by the round trip test, also in #35): libgit2 calls a file like `Kapitel/Übung.typ` deleted and
+  new at once when it ignores case. `vcs::repo::respect_case` sets `core.ignorecase=false` there. Checks for `09/**` need `[windows] [arm]`
+  after a merge: Linux work broke three small Windows checks that the Linux jobs can't see.
+- CI on `09/lead` once hit a CTAN mirror that was down (`latex.us`): the TeX step of the Windows x64 job failed, a new run cures it.
