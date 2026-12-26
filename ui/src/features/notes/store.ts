@@ -16,6 +16,7 @@ import {
   type NotesQuery,
   type NoteTitle,
 } from "~/ipc/client";
+import { byPlatform } from "~/lib/platform";
 
 // ── notes://changed ─────────────────────────────────────────────────────────
 
@@ -200,7 +201,7 @@ export async function deleteNote(projectId: string, id: string, title: string): 
   bumpNotes(projectId, [], [id]);
   toast.show({
     title: `Deleted “${title}”`,
-    meta: "Moved to the Trash.",
+    meta: byPlatform({ mac: "Moved to the Trash.", windows: "Moved to the Recycle Bin.", linux: "Moved to the Trash." }),
     actions: [
       {
         label: "Undo",

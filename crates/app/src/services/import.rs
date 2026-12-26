@@ -770,21 +770,13 @@ fn attach_pdf_later(env: &Env, project: ProjectId, root: PathBuf, citekey: Strin
 
 // ── Bulk sources (01F, step 7) ─────────────────────────────────────────────
 
-fn display_path(p: &Path) -> String {
-    let s = p.display().to_string();
-    match std::env::var("HOME") {
-        Ok(h) if !h.is_empty() && s.starts_with(&h) => format!("~{}", &s[h.len()..]),
-        _ => s,
-    }
-}
-
 fn scan_blocking(source: ImportSource) -> AppResult<ImportScan> {
     match &source {
         ImportSource::Zotero { path } => {
             let dir = zotero::resolve_dir(path.as_deref()).ok_or_else(|| AppError::not_found("Zotero not found"))?;
             let lib = zotero::open(&dir)?;
             Ok(ImportScan {
-                display_path: display_path(&dir.join(zotero::DB_FILE)),
+                display_path: tw_core::paths::display(&dir.join(zotero::DB_FILE)),
                 items: lib.papers().count() as u32,
                 pdfs: lib.pdf_count(),
                 collections: lib.scanned_collections(),
@@ -796,7 +788,7 @@ fn scan_blocking(source: ImportSource) -> AppResult<ImportScan> {
         ImportSource::Bibtex { path } => {
             let (items, pdfs) = bibtex_file::count_bib_file(path)?;
             Ok(ImportScan {
-                display_path: display_path(path),
+                display_path: tw_core::paths::display(path),
                 items,
                 pdfs,
                 collections: Vec::new(),
@@ -813,7 +805,7 @@ fn scan_blocking(source: ImportSource) -> AppResult<ImportScan> {
             pdfs_in(path, &mut pdfs);
             let n = pdfs.len() as u32;
             Ok(ImportScan {
-                display_path: display_path(path),
+                display_path: tw_core::paths::display(path),
                 items: n,
                 pdfs: n,
                 collections: Vec::new(),

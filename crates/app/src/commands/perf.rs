@@ -144,7 +144,7 @@ fn sample_tree(pid: u32, webview: Option<u32>) -> PerfStats {
     stats
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn descends_from(procs: &std::collections::HashMap<u32, (u32, u64, String)>, pid: u32, root: u32) -> bool {
     // Bounded walk: a corrupt ppid chain must not loop forever.
     let mut cur = pid;
@@ -160,13 +160,106 @@ fn descends_from(procs: &std::collections::HashMap<u32, (u32, u64, String)>, pid
     false
 }
 
-#[cfg(not(target_os = "macos"))]
+/// WebView2's processes are children of the app, so the tree is complete without `webview`.
+#[cfg(windows)]
+fn sample_tree(pid: u32, _webview: Option<u32>) -> PerfStats {
+    use std::collections::HashMap;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+    };
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+    let mut procs: HashMap<u32, (u32, u64, String)> = HashMap::new();
+    // SAFETY: every struct carries its size, every handle is closed once.
+    unsafe {
+        let Ok(list) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return PerfStats::default() };
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(list, &mut entry).is_ok();
+        while more {
+            let len = entry.szExeFile.iter().position(|c| *c == 0).unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            procs.insert(entry.th32ProcessID, (entry.th32ParentProcessID, 0, name));
+            more = Process32NextW(list, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(list);
+    }
+    let mut stats = PerfStats::default();
+    for (&p, (_, _, name)) in procs.iter().filter(|(p, _)| descends_from(&procs, **p, pid)) {
+        let mut memory = PROCESS_MEMORY_COUNTERS::default();
+        // SAFETY: as above.
+        unsafe {
+            let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p) else { continue };
+            let _ = GetProcessMemoryInfo(process, &mut memory, size_of::<PROCESS_MEMORY_COUNTERS>() as u32);
+            let _ = CloseHandle(process);
+        }
+        let mb = memory.WorkingSetSize as f64 / (1024.0 * 1024.0);
+        stats.processes += 1;
+        if name.contains("tw-typst-engine") {
+            stats.engine_mb += mb;
+            stats.engine_running = true;
+        } else if name.contains("msedgewebview2") {
+            stats.webview_mb += mb;
+        } else {
+            stats.app_mb += mb;
+        }
+    }
+    round(&mut stats);
+    stats
+}
+
+/// `/proc` gives the same tree on Linux: main app, WebKitGTK helpers and the
+/// `tw-typst-engine` sidecar. RSS is in kB.
+#[cfg(target_os = "linux")]
+fn sample_tree(pid: u32, _webview: Option<u32>) -> PerfStats {
+    use std::collections::HashMap;
+
+    let Ok(rd) = std::fs::read_dir("/proc") else { return PerfStats::default() };
+    // pid → (ppid, rss kB, comm)
+    let mut procs: HashMap<u32, (u32, u64, String)> = HashMap::new();
+    for entry in rd.flatten() {
+        let Some(p) = entry.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
+        let Ok(status) = std::fs::read_to_string(entry.path().join("status")) else { continue };
+        let (mut ppid, mut rss, mut comm) = (0u32, 0u64, String::new());
+        for line in status.lines() {
+            if let Some(v) = line.strip_prefix("Name:") {
+                comm = v.trim().to_string();
+            } else if let Some(v) = line.strip_prefix("PPid:") {
+                ppid = v.trim().parse().unwrap_or(0);
+            } else if let Some(v) = line.strip_prefix("VmRSS:") {
+                rss = v.split_whitespace().next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            }
+        }
+        procs.insert(p, (ppid, rss, comm));
+    }
+    let mut stats = PerfStats::default();
+    for (&p, (_, rss, comm)) in &procs {
+        if p != pid && !descends_from(&procs, p, pid) {
+            continue;
+        }
+        let mb = *rss as f64 / 1024.0;
+        stats.processes += 1;
+        if comm.contains("tw-typst-engine") {
+            stats.engine_mb += mb;
+            stats.engine_running = true;
+        } else if comm.contains("WebKit") {
+            stats.webview_mb += mb;
+        } else {
+            stats.app_mb += mb;
+        }
+    }
+    round(&mut stats);
+    stats
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 fn sample_tree(pid: u32, webview: Option<u32>) -> PerfStats {
     let _ = (pid, webview);
     PerfStats::default()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn round(s: &mut PerfStats) {
     let one = |v: f64| (v * 10.0).round() / 10.0;
     s.app_mb = one(s.app_mb);
@@ -182,7 +275,7 @@ mod tests {
     #[test]
     fn sample_has_this_process() {
         let s = sample_tree(std::process::id(), None);
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", windows, target_os = "linux")) {
             assert!(s.app_mb > 0.0, "{s:?}");
             assert!(s.total_mb >= s.app_mb);
         }

@@ -118,6 +118,7 @@ pub fn build(root: &Path) -> AppResult<()> {
     let mut opts = git2::RepositoryInitOptions::new();
     opts.initial_head(vcs::DEFAULT_BRANCH).map_err(git_err("Could not create the git repository"))?;
     let repo = Repository::init_opts(root, &opts).map_err(git_err("Could not create the git repository"))?;
+    vcs::configure(&repo).map_err(git_err("Could not write git config"))?;
     let mut cache = HashMap::new();
     let mut parent = None;
     let (v1_oid, v2_oid) = {

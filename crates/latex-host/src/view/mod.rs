@@ -4,7 +4,7 @@
 //! come from the page objects, so an unchanged page keeps its hash across rebuilds
 //! and only changed pages re-render in the preview cache.
 
-mod aux;
+mod auxfile;
 mod info;
 
 use std::path::Path;

@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { isMac } from "~/lib/platform";
 /**
  * The Notes window (03D, Paper M1Q-0 "Window"): toolbar "Notes — Retrieval
  * Strategies" / "12 notes linked to chapter 3 · 46 in project", the list column
@@ -16,6 +17,7 @@ import { cursorSync, setCursorSync, setEditorNav, editorNav } from "~/features/w
 import { call, commands, events, inTauri, type NoteListItem } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
 import { projectById, projects, refetchProjects } from "~/shell/stores";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { ChapterNotesHeader, createChapterNotes } from "./ChapterNotes";
 import { NoteBody } from "./NoteBody";
@@ -120,7 +122,7 @@ export function NotesWindow(props: NotesWindowProps) {
       }}
     >
       <header class={s.toolbar} data-tauri-drag-region>
-        <div class={s.lights} data-tauri-drag-region />
+        {isMac && <div class={s.lights} data-tauri-drag-region />}
         <div class={s.titles} data-tauri-drag-region>
           <h1 class={s.heading} data-tauri-drag-region>
             {title()}
@@ -172,7 +174,7 @@ export function NotesWindow(props: NotesWindowProps) {
                   <Show when={canQuote(x())}>
                     <button type="button" class={s.action} onClick={() => void insertQuote(x())}>
                       {anchorLine() ? `Insert quote at line ${anchorLine()}` : "Insert quote"}{" "}
-                      <span class={s.kbd}>⌘↩</span>
+                      <span class={s.kbd}>{KEY_LABELS.modEnter}</span>
                     </button>
                   </Show>
                   <Show when={x().item.paper}>

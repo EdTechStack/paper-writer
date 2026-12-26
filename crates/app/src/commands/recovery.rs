@@ -34,8 +34,10 @@ pub async fn recovery_reveal(state: State<'_, AppState>, project_id: ProjectId, 
     if !abs.exists() {
         return Err(tw_core::AppError::not_found("That file is no longer there"));
     }
-    tauri_plugin_opener::reveal_item_in_dir(&abs)
-        .map_err(|e| tw_core::AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    tauri_plugin_opener::reveal_item_in_dir(&abs).map_err(|e| {
+        tw_core::AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER))
+            .with_detail(e.to_string())
+    })
 }
 
 /// Join a project-relative path, refusing absolute paths and `..` escapes.
@@ -45,7 +47,7 @@ fn safe_project_path(root: &std::path::Path, rel: &str) -> AppResult<std::path::
     if rel.is_empty() || path.components().any(|c| !matches!(c, Component::Normal(_) | Component::CurDir)) {
         return Err(tw_core::AppError::invalid("That file is outside the project"));
     }
-    let root = root.canonicalize().map_err(|_| tw_core::AppError::not_found("Project folder not found"))?;
+    let root = dunce::canonicalize(root).map_err(|_| tw_core::AppError::not_found("Project folder not found"))?;
     Ok(root.join(path))
 }
 
@@ -56,7 +58,7 @@ mod tests {
     #[test]
     fn reveal_paths_stay_inside_the_project() {
         let tmp = tempfile::tempdir().unwrap();
-        let dir = tmp.path().canonicalize().unwrap();
+        let dir = dunce::canonicalize(tmp.path()).unwrap();
         assert_eq!(safe_project_path(&dir, "thesis.toml.corrupt").unwrap(), dir.join("thesis.toml.corrupt"));
         assert!(safe_project_path(&dir, "../escape").is_err());
         assert!(safe_project_path(&dir, "/etc/passwd").is_err());

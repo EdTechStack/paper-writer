@@ -580,14 +580,16 @@ mod tests {
 
     #[test]
     fn maps_project_and_shadow_inputs_back() {
-        let root = Path::new("/project");
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let project = format!("{drive}/project");
+        let root = Path::new(&project);
         assert_eq!(input_relative("chapters/02.tex", root).as_deref(), Some("chapters/02.tex"));
-        assert_eq!(input_relative("/project/main.tex", root).as_deref(), Some("main.tex"));
+        assert_eq!(input_relative(&format!("{project}/main.tex"), root).as_deref(), Some("main.tex"));
         assert_eq!(
-            input_relative("/project/.thesis/build/src/chapters/02.tex", root).as_deref(),
+            input_relative(&format!("{project}/.thesis/build/src/chapters/02.tex"), root).as_deref(),
             Some("chapters/02.tex")
         );
-        assert_eq!(input_relative("/usr/local/texlive/article.cls", root), None);
+        assert_eq!(input_relative(&format!("{drive}/usr/local/texlive/article.cls"), root), None);
     }
 
     #[test]
@@ -653,7 +655,9 @@ mod tests {
             (2,1:0,190:100,5,0\nx2,1:50,190\n)\n]\n}1\n\
             {2\n[2,30:0,0:100,200,0\n(2,1:0,40:100,12,0\nx2,1:5,40\n)\n(2,9:0,60:100,10,0\nx2,3:5,60\n)\n]\n}2\n";
         let s = SyncTex::parse(text);
-        let root = Path::new("/project");
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let project = format!("{drive}/project");
+        let root = Path::new(&project);
         let para = s.block("comparison.tex", 48, 50, root);
         assert_eq!(para.len(), 1, "{para:?}");
         // (sub-point test boxes get the ±1 pt minimum height)

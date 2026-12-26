@@ -8,6 +8,16 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appBootstrap: () => typedError<Bootstrap, AppError>(__TAURI_INVOKE("app_bootstrap")),
+	/**
+	 *  Linux safe graphics state of this run (board 17C): env set outside, and
+	 *  whether safe graphics is active until the next restart.
+	 */
+	graphicsStatus: () => typedError<GraphicsStatus, AppError>(__TAURI_INVOKE("graphics_status")),
+	/**
+	 *  "Restart" next to the safe graphics switch (board 17C): saves everything
+	 *  on exit, quits and opens the app again.
+	 */
+	appRestart: () => typedError<null, AppError>(__TAURI_INVOKE("app_restart")),
 	appAbout: () => typedError<AboutInfo, AppError>(__TAURI_INVOKE("app_about")),
 	appAcknowledgements: () => typedError<Notice[], AppError>(__TAURI_INVOKE("app_acknowledgements")),
 	/**
@@ -15,6 +25,8 @@ export const commands = {
 	 *  `engine`: engine of the open project ("typst" | "latex"), `None` = no project open.
 	 */
 	helpBugReportUrl: (engine: string | null) => typedError<string, AppError>(__TAURI_INVOKE("help_bug_report_url", { engine })),
+	/**  User guide URL for a docs page (e.g. `linux-keyring`). Shared by help links. */
+	helpPageUrl: (page: string) => typedError<string, AppError>(__TAURI_INVOKE("help_page_url", { page })),
 	aboutWindowOpen: () => typedError<null, AppError>(__TAURI_INVOKE("about_window_open")),
 	acknowledgementsWindowOpen: () => typedError<null, AppError>(__TAURI_INVOKE("acknowledgements_window_open")),
 	/**  Current updater state (no network). */
@@ -38,6 +50,23 @@ export const commands = {
 	 *  end of the startup trace, next to `first paint`.
 	 */
 	appInteractive: (ui: string | null) => typedError<number, AppError>(__TAURI_INVOKE("app_interactive", { ui })),
+	/**  Windows: where the page draws its maximize button, so the native one lies over it. */
+	captionPlace: (rect: CaptionRect) => typedError<null, AppError>(__TAURI_INVOKE("caption_place", { rect })),
+	captionLayout: () => typedError<CaptionLayout, AppError>(__TAURI_INVOKE("caption_layout")),
+	captionDoubleClick: () => typedError<null, AppError>(__TAURI_INVOKE("caption_double_click")),
+	captionWindowState: () => typedError<CaptionWindowState, AppError>(__TAURI_INVOKE("caption_window_state")),
+	/**
+	 *  Right click on the title bar: ask the desktop for its window menu. Wayland
+	 *  compositors and some X11 WMs do not offer one; this is best-effort.
+	 */
+	captionWindowMenu: (x: number | null, y: number | null) => typedError<null, AppError>(__TAURI_INVOKE("caption_window_menu", { x, y })),
+	/**
+	 *  Paint gate for the RGBA Linux window: hidden start (opacity 0) and a white
+	 *  opaque fallback while there is no compositor; revealed once the page painted.
+	 */
+	captionWindowSurface: (opacity: number | null, transparent: boolean) => typedError<null, AppError>(__TAURI_INVOKE("caption_window_surface", { opacity, transparent })),
+	/**  Edit commands of the drawn app menu: presses the real keys for the focused field. */
+	editPressKey: (edit: EditKey) => typedError<null, AppError>(__TAURI_INVOKE("edit_press_key", { edit })),
 	/**
 	 *  The UI calls this when the current screen is fully rendered (data loaded,
 	 *  fonts ready, entrance animations settled). In `--snapshot` mode this triggers
@@ -148,6 +177,8 @@ export const commands = {
 	githubSignIn: (onEvent: Channel<DeviceFlowEvent>) => typedError<GithubAccount, AppError>(__TAURI_INVOKE("github_sign_in", { onEvent })),
 	githubCancelSignIn: () => typedError<null, AppError>(__TAURI_INVOKE("github_cancel_sign_in")),
 	githubSignOut: () => typedError<null, AppError>(__TAURI_INVOKE("github_sign_out")),
+	/**  "Try again" in Settings › Account (Linux): use the keyring now; the desktop may ask to unlock it. */
+	githubRetryKeyring: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_retry_keyring")),
 	/**
 	 *  11F name field: GitHub naming rules + availability (`GET /repos/{login}/{name}`).
 	 *  A private repository the app can't access also reads as available; creation then
@@ -283,6 +314,10 @@ export const commands = {
 	overleafClone: (url: string, token: string | null, rememberToken: boolean, onProgress: Channel<CloneProgress>) => typedError<AdoptDetection, AppError>(__TAURI_INVOKE("overleaf_clone", { url, token, rememberToken, onProgress })),
 	/**  A token is saved in the Keychain (account `overleaf`). */
 	overleafTokenSaved: () => typedError<boolean, AppError>(__TAURI_INVOKE("overleaf_token_saved")),
+	/**  Where the Overleaf token lives ("none" | "saved" | "session" | "locked"). */
+	overleafTokenState: () => typedError<OverleafTokenState, AppError>(__TAURI_INVOKE("overleaf_token_state")),
+	/**  Unlock the Linux keyring (the desktop shows its dialog) and look for the token again. */
+	overleafUnlockToken: () => typedError<OverleafTokenState, AppError>(__TAURI_INVOKE("overleaf_unlock_token")),
 	overleafForgetToken: () => typedError<null, AppError>(__TAURI_INVOKE("overleaf_forget_token")),
 	/**
 	 *  Set up sheet cancelled after an import: delete the folder, only if this service created it
@@ -555,6 +590,9 @@ export const events = {
 	vcsBackup: makeEvent<BackupStatusEvent, BackupStatusEvent>("vcs://backup"),
 	vcsHistory: makeEvent<HistoryChanged, HistoryChanged>("vcs://history"),
 	vcsStatus: makeEvent<VcsStatus, VcsStatus>("vcs://status"),
+	windowCaption: makeEvent<CaptionEvent, CaptionEvent>("window://caption"),
+	windowCaptionLayout: makeEvent<CaptionLayout, CaptionLayout>("window://caption-layout"),
+	windowComposited: makeEvent<CompositedChanged, CompositedChanged>("window://composited"),
 	windowNotes: makeEvent<NotesWindowEvent, NotesWindowEvent>("window://notes"),
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
@@ -756,6 +794,8 @@ export type Bootstrap = {
 	app_version: string,
 	/**  "macos" | "windows" | "linux" */
 	platform: string,
+	/**  Where new projects go without a choice in Settings, as people read it ("~/Thesis"). */
+	default_folder: string,
 };
 
 /**  Cached first-paint data of the last run (write-after-paint, read-next-launch). */
@@ -792,6 +832,47 @@ export type CachedNav = {
 export type CachedPart = {
 	key: string,
 	title: string,
+};
+
+/**  A window button the page draws off the Mac. */
+export type CaptionButton = "minimize" | "maximize" | "close";
+
+/**
+ *  The native button over the page's maximize button (Windows, `caption.rs`), sent only to
+ *  its own window.
+ */
+export type CaptionEvent = {
+	state: CaptionState,
+};
+
+/**  The desktop's button layout (`gtk-decoration-layout`): each side in drawing order. */
+export type CaptionLayout = {
+	left: CaptionButton[],
+	right: CaptionButton[],
+};
+
+/**  The maximize button in physical pixels of the window's page. */
+export type CaptionRect = {
+	x: number,
+	y: number,
+	width: number,
+	height: number,
+};
+
+export type CaptionState = "none" | "hover" | "pressed" | 
+/**  Pressed and released on the button; `Hover` came just before. */
+"click";
+
+/**
+ *  Window state the page needs: tiled windows keep the 1 px edge; a composited
+ *  screen can blend the RGBA window's rounded corners, an uncomposited one
+ *  cannot (the page falls back to square corners and the line).
+ */
+export type CaptionWindowState = {
+	maximized: boolean,
+	tiled: boolean,
+	fullscreen: boolean,
+	composited: boolean,
 };
 
 /**  Where the editor puts the cursor after a restore. */
@@ -1036,6 +1117,8 @@ export type ComponentStatus = {
 	/**  Download size (bytes). */
 	size: number,
 	installed_size: number,
+	/**  The installed version is part of the app package (Linux) and can't be removed. */
+	bundled: boolean,
 	state: ComponentState,
 };
 
@@ -1048,6 +1131,11 @@ export type ComponentsOverview = {
 	latest_typst: string | null,
 	typst_ready: boolean,
 	offline: boolean,
+};
+
+/**  `window://composited`: the desktop compositor appeared or went away. */
+export type CompositedChanged = {
+	composited: boolean,
 };
 
 export type ConflictChoice = 
@@ -1352,6 +1440,8 @@ export type DocumentInfoDto = {
 	/**  First page after the main text (`<tw-back-matter-start>`), if the document has back matter. */
 	back_matter_page: number | null,
 };
+
+export type EditKey = "undo" | "redo" | "cut" | "copy" | "paste" | "select-all";
 
 /**  Settings › Editor (10A). Issue 3 adds the CITATIONS rows. */
 export type EditorSettings = {
@@ -1752,6 +1842,12 @@ export type GeneralSettings = {
 	check_updates_automatically?: boolean,
 	/**  RFC 3339 time of the last finished update check (Issue 7). */
 	last_update_check?: string | null,
+	/**  Linux: safe graphics mode on/off (Issue 9 §3, board 17C). */
+	safe_graphics_mode?: boolean,
+	/**  The student flipped the safe graphics switch; their choice wins. */
+	safe_graphics_user_set?: boolean,
+	/**  Why Paper Writer turned safe graphics on by itself. */
+	safe_graphics_auto?: SafeGraphicsAuto | null,
 };
 
 export type GithubAccount = {
@@ -1766,12 +1862,22 @@ export type GithubAccount = {
 	needs_reconnect: boolean,
 	/**  GitHub user id (known after sign-in; older sign-ins learn it on the next refresh). */
 	id?: number | null,
+	/**  Linux: the sign-in is not (or can't be) kept in the keyring; absent = all is well. */
+	keyring?: KeyringAccess | null,
 };
 
 export type GithubBinding = {
 	/**  Existing remote to push to (`https://github.com/<owner>/<name>.git`), or `None` to create `<slug>`. */
 	remote: string | null,
 	private: boolean,
+};
+
+/**  What the settings pane needs to show the running state (board 17C). */
+export type GraphicsStatus = {
+	/**  WebKit environment was set outside Paper Writer; the switch is read-only. */
+	env_set: boolean,
+	/**  Safe graphics is active in this run (until the next restart). */
+	running_safe: boolean,
 };
 
 export type HeadingDto = {
@@ -2004,6 +2110,22 @@ export type IssueKind =
 export type Jump = 
 /**  UTF-16 offset in a project file (package files are not jumped to). */
 { kind: "source"; path: string; offset: number; line: number; col: number } | { kind: "url"; url: string } | { kind: "position"; page: number; x_pt: number | null; y_pt: number | null };
+
+/**  Is the sign-in saved, and if not, why? */
+export type KeyringAccess = 
+/**  Saved, or nothing known that stands in the way. */
+"ready" | 
+/**  The keyring was locked when the app wanted to read the sign-in. Backups wait for a retry. */
+"denied" | 
+/**  The token is kept in memory for this session only; no keyring is there. */
+"session-missing" | 
+/**  The token is kept in memory for this session only; the keyring is locked. */
+"session-locked" | 
+/**
+ *  The account is remembered, but no token was found (the computer did not remember
+ *  the sign-in).
+ */
+"not-remembered";
 
 export type LabelDto = {
 	name: string,
@@ -2556,6 +2678,15 @@ export type OutlinePartDto = {
 	files: PartFileDto[],
 };
 
+/**  Where the Overleaf token lives right now. */
+export type OverleafTokenState = "none" | 
+/**  Saved in the platform keyring. */
+"saved" | 
+/**  Kept in memory for this session only (Linux, no usable keyring). */
+"session" | 
+/**  The Linux keyring is locked: a token may be saved in it. */
+"locked";
+
 /**  `engine://package-progress` (status bar "Downloading package cetz 0.3…"). */
 export type PackageProgressEvent = {
 	project_id: string,
@@ -2653,6 +2784,8 @@ export type PaletteSection = "actions" | "projects" |
 
 export type PaperChangeDto = {
 	citekey: string,
+	/**  Project path of the paper file, for a restore of this paper alone. */
+	file: string,
 	title: string,
 	/**  "Corrigan et al. 2024". */
 	authors: string,
@@ -3299,6 +3432,15 @@ export type RevealSourceEvent = {
 	flash: boolean,
 };
 
+/**  Why the Linux graphics fallback switched safe graphics on by itself. */
+export type SafeGraphicsAuto = 
+/**  Known graphics case: NVIDIA driver or VM without a usable GPU. */
+"known" | 
+/**  Last window stayed blank; DMA-BUF renderer off. */
+"blank-dmabuf" | 
+/**  Last window stayed blank even with DMA-BUF off; compositing off. */
+"blank-compositing";
+
 /**  Toast "Saved v25 · Backing up…" uses `entry.label`. */
 export type SavedMilestone = {
 	entry: HistoryEntry,
@@ -3598,7 +3740,12 @@ export type UpdateState =
  */
 { state: "downloading"; version: string; progress: number | null; downloaded: number | null; total: number | null } | 
 /**  Downloaded and verified; "Restart to Update" installs it. */
-{ state: "ready"; version: string; notes_url: string | null } | { state: "error"; message: string };
+{ state: "ready"; version: string; notes_url: string | null } | 
+/**
+ *  Update available, but this build cannot install it in place (unknown
+ *  package type or missing `pkexec` on Linux). The UI offers Download.
+ */
+{ state: "download"; version: string; notes_url: string | null } | { state: "error"; message: string };
 
 export type UpdateStatus = {
 	state: UpdateState,

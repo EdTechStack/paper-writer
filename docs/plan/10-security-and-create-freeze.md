@@ -129,12 +129,12 @@ Not yet confirmed in the running app; that is an acceptance step below.
 - [x] `CHANGELOG.md`, Unreleased: the freeze under Fixed, the updates under Security.
 
 ## 7. Later, on this same branch (after Issues 8 and 9 are in `main`)
-Not part of the current run.
-- [ ] Merge `main`. Expect conflicts in `Cargo.toml`/`Cargo.lock`, `deny.toml`, `export.rs`, `overleaf.rs`.
-- [ ] Linux pins `gtk = "0.18"`, `cairo-rs = "0.18"` and `webkit2gtk = "=2.0.2"` to match Tauri 2.12; Tauri 2.13 links
+`main` with both (`ff1a8a5`) was merged here on 2026-12-26; results in `10-status.md`.
+- [x] Merge `main`. Expect conflicts in `Cargo.toml`/`Cargo.lock`, `deny.toml`, `export.rs`, `overleaf.rs`.
+- [x] Linux pins `gtk = "0.18"`, `cairo-rs = "0.18"` and `webkit2gtk = "=2.0.2"` to match Tauri 2.12; Tauri 2.13 links
       gtk 0.19 and webkit2gtk 3. Move the pins and the code that uses them (`--snapshot`, window buttons), else `glib`
       0.18 comes back with alert #13. Check the Windows pins (`webview2-com` 0.39, `windows` 0.62) the same way.
-- [ ] Read the alerts again and fix what Windows and Linux brought.
+- [x] Read the alerts again and fix what Windows and Linux brought.
 - [ ] Then PR, merge, and check: 0 open alerts on both GitHub pages (they only close after the merge and the next
       CodeQL run); Dependabot PRs #16, #23, #25, #26 closed as superseded, #28 rebased or closed.
 

@@ -438,7 +438,7 @@ mod tests {
             repo.tag("milestone/v2", &head, &sig, "Sent to supervisor", false).unwrap();
             repo.tag("scratch", &head, &sig, "local only", false).unwrap();
         }
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&dir, &url).unwrap();
         assert_eq!(remote_url(&dir).unwrap().as_deref(), Some(url.as_str()));
         let before = remote_counts(&dir).unwrap();
@@ -494,7 +494,7 @@ mod tests {
         let dir = tmp.path().join("p");
         project(&dir);
         init(&dir, &author()).unwrap();
-        set_remote(&dir, &format!("file://{}", tmp.path().join("nope.git").display())).unwrap();
+        set_remote(&dir, &tw_core::fsutil::file_url(&tmp.path().join("nope.git"))).unwrap();
         assert!(fetch(&dir, None).is_err());
     }
 
@@ -507,7 +507,7 @@ mod tests {
         project(&a);
         init(&a, &author()).unwrap();
         bare_repo(&bare);
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&a, &url).unwrap();
         push(&a, None).unwrap();
         crate::clone::clone(&url, &b, None, |_| {}).unwrap();
@@ -563,7 +563,7 @@ mod tests {
         project(&a);
         init(&a, &author()).unwrap();
         bare_repo(&bare);
-        let url = format!("file://{}", bare.display());
+        let url = tw_core::fsutil::file_url(&bare);
         set_remote(&a, &url).unwrap();
         push(&a, None).unwrap();
         crate::clone::clone(&url, &b, None, |_| {}).unwrap();

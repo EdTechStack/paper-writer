@@ -22,7 +22,7 @@ palette.register(CommandPalette);
 // 00F is drawn over the Manuscript (03A) with OUTLINE: "granularity" across papers,
 // highlights, notes and manuscript (seeded demo data).
 registerScreen("00F", {
-  description: "⌘K palette: “granularity” across papers, highlights, notes, manuscript",
+  description: "Palette: “granularity” across papers, highlights, notes, manuscript",
   route: (ctx) => ({ kind: "project", projectId: ctx.mainProject?.id ?? "demo", view: "manuscript" }),
   setup: () => {
     setProjectNav({

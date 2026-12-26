@@ -6,20 +6,23 @@
 
 **Write your thesis without the tooling getting in the way.**
 
-Paper Writer is a free, open-source macOS app for students. Write in **Typst** or **LaTeX**
+Paper Writer is a free, open-source app for Mac, Windows and Linux, made for students. Write in **Typst** or **LaTeX**
 with a live preview, keep your papers, notes and citations in one place, and export a PDF for
 submission.
 
 ![Paper Writer writing view](docs/assets/readme-hero.png)
 
-## Download for Mac
+## Download
 
-[**Download the latest release**](https://github.com/EdTechStack/paper-writer/releases/latest) ·
-macOS 14 or later · Apple silicon and Intel.
+[**Download the latest release**](https://github.com/EdTechStack/paper-writer/releases/latest)
 
-Windows and Linux are coming.
+- **Mac:** macOS 14 or later, Apple silicon and Intel (`.dmg`).
+- **Windows:** Windows 11, `x64` for most PCs, `arm64` for PCs with a Snapdragon chip (`-setup.exe`).
+- **Linux:** Ubuntu 24.04 and later, Debian 12 and Fedora, on x64 and ARM64. Use the `.deb` on Ubuntu
+  and Debian (recommended on Ubuntu), the `.rpm` on Fedora, or the AppImage anywhere. The AppImage
+  needs `libfuse2t64` on Ubuntu 24.04 and later (`libfuse2` on Ubuntu 22.04 and Debian 12).
 
-### First start (macOS says the app cannot be checked)
+### First start on the Mac (macOS says the app cannot be checked)
 
 Paper Writer is signed ad-hoc, not notarized by Apple. macOS asks once before the app opens the
 first time.
@@ -33,10 +36,37 @@ On macOS 14 you can also Control-click Paper Writer in Applications, choose **Op
 again in the dialog. After that the app opens normally. Later versions install through the built-in
 updater; check **Settings › General** or the app menu.
 
+### First start on Linux
+
+- **Ubuntu and Debian:** install the `.deb` from your software app or with
+  `sudo apt install ./PaperWriter_*.deb`.
+- **Fedora:** install the `.rpm` from your software app or with
+  `sudo dnf install ./PaperWriter_*.rpm`.
+- **AppImage:** make it executable and double-click it. On Ubuntu 24.04 and later install
+  `libfuse2t64` first (`sudo apt install libfuse2t64`); on Ubuntu 22.04 and Debian 12 install
+  `libfuse2` (`sudo apt install libfuse2`).
+
+Later versions update in place from **Settings › General**; the `.deb` and `.rpm` ask for your
+password. Uninstall with
+`sudo apt remove paper-writer`, `sudo dnf remove paper-writer`, or by deleting the AppImage.
+Projects stay in `~/Thesis`; settings are in `~/.config/paper-writer`, components in
+`~/.local/share/paper-writer` and logs in `~/.local/state/paper-writer`. If sign-in is not remembered, see
+[Keyring on Linux](docs/user/linux-keyring.md).
+
+### First start on Windows ("Windows protected your PC")
+
+Paper Writer has no code signing certificate yet, so Windows asks once before it runs the installer.
+
+1. Download the `-setup.exe`. If your browser holds the file back, choose **Keep**.
+2. Open it. In **Windows protected your PC**, click **More info**, then **Run anyway**.
+3. Follow the installer. It installs for your account only and needs no administrator rights.
+
+### Check the download
+
 The download is covered by `SHA256SUMS` and a GitHub build-provenance attestation:
 
 ```sh
-gh attestation verify Paper-Writer.dmg --repo EdTechStack/paper-writer
+gh attestation verify <file> --repo EdTechStack/paper-writer
 ```
 
 ## What it does
@@ -50,7 +80,7 @@ gh attestation verify Paper-Writer.dmg --repo EdTechStack/paper-writer
 - **Version history per area.** Writing, notes and papers each have their own timeline, plus named
   milestones that you can compare and restore.
 - **GitHub backup.** Push the project to your own private repository a couple of minutes after
-  changes, and open it on another Mac.
+  changes, and open it on another computer, Mac or Windows.
 - **Export for submission.** PDF, PDF/A-2b for archiving, or a source bundle as `.zip`, with presets,
   page budgets and a record of past exports.
 - **Small by default.** The Typst engine, thesis fonts, citation styles and templates download on
@@ -68,15 +98,16 @@ Paper Writer uses the network only for:
 - GitHub sign-in, backup, and opening a project from GitHub,
 - metadata and open-access PDF lookups that you start (Crossref, arXiv, Unpaywall, Semantic Scholar).
 
-The GitHub token is stored in the macOS Keychain. Projects are plain files in `~/Thesis`, each a git
-repository, so your work is readable without the app.
+The GitHub token is stored in the macOS Keychain, the Windows Credential Manager or the Linux
+keyring (GNOME Keyring or KWallet). Projects are plain files in `~/Thesis`, each a git repository,
+so your work is readable without the app.
 
 ## FAQ
 
 **Is it really free?** Yes. MIT or Apache-2.0, no account, no paid tier.
 
-**Does it work on Windows or Linux?** Not yet. macOS 14+ is the first release; Windows and Linux are
-planned.
+**Does it work on Windows or Linux?** Yes. Windows 11 and Linux (Ubuntu, Debian, Fedora; `.deb`,
+`.rpm` and AppImage) are supported. A project moves between Mac, Windows and Linux unchanged.
 
 **Does it work offline?** Writing, reading and exporting work offline once the components are
 installed. GitHub backup and metadata lookups need the network and retry later.
@@ -108,7 +139,7 @@ The user guide is in [docs/user](docs/user/index.md), also published at
 - [Report a bug](docs/user/report-a-bug.md)
 - [GitHub backup explained](docs/user/github-backup.md)
 - [Exporting for submission](docs/user/exporting.md)
-- [Troubleshooting](docs/user/troubleshooting.md) · [FAQ](docs/user/faq.md)
+- [Troubleshooting](docs/user/troubleshooting.md) · [Keyring on Linux](docs/user/linux-keyring.md) · [FAQ](docs/user/faq.md)
 
 How the app is built: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How to work on it:
 [CONTRIBUTING.md](CONTRIBUTING.md).

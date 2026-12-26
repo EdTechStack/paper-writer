@@ -92,7 +92,7 @@ impl Fonts {
             }
             let tmp = file.with_extension("tmp");
             if std::fs::write(&tmp, bytes).is_ok() {
-                let _ = std::fs::rename(&tmp, file);
+                let _ = tw_core::fsutil::rename(&tmp, file);
             }
         }
         if key.system {

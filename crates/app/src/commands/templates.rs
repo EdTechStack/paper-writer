@@ -55,6 +55,8 @@ pub async fn templates_import(state: State<'_, AppState>, path: std::path::PathB
 pub async fn templates_reveal_folder(state: State<'_, AppState>) -> AppResult<()> {
     let dir = state.paths.components.join("templates");
     std::fs::create_dir_all(&dir)?;
-    tauri_plugin_opener::reveal_item_in_dir(&dir)
-        .map_err(|e| tw_core::AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    tauri_plugin_opener::reveal_item_in_dir(&dir).map_err(|e| {
+        tw_core::AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER))
+            .with_detail(e.to_string())
+    })
 }

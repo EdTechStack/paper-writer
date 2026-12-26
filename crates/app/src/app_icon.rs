@@ -8,6 +8,9 @@
 //! - The choice is mirrored into the app's user defaults (`AppIcon`) and announced with a distributed
 //!   notification, so the Dock tile plug-in (`dock-tile/`) shows it while the app is closed.
 //!
+//! Windows: the icon of every window, so also of its taskbar button. `Automatic` follows the taskbar's
+//! light or dark mode when the app starts. The Start menu keeps the icon of the `.exe`.
+//!
 //! Nothing is ever written into the `.app` (that would break its signature; owner decision R1).
 
 use tauri::AppHandle;
@@ -19,10 +22,92 @@ pub fn apply(app: &AppHandle, icon: AppIcon) {
     {
         let _ = app.run_on_main_thread(move || macos::apply(icon));
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
-        // LATER(issue-8): window/taskbar icon on Windows. LATER(issue-9): Linux.
+        use tauri::Manager;
+        for window in app.webview_windows().values() {
+            apply_to(window, icon);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use tauri::Manager;
+        for window in app.webview_windows().values() {
+            apply_to(window, icon);
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    {
         let _ = (app, icon);
+    }
+}
+
+/// A new window starts with the icon of the `.exe` on Windows; Linux sets it on every
+/// window too (the `.desktop` file covers the launcher and taskbar). The Mac has one
+/// icon for the whole app.
+#[cfg(any(windows, target_os = "linux"))]
+pub fn apply_to<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, icon: AppIcon) {
+    #[cfg(windows)]
+    let id = match icon {
+        AppIcon::Automatic if taskbar_is_dark() => "dark",
+        AppIcon::Automatic => "white",
+        fixed => fixed.id(),
+    };
+    // No desktop theme query here: Automatic uses the light-mode artwork.
+    #[cfg(target_os = "linux")]
+    let id = match icon {
+        AppIcon::Automatic => "white",
+        fixed => fixed.id(),
+    };
+    #[cfg(windows)]
+    let result = tauri::image::Image::from_bytes(artwork(id)).and_then(|image| window.set_icon(image));
+    #[cfg(target_os = "linux")]
+    let result = linux_icon(id).and_then(|image| window.set_icon(image).map_err(|e| e.to_string()));
+    if let Err(e) = result {
+        tracing::warn!("setting the window icon failed: {e}");
+    }
+}
+
+/// Decode a bundled RGBA PNG icon variant for `tauri::image::Image`.
+#[cfg(target_os = "linux")]
+fn linux_icon(id: &str) -> Result<tauri::image::Image<'static>, String> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(artwork(id)));
+    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
+    let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
+    let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
+    let rgba = buf[..info.buffer_size()].to_vec();
+    Ok(tauri::image::Image::new_owned(rgba, info.width, info.height))
+}
+
+#[cfg(windows)]
+fn taskbar_is_dark() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::core::w;
+    let (mut light, mut size) = (0u32, size_of::<u32>() as u32);
+    // SAFETY: `light` holds the 4 bytes that `size` promises.
+    let result = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut light).cast()),
+            Some(&mut size),
+        )
+    };
+    result.is_ok() && light == 0
+}
+
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
+fn artwork(id: &str) -> &'static [u8] {
+    match id {
+        "dark" => include_bytes!("../icons/variants/dark.png"),
+        "ink" => include_bytes!("../icons/variants/ink.png"),
+        "hyperlink" => include_bytes!("../icons/variants/hyperlink.png"),
+        "graphite" => include_bytes!("../icons/variants/graphite.png"),
+        "vellum" => include_bytes!("../icons/variants/vellum.png"),
+        _ => include_bytes!("../icons/variants/white.png"),
     }
 }
 
@@ -48,17 +133,6 @@ mod macos {
         static CHOICE: Cell<AppIcon> = const { Cell::new(AppIcon::Automatic) };
         static THEME_OBSERVER: RefCell<Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>> =
             const { RefCell::new(None) };
-    }
-
-    fn artwork(id: &str) -> &'static [u8] {
-        match id {
-            "dark" => include_bytes!("../icons/variants/dark.png"),
-            "ink" => include_bytes!("../icons/variants/ink.png"),
-            "hyperlink" => include_bytes!("../icons/variants/hyperlink.png"),
-            "graphite" => include_bytes!("../icons/variants/graphite.png"),
-            "vellum" => include_bytes!("../icons/variants/vellum.png"),
-            _ => include_bytes!("../icons/variants/white.png"),
-        }
     }
 
     pub fn apply(icon: AppIcon) {
@@ -87,7 +161,7 @@ mod macos {
             AppIcon::Automatic => "white",
             fixed => fixed.id(),
         };
-        let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(artwork(id)));
+        let image = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(super::artwork(id)));
         // SAFETY: main thread (marker).
         unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
     }
@@ -120,5 +194,16 @@ mod macos {
             };
             *slot = Some(observer);
         });
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn decodes_every_icon_variant() {
+        for id in ["white", "dark", "ink", "hyperlink", "graphite", "vellum"] {
+            let img = super::linux_icon(id).unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert!(img.width() == 512 && img.height() == 512);
+        }
     }
 }

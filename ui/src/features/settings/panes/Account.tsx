@@ -31,6 +31,7 @@ import {
   type Profile,
   type WritingLanguage,
 } from "~/ipc/client";
+import { KeyringCard, sessionOnly } from "~/features/sync/KeyringNotice";
 import { useScreenReady } from "~/shell/screens";
 import { projects } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
@@ -210,7 +211,7 @@ function flowMessage(e: DeviceFlowEvent): string | null {
 }
 
 function GithubSection() {
-  const [account, { mutate }] = createResource(async () => {
+  const [account, { mutate, refetch }] = createResource(async () => {
     const r = await call(commands.githubAccount());
     return r.ok ? r.data : null;
   });
@@ -254,18 +255,34 @@ function GithubSection() {
     }
   };
 
+  const [retrying, setRetrying] = createSignal(false);
   const busy = () => flow().state === "starting" || flow().state === "code";
-  const subtitle = (a: GithubAccount | null | undefined) =>
-    a
-      ? a.needs_reconnect
-        ? `@${a.login} · Reconnect to keep backing up to GitHub.`
-        : `@${a.login}${a.name ? ` · ${a.name}` : ""} · signed in`
-      : "Back up every version to a private repository you own.";
+  const nextStart = () => account()?.keyring === "not-remembered";
+  const keyringCard = () => {
+    const k = account()?.keyring;
+    if (k === "session-missing") return "missing" as const;
+    if (k === "session-locked" || k === "denied") return "locked" as const;
+    return null;
+  };
+  const tryAgain = async () => {
+    setRetrying(true);
+    const r = await call(commands.githubRetryKeyring());
+    setRetrying(false);
+    if (r.ok && r.data) mutate(r.data);
+    else void refetch();
+  };
+  const subtitle = (a: GithubAccount | null | undefined) => {
+    if (!a) return "Back up every version to a private repository you own.";
+    if (nextStart()) return t("shell.keyring.nextStart");
+    if (a.needs_reconnect) return `@${a.login} · Reconnect to keep backing up to GitHub.`;
+    const state = sessionOnly(a.keyring) ? t("shell.keyring.signedInUntilQuit") : "signed in";
+    return `@${a.login}${a.name ? ` · ${a.name}` : ""} · ${state}`;
+  };
 
   return (
     <SSection title={t("shell.settings.account.github")}>
       <SRow
-        title={account() ? "GitHub account" : "Connect GitHub"}
+        title={nextStart() || !account() ? "Connect GitHub" : "GitHub account"}
         subtitle={subtitle(account())}
         keywords="github backup sign in sign out switch login"
         error={error() ?? (flow().state === "failed" ? (flow() as { message: string }).message : null)}
@@ -295,10 +312,14 @@ function GithubSection() {
             }
           >
             <Show
-              when={account()}
+              when={account() && !nextStart()}
               fallback={
                 <Button variant="link" onClick={() => void signIn()}>
-                  {flow().state === "failed" ? t("shell.settings.account.tryAgain") : t("shell.settings.account.connect")}
+                  {nextStart()
+                    ? t("shell.keyring.connectGithub")
+                    : flow().state === "failed"
+                      ? t("shell.settings.account.tryAgain")
+                      : t("shell.settings.account.connect")}
                 </Button>
               }
             >
@@ -314,6 +335,9 @@ function GithubSection() {
           </Show>
         }
       />
+      <Show when={keyringCard()}>
+        {(state) => <KeyringCard state={state()} busy={retrying()} onTryAgain={() => void tryAgain()} />}
+      </Show>
     </SSection>
   );
 }
@@ -341,6 +365,7 @@ export function unusedEngines(
     (c) =>
       c.id.startsWith("typst-engine") &&
       isInstalled(c) &&
+      !c.bundled &&
       c.installed_version !== null &&
       !pinned.has(c.installed_version) &&
       c.installed_version !== latest,
@@ -497,9 +522,11 @@ function ComponentsSection() {
                         {t("shell.settings.account.update")}
                       </Button>
                     </Show>
-                    <Button variant="link" tone="muted" onClick={() => void remove(c.id)}>
-                      {t("shell.settings.account.remove")}
-                    </Button>
+                    <Show when={!c.bundled}>
+                      <Button variant="link" tone="muted" onClick={() => void remove(c.id)}>
+                        {t("shell.settings.account.remove")}
+                      </Button>
+                    </Show>
                   </div>
                 </Match>
                 <Match when={true}>

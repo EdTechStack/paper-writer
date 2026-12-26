@@ -16,7 +16,10 @@
   gap: 12px;
   height: 52px;
   padding-left: 12px;
-  padding-right: 14px;
+  padding-right: max(14px, var(--chrome-trailing));
+}
+:global([data-chrome="pc"]) .toolbar {
+  padding-left: max(20px, var(--chrome-leading));
 }
 .lights {
   flex-shrink: 0;
@@ -55,4 +58,9 @@
   flex: 1 1 0;
   min-height: 0;
   padding-left: 8px;
+}
+
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"])) .window {
+  border-radius: var(--window-radius);
+  overflow: hidden;
 }

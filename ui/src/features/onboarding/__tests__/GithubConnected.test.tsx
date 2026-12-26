@@ -50,6 +50,7 @@ function setup(create: () => RepoSetup, waitResult: () => Promise<RepoInfo>) {
     frozen_now: null,
     app_version: "0.1.0",
     platform: "macos",
+    default_folder: "~/Thesis",
   };
   let stored = settings;
   mockCommands({
@@ -179,6 +180,19 @@ describe("backup copy (11E/11F)", () => {
     expect(screen.getByText(/Everything you write, note and highlight is kept in history/)).toBeInTheDocument();
     expect(screen.getByText("Open your project on another Mac")).toBeInTheDocument();
     expect(screen.queryByText(/version/i, { selector: "legend, span, div" })).not.toBeInTheDocument();
+  });
+
+  it("11F shows the quiet no-keyring line under a session-only account", () => {
+    resetOnboardingForTests();
+    setFixture(true);
+    setOnboarding({
+      account: { ...account, keyring: "session-missing" },
+      repo: { name: "masters-thesis", isPrivate: true, autoBackup: true },
+    });
+    render(() => <GithubConnected next={() => {}} back={() => {}} />);
+    expect(screen.getByText("There’s no keyring on this computer to remember it.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How to fix this" })).toBeInTheDocument();
+    expect(screen.getByText("@lenahoffmann · signed in until you quit")).toBeInTheDocument();
   });
 
   it("11F removes the export-version toggle and updates the copy", () => {

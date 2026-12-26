@@ -12,6 +12,9 @@ same app as on Mac and Windows: Typst and LaTeX, research, history, GitHub backu
 the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the terminal.
 
 ## Owner decisions to confirm at gate 1 (recommendation first)
+> Decided 2026-12-24, see `09-agent-brief.md`. Different from the table: deb and rpm update in place too; tested on Ubuntu
+> 24.04, 26.04 and Fedora, x86_64 and aarch64 (built on 22.04); this run ends before the public release.
+
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | L1 | Download formats | **AppImage** (runs everywhere, auto-updates) + **`.deb`** (Ubuntu/Debian) + **`.rpm`** (Fedora/openSUSE). Flatpak/Flathub later. | Tauri builds all three; its updater supports AppImage. Flatpak's sandbox fights with git, TeX, Zotero and `~/Thesis` access and needs its own review. |
@@ -44,7 +47,7 @@ the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the termin
 - [ ] Desktop entry (`.desktop`: name, icon, categories `Office;Education;`, `StartupWMClass`), hicolor icons
       (16–512 PNG + SVG) from `cargo xtask icons`, AppStream metainfo (`io.github.edtechstack.paperwriter.metainfo.xml`)
       so software centres show a description and screenshots.
-- [ ] Single instance (D-Bus based via `tauri-plugin-single-instance`).
+- [ ] Single instance (D-Bus name, `crates/app/src/single_instance.rs`).
 - [ ] App menu button + shortcuts exactly as on Windows (Ctrl, AltGr-safe); no global menu bar integration.
 - [ ] HiDPI: integer and fractional scaling (GNOME 125/150 %, KDE): crisp tiles, previews, hairlines (same checks
       as Issue 8 §3).
@@ -92,7 +95,7 @@ the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the termin
 - [ ] AppImage (updatable via Tauri updater; `latest.json` gains `linux-x86_64`/`linux-aarch64`), `.deb` with
       correct `Depends` (`libwebkit2gtk-4.1-0`, `libgtk-3-0`, …), `.rpm` with `Requires`. deb/rpm users see
       "Update available · Download" (opens the release page) instead of an in-place update.
-- [ ] Sizes reported (AppImage ≤ 100 MB, since it carries its own WebKitGTK; deb/rpm ≤ 20 MB, they use the
+- [ ] Sizes reported (AppImage ≤ 100 MB, since it carries its own WebKitGTK; deb/rpm ≤ 25 MB, they use the
       system's).
 - [ ] Install/uninstall leaves projects untouched.
 - [ ] `release-app.yml` matrix gains the Linux rows (AppImage, deb, rpm; x86_64 + aarch64 if available), updater

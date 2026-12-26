@@ -101,6 +101,20 @@ describe("00K back up this project", () => {
     await waitFor(() => expect(screen.queryByText("Keep a copy on GitHub")).not.toBeInTheDocument());
   });
 
+  it("shows the quiet no-keyring line under a session-only account", async () => {
+    setBootstrapForTests(BOOTSTRAP);
+    mockCommands({});
+    render(() => <BackupProjectSheetHost />);
+    openBackupProjectSheet({
+      ...seed,
+      account: { ...ACCOUNT, keyring: "session-missing" as const },
+      setup: BROWSER,
+    });
+    expect(await screen.findByText("There’s no keyring on this computer to remember it.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "How to fix this" })).toBeInTheDocument();
+    expect(screen.getByText("@lenahoffmann · signed in until you quit")).toBeInTheDocument();
+  });
+
   it("deep-links the design state without calling GitHub", async () => {
     setBootstrapForTests(BOOTSTRAP);
     mockCommands({});

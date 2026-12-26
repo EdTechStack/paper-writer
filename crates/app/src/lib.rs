@@ -1,11 +1,14 @@
 //! Paper Writer Tauri host.
 
 pub mod app_icon;
+pub mod caption;
 pub mod cli;
 pub mod commands;
 pub mod crash;
 pub mod devinput;
+pub mod edit_keys;
 pub mod events;
+pub mod graphics;
 pub mod logging;
 pub mod menu;
 pub mod migrate_legacy;
@@ -13,6 +16,7 @@ pub mod notify;
 pub mod probe;
 pub mod schemes;
 pub mod services;
+pub mod single_instance;
 pub mod smoke;
 pub mod smoke_latex;
 pub mod smoke_write;
@@ -35,10 +39,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .disable_serde_phases()
         .commands(collect_commands![
             commands::app::app_bootstrap,
+            commands::app::graphics_status,
+            commands::app::app_restart,
             // Issue 7
             commands::about::app_about,
             commands::about::app_acknowledgements,
             commands::about::help_bug_report_url,
+            commands::about::help_page_url,
             commands::about::about_window_open,
             commands::about::acknowledgements_window_open,
             commands::updater::updater_status,
@@ -47,6 +54,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app::app_bootstrap_cache,
             commands::app::app_ready,
             commands::app::app_interactive,
+            commands::app::caption_place,
+            caption::caption_layout,
+            caption::caption_double_click,
+            caption::caption_window_state,
+            caption::caption_window_menu,
+            caption::caption_window_surface,
+            commands::app::edit_press_key,
             commands::app::dev_screen_ready,
             commands::app::dev_log,
             commands::app::dev_native_drag,
@@ -95,6 +109,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::github::github_sign_in,
             commands::github::github_cancel_sign_in,
             commands::github::github_sign_out,
+            commands::github::github_retry_keyring,
             commands::github::github_check_name,
             commands::github::github_create_repo,
             commands::github::github_wait_repo_access,
@@ -158,6 +173,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::overleaf::overleaf_import_zip,
             commands::overleaf::overleaf_clone,
             commands::overleaf::overleaf_token_saved,
+            commands::overleaf::overleaf_token_state,
+            commands::overleaf::overleaf_unlock_token,
             commands::overleaf::overleaf_forget_token,
             commands::overleaf::overleaf_discard,
             commands::export::export_overview,
@@ -287,6 +304,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ProjectsChanged,
             commands::updater::UpdaterChanged,
             events::MenuAction,
+            events::CaptionEvent,
+            caption::CaptionLayout,
+            caption::CompositedChanged,
             events::FsChanged,
             events::VcsStatus,
             events::ComponentsChanged,
@@ -420,7 +440,11 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
 }
 
 pub fn run() {
-    let (state, _log_guard) = match prepare(Cli::parse()) {
+    let cli = Cli::parse();
+    if !cli.demo && !cli.smoke && !single_instance::claim() {
+        return;
+    }
+    let (state, _log_guard) = match prepare(cli) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{} failed to start: {e}", tw_core::product::NAME);
@@ -439,12 +463,26 @@ pub fn run() {
         std::process::exit(code);
     }
 
-    tracing::info!(ms = state.started.elapsed().as_millis() as u64, "startup: state ready");
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        ms = state.started.elapsed().as_millis() as u64,
+        "startup: state ready"
+    );
+    // Linux WebKitGTK: pick the graphics environment before any webview exists.
+    let mut settings = state.settings();
+    graphics::apply_startup(&state.paths, &state.cli, &mut settings);
+    graphics::tune_text_rendering();
+    *state.settings.write().expect("settings lock") = settings;
     let builder = specta_builder();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
+    let host = tauri::Builder::default();
+    // Elsewhere the page draws the app menu (`ui/src/shell/AppMenu.tsx`).
+    #[cfg(target_os = "macos")]
+    let host = host.menu(menu::build).on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
+    let host = host.plugin(tauri_plugin_opener::init());
+    #[cfg(target_os = "linux")]
+    let host = host.plugin(tauri_plugin_clipboard_manager::init());
+    host.plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
@@ -488,9 +526,16 @@ pub fn run() {
                 responder.respond(schemes::twpreview(&state, req).await);
             });
         })
-        .menu(menu::build)
-        .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
         .setup(move |app| {
+            // The webview is up with the AppImage's library paths; helpers and
+            // external launchers (`xdg-open`, browser, TeX, git) must not get them.
+            #[cfg(target_os = "linux")]
+            {
+                // GTK reads these once, when first needed; a file dialog needs them later.
+                let _ = gtk::gio::SettingsSchemaSource::default();
+                let _ = gtk::gdk_pixbuf::Pixbuf::formats();
+                tw_core::process::scrub_appimage_env();
+            }
             tracing::info!(
                 ms = app.state::<AppState>().started.elapsed().as_millis() as u64,
                 "startup: tauri setup (window + webview created)"
@@ -498,6 +543,8 @@ pub fn run() {
             // The window (and its WKWebView) exists now; the menu is built by the
             // builder above (4 ms).
             builder.mount_events(app);
+            #[cfg(target_os = "linux")]
+            single_instance::linux::opened(app.handle());
             app_icon::apply(app.handle(), app.state::<AppState>().settings().general.app_icon);
             app.state::<AppState>().set_notifier(std::sync::Arc::new(notify::TauriNotifier(app.handle().clone())));
             // Issue 7: first update check 3 s after launch, then daily (demo: quiet).
@@ -518,9 +565,13 @@ pub fn run() {
         .run(|app, event| {
             // Quit: write every unsaved buffer (the crash journal covers the rest).
             if let tauri::RunEvent::Exit = event {
+                #[cfg(target_os = "linux")]
+                single_instance::linux::closing();
                 let state = app.state::<AppState>();
-                // Clean quit: the next launch shows no "quit unexpectedly" banner.
+                // Clean quit: the next launch shows no "quit unexpectedly" banner,
+                // and a fast close before first paint is not a graphics failure.
                 crash::mark_clean_exit(&state.paths);
+                graphics::clean_exit(&state.paths, state.started.elapsed());
                 tauri::async_runtime::block_on(state.write.flush_all());
                 tauri::async_runtime::block_on(state.diff.shutdown());
                 // Issue 4: everything unsaved in history becomes an autosave, then
@@ -530,6 +581,7 @@ pub fn run() {
                     services::vcs::on_quit_blocking(&state.vcs, std::time::Duration::from_secs(3));
                     services::sync::on_quit_blocking(&state.sync, std::time::Duration::from_secs(5));
                 }
+                state.updater.install_on_exit(app);
             }
         });
 }

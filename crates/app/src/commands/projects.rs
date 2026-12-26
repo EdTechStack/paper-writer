@@ -59,8 +59,13 @@ pub async fn projects_reveal_in_finder(state: State<'_, AppState>, id: ProjectId
             .with_action(tw_core::ErrorAction::Locate)
             .with_detail(p.path.display().to_string()));
     }
-    tauri_plugin_opener::reveal_item_in_dir(&p.path)
-        .map_err(|e| AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    crate::services::files::reveal_item(&p.path).map_err(|e| {
+        if e.message.contains(tw_core::words::FILE_MANAGER) {
+            e
+        } else {
+            AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER)).with_detail(e.to_string())
+        }
+    })
 }
 
 /// "Locate…" on a project whose folder moved: re-register the new folder.

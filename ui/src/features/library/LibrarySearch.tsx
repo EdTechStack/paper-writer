@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { SHORTCUTS, ARIA_MOD } from "~/shell/keyboardMap";
 /**
  * Toolbar "Search library ⌘F" (01A; Citations 08A "Search citations") with the focused state of 01E: accent ring
  * 1 px + 3.5 px soft, dark magnifier, clear ⓧ instead of the shortcut. Esc clears.
@@ -36,7 +37,7 @@ export function LibrarySearch(props: {
         type="search"
         placeholder={props.placeholder}
         aria-label={props.placeholder}
-        aria-keyshortcuts="Meta+F"
+        aria-keyshortcuts={`${ARIA_MOD}+F`}
         value={props.value}
         spellcheck={false}
         autocomplete="off"
@@ -52,7 +53,7 @@ export function LibrarySearch(props: {
           props.onKeyDown?.(e);
         }}
       />
-      <Show when={props.value} fallback={<span class={s.kbd}>{t("research.f")}</span>}>
+      <Show when={props.value} fallback={<span class={s.kbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>}>
         <button
           type="button"
           class={s.clear}

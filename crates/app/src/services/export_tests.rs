@@ -40,9 +40,6 @@ fn page_ranges_and_helpers() {
     }
     assert_eq!(short_sha("8f2c0000000091ab").as_deref(), Some("8f2c·91ab"));
     assert_eq!(short_sha("abc"), None);
-    let home = dirs::home_dir().unwrap();
-    assert_eq!(display_path(&home.join("Thesis/Exports")), "~/Thesis/Exports");
-    assert_eq!(display_path(Path::new("/tmp/x")), "/tmp/x");
     assert_eq!(human_size(2_400_000), "2.4 MB");
     assert_eq!(human_size(96_992), "97 KB");
     assert_eq!(sheet_title("When to Retrieve: Adaptive Retrieval"), "When to Retrieve");

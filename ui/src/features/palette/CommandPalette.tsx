@@ -13,6 +13,7 @@ import type { PaletteItem, PaletteSection } from "~/ipc/client";
 import type { SlotContentProps } from "~/shell/slots";
 import { t, tn } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { Matched, paletteIcon } from "./Highlight";
 import { createPaletteSearch, currentProjectId, defaultSearch, type SearchFn } from "./search";
 import { groupItems, paletteSection, runPaletteItem, type PaletteRowProps } from "./sections";
@@ -51,7 +52,7 @@ export function DefaultRow(props: PaletteRowProps) {
           when={props.selected}
           fallback={<Show when={props.item.shortcut}>{(k) => <span class={s.shortcut}>{k()}</span>}</Show>}
         >
-          <span class={s.enter}>{enter()} ↩</span>
+          <span class={s.enter}>{enter()} {KEY_LABELS.enter}</span>
         </Show>
       </span>
     </>
@@ -270,10 +271,10 @@ export function CommandPalette(props: SlotContentProps<undefined>) {
           <span class={s.hintKey}>↑↓</span> {t("shell.palette.hint.navigate")}
         </span>
         <span class={s.hint}>
-          <span class={s.hintKey}>↩</span> {t("shell.palette.hint.open")}
+          <span class={s.hintKey}>{KEY_LABELS.enter}</span> {t("shell.palette.hint.open")}
         </span>
         <span class={s.hint}>
-          <span class={s.hintKey}>⌘↩</span> {t("shell.palette.hint.openInEditor")}
+          <span class={s.hintKey}>{KEY_LABELS.modEnter}</span> {t("shell.palette.hint.openInEditor")}
         </span>
         <span class={s.spacer} />
         <span class={s.hint}>

@@ -251,7 +251,7 @@ mod tests {
         vcs::init(&root, &author).unwrap();
 
         let dest = src.path().join("clone");
-        vcs::clone::clone(&format!("file://{}", root.display()), &dest, None, |_| {}).unwrap();
+        vcs::clone::clone(&tw_core::fsutil::file_url(&root), &dest, None, |_| {}).unwrap();
         let summary = register_clone(&d.state.store, &dest, d.state.now()).unwrap();
         assert!(summary.read_only, "foreign LaTeX is registered as needs-setup");
         let manifest = tw_core::project::read_manifest(&dest).unwrap();

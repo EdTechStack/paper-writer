@@ -11,6 +11,7 @@ import bottom from "~/components/BottomBar.module.css";
 import { t } from "~/i18n";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { type DiffChangeDto, type DiffFileDto, type HistoryEntry, type RenderedDiffDto } from "~/ipc/client";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { isTextTarget } from "~/shell/actions";
 import { projectById } from "~/shell/stores";
 import { peekWriteSession, previewUrl } from "~/features/write/session";
@@ -565,7 +566,7 @@ function PageImage(props: {
           return;
         }
         const img = new Image();
-        img.src = url;
+        img.src = rewriteSchemeUrl(url);
         const swap = () => {
           setSrc(url);
           props.onLoaded(url);
@@ -579,7 +580,7 @@ function PageImage(props: {
   return (
     <img
       class={s.pageImg}
-      src={src()}
+      src={rewriteSchemeUrl(src())}
       alt={t("history.writing.page", { count: props.page.index + 1 })}
       draggable={false}
       decoding="async"

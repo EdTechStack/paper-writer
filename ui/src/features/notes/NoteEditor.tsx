@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
 /**
  * The note editor pane (07A JRE-0, 07B QNU-0, 00H YKI-0): toolbar band with the
  * "1 of 2 matches ⌃ ⌄" pill (07B) and the tool group [Pin | Copy link | ⋯],
@@ -236,10 +237,10 @@ export function NoteEditor(props: NoteEditorProps) {
                 {matches().length === 1 ? "match" : "matches"}
               </Show>
             </span>
-            <button type="button" class={s.matchBtn} aria-label={t("research.previousMatch")} onClick={() => go(-1)}>
+            <button type="button" class={s.matchBtn} aria-label={t("research.previousMatch", { prevEnter: KEY_LABELS.shiftEnter })} onClick={() => go(-1)}>
               <ChevronUpSmall />
             </button>
-            <button type="button" class={s.matchBtn} aria-label={t("research.nextMatch")} onClick={() => go(1)}>
+            <button type="button" class={s.matchBtn} aria-label={t("research.nextMatch", { enter: KEY_LABELS.enter })} onClick={() => go(1)}>
               <ChevronDownSmall />
             </button>
           </div>
@@ -284,7 +285,7 @@ export function NoteEditor(props: NoteEditorProps) {
         </Show>
         <Button
           variant="create"
-          label={`${t("research.newNote")} ⌥⌘N`}
+          label={`${t("research.newNote")} ${SHORTCUTS["note.new"]}`}
           icon={<Create />}
           onClick={() => props.onNew()}
         />

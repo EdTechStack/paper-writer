@@ -261,9 +261,7 @@ fn compare_stats(ctx: &Ctx, area: Area, target: &str, scope: &Scope) -> AppResul
     if area == Area::Papers {
         let d = super::compare::papers_compare_blocking(&ctx.root, "now", target).ok();
         if let Some(d) = d {
-            let citekey = only.and_then(|p| {
-                p.strip_prefix("library/papers/").and_then(|p| p.strip_suffix(".toml")).map(str::to_string)
-            });
+            let citekey = only.and_then(library::PaperFile::citekey_of);
             let papers: Vec<_> =
                 d.papers.iter().filter(|p| citekey.as_ref().is_none_or(|key| &p.citekey == key)).collect();
             let removed: u32 = papers

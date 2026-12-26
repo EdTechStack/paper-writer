@@ -12,6 +12,7 @@ import { ensureSyntaxTree, foldService, StreamLanguage, syntaxTree } from "@code
 import { EditorSelection, Prec, type EditorState, type Extension, type Range, type Text, type TransactionSpec } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
+import { headingKey } from "~/shell/keyboardMap";
 import { stateCommand, toggleComment } from "../editor/format";
 import s from "./latex.module.css";
 
@@ -271,7 +272,7 @@ export function wrapLatexCommand(state: EditorState, command: string): Transacti
 const SECTION_COMMANDS = ["section", "subsection", "subsubsection", "paragraph"] as const;
 const HEADING = /^(\s*\\)(section|subsection|subsubsection|paragraph|chapter)(\*?\s*(?:\[[^\]]*\])?\s*\{)/;
 
-/** Mod-Alt-1…4: set the sectioning command of the selected line(s). */
+/** ⌥⌘1–4 / Alt+1–4: set the sectioning command of the selected line(s). */
 export function setLatexHeading(state: EditorState, level: number): TransactionSpec {
   const command = SECTION_COMMANDS[Math.max(0, Math.min(level - 1, SECTION_COMMANDS.length - 1))]!;
   const lines = new Set<number>();
@@ -296,10 +297,10 @@ const latexKeys = Prec.high(
     { key: "Mod-/", run: latexCommentCommand },
     { key: "Mod-b", run: stateCommand((state) => wrapLatexCommand(state, "textbf")) },
     { key: "Mod-i", run: stateCommand((state) => wrapLatexCommand(state, "emph")) },
-    { key: "Mod-Alt-1", run: stateCommand((state) => setLatexHeading(state, 1)) },
-    { key: "Mod-Alt-2", run: stateCommand((state) => setLatexHeading(state, 2)) },
-    { key: "Mod-Alt-3", run: stateCommand((state) => setLatexHeading(state, 3)) },
-    { key: "Mod-Alt-4", run: stateCommand((state) => setLatexHeading(state, 4)) },
+    { key: headingKey(1), run: stateCommand((state) => setLatexHeading(state, 1)) },
+    { key: headingKey(2), run: stateCommand((state) => setLatexHeading(state, 2)) },
+    { key: headingKey(3), run: stateCommand((state) => setLatexHeading(state, 3)) },
+    { key: headingKey(4), run: stateCommand((state) => setLatexHeading(state, 4)) },
   ]),
 );
 

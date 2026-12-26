@@ -25,6 +25,7 @@ New here? Start with [Getting started](getting-started.md).
 - [GitHub backup explained](github-backup.md) — what is backed up and how to use a second Mac.
 - [Exporting for submission](exporting.md) — PDF, PDF/A-2b, source bundles and page budgets.
 - [Troubleshooting](troubleshooting.md) — first start, components, logs and LaTeX problems.
+- [Keyring on Linux](linux-keyring.md) — why sign-in needs a keyring, how to install or unlock one.
 - [Report a bug](report-a-bug.md) — the bug form, logs and where to ask questions.
 - [FAQ](faq.md) — short answers about privacy, updates, files and platforms.
 
@@ -38,3 +39,6 @@ A project has three parts in the sidebar:
 
 The sidebar also shows **Outline** while you write and **Collections** while you are in a research
 view. Settings and the ⌘K search palette are available everywhere.
+
+This guide shows Mac keys. On Windows press **Ctrl** for **⌘**, **Alt** for **⌥** and **Shift** for
+**⇧**; **Help › Keyboard Shortcuts** lists the keys of your computer.

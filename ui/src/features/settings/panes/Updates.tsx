@@ -38,6 +38,7 @@ export function UpdatesSection() {
     const st = state();
     switch (st?.state) {
       case "ready":
+      case "download":
         return t("shell.settings.updates.ready", { version: st.version });
       case "downloading":
         return t("shell.settings.updates.downloading", { version: st.version });
@@ -53,6 +54,7 @@ export function UpdatesSection() {
   const detail = () => {
     const st = state();
     if (st?.state === "ready") return t("shell.settings.updates.readyHint");
+    if (st?.state === "download") return t("shell.settings.updates.downloadHint");
     if (st?.state === "downloading")
       return st.downloaded != null && st.total != null
         ? t("shell.settings.updates.downloadingDetail", { done: mb(st.downloaded), total: mb(st.total) })
@@ -73,7 +75,7 @@ export function UpdatesSection() {
               <Match when={state()?.state === "checking"}>
                 <Spinner size={12} />
               </Match>
-              <Match when={state()?.state === "ready"}>
+              <Match when={state()?.state === "ready" || state()?.state === "download"}>
                 <span class={s.dot} aria-hidden="true" />
               </Match>
               <Match when={state()?.state === "error"}>
@@ -96,6 +98,28 @@ export function UpdatesSection() {
                   </Button>
                   <Button variant="primary" onClick={() => void restartToUpdate()}>
                     {t("shell.settings.updates.restart")}
+                  </Button>
+                </div>
+              </Match>
+              <Match when={state()?.state === "download"}>
+                <div class={s.actions}>
+                  <Button
+                    variant="link"
+                    onClick={() => {
+                      const st = state();
+                      if (st?.state === "download" && st.notes_url) void openExternal(st.notes_url);
+                    }}
+                  >
+                    {t("shell.settings.updates.whatsNew")}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      const st = state();
+                      if (st?.state === "download" && st.notes_url) void openExternal(st.notes_url);
+                    }}
+                  >
+                    {t("shell.settings.updates.download")}
                   </Button>
                 </div>
               </Match>

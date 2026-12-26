@@ -23,6 +23,8 @@ import { editorNav, openFile, type RightPaneProps } from "~/features/write/seams
 import { writeSession } from "~/features/write/session";
 import { call, commands, events, inTauri, type FileNode } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
+import { KEY_LABELS } from "~/shell/keyboardMap";
+import { isMac } from "~/lib/platform";
 import { setFolderApi } from "./api";
 import { subscribeFileDrops } from "./dragDrop";
 import { ExportSmall } from "~/design/icons";
@@ -284,13 +286,13 @@ export function FolderPane(props: RightPaneProps) {
     ];
     if (!target) return [...create, { kind: "separator" }, { id: "reveal", label: t("folder.reveal") }];
     return [
-      { id: "open", label: t("folder.open"), shortcut: "↩" },
+      { id: "open", label: t("folder.open"), shortcut: KEY_LABELS.enter },
       { kind: "separator" },
       ...create,
       { id: "rename", label: t("folder.rename") },
       { id: "reveal", label: t("folder.reveal") },
       { kind: "separator" },
-      { id: "trash", label: t("folder.moveToTrash"), shortcut: "⌘⌫" },
+      { id: "trash", label: t("folder.moveToTrash"), shortcut: KEY_LABELS.trash },
     ];
   };
 
@@ -309,7 +311,7 @@ export function FolderPane(props: RightPaneProps) {
   function onKeyDown(e: KeyboardEvent) {
     if (editing() || e.defaultPrevented) return;
     const sel = selected();
-    if ((e.key === "Backspace" || e.key === "Delete") && !e.altKey && !e.shiftKey) {
+    if ((e.key === "Delete" || (isMac && e.key === "Backspace")) && !e.altKey && !e.shiftKey) {
       if (sel) {
         e.preventDefault();
         setTrash(sel);
@@ -326,7 +328,7 @@ export function FolderPane(props: RightPaneProps) {
     } else if (e.key === "Enter" && sel) {
       e.preventDefault();
       open(sel);
-    } else if (e.key === " " && sel) {
+    } else if (e.key === " " && sel && isMac) {
       e.preventDefault();
       void quickLook(sel);
     }
@@ -639,10 +641,10 @@ export function FolderPane(props: RightPaneProps) {
     if (!n) return "";
     if (n.is_dir) {
       const count = n.children.length;
-      return count ? `The folder and its ${count} ${count === 1 ? "item" : "items"} move to the Trash.` : "The empty folder moves to the Trash.";
+      return count ? tn("folder.trashFolderItems", count) : t("folder.trashEmptyFolder");
     }
     if (n.kind === "typ" && n.detail && n.path !== "template.typ") return "The chapter is also removed from the outline and main.typ.";
-    return "You can restore it from the Trash in Finder.";
+    return t("folder.trashRestore");
   };
 
   return (

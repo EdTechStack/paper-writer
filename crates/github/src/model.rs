@@ -13,6 +13,10 @@ pub struct GithubAccount {
     #[serde(default)]
     #[specta(optional)]
     pub id: Option<u64>,
+    /// Linux: the sign-in is not (or can't be) kept in the keyring; absent = all is well.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub keyring: Option<crate::KeyringAccess>,
 }
 
 impl GithubAccount {

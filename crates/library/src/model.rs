@@ -6,8 +6,10 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use tw_core::names;
 
 pub const PAPER_SCHEMA: u32 = 1;
+const PAPERS_DIR: &str = "library/papers/";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PaperFile {
@@ -251,7 +253,13 @@ pub struct TextQuote {
 impl PaperFile {
     /// Project-relative path of the paper file.
     pub fn rel_path(citekey: &str) -> String {
-        format!("library/papers/{citekey}.toml")
+        format!("{PAPERS_DIR}{}.toml", names::key_to_stem(citekey))
+    }
+
+    /// The cite key of a paper file's project-relative path (`None` for any other file).
+    pub fn citekey_of(path: &str) -> Option<String> {
+        let stem = path.strip_prefix(PAPERS_DIR)?.strip_suffix(".toml")?;
+        (!stem.contains('/')).then(|| names::stem_to_key(stem))
     }
 
     /// Primary attachment (the one marked primary, else the first).

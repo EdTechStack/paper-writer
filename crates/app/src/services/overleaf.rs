@@ -37,7 +37,7 @@ fn created() -> &'static Mutex<HashSet<PathBuf>> {
 }
 
 fn record_created(path: &Path) {
-    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let path = dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     created().lock().expect("overleaf created folders").insert(path);
 }
 
@@ -108,9 +108,23 @@ pub async fn clone(
     Ok(located(detection, target))
 }
 
-/// A token is saved in the Keychain (account `overleaf`).
+/// A token is saved in the keyring (account `overleaf`) or kept for this session.
 pub async fn token_saved(_state: &AppState) -> AppResult<bool> {
-    Ok(token::keychain().get()?.is_some_and(|t| !t.trim().is_empty()))
+    Ok(token::keychain().state()?.has_token())
+}
+
+/// Where the Overleaf token lives: none, saved in the keyring, or kept until quitting.
+pub async fn token_state(_state: &AppState) -> AppResult<token::OverleafTokenState> {
+    token::keychain().state()
+}
+
+/// The user asked for the token in a locked keyring (Linux): waits for the desktop's dialog.
+pub async fn unlock_token(_state: &AppState) -> AppResult<token::OverleafTokenState> {
+    blocking(|| {
+        token::unlock()?;
+        token::keychain().state()
+    })
+    .await
 }
 
 pub async fn forget_token(_state: &AppState) -> AppResult<()> {
@@ -119,8 +133,9 @@ pub async fn forget_token(_state: &AppState) -> AppResult<()> {
 
 /// Delete a folder this run imported for the Set up sheet, if it was not registered.
 pub async fn discard(state: &AppState, path: PathBuf) -> AppResult<()> {
-    let canonical = path.canonicalize().unwrap_or_else(|_| path.clone());
-    let parent = state.paths.projects_default.canonicalize().unwrap_or_else(|_| state.paths.projects_default.clone());
+    let canonical = dunce::canonicalize(&path).unwrap_or_else(|_| path.clone());
+    let parent =
+        dunce::canonicalize(&state.paths.projects_default).unwrap_or_else(|_| state.paths.projects_default.clone());
     if canonical.parent() != Some(parent.as_path()) {
         return Err(AppError::invalid(NOT_CREATED));
     }
@@ -131,7 +146,7 @@ pub async fn discard(state: &AppState, path: PathBuf) -> AppResult<()> {
         .store
         .all_projects()?
         .into_iter()
-        .any(|p| p.path.canonicalize().map(|c| c == canonical).unwrap_or_else(|_| p.path == canonical));
+        .any(|p| dunce::canonicalize(&p.path).map(|c| c == canonical).unwrap_or_else(|_| p.path == canonical));
     if registered {
         return Err(AppError::conflict("This project is already in use."));
     }
@@ -170,7 +185,7 @@ async fn move_to_projects(parent: &Path, root: &Path, title: &str) -> AppResult<
     blocking(move || {
         let base = tw_core::project::fs::folder_slug(&title, "overleaf-project");
         let target = tw_core::project::fs::unique_dir(&parent, &base);
-        std::fs::rename(&root, &target)?;
+        tw_core::fsutil::rename(&root, &target)?;
         Ok(target)
     })
     .await
@@ -178,7 +193,7 @@ async fn move_to_projects(parent: &Path, root: &Path, title: &str) -> AppResult<
 
 fn located(mut detection: AdoptDetection, path: PathBuf) -> AdoptDetection {
     detection.path = path.display().to_string();
-    detection.path_display = crate::services::export::display_path(&path);
+    detection.path_display = tw_core::paths::display(&path);
     detection.registered = None;
     detection
 }
@@ -292,6 +307,9 @@ fn safe_name<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> AppResult<Option<Pat
     let Some(first) = components.next() else { return Ok(None) };
     if first == OsStr::new("__MACOSX") || first == OsStr::new(".DS_Store") {
         return Ok(None);
+    }
+    if cfg!(windows) {
+        tw_core::names::check_portable(&rel.to_string_lossy().replace('\\', "/"))?;
     }
     Ok(Some(rel))
 }

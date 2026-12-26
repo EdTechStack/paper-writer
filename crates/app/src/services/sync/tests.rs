@@ -54,7 +54,7 @@ async fn backup_now_pushes_the_whole_history_to_a_local_remote() {
     let bare = tempfile::tempdir().unwrap();
     let remote = bare.path().join("remote.git");
     bare_repo(&remote);
-    let url = format!("file://{}", remote.display());
+    let url = tw_core::fsutil::file_url(&remote);
     vcs::set_remote(&root, &url).unwrap();
     let mut p = Project::open(&root).unwrap();
     p.manifest.vcs.remote = Some(url);
@@ -90,7 +90,7 @@ async fn disconnect_forgets_the_remote_but_keeps_the_history() {
     let bare = tempfile::tempdir().unwrap();
     let remote = bare.path().join("remote.git");
     bare_repo(&remote);
-    let url = format!("file://{}", remote.display());
+    let url = tw_core::fsutil::file_url(&remote);
     vcs::set_remote(&root, &url).unwrap();
     let mut p = Project::open(&root).unwrap();
     p.manifest.vcs.remote = Some(url);
@@ -112,7 +112,7 @@ async fn quit_pushes_waiting_commits_within_the_budget() {
     let bare = tempfile::tempdir().unwrap();
     let remote = bare.path().join("remote.git");
     bare_repo(&remote);
-    let url = format!("file://{}", remote.display());
+    let url = tw_core::fsutil::file_url(&remote);
     vcs::remove_remote(&root).unwrap();
     vcs::set_remote(&root, &url).unwrap();
     assert!(vcs::remote_counts(&root).unwrap().ahead > 0);

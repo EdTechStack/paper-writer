@@ -22,7 +22,7 @@ Paper Writer uses a GitHub App, not a personal access token.
 4. Give the app access to the repository you want to use. Access is limited to the repositories you
    select; Paper Writer cannot see the others.
 
-The token is stored in the macOS Keychain and refreshed silently. Signing out removes it.
+The token is stored in the macOS Keychain (on Windows: the Credential Manager; on Linux: your [keyring](linux-keyring.md)) and refreshed silently. Signing out removes it.
 
 ## Create or link a repository
 

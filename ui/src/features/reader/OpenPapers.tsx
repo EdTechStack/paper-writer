@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
 /**
  * Several papers open in the reader (3b §B2, 02A/02C): the title becomes a
  * popup ("Open papers · N", one row per paper with its page, "Opened together
@@ -66,7 +67,7 @@ export function OpenPapersMenu(props: { open: boolean; anchor: HTMLElement | und
         </For>
         <div class={s.openFooter}>
           <span>{list()?.origin ?? ""}</span>
-          <span class={s.openKeys}>{t("research.nextWClose")}</span>
+          <span class={s.openKeys}>{t("research.nextWClose", { nextPaper: KEY_LABELS.nextPaper, closeWindow: SHORTCUTS["window.close"]! })}</span>
         </div>
       </div>
     </Popover>

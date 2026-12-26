@@ -16,8 +16,11 @@
   gap: 12px;
   height: 52px;
   padding-left: 12px;
-  padding-right: 14px;
+  padding-right: max(14px, var(--chrome-trailing));
   border-bottom: 0.5px solid var(--c-hairline);
+}
+:global([data-chrome="pc"]) .toolbar {
+  padding-left: max(24px, var(--chrome-leading));
 }
 .lights {
   flex-shrink: 0;
@@ -156,4 +159,9 @@
   color: color-mix(in srgb, var(--c-accent) 60%, transparent);
   font-size: 11.5px;
   font-weight: var(--w-regular);
+}
+
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"])) .window {
+  border-radius: var(--window-radius);
+  overflow: hidden;
 }

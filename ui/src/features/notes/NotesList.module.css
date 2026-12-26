@@ -67,6 +67,10 @@
   box-shadow: var(--sh-control);
   color: var(--c-text-4);
 }
+/* "Ctrl+F" is wider than "⌘F"; keep the "Search notes" placeholder whole. */
+html[data-platform="linux"] .search {
+  width: 162px;
+}
 .search:focus-within {
   box-shadow: var(--sh-field-ring);
 }

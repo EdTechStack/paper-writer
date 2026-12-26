@@ -9,6 +9,7 @@ import { For, Show, type JSX } from "solid-js";
 import { cx } from "~/components";
 import type { NoteListItem } from "~/ipc/client";
 import { now } from "~/shell/stores";
+import { primaryKey } from "~/lib/platform";
 import { cardTitle, citedLine, dayLabel, KIND_LABEL, pageLabel } from "./model";
 import s from "./NoteCards.module.css";
 
@@ -65,7 +66,7 @@ export function NoteCards(props: NoteCardsProps) {
                 props.onOpen(item, e.currentTarget);
               }}
               onKeyDown={(e) => {
-                if (props.onOpen && e.key === "ArrowDown" && e.metaKey && e.target === e.currentTarget) {
+                if (props.onOpen && e.key === "ArrowDown" && primaryKey(e) && e.target === e.currentTarget) {
                   e.preventDefault();
                   props.onOpen(item, e.currentTarget);
                 } else if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {

@@ -110,7 +110,7 @@ export function ZoteroSheet() {
         when={scan()}
         fallback={
           <div class={s.notFound}>
-            <Show when={loading()} fallback={<span>{error() ?? "Zotero wasn’t found in its default place (~/Zotero)."}</span>}>
+            <Show when={loading()} fallback={<span>{error() ?? "Zotero wasn’t found in its default place."}</span>}>
               <Spinner size={16} /> <span>{t("research.lookingForYourZoteroLibrary")}</span>
             </Show>
           </div>

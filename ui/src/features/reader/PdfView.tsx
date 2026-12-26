@@ -13,6 +13,7 @@ import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMo
 import { createPresence } from "~/components";
 import type { AnimationPlaybackControls } from "motion";
 import { move, reducedMotion, setInstant } from "~/design/motion";
+import { wheelZoomScale } from "~/design/zoom";
 import { normalizeQuote } from "~/features/research";
 import { isTextTarget } from "~/shell/actions";
 import type { HighlightColor, HighlightDto, ReaderDoc, TextLayer } from "~/ipc/client";
@@ -373,8 +374,7 @@ export function PdfView(props: PdfViewProps) {
       e.preventDefault();
       if (pinch?.kind === "gesture") return;
       const wheel = pinch ?? beginPinch("wheel", e);
-      const step = e.deltaMode === 1 ? 0.05 : e.deltaMode === 2 ? 0.5 : 0.0025;
-      pinchTo(wheel.raw * Math.exp(-e.deltaY * step), pointIn(e));
+      pinchTo(wheel.raw * wheelZoomScale(e.deltaY, e.deltaMode, 0.0025), pointIn(e));
       clearTimeout(wheelEnd);
       wheelEnd = setTimeout(endPinch, ZOOM_SETTLE_MS);
     };

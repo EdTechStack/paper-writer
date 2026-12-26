@@ -11,7 +11,9 @@ import type { AnimationPlaybackControls } from "motion";
 import { IconButton, Spinner } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
+import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
 import { relativeTime } from "~/features/projects/format";
@@ -411,7 +413,7 @@ export function PreviewPane(props: PreviewPaneProps) {
       e.preventDefault();
       if (!zoomable() || pinch?.kind === "gesture") return;
       const wheel = pinch ?? beginPinch("wheel", e);
-      pinchTo(wheel.raw * Math.exp(-e.deltaY * 0.01), pointIn(e));
+      pinchTo(wheel.raw * wheelZoomScale(e.deltaY, e.deltaMode, 0.01), pointIn(e));
       clearTimeout(wheelEnd);
       wheelEnd = setTimeout(endPinch, PINCH_SETTLE_MS);
       return;
@@ -590,7 +592,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   });
 
   // ── Click to source / drag to select (§B1) ────────────────────────────────
-  async function onPageClick(page: number, at: { x_pt: number; y_pt: number }, e: { metaKey: boolean }) {
+  async function onPageClick(page: number, at: { x_pt: number; y_pt: number }, e: { primary: boolean }) {
     root.focus({ preventScroll: true });
     if (!allPages()[page]) return;
     // Document Settings (§B8): report the point, never jump to the source.
@@ -600,7 +602,7 @@ export function PreviewPane(props: PreviewPaneProps) {
     }
     const res = await call(commands.engineJumpFromClick(props.projectId, page, at.x_pt, at.y_pt));
     if (!res.ok || !res.data) return;
-    handleJump(res.data, e.metaKey);
+    handleJump(res.data, e.primary);
   }
 
   const hash = (page: number) => allPages()[page]?.hash ?? null;
@@ -771,7 +773,7 @@ export function PreviewPane(props: PreviewPaneProps) {
             <IconButton
               class={s.popOut}
               variant="plain"
-              label={t("preview.openWindow")}
+              label={t("preview.openWindow", { previewWindow: SHORTCUTS["view.preview-window"]! })}
               icon={<PopOut />}
               onClick={popOut}
             />

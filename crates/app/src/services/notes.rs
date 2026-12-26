@@ -463,7 +463,7 @@ async fn text_of(state: &AppState, project_id: ProjectId, root: &Path, file: &st
     {
         return Ok(t);
     }
-    std::fs::read_to_string(abs).map_err(|_| AppError::not_found("File not found").with_detail(file.to_string()))
+    tw_core::fsutil::read_text(abs).map_err(|_| AppError::not_found("File not found").with_detail(file.to_string()))
 }
 
 // ── commands ────────────────────────────────────────────────────────────────
@@ -1095,7 +1095,7 @@ pub fn refresh_anchors(store: &Store, project_id: ProjectId, root: &Path, files:
         let mut next = links.clone();
         for (i, a) in links.iter().enumerate() {
             let Some(&file) = files.iter().find(|f| **f == a.file) else { continue };
-            let text = texts.entry(file).or_insert_with(|| std::fs::read_to_string(root.join(file)).ok());
+            let text = texts.entry(file).or_insert_with(|| tw_core::fsutil::read_text(root.join(file)).ok());
             let Some(text) = text.as_deref() else { continue };
             let Some(r) = anchor::resolve(text, a) else { continue };
             if (r.exact && r.line.abs_diff(a.line_hint) <= MOORING_DRIFT_LINES) || r.end <= r.start {

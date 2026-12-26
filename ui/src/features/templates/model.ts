@@ -2,6 +2,7 @@
 import type { ProjectKind, TemplateInfo } from "~/ipc/client";
 import { ENGINE_LABEL } from "~/lib/format";
 import { KIND_SENTENCE } from "~/features/projects/format";
+import { computer } from "~/lib/platform";
 
 export type TemplateFilter = "all" | "theses" | "papers";
 export type TemplateEngineFilter = "any" | "typst" | "latex";
@@ -49,7 +50,7 @@ export function galleryOrder(list: readonly TemplateInfo[]): TemplateInfo[] {
 /** Card meta copy: descriptive for the LaTeX gallery (00D-tex), kind-based for Typst. */
 export function templateMeta(t: TemplateInfo): string {
   if (t.engine === "latex") {
-    if (t.badge === "Imported") return "Thesis · from your Mac";
+    if (t.badge === "Imported") return `Thesis · from your ${computer}`;
     if (t.id === "latex-thesis") return "Bachelor, master or exposé";
     if (t.id === "latex-blank") return "Article · start from scratch";
     if (t.id === "acl-paper" || t.id === "ieee-conference") return "Conference paper · two columns";

@@ -12,7 +12,7 @@ use crate::model::{ComponentState, InstallProgress};
 use crate::unpack::pack_dir_tar_zst;
 use crate::verify::sha256_bytes;
 use crate::verify::testkey::TestKey;
-use crate::{ComponentError, ComponentsManager, ManagerConfig, ProgressFn};
+use crate::{ComponentError, ComponentsManager, Installed, ManagerConfig, ProgressFn};
 
 const LOGO: &[u8] = b"<svg>official logo</svg>";
 
@@ -163,6 +163,7 @@ impl Fixture {
             allow_unsigned_dev: true,
             packages_url: self.server.uri(),
             max_parallel: 3,
+            bundled_engine: None,
         }))
     }
 
@@ -350,12 +351,14 @@ async fn offline_without_cache_fails_cleanly() {
         allow_unsigned_dev: false,
         packages_url: "http://127.0.0.1:9".into(),
         max_parallel: 3,
+        bundled_engine: None,
     }));
     let o = mgr.overview().await;
     assert!(o.offline && !o.typst_ready);
     assert_eq!(o.components.len(), 5, "fallback rows with design sizes incl. TeX Live");
     let tex = o.components.iter().find(|c| c.id == "tex").expect("TeX Live row");
-    assert_eq!((tex.size, tex.installed_size), (205 << 20, 544 << 20));
+    let tex_sizes = if cfg!(target_os = "linux") { (125 << 20, 368 << 20) } else { (205 << 20, 544 << 20) };
+    assert_eq!((tex.size, tex.installed_size), tex_sizes);
     let plan = mgr.plan(&["typst-engine".into(), "fonts-thesis".into()]).await;
     assert!(plan.offline && plan.download_size == (12 << 20) + (28 << 20));
     let (cb, log) = recorder();
@@ -441,6 +444,7 @@ async fn dev_manifest_skips_signatures_only_when_overridden() {
         allow_unsigned_dev: true,
         packages_url: f.server.uri(),
         max_parallel: 3,
+        bundled_engine: None,
     };
     let r = Arc::new(ComponentsManager::new(base.clone())).install(&["fonts-thesis".into()], recorder().0).await;
     assert!(r[0].1.is_ok(), "{r:?}");
@@ -503,4 +507,30 @@ async fn at_most_three_downloads_in_parallel() {
     assert!(r.iter().all(|(_, r)| r.is_ok()));
     // 4 jobs, 3 slots, 400 ms each → at least two rounds.
     assert!(started.elapsed() >= Duration::from_millis(800), "{:?}", started.elapsed());
+}
+
+#[tokio::test]
+async fn bundled_engine_counts_as_installed_and_is_never_deleted() {
+    let f = Fixture::new().await;
+    let engine = f.work.path().join("tw-typst-engine");
+    std::fs::write(&engine, b"#!/bin/sh\necho engine\n").unwrap();
+    let mgr = ComponentsManager::new(ManagerConfig {
+        components_dir: f.dir(),
+        manifest_url: None,
+        dev_override: false,
+        public_key: None,
+        allow_unsigned_dev: true,
+        packages_url: f.server.uri(),
+        max_parallel: 3,
+        bundled_engine: Some(crate::BundledEngine { version: "0.15.1".into(), path: engine.clone() }),
+    });
+    assert_eq!(mgr.installed_version("typst-engine").as_deref(), Some("0.15.1"));
+    assert!(mgr.installed().dir(&f.dir(), "typst-engine").is_some());
+    let row = mgr.overview().await.components.into_iter().find(|c| c.id == "typst-engine").unwrap();
+    assert!(row.bundled && row.state == ComponentState::Installed, "{row:?}");
+    assert_eq!(row.installed_size, engine.metadata().unwrap().len());
+
+    assert!(matches!(mgr.remove("typst-engine"), Err(ComponentError::NotFound(_))));
+    assert!(engine.is_file(), "a bundled engine is not removed from the package");
+    assert!(Installed::load(&f.dir()).components.is_empty(), "the package's path is never saved");
 }

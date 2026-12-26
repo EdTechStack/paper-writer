@@ -29,6 +29,8 @@ pub struct Bootstrap {
     pub app_version: String,
     /// "macos" | "windows" | "linux"
     pub platform: String,
+    /// Where new projects go without a choice in Settings, as people read it ("~/Thesis").
+    pub default_folder: String,
 }
 
 /// Cached first-paint data of the last run (write-after-paint, read-next-launch).
@@ -88,6 +90,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
         frozen_now: state.frozen_now().map(|_| tw_demo::SEED_NOW.to_string()),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
+        default_folder: tw_core::paths::display(&tw_core::Paths::system().projects_default),
     });
     tracing::info!(
         ms = state.started.elapsed().as_millis() as u64,
@@ -212,6 +215,21 @@ pub fn spawn_cache_refresh(app: tauri::AppHandle) {
     });
 }
 
+/// Windows: where the page draws its maximize button, so the native one lies over it.
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_place(window: tauri::WebviewWindow, rect: crate::caption::CaptionRect) -> AppResult<()> {
+    crate::caption::place(&window, rect)
+}
+
+/// Edit commands of the drawn app menu: presses the real keys for the focused field.
+#[tauri::command]
+#[specta::specta]
+pub async fn edit_press_key(edit: crate::edit_keys::EditKey) -> AppResult<()> {
+    crate::edit_keys::press(edit);
+    Ok(())
+}
+
 /// Called by the UI when its first paint is committed: shows the (initially hidden)
 /// window, so there is never a white flash. Returns ms since process start (launch budget).
 #[tauri::command]
@@ -223,6 +241,8 @@ pub async fn app_ready(app: tauri::AppHandle, state: State<'_, AppState>, ui: Op
         let _ = w.set_focus();
     }
     tracing::info!(first_paint_ms = ms, ui = ?ui, "first paint");
+    // The graphics fallback marker only survives starts that never painted.
+    crate::graphics::clear_pending(&state.paths);
     // A snapshot run has no background work: manifest + demo components were
     // installed before the window, and a thumbnail compile racing the capture
     // hangs WebKit's takeSnapshot.
@@ -231,6 +251,36 @@ pub async fn app_ready(app: tauri::AppHandle, state: State<'_, AppState>, ui: Op
     }
     spawn_cache_refresh(app);
     Ok(ms)
+}
+
+/// Linux safe graphics state of this run (board 17C): env set outside, and
+/// whether safe graphics is active until the next restart.
+#[tauri::command]
+#[specta::specta]
+pub async fn graphics_status(state: State<'_, AppState>) -> AppResult<crate::graphics::GraphicsStatus> {
+    let mut status = crate::graphics::status();
+    // Deep links force the running state for board 17C side frames.
+    match state.cli.screen.as_deref() {
+        Some("17C") | Some("17C-changed") => {
+            status.env_set = false;
+            status.running_safe = false;
+        }
+        Some("17C-auto") => {
+            status.env_set = false;
+            status.running_safe = true;
+        }
+        _ => {}
+    }
+    Ok(status)
+}
+
+/// "Restart" next to the safe graphics switch (board 17C): saves everything
+/// on exit, quits and opens the app again.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_restart(app: tauri::AppHandle) -> AppResult<()> {
+    app.request_restart();
+    Ok(())
 }
 
 /// Called once the shell is interactive (bootstrap + project list loaded): the

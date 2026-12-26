@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Build `tex-<year>-universal-apple-darwin.tar.zst` (Issue 6 §3.1): the pinned
-# TinyTeX release + the thesis package set installed with tlmgr,
+# Build `tex-<year>-<target>.tar.zst` for the system it runs on (Issue 6 §3.1):
+# the pinned TinyTeX release + the thesis package set installed with tlmgr,
 # `tlpdb-files.json`, and every symlink resolved (the components unpacker never
-# creates symlinks). TinyTeX ships `bin/universal-darwin` (arm64 + x86_64), so one
-# archive serves both Macs; make-manifest.py lists it for both targets.
+# creates symlinks). One archive serves both Macs (`bin/universal-darwin` = arm64 +
+# x86_64) and one serves both kinds of PC; make-manifest.py lists it for both targets.
+# Linux builds one archive per architecture (host `uname -m`: x86_64 or aarch64),
+# with TeX's own `bin/x86_64-linux` or `bin/aarch64-linux` binaries.
+# On Windows run it in Git Bash (needs `7z` and `zstd`); Linux needs Perl for tlmgr.
 #
 # Cached by the hash of this script + `sources.sh` + the pinned inputs, so
 # `components/build-dev.sh` does not repack 400 MB on every run.
@@ -15,17 +18,33 @@ source "$(dirname "${BASH_SOURCE[0]}")/sources.sh"
 
 dist="${1:?dist dir}"
 cache="$dist/cache"
-target=universal-apple-darwin
+bin_arch=""
+case "$TW_OS" in
+  mac) target=universal-apple-darwin tinytex="$TINYTEX_MAC" tinytex_sha256="$TINYTEX_MAC_SHA256" ;;
+  windows) target=x86_64-pc-windows-msvc tinytex="$TINYTEX_WINDOWS" tinytex_sha256="$TINYTEX_WINDOWS_SHA256" ;;
+  linux)
+    case "$(uname -m)" in
+      x86_64)
+        target=x86_64-unknown-linux-gnu tinytex="$TINYTEX_LINUX_X86_64"
+        tinytex_sha256="$TINYTEX_LINUX_X86_64_SHA256" bin_arch=x86_64-linux ;;
+      aarch64 | arm64)
+        target=aarch64-unknown-linux-gnu tinytex="$TINYTEX_LINUX_AARCH64"
+        tinytex_sha256="$TINYTEX_LINUX_AARCH64_SHA256" bin_arch=aarch64-linux ;;
+      *) die "no TeX pack for Linux architecture $(uname -m)" ;;
+    esac
+    ;;
+  *) die "no TeX pack for $TW_OS" ;;
+esac
 out="$dist/tex-$TEXLIVE_VERSION-$target.tar.zst"
 stamp="$dist/.cache/tex-$TEXLIVE_VERSION-$target.sha256"
 
 input_hash() {
   {
     printf 'url=%s\nsha=%s\nversion=%s\nmirror=%s\npackages=%s\n' \
-      "$TINYTEX_URL" "$TINYTEX_SHA256" "$TEXLIVE_VERSION" "$TEX_CTAN_MIRROR" "$TEXLIVE_PACKAGES"
+      "$TINYTEX_BASE/$tinytex" "$tinytex_sha256" "$TEXLIVE_VERSION" "$TEX_CTAN_MIRROR" "$TEXLIVE_PACKAGES"
     sha256 "$COMPONENTS_ROOT/lib/pack-tex.sh"
     sha256 "$COMPONENTS_ROOT/lib/sources.sh"
-  } | shasum -a 256 | awk '{ print $1 }'
+  } | sha256 -
 }
 want="$(input_hash)"
 if [ -f "$out" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$want" ]; then
@@ -35,39 +54,56 @@ fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-tarball="$cache/TinyTeX-1-darwin-v$TINYTEX_RELEASE.tar.xz"
-fetch "$TINYTEX_URL" "$tarball" "$TINYTEX_SHA256"
+fetch "$TINYTEX_BASE/$tinytex" "$cache/$tinytex" "$tinytex_sha256"
 
-log "extract $(basename "$tarball")"
-tar -xJf "$tarball" -C "$work"
-root="$work/TinyTeX"
+if [ "$TW_OS" = linux ]; then
+  command -v perl >/dev/null || die "tlmgr needs Perl; install perl (sudo apt install perl or sudo dnf install perl)"
+fi
+
+log "extract $tinytex"
+case "$TW_OS" in
+  windows) 7z x -y -bso0 -bsp0 "-o$(cygpath -w "$work")" "$(cygpath -w "$cache/$tinytex")" ;; # self-extracting 7z
+  *) tar -xJf "$cache/$tinytex" -C "$work" ;;
+esac
+if [ "$TW_OS" = linux ]; then root="$work/.TinyTeX"; else root="$work/TinyTeX"; fi
 [ -f "$root/release-texlive.txt" ] || die "TinyTeX archive has no release-texlive.txt"
 grep -q "version $TEXLIVE_VERSION" "$root/release-texlive.txt" || die "expected TeX Live $TEXLIVE_VERSION"
 
-bin=""
-for d in "$root"/bin/*; do
-  if [ -e "$d/tlmgr" ]; then bin="$d"; break; fi
-done
-[ -n "$bin" ] || die "TinyTeX archive has no bin/*/tlmgr"
+case "$TW_OS" in
+  windows) bin="$root/bin/windows" tlmgr=tlmgr.bat ;;
+  linux) bin="$root/bin/$bin_arch" tlmgr=tlmgr ;;
+  *) bin="$root/bin/universal-darwin" tlmgr=tlmgr ;;
+esac
+[ -e "$bin/$tlmgr" ] || die "TinyTeX archive has no ${bin#"$root/"}/$tlmgr"
 
 export PATH="$bin:$PATH"
 # The mirror refuses installs with an outdated tlmgr once TeX Live has moved on
 # since the TinyTeX snapshot.
 log "tlmgr update --self"
-"$bin/tlmgr" --repository "$TEX_CTAN_MIRROR" update --self
+"$bin/$tlmgr" --repository "$TEX_CTAN_MIRROR" update --self
 log "tlmgr install thesis packages"
 # shellcheck disable=SC2086
-"$bin/tlmgr" --repository "$TEX_CTAN_MIRROR" install $TEXLIVE_PACKAGES
+"$bin/$tlmgr" --repository "$TEX_CTAN_MIRROR" install $TEXLIVE_PACKAGES
 "$bin/mktexlsr" >&2
-# The archive is offered to Apple silicon and Intel Macs alike.
+# The Mac archive is offered to Apple silicon and Intel alike.
 for exe in pdftex xetex luahbtex biber; do
-  archs=" $(lipo -archs "$bin/$exe" 2>/dev/null || true) "
-  for arch in arm64 x86_64; do
-    case "$archs" in
-      *" $arch "*) ;;
-      *) die "$bin/$exe lacks $arch (has:$archs); the archive must serve both Macs" ;;
-    esac
-  done
+  case "$TW_OS" in
+    windows)
+      [ -f "$bin/$exe.exe" ] || die "$exe.exe is missing"
+      ;;
+    linux)
+      [ -x "$bin/$exe" ] || die "$bin/$exe is missing or not executable"
+      ;;
+    *)
+      archs=" $(lipo -archs "$bin/$exe" 2>/dev/null || true) "
+      for arch in arm64 x86_64; do
+        case "$archs" in
+          *" $arch "*) ;;
+          *) die "$bin/$exe lacks $arch (has:$archs); the archive must serve both Macs" ;;
+        esac
+      done
+      ;;
+  esac
 done
 log "rebuild formats"
 # fmtutil exits 1 when a format for an engine we do not ship is missing; check
@@ -80,7 +116,7 @@ done
 "$bin/mktexlsr" >&2
 
 log "index file → package"
-"$bin/tlmgr" info --json --all --only-installed > "$work/tlpdb.json"
+"$bin/$tlmgr" info --json --all --only-installed > "$work/tlpdb.json"
 python3 - "$work/tlpdb.json" "$root/tlpdb-files.json" "$TEXLIVE_VERSION" <<'PY'
 import json, os, sys
 

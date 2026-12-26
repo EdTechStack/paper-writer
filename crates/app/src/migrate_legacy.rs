@@ -16,6 +16,7 @@ use tw_core::{AppError, AppResult, Paths, fsutil, product};
 /// Marker in the new data folder. Its presence means every step ran.
 pub const MARKER: &str = ".migrated-from-thesis-writer";
 
+#[cfg(target_os = "macos")]
 const APP_ICON_KEY: &str = "AppIcon";
 
 /// Paths of one migration. Production paths are derived from [`Paths`]; tests
@@ -152,7 +153,7 @@ pub fn run_with(m: &Migration, keychain: &dyn Keychain) -> AppResult<Outcome> {
             // No marker yet, so an earlier move failed and that launch created a
             // fresh new folder. Keep it aside (nothing is deleted) and retry.
             let aside = aside_path(&m.new_data);
-            match fs::rename(&m.new_data, &aside) {
+            match tw_core::fsutil::rename(&m.new_data, &aside) {
                 Ok(()) => {
                     tracing::info!(aside = %aside.display(), "both data folders exist; set the new one aside");
                     move_folder(m, &mut out)
@@ -175,7 +176,7 @@ pub fn run_with(m: &Migration, keychain: &dyn Keychain) -> AppResult<Outcome> {
 }
 
 fn move_folder(m: &Migration, out: &mut Outcome) -> bool {
-    match fs::rename(&m.old_data, &m.new_data) {
+    match tw_core::fsutil::rename(&m.old_data, &m.new_data) {
         Ok(()) => {
             out.folder_moved = true;
             true

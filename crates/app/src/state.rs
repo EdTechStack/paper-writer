@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 use components::{ComponentsManager, ManagerConfig};
-use github::{GithubConfig, GithubService};
+use github::{GithubConfig, GithubService, TokenStore};
 use search::StaticProvider;
 use store::{ProjectWatcher, Store};
 use tw_core::{AppResult, Paths, ProjectId, profile::Profile, settings::Settings};
@@ -100,6 +100,18 @@ impl AppState {
         let profile: Profile = tw_core::fsutil::read_toml_or_default(&paths.profile()).unwrap_or_default();
         let mut github_config = GithubConfig::production(&paths.data);
         github_config.demo = cli.demo;
+        // 17B deep links: the backend demo seam seeds a session-only keyring state.
+        if cli.demo
+            && let Some(access) = tw_demo::states_keyring::keyring_access(cli.screen.as_deref())
+        {
+            let backend = match access {
+                github::KeyringAccess::SessionLocked => github::RefusingKeyring::locked(),
+                _ => github::RefusingKeyring::missing(),
+            };
+            let store = github::KeyringStore::new(Arc::new(backend));
+            let _ = store.set(tw_demo::GITHUB_LOGIN, "demo-session-token");
+            github_config.tokens = Arc::new(store);
+        }
         let github = GithubService::new(github_config);
         let components = ComponentsManager::new(components_config(&paths));
         // The built-in Plain Report must resolve offline as `@tw/plain-report:<ver>`.
@@ -189,10 +201,15 @@ impl AppState {
 /// when `TW_COMPONENTS_MANIFEST` is unset, so `--demo` works out of the box.
 fn components_config(paths: &Paths) -> ManagerConfig {
     let mut cfg = ManagerConfig::from_env(paths.components.clone());
+    #[cfg(target_os = "linux")]
+    if let Some(path) = engine_host::bundled_engine_path() {
+        cfg.bundled_engine =
+            Some(components::BundledEngine { version: tw_core::project::DEFAULT_TYPST_VERSION.to_string(), path });
+    }
     if cfg!(debug_assertions) && !cfg.dev_override {
         let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../components/dist/dev-manifest.json");
-        if let Ok(abs) = local.canonicalize() {
-            cfg.manifest_url = Some(format!("file://{}", abs.display()));
+        if let Ok(abs) = dunce::canonicalize(&local) {
+            cfg.manifest_url = Some(tw_core::fsutil::file_url(&abs));
             cfg.dev_override = true;
         }
     }

@@ -1,4 +1,4 @@
-import { For, Match, Switch } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { cx } from "./lib/overlay";
 import s from "./Kbd.module.css";
 
@@ -29,15 +29,36 @@ export function Kbd(props: KbdProps) {
       </Match>
       <Match when={props.variant === "key"}>
         <kbd class={cx(s.keys, props.class)}>
-          <For each={list()}>{(k) => <kbd class={cx(s.key, SYMBOLS.has(k) && s.symbol)}>{k}</kbd>}</For>
+          <For each={list()}>{(k) => (
+              <kbd class={cx(s.key, SYMBOLS.has(k) && s.symbol)}>
+                <KeyText label={k} />
+              </kbd>
+            )}</For>
         </kbd>
       </Match>
     </Switch>
   );
 }
 
-/** "⌘⇧N" → ["⌘", "⇧", "N"]; words like "esc"/"tab" stay whole. */
+/** The text of one key cap: the pluses of `Ctrl+Shift+K` step back (16D). */
+export function KeyText(props: { label: string }) {
+  return (
+    <For each={props.label.split(/\+(?=.)/)}>
+      {(part, i) => (
+        <>
+          <Show when={i() > 0}>
+            <span class={s.plus}>+</span>
+          </Show>
+          {part}
+        </>
+      )}
+    </For>
+  );
+}
+
+/** "⌘⇧N" → ["⌘", "⇧", "N"]; words ("esc", "tab", `Ctrl+Alt+←`) stay whole: one cap per shortcut. */
 export function splitKeys(keys: string): string[] {
+  if (/\+./.test(keys)) return [keys];
   const out: string[] = [];
   let word = "";
   for (const ch of keys) {

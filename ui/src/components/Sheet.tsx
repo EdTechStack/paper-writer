@@ -3,6 +3,7 @@ import { Portal } from "solid-js/web";
 import { animate, enterSheet, exitSheet, move } from "~/design/motion";
 import { focusables, trapFocus } from "./lib/focus";
 import { createPresence } from "./lib/presence";
+import { WindowDragStrip } from "./WindowDragStrip";
 import { createId, cx, overlayRoot } from "./lib/overlay";
 import s from "./Sheet.module.css";
 
@@ -138,7 +139,9 @@ export function Sheet(props: SheetProps) {
             ref={scrim}
             class={cx(s.scrim, props.scrim === "light" && s.scrimLight)}
             onClick={() => props.closeOnScrim && props.onClose()}
-          />
+          >
+            <WindowDragStrip />
+          </div>
           <div
             ref={sheet}
             role="dialog"

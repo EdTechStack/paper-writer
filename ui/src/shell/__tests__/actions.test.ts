@@ -1,8 +1,7 @@
 import { dispatch, matchShortcut, registerAction, setFallbackAction } from "../actions";
 
-// jsdom is not macOS, so the modifier is Ctrl here (⌘ on macOS).
 const key = (code: string, extra: Partial<KeyboardEvent> = {}) =>
-  ({ code, metaKey: false, ctrlKey: true, shiftKey: false, altKey: false, ...extra }) as KeyboardEvent;
+  ({ code, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra }) as KeyboardEvent;
 
 describe("keyboard map", () => {
   it("maps the Issue 1 shortcuts to menu.rs action ids", () => {
@@ -21,7 +20,7 @@ describe("keyboard map", () => {
     expect(matchShortcut(key("KeyK", { key: "k", altKey: true }))).toBe("help.shortcuts");
   });
   it("ignores keys without the modifier and unknown combos", () => {
-    expect(matchShortcut(key("KeyK", { ctrlKey: false }))).toBeUndefined();
+    expect(matchShortcut(key("KeyK", { metaKey: false }))).toBeUndefined();
     expect(matchShortcut(key("KeyQ"))).toBeUndefined();
     expect(matchShortcut(key("KeyO", { shiftKey: true }))).toBeUndefined();
   });
@@ -32,28 +31,20 @@ describe("keyboard map", () => {
   });
 });
 
-describe("file history keys (macOS)", () => {
+describe("file history keys", () => {
   const mac = (code: string, extra: Partial<KeyboardEvent> & { target?: EventTarget | null } = {}) =>
     ({ code, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra }) as KeyboardEvent;
-  let macMatch: typeof matchShortcut;
-  beforeAll(async () => {
-    vi.resetModules();
-    vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
-    macMatch = (await import("../actions")).matchShortcut;
-    vi.unstubAllGlobals();
-  });
-
   it("⌃⌘← / ⌃⌘→ work everywhere, also in the editor", () => {
     const editor = document.createElement("div");
     editor.className = "cm-editor";
     const content = document.createElement("div");
     editor.appendChild(content);
-    expect(macMatch(mac("ArrowLeft", { ctrlKey: true }))).toBe("go.file-back");
-    expect(macMatch(mac("ArrowRight", { ctrlKey: true, target: content }))).toBe("go.file-forward");
+    expect(matchShortcut(mac("ArrowLeft", { ctrlKey: true }))).toBe("go.file-back");
+    expect(matchShortcut(mac("ArrowRight", { ctrlKey: true, target: content }))).toBe("go.file-forward");
   });
   it("⌥⌘P is the preview window; ⌃⌥⌘P is not (dev Perf HUD)", () => {
-    expect(macMatch(mac("KeyP", { key: "p", altKey: true }))).toBe("view.preview-window");
-    expect(macMatch(mac("KeyP", { key: "p", altKey: true, ctrlKey: true }))).toBeUndefined();
+    expect(matchShortcut(mac("KeyP", { key: "p", altKey: true }))).toBe("view.preview-window");
+    expect(matchShortcut(mac("KeyP", { key: "p", altKey: true, ctrlKey: true }))).toBeUndefined();
   });
 
   it("⌘← / ⌘→ only outside text fields and the editor", () => {
@@ -63,12 +54,12 @@ describe("file history keys (macOS)", () => {
     editor.className = "cm-editor";
     const line = document.createElement("div");
     editor.appendChild(line);
-    expect(macMatch(mac("ArrowLeft", { target: pane }))).toBe("go.file-back");
-    expect(macMatch(mac("ArrowRight", { target: pane }))).toBe("go.file-forward");
-    expect(macMatch(mac("ArrowLeft", { target: input }))).toBeUndefined();
-    expect(macMatch(mac("ArrowRight", { target: line }))).toBeUndefined();
+    expect(matchShortcut(mac("ArrowLeft", { target: pane }))).toBe("go.file-back");
+    expect(matchShortcut(mac("ArrowRight", { target: pane }))).toBe("go.file-forward");
+    expect(matchShortcut(mac("ArrowLeft", { target: input }))).toBeUndefined();
+    expect(matchShortcut(mac("ArrowRight", { target: line }))).toBeUndefined();
     // ⌘[ / ⌘] stay the view navigation.
-    expect(macMatch(mac("BracketLeft", { key: "[" }))).toBe("nav.back");
+    expect(matchShortcut(mac("BracketLeft", { key: "[" }))).toBe("nav.back");
   });
 });
 

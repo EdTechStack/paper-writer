@@ -1550,7 +1550,7 @@ fn slug_file(stem: &str) -> String {
         .collect::<String>()
         .trim_matches('-')
         .to_string();
-    if s.is_empty() { "logo".into() } else { s }
+    if s.is_empty() { "logo".into() } else { tw_core::names::portable_slug(s) }
 }
 
 // ── Templates ────────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ import type {
 } from "~/ipc/client";
 import { formatCount } from "~/lib/format";
 import { citedKey, compareCited, compareNum, compareText, stableSort, type HeaderSort, type SortDir } from "~/features/tables/sort";
+import { computer } from "~/lib/platform";
 
 // ── Labels ──────────────────────────────────────────────────────────────────
 
@@ -120,7 +121,7 @@ export function sortPapers<R extends PaperRow>(rows: readonly R[], sort: HeaderS
 export function librarySubtitle(total: number, highlights: number, missing = 0): string {
   if (total === 0) return "No papers yet";
   const papers = `${formatCount(total)} ${total === 1 ? "paper" : "papers"}`;
-  if (missing > 0) return `${papers} · ${formatCount(missing)} PDF${missing === 1 ? "" : "s"} not on this Mac`;
+  if (missing > 0) return `${papers} · ${formatCount(missing)} PDF${missing === 1 ? "" : "s"} not on this ${computer}`;
   return `${papers} · ${formatCount(highlights)} ${highlights === 1 ? "highlight" : "highlights"}`;
 }
 

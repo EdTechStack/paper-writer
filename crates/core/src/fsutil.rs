@@ -2,6 +2,74 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// `fs::rename` that replaces an existing file. On Windows an antivirus scanner, the
+/// search indexer or a sync client may hold either file for a moment and the rename is
+/// refused; it is tried again for about two seconds before the error is returned.
+pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> std::io::Result<()> {
+    retry_locked(|| {
+        #[allow(clippy::disallowed_methods)]
+        fs::rename(from.as_ref(), to.as_ref())
+    })
+}
+
+/// `fs::remove_dir_all` with the same patience as [`rename`].
+pub fn remove_dir_all(dir: impl AsRef<Path>) -> std::io::Result<()> {
+    retry_locked(|| fs::remove_dir_all(dir.as_ref()))
+}
+
+#[cfg(not(windows))]
+fn retry_locked(run: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+    run()
+}
+
+#[cfg(windows)]
+fn retry_locked(run: impl Fn() -> std::io::Result<()>) -> std::io::Result<()> {
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+    const BUSY: [u32; 3] = [ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION];
+    let mut wait = std::time::Duration::from_millis(5);
+    loop {
+        match run() {
+            Err(e) if wait.as_millis() < 1500 && e.raw_os_error().is_some_and(|code| BUSY.contains(&(code as u32))) => {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// Find `rel` under `root` when only capitalization differs from what is on disk
+/// (a project moved from macOS/Windows to Linux). Returns the real relative path
+/// with each existing path segment's own case, or `None` when `rel` already
+/// matches or nothing matches ignoring case. Never resolves `..` or absolute paths.
+pub fn actual_case_path(root: &Path, rel: &str) -> Option<String> {
+    let rel = rel.replace('\\', "/");
+    let wanted: Vec<&str> = rel.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
+    if wanted.is_empty() || wanted.contains(&"..") || Path::new(rel.trim_start_matches('/')).is_absolute() {
+        return None;
+    }
+    let mut cur = root.to_path_buf();
+    let mut actual: Vec<String> = Vec::with_capacity(wanted.len());
+    for seg in &wanted {
+        let entries = fs::read_dir(&cur).ok()?;
+        let mut names: Vec<String> =
+            entries.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).collect();
+        names.sort();
+        let found = names
+            .iter()
+            .find(|n| n.as_str() == *seg)
+            .or_else(|| names.iter().find(|n| n.to_lowercase() == seg.to_lowercase()))?
+            .clone();
+        cur.push(&found);
+        actual.push(found);
+    }
+    if !cur.exists() {
+        return None;
+    }
+    let out = actual.join("/");
+    (out != wanted.join("/")).then_some(out)
+}
+
 /// Atomic write: temp file in the same dir + fsync + rename. Never leaves a
 /// half-written file behind (settings.toml, thesis.toml, installed.toml …).
 /// On failure the old file is untouched and the temp file is removed.
@@ -18,13 +86,66 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
             return Err(e);
         }
         f.sync_all()?;
-        fs::rename(&tmp, path)?;
+        rename(&tmp, path)?;
         Ok(())
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     result
+}
+
+/// `file:///Users/…` or `file:///C:/…`, as git and the component downloader read it.
+pub fn file_url(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') { format!("file://{path}") } else { format!("file:///{path}") }
+}
+
+/// Text of a source file with `\n` line ends, whatever the file uses. Every offset in the
+/// app (editor, engines, search) refers to this text; [`write_text`] is the way back.
+pub fn read_text(path: impl AsRef<Path>) -> std::io::Result<String> {
+    let text = fs::read_to_string(path)?;
+    Ok(if text.contains("\r\n") { text.replace("\r\n", "\n") } else { text })
+}
+
+/// [`write_atomic`] for a source file. Lines keep the line ends they have in the file, so
+/// saving an adopted project never shows up as a change of every line.
+pub fn write_text(path: &Path, text: &str) -> std::io::Result<()> {
+    let old = fs::read_to_string(path).unwrap_or_default();
+    write_atomic(path, with_line_ends_of(&old, text).as_bytes())
+}
+
+/// `text` (with `\n`) with the line ends of `old`: the unchanged lines before and after the
+/// edit keep theirs, new lines get what most lines of the file have.
+fn with_line_ends_of<'a>(old: &str, text: &'a str) -> std::borrow::Cow<'a, str> {
+    let windows = old.matches("\r\n").count();
+    let lines = old.matches('\n').count();
+    if windows == 0 {
+        return text.into();
+    }
+    if windows == lines {
+        return text.replace('\n', "\r\n").into();
+    }
+    let usual = if windows * 2 > lines { "\r\n" } else { "\n" };
+    let was: Vec<&str> = old.split('\n').collect();
+    let now: Vec<&str> = text.split('\n').collect();
+    let same = |(was, now): (&&str, &&str)| was.strip_suffix('\r').unwrap_or(was) == *now;
+    let before = was.iter().zip(&now).take_while(|&(w, n)| same((w, n))).count();
+    let rest = was.len().min(now.len()) - before;
+    let after = was.iter().rev().zip(now.iter().rev()).take(rest).take_while(|&(w, n)| same((w, n))).count();
+    let end = |i: usize| match i {
+        i if i < before && i + 1 < was.len() => Some(was[i]),
+        i if i >= now.len() - after => Some(was[was.len() - (now.len() - i)]),
+        _ => None,
+    };
+    let mut out = String::with_capacity(old.len().max(text.len()) + windows);
+    for (i, line) in now.iter().enumerate() {
+        out.push_str(line);
+        if i + 1 < now.len() {
+            out.push_str(end(i).map_or(usual, |was| if was.ends_with('\r') { "\r\n" } else { "\n" }));
+        }
+    }
+    out.into()
 }
 
 /// Like [`write_atomic`], but first keeps the current (valid TOML) file as
@@ -154,6 +275,62 @@ mod tests {
     }
 
     #[test]
+    fn windows_line_ends_survive_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("chapter.typ");
+        std::fs::write(&path, "= Einleitung\r\n\r\nMüller 😀\r\n").unwrap();
+        let text = read_text(&path).unwrap();
+        assert_eq!(text, "= Einleitung\n\nMüller 😀\n");
+        write_text(&path, &text.replace("Müller", "Meyer\nand")).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), "= Einleitung\r\n\r\nMeyer\r\nand 😀\r\n".as_bytes());
+
+        // Mixed line ends: only the edited line changes.
+        std::fs::write(&path, "a\r\nb\nc\nd\r\ne\n").unwrap();
+        write_text(&path, "a\nb\nC\nx\nd\ne\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"a\r\nb\nC\nx\nd\r\ne\n");
+        write_text(&path, "d\ne\n").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"d\r\ne\n");
+        write_text(&path, "").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"");
+
+        let new = dir.path().join("new.typ");
+        write_text(&new, "a\nb\n").unwrap();
+        write_text(&new, "a\nc\n").unwrap();
+        assert_eq!(std::fs::read(&new).unwrap(), b"a\nc\n");
+    }
+
+    #[test]
+    fn case_only_rename_keeps_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("Chapter.tex"), "x").unwrap();
+        rename(dir.path().join("Chapter.tex"), dir.path().join("chapter.tex")).unwrap();
+        let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(names, ["chapter.tex"]);
+    }
+
+    /// An antivirus scanner opens a file without sharing it for a moment.
+    #[cfg(windows)]
+    #[test]
+    fn a_save_waits_for_a_locked_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("thesis.toml");
+        std::fs::write(&path, "old").unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(held);
+        });
+        write_atomic(&path, b"new").unwrap();
+        release.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+
+        let _held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).unwrap();
+        assert!(write_atomic(&path, b"never").is_err(), "a file that stays locked is an error, not a hang");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temp file is left behind");
+    }
+
+    #[test]
     fn backup_keeps_last_good_copy() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("thesis.toml");
@@ -251,5 +428,20 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
+    }
+
+    #[test]
+    fn actual_case_path_finds_real_capitalization_and_rejects_exact_or_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("Chapters")).unwrap();
+        std::fs::write(root.join("Chapters/chapter1.tex"), "x").unwrap();
+        std::fs::write(root.join("Refs.bib"), "x").unwrap();
+        assert_eq!(actual_case_path(root, "chapters/Chapter1.tex").as_deref(), Some("Chapters/chapter1.tex"));
+        assert_eq!(actual_case_path(root, "Chapters/chapter1.tex"), None, "exact match is not a problem");
+        assert_eq!(actual_case_path(root, "refs.bib").as_deref(), Some("Refs.bib"));
+        assert_eq!(actual_case_path(root, "chapters/missing.tex"), None);
+        assert_eq!(actual_case_path(root, "../outside"), None);
+        assert_eq!(actual_case_path(root, "/etc/passwd"), None);
     }
 }

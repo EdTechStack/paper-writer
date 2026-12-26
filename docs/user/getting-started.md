@@ -10,6 +10,17 @@ readingTime: 5
 
 Download Paper Writer for Mac and drag it into your Applications folder. The first time you open it, macOS asks you to confirm: go to **System Settings › Privacy & Security** and click **Open Anyway**. You only do this once.
 
+On Windows, download the `-setup.exe` and open it. When **Windows protected your PC** appears, click **More info**, then **Run anyway**. The installer needs no administrator rights.
+
+On Linux, choose the file for your system:
+
+- **Ubuntu and Debian:** download the `.deb`. It is the recommended choice on Ubuntu. Install it from your software app, or in a terminal with `sudo apt install ./PaperWriter_*.deb`.
+- **Fedora:** download the `.rpm` and install it from your software app, or in a terminal with `sudo dnf install ./PaperWriter_*.rpm`.
+- **Any Linux system:** download the `.AppImage`, make it executable, and double-click it. On Ubuntu 24.04 and later the AppImage needs `libfuse2t64` (`sudo apt install libfuse2t64`); on Ubuntu 22.04 and Debian 12 it needs `libfuse2` (`sudo apt install libfuse2`).
+
+After that Paper Writer opens from your app menu (or by double-clicking the AppImage). Later
+versions install in place from **Settings › General**; on Linux the system asks for your password (not for the AppImage).
+
 <aside class="note">
 <span class="note-icon" aria-hidden="true">i</span>
 <div class="note-body">

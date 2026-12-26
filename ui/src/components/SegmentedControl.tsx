@@ -60,7 +60,6 @@ export function SegmentedControl<T extends string>(props: SegmentedControlProps<
     }
     thumb.style.opacity = "1";
     // `left` (layout) rather than `x`: WebKit scales transforms by the UI zoom.
-    // `offsetLeft` is in unzoomed layout units, `left` paints zoomed.
     const to = { left: `${zoomed(m.left)}px`, width: `${m.width}px` };
     if (animated) move(thumb, to, "default");
     else setInstant(thumb, to);

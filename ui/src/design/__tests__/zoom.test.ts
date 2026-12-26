@@ -1,4 +1,4 @@
-import { applyUiZoom, uiZoom, zoomed } from "../zoom";
+import { applyUiZoom, uiZoom, wheelZoomScale, zoomed } from "../zoom";
 
 afterEach(() => applyUiZoom(1));
 
@@ -15,9 +15,25 @@ describe("design zoom primitive", () => {
     expect(uiZoom()).toBe(1.3);
   });
 
-  it("converts unzoomed layout offsets to painted offsets", () => {
+  it.each([
+    { webview: "reports CSS lengths", reported: 100, factor: 1 },
+    { webview: "divides offsets by the zoom", reported: 100 / 1.2, factor: 1.2 },
+  ])("turns an offset into a CSS length when the webview $webview", ({ reported, factor }) => {
+    const offsetLeft = vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockReturnValue(reported);
+    applyUiZoom(1.1); // another level first: the factor is measured per level
+    zoomed(1);
     applyUiZoom(1.2);
-    // WebKit keeps offsetTop in unzoomed units while absolute `top` paints zoomed.
-    expect(zoomed(117)).toBeCloseTo(140.4, 5);
+    expect(zoomed(117)).toBeCloseTo(117 * factor, 5);
+    offsetLeft.mockRestore();
+  });
+
+  it("handles pixel, line and page wheel deltas for pinch zoom", () => {
+    // Up (negative delta) zooms in; down zooms out; a line notch is a fixed step.
+    expect(wheelZoomScale(-100, 0, 0.0025)).toBeGreaterThan(1);
+    expect(wheelZoomScale(-1, 1, 0.0025)).toBeCloseTo(Math.exp(0.05), 6);
+    expect(wheelZoomScale(1, 1, 0.01)).toBeCloseTo(Math.exp(-0.05), 6);
+    expect(wheelZoomScale(-1, 2, 0.01)).toBeCloseTo(Math.exp(0.5), 6);
+    // One stray huge delta is clamped instead of exploding.
+    expect(wheelZoomScale(-10000, 0, 0.01)).toBeCloseTo(Math.exp(1.5), 6);
   });
 });

@@ -90,8 +90,8 @@ auto-updates. Only the things Windows users expect to be different are different
 ## 4. Platform services (Rust)
 | Concern | macOS today | Windows |
 |---|---|---|
-| App data | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\Paper Writer` (not Roaming: components are large and machine-specific) |
-| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\Paper Writer\logs` |
+| App data | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter` (not Roaming: components are large and machine-specific; not `Paper Writer`: the installer puts the app there) |
+| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\logs` |
 | Default projects folder | `~/Thesis` | `%USERPROFILE%\Thesis`; **warn** when a project lives inside OneDrive/Dropbox/Google Drive (git + live sync corrupts repos; OneDrive often redirects Documents) |
 | Secrets | Keychain | Windows Credential Manager (`keyring` `windows-native`, already enabled); verify token + refresh token + expiry fit the 2560-byte blob limit |
 | Reveal | Finder | `tauri-plugin-opener` reveal → Explorer with the file selected |

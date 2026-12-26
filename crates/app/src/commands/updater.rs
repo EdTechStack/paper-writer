@@ -29,6 +29,12 @@ pub enum UpdateState {
         version: String,
         notes_url: Option<String>,
     },
+    /// Update available, but this build cannot install it in place (unknown
+    /// package type or missing `pkexec` on Linux). The UI offers Download.
+    Download {
+        version: String,
+        notes_url: Option<String>,
+    },
     Error {
         message: String,
     },
@@ -72,5 +78,6 @@ pub async fn updater_restart(app: tauri::AppHandle, state: State<'_, AppState>) 
     if state.cli.demo {
         return Ok(());
     }
-    app.restart()
+    state.updater.restart(&app);
+    Ok(())
 }

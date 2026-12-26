@@ -14,7 +14,11 @@ specta.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+keyring.workspace = true
 url.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+secret-service.workspace = true
 
 [dev-dependencies]
 wiremock.workspace = true

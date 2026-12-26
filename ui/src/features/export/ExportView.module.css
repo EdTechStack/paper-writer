@@ -428,6 +428,10 @@
   width: 100px;
   text-align: right;
 }
+/* "Show in file manager" is longer than the Mac/Windows label. */
+html[data-platform="linux"] .recordAction {
+  width: 136px;
+}
 .finder {
   padding: 0;
   border: 0;

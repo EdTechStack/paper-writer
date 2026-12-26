@@ -4,8 +4,8 @@ Lead branch: `sydney/latex-project-ui-freeze-and-security-alerts` (workspace `sy
 Run dir: `sydney/.context/10/run`. Baseline snapshots of `main`: `sydney/.context/10/baseline`.
 
 ## Phase
-Gate 1 passed (2026-12-25). No gate 2 (no visible change). Review done (2026-12-26), nothing pushed. Next: plan §7, after
-Windows (Issue 8) and Linux (Issue 9) are in `main`.
+Gate 1 passed (2026-12-25). No gate 2 (no visible change). Review done (2026-12-26), nothing pushed. `main` with Windows and
+Linux is merged in (2026-12-26). Next: pull request.
 
 ## Slices
 | Slice | Wave | State | Branch |
@@ -38,3 +38,16 @@ also takes the alerts they bring.
 Not checked: sign-in and push with a real GitHub account, choosing a folder in the dialog, the universal (Intel) build.
 Found, not part of this issue: `paper-writer --demo --smoke` fails on `main` too (citation key that the demo data no
 longer has).
+
+## After the merge with Windows and Linux (`main` `ff1a8a5`, 2026-12-26)
+- Moved to match Tauri 2.13: gtk 0.19, webkit2gtk 3.1, cairo-rs 0.22 (no code change needed; one copy of each, `glib` 0.22). The Windows
+  versions already matched. `deny.toml` now also checks the Windows and Linux targets: clean.
+- No new alerts on GitHub: the same 27 + 8, all outside the merged lockfiles and code.
+- Mac: clippy, 1090 tests, UI 1051 tests, site 203 tests, `pnpm audit` 0, bindings unchanged, 7 packaged screens.
+- Windows x64: clippy from the Mac (`cargo xwin`). Its tests need CI.
+- Linux (aarch64 box): clippy, tests, `--smoke` (without the LaTeX part), 8 screens. 13 Typst engine tests need more fonts than the box has;
+  with the app's font pack installed they pass.
+- Create, then "Later": still clickable for LaTeX and Typst on the merged code.
+
+Not checked: Windows tests and app, Linux packages (`.deb`, `.rpm`, AppImage) with the new WebKitGTK bindings. For CI, label the pull
+request `platform: Windows` and `platform: Linux`; `[packages]`, `[installer]` in the last commit message add the packages.

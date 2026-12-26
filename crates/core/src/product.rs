@@ -28,6 +28,9 @@ pub const LEGACY_NAME: &str = "Thesis Writer";
 pub const LEGACY_BUNDLE_ID: &str = "app.thesiswriter.desktop";
 pub const LEGACY_GITHUB_TOPIC: &str = "thesis-writer";
 
+/// File name of the Typst engine sidecar inside its component folder.
+pub const ENGINE_FILE: &str = if cfg!(windows) { "tw-typst-engine.exe" } else { "tw-typst-engine" };
+
 #[cfg(test)]
 mod tests {
     use super::*;

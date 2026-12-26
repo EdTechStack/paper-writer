@@ -13,12 +13,4 @@ built-in updater.
 
 *Screenshot for step 3: System Settings › Privacy & Security with the Open Anyway button.*
 
-## Requirements and verification
-
-- macOS 14 or later, Apple silicon or Intel.
-- Every download is covered by `SHA256SUMS` and a GitHub build-provenance
-  attestation. Verify with:
-  `gh attestation verify <file> --repo EdTechStack/paper-writer`
-- No telemetry. Nothing leaves your computer except what you choose to back up.
-
-Questions and bug reports: https://github.com/EdTechStack/paper-writer/discussions
+Needs macOS 14 or later, Apple silicon or Intel.

@@ -8,6 +8,7 @@
 import { completionProviders, previewNav } from "./seams";
 import { writeSession } from "./session";
 import { manuscriptApi, whenManuscript, type ManuscriptApi } from "./manuscriptApi";
+import { openAppMenu } from "~/shell/AppMenu";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { now } from "~/shell/stores";
 import { hideWriteStates, showWriteStates } from "./StatesBoard";
@@ -174,6 +175,15 @@ export function registerWriteScreens() {
     setup: async (ctx) => {
       const api = await prepare(ctx);
       if (api) await cursorOnLine24(api, { complete: true, error: false });
+    },
+  });
+  registerScreen("16C", {
+    description: "App menu off the Mac with the File submenu open, over the manuscript",
+    route,
+    setup: async (ctx) => {
+      const api = await prepare(ctx);
+      if (api) await cursorOnLine24(api, { complete: false, error: false });
+      openAppMenu("file");
     },
   });
   // Issue 3: the same state shows "From your Library" above "References" (03I).

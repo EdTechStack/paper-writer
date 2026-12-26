@@ -18,7 +18,7 @@ impl Fixture {
         let build = root.path().join("build");
         let thesis = root.path().join(".thesis");
         std::fs::create_dir_all(&thesis).expect("create .thesis");
-        std::fs::rename(build, thesis.join("build")).expect("move build");
+        tw_core::fsutil::rename(build, thesis.join("build")).expect("move build");
         Self { root }
     }
 

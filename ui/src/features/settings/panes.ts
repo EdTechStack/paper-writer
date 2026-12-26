@@ -6,6 +6,7 @@
 import { createSignal, type Component } from "solid-js";
 import type { IconComponent } from "~/design/icons";
 import { Books, ExportAlt, GearGeneral, PencilAlt, Person, QuoteAlt, Sync } from "~/design/icons";
+import { computer } from "~/lib/platform";
 import { LatexIcon } from "./panes/LatexIcon";
 
 export type PaneId = "general" | "editor" | "latex" | "citations" | "library" | "export" | "sync" | "account";
@@ -88,7 +89,7 @@ const BASE: Record<PaneId, Omit<PaneSpec, "component">> = {
     group: "account",
     title: "Sync & Backup",
     subtitle:
-      "Everything you do is kept in history on this Mac. Backup keeps a copy in your private GitHub repository.",
+      `Everything you do is kept in history on this ${computer}. Backup keeps a copy in your private GitHub repository.`,
   },
   account: {
     id: "account",

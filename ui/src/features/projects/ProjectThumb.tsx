@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Match, Show, Switch, type JSX } from "solid-js";
 import type { ProjectKind } from "~/ipc/client";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { fadeTo } from "~/design/motion";
 import s from "./ProjectThumb.module.css";
 
@@ -46,13 +47,14 @@ export function ProjectThumb(props: ProjectThumbProps) {
   createEffect(() => {
     const src = props.src;
     if (!src) return setReady(null);
+    const url = rewriteSchemeUrl(src);
     const probe = new Image();
-    probe.src = src;
+    probe.src = url;
     probe
       .decode()
       .then(() => {
         if (props.src !== src) return;
-        setReady(src);
+        setReady(url);
         if (img) fadeTo(img, { opacity: [0, 1] }, "base");
       })
       .catch(() => setReady(null));

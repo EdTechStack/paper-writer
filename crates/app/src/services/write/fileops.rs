@@ -63,7 +63,7 @@ impl WriteSession {
             if let Some(dir) = dst.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::rename(&src, &dst)?;
+            tw_core::fsutil::rename(&src, &dst)?;
             let seq = self.current_seq();
             let paths: Vec<String> = store.docs.keys().filter(|p| is_under(p, from)).cloned().collect();
             for old in paths {
@@ -237,7 +237,8 @@ pub(crate) fn move_to_trash(abs: &Path) -> AppResult<()> {
     #[cfg(not(target_os = "macos"))]
     let result = trash::delete(abs);
     result.map_err(|e| {
-        AppError::new(tw_core::ErrorKind::Io, "Could not move the item to the Trash").with_detail(e.to_string())
+        AppError::new(tw_core::ErrorKind::Io, format!("Could not move the item to the {}", tw_core::words::TRASH))
+            .with_detail(e.to_string())
     })
 }
 

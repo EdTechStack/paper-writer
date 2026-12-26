@@ -378,6 +378,7 @@ fn paper_change(
         paper.collections.iter().map(|c| collections.get(c).cloned().unwrap_or_else(|| c.clone())).collect();
     PaperChangeDto {
         citekey: citekey.into(),
+        file: PaperFile::rel_path(citekey),
         title: paper.title.clone(),
         authors: library::dto::authors_etal(&paper.authors),
         year: paper.year,
@@ -399,26 +400,34 @@ pub(crate) fn papers_compare_blocking(root: &Path, base: &str, target: &str) -> 
     let (b, t) = (git::resolve(root, base)?, git::resolve(root, target)?);
     let collections = collection_names(root);
     let mut papers = Vec::new();
-    for (path, st) in git::changed_files(&repo, b, t)? {
-        if !path.starts_with("library/papers/") || !path.ends_with(".toml") {
-            continue;
+    // An older version may hold the same paper under its old file name.
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (path, _) in git::changed_files(&repo, b, t)? {
+        if path.starts_with("library/papers/") && path.ends_with(".toml") {
+            files.entry(tw_core::names::portable_paper_path(&path)).or_default().push(path);
         }
-        let before = git::read_text(&repo, root, b, &path)?;
-        let after = git::read_text(&repo, root, t, &path)?;
+    }
+    for (path, names) in files {
+        let read = |side| names.iter().find_map(|n| git::read_text(&repo, root, side, n).transpose()).transpose();
+        let (before, after) = (read(b)?, read(t)?);
         let bp = paper_from_text(before.as_deref());
         let tp = paper_from_text(after.as_deref());
         let citekey = tp
             .as_ref()
             .or(bp.as_ref())
             .map(|p| p.citekey.clone())
-            .or_else(|| path.rsplit('/').next().map(|n| n.trim_end_matches(".toml").to_string()))
+            .or_else(|| PaperFile::citekey_of(&path))
             .unwrap_or_else(|| path.clone());
         // A paper file rewritten without a semantic change (formatting) is not a paper change.
         let mut dto = paper_change(&citekey, bp.as_ref(), tp.as_ref(), &collections);
         if dto.status == CompareStatus::Modified && dto.highlights.is_empty() && dto.margin_notes.is_empty() {
             continue;
         }
-        dto.status = status_of(st);
+        dto.status = match (&before, &after) {
+            (Some(_), Some(_)) => CompareStatus::Modified,
+            (None, _) => CompareStatus::Added,
+            (_, None) => CompareStatus::Removed,
+        };
         papers.push(dto);
     }
     let rank = |p: &PaperChangeDto| match p.status {

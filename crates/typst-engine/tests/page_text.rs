@@ -21,7 +21,9 @@ fn open(name: &str) -> (tempfile::TempDir, Engine) {
     let open = OpenProject {
         root: dir.path().to_path_buf(),
         main: "main.typ".into(),
-        system_fonts: true,
+        // Pin one known font: system fonts differ per OS and change line wrapping.
+        system_fonts: false,
+        font_dirs: vec![PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app/icons/src")],
         ..Default::default()
     };
     assert_eq!(engine.handle(Request::Open(open)).0, Response::Ok);
@@ -101,10 +103,13 @@ fn geometry_matches_frame_glyphs() {
         assert!(first.text.starts_with("Hello world. The quick brown fox"), "{first:?}");
         let line0: String =
             text.runs.iter().filter(|r| r.line == 0).map(|r| r.text.as_str()).collect::<Vec<_>>().join("");
-        assert!(line0.ends_with("over the lazy"), "{line0:?}");
+        assert!(line0.starts_with("Hello world. The quick brown fox"), "{line0:?}");
+        let merged = text.runs.iter().find(|r| r.text.contains("lazy")).expect("italic word present");
+        assert!(merged.text.contains("over the lazy"), "{merged:?}");
         assert_eq!(text.runs.iter().filter(|r| r.line == 0).count(), 1, "one merged run per line");
-        // Justified: the first line ends at the right margin.
-        assert!((first.x_pt + first.width_pt - 280.0).abs() < 0.5, "{first:?}");
+        // Justified: the first line ends at the right margin (a comma may hang into it).
+        let end = first.x_pt + first.width_pt;
+        assert!(end > 279.5 && end < 284.0, "{first:?}");
 
         // Source of the first run: main.typ, at "Hello".
         let src = first.source.as_ref().expect("source");

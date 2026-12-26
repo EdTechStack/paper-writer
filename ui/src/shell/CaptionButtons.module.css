@@ -1,0 +1,175 @@
+/* 16A: 3 × 46×32, flush in the top right corner; above sheets, toasts and the launch screen. */
+.caption {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 200;
+  display: flex;
+}
+.drawn {
+  position: absolute;
+  z-index: 1;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 32px;
+  color: var(--c-text);
+}
+.button:hover,
+.button[data-native="hover"] {
+  background: var(--c-fill-hover);
+}
+.button:active,
+.button[data-native="pressed"] {
+  background: var(--c-fill-pressed);
+}
+.inactive .button:not(:hover, [data-native="hover"], [data-native="pressed"]) {
+  color: var(--c-text-4);
+}
+.close:hover,
+.inactive .close:hover {
+  background: var(--c-caption-close);
+  color: #ffffff;
+}
+.close:active {
+  background: color-mix(in srgb, var(--c-caption-close) 90%, transparent);
+  color: #ffffffb3;
+}
+.button:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* ── Issue 9, board 17A: Linux window buttons ─────────────────────────────
+   24 px circle in a 34 × 34 click area, on the toolbar's centre line (top 17).
+   19 px from the window edge puts the circle 24 px from it; the trailing /
+   leading space grows with the number of buttons on that side (captionLayout.ts). */
+.linux {
+  top: 17px;
+  right: 19px;
+  height: 34px;
+}
+.linux[data-side="left"] {
+  left: 19px;
+  right: auto;
+}
+.drawn.linux {
+  top: 17px;
+}
+.linux .button {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  background: none;
+}
+.linux .button:hover,
+.linux .button[data-native="hover"],
+.linux .button:active,
+.linux .button[data-native="pressed"] {
+  background: none;
+}
+.linux .circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-text) 6%, transparent);
+}
+.linux .button:hover .circle {
+  background: color-mix(in srgb, var(--c-text) 10%, transparent);
+}
+.linux .button:active .circle {
+  background: color-mix(in srgb, var(--c-text) 16%, transparent);
+}
+/* The close button is grey on every Linux desktop (no Windows red). */
+.linux .close:hover,
+.linux .close:active,
+.linux.inactive .close:hover {
+  background: none;
+  color: var(--c-text);
+}
+.linux.inactive .button:not(:hover, :active, [data-native="hover"], [data-native="pressed"]) .circle {
+  background: transparent;
+}
+.linux .button:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.linux .button:focus-visible .circle {
+  box-shadow: 0 0 0 2px var(--c-accent);
+}
+/* Maximized or tiled: the outer button's click area reaches into the screen corner. */
+.linux.corner[data-side="right"] .button:last-child::after {
+  content: "";
+  position: absolute;
+  top: -17px;
+  right: -19px;
+  bottom: 0;
+  left: 0;
+}
+.linux.corner[data-side="left"] .button:first-child::after {
+  content: "";
+  position: absolute;
+  top: -17px;
+  right: 0;
+  bottom: 0;
+  left: -19px;
+}
+
+/* The deep links of the small windows show those windows only. */
+:global(body:has([data-info-stage])) .caption:not(.drawn) {
+  display: none;
+}
+
+/* ── Linux window surface (17A "Corners and edge") ─────────────────────────
+   The window is RGBA. Composited desktops blend the page's 12 px rounded white
+   surface; without a compositor the page paints square corners with the 1 px
+   inside line (--c-text at 18 %). Maximized and full screen have no edge; tiled
+   keeps the line. Snapshots stay square and opaque like the other systems. */
+:global(html[data-platform="linux"]) {
+  background: transparent;
+}
+:global(html[data-platform="linux"] body) {
+  background: transparent;
+}
+:global(html[data-platform="linux"] body #root) {
+  background: var(--c-bg);
+}
+/* Round surface: the body clips the white page at 12 px; content keeps its
+   opaque backing (no clip-path during scroll). Full-screen sheets clip only while open. */
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"]) body),
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"]) #tw-launch > div) {
+  border-radius: var(--window-radius);
+  overflow: hidden;
+}
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"]) body:has([data-overlay-layer]:not([role]))) {
+  clip-path: inset(0 round var(--window-radius));
+}
+:global(html[data-platform="linux"] body:not(:has([data-info-stage]))::after) {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-text) 18%, transparent);
+}
+:global(html[data-platform="linux"][data-corners="round"] body::after),
+:global(html[data-platform="linux"][data-window-state="maximized"] body::after),
+:global(html[data-platform="linux"][data-window-state="fullscreen"] body::after) {
+  display: none;
+}
+/* --snapshot: square and opaque like the other systems (edge on normal/tiled). */
+:global(html[data-platform="linux"][data-snapshot="1"]),
+:global(html[data-platform="linux"][data-snapshot="1"] body) {
+  background: var(--c-bg);
+}
+:global(html[data-platform="linux"][data-snapshot="1"][data-window-state="normal"] body::after),
+:global(html[data-platform="linux"][data-snapshot="1"][data-window-state="tiled"] body::after) {
+  display: block;
+}

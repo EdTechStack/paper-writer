@@ -41,6 +41,24 @@ pub async fn overleaf_token_saved(state: State<'_, AppState>) -> AppResult<bool>
     svc::token_saved(&state).await
 }
 
+/// Where the Overleaf token lives ("none" | "saved" | "session" | "locked").
+#[tauri::command]
+#[specta::specta]
+pub async fn overleaf_token_state(
+    state: State<'_, AppState>,
+) -> AppResult<crate::services::overleaf::token::OverleafTokenState> {
+    svc::token_state(&state).await
+}
+
+/// Unlock the Linux keyring (the desktop shows its dialog) and look for the token again.
+#[tauri::command]
+#[specta::specta]
+pub async fn overleaf_unlock_token(
+    state: State<'_, AppState>,
+) -> AppResult<crate::services::overleaf::token::OverleafTokenState> {
+    svc::unlock_token(&state).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn overleaf_forget_token(state: State<'_, AppState>) -> AppResult<()> {

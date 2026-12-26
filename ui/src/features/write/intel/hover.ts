@@ -16,6 +16,7 @@ import {
 } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { call, commands, type Jump, type TooltipDto } from "~/ipc/client";
+import { primaryKey } from "~/lib/platform";
 import { editorNav, type EditorContext } from "../seams";
 import { citeKeyAt, isLibraryKey } from "./citeKey";
 
@@ -127,7 +128,7 @@ export function definitionExtension(ctx: EditorContext, fetch: DefinitionFetch =
   return [
     EditorView.domEventHandlers({
       click(e, view) {
-        if (!e.metaKey || e.altKey || e.shiftKey || e.ctrlKey || e.button !== 0) return false;
+        if (!primaryKey(e) || (e.metaKey && e.ctrlKey) || e.altKey || e.shiftKey || e.button !== 0) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
         if (pos === null) return false;
         void goToDefinition(view, ctx, pos, fetch);

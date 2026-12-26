@@ -104,7 +104,14 @@ fn untrack_pdfs(repo: &Repository, root: &Path, author: &Author) -> AppResult<Op
     let tree_id = index.write_tree().map_err(git_err("Could not write the git tree"))?;
     index.write().map_err(git_err("Could not write the git index"))?;
     let tree = repo.find_tree(tree_id).map_err(git_err("Could not read the git tree"))?;
-    commit(repo, author, &parent, &tree, "Papers: Stopped backing up PDF files · they stay on this Mac").map(Some)
+    commit(
+        repo,
+        author,
+        &parent,
+        &tree,
+        &format!("Papers: Stopped backing up PDF files · they stay on this {}", tw_core::words::COMPUTER),
+    )
+    .map(Some)
 }
 
 /// Add the generated `.gitignore` lines an older project is missing.
@@ -170,7 +177,7 @@ fn move_paper_notes(repo: &Repository, root: &Path, author: &Author) -> AppResul
     let now = Utc::now();
     let mut paths: Vec<String> = Vec::new();
     for name in papers {
-        let citekey = name.trim_end_matches(".toml").to_string();
+        let citekey = tw_core::names::stem_to_key(name.trim_end_matches(".toml"));
         let rel = format!("library/papers/{name}");
         let abs = root.join(&rel);
         let text = std::fs::read_to_string(&abs)?;

@@ -5,16 +5,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use latex_tools::preamble::FONT_FAMILIES;
+use tw_core::process::{search_path, tool};
 
 fn bin_dir() -> Option<PathBuf> {
     let root = std::env::var_os("TW_TEX_ROOT").map(PathBuf::from)?;
-    let bin = root.join("bin");
-    let dir = if bin.join("universal-darwin").is_dir() {
-        bin.join("universal-darwin")
-    } else {
-        std::fs::read_dir(&bin).ok()?.filter_map(Result::ok).map(|e| e.path()).find(|p| p.is_dir())?
-    };
-    dir.join("pdflatex").is_file().then_some(dir)
+    let mut dirs = std::fs::read_dir(root.join("bin")).ok()?.flatten().map(|e| e.path());
+    dirs.find(|dir| tool(dir, "pdflatex").is_file())
 }
 
 fn compile(bin: &Path, dir: &Path, package: Option<&str>) {
@@ -25,9 +21,10 @@ fn compile(bin: &Path, dir: &Path, package: Option<&str>) {
     }
     doc.push_str("\\begin{document}\nBody text 123.\n\\end{document}\n");
     std::fs::write(dir.join("main.tex"), doc).unwrap();
-    let out = Command::new(bin.join("pdflatex"))
+    let out = Command::new(tool(bin, "pdflatex"))
         .args(["-interaction=nonstopmode", "-halt-on-error", "main.tex"])
         .current_dir(dir)
+        .env("PATH", search_path(bin))
         .output()
         .unwrap();
     assert!(out.status.success(), "pdflatex failed for {package:?}:\n{}", String::from_utf8_lossy(&out.stdout));

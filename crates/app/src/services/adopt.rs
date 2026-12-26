@@ -30,7 +30,7 @@ pub async fn detect(state: &AppState, path: PathBuf) -> AppResult<Option<AdoptDe
 
 /// State-free detection (also used by `services::overleaf` after unpacking/cloning).
 pub async fn detect_folder(path: PathBuf) -> AppResult<Option<AdoptDetection>> {
-    let root = match path.canonicalize() {
+    let root = match dunce::canonicalize(&path) {
         Ok(root) if root.is_dir() => root,
         _ => return Ok(None),
     };
@@ -50,7 +50,7 @@ pub async fn detect_folder(path: PathBuf) -> AppResult<Option<AdoptDetection>> {
 /// project this app made (its source zip carries `thesis.toml` with `[engine.latex]`) is
 /// offered too, prefilled from that manifest. `apply` gives the copy its own id.
 pub async fn detect_imported(path: PathBuf) -> AppResult<Option<AdoptDetection>> {
-    let root = match path.canonicalize() {
+    let root = match dunce::canonicalize(&path) {
         Ok(root) if root.is_dir() => root,
         _ => return Ok(None),
     };
@@ -80,14 +80,14 @@ fn registered_project(state: &AppState, path: &Path) -> Option<ProjectId> {
         .all_projects()
         .ok()?
         .into_iter()
-        .find(|p| p.path.canonicalize().ok().as_deref() == Some(path))
+        .find(|p| dunce::canonicalize(&p.path).ok().as_deref() == Some(path))
         .map(|p| p.id)
 }
 
 fn dto(root: &Path, found: tex::Detection) -> AdoptDetection {
     AdoptDetection {
         path: root.display().to_string(),
-        path_display: crate::services::export::display_path(root),
+        path_display: tw_core::paths::display(root),
         registered: None,
         title: found.title,
         kind: match found.kind {
@@ -132,7 +132,8 @@ pub async fn apply(state: &AppState, params: AdoptParams) -> AppResult<ProjectSu
         crate::services::latex::PINNED_VERSION.to_string()
     };
     let (summary, bib_files, root) = blocking(move || {
-        let root = PathBuf::from(&params.path).canonicalize().map_err(|_| AppError::not_found("Folder not found"))?;
+        let root =
+            dunce::canonicalize(PathBuf::from(&params.path)).map_err(|_| AppError::not_found("Folder not found"))?;
         if !root.is_dir() {
             return Err(AppError::invalid("Choose a folder"));
         }
@@ -154,7 +155,7 @@ pub async fn apply(state: &AppState, params: AdoptParams) -> AppResult<ProjectSu
             }
             // A copy (Overleaf round trip of our source zip) must not share the original's id.
             if let Some(other) = store.get_project(manifest.id)?
-                && other.path.canonicalize().ok().as_deref() != Some(root.as_path())
+                && dunce::canonicalize(&other.path).ok().as_deref() != Some(root.as_path())
                 && other.path.join(MANIFEST_FILE).is_file()
             {
                 manifest.id = ProjectId::new();

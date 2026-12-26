@@ -15,6 +15,7 @@ import {
   type ProjectKind,
 } from "~/ipc/client";
 import { t } from "~/i18n";
+import { ARIA_MOD } from "~/shell/keyboardMap";
 import { adoptRequest, openAdoptSheet, type AdoptRequest } from "./request";
 import { applyAdopt, cancelAdopt, discardOverleaf } from "./flow";
 import {
@@ -286,7 +287,7 @@ function Body(props: { req: AdoptRequest }) {
         <Button variant="secondary" size={30} onClick={() => cancelAdopt(props.req)} disabled={busy()}>
           {t("shell.adopt.cancel")}
         </Button>
-        <Button size={30} loading={busy()} disabled={!canApply()} onClick={() => void submit()} aria-keyshortcuts="Meta+Enter">
+        <Button size={30} loading={busy()} disabled={!canApply()} onClick={() => void submit()} aria-keyshortcuts={`${ARIA_MOD}+Enter`}>
           {t("shell.adopt.setUp")}
         </Button>
       </footer>

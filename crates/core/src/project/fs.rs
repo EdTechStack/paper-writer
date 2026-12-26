@@ -9,8 +9,8 @@ use std::path::{Component, Path, PathBuf};
 use chrono::{DateTime, Utc};
 
 use super::{
-    COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITIGNORE, LatexSpec,
-    MANIFEST_FILE, Manifest, Outline, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITATTRIBUTES, GITIGNORE,
+    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
 };
 use crate::{AppError, AppResult, ProjectId, fsutil, product};
 
@@ -124,13 +124,14 @@ impl Project {
                 std::fs::write(&path, bytes)?;
             }
             write_gitignore(&staging)?;
+            std::fs::write(staging.join(".gitattributes"), GITATTRIBUTES)?;
             let collections = staging.join(COLLECTIONS_FILE);
             if let Some(dir) = collections.parent() {
                 std::fs::create_dir_all(dir)?;
             }
             fsutil::write_atomic(&collections, CollectionsFile::default().to_toml()?.as_bytes())?;
             fsutil::write_atomic(&staging.join(MANIFEST_FILE), manifest.to_toml()?.as_bytes())?;
-            std::fs::rename(&staging, &root)?;
+            crate::fsutil::rename(&staging, &root)?;
             Ok(())
         })();
         if let Err(e) = result {
@@ -271,7 +272,7 @@ pub fn folder_slug(title: &str, fallback: &str) -> String {
     } else {
         s
     };
-    if s.is_empty() { fallback.to_string() } else { s }
+    if s.is_empty() { fallback.to_string() } else { crate::names::portable_slug(s) }
 }
 
 /// `parent/base`, or `parent/base-2`, `-3`, … if taken.
@@ -351,6 +352,7 @@ mod tests {
         assert_eq!(p.root, tmp.path().join("when-to-retrieve-adaptive-retrieval"));
         assert!(p.root.join("chapters/01-introduction.typ").is_file());
         assert_eq!(std::fs::read_to_string(p.root.join(".gitignore")).unwrap(), GITIGNORE);
+        assert_eq!(std::fs::read_to_string(p.root.join(".gitattributes")).unwrap(), GITATTRIBUTES);
         assert!(GITIGNORE.contains("library/pdf/"), "PDFs never go into git");
         assert!(GITIGNORE.contains("*.toml.bak") && GITIGNORE.contains("*.toml.corrupt"), "recovery copies stay local");
         let collections = std::fs::read_to_string(p.root.join(COLLECTIONS_FILE)).unwrap();

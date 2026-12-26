@@ -22,17 +22,65 @@ On macOS 14, Control-click Paper Writer in Applications, choose **Open**, then *
 Make sure the app is in **Applications**, not still on the disk image. If the button does not appear,
 open the app once more and return to the panel.
 
+## Windows protected your PC
+
+Paper Writer has no code signing certificate yet, so Windows shows a blue warning for the installer.
+
+1. Click **More info**, then **Run anyway**.
+2. If the browser holds the download back, open its menu there and choose **Keep**.
+
+A managed PC (university or company) can forbid this. Ask your IT department to allow the app.
+
+## Where Paper Writer keeps its own files
+
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| Index, components | `~/Library/Application Support/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter` | `~/.local/share/paper-writer` |
+| Settings | same folder | same folder | `~/.config/paper-writer` |
+| Cache | same folder | same folder | `~/.cache/paper-writer` |
+| Logs | `~/Library/Logs/Paper Writer` | `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\logs` | `~/.local/state/paper-writer/logs` |
+
+On Windows, paste the path into the address bar of the File Explorer.
+
 ## Find the logs
 
-Paper Writer writes rolling logs for seven days:
-
-```text
-~/Library/Logs/Paper Writer/
-~/Library/Logs/Paper Writer/crash/
-```
+Paper Writer writes rolling logs for seven days to the logs folder above. Crash logs are in its
+`crash` subfolder.
 
 After a crash, the next launch shows a short notice with **Show log**; nothing is uploaded. When you
 report a bug, attach the newest log file from that folder.
+
+## Linux: the AppImage does not start
+
+The AppImage needs FUSE 2. On Ubuntu 24.04 and later install `libfuse2t64`; on Ubuntu 22.04 and
+Debian 12 install `libfuse2`:
+
+```sh
+sudo apt install libfuse2t64   # Ubuntu 24.04 and later
+sudo apt install libfuse2      # Ubuntu 22.04 and Debian 12
+```
+
+Make sure the file is executable (`chmod +x PaperWriter_*.AppImage`). On Ubuntu, the `.deb` is the
+recommended choice and needs none of this.
+
+## Linux on ARM: citations stay empty in LaTeX papers
+
+On ARM computers the LaTeX citation tool (biber) needs Ubuntu 24.04, Debian 12 or later. On Ubuntu
+22.04 for ARM, LaTeX papers with `biblatex` compile without their references. Typst papers, and
+computers with an Intel or AMD processor, are not affected.
+
+## Linux: sign-in is not remembered
+
+Paper Writer stores sign-ins in GNOME Keyring or KWallet. If this computer has no keyring, or it is
+locked, the app keeps the sign-in for this session only and shows a quiet notice. See
+[Keyring on Linux](linux-keyring.md) for how to install or unlock one and save the sign-in you
+already have.
+
+## Linux: the window is blank or flickers
+
+Turn on **Settings › General › Use safe graphics mode** and restart Paper Writer. The app also turns
+it on by itself when it detects a graphics driver that cannot draw the window. On Wayland or X11,
+the logs folder above shows what was chosen.
 
 ## Components will not download
 
@@ -81,13 +129,10 @@ network once.
 
 ## Reset the index or caches
 
-The SQLite index and the caches are rebuildable; projects are the truth. Safe to delete:
+The SQLite index and the caches are rebuildable; projects are the truth. Safe to delete while the app is closed:
 
-```text
-~/Library/Application Support/Paper Writer/app.db
-~/Library/Application Support/Paper Writer/cache/
-<project>/.thesis/
-```
+- `app.db` and the `cache` folder in the settings folder above,
+- `.thesis` in a project folder.
 
 The app rebuilds them on the next launch or first open. Do **not** delete project folders in
 `~/Thesis`, and do not delete `thesis.toml`, chapters, `refs.bib`, `library/` or `notes/`.
@@ -100,7 +145,7 @@ configured in a development build, the row stays quiet instead of showing an err
 
 ## Report a bug
 
-Use **Help › Report a Bug…**. It opens the GitHub form with your app version, macOS version and
+Use **Help › Report a Bug…**. It opens the GitHub form with your app version, system version and
 writing engine filled in; nothing is sent automatically. Add the steps to reproduce and the newest
 log file. Questions and ideas go to
 [GitHub Discussions](https://github.com/EdTechStack/paper-writer/discussions). See [Report a bug](report-a-bug.md)

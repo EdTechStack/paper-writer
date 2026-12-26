@@ -6,20 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use engine_host::{OpenProject, Request};
-use latex_host::dist::{DistKind, Distribution};
+use latex_host::dist::Distribution;
 use latex_host::{LatexConfig, LatexHost};
 use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 fn distribution() -> Option<Distribution> {
-    let root = std::env::var_os("TW_TEX_ROOT").map(PathBuf::from)?;
-    let bin = root.join("bin");
-    let bin_dir = if bin.join("universal-darwin").is_dir() {
-        bin.join("universal-darwin")
-    } else {
-        std::fs::read_dir(&bin).ok()?.filter_map(Result::ok).map(|e| e.path()).find(|p| p.is_dir())?
-    };
-    let dist = Distribution { kind: DistKind::Env, bin_dir, label: "TeX Live test".into() };
-    dist.tool("pdflatex").is_file().then_some(dist)
+    latex_host::dist::from_env()
 }
 
 fn spec(compiler: LatexCompiler) -> LatexSpec {
@@ -68,8 +60,11 @@ async fn compile_with(compiler: LatexCompiler, overlay: Option<&str>) -> Option<
         eprintln!("skipping: no TeX (TW_TEX_ROOT)");
         return None;
     };
+    // A failed biber says why only in the app's log: show it with a failed test.
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
     let tmp = tempfile::tempdir().unwrap();
-    let root = tmp.path().to_path_buf();
+    // Signs that mean something to TeX may stand in the name of a folder.
+    let root = tmp.path().join("50% of ~my #1 thesis");
     project(&root);
     let mut config = LatexConfig::new(Some(dist), spec(compiler), tmp.path().join("components"));
     // Every compile in this test is a full build (not the "typing" draft).
@@ -181,6 +176,7 @@ async fn full_build_reruns_until_references_settle() {
 #[cfg(unix)]
 #[tokio::test]
 async fn cancelling_kills_the_tex_process_group() {
+    use latex_host::dist::DistKind;
     use std::os::unix::fs::PermissionsExt;
 
     let tmp = tempfile::tempdir().unwrap();

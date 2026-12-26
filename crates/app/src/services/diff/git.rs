@@ -180,7 +180,7 @@ pub fn checkout(repo: &Repository, oid: Oid, dest: &Path) -> AppResult<()> {
         }
         let _ = std::fs::remove_dir_all(dest);
     }
-    std::fs::rename(&tmp, dest)?;
+    tw_core::fsutil::rename(&tmp, dest)?;
     Ok(())
 }
 

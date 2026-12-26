@@ -1,0 +1,577 @@
+name: Platform check
+
+# Platform proof (Issue 8 §1, §7; Issue 9 §1). Every push to `08/**` runs
+# clippy + tests on Windows x64; every push to `09/**` runs clippy + tests +
+# smoke on Linux x64. Pull requests run only when labelled `platform: Windows`
+# or `platform: Linux`. Commit-message flags opt into more:
+#   [screens]    snapshots of every deep link (artifacts screens-<os>-<arch>)
+#   [arm]        also aarch64 (Windows 11 ARM64 / ubuntu-22.04-arm)
+#   [installer]  build the NSIS installer
+#   [packages]   build the Linux AppImage, .deb and .rpm
+#   [windows]    on `09/**` also run the Windows jobs
+#   [skip ci]    nothing
+on:
+  push:
+    branches: ["08/**", "09/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+# One run per branch: a new push cancels the older (slow) run.
+concurrency:
+  group: platform-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+permissions:
+  contents: read
+
+jobs:
+  flags:
+    name: Commit flags
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'platform: Windows') ||
+      contains(github.event.pull_request.labels.*.name, 'platform: Linux')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.flags.outputs.skip }}
+      screens: ${{ steps.flags.outputs.screens }}
+      arm: ${{ steps.flags.outputs.arm }}
+      installer: ${{ steps.flags.outputs.installer }}
+      packages: ${{ steps.flags.outputs.packages }}
+      windows: ${{ steps.flags.outputs.windows }}
+      linux: ${{ steps.flags.outputs.linux }}
+    env:
+      PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: flags
+        name: Parse head commit message
+        shell: bash
+        run: |
+          set -euo pipefail
+          msg="$(git log -1 --pretty=%B)"
+          has() { case "$msg" in *"[$1]"*) echo true ;; *) echo false ;; esac; }
+          is09=false
+          case "$GITHUB_HEAD_REF" in 09/*) is09=true ;; esac
+          case "$GITHUB_REF" in refs/heads/09/*) is09=true ;; esac
+          # Windows jobs keep running for 08/**; on 09/** only with `[windows]`.
+          if [ "$is09" = true ]; then windows="$(has windows)"; else windows=true; fi
+          linux="$is09"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            case ",$PR_LABELS," in *,platform:\ Linux,*) linux=true ;; esac
+            case ",$PR_LABELS," in *,platform:\ Windows,*) windows=true ;; esac
+          fi
+          {
+            echo "skip=$(has 'skip ci')"
+            echo "screens=$(has screens)"
+            echo "arm=$(has arm)"
+            echo "installer=$(has installer)"
+            echo "packages=$(has packages)"
+            echo "windows=$windows"
+            echo "linux=$linux"
+          } >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Clippy + tests (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.windows == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        if: ${{ !cancelled() }}
+        with:
+          tool: nextest@0.9.154
+
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --no-fail-fast
+
+      - name: Kill loop (50 iterations)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          TW_KILL_ITERATIONS: 50
+        run: cargo test -q -p app services::write::journal::tests::kill_loop_no_data_loss -- --exact --nocapture
+
+  # The running app: smoke flow on every push, pictures of every deep link with `[screens]`.
+  app:
+    name: App smoke + screens (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.windows == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 90
+    env:
+      TW_ENGINE_PROFILE: dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-app-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: TeX pack cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
+      - name: Dev components (engine, TeX, fonts, styles, template, dictionaries)
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v zstd || choco install zstandard -y --no-progress
+          components/build-dev.sh
+          echo "TW_COMPONENTS_MANIFEST=file:///$(cygpath -m "$PWD")/components/dist/dev-manifest.json" >> "$GITHUB_ENV"
+
+      # Saved even when a later step fails: building the pack takes minutes.
+      - name: Save the TeX pack
+        if: ${{ !cancelled() && hashFiles('components/dist/tex-*.tar.zst') != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: ${{ !cancelled() }}
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Build app (UI inside, with the release's security rules)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm -C ui build
+          cargo build -p app --bin paper-writer --features tauri/custom-protocol
+
+      - name: TeX Live on Windows (component install, compile, marked changes)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p components --test tex_component -- --nocapture
+          tex="$(cygpath -u "$RUNNER_TEMP")/tex" # tar reads `D:` as a host name
+          mkdir -p "$tex"
+          # Not a pipe: tar stops reading at the end mark and zstd would fail.
+          zstd -dcq components/dist/tex-*.tar.zst >"$tex.tar"
+          tar -xf "$tex.tar" -C "$tex"
+          rm "$tex.tar"
+          TW_TEX_ROOT="$(cygpath -w "$tex")"
+          export TW_TEX_ROOT
+          cargo test -p latex-host --no-fail-fast
+
+      - name: Smoke (Typst)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TW_DEMO_DIR="$(cygpath -m "$RUNNER_TEMP")/smoke"
+          export TW_DEMO_DIR
+          target/debug/paper-writer.exe --smoke 2>&1 | tee smoke.log
+          if grep -q 'skip write flow' smoke.log; then echo "::error::the Typst smoke was skipped (components missing)"; exit 1; fi
+
+      - name: Snapshots of every deep link
+        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
+        run: cargo xtask snap --all --bundled --out .context/screens/win
+
+      - name: Upload screenshots + logs
+        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-windows-${{ matrix.arch }}
+          path: |
+            .context/screens/win/png
+            .context/screens/win/logs
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  installer:
+    name: Installer (NSIS)
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.windows == 'true' && needs.flags.outputs.installer == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-installer
+          cache-on-failure: true
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      # No updater signature here: the key belongs to the release environment.
+      - name: Build NSIS installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./ui/node_modules/.bin/tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          setup="$(find target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' -print -quit)"
+          bytes=$(stat -c%s "$setup")
+          echo "Installer: $((bytes / 1024)) KiB (budget 20 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$bytes" -gt $((20 * 1024 * 1024)) ]; then echo "::error::Installer exceeds 20 MB"; exit 1; fi
+
+      - name: Upload installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: installer-windows-x64
+          path: target/release/bundle/nsis/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install, smoke, install again, uninstall
+        shell: pwsh
+        timeout-minutes: 15
+        run: ./scripts/test-installer.ps1
+
+      - name: Upload pictures of the real window
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: window-windows-x64
+          path: .context/window
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Linux (Issue 9 §1): clippy + tests on Ubuntu 22.04 (the glibc baseline).
+  linux:
+    name: Linux clippy + tests (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-linux-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        if: ${{ !cancelled() }}
+        with:
+          tool: nextest@0.9.154
+
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo nextest run --workspace --no-fail-fast
+
+      - name: Kill loop (50 iterations)
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          TW_KILL_ITERATIONS: 50
+        run: cargo test -q -p app services::write::journal::tests::kill_loop_no_data_loss -- --exact --nocapture
+
+  # Project round trip (Issue 9): the same fixture with umlauts, spaces and mixed
+  # case in file names is written and cloned on Linux and on Windows; the written
+  # files and paths must match the Mac fixture exactly.
+  round-trip:
+    name: Project round trip (${{ matrix.os }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: round-trip-${{ matrix.os }}
+          cache-on-failure: true
+
+      - name: Typst and LaTeX round trip (fixture files, paths, case, LF)
+        run: cargo test -p vcs --test round_trip -- --nocapture
+
+  # The running app on Linux: smoke flow on every push, pictures of every deep
+  # link with `[screens]` (Xvfb; the WebKitGTK snapshot captures the full page).
+  linux-app:
+    name: Linux app smoke + screens (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    # TeX Live's aarch64 biber needs glibc 2.36, so not the 22.04 baseline there.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 90
+    env:
+      TW_ENGINE_PROFILE: dev
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-linux-app-${{ matrix.arch == 'arm64' && 'arm64-24.04' || matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: TeX pack cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
+      - name: Dev components (engine, TeX, fonts, styles, template, dictionaries)
+        shell: bash
+        run: |
+          set -euo pipefail
+          components/build-dev.sh
+          echo "TW_COMPONENTS_MANIFEST=file://$PWD/components/dist/dev-manifest.json" >> "$GITHUB_ENV"
+
+      # Saved even when a later step fails: building the pack takes minutes.
+      - name: Save the TeX pack
+        if: ${{ !cancelled() && hashFiles('components/dist/tex-*.tar.zst') != '' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            components/dist/tex-*
+            components/dist/.cache
+          key: tex-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('components/lib/pack-tex.sh', 'components/lib/sources.sh') }}
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: ${{ !cancelled() }}
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Build app (UI inside, with the release's security rules)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm -C ui build
+          cargo build -p app --bin paper-writer --features tauri/custom-protocol
+
+      - name: TeX Live on Linux (component install, compile, marked changes)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo test -p components --test tex_component -- --nocapture
+          if ls components/dist/tex-*.tar.zst >/dev/null 2>&1; then
+            tex="$RUNNER_TEMP/tex"
+            mkdir -p "$tex"
+            # Not a pipe: tar stops reading at the end mark and zstd would fail.
+            zstd -dcq components/dist/tex-*.tar.zst >"$tex.tar"
+            tar -xf "$tex.tar" -C "$tex"
+            rm "$tex.tar"
+            TW_TEX_ROOT="$tex"
+            export TW_TEX_ROOT
+            cargo test -p latex-host --no-fail-fast
+          else
+            echo "No Linux TeX pack yet (slice engines); skipping latex-host tests"
+          fi
+
+      - name: Smoke (Typst)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TW_DEMO_DIR="$RUNNER_TEMP/smoke"
+          export TW_DEMO_DIR
+          xvfb-run -a -s "-screen 0 1920x1200x24" dbus-run-session -- \
+            target/debug/paper-writer --smoke 2>&1 | tee smoke.log
+          if grep -q 'skip write flow' smoke.log; then echo "::error::the Typst smoke was skipped (components missing)"; exit 1; fi
+
+      - name: Snapshots of every deep link
+        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
+        shell: bash
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1200x24" dbus-run-session -- \
+            cargo xtask snap --all --bundled --out .context/screens/linux
+
+      - name: Upload screenshots + logs
+        if: ${{ !cancelled() && needs.flags.outputs.screens == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: screens-linux-${{ matrix.arch }}
+          path: |
+            .context/screens/linux/png
+            .context/screens/linux/logs
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  # Linux packages (Issue 9 §6): AppImage, .deb and .rpm on the Ubuntu 22.04
+  # baseline, sizes checked, then install/start/reinstall/uninstall in plain
+  # Ubuntu, Debian and Fedora containers. No signing key here: the release
+  # workflow signs the updater artifacts.
+  linux-packages:
+    name: Linux packages (${{ matrix.arch }})
+    needs: flags
+    if: needs.flags.outputs.skip != 'true' && needs.flags.outputs.linux == 'true' && needs.flags.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.flags.outputs.arm == 'true' && '["x64","arm64"]' || '["x64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: platform-linux-packages-${{ matrix.arch }}
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Install UI dependencies
+        run: pnpm -C ui install --frozen-lockfile
+
+      - name: Build AppImage, .deb and .rpm
+        run: scripts/linux/build-packages.sh
+
+      - name: Collect packages and check sizes
+        run: scripts/linux/collect-packages.sh ${{ matrix.arch }} dist/packages
+
+      - name: Upload packages
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: packages-linux-${{ matrix.arch }}
+          path: dist/packages/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install, start, reinstall, uninstall in containers
+        if: ${{ !cancelled() }}
+        run: scripts/linux/test-package.sh dist/packages

@@ -87,6 +87,7 @@ run api -X PATCH "repos/$REPO" \
   -F allow_squash_merge=true \
   -F allow_rebase_merge=true \
   -F allow_update_branch=true \
+  -F allow_auto_merge=true \
   -F delete_branch_on_merge=true
 echo
 

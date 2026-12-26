@@ -418,8 +418,9 @@ fn progress_only(ctx: &Ctx, files: &[vcs::FileChange]) -> bool {
     let head = vcs::head_id(&ctx.root);
     let Some(head) = head else { return false };
     files.iter().all(|f| {
-        let name = f.path.strip_prefix("library/papers/").and_then(|n| n.strip_suffix(".toml"));
-        let Some(_) = name.filter(|n| !n.contains('/')) else { return false };
+        if library::PaperFile::citekey_of(&f.path).is_none() {
+            return false;
+        }
         let Ok(before) = vcs::file_at(&ctx.root, &head, &f.path) else { return false };
         let Some(before) = before else { return false };
         let Ok(after) = std::fs::read_to_string(ctx.root.join(&f.path)) else { return false };
@@ -486,8 +487,7 @@ fn paper_changes(root: &Path, set: &vcs::ChangeSet, base: Option<&str>) -> Paper
             out.collections = true;
             continue;
         }
-        let citekey = f.path.strip_prefix("library/papers/").and_then(|n| n.strip_suffix(".toml"));
-        let Some(citekey) = citekey.filter(|n| !n.contains('/')) else { continue };
+        let Some(citekey) = library::PaperFile::citekey_of(&f.path) else { continue };
         match f.status {
             vcs::ChangeStatus::Added => {
                 out.added += 1;
@@ -514,13 +514,13 @@ fn paper_changes(root: &Path, set: &vcs::ChangeSet, base: Option<&str>) -> Paper
             + after.highlights.iter().filter(|h| before.highlights.iter().any(|x| x.id == h.id && x != *h)).count();
         if changed > 0 {
             out.highlights += changed as u32;
-            out.annotated.push(citekey.to_string());
+            out.annotated.push(citekey.clone());
         }
         let notes_changed =
             after.highlights.iter().filter(|h| before.highlights.iter().any(|x| x.id == h.id && x.note != h.note));
         out.margin_notes += notes_changed.count() as u32;
         if before.reading != after.reading {
-            out.annotated.push(citekey.to_string());
+            out.annotated.push(citekey.clone());
         }
     }
     out.annotated.sort();

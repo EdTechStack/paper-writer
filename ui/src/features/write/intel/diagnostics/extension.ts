@@ -265,7 +265,9 @@ class DiagnosticsFeed {
     const root = latex ? writeSession(this.ctx.projectId).info()?.root : null;
     const dtos: DiagnosticDto[] = (c?.diagnostics ?? []).map((d) => {
       if (!latex) return d;
-      const path = d.path && root && d.path.startsWith(`${root}/`) ? d.path.slice(root.length + 1) : d.path;
+      const native = d.path?.replaceAll("\\", "/") ?? null;
+      const base = root?.replaceAll("\\", "/");
+      const path = native && base && native.startsWith(`${base}/`) ? native.slice(base.length + 1) : native;
       const shown = presentLatexDiagnostic({ ...d, path });
       return shown.path === this.ctx.path() ? withDocPositions(shown, this.view.state.doc) : shown;
     });

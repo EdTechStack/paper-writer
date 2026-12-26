@@ -4,6 +4,7 @@ import { Import } from "~/design/icons";
 import { animate, fadeTo, flip, move, reducedMotion, setInstant, spring } from "~/design/motion";
 import { t as tr } from "~/i18n";
 import { call, commands, inTauri, type TemplateInfo } from "~/ipc/client";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { openNewProject } from "~/features/projects/newProjectRequest";
 import { subscribeFileDrops } from "~/features/folder/dragDrop";
 import { ENGINE_LABEL } from "~/lib/format";
@@ -343,12 +344,13 @@ function TemplatePreview(props: { template: TemplateInfo }) {
   createEffect(() => {
     const src = props.template.preview_url;
     if (!src) return setReady(null);
+    const url = rewriteSchemeUrl(src);
     const probe = new Image();
-    probe.src = src;
+    probe.src = url;
     probe
       .decode()
       .then(() => {
-        setReady(src);
+        setReady(url);
         if (img) fadeTo(img, { opacity: [0, 1] }, "base");
       })
       .catch(() => setReady(null));

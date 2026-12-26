@@ -10,6 +10,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Deserialize;
+use tw_core::process::{self, ProcessTree};
 
 /// Component id of the managed distribution (`tex:2026` in the manifest).
 pub const COMPONENT_ID: &str = "tex";
@@ -43,7 +44,7 @@ pub struct Distribution {
 impl Distribution {
     /// Absolute path of a tool in `bin_dir`.
     pub fn tool(&self, name: &str) -> PathBuf {
-        self.bin_dir.join(name)
+        process::tool(&self.bin_dir, name)
     }
 
     /// TeX Live root (`bin_dir` is `<root>/bin/<arch>`).
@@ -53,21 +54,37 @@ impl Distribution {
 
     /// A usable TeX distribution has `pdflatex`.
     pub fn is_valid(&self) -> bool {
-        self.tool("pdflatex").is_file()
+        has_tex(&self.bin_dir)
     }
 
     /// `tlpdb-files.json`, generated into the component at pack time.
     pub fn package_index(&self) -> PathBuf {
         self.root().join("tlpdb-files.json")
     }
+
+    /// Linux distributions ship TeX Live as system packages and disable `tlmgr`;
+    /// missing packages are installed with apt/dnf instead.
+    pub fn is_distro(&self) -> bool {
+        cfg!(target_os = "linux") && is_distro_bin_dir(&self.bin_dir)
+    }
+}
+
+fn is_distro_bin_dir(bin_dir: &Path) -> bool {
+    let canonical = dunce::canonicalize(bin_dir).unwrap_or_else(|_| bin_dir.to_path_buf());
+    canonical == Path::new("/usr/bin") || canonical == Path::new("/bin")
 }
 
 /// The distribution for a project pinned to `version` (`tex-2026` or `system`):
 /// `TW_TEX_ROOT` first, then the managed component, then (for `system`) the
 /// user's own installation.
 pub fn find(components_dir: &Path, version: &str) -> Option<Distribution> {
-    let env_root = std::env::var_os(ENV_TEX_ROOT).filter(|v| !v.is_empty()).map(PathBuf::from);
-    find_with(components_dir, version, env_root.as_deref(), &system_candidates())
+    from_env().or_else(|| find_with(components_dir, version, None, &system_candidates()))
+}
+
+/// The distribution `TW_TEX_ROOT` points at.
+pub fn from_env() -> Option<Distribution> {
+    let root = std::env::var_os(ENV_TEX_ROOT).filter(|v| !v.is_empty())?;
+    distribution_at_kind(Path::new(&root), DistKind::Env)
 }
 
 /// Testable form of [`find`]: explicit env root and system candidates.
@@ -113,31 +130,39 @@ fn distribution_at_kind(path: &Path, kind: DistKind) -> Option<Distribution> {
 
 /// Resolve a root (`<root>/bin/<arch>`) or a bin dir to the dir with `pdflatex`.
 fn find_bin_dir(path: &Path) -> Option<PathBuf> {
-    if path.join("pdflatex").is_file() {
+    if has_tex(path) {
         return Some(path.to_path_buf());
     }
-    // Prefer the universal macOS binary, then the host arch.
-    let preferred = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin"];
-    for arch in preferred {
-        let dir = path.join("bin").join(arch);
-        if dir.join("pdflatex").is_file() {
-            return Some(dir);
-        }
+    // Prefer the universal macOS binary, then the host arch. MiKTeX on Windows has its own layout.
+    let preferred = [
+        "bin/universal-darwin",
+        "bin/aarch64-apple-darwin",
+        "bin/x86_64-apple-darwin",
+        "bin/windows",
+        "bin/x86_64-linux",
+        "bin/aarch64-linux",
+        "miktex/bin/x64",
+    ];
+    if let Some(dir) = preferred.iter().map(|dir| path.join(dir)).find(|dir| has_tex(dir)) {
+        return Some(dir);
     }
-    let mut found: Vec<PathBuf> = std::fs::read_dir(path.join("bin"))
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.join("pdflatex").is_file())
-        .collect();
+    let mut found: Vec<PathBuf> =
+        std::fs::read_dir(path.join("bin")).ok()?.flatten().map(|e| e.path()).filter(|p| has_tex(p)).collect();
     found.sort();
     found.into_iter().next()
+}
+
+fn has_tex(bin_dir: &Path) -> bool {
+    process::tool(bin_dir, "pdflatex").is_file()
 }
 
 /// "TeX Live 2026" (or "MacTeX 2025", "MiKTeX 2025") from the install path and
 /// `release-texlive.txt`.
 fn label_for(bin_dir: &Path, _kind: DistKind) -> String {
-    let canonical = std::fs::canonicalize(bin_dir).unwrap_or_else(|_| bin_dir.to_path_buf());
+    if is_distro_bin_dir(bin_dir) {
+        return "System TeX Live".into();
+    }
+    let canonical = dunce::canonicalize(bin_dir).unwrap_or_else(|_| bin_dir.to_path_buf());
     let year = canonical
         .components()
         .filter_map(|c| c.as_os_str().to_str())
@@ -163,7 +188,8 @@ fn release_year(bin_dir: &Path) -> Option<String> {
     (year.len() == 4).then_some(year)
 }
 
-/// Own TeX installations found in known locations (GUI apps don't inherit `PATH`).
+/// Own TeX installations found in known locations (Mac GUI apps don't inherit `PATH`).
+#[cfg(not(windows))]
 pub fn system_candidates() -> Vec<Distribution> {
     let mut out: Vec<Distribution> = Vec::new();
     let home = std::env::var_os("HOME").map(PathBuf::from);
@@ -175,6 +201,11 @@ pub fn system_candidates() -> Vec<Distribution> {
     }
     // Every `/usr/local/texlive/<year>/bin/<arch>`.
     out.extend(scan_texlive_base(Path::new("/usr/local/texlive")));
+    // Distribution TeX Live on Linux (`pdflatex` in `/usr/bin`).
+    #[cfg(target_os = "linux")]
+    if let Some(d) = distribution_at_kind(Path::new("/usr/bin"), DistKind::System) {
+        out.push(d);
+    }
     // MiKTeX (user install locations).
     let mut miktex = vec![
         PathBuf::from("/Applications/MiKTeX.app/Contents/Resources/MiKTeX/texmfs/install"),
@@ -186,6 +217,24 @@ pub fn system_candidates() -> Vec<Distribution> {
     }
     out.extend(miktex.iter().filter_map(|p| distribution_at_kind(p, DistKind::System)));
 
+    dedupe(out)
+}
+
+/// Own TeX installations: TeX Live, TinyTeX and MiKTeX in their default folders, then `PATH`
+/// (the installers add themselves there, also from a folder the user picked).
+#[cfg(windows)]
+pub fn system_candidates() -> Vec<Distribution> {
+    let var = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+    // Newest TeX Live first.
+    let mut out = scan_texlive_base(Path::new(&format!("{drive}\\texlive")));
+    out.reverse();
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    dirs.extend(var("APPDATA").map(|d| d.join("TinyTeX")));
+    dirs.extend(var("LOCALAPPDATA").map(|d| d.join(r"Programs\MiKTeX")));
+    dirs.extend(var("ProgramFiles").map(|d| d.join("MiKTeX")));
+    dirs.extend(std::env::var_os("PATH").iter().flat_map(std::env::split_paths).filter(|p| has_tex(p)));
+    out.extend(dirs.iter().filter_map(|p| distribution_at_kind(p, DistKind::System)));
     dedupe(out)
 }
 
@@ -214,7 +263,7 @@ fn dedupe(items: Vec<Distribution>) -> Vec<Distribution> {
     items
         .into_iter()
         .filter(|d| {
-            let key = std::fs::canonicalize(&d.bin_dir).unwrap_or_else(|_| d.bin_dir.clone());
+            let key = dunce::canonicalize(&d.bin_dir).unwrap_or_else(|_| d.bin_dir.clone());
             seen.insert(key)
         })
         .collect()
@@ -232,6 +281,12 @@ pub enum DistError {
     Timeout(Duration),
     #[error("could not run tlmgr: {0}")]
     Io(String),
+    #[error(
+        "tlmgr needs Perl, which is not installed. Install it with sudo apt install perl (Ubuntu/Debian) or sudo dnf install perl (Fedora)."
+    )]
+    PerlMissing,
+    #[error("This TeX Live comes from the system packages; its tlmgr cannot install packages. {hint}")]
+    Distro { hint: String },
 }
 
 /// TeX Live package that provides `file` (`siunitx.sty` → `siunitx`), from the
@@ -296,6 +351,47 @@ fn collect_sty(dir: &Path, out: &mut Vec<String>) {
     }
 }
 
+/// Plain copy when `tlmgr` cannot start because Linux has no system Perl.
+pub const PERL_MISSING: &str = "tlmgr needs Perl, which is not installed. Install it with sudo apt install perl (Ubuntu/Debian) or sudo dnf install perl (Fedora).";
+
+/// System Perl for the Linux `tlmgr` script (`#!/usr/bin/env perl`).
+#[cfg(target_os = "linux")]
+pub fn perl_path() -> Option<PathBuf> {
+    perl_in(&["/usr/bin", "/bin"])
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn perl_path() -> Option<PathBuf> {
+    None
+}
+
+/// Testable lookup in explicit directories.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn perl_in(dirs: &[&str]) -> Option<PathBuf> {
+    dirs.iter().map(|dir| Path::new(dir).join("perl")).find(|path| path.is_file())
+}
+
+/// How to get `tex_package` from the system's package manager. Fedora has one package per
+/// TeX package; Debian and Ubuntu ship them in groups, most of them in `texlive-latex-extra`.
+pub fn distro_hint(tex_package: &str) -> String {
+    let debian = match tex_package {
+        "algorithm2e" | "algorithmicx" | "algorithms" | "algpseudocode" | "siunitx" | "physics" | "mhchem" => {
+            "texlive-science"
+        }
+        "pgf" | "tikz" | "tikz-cd" | "pgfplots" | "circuitikz" | "chemfig" => "texlive-pictures",
+        "biber" => "biber",
+        name if name.starts_with("biblatex") => "texlive-bibtex-extra",
+        "amsmath" | "graphics" | "hyperref" | "geometry" => "texlive-latex-base",
+        "booktabs" | "caption" | "koma-script" | "microtype" | "xcolor" => "texlive-latex-recommended",
+        "libertine" | "newpx" | "newtx" | "xcharter" | "ebgaramond" => "texlive-fonts-extra",
+        _ => "texlive-latex-extra",
+    };
+    format!(
+        "Ubuntu or Debian: sudo apt install {debian}. Fedora: sudo dnf install texlive-{}.",
+        if tex_package == "tikz" { "pgf" } else { tex_package }
+    )
+}
+
 /// Install `packages` into `dist` with `tlmgr` against the pinned HTTPS mirror.
 /// Used by the build loop for missing `.sty`/`.cls` files.
 pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(), DistError> {
@@ -303,11 +399,20 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
         return Ok(());
     }
     if dist.kind == DistKind::System {
+        if dist.is_distro() {
+            return Err(DistError::Distro {
+                hint: distro_hint(packages.first().map(String::as_str).unwrap_or("texlive")),
+            });
+        }
         // The user's own TeX (often MiKTeX) manages packages itself.
         return Err(DistError::Tlmgr {
             package: packages.join(", "),
             detail: "this is the user's own TeX installation".into(),
         });
+    }
+    #[cfg(target_os = "linux")]
+    if perl_path().is_none() {
+        return Err(DistError::PerlMissing);
     }
     let tlmgr = dist.tool("tlmgr");
     if !tlmgr.is_file() && !tlmgr.is_symlink() {
@@ -317,10 +422,19 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
     cmd.arg("--repository").arg(CTAN_MIRROR).arg("install").args(packages);
     cmd.env("TEXLIVE_INSTALL_NO_CONTEXT_CACHE", "1");
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    let output = tokio::time::timeout(Duration::from_secs(600), cmd.output())
-        .await
-        .map_err(|_| DistError::Timeout(Duration::from_secs(600)))?
-        .map_err(|e| DistError::Io(e.to_string()))?;
+    process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&dist.bin_dir));
+    let child = crate::spawn_command(cmd).map_err(|e| DistError::Io(e.to_string()))?;
+    let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+    let output = match tokio::time::timeout(Duration::from_secs(600), child.wait_with_output()).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(e)) => return Err(DistError::Io(e.to_string())),
+        Err(_) => {
+            tree.kill();
+            return Err(DistError::Timeout(Duration::from_secs(600)));
+        }
+    };
     if output.status.success() {
         Ok(())
     } else {
@@ -337,7 +451,7 @@ mod tests {
     fn fake_dist(root: &Path, year: &str) {
         let bin = root.join("bin").join("universal-darwin");
         std::fs::create_dir_all(&bin).unwrap();
-        std::fs::write(bin.join("pdflatex"), b"#!/bin/sh\n").unwrap();
+        std::fs::write(process::tool(&bin, "pdflatex"), b"#!/bin/sh\n").unwrap();
         std::fs::write(root.join("release-texlive.txt"), format!("TeX Live version {year}\n")).unwrap();
     }
 
@@ -351,7 +465,7 @@ mod tests {
         assert_eq!(d.bin_dir, root.join("bin/universal-darwin"));
         assert_eq!(d.label, "TeX Live 2026");
         assert!(d.is_valid());
-        assert_eq!(d.tool("pdflatex"), d.bin_dir.join("pdflatex"));
+        assert!(d.tool("pdflatex").is_file());
     }
 
     #[test]
@@ -447,6 +561,52 @@ mod tests {
         std::fs::write(root.join("texmf-dist/tex/latex/algorithm2e/algorithm2e.sty"), b"").unwrap();
         let d = distribution_at(&root).unwrap();
         assert!(available_packages(&d).iter().any(|p| p == "algorithm2e"));
+    }
+
+    #[test]
+    fn linux_tex_bin_directories_are_preferred() {
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().join("texlive/2026");
+        let bin = root.join("bin/aarch64-linux");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(process::tool(&bin, "pdflatex"), b"#!/bin/sh\n").unwrap();
+        let d = distribution_at(&root).unwrap();
+        assert_eq!(d.bin_dir, bin);
+        assert_eq!(d.root(), root);
+        let found = scan_texlive_base(&t.path().join("texlive"));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].bin_dir, bin);
+    }
+
+    #[test]
+    fn perl_lookup_and_distro_package_names() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(perl_in(&[t.path().to_str().unwrap()]).is_none());
+        std::fs::write(t.path().join("perl"), b"").unwrap();
+        assert_eq!(perl_in(&[t.path().to_str().unwrap()]), Some(t.path().join("perl")));
+        assert!(distro_hint("algorithm2e").contains("apt install texlive-science."));
+        assert!(distro_hint("algorithm2e").contains("dnf install texlive-algorithm2e."));
+        assert!(
+            distro_hint("booktabs").contains("apt install texlive-latex-recommended."),
+            "Debian has no texlive-booktabs"
+        );
+        assert!(distro_hint("todonotes").contains("apt install texlive-latex-extra."));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn distro_tlmgr_refuses_with_apt_and_dnf_names() {
+        let dist = Distribution {
+            kind: DistKind::System,
+            bin_dir: PathBuf::from("/usr/bin"),
+            label: "System TeX Live".into(),
+        };
+        assert!(dist.is_distro());
+        let err = tlmgr_install(&dist, &["algorithm2e".into()]).await.unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("texlive-science"), "{msg}");
+        assert!(msg.contains("apt install texlive-science"), "{msg}");
+        assert!(msg.contains("dnf install texlive-algorithm2e"), "{msg}");
     }
 
     /// Network test (run once, ignored by default): install a small missing

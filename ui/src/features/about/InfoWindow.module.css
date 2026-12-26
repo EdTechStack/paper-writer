@@ -4,3 +4,8 @@
   height: 100%;
   background: var(--c-bg);
 }
+
+:global(html[data-platform="linux"][data-corners="round"]:not([data-snapshot="1"])) .window {
+  border-radius: var(--window-radius);
+  overflow: hidden;
+}

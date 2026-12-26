@@ -1,6 +1,6 @@
 # Contributing to Paper Writer
 
-Thanks for helping. Paper Writer is a calm, native macOS app for writing a
+Thanks for helping. Paper Writer is a calm, native Mac, Windows and Linux app for writing a
 thesis or paper in Typst or LaTeX. It is free and open source under
 `MIT OR Apache-2.0`.
 
@@ -42,8 +42,50 @@ Tauri app. Give each parallel worktree its own port.
 | Rust checks | `cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | UI checks | `pnpm -C ui typecheck && pnpm -C ui test && pnpm -C ui lint` |
 
-Windows and Linux builds are planned; Issues 8 and 9 add them. Until then the
-app builds on macOS only.
+### Windows
+
+Requirements: Windows 11, the Visual Studio C++ build tools, Rust, Node 24 and
+pnpm 12. The scripts are written for `sh`; these commands work in PowerShell:
+
+```powershell
+pnpm -C ui install
+cargo xtask fetch-pdfium
+pnpm -C ui exec tauri dev -- -- --demo
+```
+
+No Windows PC? From a Mac, `cargo xwin clippy --workspace --all-targets --target
+x86_64-pc-windows-msvc` checks the Windows code (`cargo install cargo-xwin`,
+`brew install llvm`, and `cargo xtask fetch-pdfium --target win-x64` once), and
+`VITE_TW_PLATFORM=windows scripts/snap.sh 00B` shows the Windows look. On branches
+the workflow `platform-check.yml` runs the tests on a real Windows machine;
+`[screens]`, `[installer]` and `[arm]` in the commit message add screenshots of
+every screen, the installer test and ARM64.
+
+### Linux
+
+Requirements: Ubuntu 22.04 or later (or Debian 12+), Rust, Node 24, pnpm 12, and the system packages
+in `scripts/linux/apt-build.txt` and `scripts/linux/apt-tools.txt`. `scripts/linux/install-deps.sh`
+installs them on Ubuntu/Debian.
+
+```sh
+scripts/linux/install-deps.sh
+pnpm -C ui install
+cargo xtask fetch-pdfium
+pnpm -C ui exec tauri dev -- -- --demo
+```
+
+On a Mac, `scripts/linux.sh <command>` runs the same commands in an Ubuntu 24.04 Docker box (target
+folder, vendor, components, `node_modules` and `dist` are separate Docker volumes). Build the three
+packages with:
+
+```sh
+scripts/linux/build-packages.sh
+```
+
+`scripts/linux/test-package.sh` installs the packages in Ubuntu, Debian and Fedora containers and
+checks `--smoke`, reinstall and uninstall. The release workflow signs the updater artifacts; local
+package builds need no signing key. On `09/**` branches, `platform-check.yml` builds the packages
+with `[packages]` in the commit message (`[arm]` adds aarch64).
 
 ## Pull request checklist
 

@@ -19,6 +19,7 @@ use engine_host::{
 use latex_tools::ide::ProjectIndex;
 use tokio::sync::{Mutex, broadcast, oneshot};
 use tokio::time::Instant;
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::LatexSpec;
 
 use crate::build::{self, BuildError, Mode, Runner};
@@ -99,7 +100,7 @@ pub struct LatexHost {
     compiles: StdMutex<CompileQueue>,
     events: broadcast::Sender<HostEvent>,
     /// PID (= process group) of a running pass, if any.
-    running: Arc<StdMutex<Option<u32>>>,
+    running: Arc<StdMutex<Option<ProcessTree>>>,
     /// Set by a newer edit; a build in flight returns `Ok(None)`.
     cancelled: Arc<AtomicBool>,
 }
@@ -191,19 +192,18 @@ impl LatexHost {
         let program = dist.tool(self.config.spec.compiler.program());
         let mut cmd = tokio::process::Command::new(program);
         cmd.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-        cmd.env_clear();
-        cmd.env("PATH", format!("{}:/usr/bin:/bin", dist.bin_dir.display()));
-        if let Some(home) = std::env::var_os("HOME") {
-            cmd.env("HOME", home);
-        }
-        let out = tokio::time::timeout(Duration::from_secs(10), cmd.output()).await.ok()?.ok()?;
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&dist.bin_dir));
+        let child = crate::spawn_command(cmd).ok()?;
+        let out = tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await.ok()?.ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
         text.lines().next().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string)
     }
 
     /// PID of a running TeX pass, if any.
     pub async fn pid(&self) -> Option<u32> {
-        *self.running.lock().unwrap_or_else(|e| e.into_inner())
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(ProcessTree::pid)
     }
 
     pub async fn overlay_text(&self, path: &str) -> Option<String> {
@@ -273,7 +273,7 @@ impl LatexHost {
                         let Some(root) = root else {
                             return Ok(Response::Error { message: "no project open".into() });
                         };
-                        let disk = match std::fs::read_to_string(root.join(&path)) {
+                        let disk = match tw_core::fsutil::read_text(root.join(&path)) {
                             Ok(text) => text,
                             Err(e) => return Ok(Response::Error { message: format!("{path}: {e}") }),
                         };
@@ -354,9 +354,9 @@ impl LatexHost {
     /// Stop the current process group (a newer edit or shutdown).
     fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        let pid = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(pid) = pid {
-            build::kill_group(pid);
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(tree) = running {
+            tree.kill();
         }
     }
 
@@ -368,8 +368,8 @@ impl LatexHost {
         let pdf = build.join(format!("{stem}.pdf"));
         // A running pass truncates the output PDF. Serve the last good copy so a
         // preview request during the build never reads a half-written file.
-        let running = *self.running.lock().unwrap_or_else(|e| e.into_inner());
-        if running.is_some() {
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if running {
             let good = build.join(format!("{stem}.good.pdf"));
             return good.is_file().then_some(good);
         }
@@ -381,7 +381,7 @@ impl LatexHost {
         if let Some(text) = state.overlays.get(path) {
             return text.clone();
         }
-        state.root.as_ref().and_then(|r| std::fs::read_to_string(r.join(path)).ok()).unwrap_or_default()
+        state.root.as_ref().and_then(|r| tw_core::fsutil::read_text(r.join(path)).ok()).unwrap_or_default()
     }
 
     /// Project index for completion/hover/definition; rebuilt after an edit.
@@ -492,30 +492,49 @@ impl LatexHost {
                     }
                     InstallMode::Auto => {
                         if let Some(package) = package.clone() {
-                            let _ =
-                                self.events.send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
-                            let installed =
-                                build::install_package(&dist, &package, self.running.clone(), build::INSTALL_TIMEOUT)
-                                    .await;
-                            let _ =
-                                self.events.send(HostEvent::Engine(engine_protocol_event(&package, 1, Some(1), true)));
-                            if installed.is_ok() {
-                                self.cancelled.store(false, Ordering::SeqCst);
-                                outcome = match runner.run(mode).await {
-                                    Ok(outcome) => outcome,
-                                    Err(e) => return Err(map_build_error(e)),
-                                };
-                                if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
-                                    return Ok(None);
-                                }
+                            #[cfg(target_os = "linux")]
+                            let missing_perl = dist::perl_path().is_none();
+                            #[cfg(not(target_os = "linux"))]
+                            let missing_perl = false;
+                            if missing_perl {
+                                package_needed(&mut outcome.parsed, &file, perl_needed(&name));
                             } else {
-                                package_needed(&mut outcome.parsed, &file, format!("Package {name} {OFFLINE}"));
+                                let _ = self
+                                    .events
+                                    .send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
+                                let installed = build::install_package(
+                                    &dist,
+                                    &package,
+                                    self.running.clone(),
+                                    build::INSTALL_TIMEOUT,
+                                )
+                                .await;
+                                let _ = self.events.send(HostEvent::Engine(engine_protocol_event(
+                                    &package,
+                                    1,
+                                    Some(1),
+                                    true,
+                                )));
+                                if installed.is_ok() {
+                                    self.cancelled.store(false, Ordering::SeqCst);
+                                    outcome = match runner.run(mode).await {
+                                        Ok(outcome) => outcome,
+                                        Err(e) => return Err(map_build_error(e)),
+                                    };
+                                    if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
+                                        return Ok(None);
+                                    }
+                                } else {
+                                    package_needed(&mut outcome.parsed, &file, format!("Package {name} {OFFLINE}"));
+                                }
                             }
                         } else {
                             package_needed(&mut outcome.parsed, &file, own_tex(&name));
                         }
                     }
                 }
+            } else if dist.is_distro() {
+                package_needed(&mut outcome.parsed, &file, distro_tex(&name));
             } else {
                 package_needed(&mut outcome.parsed, &file, own_tex(&name));
             }
@@ -593,6 +612,16 @@ fn own_tex(name: &str) -> String {
     format!("Package {name} is needed. Install it in your own TeX installation (tlmgr install {name}).")
 }
 
+/// A Linux distribution's TeX Live has tlmgr disabled: say how its package manager gets the package.
+fn distro_tex(name: &str) -> String {
+    format!("Package {name} is needed. {}", dist::distro_hint(name))
+}
+
+/// Managed TeX Live cannot install packages without system Perl on Linux.
+fn perl_needed(name: &str) -> String {
+    format!("Missing TeX package {name}. {}", dist::PERL_MISSING)
+}
+
 /// A missing `.sty`/`.cls` stops TeX and leaves a cascade of follow-on errors
 /// ("File not found", "Emergency stop", …). Replace them with one plain
 /// diagnostic at the line that loads the file, so the editor shows one card.
@@ -663,7 +692,7 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
 fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
     if let Some(file) = &d.file
-        && let Some(text) = overlays.get(file).cloned().or_else(|| std::fs::read_to_string(root.join(file)).ok())
+        && let Some(text) = overlays.get(file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(file)).ok())
     {
         let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
         let line = d.line.unwrap_or(0).max(1);
@@ -705,6 +734,29 @@ mod tests {
 
     fn spec(compiler: LatexCompiler, bibliography: BibTool, shell_escape: bool) -> LatexSpec {
         LatexSpec { compiler, bibliography, shell_escape }
+    }
+
+    #[cfg(unix)]
+    fn fake_tex_bin(root: &Path) -> PathBuf {
+        let arch = if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+            "aarch64-linux"
+        } else if cfg!(target_os = "linux") {
+            "x86_64-linux"
+        } else {
+            "universal-darwin"
+        };
+        root.join("tex/bin").join(arch)
+    }
+
+    #[test]
+    fn linux_distro_hint_names_package_apt_and_dnf() {
+        let msg = distro_tex("algorithm2e");
+        assert!(msg.contains("texlive-science"), "{msg}");
+        assert!(msg.contains("apt install texlive-science"), "{msg}");
+        assert!(msg.contains("dnf install texlive-algorithm2e"), "{msg}");
+        assert!(perl_needed("siunitx").contains("perl"), "{}", perl_needed("siunitx"));
+        assert!(perl_needed("siunitx").contains("apt install perl"));
+        assert!(perl_needed("siunitx").contains("dnf install perl"));
     }
 
     #[test]
@@ -900,12 +952,13 @@ mod tests {
         assert!(got.iter().any(|l| l == "sec:fresh"), "{got:?}");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn offline_install_reports_the_plain_diagnostic() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().to_path_buf();
         std::fs::write(root.join("main.tex"), "\\documentclass{article}\n\\usepackage{algorithm2e}\n").unwrap();
-        let bin = root.join("tex/bin/universal-darwin");
+        let bin = fake_tex_bin(&root);
         std::fs::create_dir_all(&bin).unwrap();
         let script = bin.join("pdflatex");
         std::fs::write(
@@ -923,7 +976,6 @@ Enter file name: \n\
 EOF\nexit 1\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -971,19 +1023,20 @@ EOF\nexit 1\n",
             state.root = Some(tmp.path().to_path_buf());
             state.main = "main.tex".into();
         }
-        *host.running.lock().unwrap() = Some(12345);
+        *host.running.lock().unwrap() = Some(ProcessTree::adopt(12345));
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.good.pdf");
         *host.running.lock().unwrap() = None;
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.pdf");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn export_waits_for_the_running_compile() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().to_path_buf();
         std::fs::write(root.join("main.tex"), "\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n")
             .unwrap();
-        let bin = root.join("tex/bin/universal-darwin");
+        let bin = fake_tex_bin(&root);
         std::fs::create_dir_all(&bin).unwrap();
         let script = bin.join("pdflatex");
         std::fs::write(
@@ -997,7 +1050,6 @@ printf 'This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026)\\n' > .t
 exit 0\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();

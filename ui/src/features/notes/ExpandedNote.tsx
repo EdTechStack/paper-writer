@@ -6,6 +6,7 @@ import { t } from "~/i18n";
 import { createResource, Show } from "solid-js";
 import { ChevronUpTiny } from "~/design/icons";
 import type { NoteDetail } from "~/ipc/client";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { NoteBody } from "./NoteBody";
 import { quoteAttribution } from "./noteDeps";
@@ -27,7 +28,7 @@ export function ExpandedNote(props: { detail: NoteDetail; variant: "card"; onCol
       <div class={s.actions}>
         <Show when={canQuote(props.detail)}>
           <button type="button" class={s.action} onClick={() => void insertQuote(props.detail)}>
-            {t("research.insertQuote")} <span class={s.kbd}>⌘↩</span>
+            {t("research.insertQuote")} <span class={s.kbd}>{KEY_LABELS.modEnter}</span>
           </button>
         </Show>
         <Show when={props.detail.item.paper}>

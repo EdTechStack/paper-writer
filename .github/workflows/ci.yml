@@ -2,20 +2,26 @@ name: CI
 
 # Public repo (Issue 7 §3.4): no minute limit, but CI stays lean for speed.
 # Every non-draft PR gets fmt + UI checks on cheap Linux runners and clippy +
-# tests + bindings on macOS. The release build runs on `ci: full`, on main and
-# on tags. Docs-only PRs skip the expensive jobs through the `changes` filter;
-# `ci-summary` always runs so a skipped job never leaves a required check pending.
+# tests + bindings on macOS and Linux. macOS runners are scarce (5 at once, and GitHub drops
+# jobs it cannot place; rerun-lost-jobs.yml retries those), so only changes that can
+# affect Rust use one. The release build runs nightly on main, on `ci: full` and by
+# hand; tags build in release-app.yml. Docs-only PRs skip the expensive jobs through
+# the `changes` filter; `ci-summary` always runs so a skipped job never leaves a
+# required check pending.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-    tags: ["v*"]
+  schedule:
+    - cron: "30 1 * * *"
   workflow_dispatch:
 
+# A new push replaces a PR's older run. On main the running one finishes, so
+# merging often still gives results; only the newest merge waits behind it.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -38,20 +44,35 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
+      code: ${{ steps.exclude.outputs.code }}
+      rust: ${{ steps.exclude.outputs.rust == 'false' && steps.filter.outputs.rust_in_ui == 'false' && 'false' || 'true' }}
       site: ${{ steps.filter.outputs.site }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
-        id: filter
+        id: exclude
         with:
+          # A file counts only when it matches every pattern. With the default
+          # (`some`), '**' alone matches and the exclusions do nothing.
+          predicate-quantifier: every
           filters: |
-            code:
+            code: &code
               - '**'
               - '!docs/**'
               - '!.claude/**'
-              - '!**/*.md'
+              - '!*.md'
               - '!site/**'
+            rust:
+              - *code
+              - '!ui/**'
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter
+        with:
+          filters: |
+            # The parts of ui/ that Rust code or tests read.
+            rust_in_ui:
+              - 'ui/src/ipc/bindings.ts'
+              - 'ui/public/**'
             site:
               - 'site/**'
               - 'docs/user/**'
@@ -136,7 +157,7 @@ jobs:
   checks:
     name: Clippy, test, bindings (macOS)
     needs: changes
-    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.rust != 'false')
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -146,6 +167,10 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # PRs read main's cache. Their own copies (1.5 GB each) would push it
+          # out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: PDFium (pinned, sha256-checked; bundled into Contents/Frameworks)
         run: scripts/fetch-pdfium.sh
@@ -161,6 +186,35 @@ jobs:
           cargo bindings
           git diff --exit-code -- ui/src/ipc/bindings.ts || (echo "::error::ui/src/ipc/bindings.ts is stale. Run: cargo bindings" && exit 1)
 
+  linux:
+    name: Clippy, test (Linux)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.rust != 'false')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ci-linux-x64
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
   deny:
     name: Licenses and advisories (cargo deny)
     needs: changes
@@ -173,14 +227,15 @@ jobs:
         with:
           command: check
 
-  # Not on every PR: the merged PR was already tested. On main and tags the
-  # artifact must build, including the DMG size gate.
+  # Nightly on main, so a broken bundle or DMG over the size gate shows up before
+  # a release; on a PR with `ci: full`.
   release:
     name: Release build + bundle (macOS)
     needs: [changes, checks]
     if: >-
-      always() && !github.event.pull_request.draft && needs.checks.result == 'success' &&
-      (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci: full'))
+      always() && !github.event.pull_request.draft &&
+      (needs.checks.result == 'success' || needs.checks.result == 'skipped') &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ci: full'))
     # Xcode 27 image: Xcode 26's actool crashes on AppIcon.icon (see release-app.yml).
     runs-on: xcode-27
     timeout-minutes: 45
@@ -191,6 +246,10 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # PRs read main's cache. Their own copies (1.5 GB each) would push it
+          # out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
@@ -237,14 +296,20 @@ jobs:
   ci-summary:
     name: CI summary
     if: always()
-    needs: [changes, fmt, ui, site, checks, deny, release]
+    needs: [changes, fmt, ui, site, checks, linux, deny, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail only on a real failure
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      # Pass only when every job succeeded or was skipped on purpose. A job that never
+      # got a runner reports neither "failure" nor "cancelled", so match what passes,
+      # not what fails.
+      - name: Every job succeeded or was skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "::error::A CI job failed or was cancelled"
-          exit 1
-      - name: Pass
-        run: echo "CI ok (skipped jobs were skipped on purpose)"
+          bad="$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key)=\(.value.result)"' <<<"$NEEDS" | paste -sd ' ' -)"
+          if [ -n "$bad" ]; then
+            echo "::error::CI jobs did not pass: $bad"
+            exit 1
+          fi
+          echo "CI ok (skipped jobs were skipped on purpose)"

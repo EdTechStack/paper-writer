@@ -17,6 +17,8 @@ pub struct ComponentStatus {
     /// Download size (bytes).
     pub size: u64,
     pub installed_size: u64,
+    /// The installed version is part of the app package (Linux) and can't be removed.
+    pub bundled: bool,
     pub state: ComponentState,
 }
 
