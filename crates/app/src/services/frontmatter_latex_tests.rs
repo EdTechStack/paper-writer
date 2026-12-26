@@ -223,6 +223,22 @@ async fn typography_patches_the_three_macros() {
 }
 
 #[tokio::test]
+async fn citation_context_reads_the_latex_thesis_style_file() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let c = crate::services::citation_context::context(&d.state, d.id, "chapters/01-introduction.tex").await.unwrap();
+    assert_eq!(c.syntax, tw_core::citation::CiteSyntax::Latex);
+    assert_eq!(c.bib_package, Some(tw_core::citation::BibPackage::Biblatex));
+    assert!(c.csquotes, "twthesis.sty loads csquotes");
+    assert_eq!(c.style, "authoryear");
+    assert_eq!(c.page_wording, tw_core::citation::PageWording::Bare);
+    assert_eq!(c.language, "en");
+    let f = set_typography(&d.state, d.id, None, None, Some("numeric".into())).await.unwrap();
+    assert_eq!(f.typography.citation_style, "numeric");
+    let c = crate::services::citation_context::context(&d.state, d.id, "chapters/01-introduction.tex").await.unwrap();
+    assert_eq!(c.style, "numeric");
+}
+
+#[tokio::test]
 async fn latex_projects_do_not_offer_template_switching() {
     let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
     assert!(template_options(&d.state, d.id).await.unwrap().is_empty());

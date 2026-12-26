@@ -434,6 +434,13 @@ export const commands = {
 	 *  Returns the number of projects rebuilt.
 	 */
 	libraryRebuildIndex: (projectId: string | null) => typedError<number, AppError>(__TAURI_INVOKE("library_rebuild_index", { projectId })),
+	/**  The one list of citation styles (Issue 11). */
+	citationsStyles: () => typedError<CitationStyle[], AppError>(__TAURI_INVOKE("citations_styles")),
+	/**
+	 *  What an insertion into `path` needs: syntax, bibliography package, csquotes,
+	 *  style, page wording and main language, from the live document text.
+	 */
+	citationsContext: (projectId: string, path: string) => typedError<CiteContext, AppError>(__TAURI_INVOKE("citations_context", { projectId, path })),
 	citationsList: (projectId: string, filter: CitationFilter, search: string | null) => typedError<CitationsPage, AppError>(__TAURI_INVOKE("citations_list", { projectId, filter, search })),
 	/**  Inspector: formatted reference (IEEE/APA via the engine), USED IN, BibTeX. */
 	citationsDetail: (projectId: string, citekey: string, style: CiteStyle) => typedError<CitationDetail, AppError>(__TAURI_INVOKE("citations_detail", { projectId, citekey, style })),
@@ -777,7 +784,16 @@ export type BibEntryDto = {
 	file: string,
 };
 
+/**  The citation machinery declared by a LaTeX document (`None` = plain BibTeX). */
+export type BibPackage = "biblatex" | "natbib" | "none";
+
 export type BibTool = "biber" | "bibtex" | "none";
+
+/**  The biblatex style and the TeX package that provides it (`None` = base biblatex). */
+export type BiblatexStyle = {
+	style: string,
+	package: string | null,
+};
 
 /**  Everything the first paint needs, in one call. */
 export type Bootstrap = {
@@ -943,6 +959,19 @@ export type CitationIssue = {
 	fix: FixKind | null,
 };
 
+/**  How a style names its sources in the text. */
+export type CitationKind = 
+/**  (Khan, 2018, p. 4) */
+"author-date" | 
+/**  (Khan 4) */
+"author-page" | 
+/**  [1, p. 4] */
+"numeric" | 
+/**  (Hof26) */
+"label" | 
+/**  Footnote ending in 4. */
+"notes";
+
 export type CitationRow = {
 	citekey: string,
 	/**  Order in the compiled bibliography (`[14]`); `None` = "[?]" (unknown key) or uncited. */
@@ -969,6 +998,19 @@ export type CitationSettings = {
 	autocomplete?: boolean,
 	/**  "Show cite key under paper titles" (library, notes, reader). */
 	show_cite_keys?: boolean,
+};
+
+/**  One citation style (see the table in `docs/plan/11-citation-helper.md` §7). */
+export type CitationStyle = {
+	id: string,
+	/**  Name shown in the UI (styles, picker, Document Settings). */
+	name: string,
+	/**  CSL name Typst understands (`None` = Typst cannot do this style). */
+	typst_name?: string | null,
+	/**  biblatex style + TeX package (`None` = LaTeX cannot do this style). */
+	biblatex?: BiblatexStyle | null,
+	kind: CitationKind,
+	page_wording: PageWording,
 };
 
 export type CitationStyleOption = {
@@ -1001,7 +1043,29 @@ export type CiteCandidate = {
 	reading: ReadingState,
 };
 
+/**
+ *  Everything an insertion needs (Issue 11). Read from the live document text
+ *  of the open project, never from a UI cache.
+ */
+export type CiteContext = {
+	/**  Typst or LaTeX, decided by the target file. */
+	syntax: CiteSyntax,
+	/**  LaTeX bibliography package (`None` for Typst or plain BibTeX). */
+	bib_package?: BibPackage | null,
+	/**  csquotes is loaded (LaTeX only). */
+	csquotes: boolean,
+	/**  Current style id of the document (unknown ids are shown as they are). */
+	style: string,
+	/**  Page wording already resolved (biblatex is always `bare`). */
+	page_wording: PageWording,
+	/**  Main document language (`en`, `de`). */
+	language: string,
+};
+
 export type CiteStyle = "ieee" | "apa";
+
+/**  The engine the target file uses. */
+export type CiteSyntax = "typst" | "latex";
 
 export type CitedChip = {
 	/**  "Ch 3" (or the file name for non-chapter files). */
@@ -2726,6 +2790,13 @@ export type PageTextDto = {
 	hash: string,
 	runs: TextRunDto[],
 };
+
+/**  How the app writes a page inside the citation. */
+export type PageWording = 
+/**  "p. 4" / "pp. 4–5" (or "S." in German). */
+"labelled" | 
+/**  "4" / "4–5". */
+"bare";
 
 /**  Rich second line of a palette row (00F). `matches` = char indices in `text` to bold/accent. */
 export type PaletteExtra = 

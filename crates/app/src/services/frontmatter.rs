@@ -79,12 +79,16 @@ impl Ctx {
     }
 }
 
-fn read_manifest(root: &Path) -> AppResult<Manifest> {
+pub(crate) fn read_manifest(root: &Path) -> AppResult<Manifest> {
     tw_core::project::read_manifest(root)
 }
 
 /// `template.toml` of the pinned version, else the newest installed, else the embedded copy.
-fn template_manifest(components_dir: &Path, id: &str, version: &str) -> AppResult<(TemplateManifest, Option<PathBuf>)> {
+pub(crate) fn template_manifest(
+    components_dir: &Path,
+    id: &str,
+    version: &str,
+) -> AppResult<(TemplateManifest, Option<PathBuf>)> {
     let pinned = templates::template_dir(components_dir, id, version);
     if let Ok(s) = std::fs::read_to_string(pinned.join("template.toml")) {
         return Ok((TemplateManifest::parse(&s)?, Some(pinned)));
