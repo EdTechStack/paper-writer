@@ -51,3 +51,9 @@ longer has).
 
 Not checked: Windows tests and app, Linux packages (`.deb`, `.rpm`, AppImage) with the new WebKitGTK bindings. For CI, label the pull
 request `platform: Windows` and `platform: Linux`; `[packages]`, `[installer]` in the last commit message add the packages.
+
+## Pull request checks (#37)
+First run: everything green except 2 Windows tests, both fixed.
+- zip 9 cuts a leading `/` or drive off a name instead of refusing it, and `Path::is_absolute` differs per system. Nothing could land outside the
+  project, but the import must refuse such a zip. Both imports now ask `tw_core::names::leaves_folder`.
+- `legacy_repo.rs` built a `file://` address by hand; it uses `fsutil::file_url` now.

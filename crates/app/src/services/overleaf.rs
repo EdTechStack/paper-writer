@@ -292,9 +292,7 @@ fn safe_name<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> AppResult<Option<Pat
     if entry.is_symlink() {
         return Err(AppError::invalid("This zip contains a symbolic link. Import refused."));
     }
-    let name = entry.name().map_err(zip_err)?;
-    let raw = Path::new(name.as_ref());
-    if raw.is_absolute() || raw.components().any(|c| matches!(c, Component::ParentDir)) {
+    if tw_core::names::leaves_folder(&entry.name().map_err(zip_err)?) {
         return Err(AppError::invalid("This zip contains an unsafe file path. Import refused."));
     }
     let Some(rel) = entry.enclosed_name() else {

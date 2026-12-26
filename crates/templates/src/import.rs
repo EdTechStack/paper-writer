@@ -375,9 +375,7 @@ fn unpack_zip(path: &Path, dest: &Path) -> AppResult<()> {
             .by_index_with_options(i, zip::ZipReadOptions::new().enforce_header_consistency(true))
             .map_err(|e| AppError::invalid("Couldn't unpack the zip").with_detail(e.to_string()))?;
         let name = entry.name().map_err(|e| AppError::invalid("Couldn't unpack the zip").with_detail(e.to_string()))?;
-        let raw = name.replace('\\', "/");
-        let drive = raw.as_bytes().get(1) == Some(&b':');
-        if raw.starts_with('/') || raw.split('/').any(|c| c == "..") || raw.starts_with("\\\\") || drive {
+        if tw_core::names::leaves_folder(&name) {
             return Err(AppError::invalid("The zip contains an unsafe path"));
         }
         let Some(rel) = entry.enclosed_name() else {

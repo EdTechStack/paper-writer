@@ -145,13 +145,20 @@ fn two_top_folders_are_not_flattened() {
 #[test]
 fn unsafe_zip_paths_and_symlinks_are_refused() {
     let tmp = tempfile::tempdir().unwrap();
-    for (name, entry) in
-        [("traversal", "../evil.tex"), ("nested-traversal", "a/../../evil.tex"), ("absolute", "/etc/evil.tex")]
-    {
+    // The same answer on every system: a zip made on Windows can be opened on a Mac and the other way round.
+    for (name, entry) in [
+        ("traversal", "../evil.tex"),
+        ("nested-traversal", "a/../../evil.tex"),
+        ("windows-traversal", "a\\..\\evil.tex"),
+        ("absolute", "/etc/evil.tex"),
+        ("windows-root", "\\evil.tex"),
+        ("windows-drive", "C:\\evil.tex"),
+        ("windows-drive-relative", "C:evil.tex"),
+    ] {
         let zip_path = tmp.path().join(format!("{name}.zip"));
         zip_file(&zip_path, &[(entry, &b"x"[..])]);
         let root = tmp.path().join(format!("out-{name}"));
-        let err = extract_zip(&zip_path, &root).unwrap_err();
+        let err = extract_zip(&zip_path, &root).expect_err(name);
         assert_eq!(err.kind, tw_core::ErrorKind::Invalid, "{name}: {err:?}");
         assert!(!root.exists(), "{name}: nothing is written");
     }

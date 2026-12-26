@@ -171,7 +171,7 @@ fn legacy_repository_accepts_new_autosaves_push_and_fetch() {
     opts.bare(true);
     opts.initial_head("main").unwrap();
     Repository::init_opts(&bare, &opts).unwrap();
-    let url = format!("file://{}", bare.display());
+    let url = tw_core::fsutil::file_url(&bare);
     vcs::set_remote(&root, &url).unwrap();
     vcs::push(&root, None).unwrap();
     let counts = vcs::remote_counts(&root).unwrap();

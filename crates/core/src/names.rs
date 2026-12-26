@@ -46,6 +46,13 @@ pub fn check_new(root: &Path, path: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// A name inside a zip that starts at a root or drive, or steps up with `..`. Read the same way on
+/// every system: `Path` sees `C:\x` only on Windows, and does not call `/x` absolute there.
+pub fn leaves_folder(name: &str) -> bool {
+    let name = name.replace('\\', "/");
+    name.starts_with('/') || name.as_bytes().get(1) == Some(&b':') || name.split('/').any(|part| part == "..")
+}
+
 /// A generated name (slug) that is free to use: `aux` → `aux-1`.
 pub fn portable_slug(slug: String) -> String {
     if is_reserved(&slug) { format!("{slug}-1") } else { slug }
@@ -91,6 +98,25 @@ pub fn portable_paper_path(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zip_names_that_leave_the_folder() {
+        for bad in [
+            "/a.tex",
+            "\\a.tex",
+            "\\\\server\\a.tex",
+            "C:\\a.tex",
+            "C:a.tex",
+            "../a.tex",
+            "a/../../b.tex",
+            "a\\..\\b.tex",
+        ] {
+            assert!(leaves_folder(bad), "{bad}");
+        }
+        for good in ["a.tex", "chapters/a.tex", "a..b.tex", "...", "Kapitel/Übung.tex", "ü:b.tex"] {
+            assert!(!leaves_folder(good), "{good}");
+        }
+    }
 
     #[test]
     fn a_new_file_may_go_into_an_old_folder() {
