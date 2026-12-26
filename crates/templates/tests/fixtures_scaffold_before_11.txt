@@ -1,0 +1,331 @@
+CASE plain-report None Typst Paper En main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ f77a25081930e7a04f62ff97d235980012832306768a7650e1fbe610358464f8
+CASE plain-report None Typst Paper De main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Einleitung"), ("chapters/02-main.typ", "Hauptteil"), ("chapters/03-conclusion.typ", "Fazit")]
+  abstract.typ 71234ddbc0bbb33bd7fbc68ad217768337086c69374d8f9cbb597de131751611
+  chapters/01-introduction.typ b42f6fe6b10f01611713f845a8252ee1a47ff86e72411ea0b04463dd75daee7c
+  chapters/02-main.typ 6d193129da5c39501982d61f770701c269c77e162ce88a996677d5a942391b78
+  chapters/03-conclusion.typ eb5bc16b8a296be82b153feeb11033fe7d621dcccedf72625810ad331aded7a5
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ c575d1a1d1595415ceb9ff45da0fcd60539f223ba52948d6161b6f21c68fb087
+CASE plain-report None Typst Paper EnDe main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ f77a25081930e7a04f62ff97d235980012832306768a7650e1fbe610358464f8
+CASE plain-report None Typst MastersThesis En main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ cf88c02dc0f6b97fe278afeb401df04e02ab5f1b49453f378969d304104cee3e
+CASE plain-report None Typst MastersThesis De main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Einleitung"), ("chapters/02-main.typ", "Hauptteil"), ("chapters/03-conclusion.typ", "Fazit")]
+  abstract.typ 71234ddbc0bbb33bd7fbc68ad217768337086c69374d8f9cbb597de131751611
+  chapters/01-introduction.typ b42f6fe6b10f01611713f845a8252ee1a47ff86e72411ea0b04463dd75daee7c
+  chapters/02-main.typ 6d193129da5c39501982d61f770701c269c77e162ce88a996677d5a942391b78
+  chapters/03-conclusion.typ eb5bc16b8a296be82b153feeb11033fe7d621dcccedf72625810ad331aded7a5
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ 47378b4c487e60cbded5828ba481a7dad6cd9e152acc303c9e785a2499a2b6b2
+CASE plain-report None Typst MastersThesis EnDe main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ cf88c02dc0f6b97fe278afeb401df04e02ab5f1b49453f378969d304104cee3e
+CASE plain-report None Typst Expose En main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ 178e3c4892b1cb4ffb69f52854ca7b49e8c6557c74215f358ddab1a7403f7579
+CASE plain-report None Typst Expose De main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Einleitung"), ("chapters/02-main.typ", "Hauptteil"), ("chapters/03-conclusion.typ", "Fazit")]
+  abstract.typ 71234ddbc0bbb33bd7fbc68ad217768337086c69374d8f9cbb597de131751611
+  chapters/01-introduction.typ b42f6fe6b10f01611713f845a8252ee1a47ff86e72411ea0b04463dd75daee7c
+  chapters/02-main.typ 6d193129da5c39501982d61f770701c269c77e162ce88a996677d5a942391b78
+  chapters/03-conclusion.typ eb5bc16b8a296be82b153feeb11033fe7d621dcccedf72625810ad331aded7a5
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ b0bed2f33a0560373796f8815ce9c1b6a8497d662b71b7b92c0d6a4da5a998e9
+CASE plain-report None Typst Expose EnDe main=main.typ tver=1.0.0 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-main.typ", "Main Part"), ("chapters/03-conclusion.typ", "Conclusion")]
+  abstract.typ 2600d6c6d9668fea61a06e67d93d5aa438c722a14e7b8707c17ccb84ea7b5156
+  chapters/01-introduction.typ bf98843c70c37d504d196621de28a0eb3950f0a60aa3a92005c0689f924cabb3
+  chapters/02-main.typ 0e773393400b3399e9f767a26c13787796a289e8eb0e8dcb0433ef1b3f817654
+  chapters/03-conclusion.typ cdd1ddae7815c69c40ce5b33e43b138df66ff485282dd509c301d65a6fa22bad
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ a321342b88693187028cd653357a3e5aaadc96e0fe59b217df3fbbc7205f4551
+  refs.bib 23d61205f0648a1e97e0deff28a481402634df2237a72630fa0ae211a0b64125
+  template.typ 178e3c4892b1cb4ffb69f52854ca7b49e8c6557c74215f358ddab1a7403f7579
+CASE uni-ms-thesis Some("master") Typst MastersThesis En main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-background.typ", "Background"), ("chapters/03-methodology.typ", "Methodology"), ("chapters/04-results.typ", "Results"), ("chapters/05-discussion.typ", "Discussion"), ("chapters/06-conclusion.typ", "Conclusion")]
+  abstract.typ e6b7dac7d98e44a2439711a0b63ff2ec540c893e91095d102dc951449891ad9a
+  acknowledgements.typ 94ce8991cc1b4c9456bd156dec47b4c80699de93df521a076f12dec40d067527
+  chapters/01-introduction.typ d4a849cd2f140be852da85f40eba8e55b64eade2bd896a8f973ba224847011be
+  chapters/02-background.typ 17970124aef9ae745061e4478ff7d5c55ca1e5d65121757228ddbd57f9c5557d
+  chapters/03-methodology.typ ec0ee0cacadc2a5f87e8477d8c2c76bb6fb77a043603290fdeacd8b0fee66965
+  chapters/04-results.typ c77c92eed1f3acb0ef17e79924f5dfcfeb33016c211be09d78f6f8fbae3c59b0
+  chapters/05-discussion.typ 769061cebf793e8f5e855027da79bd36551f8ce65950127c84728861934cad69
+  chapters/06-conclusion.typ e77f1c576c7e86f1fc06237f1a8d654614d28a3858f6e166d1b24a47624356b2
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 31d130a443702fc69b69de309e3b4f071b10eea4e51fbc1dee60c8b444a800c8
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ cb2a5f73076051f772f3565bf3041967c9f61c4944c66cd460a6d00614853fd1
+CASE uni-ms-thesis Some("master") Typst MastersThesis De main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Einleitung"), ("chapters/02-background.typ", "Grundlagen"), ("chapters/03-methodology.typ", "Methodik"), ("chapters/04-results.typ", "Ergebnisse"), ("chapters/05-discussion.typ", "Diskussion"), ("chapters/06-conclusion.typ", "Fazit")]
+  abstract.typ 5220df5475fabc66444a312b49850320ccaed96dd0bf25972f44edf05b439988
+  acknowledgements.typ e5a45a13609f084b5867ccaa6d0e884134ae2dcc9ba393f786026f99541d38f7
+  chapters/01-introduction.typ 8587cc2fa7b6fdd0c68f24f12bf7b2a57d6ee8626b23e816523e7b5c5be4f020
+  chapters/02-background.typ db3b11fd56ccd89b9b6a103d4ab4284a03805cf8ee279c3d1dae7e390536fa6a
+  chapters/03-methodology.typ d9ebcea58983e627814c7dbc2b86d3c552ce446b69b7d775117d6db55129084f
+  chapters/04-results.typ ae086386331b5cf0b9bba146ace3e394927c2181b0956068e7772b64cb1edae6
+  chapters/05-discussion.typ ed6fd8e9d82ffa16b2ac1cca8c350951d5868d1e06d0e1822876827ca9870939
+  chapters/06-conclusion.typ 283493edca89f99f11088721af04e3fe0a8e16456634488a8ca11e19bc846069
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 31d130a443702fc69b69de309e3b4f071b10eea4e51fbc1dee60c8b444a800c8
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ b01e2b35ed4e7f32d24e25456ee72abd6f7d4eedeab583ecfb27f020df2b9f02
+CASE uni-ms-thesis Some("bachelor") Typst BachelorsThesis En main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Introduction"), ("chapters/02-background.typ", "Background"), ("chapters/03-methodology.typ", "Methodology"), ("chapters/04-results.typ", "Results"), ("chapters/05-discussion.typ", "Discussion"), ("chapters/06-conclusion.typ", "Conclusion")]
+  abstract.typ e6b7dac7d98e44a2439711a0b63ff2ec540c893e91095d102dc951449891ad9a
+  acknowledgements.typ 94ce8991cc1b4c9456bd156dec47b4c80699de93df521a076f12dec40d067527
+  chapters/01-introduction.typ d4a849cd2f140be852da85f40eba8e55b64eade2bd896a8f973ba224847011be
+  chapters/02-background.typ 17970124aef9ae745061e4478ff7d5c55ca1e5d65121757228ddbd57f9c5557d
+  chapters/03-methodology.typ ec0ee0cacadc2a5f87e8477d8c2c76bb6fb77a043603290fdeacd8b0fee66965
+  chapters/04-results.typ c77c92eed1f3acb0ef17e79924f5dfcfeb33016c211be09d78f6f8fbae3c59b0
+  chapters/05-discussion.typ 769061cebf793e8f5e855027da79bd36551f8ce65950127c84728861934cad69
+  chapters/06-conclusion.typ e77f1c576c7e86f1fc06237f1a8d654614d28a3858f6e166d1b24a47624356b2
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 31d130a443702fc69b69de309e3b4f071b10eea4e51fbc1dee60c8b444a800c8
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ 8cb796e6750e6d3b89758990c5bc226c85384b0bbe7195fa454cf2077af99028
+CASE uni-ms-thesis Some("bachelor") Typst BachelorsThesis De main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-introduction.typ", "Einleitung"), ("chapters/02-background.typ", "Grundlagen"), ("chapters/03-methodology.typ", "Methodik"), ("chapters/04-results.typ", "Ergebnisse"), ("chapters/05-discussion.typ", "Diskussion"), ("chapters/06-conclusion.typ", "Fazit")]
+  abstract.typ 5220df5475fabc66444a312b49850320ccaed96dd0bf25972f44edf05b439988
+  acknowledgements.typ e5a45a13609f084b5867ccaa6d0e884134ae2dcc9ba393f786026f99541d38f7
+  chapters/01-introduction.typ 8587cc2fa7b6fdd0c68f24f12bf7b2a57d6ee8626b23e816523e7b5c5be4f020
+  chapters/02-background.typ db3b11fd56ccd89b9b6a103d4ab4284a03805cf8ee279c3d1dae7e390536fa6a
+  chapters/03-methodology.typ d9ebcea58983e627814c7dbc2b86d3c552ce446b69b7d775117d6db55129084f
+  chapters/04-results.typ ae086386331b5cf0b9bba146ace3e394927c2181b0956068e7772b64cb1edae6
+  chapters/05-discussion.typ ed6fd8e9d82ffa16b2ac1cca8c350951d5868d1e06d0e1822876827ca9870939
+  chapters/06-conclusion.typ 283493edca89f99f11088721af04e3fe0a8e16456634488a8ca11e19bc846069
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 31d130a443702fc69b69de309e3b4f071b10eea4e51fbc1dee60c8b444a800c8
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ 39d8b24fea77c3ae7eb71e26d98a282887ce396e789c52bb8c06b0fda41350c7
+CASE uni-ms-thesis Some("expose") Typst Expose En main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-motivation.typ", "Motivation"), ("chapters/02-research-question.typ", "Research Question"), ("chapters/03-related-work.typ", "Related Work"), ("chapters/04-approach.typ", "Approach"), ("chapters/05-timeline.typ", "Timeline")]
+  abstract.typ e6b7dac7d98e44a2439711a0b63ff2ec540c893e91095d102dc951449891ad9a
+  acknowledgements.typ 94ce8991cc1b4c9456bd156dec47b4c80699de93df521a076f12dec40d067527
+  chapters/01-motivation.typ 314b724ecc801475ab11b9c03a7715895fc2f25b1f27d8b05c049e98d22b66dd
+  chapters/02-research-question.typ bbd6d85dd2d03b5ac7e54321f7e6ebede8276e75485e31035450bf9f447dea4c
+  chapters/03-related-work.typ 8d853ecc7a95677b2b677b3f23a5e2f9240fe52dd78f9c7b42b3014b24909976
+  chapters/04-approach.typ eba6e0234054d87c87acb97970577005dd681d0dcc315ddccceff3f3b86279d6
+  chapters/05-timeline.typ afc64bda71b03c5db53b444dc5cbb19db4947a09603070294fb352407a3fc7a1
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 426982054bffe74ee75959107d437a69e97e5c1eb577ba311eec9d21cc9c41c2
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ 39fc9605cab6d7e1c76b72bf1bac4ea74d21cdd3f40893f6a8215852f4b768eb
+CASE uni-ms-thesis Some("expose") Typst Expose De main=main.typ tver=0.1.0+tw.2 ever=0.15.1 latex=None chapters=[("chapters/01-motivation.typ", "Motivation"), ("chapters/02-research-question.typ", "Forschungsfrage"), ("chapters/03-related-work.typ", "Verwandte Arbeiten"), ("chapters/04-approach.typ", "Vorgehen"), ("chapters/05-timeline.typ", "Zeitplan")]
+  abstract.typ 5220df5475fabc66444a312b49850320ccaed96dd0bf25972f44edf05b439988
+  acknowledgements.typ e5a45a13609f084b5867ccaa6d0e884134ae2dcc9ba393f786026f99541d38f7
+  chapters/01-motivation.typ 3b4acbb73191dc7e97ad0cba3cfcc6e59b894cba0678b92f7ad2624d75f53f39
+  chapters/02-research-question.typ 633782dfae0de5b044046eeec1ff4ae7a0a064d04c44f954cd6e30ee20d1d89e
+  chapters/03-related-work.typ c5fc58cfea9df53974af1734852fe097f4d66efccea36351dc16ec14c6687b40
+  chapters/04-approach.typ 96acae328e4b7265a80b9c33d2ff86919ca4b86ff38aac5f39b89ba71213b656
+  chapters/05-timeline.typ cb88337cf1f7621bbe12d7c9eb0d0c6a5ef34fadeb563a8a2c1734765a17396c
+  figures/.gitkeep e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  main.typ 426982054bffe74ee75959107d437a69e97e5c1eb577ba311eec9d21cc9c41c2
+  refs.bib 9429773a04f03d5a9a05af990675fea3b3c03908f647483954ce88756d8f53d1
+  template.typ 80396e87e92ef9a0669e7f07bdd83d7545cb7df8e8c26ed618dab493af939518
+CASE latex-thesis Some("master") Latex MastersThesis En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex a5983d42b51c83e28d74e60ab5f8a749865b1892d5f43ccd45192a45f453127a
+  chapters/02-methods.tex 9d6e71ef96d69c0958275811433a0ddbcad3e4de110d427a0c7e7b1b9b393957
+  chapters/03-conclusion.tex 1b58b42a3cec9d91d57ab2eec0b5c43fa5071ffccb4390d6e72c8aa98218fbc4
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 6235e879cd1a6df17a57af32d9ac96b2fefe030f117910e417bb4323cad7f456
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("master") Latex MastersThesis De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-methods.tex", "Methoden"), ("chapters/03-conclusion.tex", "Fazit")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex 3576a05e8e0d94a312fe08922d81fe9c1dd943c0a9e543e806867742aca8c517
+  chapters/02-methods.tex 11aeb963c59754f58f0326b0fc01502cdbc48dbf8924109be3e758b766adaf22
+  chapters/03-conclusion.tex 24221e1288037e7e570a6457a1653c45ad33bd49028fffb3be62fd6b70cbfc34
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 75deb1b5e0a41589f3d518237758ca36bd97a37edad55097b0ed37df75b4b8e7
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("master") Latex MastersThesis EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex a5983d42b51c83e28d74e60ab5f8a749865b1892d5f43ccd45192a45f453127a
+  chapters/02-methods.tex 9d6e71ef96d69c0958275811433a0ddbcad3e4de110d427a0c7e7b1b9b393957
+  chapters/03-conclusion.tex 1b58b42a3cec9d91d57ab2eec0b5c43fa5071ffccb4390d6e72c8aa98218fbc4
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 6235e879cd1a6df17a57af32d9ac96b2fefe030f117910e417bb4323cad7f456
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("bachelor") Latex BachelorsThesis En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex a5983d42b51c83e28d74e60ab5f8a749865b1892d5f43ccd45192a45f453127a
+  chapters/02-methods.tex 9d6e71ef96d69c0958275811433a0ddbcad3e4de110d427a0c7e7b1b9b393957
+  chapters/03-conclusion.tex 1b58b42a3cec9d91d57ab2eec0b5c43fa5071ffccb4390d6e72c8aa98218fbc4
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 47d5e9952cf5dc8874f8ec0f3c71febf588f0258033c9a4da90ab465cde9159d
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("bachelor") Latex BachelorsThesis De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-methods.tex", "Methoden"), ("chapters/03-conclusion.tex", "Fazit")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex 3576a05e8e0d94a312fe08922d81fe9c1dd943c0a9e543e806867742aca8c517
+  chapters/02-methods.tex 11aeb963c59754f58f0326b0fc01502cdbc48dbf8924109be3e758b766adaf22
+  chapters/03-conclusion.tex 24221e1288037e7e570a6457a1653c45ad33bd49028fffb3be62fd6b70cbfc34
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 5847a51994d080eda36e483db66357d066ac3e0a721abbe18219f184bad090d0
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("bachelor") Latex BachelorsThesis EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-introduction.tex a5983d42b51c83e28d74e60ab5f8a749865b1892d5f43ccd45192a45f453127a
+  chapters/02-methods.tex 9d6e71ef96d69c0958275811433a0ddbcad3e4de110d427a0c7e7b1b9b393957
+  chapters/03-conclusion.tex 1b58b42a3cec9d91d57ab2eec0b5c43fa5071ffccb4390d6e72c8aa98218fbc4
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 47d5e9952cf5dc8874f8ec0f3c71febf588f0258033c9a4da90ab465cde9159d
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("expose") Latex Expose En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Approach"), ("chapters/03-timeline.tex", "Timeline")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-motivation.tex f217c406d9064b60941a106aa8323dba34b312591bdaa6006c113b24efc9379e
+  chapters/02-approach.tex cb290a0d7e00fc9d12c0a9b0cbea427d4ee465f1749cb4f0c2e2ad531205ec14
+  chapters/03-timeline.tex 073ce1f11780256658a896e3ba686999d40e9e7706e7b2e9a87164ba9bd0a10b
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 558de3a86d3b42cd8f0dc7d4691e7e16f0b85cf01e712e692811ba08617673b9
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("expose") Latex Expose De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Vorgehen"), ("chapters/03-timeline.tex", "Zeitplan")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-motivation.tex f217c406d9064b60941a106aa8323dba34b312591bdaa6006c113b24efc9379e
+  chapters/02-approach.tex 1b0b4057c16d998c3ac7de71510d4e61ef863d2635b3778e7755700d8e17fe7f
+  chapters/03-timeline.tex 927a4639c5c6ef8391bb9602abe638718a195f6181f7ab3940fcbdf5121ded9a
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 3a75ddc349cae896ac6ba6fddc45e1ed8e643c2cecfafbe9cc5ddea79acf6212
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE latex-thesis Some("expose") Latex Expose EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Approach"), ("chapters/03-timeline.tex", "Timeline")]
+  abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
+  acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
+  appendix.tex c82aaa9d7772317b0b3b2b670fe6d03bdae11cae872f9c1409a5ef70e86a9609
+  chapters/01-motivation.tex f217c406d9064b60941a106aa8323dba34b312591bdaa6006c113b24efc9379e
+  chapters/02-approach.tex cb290a0d7e00fc9d12c0a9b0cbea427d4ee465f1749cb4f0c2e2ad531205ec14
+  chapters/03-timeline.tex 073ce1f11780256658a896e3ba686999d40e9e7706e7b2e9a87164ba9bd0a10b
+  declaration.tex 22f21abe2dd09d1f03399678a3c767bb12edc35e92c9bbe5ed941389159fe297
+  figures/.gitkeep c541dc99ef11dc6fff8bd0c721af18656e61000042c6ded04797b83a10db2bc4
+  main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
+  refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
+  settings.tex 558de3a86d3b42cd8f0dc7d4691e7e16f0b85cf01e712e692811ba08617673b9
+  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+CASE acl-paper None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-related-work.tex", "Related Work"), ("chapters/03-conclusion.tex", "Conclusion")]
+  chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
+  chapters/02-related-work.tex aed5ad91ef8ce3df87da5fb1255e46d804ba2fecc74e8cd702d06cbddaba6869
+  chapters/03-conclusion.tex e5b24d036fae6121968bd1da0e6d1e85e66db72d714f1cf725308c0bb11b7968
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+CASE acl-paper None Latex Paper De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-related-work.tex", "Verwandte Arbeiten"), ("chapters/03-conclusion.tex", "Fazit")]
+  chapters/01-introduction.tex 9517f12dd0160dd28340193c2712c8e531b62d4e61d5a44631a15518f1e03404
+  chapters/02-related-work.tex 0f67095a638aa23f4fcd39671b867b9cf4ca65a3574b52df5299015df8f5adcd
+  chapters/03-conclusion.tex e334312585ebcde4d9795adc1e0b689e61e66091632a9b0e6f5ae01b862ac5fa
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+CASE acl-paper None Latex Paper EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-related-work.tex", "Related Work"), ("chapters/03-conclusion.tex", "Conclusion")]
+  chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
+  chapters/02-related-work.tex aed5ad91ef8ce3df87da5fb1255e46d804ba2fecc74e8cd702d06cbddaba6869
+  chapters/03-conclusion.tex e5b24d036fae6121968bd1da0e6d1e85e66db72d714f1cf725308c0bb11b7968
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+CASE ieee-conference None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-method.tex", "Method"), ("chapters/03-results.tex", "Results"), ("chapters/04-conclusion.tex", "Conclusion")]
+  chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
+  chapters/02-method.tex afb0e43502d63f2f0c9f4e60b3fac5959fa760ba97bae65c75e5f6faea4cabe5
+  chapters/03-results.tex ac69c955cfdf8cc8e01597d4bd8cd999568d6dfa5084849bafc5ddc07248ce30
+  chapters/04-conclusion.tex e5b24d036fae6121968bd1da0e6d1e85e66db72d714f1cf725308c0bb11b7968
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 14c470f19199537a6b76eb5680fd2eb3a49eb090938373532ba15d1b1c48d97d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+CASE ieee-conference None Latex Paper De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-method.tex", "Methode"), ("chapters/03-results.tex", "Ergebnisse"), ("chapters/04-conclusion.tex", "Fazit")]
+  chapters/01-introduction.tex 9517f12dd0160dd28340193c2712c8e531b62d4e61d5a44631a15518f1e03404
+  chapters/02-method.tex 654b75a593157e618b2944e032e062b79d416e8de4050087c6ae4a7e13ca9f5c
+  chapters/03-results.tex b0e26d9808d7112e063082d93b6aa8a32efd11032a80970c64dc1725bf165320
+  chapters/04-conclusion.tex e334312585ebcde4d9795adc1e0b689e61e66091632a9b0e6f5ae01b862ac5fa
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 14c470f19199537a6b76eb5680fd2eb3a49eb090938373532ba15d1b1c48d97d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+CASE ieee-conference None Latex Paper EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-method.tex", "Method"), ("chapters/03-results.tex", "Results"), ("chapters/04-conclusion.tex", "Conclusion")]
+  chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
+  chapters/02-method.tex afb0e43502d63f2f0c9f4e60b3fac5959fa760ba97bae65c75e5f6faea4cabe5
+  chapters/03-results.tex ac69c955cfdf8cc8e01597d4bd8cd999568d6dfa5084849bafc5ddc07248ce30
+  chapters/04-conclusion.tex e5b24d036fae6121968bd1da0e6d1e85e66db72d714f1cf725308c0bb11b7968
+  figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
+  main.tex 14c470f19199537a6b76eb5680fd2eb3a49eb090938373532ba15d1b1c48d97d
+  refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
+CASE latex-blank None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: None, shell_escape: false }) chapters=[]
+  figures/.gitkeep 7282b58a17c9422867acfaaf0b0405a27e7367fd42b0e64a0f28ba3f773a5c78
+  main.tex 394f7cf89bf1ba3b6d61fe8b5e61ba10ed6e28b5ef14a2801788f29da34efa09
+CASE latex-blank None Latex Paper De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: None, shell_escape: false }) chapters=[]
+  figures/.gitkeep 7282b58a17c9422867acfaaf0b0405a27e7367fd42b0e64a0f28ba3f773a5c78
+  main.tex 394f7cf89bf1ba3b6d61fe8b5e61ba10ed6e28b5ef14a2801788f29da34efa09
+CASE latex-blank None Latex Paper EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: None, shell_escape: false }) chapters=[]
+  figures/.gitkeep 7282b58a17c9422867acfaaf0b0405a27e7367fd42b0e64a0f28ba3f773a5c78
+  main.tex 394f7cf89bf1ba3b6d61fe8b5e61ba10ed6e28b5ef14a2801788f29da34efa09

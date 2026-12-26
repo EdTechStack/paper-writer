@@ -56,6 +56,9 @@ impl Project {
         if title.is_empty() {
             return Err(AppError::invalid("Please enter a working title"));
         }
+        if params.page_limit == Some(0) {
+            return Err(AppError::invalid("Page limit must be at least 1"));
+        }
         match (params.engine, files.latex) {
             (EngineKind::Latex, Some(_)) if files.main.ends_with(".tex") => {}
             (EngineKind::Typst, None) if files.main.ends_with(".typ") => {}
@@ -83,7 +86,7 @@ impl Project {
             language: params.language,
             field: params.field.clone().filter(|f| !f.trim().is_empty()),
             due: params.due,
-            page_limit: None,
+            page_limit: params.page_limit,
             created: now,
             engine: EngineSpec {
                 kind: params.engine,
@@ -309,6 +312,12 @@ mod tests {
             language: Language::En,
             location: None,
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         }
     }
 

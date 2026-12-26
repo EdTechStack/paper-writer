@@ -45,6 +45,18 @@ pub fn list(state: &AppState, filter: ProjectFilter, sort: ProjectSort) -> AppRe
     Ok(ProjectList { projects, counts })
 }
 
+/// The engine a new project starts on (G11): the last created project's,
+/// else the onboarding choice, else Typst.
+pub fn default_engine(state: &AppState) -> EngineKind {
+    if let Ok(Some(last)) = state.store.last_created_project() {
+        return last.engine;
+    }
+    match state.settings().onboarding.engine.as_deref() {
+        Some("latex") => EngineKind::Latex,
+        _ => EngineKind::Typst,
+    }
+}
+
 /// `projects_create` (00C → Create).
 pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<ProjectSummary> {
     let parent = parent_dir(state, params.location.as_deref());
@@ -489,6 +501,12 @@ mod tests {
             language: Language::En,
             location: None,
             github: Some(tw_core::project::GithubBinding { remote: remote.map(Into::into), private: true }),
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         };
         let root = tmp.path().join("second");
 
@@ -524,6 +542,54 @@ mod tests {
         assert_eq!(humanize("my-thesis"), "My thesis");
         assert_eq!(humanize("01-related_work"), "Related work");
         assert_eq!(humanize("x"), "X");
+    }
+
+    #[test]
+    fn default_engine_follows_last_project_then_onboarding_then_typst() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+        assert_eq!(default_engine(&state), EngineKind::Typst, "nothing set = Typst");
+
+        let mut settings = state.settings();
+        settings.onboarding.engine = Some("latex".into());
+        *state.settings.write().unwrap() = settings;
+        assert_eq!(default_engine(&state), EngineKind::Latex, "onboarding choice");
+        let mut settings = state.settings();
+        settings.onboarding.engine = Some("both".into());
+        *state.settings.write().unwrap() = settings;
+        assert_eq!(default_engine(&state), EngineKind::Typst, "both = Typst default");
+
+        let id = tw_core::ProjectId::new();
+        let last = tw_core::project::ProjectSummary {
+            id,
+            path: tmp.path().join("last"),
+            title: "Last".into(),
+            short_title: None,
+            kind: ProjectKind::MastersThesis,
+            status: Default::default(),
+            engine: EngineKind::Typst,
+            engine_version: "0.15.1".into(),
+            template_id: "plain-report".into(),
+            template_variant: None,
+            language: Language::En,
+            field: None,
+            due: None,
+            last_opened: None,
+            last_edited: None,
+            word_count: None,
+            page_count: None,
+            chapter_progress: vec![],
+            current_chapter: None,
+            thumbnail_url: None,
+            missing: false,
+            archived: false,
+            read_only: false,
+        };
+        state.store.upsert_project(&last, None).unwrap();
+        assert_eq!(default_engine(&state), EngineKind::Typst, "last created project wins");
     }
 
     #[test]

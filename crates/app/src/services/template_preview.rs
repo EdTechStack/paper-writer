@@ -45,6 +45,12 @@ pub async fn render(state: &AppState, imported: &templates::Imported) -> AppResu
         language: Language::En,
         location: None,
         github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let scaffold = templates::scaffold_project(&templates::ScaffoldRequest {
         params,
