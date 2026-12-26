@@ -264,6 +264,16 @@ pub fn rename_first_heading(text: &str, title: &str) -> Vec<Edit> {
     Vec::new()
 }
 
+/// `range` trimmed of surrounding whitespace; `None` when empty.
+fn trim_text_range(text: &str, range: Range<usize>) -> Option<Range<usize>> {
+    let slice = text.get(range.clone())?;
+    let lead = slice.len() - slice.trim_start().len();
+    let trail = slice.len() - slice.trim_end().len();
+    let start = range.start + lead;
+    let end = range.end.saturating_sub(trail);
+    (start < end).then_some(start..end)
+}
+
 /// Every citation key of every cite command.
 pub fn scan_citations(text: &str) -> Vec<Citation> {
     let tokens = token::tokenize(text);
@@ -278,10 +288,14 @@ pub fn scan_citations(text: &str) -> Vec<Citation> {
         }
         let (starred, start) = star(text, &tokens, i);
         let command = if starred { format!("{name}*") } else { name.to_string() };
+        let mut pending_page: Option<Range<usize>> = None;
         for arg in args_from(&tokens, text, start, 16) {
             if arg.optional {
+                // The last optional argument before the key(s) is the postnote/page.
+                pending_page = trim_text_range(text, arg.content);
                 continue;
             }
+            let page_range = pending_page.take();
             let content_start = arg.content.start;
             let content = &text[arg.content.clone()];
             let mut offset = 0;
@@ -295,6 +309,7 @@ pub fn scan_citations(text: &str) -> Vec<Citation> {
                         key_range: start..start + key.len(),
                         line: line_of(text, start),
                         command: command.clone(),
+                        page_range: page_range.clone(),
                     });
                 }
                 offset += part.len() + 1;

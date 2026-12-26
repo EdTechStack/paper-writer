@@ -103,6 +103,9 @@ pub struct Citation {
     pub key_range: Range<usize>,
     /// 1-based line of the citation.
     pub line: u32,
+    /// Byte range of the page text in the citation supplement / optional argument
+    /// (`p. 4` in `@key[p. 4]` or `\cite[p. 4]{key}`), trimmed.
+    pub page_range: Option<Range<usize>>,
 }
 
 /// A cross-reference (`@key`, `\ref{key}`, …).
@@ -195,11 +198,11 @@ pub fn scan_citations(lang: Lang, text: &str) -> Vec<Citation> {
     match lang {
         Lang::Typst => typst_tools::scan_citations(text)
             .into_iter()
-            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line })
+            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line, page_range: c.page_range })
             .collect(),
         Lang::Latex => latex_tools::scan_citations(text)
             .into_iter()
-            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line })
+            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line, page_range: c.page_range })
             .collect(),
     }
 }

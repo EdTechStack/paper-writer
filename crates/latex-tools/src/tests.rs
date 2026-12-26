@@ -311,3 +311,15 @@ fn broken_input_never_panics() {
     let _ = tokenize(text);
     let _ = parse(text);
 }
+
+#[test]
+fn scan_citations_returns_postnote_page_range() {
+    let src = "See \\autocite[see][p. 4]{khan2018,jones} and \\citep[pp. 4--5]{other} but \\cite{plain}.";
+    let cites = scan_citations(src);
+    let got: Vec<(&str, Option<&str>)> =
+        cites.iter().map(|c| (c.key.as_str(), c.page_range.as_ref().map(|r| &src[r.clone()]))).collect();
+    assert_eq!(
+        got,
+        vec![("khan2018", Some("p. 4")), ("jones", Some("p. 4")), ("other", Some("pp. 4--5")), ("plain", None),]
+    );
+}
