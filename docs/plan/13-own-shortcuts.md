@@ -72,7 +72,8 @@ All recommendations K1–K7 and S1–S4 below are **confirmed**. Also decided:
 - [ ] One key, one effect (F6): the app's handler ignores events that are already handled (`defaultPrevented`). Then
       ⌘[ in the editor is only one of the two: recommended **Back**, because the menu says so; Tab and ⇧Tab indent.
 - [ ] **Mac menu** (F2): `menu.rs` keeps ids and labels; the UI sends the shortcuts at start and after each change
-      (`menu_set_shortcuts`, Mac only → `MenuItem::set_accelerator`). Tauri **silently drops** a text it can't read, so the
+      (`menu_set_shortcuts`, Mac only → the menu is rebuilt, because
+      `MenuItem::set_accelerator(None)` silently keeps the old key). Tauri **silently drops** a text it can't read, so the
       command parses it first and returns an error.
 - [ ] **⌘K list** (F3): remove the shortcut texts from `providers.rs`; the UI fills them in from `SHORTCUTS` by action id.
 - [ ] Preview and Notes windows follow changes at once (event `settings://shortcuts`).

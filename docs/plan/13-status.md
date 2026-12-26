@@ -4,7 +4,7 @@ Lead branch: `tel-aviv/issue-13-orchestration` (workspace `tel-aviv`). Brief: `1
 Designs: `tel-aviv/.context/13/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26). Next: proof that ⌘K and ⌘S can be recorded, then the boards (gate 2).
+Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Now: boards 20A–20M (gate 2).
 
 ## Owner decisions
 See the issue file. Most important: one pull request, nothing pushed before the owner has seen the result, no feature code before gate 2.

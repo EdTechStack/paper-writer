@@ -35,7 +35,7 @@ place, `ui/src/shell/keyText.ts`; Rust stores it as text and turns it into an ac
 |---|---|---|
 | `shortcuts_get() -> Record<id, string[]>` | the user's changes only | native |
 | `shortcuts_set(changes: Record<id, string[] \| null>) -> Record<id, string[]>` | `null` = back to standard, `[]` = no shortcut; emits `settings://shortcuts` | native |
-| `menu_set_shortcuts(items: { id, keys: string \| null }[])` | Mac menu; an unreadable text is an error, never dropped; no-op elsewhere | native |
+| `menu_set_shortcuts(items: { id, keys: string \| null }[])` | Mac menu (rebuilt, see below); an unreadable text is an error, never dropped; no-op elsewhere | native |
 | `keyboard_layout() -> KeyboardLayout { source, shape: "ansi" \| "iso" \| "jis", keys: { code, label, shifted }[] }` | the real layout; `source: "fallback"` = US labels | native |
 | `project_settings_get(project_id) -> ProjectSettings` | kind, field, due, page limit, status, folder, engine, overrides | settings-core |
 | `project_settings_update(project_id, patch) -> ProjectSettings` | writes `thesis.toml`; an override set to `null` = use the general setting | settings-core |
@@ -50,6 +50,15 @@ Project overrides in `thesis.toml`: `[writing] spell_languages = ["de_DE"]`; the
 - `matchCommand(event, place)`: the one matcher, for the shell and the features. `editorKeys(place, handlers)`: CodeMirror keymap in a compartment.
 - `shortcuts.ts`: `setShortcut(id, keys)`, `resetShortcut(id)`, `resetAllShortcuts()`, `changedShortcuts()`, `usedBy(keys, place)`,
   `checkKeys(id, keys)` → ok or the reason it is refused, `pauseShortcuts()` → resume function (recording; also turns the Mac menu keys off).
+
+### Proved in the real app (2026-12-26, macOS)
+Real key events through `NSApplication::sendEvent`: 16 rounds of 10 keys (⌘K, ⌘S, ⌘E, ⌥⌘K, ⇧⌘A, ⌘W, ⌘M, ⌘C, ⌘A, ⌘Z), menu keys on and off. With a
+capture-phase listener that calls `preventDefault` the page saw all 160, and the menu never fired.
+- **`MenuItem::set_accelerator(None)` does nothing on the Mac** (muda 0.22.3 ignores `None`, no error): the old key keeps working. So
+  `menu_set_shortcuts` and the pause **rebuild the menu** (`menu::build` with the current keys, then `app.set_menu`) on the main thread.
+- In an earlier run, with app overlays open, ⌘C and ⌘A did not reach the page once while the menu keys were on. So recording always
+  switches the menu keys off and does not rely on the page alone.
+- ⌘C, ⌘M, ⌘Q and the like are the system's own menu items. They stay on during recording and are locked keys.
 
 ## Design (Paper file "Thesis App", page "Full Design")
 One design agent, in this order, in one new row at **y 23360**, starting at x 0. Issues 11 (y 20880) and 12 (y 22120) add rows at the same
