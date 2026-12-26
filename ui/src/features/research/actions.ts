@@ -113,14 +113,21 @@ export async function citationPages(
   return pdfPage(from, to);
 }
 
+/** Live citation context without a toast (for background refreshes). */
+export async function loadCitationContext(projectId: string, path: string): Promise<CiteContext | null> {
+  const r = await call(commands.citationsContext(projectId, path));
+  return r.ok ? r.data : null;
+}
+
+export function citationContextMissingToast(): void {
+  toast.show({ title: "Couldn't read the citation setup", meta: "Try again in a moment.", tone: "error" });
+}
+
 /** Live citation context of a target file; shows an error toast when it fails. */
 export async function citationContext(projectId: string, path: string): Promise<CiteContext | null> {
-  const r = await call(commands.citationsContext(projectId, path));
-  if (!r.ok) {
-    toast.show({ title: "Couldn't read the citation setup", meta: r.error.message, tone: "error" });
-    return null;
-  }
-  return r.data;
+  const context = await loadCitationContext(projectId, path);
+  if (!context) citationContextMissingToast();
+  return context;
 }
 
 function noChapterToast(): null {

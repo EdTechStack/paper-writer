@@ -4,6 +4,7 @@ import {
   BLOCK_QUOTE_WORDS,
   citationText,
   escapeLatex,
+  fallbackCiteContext,
   normalizeQuote,
   pagesFromLabels,
   type CitationPages,
@@ -13,6 +14,9 @@ describe("research format", () => {
   it("normalizes ligatures and hyphenation and escapes markup", () => {
     expect(normalizeQuote("ﬁne-\ngrained  re-\n trieval")).toBe("finegrained retrieval");
     expect(escapeLatex("a_b#c")).toBe("a\\_b\\#c");
+    expect(escapeLatex("a\\b^c~d_e%f#g&h{i}$j")).toBe(
+      "a\\textbackslash{}b\\textasciicircum{}c\\textasciitilde{}d\\_e\\%f\\#g\\&h\\{i\\}\\$j",
+    );
     const context: CiteContext = {
       syntax: "typst",
       bib_package: null,
@@ -123,11 +127,21 @@ describe("citationText (Issue 11 §1)", () => {
       `#quote(attribution: [@k[p. 4]], block: true)[${long}]`,
     );
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: long })).toBe(
-      `\\begin{quote}\n\\enquote{${long}}~\\autocite[4]{k}\n\\end{quote}`,
+      `\\begin{quote}\n${long}~\\autocite[4]{k}\n\\end{quote}`,
     );
-    // Block quotes keep their double quotes.
+    // Block quotes keep their quotes (and add no quotation marks around the block).
     const blockWithQuotes = words(39) + ' "kept"';
     expect(citationText({ context: typst("en"), keys: ["k"], quote: blockWithQuotes })).toContain('"kept"');
+    const latexBlock = citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: blockWithQuotes });
+    expect(latexBlock).toBe(`\\begin{quote}\n${blockWithQuotes}~\\autocite[4]{k}\n\\end{quote}`);
+    expect(latexBlock).not.toContain("\\enquote");
+    // German and French double quotes become single marks too; English “…” still works.
+    expect(citationText({ context: typst("de"), keys: ["k"], quote: "„Hallo“ und «Welt» und “Hi”" })).toBe(
+      '"‚Hallo‘ und ‹Welt› und ‘Hi’" @k',
+    );
+    expect(
+      citationText({ context: biblatex("de"), keys: ["k"], pages: page, quote: "„Hallo“ und «Welt» und “Hi”" }),
+    ).toBe("\\enquote{‚Hallo‘ und ‹Welt› und ‘Hi’}~\\autocite[4]{k}");
     // One word less stays inline.
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, quote: words(39) })).toBe(
       `"${words(39)}" @k[p. 4]`,
@@ -138,6 +152,9 @@ describe("citationText (Issue 11 §1)", () => {
     expect(citationText({ context: typst("en"), keys: ["k"], form: "prose" })).toBe('#cite(<k>, form: "prose")');
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, form: "prose" })).toBe(
       '#cite(<k>, form: "prose", supplement: [p. 4])',
+    );
+    expect(citationText({ context: typst("en"), keys: ["a", "b"], form: "prose" })).toBe(
+      '#cite(<a>, form: "prose") #cite(<b>, form: "prose")',
     );
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, form: "prose" })).toBe(
       "\\textcite[4]{k}",
@@ -155,6 +172,18 @@ describe("citationText (Issue 11 §1)", () => {
     expect(citationText({ context: biblatex("en"), keys: ["a", "b"], pages: page })).toBe("\\autocite{a,b}");
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: "  " })).toBe(
       "\\autocite[4]{k}",
+    );
+  });
+
+  it("falls back to a plain citation of the file's syntax", () => {
+    expect(fallbackCiteContext("chapters/03.typ")).toMatchObject({ syntax: "typst", page_wording: "labelled" });
+    expect(fallbackCiteContext("chapters/03.tex")).toMatchObject({
+      syntax: "latex",
+      bib_package: "none",
+      page_wording: "labelled",
+    });
+    expect(citationText({ context: fallbackCiteContext("a.tex"), keys: ["k"], pages: { from: "4" } })).toBe(
+      "\\cite[p.~4]{k}",
     );
   });
 });

@@ -8,7 +8,7 @@
 import { t } from "~/i18n";
 import { KEY_LABELS } from "~/shell/keyboardMap";
 import { call, commands, type CiteContext, type CiteCandidate } from "~/ipc/client";
-import { citationText } from "~/features/research/format";
+import { citationText, fallbackCiteContext } from "~/features/research/format";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { atCiteQuery, citationCommandAt, latexProseAt } from "../../latex/context";
 import { candidateMeta, LIBRARY_GROUP, type LibraryProvider } from "./libraryProvider";
@@ -98,11 +98,17 @@ export function createLatexCitesProvider(
       if (doc && !latexProseAt(doc, req.offset)) return null;
       const list = await library.load(req.projectId);
       if (req.signal.aborted) return null;
-      const context = await deps.context(req.projectId, req.path);
-      if (req.signal.aborted || !context) return null;
-      if (command) return latexCitationResponse(command.from, command.query, list, context, true);
+      let context: CiteContext | null;
+      try {
+        context = await deps.context(req.projectId, req.path);
+      } catch {
+        context = null;
+      }
+      if (req.signal.aborted) return null;
+      const live = context ?? fallbackCiteContext(req.path);
+      if (command) return latexCitationResponse(command.from, command.query, list, live, true);
       const from = req.offset - (at!.length + 1);
-      return latexCitationResponse(from, at!, list, context, false);
+      return latexCitationResponse(from, at!, list, live, false);
     },
   };
 }

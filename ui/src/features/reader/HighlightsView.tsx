@@ -6,14 +6,21 @@ import { t } from "~/i18n";
  * (hover: "Show in paper →"). ⌘C on a focused item copies it as a Typst quote;
  * on the Mac it can also be dragged into another window.
  */
-import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Button, FilterSortButton, toast, type FilterSortSection } from "~/components";
 import { Pencil } from "~/design/icons";
-import { citeTarget, citationContext, pdfPage } from "~/features/research/actions";
+import { citationsVersion } from "~/features/citations/store";
+import {
+  citationContextMissingToast,
+  citeTarget,
+  loadCitationContext,
+  pdfPage,
+} from "~/features/research/actions";
 import { citationText, pagesFromLabels } from "~/features/research/format";
-import { editorNav } from "~/features/write/seams";
+import { settingsDoc } from "~/features/settings/store";
+import { cursorSync, editorNav } from "~/features/write/seams";
 import { isMac, primaryKey } from "~/lib/platform";
-import { call, commands, type HighlightColor, type HighlightDto, type PaperDetail } from "~/ipc/client";
+import { call, commands, events, inTauri, type HighlightColor, type HighlightDto, type PaperDetail } from "~/ipc/client";
 import { now } from "~/shell/stores";
 import { colorVar, editedLabel, noteText, quoted, usedInLabel } from "./format";
 import {
@@ -50,23 +57,38 @@ export function HighlightsView(props: HighlightsViewProps) {
   const [editing, setEditing] = createSignal<string | null>(null);
 
   const all = () => props.store.highlights().data ?? [];
-  const [quoteContext] = createResource(
-    () => props.store.projectId,
-    async (pid) => {
-      const target = await citeTarget(pid);
-      return target ? await citationContext(pid, target.path) : null;
-    },
-  );
+  const pid = () => props.store.projectId;
+  const [docTick, setDocTick] = createSignal(0);
+  const contextKey = () =>
+    [
+      pid(),
+      cursorSync()?.projectId === pid() ? (cursorSync()?.path ?? "") : "",
+      citationsVersion(pid()),
+      docTick(),
+      JSON.stringify(settingsDoc().citations ?? {}),
+    ].join("\u0000");
+  // Refresh when the cursor target, a document/library save or settings can have changed it.
+  const [quoteContext] = createResource(contextKey, async (key) => {
+    const id = key.split("\u0000")[0]!;
+    const cursor = cursorSync();
+    const path = cursor && cursor.projectId === id ? cursor.path : ((await citeTarget(id))?.path ?? "");
+    const context = await loadCitationContext(id, path);
+    return { key, context };
+  });
+  const currentContext = () => {
+    const r = quoteContext();
+    return r && r.key === contextKey() ? r.context : null;
+  };
   const [printed] = createResource(
-    () => [props.store.projectId, props.detail.row.citekey] as const,
-    async ([pid, citekey]) => {
-      const r = await call(commands.libraryPrintedPages(pid, citekey));
+    () => [pid(), props.detail.row.citekey, docTick()] as const,
+    async ([id, citekey]) => {
+      const r = await call(commands.libraryPrintedPages(id, citekey));
       return r.ok ? r.data.labels : null;
     },
   );
-  const quoteOf = (h: HighlightDto) => {
-    const context = quoteContext();
-    if (!context) return "";
+  const quoteOf = (h: HighlightDto): string | null => {
+    const context = currentContext();
+    if (!context) return null;
     const labels = printed();
     return citationText({
       context,
@@ -76,6 +98,25 @@ export function HighlightsView(props: HighlightsViewProps) {
       form: "normal",
     });
   };
+  if (inTauri) {
+    const mine = (projectId: string) => projectId === props.store.projectId;
+    const changed = (path: string) => /\.(typ|tex|bib)$/i.test(path);
+    const offs = [
+      events.docPatched.listen((e) => {
+        if (mine(e.payload.project_id) && changed(e.payload.path)) setDocTick((n) => n + 1);
+      }),
+      events.docSaved.listen((e) => {
+        if (mine(e.payload.project_id) && changed(e.payload.path)) setDocTick((n) => n + 1);
+      }),
+      events.fsChanged.listen((e) => {
+        if (mine(e.payload.project_id) && e.payload.paths.some(changed)) setDocTick((n) => n + 1);
+      }),
+      events.libraryChanged.listen((e) => {
+        if (mine(e.payload.project_id)) setDocTick((n) => n + 1);
+      }),
+    ];
+    onCleanup(() => offs.forEach((p) => void p.then((f) => f())));
+  }
   const counts = createMemo(() => highlightCounts(all()));
   const filtered = createMemo(() => filterHighlights(all(), show()));
   const groups = createMemo(() => groupHighlights(filtered(), sort()));
@@ -197,7 +238,7 @@ function Item(props: {
   onSave: (note: string) => void;
   onCancel: () => void;
   onShow: () => void;
-  quote: () => string;
+  quote: () => string | null;
 }) {
   const used = () => usedInLabel(props.h.used_in);
   const edited = () => editedLabel(props.h, now());
@@ -211,7 +252,12 @@ function Item(props: {
       onFocus={props.onSelect}
       onDragStart={(e) => {
         const text = props.quote();
-        if (text) e.dataTransfer?.setData("text/plain", text);
+        if (!text) {
+          e.preventDefault();
+          citationContextMissingToast();
+          return;
+        }
+        e.dataTransfer?.setData("text/plain", text);
       }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -219,7 +265,10 @@ function Item(props: {
         else if (primaryKey(e) && e.key.toLowerCase() === "c" && !getSelection()?.toString()) {
           e.preventDefault();
           const text = props.quote();
-          if (!text) return;
+          if (!text) {
+            citationContextMissingToast();
+            return;
+          }
           void navigator.clipboard.writeText(text).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
         }
       }}

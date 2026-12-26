@@ -14,7 +14,7 @@
  */
 import { t, tn } from "~/i18n";
 import { call, commands, events, inTauri, type CiteCandidate, type CiteContext } from "~/ipc/client";
-import { citationText } from "~/features/research/format";
+import { citationText, fallbackCiteContext } from "~/features/research/format";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
 import { isMac } from "~/lib/platform";
@@ -40,14 +40,7 @@ export type LibraryDeps = {
   autocomplete?: () => boolean;
 };
 
-const DEFAULT_CONTEXT: CiteContext = {
-  syntax: "typst",
-  bib_package: null,
-  csquotes: false,
-  style: "apa",
-  page_wording: "labelled",
-  language: "en",
-};
+const DEFAULT_CONTEXT: CiteContext = fallbackCiteContext("main.typ");
 
 const defaultDeps: LibraryDeps = {
   candidates: async (pid) => {
@@ -166,9 +159,15 @@ export function createLibraryProvider(deps: LibraryDeps = defaultDeps): LibraryP
       if (query.includes(":")) return null;
       const list = loaded.get(req.projectId) ?? (await load(req.projectId));
       if (req.signal.aborted) return null;
-      const context = (await deps.context?.(req.projectId, req.path)) ?? null;
-      if (req.signal.aborted || !context) return null;
-      return libraryResponse(req, query, list, context);
+      let context: CiteContext | null;
+      try {
+        context = (await deps.context?.(req.projectId, req.path)) ?? null;
+      } catch {
+        context = null;
+      }
+      if (req.signal.aborted) return null;
+      // A failed context command still leaves a plain citation of the file's syntax.
+      return libraryResponse(req, query, list, context ?? fallbackCiteContext(req.path));
     },
   };
 }

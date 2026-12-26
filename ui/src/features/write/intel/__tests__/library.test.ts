@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import type { BibEntryDto, CiteCandidate } from "~/ipc/client";
+import type { BibEntryDto, CiteCandidate, HighlightDto } from "~/ipc/client";
 import type { CompletionRequest } from "../../seams";
 import { citeKeyAt } from "../citeKey";
 import {
@@ -143,6 +143,13 @@ describe("library @ provider (03I)", () => {
     return m;
   }
 
+  it("falls back to a plain citation when the context command fails", async () => {
+    const lib = createLibraryProvider({ candidates: async () => LIB, context: async () => null, autocomplete: () => true });
+    const r = await lib.complete(req("@cor"));
+    expect(r?.rows[0]?.apply).toBe("@corrigan2024segmentlevel");
+    expect(r?.rows[0]?.alternatives?.alt).toBe("@corrigan2024segmentlevel[p. ${}]");
+  });
+
   it("answers @asa within 30 ms on the reference library (128 papers)", async () => {
     expect(await medianMs(128)).toBeLessThan(30);
   });
@@ -171,6 +178,38 @@ describe("⌥↩ with page", () => {
     expect(view.state.doc.toString()).toBe("x @corrigan2024segmentlevel[p. ]");
     expect(view.state.selection.main.head).toBe("x @corrigan2024segmentlevel[p. ".length);
     off();
+    view.destroy();
+  });
+});
+
+describe("insertQuote with a context captured by the picker", () => {
+  it("replaces the typed query synchronously, even if the buffer moved on", async () => {
+    const { insertQuote } = await import("../library");
+    const { EditorView } = await import("@codemirror/view");
+    const { EditorState } = await import("@codemirror/state");
+    const view = new EditorView({ state: EditorState.create({ doc: "x @cor" }) });
+    const context = { ...CTX, style: "chicago-author-date", page_wording: "bare" as const };
+    const highlight = {
+      id: "h1",
+      citekey: "corrigan2024segmentlevel",
+      page: 1,
+      color: "yellow",
+      kind: "text",
+      text: "the whole output",
+      rects: [],
+      section: null,
+      note: null,
+      note_cites: [],
+      used_in: [],
+      created: "2026-11-10T10:00:00Z",
+      edited: null,
+      not_found: false,
+    } as HighlightDto;
+    insertQuote(
+      { view, projectId: "p", context, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
+      highlight,
+    );
+    expect(view.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel[2]');
     view.destroy();
   });
 });

@@ -46,14 +46,21 @@ fn requested_style<'a>(req: &'a ScaffoldRequest, manifest: &TemplateManifest, en
     if id.is_empty() {
         return None;
     }
-    let template_can = manifest.typography.as_ref().is_some_and(|ty| !ty.citation_styles.is_empty());
-    if !template_can {
+    let style = tw_core::citation::style_by_id(id)?;
+    let ty = manifest.typography.as_ref()?;
+    if ty.citation_styles.is_empty() {
         return None;
     }
-    let style = tw_core::citation::style_by_id(id)?;
     match engine {
         EngineKind::Typst => style.typst_name.is_some().then_some(id),
-        EngineKind::Latex => style.biblatex.is_some().then_some(id),
+        // Until the LaTeX slice installs packages, only package-free biblatex
+        // styles the template already lists are safe for a new project.
+        EngineKind::Latex => style
+            .biblatex
+            .as_ref()
+            .is_some_and(|b| b.package.is_none())
+            .then_some(id)
+            .filter(|id| ty.citation_styles.iter().any(|s| s == id)),
     }
 }
 
@@ -919,6 +926,10 @@ mod tests {
         l.citation_style = Some("harvard-cite-them-right".into());
         let s = scaffold_project(&l).unwrap();
         assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"), "LaTeX cannot do Harvard");
+        // APA needs biblatex-apa: not written until the LaTeX slice installs packages.
+        l.citation_style = Some("apa".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"), "no biblatex-apa yet");
     }
 
     #[test]
