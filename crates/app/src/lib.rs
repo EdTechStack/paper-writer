@@ -217,6 +217,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::library::library_export_bibtex,
             commands::library::library_add_to_project,
             commands::library::library_merge,
+            commands::library::library_printed_pages,
+            commands::library::library_set_first_page,
             commands::library::library_download_pdf,
             commands::library::library_download_missing,
             commands::library::library_choose_pdf,

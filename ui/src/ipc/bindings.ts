@@ -399,6 +399,10 @@ export const commands = {
 	libraryAddToProject: (fromProject: string, citekeys: string[], toProject: string) => typedError<number, AppError>(__TAURI_INVOKE("library_add_to_project", { fromProject, citekeys, toProject })),
 	/**  Merge duplicates (`merge` is folded into `keep`; its citations are rewritten). */
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
+	/**  §5: printed label of every PDF page and where the labels come from. */
+	libraryPrintedPages: (projectId: string, citekey: string) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_printed_pages", { projectId, citekey })),
+	/**  §5: "This page is printed as page …" (`printed = None` clears the manual value). */
+	librarySetFirstPage: (projectId: string, citekey: string, pdfPage: number, printed: string | null) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_set_first_page", { projectId, citekey, pdfPage, printed })),
 	/**  §8: download one paper's missing PDF (source_url, arXiv or open-access DOI). */
 	libraryDownloadPdf: (projectId: string, citekey: string) => typedError<PaperDetail, AppError>(__TAURI_INVOKE("library_download_pdf", { projectId, citekey })),
 	/**  §8: "Download missing PDFs (12)" — queued in the background, progress on `import://progress`. */
@@ -3111,6 +3115,15 @@ export type PreviewWindowState = {
 	height: number | null,
 	/**  1.0 = 100 %; `None` = fit width. */
 	zoom: number | null,
+};
+
+export type PrintedPageSource = "manual" | "label" | "entry" | "pdf";
+
+export type PrintedPages = {
+	/**  One printed label per PDF page; empty = no printed page (web page, no PDF). */
+	labels: string[],
+	/**  Which rule produced the labels; `None` when there are no labels. */
+	source: PrintedPageSource | null,
 };
 
 /**  `profile.toml`, filled during onboarding 11B (all fields optional: "I'll do this later"). */

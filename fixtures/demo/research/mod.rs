@@ -148,6 +148,9 @@ pub struct HlSpec {
     pub section: Option<String>,
 }
 
+/// Demo paper whose PDF carries printed page labels (its `pages` range start).
+pub const LABELED_PAPER: &str = "brattle2024input";
+
 /// Everything about one paper besides its catalogue row.
 #[derive(Debug, Clone)]
 pub struct PaperPlan {
@@ -300,7 +303,13 @@ pub fn build_paper(r: &Row, plan: PaperPlan, pdfs: &mut BTreeMap<String, Vec<u8>
             ..Default::default()
         });
     }
-    let primary = pdf::build(&streams, r.title, &short_authors(r));
+    let labeled_start = (r.key == LABELED_PAPER)
+        .then(|| r.pages.and_then(|p| p.split("--").next()).and_then(|s| s.trim().parse::<u32>().ok()))
+        .flatten();
+    let primary = match labeled_start {
+        Some(start) => pdf::build_with_page_labels(&streams, r.title, &short_authors(r), start),
+        None => pdf::build(&streams, r.title, &short_authors(r)),
+    };
     let label = if plan.versions.is_empty() {
         match r.arxiv {
             Some(_) => format!("arXiv v{}", 1 + text::fnv(r.key) % 3),

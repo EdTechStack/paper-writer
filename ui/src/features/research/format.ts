@@ -12,6 +12,20 @@ export const BLOCK_QUOTE_WORDS = 40;
 /** Page text for one citation: printed pages as text (`null` = no page). */
 export type CitationPages = { from: string; to?: string } | null;
 
+/**
+ * Printed pages for PDF page `from` (0-based) to `to`, from `labels` (one per PDF
+ * page). An empty label means no printed number on that page (cover sheet, web page).
+ * If only one end of a two-page selection has a number, cite that page alone.
+ */
+export function pagesFromLabels(labels: readonly string[], from: number, to = from): CitationPages {
+  const first = labels[from]?.trim() ?? "";
+  const last = to !== from ? (labels[to]?.trim() ?? "") : "";
+  if (!first && !last) return null;
+  if (!first) return { from: last };
+  if (!last) return { from: first };
+  return first === last ? { from: first } : { from: first, to: last };
+}
+
 /** `normal` = parenthetical citation, `prose` = inside a sentence ("Khan (2018) shows"). */
 export type CitationForm = "normal" | "prose";
 

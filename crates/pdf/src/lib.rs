@@ -142,6 +142,8 @@ impl PdfEngine {
                 doc.metadata().get(t).map(|m| text::collapse_ws(&normalize_text(m.value()))).filter(|s| !s.is_empty())
             };
             use pdfium_render::prelude::PdfDocumentMetadataTagType as Tag;
+            let page_labels =
+                meaningful_page_labels(doc.pages().iter().map(|p| p.label().map(str::to_string)).collect());
             let meta_title = meta(Tag::Title);
             let meta_author = meta(Tag::Author);
             let meta_subject = meta(Tag::Subject).unwrap_or_default();
@@ -186,6 +188,7 @@ impl PdfEngine {
                 first_pages_text,
                 has_text,
                 outline,
+                page_labels,
             })
         })?;
         // Info dict first, XMP fills the gaps; text DOIs lose to declared ones.
@@ -354,6 +357,17 @@ impl PdfEngine {
     }
 }
 
+/// Page labels worth showing: one non-empty label per page, and not just the default
+/// 1, 2, 3… sequence (a PDF without `/PageLabels`).
+fn meaningful_page_labels(raw: Vec<Option<String>>) -> Option<Vec<String>> {
+    if raw.is_empty() || raw.iter().any(|l| l.as_deref().is_none_or(|s| s.trim().is_empty())) {
+        return None;
+    }
+    let labels: Vec<String> = raw.into_iter().map(Option::unwrap).collect();
+    let default = labels.iter().enumerate().all(|(i, l)| *l == (i + 1).to_string());
+    (!default).then_some(labels)
+}
+
 fn check_scale(scale: f32) -> AppResult<()> {
     if scale.is_finite() && (MIN_SCALE..=MAX_SCALE).contains(&scale) {
         Ok(())
@@ -433,6 +447,22 @@ mod tests {
         assert!(looks_like_filename("Microsoft Word - draft3.docx"));
         assert!(looks_like_filename("main.dvi"));
         assert!(!looks_like_filename("External Interfaces Learned from Self-Labelled Text"));
+    }
+
+    #[test]
+    fn default_or_missing_page_labels_are_none() {
+        assert_eq!(meaningful_page_labels(vec![]), None);
+        assert_eq!(meaningful_page_labels(vec![Some("1".into()), Some("2".into())]), None);
+        assert_eq!(meaningful_page_labels(vec![Some("1".into()), None]), None);
+        assert_eq!(meaningful_page_labels(vec![Some("".into()), Some("2".into())]), None);
+        assert_eq!(
+            meaningful_page_labels(vec![Some("i".into()), Some("ii".into())]),
+            Some(vec!["i".into(), "ii".into()])
+        );
+        assert_eq!(
+            meaningful_page_labels(vec![Some("Cover".into()), Some("2".into())]),
+            Some(vec!["Cover".into(), "2".into()])
+        );
     }
 
     #[test]

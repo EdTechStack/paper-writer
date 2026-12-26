@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampDrag, hitTestWord, lineBoxes, offsetInWord } from "../selection";
+import { clampDrag, hitTestWord, lineBoxes, offsetInWord, selectionPageRange } from "../selection";
 import type { Word } from "../textLayer";
 
 const w = (text: string, x: number, y: number, width: number, line: number): Word => ({ text, x, y, w: width, h: 12, line });
@@ -67,5 +67,40 @@ describe("reader drag hit test (4b #5)", () => {
     expect(clampDrag(1, 3, false)).toBe(1);
     expect(clampDrag(1, 3, true)).toBe(3);
     expect(clampDrag(3, 1, false)).toBe(1);
+  });
+});
+
+describe("selection page range (Issue 11 §5, G6)", () => {
+  function pageEl(page: number, text: string) {
+    const el = document.createElement("div");
+    el.dataset.page = String(page);
+    const t = document.createTextNode(text);
+    el.appendChild(t);
+    return { el, t };
+  }
+
+  it("finds the last page of a selection over two pages", () => {
+    const a = pageEl(1, "first page words");
+    const b = pageEl(2, "second page words");
+    document.body.append(a.el, b.el);
+    const range = document.createRange();
+    range.setStart(a.t, 3);
+    range.setEnd(b.t, 4);
+    expect(selectionPageRange(range)).toEqual({ page: 1, lastPage: 2 });
+    // A selection inside one page stays on that page.
+    const one = document.createRange();
+    one.setStart(a.t, 2);
+    one.setEnd(a.t, 8);
+    expect(selectionPageRange(one)).toEqual({ page: 1, lastPage: 1 });
+    // Outside any page → null.
+    const loose = document.createTextNode("loose");
+    document.body.append(loose);
+    const outside = document.createRange();
+    outside.setStart(loose, 0);
+    outside.setEnd(loose, 2);
+    expect(selectionPageRange(outside)).toBeNull();
+    a.el.remove();
+    b.el.remove();
+    loose.remove();
   });
 });

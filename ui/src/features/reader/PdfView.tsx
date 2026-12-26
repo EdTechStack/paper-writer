@@ -45,7 +45,7 @@ import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
 import { SelectionPill } from "./SelectionPill";
-import { clampDrag, hitTestWord } from "./selection";
+import { clampDrag, hitTestWord, selectionPageRange } from "./selection";
 import type { ReaderState } from "./state";
 import { lastColor, setLastColor, type PaperStore } from "./store";
 import { contextOf, pageText, wordsOf, type Word } from "./textLayer";
@@ -72,7 +72,8 @@ export type PdfViewProps = {
   initialY?: number;
   /** "Quote in Ch 3". */
   quoteLabel: string;
-  onQuote: (h: HighlightDto) => void;
+  /** `lastPage` is set when the quoted selection spans two pages. */
+  onQuote: (h: HighlightDto, lastPage?: number) => void;
   /** Called once the first page is sharp (screen gates). */
   onReady?: () => void;
   /** Extra content inside the page column (03H margin badges). */
@@ -83,7 +84,7 @@ export type PdfViewProps = {
   initialFit?: boolean;
 };
 
-type NewSelection = { page: number; rects: Box[]; text: string };
+type NewSelection = { page: number; lastPage: number; rects: Box[]; text: string };
 type Pill = { kind: "new"; sel: NewSelection } | { kind: "existing"; id: string };
 
 /** Left edge of the column inside the reader body (`[data-reader-body]`), for margin leaders. `width` only makes the caller re-run it on resize. */
@@ -592,12 +593,13 @@ export function PdfView(props: PdfViewProps) {
     }
   };
 
-  /** The selection's rects on its first page, in pt. */
+  /** The selection's rects on its first page, in pt; `lastPage` remembers a two-page range. */
   function readSelection(range: Range): NewSelection | null {
+    const rangePages = selectionPageRange(range);
     const startEl = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) as Element | null;
     const pageEl = startEl?.closest<HTMLElement>("[data-page]");
-    if (!pageEl) return null;
-    const page = Number(pageEl.dataset.page);
+    if (!pageEl || !rangePages) return null;
+    const { page, lastPage } = rangePages;
     const layerEl = pageEl.querySelector("[data-text-layer]");
     const origin = pageEl.getBoundingClientRect();
     const spans = layerEl ? [...layerEl.children] : [];
@@ -622,7 +624,7 @@ export function PdfView(props: PdfViewProps) {
     );
     const text = normalizeQuote(range.toString());
     if (!pdfRects.length || !text) return null;
-    return { page, rects: pdfRects, text };
+    return { page, lastPage, rects: pdfRects, text };
   }
 
   function openSectionDraft(ns: NewSelection) {
@@ -692,7 +694,7 @@ export function PdfView(props: PdfViewProps) {
       const p = pill();
       if (p?.kind === "new") {
         const h = await createFrom(p.sel, lastColor());
-        if (h) props.onQuote(h);
+        if (h) props.onQuote(h, p.sel.lastPage);
       } else if (p?.kind === "existing") {
         const h = pillHighlight();
         setPill(null);

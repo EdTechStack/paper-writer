@@ -12,7 +12,7 @@ import { overlayRoot } from "~/components/lib/overlay";
 import { openAddPaper } from "~/features/research/addPaperRequest";
 import { t } from "~/i18n";
 import { citationContext, pdfPage } from "~/features/research/actions";
-import { citationText } from "~/features/research/format";
+import { citationText, pagesFromLabels } from "~/features/research/format";
 import { cachedPaper, paperActions, paperPopoverTheme, renderPaperPopover } from "~/features/research/paperPopover";
 import { call, commands, type CiteContext, type HighlightDto } from "~/ipc/client";
 import { registerCompletionProvider, registerEditorExtension, type CompletionRow, type EditorContext } from "../seams";
@@ -29,6 +29,8 @@ type Picker = {
   view: EditorView;
   projectId: string;
   context: CiteContext;
+  /** Printed labels of the paper's PDF (null = command failed → PDF page fallback). */
+  labels?: string[] | null;
   citekey: string;
   from: number;
   to: number;
@@ -69,11 +71,15 @@ function PickerHost() {
 }
 
 /** Replace the typed `@query` with the quote and record the anchor on the highlight. */
-export function insertQuote(p: Pick<Picker, "view" | "projectId" | "context" | "citekey" | "from" | "to">, h: HighlightDto) {
+export function insertQuote(
+  p: Pick<Picker, "view" | "projectId" | "context" | "labels" | "citekey" | "from" | "to">,
+  h: HighlightDto,
+) {
+  const pages = p.labels ? pagesFromLabels(p.labels, h.page) : pdfPage(h.page);
   const text = citationText({
     context: p.context,
     keys: [p.citekey],
-    pages: pdfPage(h.page),
+    pages,
     quote: h.kind === "area" ? null : h.text,
     form: "normal",
   });
@@ -107,9 +113,13 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
     view.dispatch({ changes: { from, to, insert: row.apply }, selection: { anchor: from + row.apply.length } });
     return;
   }
-  // Read the live context before the picker opens, so choosing a highlight inserts synchronously.
-  const context = await citationContext(ctx.projectId, ctx.path());
+  // Read the live context and printed pages before the picker opens, so choosing a highlight inserts synchronously.
+  const [context, printed] = await Promise.all([
+    citationContext(ctx.projectId, ctx.path()),
+    call(commands.libraryPrintedPages(ctx.projectId, key)),
+  ]);
   if (!context) return;
+  const labels = printed.ok ? printed.data.labels : null;
   const c = view.coordsAtPos(from);
   if (!hostMounted) {
     hostMounted = true;
@@ -121,6 +131,7 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
     view,
     projectId: ctx.projectId,
     context,
+    labels,
     citekey: key,
     from,
     to,

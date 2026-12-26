@@ -212,6 +212,47 @@ describe("insertQuote with a context captured by the picker", () => {
     expect(view.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel[2]');
     view.destroy();
   });
+
+  it("uses printed pages already loaded by the picker, synchronously, and no page on an empty label", async () => {
+    const { insertQuote } = await import("../library");
+    const { EditorView } = await import("@codemirror/view");
+    const { EditorState } = await import("@codemirror/state");
+    const context = { ...CTX, style: "chicago-author-date", page_wording: "bare" as const };
+    const highlight = (page: number) =>
+      ({
+        id: "h1",
+        citekey: "corrigan2024segmentlevel",
+        page,
+        color: "yellow",
+        kind: "text",
+        text: "the whole output",
+        rects: [],
+        section: null,
+        note: null,
+        note_cites: [],
+        used_in: [],
+        created: "2026-11-10T10:00:00Z",
+        edited: null,
+        not_found: false,
+      }) as HighlightDto;
+    const labels = ["", "", "10", "11"];
+
+    const view = new EditorView({ state: EditorState.create({ doc: "x @cor" }) });
+    insertQuote(
+      { view, projectId: "p", context, labels, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
+      highlight(3),
+    );
+    expect(view.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel[11]');
+    view.destroy();
+
+    const cover = new EditorView({ state: EditorState.create({ doc: "x @cor" }) });
+    insertQuote(
+      { view: cover, projectId: "p", context, labels, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
+      highlight(0),
+    );
+    expect(cover.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel');
+    cover.destroy();
+  });
 });
 
 describe("@key hover target", () => {

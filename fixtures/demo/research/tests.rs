@@ -453,6 +453,37 @@ fn placeholders_open_in_pdfium_with_text_under_the_rects() {
 }
 
 #[test]
+fn demo_has_a_labeled_pdf_and_a_matching_pages_range() {
+    let lib = master();
+    let brattle = lib.paper("brattle2024input").unwrap();
+    let b_att = brattle.primary_pdf().unwrap();
+    let b_bytes = &lib.pdfs[&b_att.sha];
+    assert!(String::from_utf8_lossy(b_bytes).contains("/PageLabels"));
+    // One demo paper whose `pages` range has exactly as many pages as its PDF.
+    let ashcombe = lib.paper("ashcombe2017layered").unwrap();
+    assert_eq!(ashcombe.pages.as_deref(), Some("1672--1682"));
+    let a_att = ashcombe.primary_pdf().unwrap();
+    assert_eq!(a_att.pages, 11);
+
+    let engine = ::pdf::PdfEngine::global();
+    if engine.library_path().is_none() {
+        eprintln!("PDFium not found: skipped label check");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let b_path = dir.path().join("brattle.pdf");
+    std::fs::write(&b_path, b_bytes).unwrap();
+    let b_info = engine.info(&b_path).unwrap();
+    assert_eq!(b_info.page_count, 17);
+    assert_eq!(b_info.page_labels, Some((6791..=6807).map(|n| n.to_string()).collect::<Vec<_>>()));
+    let a_path = dir.path().join("ashcombe.pdf");
+    std::fs::write(&a_path, &lib.pdfs[&a_att.sha]).unwrap();
+    let a_info = engine.info(&a_path).unwrap();
+    assert_eq!(a_info.page_count, 11);
+    assert_eq!(a_info.page_labels, None, "plain PDF uses its pages range");
+}
+
+#[test]
 fn chapter_3_stays_at_60_percent() {
     // 03A shows "60%" for chapter 3 (sidebar: typst-tools count; home card: store estimate).
     let dir = crate::masters_thesis_fixture_dir();
