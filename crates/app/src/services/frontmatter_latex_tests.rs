@@ -44,6 +44,7 @@ fn project(template: &str, variant: Option<&str>, kind: ProjectKind) -> Demo {
         params: params.clone(),
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
+        citation_style: None,
     })
     .unwrap();
     let root = tmp.path().join("sparse-dense");

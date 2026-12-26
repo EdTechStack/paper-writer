@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use chrono::{Datelike, NaiveDate};
 use latex_tools::escape_text;
 use tw_core::profile::{Degree, Profile};
-use tw_core::project::{BibTool, CreateProjectParams, Language, LatexCompiler, LatexSpec, ProjectKind};
+use tw_core::project::{BibTool, CreateProjectParams, EngineKind, Language, LatexCompiler, LatexSpec, ProjectKind};
 use tw_core::{AppError, AppResult};
 
 use crate::package::{Field, LatexTemplate, TemplateManifest, tw_package_spec};
@@ -35,6 +35,26 @@ pub struct ScaffoldRequest {
     pub profile: Profile,
     /// `<components>/` root (templates are installed under `templates/<id>/<version>/`).
     pub components_dir: PathBuf,
+    /// Preferred citation style from Settings (Issue 11 G2); `None` = template default.
+    pub citation_style: Option<String>,
+}
+
+/// The requested style, only when the template has a citation-style slot and
+/// the engine can print that style.
+fn requested_style<'a>(req: &'a ScaffoldRequest, manifest: &TemplateManifest, engine: EngineKind) -> Option<&'a str> {
+    let id = req.citation_style.as_deref()?.trim();
+    if id.is_empty() {
+        return None;
+    }
+    let template_can = manifest.typography.as_ref().is_some_and(|ty| !ty.citation_styles.is_empty());
+    if !template_can {
+        return None;
+    }
+    let style = tw_core::citation::style_by_id(id)?;
+    match engine {
+        EngineKind::Typst => style.typst_name.is_some().then_some(id),
+        EngineKind::Latex => style.biblatex.is_some().then_some(id),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -295,7 +315,9 @@ fn apply_latex_defaults(
                 true,
             );
         }
-        if let Some(style) = ty.citation_styles.first() {
+        if let Some(style) =
+            requested_style(req, manifest, EngineKind::Latex).or_else(|| ty.citation_styles.first().map(String::as_str))
+        {
             changed_settings |= patch_latex_settings(
                 &mut settings,
                 crate::latex_config::LatexTarget::Key("citation-style"),
@@ -585,7 +607,7 @@ fn muenster_config(
         ("front-matter".into(), Value::Dict(fm)),
         ("body-font".into(), Value::Auto),
         ("body-size".into(), Value::Int(11)),
-        ("citation-style".into(), s("ieee")),
+        ("citation-style".into(), s(default_citation_style(req, manifest, EngineKind::Typst))),
     ]
 }
 
@@ -627,8 +649,15 @@ fn generic_config(
         ("front-matter".into(), Value::Dict(fm)),
         ("body-font".into(), Value::Auto),
         ("body-size".into(), Value::Int(11)),
-        ("citation-style".into(), s("ieee")),
+        ("citation-style".into(), s(default_citation_style(req, manifest, EngineKind::Typst))),
     ]
+}
+
+/// Template default style for a new project, overridden by a valid Settings choice.
+fn default_citation_style<'a>(req: &'a ScaffoldRequest, manifest: &'a TemplateManifest, engine: EngineKind) -> &'a str {
+    requested_style(req, manifest, engine)
+        .or_else(|| manifest.typography.as_ref().and_then(|t| t.citation_styles.first().map(String::as_str)))
+        .unwrap_or("ieee")
 }
 
 fn render_template_typ(manifest: &TemplateManifest, config: &[(String, Value)]) -> String {
@@ -684,6 +713,7 @@ mod tests {
                 ..Default::default()
             },
             components_dir: PathBuf::from("/nonexistent-components"),
+            citation_style: None,
         }
     }
 
@@ -838,6 +868,57 @@ mod tests {
             assert!(!s.latex.as_ref().unwrap().shell_escape);
             assert!(!s.files.iter().any(|f| f.path == Path::new("settings.tex")) || id == "acl-paper");
         }
+    }
+
+    fn scaffold_hash(s: &Scaffold) -> u64 {
+        let mut h = 1469598103934665603u64;
+        for f in &s.files {
+            for b in f.path.to_string_lossy().as_bytes().iter().chain(&[0]).chain(f.contents.iter()) {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(1099511628211);
+            }
+        }
+        h
+    }
+
+    #[test]
+    fn default_project_is_byte_identical_to_0_9_0() {
+        // Hashes captured before Issue 11 changed scaffold.rs.
+        let a =
+            scaffold_project(&req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En)).unwrap();
+        let b = scaffold_project(&req(ProjectKind::Paper, "plain-report", None, Language::En)).unwrap();
+        let mut r = req(ProjectKind::MastersThesis, "latex-thesis", Some("master"), Language::En);
+        r.params.engine = EngineKind::Latex;
+        let c = scaffold_project(&r).unwrap();
+        assert_eq!(scaffold_hash(&a), 12069280384884877403);
+        assert_eq!(scaffold_hash(&b), 1365352378629888595);
+        assert_eq!(scaffold_hash(&c), 13816478150860531850);
+    }
+
+    #[test]
+    fn settings_style_changes_new_projects_when_the_engine_can_do_it() {
+        let mut r = req(ProjectKind::Paper, "plain-report", None, Language::En);
+        r.citation_style = Some("apa".into());
+        let s = scaffold_project(&r).unwrap();
+        assert!(file(&s, "template.typ").contains("  citation-style: \"apa\",\n"));
+        r.citation_style = Some("authoryear".into());
+        let s = scaffold_project(&r).unwrap();
+        assert!(file(&s, "template.typ").contains("  citation-style: \"ieee\",\n"), "Typst cannot do authoryear");
+        r.citation_style = Some("nope".into());
+        let s = scaffold_project(&r).unwrap();
+        assert!(file(&s, "template.typ").contains("  citation-style: \"ieee\",\n"));
+
+        let mut l = req(ProjectKind::MastersThesis, "latex-thesis", Some("master"), Language::En);
+        l.params.engine = EngineKind::Latex;
+        l.citation_style = Some("numeric".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{numeric}"));
+        l.citation_style = Some("authoryear".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"));
+        l.citation_style = Some("harvard-cite-them-right".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"), "LaTeX cannot do Harvard");
     }
 
     #[test]

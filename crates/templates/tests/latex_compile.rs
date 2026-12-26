@@ -49,6 +49,7 @@ fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Languag
             ..Default::default()
         },
         components_dir: PathBuf::from("/nonexistent-components"),
+        citation_style: None,
     }
 }
 
@@ -178,6 +179,62 @@ fn write_template_previews() {
         let name = variant.unwrap_or("default");
         std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
     }
+}
+
+/// The text `citationText` writes for a biblatex inline/block quote (see
+/// `ui/src/features/research/__tests__/format.test.ts`): csquotes is loaded by
+/// `twthesis.sty` and biblatex gets bare pages with `--` ranges.
+#[test]
+fn inserted_biblatex_quote_compiles_in_latex_thesis() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let scaffold =
+        scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, Language::En)).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    write(&scaffold, tmp.path());
+    let chapter = tmp.path().join("chapters/01-introduction.tex");
+    let long = "Retrieval grounds an answer in the selected passages so a reader can check every claim against the source text.";
+    let mut text = std::fs::read_to_string(&chapter).unwrap();
+    text.push_str(&format!(
+        "\nAn inline quote: \\enquote{{Selecting evidence matters}}~\\autocite[4]{{abernathy2020selecting}}.\n\n\\begin{{quote}}\n\\enquote{{{long}}}~\\autocite[4455--4456]{{abernathy2020selecting}}\n\\end{{quote}}\n"
+    ));
+    std::fs::write(&chapter, text).unwrap();
+    compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap();
+}
+
+/// A natbib document without csquotes gets `\citep[p.~4]{key}` and TeX quotes.
+#[test]
+fn inserted_natbib_quote_compiles() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::write(
+        root.join("main.tex"),
+        "\\documentclass{article}\n\\usepackage[round]{natbib}\n\\begin{document}\n\
+         Citations: \\citep{khan2018} and \\citep[p.~4]{khan2018}.\n\n\
+         Inline: ``the whole output''~\\citep[p.~4]{khan2018}.\n\n\
+         German: ``die ganze Ausgabe''~\\citep[S.~4]{khan2018}.\n\n\
+         \\begin{quote}\n``A longer quotation that becomes a block quote in the document.''~\\citep[4455--4456]{khan2018}\n\\end{quote}\n\n\
+         Plain: \\cite[p.~4]{khan2018}\n\
+         \\bibliographystyle{plainnat}\n\\bibliography{refs}\n\\end{document}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("refs.bib"),
+        "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  year = {2018}\n}\n",
+    )
+    .unwrap();
+    let spec = LatexSpec {
+        compiler: tw_core::project::LatexCompiler::Pdflatex,
+        bibliography: tw_core::project::BibTool::Bibtex,
+        shell_escape: false,
+    };
+    compile(&bin, root, spec, "main.tex").unwrap();
 }
 
 #[test]

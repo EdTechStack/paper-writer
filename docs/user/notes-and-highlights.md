@@ -58,10 +58,12 @@ Press **⌥⌘N** from anywhere to create a note. **Pin** keeps important notes 
 With a highlight selected, choose **Quote in Chapter** or press **Q**. Paper Writer inserts a quote into the open chapter at your last cursor:
 
 - short passages become an inline quote with the citation and page,
-- longer passages become a block quote with attribution,
+- passages of 40 words or more become a block quote with attribution,
 - the highlight records where it was used, and the underline shows up in the reader and the Notes pane.
 
-Every insertion shows an undo toast. If the editor is visible, it scrolls to and flashes the inserted text. LaTeX projects receive the matching LaTeX command.
+The text fits the document: Typst gets `@key[…]`, LaTeX gets the right citation command (`\autocite` with biblatex, `\citep` with natbib, `\cite` with plain BibTeX). LaTeX quotes use `\enquote{…}` when csquotes is loaded, otherwise TeX quotes; block quotes use the `quote` environment. Pages follow the document language and style. Dragging a highlight, or pressing **⌘C** in **Highlights**, copies the same text.
+
+Every insertion shows an undo toast. If the editor is visible, it scrolls to and flashes the inserted text.
 
 ## Where notes live
 

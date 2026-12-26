@@ -24,7 +24,8 @@ import { router, type Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { useToolbar } from "~/shell/toolbarStore";
 import { primaryKey } from "~/lib/platform";
-import { citeText } from "../research/format";
+import { citationText } from "../research/format";
+import { citationContext, citeTarget } from "../research/actions";
 import { CitationInspector } from "./Inspector";
 import {
   CITATION_NATURAL,
@@ -266,8 +267,16 @@ export function CitationsView(props: { route: Route }) {
 
   const copyKeys = async () => {
     const keys = [...checked()];
-    await navigator.clipboard.writeText(citeText(keys));
-    toast.show({ title: `Copied ${keys.length} cite key${keys.length === 1 ? "" : "s"}`, meta: citeText(keys) });
+    const target = await citeTarget(projectId());
+    if (!target) {
+      toast.show({ title: "Nothing to copy", meta: "Create a chapter in the Manuscript first.", tone: "info" });
+      return;
+    }
+    const context = await citationContext(projectId(), target.path);
+    if (!context) return;
+    const text = citationText({ context, keys, form: "normal" });
+    await navigator.clipboard.writeText(text);
+    toast.show({ title: `Copied ${keys.length} cite key${keys.length === 1 ? "" : "s"}`, meta: text });
   };
   const copyBibtex = async () => {
     const keys = [...checked()];
