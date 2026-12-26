@@ -22,3 +22,6 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 insta.workspace = true
 pdf.workspace = true
+
+[build-dependencies]
+dunce.workspace = true

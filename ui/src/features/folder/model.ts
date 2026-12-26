@@ -3,7 +3,10 @@
  * tree (visible rows, keyboard moves, expansion persistence, paths) and the
  * file viewer (`twfile://` URLs, figure snippets).
  */
+import { nativeName } from "~/lib/paths";
 import type { FileNode } from "~/ipc/client";
+import { schemeUrl } from "~/ipc/scheme";
+import { usesHttpSchemes } from "~/lib/platform";
 
 // ── Tree ─────────────────────────────────────────────────────────────────────
 
@@ -194,7 +197,7 @@ export function tildify(path: string, home: string | null | undefined): string {
 export const IMPORT_EXTENSIONS: readonly string[] = ["png", "jpg", "jpeg", "gif", "svg", "pdf", "webp"];
 
 export function extensionOf(path: string): string {
-  const name = baseName(path);
+  const name = nativeName(path);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
@@ -227,13 +230,9 @@ export function canInsertAsFigure(path: string): boolean {
 }
 
 /** `twfile://<project>/<path>` (WebView2: `http://twfile.localhost/<project>/<path>`). */
-export function fileUrl(projectId: string, path: string, windows = isWindows()): string {
+export function fileUrl(projectId: string, path: string, http = usesHttpSchemes): string {
   const rel = path.split("/").map(encodeURIComponent).join("/");
-  return windows ? `http://twfile.localhost/${projectId}/${rel}` : `twfile://${projectId}/${rel}`;
-}
-
-function isWindows(): boolean {
-  return typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent);
+  return schemeUrl("twfile", `${projectId}/${rel}`, http);
 }
 
 /** Same snippet as `doc_add_figure` (project-absolute path, so it works from any chapter). */

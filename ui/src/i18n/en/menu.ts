@@ -1,0 +1,81 @@
+/**
+ * The app menu off the Mac (16C). The Mac's native menu is `crates/app/src/menu.rs`;
+ * a test checks that every item there is also here, under the same name.
+ */
+export const menu = {
+  "menu.label": "Menu",
+
+  "menu.file": "File",
+  "menu.edit": "Edit",
+  "menu.view": "View",
+  "menu.go": "Go",
+  "menu.window": "Window",
+  "menu.help": "Help",
+
+  "menu.project.new": "New Project…",
+  "menu.project.open": "Open…",
+  "menu.project.import-overleaf": "Import from Overleaf…",
+  "menu.library.add-paper": "Add Paper…",
+  "menu.note.new": "New Note",
+  "menu.library.import-zotero": "Import from Zotero…",
+  "menu.version.save": "Save Milestone…",
+  "menu.history.compare-last": "Compare with Last Milestone",
+  "menu.history.restore": "Restore…",
+  "menu.backup.now": "Back up now",
+  "menu.export.pdf": "Export PDF…",
+  "menu.settings.open": "Settings…",
+  "menu.window.close": "Close Window",
+  "menu.app.quit": "Exit",
+
+  "menu.edit.undo": "Undo",
+  "menu.edit.redo": "Redo",
+  "menu.edit.cut": "Cut",
+  "menu.edit.copy": "Copy",
+  "menu.edit.paste": "Paste",
+  "menu.edit.select-all": "Select All",
+  "menu.search.palette": "Search Everything…",
+  "menu.search.contextual": "Find",
+
+  "menu.view.toggle-sidebar": "Toggle Sidebar",
+  "menu.view.toggle-inspector": "Toggle Inspector",
+  "menu.view.preview-window": "Open Preview in New Window",
+  "menu.view.zoom-in": "Zoom In",
+  "menu.view.zoom-out": "Zoom Out",
+  "menu.view.zoom-reset": "Actual Size",
+  "menu.view.fullscreen": "Full Screen",
+
+  "menu.nav.back": "Back",
+  "menu.nav.forward": "Forward",
+  "menu.go.file-back": "Back to Previous File",
+  "menu.go.file-forward": "Forward to Next File",
+  "menu.go.quick-open": "Open Quickly…",
+  "menu.go.library": "Library",
+  "menu.go.reading": "Reading",
+  "menu.go.notes": "Notes",
+  "menu.go.manuscript": "Manuscript",
+  "menu.go.frontmatter": "Document Settings",
+  "menu.go.citations": "Citations",
+  "menu.go.history": "History",
+  "menu.go.export": "Export",
+  "menu.go.all-projects": "All Projects",
+
+  "menu.window.minimize": "Minimize",
+  "menu.window.maximize": "Maximize",
+
+  "menu.help.open": "Paper Writer Help",
+  "menu.help.typst-basics": "Typst Basics",
+  "menu.help.latex-basics": "LaTeX Basics",
+  "menu.help.shortcuts": "Keyboard Shortcuts",
+  "menu.help.report-bug": "Report a Bug…",
+  "menu.help.discussions": "Discussions",
+  "menu.app.check-updates": "Check for Updates…",
+  "menu.app.about": "About Paper Writer",
+
+  // ── Window buttons ──────────────────────────────────────────────────────────
+  "menu.caption.label": "Window",
+  "menu.caption.minimize": "Minimize",
+  "menu.caption.maximize": "Maximize",
+  "menu.caption.restore": "Restore",
+  "menu.caption.exitFullScreen": "Exit full screen",
+  "menu.caption.close": "Close",
+} as const;

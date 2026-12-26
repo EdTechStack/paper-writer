@@ -84,7 +84,7 @@ fn trim_label(s: &str) -> String {
 fn rel_to(root: Option<&std::path::Path>, path: &str) -> String {
     let p = std::path::Path::new(path);
     if let Some(root) = root {
-        let canon = root.canonicalize().ok();
+        let canon = dunce::canonicalize(root).ok();
         for r in [Some(root.to_path_buf()), canon].into_iter().flatten() {
             if let Ok(rel) = p.strip_prefix(&r) {
                 return rel.to_string_lossy().replace('\\', "/");

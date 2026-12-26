@@ -21,6 +21,7 @@ import { Sheet } from "~/components/Sheet";
 import { trapFocus } from "~/components/lib/focus";
 import { createPresence } from "~/components/lib/presence";
 import { overlayRoot } from "~/components/lib/overlay";
+import { WindowDragStrip } from "~/components/WindowDragStrip";
 import s from "./overlays.module.css";
 
 import { palette, registeredOverlays as registered, settings, switcher, switcherAnchor } from "./slots";
@@ -54,7 +55,7 @@ function PaletteHost() {
         fallback={
           <div class={s.palettePlaceholder}>
             {/* eslint-disable-next-line local/no-literal-string -- dev-only placeholder */}
-            <DevPlaceholder title="The ⌘K palette" issue="Issue 1 (palette) / Issue 3" />
+            <DevPlaceholder title="The palette" issue="Issue 1 (palette) / Issue 3" />
           </div>
         }
       >
@@ -91,7 +92,9 @@ function SettingsHost() {
     <Show when={presence.mounted()}>
       <Portal mount={overlayRoot()}>
         <div ref={presence.ref} class={s.settingsLayer} data-overlay-layer onKeyDown={onKey}>
-          <div ref={scrim} class={s.settingsScrim} onClick={settings.close} />
+          <div ref={scrim} class={s.settingsScrim} onClick={settings.close}>
+            <WindowDragStrip />
+          </div>
           <div ref={panel} class={s.settingsPanel} role="dialog" aria-modal="true" aria-label={t("shell.overlay.settings")}>
             <Show
               when={settings.content()}

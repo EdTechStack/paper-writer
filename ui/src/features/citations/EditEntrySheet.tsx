@@ -14,6 +14,7 @@ import { Close, PencilSmall, UpDownSmall } from "~/design/icons";
 import { call, commands, type EntryForm } from "~/ipc/client";
 import { KIND_LABEL } from "~/lib/format";
 import { projectById } from "~/shell/stores";
+import { primaryKey } from "~/lib/platform";
 import { fetchFromCrossref } from "./fixes";
 import {
   ENTRY_TYPES,
@@ -370,7 +371,7 @@ function AuthorsField(props: {
           aria-label={t("research.addAuthor2")}
           onInput={(e) => setDraft(e.currentTarget.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.metaKey) {
+            if (e.key === "Enter" && !primaryKey(e)) {
               e.preventDefault();
               add();
             } else if (e.key === "Backspace" && !draft() && props.authors.length) {

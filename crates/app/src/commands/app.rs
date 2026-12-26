@@ -29,6 +29,8 @@ pub struct Bootstrap {
     pub app_version: String,
     /// "macos" | "windows" | "linux"
     pub platform: String,
+    /// Where new projects go without a choice in Settings, as people read it ("~/Thesis").
+    pub default_folder: String,
 }
 
 /// Cached first-paint data of the last run (write-after-paint, read-next-launch).
@@ -88,6 +90,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
         frozen_now: state.frozen_now().map(|_| tw_demo::SEED_NOW.to_string()),
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
+        default_folder: tw_core::paths::display(&tw_core::Paths::system().projects_default),
     });
     tracing::info!(
         ms = state.started.elapsed().as_millis() as u64,
@@ -210,6 +213,21 @@ pub fn spawn_cache_refresh(app: tauri::AppHandle) {
             }
         }
     });
+}
+
+/// Windows: where the page draws its maximize button, so the native one lies over it.
+#[tauri::command]
+#[specta::specta]
+pub async fn caption_place(window: tauri::WebviewWindow, rect: crate::caption::CaptionRect) -> AppResult<()> {
+    crate::caption::place(&window, rect)
+}
+
+/// Edit commands of the drawn app menu: presses the real keys for the focused field.
+#[tauri::command]
+#[specta::specta]
+pub async fn edit_press_key(edit: crate::edit_keys::EditKey) -> AppResult<()> {
+    crate::edit_keys::press(edit);
+    Ok(())
 }
 
 /// Called by the UI when its first paint is committed: shows the (initially hidden)

@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use engine_host::PageMeta;
 use engine_host::protocol::DocumentInfo;
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::LatexSpec;
 
 use crate::build::{self, Mode, Runner};
@@ -24,8 +25,6 @@ use crate::dist::Distribution;
 
 /// TeX points per scaled point (65536 · 72.27 / 72).
 const SP: f64 = 65781.76;
-/// macOS ships this Perl; latexdiff is a Perl script.
-const PERL: &str = "/usr/bin/perl";
 /// Folders copied into the scratch compile tree.
 const COPY_SKIP: [&str; 6] = [".git", ".thesis", "exports", "library", "notes", "node_modules"];
 /// Marker label prefix written by the injected preamble.
@@ -255,8 +254,16 @@ async fn run_latexdiff_once(
     flatten: bool,
     math_zero: bool,
 ) -> Option<String> {
-    let mut cmd = tokio::process::Command::new(PERL);
-    cmd.arg(latexdiff).arg("--type=UNDERLINE").arg("--graphics-markup=none");
+    // latexdiff is a Perl script. macOS ships Perl; on Windows the distribution's
+    // `latexdiff.exe` starts its own.
+    let mut cmd = if cfg!(windows) {
+        tokio::process::Command::new(latexdiff)
+    } else {
+        let mut perl = tokio::process::Command::new("/usr/bin/perl");
+        perl.arg(latexdiff);
+        perl
+    };
+    cmd.arg("--type=UNDERLINE").arg("--graphics-markup=none");
     if flatten {
         cmd.arg("--flatten");
     }
@@ -269,19 +276,21 @@ async fn run_latexdiff_once(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    cmd.env_clear();
-    cmd.env("PATH", format!("{}:/usr/bin:/bin", req.dist.bin_dir.display()));
-    for key in ["HOME", "TMPDIR", "LANG", "LC_ALL"] {
-        if let Some(v) = std::env::var_os(key) {
-            cmd.env(key, v);
-        }
-    }
+    process::clean_env(cmd.as_std_mut(), &[]);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&req.dist.bin_dir));
     let child = cmd.spawn().ok()?;
-    let out = tokio::time::timeout(req.timeout, child.wait_with_output()).await.ok()?.ok()?;
+    let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+    let waited = tokio::time::timeout(req.timeout, child.wait_with_output()).await;
+    let out = waited.inspect_err(|_| tree.kill()).ok()?.ok()?;
     if !out.status.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+    if cfg!(windows) {
+        // Perl writes `\r\n` there; the marker code below works on plain lines.
+        text = text.replace("\r\n", "\n");
+    }
     (!text.trim().is_empty()).then(|| unmark_listings(&text))
 }
 

@@ -23,8 +23,8 @@ export const common = {
   "common.filter": "Filter:",
   "common.notifications": "Notifications",
   "common.navigation": "Navigation",
-  "common.back": "Back (⌘[)",
-  "common.forward": "Forward (⌘])",
+  "common.back": "Back ({back})",
+  "common.forward": "Forward ({forward})",
   "common.search": "Search",
   "common.settings": "Settings",
   "common.choose": "Choose…",
@@ -45,6 +45,6 @@ export const common = {
   "recovery.repair.sheet.damaged": "Damaged file",
   "recovery.repair.sheet.restoredFrom": "Restored from",
   "recovery.repair.sheet.keptAs": "Damaged copy kept as",
-  "recovery.repair.sheet.showInFinder": "Show in Finder",
+  "recovery.repair.sheet.showInFinder": { mac: "Show in Finder", windows: "Show in Explorer", linux: "Show in file manager" },
   "recovery.repair.sheet.close": "Close",
 } as const;

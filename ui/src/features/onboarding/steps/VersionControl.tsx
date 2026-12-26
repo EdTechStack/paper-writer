@@ -1,6 +1,8 @@
 import { createSignal, For, Show } from "solid-js";
 import { Pill, RadioGroup, type RadioOption } from "~/components";
 import { CheckBold, GitHub, Laptop } from "~/design/icons";
+import { SHORTCUTS } from "~/shell/keyboardMap";
+import { computer } from "~/lib/platform";
 import { clearFlowError, flow, sheetOpen, signIn } from "../deviceFlow";
 import type { StepProps } from "../steps";
 import { StepLayout } from "../StepLayout";
@@ -11,7 +13,7 @@ import ui from "./shared.module.css";
 
 const BULLETS = [
   "Backs up a few minutes after you change something",
-  "Open your project on another Mac",
+  `Open your project on another ${computer}`,
   "You own the repository",
 ];
 
@@ -59,7 +61,7 @@ export function VersionControl(props: StepProps) {
           {t("shell.onboarding.versionControl.free")}
         </Pill>
       ),
-      description: "A private repository only you can see. Safe even if your Mac breaks. PDFs stay on this Mac.",
+      description: `A private repository only you can see. Safe even if your ${computer} breaks. PDFs stay on this ${computer}.`,
       extra: (
         <ul class={s.bullets}>
           <For each={BULLETS}>
@@ -75,7 +77,7 @@ export function VersionControl(props: StepProps) {
     },
     {
       value: "local",
-      title: "Only on this Mac",
+      title: `Only on this ${computer}`,
       icon: <Laptop size={17} color="var(--c-text)" />,
       description: "Simple and offline. History stays in the project folder.",
     },
@@ -90,7 +92,7 @@ export function VersionControl(props: StepProps) {
     <StepLayout
       mark={40}
       title={t("shell.onboarding.versionControl.title")}
-      subtitle="Everything you write, note and highlight is kept in history on its own. Press ⌘S to mark a milestone, like “Sent to supervisor”. Choose where your history lives."
+      subtitle={`Everything you write, note and highlight is kept in history on its own. Press ${SHORTCUTS["version.save"]} to mark a milestone, like “Sent to supervisor”. Choose where your history lives.`}
       primary={{
         label: choice() === "github" ? "Connect GitHub" : "Continue",
         icon: choice() === "github" ? <GitHub size={16} color="var(--c-bg)" /> : undefined,

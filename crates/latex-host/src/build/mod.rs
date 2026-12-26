@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use engine_host::PageMeta;
 use sha2::{Digest, Sha256};
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::{BibTool, LatexSpec};
 
 use crate::dist::Distribution;
@@ -75,8 +76,8 @@ pub struct Runner {
     pub timeout: Duration,
     /// Installed `fonts-thesis` dirs, exposed to fontspec via `OSFONTDIR`.
     pub font_dirs: Vec<PathBuf>,
-    /// PID (= process-group id) of the current pass; `None` between passes.
-    pub running: Arc<StdMutex<Option<u32>>>,
+    /// The current pass; `None` between passes.
+    pub running: Arc<StdMutex<Option<ProcessTree>>>,
     /// Set by a newer edit; checked between passes.
     pub cancelled: Arc<AtomicBool>,
     /// Issue 6b: TeX source compiled instead of the main file (export wrapper:
@@ -92,7 +93,7 @@ impl Runner {
         root: PathBuf,
         main: String,
         spec: LatexSpec,
-        running: Arc<StdMutex<Option<u32>>>,
+        running: Arc<StdMutex<Option<ProcessTree>>>,
         cancelled: Arc<AtomicBool>,
         timeout: Duration,
         font_dirs: Vec<PathBuf>,
@@ -195,6 +196,16 @@ impl Runner {
     fn main_file(&self) -> PathBuf {
         let shadow = self.shadow_dir.join(&self.main);
         if shadow.is_file() { shadow } else { self.root.join(&self.main) }
+    }
+
+    /// `file` for TeX's command line, relative to the project folder (the passes run there).
+    /// TeX reads this argument as source text, so a `~`, `%` or `#` in the name of a folder
+    /// above the project would break it (`C:\Users\RUNNER~1\…`).
+    fn source_arg(&self, file: &Path) -> String {
+        match file.strip_prefix(&self.root) {
+            Ok(relative) => format!("./{}", tex_path(relative)),
+            Err(_) => tex_path(file),
+        }
     }
 
     /// Append the text of `\input`/`\include` files pulled into the preamble, so
@@ -315,22 +326,12 @@ impl Runner {
             "-interaction=nonstopmode".into(),
             "-halt-on-error".into(),
             format!("-jobname={hash}"),
-            format!("-output-directory={}", dir.display()),
+            format!("-output-directory={}", tex_path(dir)),
             base.into(),
             "mylatexformat.ltx".into(),
             self.source_arg(&self.main_file()),
         ];
         self.run_program(&program, &args, &self.root, self.timeout).await
-    }
-
-    /// `file` for TeX's command line, relative to the project folder (the passes run there).
-    /// TeX reads this argument as source text, so a `~`, `%` or `#` in the name of a folder
-    /// above the project would break it.
-    fn source_arg(&self, file: &Path) -> String {
-        match file.strip_prefix(&self.root) {
-            Ok(relative) => format!("./{}", relative.display()),
-            Err(_) => file.display().to_string(),
-        }
     }
 
     /// One `pdflatex`/`lualatex`/`xelatex` pass.
@@ -340,11 +341,11 @@ impl Runner {
             "-interaction=nonstopmode".into(),
             "-file-line-error".into(),
             "-synctex=1".into(),
-            format!("-output-directory={}", self.output_dir.display()),
+            format!("-output-directory={}", tex_path(&self.output_dir)),
         ];
         args.push(if self.spec.shell_escape { "-shell-escape".into() } else { "-no-shell-escape".into() });
         if let Some(fmt) = fmt {
-            args.push(format!("-fmt={}", fmt.display()));
+            args.push(format!("-fmt={}", tex_path(fmt)));
         }
         // The shadow main wins over the file on disk (unsaved editor buffer).
         let main = if let Some(entry) = &self.entry {
@@ -380,23 +381,32 @@ impl Runner {
         };
         let mut ran = false;
         if let Some(tool) = bib_program {
-            let program = self.dist.tool(tool);
-            let _ = self.run_program(&program, std::slice::from_ref(&stem), &self.output_dir, self.timeout).await;
+            // Biber unpacks itself into the temp folder on its first run. Two at once collide there
+            // on Windows, where a file in use cannot be replaced, and one ends without a result.
+            let _one = BIBER.lock().await;
+            self.run_helper(tool, stem.clone()).await;
             ran = true;
         }
         let makeindex = self.output_dir.join(format!("{stem}.idx"));
         if makeindex.exists() {
-            let program = self.dist.tool("makeindex");
-            let _ = self.run_program(&program, &[format!("{stem}.idx")], &self.output_dir, self.timeout).await;
+            self.run_helper("makeindex", format!("{stem}.idx")).await;
             ran = true;
         }
         let glossary = self.output_dir.join(format!("{stem}.glo"));
         if glossary.exists() {
-            let program = self.dist.tool("makeglossaries");
-            let _ = self.run_program(&program, std::slice::from_ref(&stem), &self.output_dir, self.timeout).await;
+            self.run_helper("makeglossaries", stem).await;
             ran = true;
         }
         ran
+    }
+
+    /// The next TeX pass reports what is missing; the reason is only in the tool's own output.
+    async fn run_helper(&self, tool: &str, arg: String) {
+        match self.run_program(&self.dist.tool(tool), &[arg], &self.output_dir, self.timeout).await {
+            Ok(r) if !r.ok && !r.cancelled => tracing::warn!(tool, output = %r.output, "TeX helper failed"),
+            Err(e) => tracing::warn!(tool, error = ?e, "TeX helper did not run"),
+            Ok(_) => {}
+        }
     }
 
     async fn run_program(
@@ -420,14 +430,14 @@ impl Runner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        // Minimal environment (overview §11): no inherited secrets.
-        cmd.env_clear();
-        let path = format!("{}:/usr/bin:/bin", self.dist.bin_dir.display());
-        cmd.env("PATH", path);
-        cmd.env("TEXINPUTS", format!("{}//:{}//:", self.shadow_dir.display(), self.root.display()));
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&self.dist.bin_dir));
+        let (shadow, root) = (tex_path(&self.shadow_dir), tex_path(&self.root));
+        cmd.env("TEXINPUTS", format!("{shadow}//{LIST}{root}//{LIST}"));
         // biber/bibtex resolve `\addbibresource{refs.bib}` from their cwd (the build dir).
-        cmd.env("BIBINPUTS", format!("{}:", self.root.display()));
-        cmd.env("BSTINPUTS", format!("{}:", self.root.display()));
+        cmd.env("BIBINPUTS", format!("{root}{LIST}"));
+        cmd.env("BSTINPUTS", format!("{root}{LIST}"));
         cmd.env("TEXMFHOME", text_path);
         if !self.font_dirs.is_empty() {
             let dirs =
@@ -435,21 +445,12 @@ impl Runner {
             cmd.env("OSFONTDIR", dirs);
         }
         cmd.env("openout_any", "p");
-        for key in ["HOME", "TMPDIR", "LANG", "LC_ALL"] {
-            if let Some(v) = std::env::var_os(key) {
-                cmd.env(key, v);
-            }
-        }
-        #[cfg(unix)]
-        cmd.process_group(0);
 
         let child = cmd.spawn().map_err(|_| BuildError::Spawn(program.display().to_string()))?;
-        let pid = child.id().unwrap_or(0);
-        *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
+        let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+        *self.running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
         let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;
-        if *self.running.lock().unwrap_or_else(|e| e.into_inner()) == Some(pid) {
-            *self.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
-        }
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).take_if(|t| t.pid() == tree.pid());
         match waited {
             Ok(Ok(output)) => {
                 let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
@@ -459,12 +460,14 @@ impl Runner {
             }
             Ok(Err(e)) => Err(BuildError::Spawn(format!("{}: {e}", program.display()))),
             Err(_) => {
-                kill_group(pid);
+                tree.kill();
                 Err(BuildError::Timeout)
             }
         }
     }
 }
+
+static BIBER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 struct RunResult {
     ok: bool,
@@ -473,19 +476,13 @@ struct RunResult {
     output: String,
 }
 
-/// Kill TeX and everything it started (its process group).
-pub fn kill_group(pid: u32) {
-    #[cfg(unix)]
-    {
-        if pid > 0 {
-            // SAFETY: `kill` is async-signal-safe; a negative pid addresses the group.
-            unsafe {
-                libc::kill(-(pid as i32), libc::SIGKILL);
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    let _ = pid;
+/// Separator of search path lists (`TEXINPUTS`, …).
+const LIST: char = if cfg!(windows) { ';' } else { ':' };
+
+/// `path` as TeX reads it: always `/`, because `\` starts a command.
+fn tex_path(path: &Path) -> String {
+    let text = path.display().to_string();
+    if cfg!(windows) { text.replace('\\', "/") } else { text }
 }
 
 /// Write unsaved buffers into `.thesis/build/src/`.
@@ -498,7 +495,7 @@ pub fn prepare_shadow(runner: &Runner, overlays: &BTreeMap<String, String>) -> R
 pub async fn install_package(
     dist: &Distribution,
     package: &str,
-    running: Arc<StdMutex<Option<u32>>>,
+    running: Arc<StdMutex<Option<ProcessTree>>>,
     timeout: Duration,
 ) -> Result<(), String> {
     let program = dist.tool("tlmgr");
@@ -511,18 +508,12 @@ pub async fn install_package(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    cmd.env_clear();
-    cmd.env("PATH", format!("{}:/usr/bin:/bin", dist.bin_dir.display()));
-    for key in ["HOME", "TMPDIR", "LANG", "LC_ALL", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
-        if let Some(v) = std::env::var_os(key) {
-            cmd.env(key, v);
-        }
-    }
-    #[cfg(unix)]
-    cmd.process_group(0);
+    process::clean_env(cmd.as_std_mut(), process::PROXY_ENV);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&dist.bin_dir));
     let child = cmd.spawn().map_err(|e| format!("tlmgr: {e}"))?;
-    let pid = child.id().unwrap_or(0);
-    *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(pid);
+    let tree = ProcessTree::adopt(child.id().unwrap_or(0));
+    *running.lock().unwrap_or_else(|e| e.into_inner()) = Some(tree.clone());
     let waited = tokio::time::timeout(timeout, child.wait_with_output()).await;
     *running.lock().unwrap_or_else(|e| e.into_inner()) = None;
     match waited {
@@ -534,7 +525,7 @@ pub async fn install_package(
         }
         Ok(Err(e)) => Err(format!("tlmgr: {e}")),
         Err(_) => {
-            kill_group(pid);
+            tree.kill();
             Err(format!("tlmgr install {package} timed out"))
         }
     }

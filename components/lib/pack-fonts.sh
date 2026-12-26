@@ -17,8 +17,8 @@ fetch "$FREEFONT_URL" "$cache/freefont-otf-20120503.tar.gz" "$FREEFONT_SHA256"
 
 # Extract each archive into its own fresh directory.
 mkdir -p "$work/x/lib" "$work/x/ncm" "$work/x/free"
-unzip -q "$cache/Libertinus-7.051.zip" -d "$work/x/lib"
-unzip -q "$cache/newcomputermodern.zip" -d "$work/x/ncm"
+python3 -I -m zipfile -e "$cache/Libertinus-7.051.zip" "$work/x/lib" # Git Bash has no unzip
+python3 -I -m zipfile -e "$cache/newcomputermodern.zip" "$work/x/ncm"
 tar -xzf "$cache/freefont-otf-20120503.tar.gz" -C "$work/x/free"
 
 out="$work/fonts"

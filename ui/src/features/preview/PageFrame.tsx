@@ -29,7 +29,7 @@ export type PageFrameProps = {
   /** Reports whether this frame still waits for its first image (screen-ready gate). */
   onPending: (page: number, pending: boolean) => void;
   /** A click (moved < 4 px, not part of a double/triple click), pt page-relative. */
-  onClick: (page: number, at: { x_pt: number; y_pt: number }, e: { metaKey: boolean }) => void;
+  onClick: (page: number, at: { x_pt: number; y_pt: number }, e: { primary: boolean }) => void;
   /** A drag on the page ended (text selection). */
   onDrag?: () => void;
   /** Clicks act at once, no text selection (Document Settings, §B8). */

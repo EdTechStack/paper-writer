@@ -2,10 +2,11 @@
 //! differing files byte-for-byte, delete files the commit doesn't have). The caller
 //! saves "Before restoring vNN" first and commits kind `restore` afterwards.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
 use git2::{Oid, Repository, Tree};
+use tw_core::names::portable_paper_path;
 use tw_core::project::MANIFEST_FILE;
 use tw_core::{AppError, AppResult};
 
@@ -81,7 +82,7 @@ pub fn checkout_paths(root: &Path, rev: &str, scope: &Scope) -> AppResult<Restor
 pub fn area_restore_paths(root: &Path, rev: &str, area: Area, only: Option<&[String]>) -> AppResult<Vec<String>> {
     let repo = open(root)?;
     let tree = tree_of(&repo, rev)?;
-    area_diff(&repo, Some(&tree), area, only)
+    Ok(area_diff(&repo, Some(&tree), area, only)?.into_keys().collect())
 }
 
 /// Restore one area from `rev` (Issue 4 §7): write every path of the area that
@@ -96,7 +97,7 @@ pub fn checkout_area(root: &Path, rev: &str, area: Area, only: Option<&[String]>
     let workdir = repo.workdir().map(Path::to_path_buf).unwrap_or_else(|| root.to_path_buf());
     let paths = area_diff(&repo, Some(&tree), area, only)?;
     let mut out = RestoreOutcome { commit: id, ..Default::default() };
-    for path in paths {
+    for (path, in_commit) in paths {
         if area == Area::Writing && path == MANIFEST_FILE {
             // Always key by key, also when only thesis.toml is in the scope: identity
             // and `[vcs]` are never rolled back (Issue 4 §1.2).
@@ -104,14 +105,14 @@ pub fn checkout_area(root: &Path, rev: &str, area: Area, only: Option<&[String]>
             continue;
         }
         let abs = workdir.join(&path);
-        match tree.get_path(Path::new(&path)) {
-            Ok(entry) => {
+        match in_commit.map(|p| tree.get_path(Path::new(&p))) {
+            Some(Ok(entry)) => {
                 let blob = repo.find_blob(entry.id()).map_err(git_err("Could not read a file of the version"))?;
                 tw_core::fsutil::write_atomic(&abs, blob.content())
                     .map_err(|e| AppError::from(e).with_detail(format!("restore {path}")))?;
                 out.written.push(path);
             }
-            Err(_) => {
+            _ => {
                 if abs.is_file() {
                     std::fs::remove_file(&abs).map_err(|e| AppError::from(e).with_detail(format!("restore {path}")))?;
                     remove_empty_parents(&workdir, &abs);
@@ -132,25 +133,40 @@ fn tree_of<'a>(repo: &'a Repository, rev: &str) -> AppResult<Tree<'a>> {
         .map_err(git_err("Could not read the version"))
 }
 
+/// Paths of `area` that differ, each with its path in the commit (`None` = not there). The two
+/// are different for a paper from before [`portable_paper_path`].
 fn area_diff(
     repo: &Repository,
     tree: Option<&Tree<'_>>,
     area: Area,
     only: Option<&[String]>,
-) -> AppResult<Vec<String>> {
+) -> AppResult<BTreeMap<String, Option<String>>> {
     let only: Option<HashSet<&str>> = only.filter(|p| !p.is_empty()).map(|p| p.iter().map(String::as_str).collect());
     let mut opts = git2::DiffOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true);
     let diff = settled(|| repo.diff_tree_to_workdir(tree, Some(&mut opts)))
         .map_err(git_err("Could not compare with the version"))?;
-    let mut out: Vec<String> = diff
-        .deltas()
-        .filter_map(|d| d.new_file().path().or_else(|| d.old_file().path()).map(|p| p.to_string_lossy().into_owned()))
-        .filter(|p| Area::of(p) == Some(area))
-        .filter(|p| only.as_ref().is_none_or(|set| set.contains(p.as_str())))
-        .collect();
-    out.sort();
-    out.dedup();
+    let mut out = BTreeMap::new();
+    for d in diff.deltas() {
+        let Some(path) = d.new_file().path().or_else(|| d.old_file().path()) else { continue };
+        let there = path.to_string_lossy().into_owned();
+        let today = portable_paper_path(&there);
+        if Area::of(&there) != Some(area) || only.as_ref().is_some_and(|set| !set.contains(today.as_str())) {
+            continue;
+        }
+        let in_commit = tree.is_some_and(|t| t.get_path(path).is_ok()).then_some(there);
+        let slot = out.entry(today).or_insert(None);
+        *slot = slot.take().or(in_commit);
+    }
+    // A paper that only has another file name today did not change.
+    out.retain(|today, there| match (tree, there) {
+        (Some(tree), Some(there)) if there != today => {
+            let now = repo.workdir().and_then(|dir| std::fs::read(dir.join(today)).ok());
+            let then = tree.get_path(Path::new(there)).and_then(|e| repo.find_blob(e.id()));
+            !matches!((now, then), (Some(now), Ok(then)) if now == then.content())
+        }
+        _ => true,
+    });
     Ok(out)
 }
 
@@ -241,6 +257,39 @@ mod tests {
         assert!(m.contains("01JC8ZK6Q3MZ2T5YH0A1B2C3D4"), "{m}");
         assert!(m.contains("backup = true"), "backup settings are never rolled back: {m}");
         assert_eq!(std::fs::read(dir.join("main.typ")).unwrap(), main, "other writing files stay untouched");
+    }
+
+    /// Versions from before Windows support hold `knuth:1984.toml`; today the file has a name
+    /// every system can store.
+    #[cfg(not(windows))]
+    #[test]
+    fn restores_a_paper_whose_file_had_another_name() {
+        let (_t, dir) = repo();
+        let papers = dir.join("library/papers");
+        std::fs::create_dir_all(&papers).unwrap();
+        std::fs::write(papers.join("knuth:1984.toml"), "old").unwrap();
+        std::fs::write(papers.join("lamport:1994.toml"), "same").unwrap();
+        let save = |title: &str| {
+            commit(&dir, &CommitRequest { title: title.into(), author: author(), ..Default::default() }).unwrap();
+            crate::head_id(&dir).unwrap()
+        };
+        let v1 = save("v1");
+        let knuth = "library/papers/knuth%3A1984.toml";
+        tw_core::fsutil::rename(papers.join("knuth:1984.toml"), dir.join(knuth)).unwrap();
+        tw_core::fsutil::rename(papers.join("lamport:1994.toml"), papers.join("lamport%3A1994.toml")).unwrap();
+        std::fs::write(dir.join(knuth), "new").unwrap();
+        save("v2");
+
+        assert_eq!(area_restore_paths(&dir, &v1, Area::Papers, None).unwrap(), [knuth]);
+        let out = checkout_area(&dir, &v1, Area::Papers, Some(&[knuth.into()])).unwrap();
+        assert_eq!((out.written, out.deleted), (vec![knuth.to_string()], vec![]));
+        assert_eq!(std::fs::read_to_string(dir.join(knuth)).unwrap(), "old");
+        std::fs::remove_file(dir.join(knuth)).unwrap();
+        checkout_area(&dir, &v1, Area::Papers, None).unwrap();
+        let mut names: Vec<_> =
+            std::fs::read_dir(&papers).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        assert_eq!(names, ["knuth%3A1984.toml", "lamport%3A1994.toml"]);
     }
 
     #[test]

@@ -4,11 +4,15 @@
  * into the shell through its registries.
  */
 import { call, commands } from "~/ipc/client";
+import { toast } from "~/components";
+import { t } from "~/i18n";
+import { registerAction } from "~/shell/actions";
 import { registerOverlay, switcher } from "~/shell/slots";
 import { setProjectNav } from "~/shell/projectNav";
 import { registerView } from "~/shell/router";
 import { registerScreen, frame } from "~/shell/screens";
 import "~/features/adopt";
+import { importProjectFolder } from "./actions";
 import { NewProjectSheet, openNewProjectSheet } from "./NewProjectSheet";
 import { BackupProjectSheetHost, openBackupProjectSheet } from "./backupProjectSheet";
 import { slugify } from "./newProjectForm";
@@ -20,7 +24,11 @@ registerOverlay("new-project", NewProjectSheet);
 registerOverlay("backup-project", BackupProjectSheetHost);
 registerOverlay("project-context-menu", ProjectContextMenu);
 switcher.register(ProjectSwitcher);
-
+registerAction("project.new", () => openNewProjectSheet());
+registerAction("project.open", async () => {
+  const r = await importProjectFolder();
+  if (r.kind === "error") toast.show({ title: t("shell.projects.openFailed"), meta: r.message, tone: "error" });
+});
 
 registerScreen("00B", {
   description: "Projects home",

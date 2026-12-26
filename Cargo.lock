@@ -82,6 +82,7 @@ dependencies = [
  "components",
  "dirs 6.0.0",
  "doc-tools",
+ "dunce",
  "engine-host",
  "git2",
  "github",
@@ -130,6 +131,8 @@ dependencies = [
  "ulid",
  "url",
  "vcs",
+ "webview2-com",
+ "windows",
  "wiremock",
  "zip 2.6.1",
  "zstd",
@@ -3566,6 +3569,7 @@ dependencies = [
 name = "latex-host"
 version = "0.9.0"
 dependencies = [
+ "dunce",
  "engine-host",
  "flate2",
  "latex-tools",
@@ -3588,6 +3592,7 @@ dependencies = [
  "insta",
  "proptest",
  "tempfile",
+ "tw-core",
 ]
 
 [[package]]
@@ -3679,6 +3684,7 @@ version = "0.9.0"
 dependencies = [
  "biblatex",
  "chrono",
+ "dirs 6.0.0",
  "hex",
  "pdf",
  "quick-xml 0.38.4",
@@ -4658,6 +4664,7 @@ name = "pdf"
 version = "0.9.0"
 dependencies = [
  "criterion",
+ "dunce",
  "hex",
  "pdfium-render",
  "png 0.18.1",
@@ -6433,6 +6440,7 @@ version = "0.9.0"
 dependencies = [
  "chrono",
  "criterion",
+ "dunce",
  "library",
  "notify",
  "notify-debouncer-full",
@@ -6748,6 +6756,7 @@ dependencies = [
  "gtk",
  "heck 0.5.0",
  "http",
+ "image",
  "jni 0.21.1",
  "libc",
  "log",
@@ -7120,6 +7129,7 @@ name = "templates"
 version = "0.9.0"
 dependencies = [
  "chrono",
+ "dunce",
  "insta",
  "latex-tools",
  "pdf",
@@ -7614,6 +7624,8 @@ version = "0.9.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",
+ "keyring",
+ "libc",
  "serde",
  "serde_json",
  "slug",
@@ -7624,6 +7636,7 @@ dependencies = [
  "toml_edit 0.25.19+spec-1.1.0",
  "tracing",
  "ulid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7722,6 +7735,7 @@ dependencies = [
  "chrono",
  "comemo",
  "criterion",
+ "dunce",
  "ecow",
  "engine-host",
  "engine-protocol",
@@ -7731,6 +7745,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tw-core",
  "typst",
  "typst-ide",
  "typst-kit",
@@ -9389,11 +9404,18 @@ version = "0.9.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "dunce",
+ "flate2",
+ "hex",
  "icns",
+ "png 0.18.1",
  "resvg",
  "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "toml 1.2.1+spec-1.1.0",
+ "tw-core",
 ]
 
 [[package]]

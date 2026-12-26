@@ -1,5 +1,5 @@
 /**
- * Help › Keyboard Shortcuts (⌥⌘K, artboard 12A). Every bound row comes from
+ * Help › Keyboard Shortcuts (⌥⌘K, artboard 12A; Alt+K, 16D on a PC). Every bound row comes from
  * `keyboardMap.ts`, so the sheet can never list a shortcut that does not work;
  * editor-owned rows carry their own keys. Searchable, two columns, one sheet
  * style with 00C/06A.
@@ -10,7 +10,9 @@ import { Eyebrow } from "~/components/Eyebrow";
 import { SearchField } from "~/components/SearchField";
 import { Sheet } from "~/components/Sheet";
 import { t } from "~/i18n";
-import { filterShortcutColumns } from "./keyboardMap";
+import { KeyText } from "~/components/Kbd";
+import { isMac } from "~/lib/platform";
+import { filterShortcutColumns, SHORTCUTS } from "./keyboardMap";
 import s from "./KeyboardShortcutsSheet.module.css";
 
 const [open, setOpen] = createSignal(false);
@@ -31,7 +33,7 @@ export function ShortcutsSheet() {
     <Sheet
       open={open()}
       onClose={closeShortcuts}
-      width={680}
+      width={isMac ? 680 : 820}
       top="48px"
       labelledBy="shortcuts-title"
       closeOnScrim
@@ -47,7 +49,7 @@ export function ShortcutsSheet() {
           <SearchField
             variant="sheet"
             class={s.search}
-            placeholder={t("shell.shortcuts.search")}
+            placeholder={t("shell.shortcuts.search", { quickOpen: SHORTCUTS["go.quick-open"]! })}
             value={query()}
             onInput={(v) => setQuery(v)}
             inputRef={(el) => queueMicrotask(() => el.focus())}
@@ -81,7 +83,9 @@ export function ShortcutsSheet() {
                                     key === "–" ? (
                                       <span class={s.dash}>–</span>
                                     ) : (
-                                      <kbd class={s.key}>{key}</kbd>
+                                      <kbd class={s.key}>
+                                        <KeyText label={key} />
+                                      </kbd>
                                     )
                                   }
                                 </For>

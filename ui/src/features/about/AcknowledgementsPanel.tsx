@@ -8,6 +8,8 @@ import { Eyebrow } from "~/components/Eyebrow";
 import { SearchField } from "~/components/SearchField";
 import { cx } from "~/components/lib/overlay";
 import { t } from "~/i18n";
+import { isMac } from "~/lib/platform";
+import { CaptionDrawing } from "~/shell/CaptionButtons";
 import type { Notice, NoticeGroup } from "~/ipc/client";
 import { openExternal } from "~/features/preview/platform";
 import { closeInfoWindow } from "./window";
@@ -23,6 +25,9 @@ const GROUP_KEY: Record<NoticeGroup, "about.ack.group.app" | "about.ack.group.in
 };
 /** Rows before "N more" (13B: App 3, Interface 3, Fonts 4, Templates 3, Tools 4). */
 const INITIAL_ROWS: Record<NoticeGroup, number> = { app: 3, interface: 3, fonts: 4, templates: 3, tools: 4 };
+
+/** Without a native title bar the empty space of the window drags it. */
+const drag = isMac ? undefined : "";
 
 export function noticeKey(n: Notice): string {
   return `${n.group}:${n.name}:${n.version ?? ""}`;
@@ -158,14 +163,19 @@ export function AcknowledgementsPanel(props: AcknowledgementsPanelProps) {
   const detail = selectedNotice;
   return (
     <div class={cx(s.window, props.stage && s.stage)}>
-      <aside class={s.sidebar}>
-        <div class={s.lights} aria-hidden="true">
-          <Show when={props.stage}>
-            <span class={cx(s.light, s.close)} />
-            <span class={cx(s.light, s.min)} />
-            <span class={cx(s.light, s.max)} />
-          </Show>
-        </div>
+      <Show when={props.stage && !isMac}>
+        <CaptionDrawing />
+      </Show>
+      <aside class={s.sidebar} data-tauri-drag-region={drag}>
+        <Show when={isMac}>
+          <div class={s.lights} aria-hidden="true">
+            <Show when={props.stage}>
+              <span class={cx(s.light, s.close)} />
+              <span class={cx(s.light, s.min)} />
+              <span class={cx(s.light, s.max)} />
+            </Show>
+          </div>
+        </Show>
         <SearchField
           class={s.search}
           variant="sidebar"
@@ -228,7 +238,7 @@ export function AcknowledgementsPanel(props: AcknowledgementsPanelProps) {
       </aside>
       <Show when={detail()}>
         {(n) => (
-          <section class={s.detail} aria-label={n().name}>
+          <section class={s.detail} aria-label={n().name} data-tauri-drag-region={drag}>
             <Eyebrow class={s.detailEyebrow}>{t(GROUP_KEY[n().group])}</Eyebrow>
             <h1 class={s.detailName}>{n().name}</h1>
             <p class={s.detailMeta}>

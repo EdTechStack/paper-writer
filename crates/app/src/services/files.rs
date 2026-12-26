@@ -37,11 +37,11 @@ pub fn resolve(root: &Path, rel: &str) -> AppResult<PathBuf> {
         return Err(AppError::invalid("That location is not part of the project").with_detail(rel.to_string()));
     }
     let abs = root.join(rel);
-    let canon_root = root.canonicalize()?;
+    let canon_root = dunce::canonicalize(root)?;
     // The deepest existing ancestor must stay inside the project (symlinks).
     let mut probe = abs.as_path();
     loop {
-        if let Ok(c) = probe.canonicalize() {
+        if let Ok(c) = dunce::canonicalize(probe) {
             if !c.starts_with(&canon_root) {
                 return Err(AppError::invalid("That location is outside the project").with_detail(rel.to_string()));
             }
@@ -105,7 +105,8 @@ pub fn build_tree(root: &Path, manifest: Option<&Manifest>, bib_count: &dyn Fn(&
             let path = if rel_dir.is_empty() { name.clone() } else { format!("{rel_dir}/{name}") };
             let is_dir = meta.is_dir();
             let inside = !e.file_type().is_ok_and(|t| t.is_symlink())
-                || e.path().canonicalize().is_ok_and(|c| root.canonicalize().is_ok_and(|r| c.starts_with(r)));
+                || dunce::canonicalize(e.path())
+                    .is_ok_and(|c| dunce::canonicalize(root).is_ok_and(|r| c.starts_with(r)));
             let children =
                 if is_dir && inside { walk(root, &e.path(), &path, manifest, bib_count) } else { Vec::new() };
             let detail =
@@ -172,6 +173,7 @@ fn count_bib_file(root: &Path, rel: &str) -> usize {
 pub async fn create(state: &AppState, project_id: ProjectId, path: &str, is_dir: bool) -> AppResult<String> {
     let s = session(state, project_id)?;
     let abs = resolve(s.root(), path)?;
+    tw_core::names::check_new(s.root(), path)?;
     if std::fs::symlink_metadata(&abs).is_ok() {
         return Err(AppError::conflict("An item with this name already exists").with_detail(path.to_string()));
     }
@@ -194,6 +196,7 @@ pub async fn rename(state: &AppState, project_id: ProjectId, from: &str, to: &st
     if to.rsplit('/').next().is_some_and(|n| n.trim().is_empty()) {
         return Err(AppError::invalid("Give it a name"));
     }
+    tw_core::names::check_new(s.root(), to)?;
     s.move_path(from, to).await?;
     fs_changed(state, project_id, vec![from.to_string(), to.to_string()]);
     Ok(to.to_string())
@@ -268,7 +271,7 @@ pub async fn reveal(state: &AppState, project_id: ProjectId, path: Option<&str>)
     let abs = match path {
         Some(p) if !p.is_empty() => existing(state, project_id, p)?,
         _ => {
-            // The project folder itself: open it in Finder.
+            // The project folder itself: open it in the file manager.
             let root = session(state, project_id)?.root().to_path_buf();
             return open_path(&root);
         }

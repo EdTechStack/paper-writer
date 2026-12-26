@@ -60,6 +60,7 @@ const highlight = (over: Partial<HighlightChangeDto>): HighlightChangeDto => ({
 
 const paper = (over: Partial<PaperChangeDto>): PaperChangeDto => ({
   citekey: "corrigan2024segmentlevel",
+  file: "library/papers/corrigan2024segmentlevel.toml",
   title: "Tessera: Learning to Retrieve, Generate, and Critique",
   authors: "Corrigan et al.",
   year: 2024,

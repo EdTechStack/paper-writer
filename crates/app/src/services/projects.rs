@@ -171,8 +171,7 @@ pub async fn open(state: &AppState, id: ProjectId) -> AppResult<ProjectSummary> 
 pub async fn locate(state: &AppState, id: ProjectId, path: PathBuf) -> AppResult<ProjectSummary> {
     let store = state.store.clone();
     let summary = blocking(move || {
-        let path = path
-            .canonicalize()
+        let path = dunce::canonicalize(&path)
             .map_err(|_| AppError::not_found("Folder not found").with_action(tw_core::ErrorAction::Locate))?;
         let project = open_located(id, &path)?;
         store.set_project_path(id, &project.root)?;
@@ -304,7 +303,7 @@ pub async fn import_folder(state: &AppState, path: PathBuf) -> AppResult<Project
     let author = author(state);
     let now = state.now();
     let summary = blocking(move || {
-        let path = path.canonicalize().map_err(|_| AppError::not_found("Folder not found"))?;
+        let path = dunce::canonicalize(&path).map_err(|_| AppError::not_found("Folder not found"))?;
         if !path.is_dir() {
             return Err(AppError::invalid("Choose a folder"));
         }

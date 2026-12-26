@@ -28,6 +28,47 @@ use crate::state::AppState;
 
 pub fn setup<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.set_theme(Some(tauri::Theme::Light));
+    #[cfg(windows)]
+    crate::app_icon::apply_to(window, window.state::<AppState>().settings().general.app_icon);
+    #[cfg(windows)]
+    if let Err(e) = window.with_webview(|webview| {
+        if let Err(e) = browser_keys_off(&webview) {
+            tracing::warn!("turning the browser shortcuts off failed: {e}");
+        }
+    }) {
+        tracing::warn!("turning the browser shortcuts off failed: {e}");
+    }
+}
+
+/// Ctrl+P, Ctrl+F, Ctrl+R, F5 and so on belong to the app, not to WebView2. Text editing keys
+/// (copy, paste, undo) are not part of this setting and keep working.
+#[cfg(windows)]
+fn browser_keys_off(webview: &tauri::webview::PlatformWebview) -> windows::core::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows::core::Interface;
+    // SAFETY: `with_webview` runs this on the thread that owns the webview.
+    unsafe {
+        let settings: ICoreWebView2Settings3 = webview.controller().CoreWebView2()?.Settings()?.cast()?;
+        settings.SetAreBrowserAcceleratorKeysEnabled(false)
+    }
+}
+
+/// Every window but the main one (that one is in `tauri.conf.json`): macOS keeps its native
+/// traffic lights at `lights`; elsewhere the page draws the title bar and its buttons (16G).
+fn with_chrome<'a, R: Runtime>(
+    b: WebviewWindowBuilder<'a, R, AppHandle<R>>,
+    lights: (f64, f64),
+) -> WebviewWindowBuilder<'a, R, AppHandle<R>> {
+    #[cfg(target_os = "macos")]
+    return b
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(lights.0, lights.1));
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = lights;
+        b.decorations(false).shadow(true).scroll_bar_style(tauri::webview::ScrollBarStyle::FluentOverlay)
+    }
 }
 
 /// Main window: closing it (⌘W, red button) also closes every preview window,
@@ -149,15 +190,9 @@ pub fn open_preview_window<R: Runtime>(app: &AppHandle<R>, state: &AppState, pro
     if let (Some(x), Some(y)) = (frame.x, frame.y) {
         b = b.position(x, y);
     }
-    #[cfg(target_os = "macos")]
-    {
-        b = b
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(PREVIEW_TRAFFIC_LIGHTS.0, PREVIEW_TRAFFIC_LIGHTS.1));
-    }
-    let w =
-        b.build().map_err(|e| AppError::internal("Could not open the preview window").with_detail(e.to_string()))?;
+    let w = with_chrome(b, PREVIEW_TRAFFIC_LIGHTS)
+        .build()
+        .map_err(|e| AppError::internal("Could not open the preview window").with_detail(e.to_string()))?;
     setup(&w);
     let app2 = app.clone();
     watch_frame(&w, root, FrameSlot::Preview, move || emit_open(&app2, project_id, false));
@@ -352,14 +387,9 @@ pub fn open_notes_window<R: Runtime>(
     if let (Some(x), Some(y)) = (frame.x, frame.y) {
         b = b.position(x, y);
     }
-    #[cfg(target_os = "macos")]
-    {
-        b = b
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(PREVIEW_TRAFFIC_LIGHTS.0, PREVIEW_TRAFFIC_LIGHTS.1));
-    }
-    let w = b.build().map_err(|e| AppError::internal("Could not open the Notes window").with_detail(e.to_string()))?;
+    let w = with_chrome(b, PREVIEW_TRAFFIC_LIGHTS)
+        .build()
+        .map_err(|e| AppError::internal("Could not open the Notes window").with_detail(e.to_string()))?;
     setup(&w);
     let app2 = app.clone();
     watch_frame(&w, root, FrameSlot::Notes, move || emit_notes_open(&app2, project_id, false, None));
@@ -421,14 +451,7 @@ fn focus_or_open<R: Runtime>(
     } else {
         b = b.resizable(true).min_inner_size(ACKNOWLEDGEMENTS_MIN_SIZE.0, ACKNOWLEDGEMENTS_MIN_SIZE.1);
     }
-    #[cfg(target_os = "macos")]
-    {
-        b = b
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(INFO_TRAFFIC_LIGHTS.0, INFO_TRAFFIC_LIGHTS.1));
-    }
-    let w = b
+    let w = with_chrome(b, INFO_TRAFFIC_LIGHTS)
         .build()
         .map_err(|e| AppError::internal("Could not open the information window").with_detail(e.to_string()))?;
     setup(&w);

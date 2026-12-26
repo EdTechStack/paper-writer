@@ -290,6 +290,10 @@ Keychain (through /usr/bin/security, so ad-hoc updates never prompt): service "P
   the GitHub App user token (+ refresh token, expiry); service "Paper Writer Overleaf", account "overleaf"
 ```
 
+On Windows the same tree is `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\` (`%LOCALAPPDATA%\Paper Writer` is where
+the installer puts the app), with the logs in `logs\` inside it and the token in the Credential Manager.
+`crates/core/src/paths.rs` owns these places; no other crate builds platform paths.
+
 ### 5.2 Project folder (a git repository; default parent `~/Thesis/`)
 
 ```
@@ -729,7 +733,7 @@ Mandatory techniques: release profile with LTO; lazy-load route chunks (CodeMirr
 ## 11. Security & privacy
 
 - No telemetry, no analytics. Network calls only to: GitHub (auth/API/git), Crossref, arXiv, Unpaywall (with the user's email only if they provide one, default none), Semantic Scholar, the components host, Typst Universe (packages).
-- GitHub token only in Keychain; never written to disk/logs. Git push uses the token via credential callback in memory.
+- GitHub token only in Keychain (Credential Manager on Windows); never written to disk/logs. Git push uses the token via credential callback in memory.
   Items are created and read through Apple's `security` tool (owner decision 2026-12-25, no Developer ID): the
   tool owns them, so ad-hoc signed updates never ask for the Mac password (same as `gh`). Trade-off: any program
   running as the user can read them through the tool. Secrets go to the tool as hex on stdin, never on a command line.

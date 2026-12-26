@@ -1,10 +1,12 @@
 //! Paper Writer Tauri host.
 
 pub mod app_icon;
+pub mod caption;
 pub mod cli;
 pub mod commands;
 pub mod crash;
 pub mod devinput;
+pub mod edit_keys;
 pub mod events;
 pub mod logging;
 pub mod menu;
@@ -13,6 +15,7 @@ pub mod notify;
 pub mod probe;
 pub mod schemes;
 pub mod services;
+pub mod single_instance;
 pub mod smoke;
 pub mod smoke_latex;
 pub mod smoke_write;
@@ -47,6 +50,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app::app_bootstrap_cache,
             commands::app::app_ready,
             commands::app::app_interactive,
+            commands::app::caption_place,
+            commands::app::edit_press_key,
             commands::app::dev_screen_ready,
             commands::app::dev_log,
             commands::app::dev_native_drag,
@@ -287,6 +292,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ProjectsChanged,
             commands::updater::UpdaterChanged,
             events::MenuAction,
+            events::CaptionEvent,
             events::FsChanged,
             events::VcsStatus,
             events::ComponentsChanged,
@@ -420,7 +426,11 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
 }
 
 pub fn run() {
-    let (state, _log_guard) = match prepare(Cli::parse()) {
+    let cli = Cli::parse();
+    if !cli.demo && !cli.smoke && !single_instance::claim() {
+        return;
+    }
+    let (state, _log_guard) = match prepare(cli) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{} failed to start: {e}", tw_core::product::NAME);
@@ -442,8 +452,11 @@ pub fn run() {
     tracing::info!(ms = state.started.elapsed().as_millis() as u64, "startup: state ready");
     let builder = specta_builder();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    let host = tauri::Builder::default();
+    // Elsewhere the page draws the app menu (`ui/src/shell/AppMenu.tsx`).
+    #[cfg(target_os = "macos")]
+    let host = host.menu(menu::build).on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()));
+    host.plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -488,8 +501,6 @@ pub fn run() {
                 responder.respond(schemes::twpreview(&state, req).await);
             });
         })
-        .menu(menu::build)
-        .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
         .setup(move |app| {
             tracing::info!(
                 ms = app.state::<AppState>().started.elapsed().as_millis() as u64,
@@ -530,6 +541,7 @@ pub fn run() {
                     services::vcs::on_quit_blocking(&state.vcs, std::time::Duration::from_secs(3));
                     services::sync::on_quit_blocking(&state.sync, std::time::Duration::from_secs(5));
                 }
+                state.updater.install_on_exit(app);
             }
         });
 }

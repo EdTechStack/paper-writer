@@ -76,4 +76,14 @@ describe("Highlights view (02B)", () => {
     fireEvent.click(screen.getByText("Show in paper →"));
     expect(shown).toEqual(["a"]);
   });
+
+  it("copies the focused highlight as a quote", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
+    const item = screen.getAllByRole("article")[0]!;
+    fireEvent.keyDown(item, { key: "c", metaKey: true });
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/their answers still cannot be traced to a source.*@abernathy2020selecting/s));
+    vi.unstubAllGlobals();
+  });
 });

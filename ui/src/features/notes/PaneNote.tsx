@@ -10,6 +10,7 @@ import { createResource, Show } from "solid-js";
 import { IconButton } from "~/components";
 import { ChevronLeft, PopOut } from "~/design/icons";
 import { useScreenReady } from "~/shell/screens";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { NoteBody } from "./NoteBody";
 import { noteDeps, quoteAttribution } from "./noteDeps";
@@ -116,7 +117,7 @@ export function PaneNote(props: PaneNoteProps) {
               <Show when={canQuote(x())}>
                 <button type="button" class={s.action} onClick={() => void insertQuote(x())}>
                   {head.anchorLine() ? `Insert quote at line ${head.anchorLine()}` : "Insert quote"}
-                  <span class={s.kbd}>⌘↩</span>
+                  <span class={s.kbd}>{KEY_LABELS.modEnter}</span>
                 </button>
               </Show>
               <Show when={x().item.paper}>

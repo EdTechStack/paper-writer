@@ -1,3 +1,5 @@
+import { primaryKey } from "~/lib/platform";
+
 /**
  * Click vs. drag vs. double/triple click on a preview page (Issue 2b §B1).
  *
@@ -19,7 +21,8 @@ export const DOUBLE_CLICK_MS = 300;
 
 export type PressOptions<T> = {
   capture: (e: MouseEvent) => T | null;
-  onClick: (hit: T, e: { metaKey: boolean }) => void;
+  /** `primary`: ⌘-click on the Mac, Ctrl-click elsewhere. */
+  onClick: (hit: T, e: { primary: boolean }) => void;
   onDrag?: () => void;
   delay?: number;
   immediate?: boolean;
@@ -63,15 +66,15 @@ export function createPressTracker<T>(o: PressOptions<T>): PressTracker {
       }
       const hit = o.capture(e);
       if (hit === null) return;
-      const meta = { metaKey: e.metaKey };
+      const mods = { primary: primaryKey(e) };
       cancel();
-      if (e.metaKey || o.immediate) {
-        o.onClick(hit, meta);
+      if (mods.primary || o.immediate) {
+        o.onClick(hit, mods);
         return;
       }
       pending = setTimeout(() => {
         pending = undefined;
-        o.onClick(hit, meta);
+        o.onClick(hit, mods);
       }, o.delay ?? DOUBLE_CLICK_MS);
     },
     cancel,

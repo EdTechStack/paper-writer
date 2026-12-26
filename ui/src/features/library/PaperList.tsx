@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 /**
  * Library table (01A/01B/01E/01I, 00G): sortable header row (checkbox column in
  * Select mode) + virtualized rows (pending
@@ -422,7 +423,7 @@ function DropZoneRow(): JSX.Element {
           <span class={s.dropTitle}>{t("research.dropPDFsAnywhereOrPasteA")}</span>
           <span class={s.dropSub}>{t("research.metadataCiteKeyAndBibTeXAre2")}</span>
         </span>
-        <span class={s.pasteHint}>{t("research.vToPaste")}</span>
+        <span class={s.pasteHint}>{t("research.vToPaste", { paste: KEY_LABELS.paste })}</span>
       </div>
     </div>
   );

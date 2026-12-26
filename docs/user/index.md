@@ -38,3 +38,6 @@ A project has three parts in the sidebar:
 
 The sidebar also shows **Outline** while you write and **Collections** while you are in a research
 view. Settings and the ⌘K search palette are available everywhere.
+
+This guide shows Mac keys. On Windows press **Ctrl** for **⌘**, **Alt** for **⌥** and **Shift** for
+**⇧**; **Help › Keyboard Shortcuts** lists the keys of your computer.

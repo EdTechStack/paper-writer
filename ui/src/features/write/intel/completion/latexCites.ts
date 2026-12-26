@@ -6,6 +6,7 @@
  * Math, comments and verbatim bodies never trigger it (`latex/context.ts`).
  */
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { BibPackage } from "~/features/research/format";
 import type { CiteCandidate } from "~/ipc/client";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
@@ -85,7 +86,7 @@ export function createLatexCitesProvider(
     id: LATEX_CITES_ID,
     priority: LATEX_CITES_PRIORITY,
     trigger: AT_OR_COMMAND,
-    hints: t("write.cite.hints"),
+    hints: t("write.cite.hints", { enter: KEY_LABELS.enter, pageCite: KEY_LABELS.altEnter }),
     async complete(req: CompletionRequest): Promise<CompletionResponse | null> {
       if (!req.path.endsWith(".tex")) return null;
       const command = citationCommandAt(req.lineBefore);

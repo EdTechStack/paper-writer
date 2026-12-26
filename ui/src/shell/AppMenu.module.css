@@ -1,0 +1,32 @@
+/* 16A/16C: 22 px in the sidebar title bar, 28 px in a toolbar. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-block: -3px;
+  border-radius: 6px;
+  color: var(--c-text-4);
+}
+.large {
+  width: 28px;
+  height: 28px;
+  /* 4 px to the sidebar toggle, in a bar with a 12 px gap. */
+  margin: 0 -8px 0 0;
+  border-radius: var(--r-field);
+}
+.button:hover {
+  background: var(--c-fill-hover);
+}
+.open,
+.open:hover {
+  background: var(--c-fill-pressed);
+  color: var(--c-text-2);
+}
+/* The submenus stand outside the card. Its left edge is the sidebar's row edge. */
+.menu {
+  margin-left: -6px;
+  overflow: visible;
+}

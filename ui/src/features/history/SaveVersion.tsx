@@ -7,6 +7,7 @@ import { createEffect, createSignal, on, Show } from "solid-js";
 import { Button, Popover, Spinner, TextField } from "~/components";
 import { MilestoneFlag } from "~/design/icons";
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { MilestonePreview } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
 import { api } from "./api";
@@ -165,7 +166,7 @@ export function SaveVersionHost() {
             </div>
 
             <div class={s.footer}>
-              <span class={s.keys}>{t("history.save.keys")}</span>
+              <span class={s.keys}>{t("history.save.keys", { enter: KEY_LABELS.enter })}</span>
               <Button variant="secondary" size={30} onClick={closeSaveVersion}>
                 {t("history.save.cancel")}
               </Button>

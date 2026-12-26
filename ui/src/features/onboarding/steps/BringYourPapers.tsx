@@ -11,6 +11,7 @@ import { Pill, RadioGroup, type RadioOption } from "~/components";
 import { CheckMeta, PaperClip, SearchMeta } from "~/design/icons";
 import { call, commands, type ImportScan, type ImportSource } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
+import { computer } from "~/lib/platform";
 import type { StepProps } from "../steps";
 import { StepLayout } from "../StepLayout";
 import { isFixture, setOnboarding } from "../state";
@@ -101,7 +102,7 @@ export function BringYourPapers(props: StepProps) {
       description: "Items, PDFs, collections and Better BibTeX cite keys come along.",
       extra: zotero()
         ? meta(<CheckMeta size={12} />, zoteroMeta(zotero()!), true)
-        : meta(<SearchMeta size={12} />, detected() ? "Zotero not found on this Mac" : "Looking for Zotero…"),
+        : meta(<SearchMeta size={12} />, detected() ? `Zotero not found on this ${computer}` : "Looking for Zotero…"),
       disabled: !zotero(),
     },
     {

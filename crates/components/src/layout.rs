@@ -27,7 +27,7 @@ pub fn install_rel_path(id: &str, version: &str) -> PathBuf {
 /// Files that must be executable after unpacking.
 pub fn executables(id: &str) -> &'static [&'static str] {
     match id {
-        "typst-engine" => &["tw-typst-engine"],
+        "typst-engine" => &[tw_core::product::ENGINE_FILE],
         _ => &[],
     }
 }

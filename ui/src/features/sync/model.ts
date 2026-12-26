@@ -4,6 +4,7 @@
  * tests are deterministic. Plain language: versions are *backed up*; "commit",
  * "push" and "repository" only appear in Settings › Sync & Backup rows.
  */
+import { defaultFolder, joinNative, nativeName } from "~/lib/paths";
 import type {
   BackupState,
   BackupStatusEvent,
@@ -103,13 +104,8 @@ export function remoteProjectMeta(p: RemoteProject, now: Date): string {
   return parts.join(" · ");
 }
 
-/** "Saves to ~/Thesis/<name>" (00J row). */
-export function targetPathLabel(path: string): string {
-  const at = path.lastIndexOf("/");
-  return at >= 0
-    ? t("sync.remote.targetPath", { name: path.slice(at + 1) })
-    : t("sync.remote.targetPathPlain", { path });
-}
+/** "~/Thesis/<name>": where a GitHub project is saved (00J row). */
+export const targetPath = (path: string) => joinNative(defaultFolder(), nativeName(path));
 
 /** 05D banner line: "This chapter was also changed on another device." */
 export function conflictBannerTitle(conflicts: SyncConflicts): string {

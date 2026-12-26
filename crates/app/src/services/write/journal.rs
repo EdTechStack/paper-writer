@@ -88,7 +88,7 @@ pub fn recover(root: &Path, rel: &str, disk: &str) -> Recovery {
     };
     if header.base != format!("{:016x}", content_hash(disk)) || header.len != disk.len() {
         tracing::warn!(file = rel, "journal does not match the file on disk; keeping it aside");
-        let _ = std::fs::rename(&path, path.with_extension("log.stale"));
+        let _ = tw_core::fsutil::rename(&path, path.with_extension("log.stale"));
         return Recovery::Clean;
     }
     let mut text = disk.to_string();

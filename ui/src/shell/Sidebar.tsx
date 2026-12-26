@@ -38,6 +38,8 @@ import { router, type HomeFilter, type ProjectView, type Route } from "./router"
 import { useScreenReady } from "./screens";
 import { bootstrap, ensureProjectSummary, projectById, projects } from "./stores";
 import { toggleSidebar } from "./ui";
+import { isMac } from "~/lib/platform";
+import { TitlebarStart } from "./AppMenu";
 import s from "./Sidebar.module.css";
 
 type NavDef = { id: string; label: string; icon: IconComponent; count?: () => string | number | null | undefined };
@@ -65,7 +67,7 @@ export function contextualSection(route: Route): "collections" | "outline" | nul
  * Sidebar card (00B home mode, 01A project mode). One absolutely positioned
  * white pill slides between nav items with `spring.default`.
  */
-export function Sidebar() {
+export function Sidebar(props: { /** Over the reader, whose toolbar has the app menu already. */ overlay?: boolean }) {
   let nav!: HTMLElement;
   let pill!: HTMLDivElement;
   let header: HTMLButtonElement | undefined;
@@ -154,8 +156,7 @@ export function Sidebar() {
       pill.style.opacity = "0";
       return;
     }
-    // `offsetTop` is in unzoomed layout units; `top` is painted in the zoomed
-    // space, so convert (UI zoom 90–130 %). `top` instead of a transform: WebKit
+    // UI zoom 90–130 %: `zoomed` turns the offset into a CSS length. `top` instead of a transform: WebKit
     // scales transforms by the zoom factor and the pill would land on another row.
     const to = { top: `${zoomed(el.offsetTop)}px`, height: `${el.offsetHeight}px` };
     // Same target as the slide already running (or at rest): leave it alone.
@@ -204,12 +205,14 @@ export function Sidebar() {
   return (
     <aside class={s.sidebar} aria-label={t("shell.sidebar.label")}>
       <div class={s.titlebar} data-tauri-drag-region>
-        <div class={s.lights} data-tauri-drag-region />
+        <Show when={isMac || !props.overlay} fallback={<span />}>
+          <TitlebarStart lights={s.lights!} />
+        </Show>
         <button
           ref={(el) => onCleanup(bindPress(el))}
           type="button"
           class={s.toggle}
-          aria-label={t("shell.sidebar.hide")}
+          aria-label={t("shell.sidebar.hide", { sidebar: SHORTCUTS["view.toggle-sidebar"]! })}
           title={t("shell.sidebar.hideTitle")}
           onClick={toggleSidebar}
         >
@@ -247,7 +250,7 @@ export function Sidebar() {
       <SearchField
         variant="sidebar"
         placeholder={projectId() ? t("shell.sidebar.search") : t("shell.sidebar.searchAll")}
-        shortcut="⌘K"
+        shortcut={SHORTCUTS["search.palette"]}
         onActivate={() => palette.open()}
       />
 
@@ -353,7 +356,7 @@ export function Sidebar() {
           <IconButton
             variant="plain"
             class={s.gear}
-            label={t("shell.sidebar.settings")}
+            label={t("shell.sidebar.settings", { settings: SHORTCUTS["settings.open"]! })}
             icon={<Gear size={17} />}
             onClick={() => (settings.isOpen() ? settings.close() : dispatch("settings.open"))}
           />

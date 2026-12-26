@@ -101,7 +101,7 @@ export function PapersHistory(props: PapersHistoryProps) {
     setSelected(Math.min(Math.max(0, i), Math.max(0, modified().length - 1)));
     setMarkIndex(0);
   };
-  const restoreFiles = () => (paper() ? [`library/papers/${paper()!.citekey}.toml`] : null);
+  const restoreFiles = () => (paper() ? [paper()!.file] : null);
   const go = (delta: 1 | -1) => {
     if (listView()) return;
     const n = stepChange(markIndex() + 1, marks().length, delta);
@@ -199,7 +199,7 @@ export function PapersHistory(props: PapersHistoryProps) {
             <PaperList
               papers={papers()}
               onBringBack={(p) => {
-                if (props.base) props.onRestore(props.base, [`library/papers/${p.citekey}.toml`]);
+                if (props.base) props.onRestore(props.base, [p.file]);
               }}
             />
           }

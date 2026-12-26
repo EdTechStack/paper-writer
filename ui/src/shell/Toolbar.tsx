@@ -5,11 +5,13 @@ import { SidebarLeft } from "~/design/icons";
 import { bindPress, move } from "~/design/motion";
 import { createPresence } from "~/components/lib/presence";
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import { projectsSubtitle } from "~/lib/format";
 import { activeToolbar, type ToolbarConfig } from "./toolbarStore";
 import { router, VIEW_LABEL, type HomeFilter, type Route } from "./router";
 import { projectById, projects } from "./stores";
 import { sidebarCollapsed, toggleSidebar } from "./ui";
+import { TitlebarStart } from "./AppMenu";
 import s from "./Toolbar.module.css";
 
 const HOME_TITLE: Record<HomeFilter, string> = {
@@ -122,12 +124,12 @@ export function Toolbar() {
       style={config().gap ? { gap: `${config().gap}px` } : undefined}
     >
       <Show when={sidebarCollapsed()}>
-        <div class={s.lights} data-tauri-drag-region />
+        <TitlebarStart lights={s.lights!} large />
         <button
           ref={(el) => onCleanup(bindPress(el))}
           type="button"
           class={s.toggle}
-          aria-label={t("shell.sidebar.show")}
+          aria-label={t("shell.sidebar.show", { sidebar: SHORTCUTS["view.toggle-sidebar"]! })}
           title={t("shell.sidebar.showTitle")}
           onClick={toggleSidebar}
         >

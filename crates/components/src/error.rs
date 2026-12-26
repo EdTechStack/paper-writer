@@ -34,7 +34,7 @@ impl ComponentError {
             Self::Cancelled => "Cancelled".into(),
             Self::Io(_) => "Couldn't install (disk error)".into(),
             Self::Archive(_) => "Couldn't unpack the download".into(),
-            Self::NotFound(_) => "Not available for this Mac".into(),
+            Self::NotFound(_) => format!("Not available for this {}", tw_core::words::COMPUTER),
             Self::Manifest(_) => "Couldn't read the component list".into(),
         }
     }

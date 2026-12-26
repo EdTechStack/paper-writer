@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 /**
  * Shared by the 03B pane and the 03D window: "Search notes… ⌘F" field and the
  * "This chapter 12 | All 46" scope tabs (Paper KZF-0 / MLR-0), plus the two
@@ -78,7 +79,7 @@ export function ChapterNotesHeader(props: {
           autocomplete="off"
           aria-label={t("research.searchNotes2")}
         />
-        <span class={s.kbd}>{t("research.f")}</span>
+        <span class={s.kbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>
       </label>
       <div class={s.tabs} role="tablist" aria-label={t("research.scope")}>
         <For each={tabs()}>

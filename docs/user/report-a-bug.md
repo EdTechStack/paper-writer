@@ -13,7 +13,7 @@ Try the fixes in [Troubleshooting](troubleshooting.md) first. If the problem sta
 Open **Help › Report a Bug…** in the app. It opens a new GitHub issue form in your browser with three fields already filled in:
 
 - **Paper Writer version** — from the About window,
-- **macOS version and chip** — for example `macOS 14.6 (23G80), Apple silicon`,
+- **System version and chip** — for example `macOS 14.6 (23G80), Apple silicon`,
 - **Engine** — Typst or LaTeX, with the version from Settings, or `none` if no project is open.
 
 Nothing is sent until you submit the issue on GitHub. Paper Writer has no crash reporting and no telemetry.
@@ -24,7 +24,7 @@ You can also open the form directly at [github.com/EdTechStack/paper-writer/issu
 
 - **Steps to reproduce** — what you did, in order. A small project or a short document helps.
 - **What you expected** and **what happened**. Include the exact error message or a screenshot.
-- **Logs** — optional. Attach the newest file from `~/Library/Logs/Paper Writer/`. Crash logs are in the `crash/` subfolder. Logs roll for seven days; after a crash the next launch shows **Show log**.
+- **Logs** — optional. Attach the newest file from the [logs folder](troubleshooting.md#where-paper-writer-keeps-its-own-files). Crash logs are in its `crash` subfolder. Logs roll for seven days; after a crash the next launch shows **Show log**.
 - **Version and setup** — your Paper Writer version from **About**, the writing engine from **Settings**, and what you tried.
 
 Remove personal paths, private keys, GitHub tokens and unpublished paper text before you paste logs or screenshots. The issue form starts with the same reminder.

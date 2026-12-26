@@ -4,6 +4,8 @@ import { CheckHero, CheckLarge } from "~/design/icons";
 import { openNewProject } from "~/features/projects/newProjectRequest";
 import { dispatch } from "~/shell/actions";
 import { bootstrap } from "~/shell/stores";
+import { SHORTCUTS } from "~/shell/keyboardMap";
+import { computer } from "~/lib/platform";
 import { install, retry, startInstall, statusOf } from "../install";
 import { finishOnboarding } from "../nav";
 import type { StepProps } from "../steps";
@@ -44,9 +46,9 @@ function Trailing(props: { status: RowStatus; retryId?: string }) {
 }
 
 const TRIES: Array<{ keys: string; label: string }> = [
-  { keys: "⌘K", label: "Search everything" },
+  { keys: SHORTCUTS["search.palette"]!, label: "Search everything" },
   { keys: "@", label: "Cite while you write" },
-  { keys: "⌘S", label: "Save a version" },
+  { keys: SHORTCUTS["version.save"]!, label: "Save a version" },
 ];
 
 /** 11G You're all set: summary (live install spinners), 3 things to try, Create my project. */
@@ -129,7 +131,7 @@ export function AllSet(props: StepProps) {
           status: "done",
         }
       : onboarding.backupChoice === "local"
-        ? { label: "Backups", value: "Only on this Mac", status: "done" }
+        ? { label: "Backups", value: `Only on this ${computer}`, status: "done" }
         : { label: "Backups", value: "Not set up — turn on anytime in Settings", muted: true, status: "none" },
     onboarding.library
       ? {

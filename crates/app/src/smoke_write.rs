@@ -125,7 +125,8 @@ pub async fn flow(state: &AppState) -> Result<(), String> {
     if !missing.is_empty() {
         let t = Instant::now();
         let results = state.components.install(&missing, Arc::new(|_| {})).await;
-        if results.iter().any(|(_, r)| r.is_err()) {
+        // A manifest without a build for this system leaves the component out.
+        if missing.iter().any(|c| state.components.installed_version(c).is_none()) {
             println!("smoke: skip write flow (components unavailable: {results:?})");
             return Ok(());
         }
@@ -233,7 +234,7 @@ async fn typing(state: &AppState, rec: &Recorder, session: &Arc<w::WriteSession>
 
     // 03E: typo in a citation key → humanized error with a "Fix".
     let snap = session.open_doc(CH3).await.map_err(e)?;
-    let i = snap.text.find("@corrigan2024segmentlevel").ok_or("cite missing")? + "@corrigan2024sir".len();
+    let i = snap.text.find("@corrigan2024segmentlevel").ok_or("cite missing")? + "@corrigan2024seg".len();
     let u = snap.text[..i].encode_utf16().count() as u32;
     session.edit(CH3, snap.rev, vec![DocChange { from: u, to: u + 1, insert: String::new() }]).await.map_err(e)?;
     let (_, ev) = rec.wait(session.current_seq(), Duration::from_secs(30)).await?;
@@ -241,7 +242,7 @@ async fn typing(state: &AppState, rec: &Recorder, session: &Arc<w::WriteSession>
     let d = ev
         .diagnostics
         .iter()
-        .find(|d| d.title == "Unknown citation key corrigan2024sirg")
+        .find(|d| d.title == "Unknown citation key corrigan2024segentlevel")
         .ok_or_else(|| format!("{:?}", ev.diagnostics))?;
     check!(d.suggestion.as_deref() == Some("@corrigan2024segmentlevel"), "suggestion {:?}", d.suggestion);
     check!(d.path.as_deref() == Some(CH3), "diagnostic path {:?}", d.path);

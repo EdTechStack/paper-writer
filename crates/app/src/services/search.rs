@@ -241,7 +241,7 @@ pub fn index_manuscript(store: &Store, project: ProjectId, root: &Path, only: Op
     let mut seen = HashSet::new();
     for file in candidates {
         seen.insert(file.clone());
-        match std::fs::read_to_string(root.join(&file)) {
+        match tw_core::fsutil::read_text(root.join(&file)) {
             Ok(text) => {
                 let hash = library::service::content_hash(text.as_bytes());
                 if indexed.get(&file) != Some(&hash) {

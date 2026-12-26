@@ -63,6 +63,29 @@ const noLiteralString = {
 
 export const noLiteralStringRule = noLiteralString;
 
+/**
+ * The app runs on the Mac, Windows and Linux: shortcut labels come from
+ * `~/shell/keyboardMap` (`SHORTCUTS`, `KEY_LABELS`), the names of the machine and its
+ * parts from the catalog's platform variants or `~/lib/platform`.
+ */
+const MAC_ONLY = /[⌘⌥⇧⌃⌫⎋↩⇥]|\b(this|your|another) Mac\b|\bFinder\b|\bKeychain\b/;
+const noMacLiteral = {
+  meta: {
+    type: "problem",
+    docs: { description: "No hard-coded Mac shortcut or Mac wording." },
+    messages: { mac: "Reads wrong off the Mac: use SHORTCUTS/KEY_LABELS, a platform variant in the catalog, or ~/lib/platform." },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, text) => typeof text === "string" && MAC_ONLY.test(text) && context.report({ node, messageId: "mac" });
+    return {
+      Literal: (node) => check(node, node.value),
+      JSXText: (node) => check(node, node.value),
+      TemplateElement: (node) => check(node, node.value.cooked),
+    };
+  },
+};
+
 export default tseslint.config(
   { ignores: ["dist", "src/ipc/bindings.ts", "src/features/write/syntax/pkg"] },
   js.configs.recommended,
@@ -82,5 +105,22 @@ export default tseslint.config(
     ignores: ["src/components/gallery/**", "**/__tests__/**"],
     plugins: { local: { rules: { "no-literal-string": noLiteralString } } },
     rules: { "local/no-literal-string": "error" },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    // The map itself, the catalog (its own test guards it), and code that never ships text.
+    ignores: [
+      "src/shell/keyboardMap.ts",
+      "src/components/Kbd.tsx",
+      "src/i18n/**",
+      "src/components/gallery/**",
+      "src/dev/**",
+      "src/shell/devScreens.ts",
+      "src/features/**/{screens,e2e}.ts",
+      "**/__tests__/**",
+      "**/*.test.{ts,tsx}",
+    ],
+    plugins: { platform: { rules: { "no-mac-literal": noMacLiteral } } },
+    rules: { "platform/no-mac-literal": "error" },
   },
 );

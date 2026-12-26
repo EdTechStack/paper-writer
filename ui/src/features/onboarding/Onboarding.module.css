@@ -39,6 +39,15 @@
 .back:hover {
   color: var(--c-text);
 }
+/* 16E: no traffic lights, so Back moves into the corner and the drag area is a full title bar. */
+:global([data-chrome="pc"]) .dragStrip {
+  height: var(--toolbar-h);
+}
+:global([data-chrome="pc"]) .back {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+}
 .stage {
   position: relative;
   display: flex;

@@ -10,6 +10,7 @@
  * UTF-16 offsets, 0-based pages, hex page hashes.
  */
 import { createRoot, createSignal, type Accessor } from "solid-js";
+import { schemeUrl } from "~/ipc/scheme";
 import {
   call,
   commands,
@@ -155,9 +156,5 @@ function create(projectId: string, follow = false): WriteSessionStore {
  */
 export function previewUrl(projectId: string, page: number, hash: string, png = false): string {
   const ext = png ? "png" : "svg";
-  // WebKit (macOS) uses the custom scheme directly; WebView2 (Windows) the http form.
-  const windows = typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent);
-  return windows
-    ? `http://twpreview.localhost/${projectId}/${page}.${ext}?h=${hash}`
-    : `twpreview://${projectId}/${page}.${ext}?h=${hash}`;
+  return schemeUrl("twpreview", `${projectId}/${page}.${ext}?h=${hash}`);
 }

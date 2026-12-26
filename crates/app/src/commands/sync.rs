@@ -307,6 +307,8 @@ pub async fn sync_resolve(
 #[specta::specta]
 pub async fn sync_reveal_git_folder(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<()> {
     let root = state.store.require_project(project_id)?.path;
-    tauri_plugin_opener::reveal_item_in_dir(root)
-        .map_err(|e| tw_core::AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    tauri_plugin_opener::reveal_item_in_dir(root).map_err(|e| {
+        tw_core::AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER))
+            .with_detail(e.to_string())
+    })
 }

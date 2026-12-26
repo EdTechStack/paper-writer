@@ -4,10 +4,23 @@
 COMPONENTS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_ROOT="$(cd "$COMPONENTS_ROOT/.." && pwd)"
 
+# mac, linux or windows (Git Bash on the CI runners).
+case "$(uname -s)" in
+  Darwin) TW_OS=mac ;;
+  MINGW* | MSYS*) TW_OS=windows ;;
+  *) TW_OS=linux ;;
+esac
+
+# file_url <absolute path>: `file:///Users/…` or `file:///D:/…`.
+file_url() {
+  if [ "$TW_OS" = windows ]; then printf 'file:///%s' "$(cygpath -m "$1")"; else printf 'file://%s' "$1"; fi
+}
+
 log() { printf '\033[1m==>\033[0m %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+# Git Bash has only `sha256sum`, older macOS only `shasum`.
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
 
 # fetch <url> <dest> <sha256>: download once into the cache and verify.
 # A mismatch fails when TW_STRICT_SOURCES=1 (CI), otherwise warns (CTAN

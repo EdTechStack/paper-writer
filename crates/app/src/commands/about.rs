@@ -121,13 +121,24 @@ fn bug_report_url(version: &str, os: &str, engine: Option<&str>) -> String {
     format!("{}?{}", product::ISSUES_NEW_URL, query.finish())
 }
 
-/// "macOS 14.5" on macOS (sw_vers), else the Rust target OS.
+/// "macOS 14.5", "Windows 11 (26100)", else the Rust target OS.
 fn os_label() -> String {
     #[cfg(target_os = "macos")]
     if let Ok(out) = std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion").output() {
         let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
         if !version.is_empty() {
             return format!("macOS {version}");
+        }
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
+        let mut v = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
+        // SAFETY: `v` is valid and carries its own size.
+        if unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut v) }.is_ok() {
+            // Windows 11 still reports version 10; only the build tells them apart.
+            let name = if v.dwBuildNumber >= 22000 { 11 } else { v.dwMajorVersion };
+            return format!("Windows {name} ({})", v.dwBuildNumber);
         }
     }
     std::env::consts::OS.to_string()

@@ -15,7 +15,8 @@
   flex-shrink: 0;
   gap: 14px;
   height: 52px;
-  padding: 0 20px;
+  /* The bar reaches the window edge, 8 px outside the content edge. */
+  padding: 0 max(20px, var(--chrome-trailing) + 8px) 0 20px;
   border-bottom: 0.5px solid var(--c-separator);
   font-size: 12px;
   line-height: 16px;

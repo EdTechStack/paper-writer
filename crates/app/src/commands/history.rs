@@ -365,6 +365,8 @@ pub struct MarginNoteChangeDto {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct PaperChangeDto {
     pub citekey: String,
+    /// Project path of the paper file, for a restore of this paper alone.
+    pub file: String,
     pub title: String,
     /// "Corrigan et al. 2024".
     pub authors: String,

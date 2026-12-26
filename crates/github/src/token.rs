@@ -1,6 +1,6 @@
-//! Token storage. Production: the macOS Keychain through Apple's `security` tool
-//! ([`tw_core::keychain`]: no prompts after updates), service "Paper Writer GitHub",
-//! account `github:<login>`. Tests: in memory. Tokens never touch disk or logs.
+//! Token storage. Production: the system's key store ([`tw_core::keychain`]: no prompts
+//! after updates), service "Paper Writer GitHub", account `github:<login>`. Tests: in
+//! memory. Tokens never touch disk or logs.
 //!
 //! The Keychain item holds a [`StoredToken`] as JSON: GitHub App user access tokens
 //! expire after 8 h and come with a refresh token (valid 6 months). A plain-string item
@@ -140,7 +140,13 @@ struct KeychainState {
     failed: HashSet<String>,
 }
 
-pub const KEYCHAIN_UNREADABLE: &str = "Paper Writer couldn't read your GitHub sign-in from the Keychain";
+pub const KEYCHAIN_UNREADABLE: &str = if cfg!(target_os = "macos") {
+    "Paper Writer couldn't read your GitHub sign-in from the Keychain"
+} else if cfg!(windows) {
+    "Paper Writer couldn't read your GitHub sign-in from Credential Manager"
+} else {
+    "Paper Writer couldn't read your GitHub sign-in from the keyring"
+};
 
 impl KeychainStore {
     fn state(&self) -> std::sync::MutexGuard<'_, KeychainState> {
@@ -212,6 +218,18 @@ impl TokenStore for MemoryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows' Credential Manager stores 2560 bytes, as UTF-16.
+    #[test]
+    fn fits_the_windows_credential_manager() {
+        let token = StoredToken {
+            access_token: "a".repeat(520),
+            refresh_token: Some("r".repeat(520)),
+            expires_at: Some(i64::from(i32::MAX)),
+            refresh_expires_at: Some(i64::from(i32::MAX)),
+        };
+        assert!(token.encode().encode_utf16().count() * 2 <= 2560);
+    }
 
     // Never reaches the real Keychain: every path returns before the tool runs.
     #[test]

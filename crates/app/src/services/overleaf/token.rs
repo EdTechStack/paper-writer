@@ -1,7 +1,6 @@
-//! Overleaf personal token. Production: the macOS Keychain through Apple's
-//! `security` tool ([`tw_core::keychain`]: no prompts after updates), service
-//! "Paper Writer Overleaf", account `overleaf`. Tests: in memory. Tokens never touch
-//! disk or logs.
+//! Overleaf personal token. Production: the system's key store ([`tw_core::keychain`]:
+//! no prompts after updates), service "Paper Writer Overleaf", account `overleaf`.
+//! Tests: in memory. Tokens never touch disk or logs.
 
 #[cfg(test)]
 use std::sync::Mutex;
@@ -18,7 +17,7 @@ pub trait TokenStore: Send + Sync {
     fn forget(&self) -> AppResult<()>;
 }
 
-/// The production store: the macOS Keychain.
+/// The production store.
 pub fn keychain() -> Box<dyn TokenStore> {
     Box::new(Keychain)
 }

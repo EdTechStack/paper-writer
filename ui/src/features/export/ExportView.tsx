@@ -22,6 +22,7 @@ import type { Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { now, projectById } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 import {
   budgetFill,
   budgetMeta,
@@ -229,7 +230,7 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
             action={
               <span class={s.emptyAction}>
                 <Button onClick={() => dispatch("export.pdf")}>{t("states.write.exportPdfEllipsis")}</Button>
-                <span class={s.emptyShortcut}>{"⇧⌘E"}</span>
+                <span class={s.emptyShortcut}>{SHORTCUTS["export.pdf"]}</span>
               </span>
             }
           />

@@ -9,6 +9,7 @@ import { t } from "~/i18n";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import { Button, MenuPopover, Sheet, Spinner, toast, Toggle, cx, type MenuEntry } from "~/components";
 import { call, commands, type LookupResult, type MetadataSource } from "~/ipc/client";
+import { rewriteSchemeUrl } from "~/ipc/scheme";
 import { bootstrap, projectById, projects } from "~/shell/stores";
 import { projectNav } from "~/shell/projectNav";
 import { projectLabel } from "./Cells";
@@ -328,7 +329,7 @@ export function AddPaperSheet() {
                   </>
                 }
               >
-                <img src={c().thumb_url!} alt="" />
+                <img src={rewriteSchemeUrl(c().thumb_url!)} alt="" />
               </Show>
             </div>
             <div class={s.cardText}>

@@ -38,6 +38,7 @@ pub fn init(root: &Path, author: &Author) -> AppResult<InitOutcome> {
     let mut opts = RepositoryInitOptions::new();
     opts.initial_head(DEFAULT_BRANCH).no_reinit(false);
     let repo = Repository::init_opts(root, &opts).map_err(git_err("Could not create the git repository"))?;
+    configure(&repo).map_err(git_err("Could not write git config"))?;
     let mut index = repo.index().map_err(git_err("Could not open the git index"))?;
     // Never stage app-local folders, manifest backups or leftover TeX build products, even
     // when the folder's own `.gitignore` (kept untouched on adopt) doesn't exclude them.
@@ -63,6 +64,17 @@ pub fn init(root: &Path, author: &Author) -> AppResult<InitOutcome> {
     }
     tracing::info!(path = %root.display(), commit = %oid, "git repository initialized");
     Ok(InitOutcome { head: oid.to_string(), created: true })
+}
+
+/// Git for Windows turns `\n` into `\r\n` on checkout by default and refuses paths over
+/// 260 characters. Neither may happen in a project of ours.
+pub fn configure(repo: &Repository) -> Result<(), git2::Error> {
+    if cfg!(windows) {
+        let mut cfg = repo.config()?.open_level(git2::ConfigLevel::Local)?;
+        cfg.set_bool("core.autocrlf", false)?;
+        cfg.set_bool("core.longpaths", true)?;
+    }
+    Ok(())
 }
 
 /// Files TeX writes next to the sources when compiled outside the app.

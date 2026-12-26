@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 /**
  * Margin notes (02A right, 330 wide): one card per highlight on the visible
  * pages ± 1, vertically aligned with its highlight; overlaps are pushed down
@@ -495,7 +496,7 @@ function Composer(props: { draft: SectionDraft; store: PaperStore; state: Reader
           />
           <div class={s.composerFoot}>
             <span class={s.composerHints}>{t("research.citeLink")}</span>
-            <span class={s.composerSave}>{t("research.toSave")}</span>
+            <span class={s.composerSave}>{t("research.toSave", { create: KEY_LABELS.modEnter })}</span>
           </div>
         </div>
       </div>

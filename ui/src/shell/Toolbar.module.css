@@ -5,13 +5,13 @@
   flex-shrink: 0;
   gap: 12px;
   height: var(--toolbar-h);
-  padding-inline: 20px;
+  padding-inline: 20px max(20px, var(--chrome-trailing));
 }
 .home {
-  padding-inline: var(--content-pad-x);
+  padding-inline: var(--content-pad-x) max(var(--content-pad-x), var(--chrome-trailing));
 }
 .collapsed {
-  padding-inline: 14px;
+  padding-inline: 14px max(14px, var(--chrome-trailing));
 }
 /* Column layout: the grid owns the gutters, so the bar has none. */
 .columnsMode {
@@ -38,6 +38,7 @@
 .actions {
   justify-content: flex-end;
   min-width: var(--tb-side);
+  padding-right: max(var(--tb-gutter), var(--chrome-trailing));
 }
 .lights {
   width: 64px;

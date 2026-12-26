@@ -250,7 +250,7 @@ fn ensure_thumbnail_inner(state: &AppState, pdf: &Path, sha: &str) -> AppResult<
     }
     let tmp = out.with_extension(format!("tmp-{}", std::process::id()));
     std::fs::write(&tmp, &png)?;
-    std::fs::rename(&tmp, &out)?;
+    tw_core::fsutil::rename(&tmp, &out)?;
     prune_thumbnails(out.parent().unwrap_or(Path::new(".")), THUMBNAIL_CAP);
     Ok(Some(out))
 }

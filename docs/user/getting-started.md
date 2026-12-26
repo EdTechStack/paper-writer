@@ -10,6 +10,8 @@ readingTime: 5
 
 Download Paper Writer for Mac and drag it into your Applications folder. The first time you open it, macOS asks you to confirm: go to **System Settings › Privacy & Security** and click **Open Anyway**. You only do this once.
 
+On Windows, download the `-setup.exe` and open it. When **Windows protected your PC** appears, click **More info**, then **Run anyway**. The installer needs no administrator rights.
+
 <aside class="note">
 <span class="note-icon" aria-hidden="true">i</span>
 <div class="note-body">

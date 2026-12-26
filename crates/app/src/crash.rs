@@ -253,7 +253,7 @@ pub fn dismiss(paths: &Paths, id: &str) -> AppResult<bool> {
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::rename(&from, &to)?;
+    tw_core::fsutil::rename(&from, &to)?;
     Ok(true)
 }
 
@@ -343,6 +343,8 @@ pub async fn crash_report_ui(
     stack: Option<String>,
 ) -> AppResult<Option<CrashReport>> {
     if state.cli.demo {
+        // `cargo xtask snap` fails a screen that logs this.
+        tracing::error!("uncaught UI error: {message}");
         return Ok(None);
     }
     write_ui_error(&state.paths, &message, stack.as_deref())

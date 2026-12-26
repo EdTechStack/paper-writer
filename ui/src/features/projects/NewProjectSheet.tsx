@@ -18,6 +18,7 @@ import {
   UNOFFICIAL_DISCLAIMER,
 } from "~/components";
 import { t } from "~/i18n";
+import { KEY_LABELS, ARIA_MOD } from "~/shell/keyboardMap";
 import {
   call,
   commands,
@@ -31,7 +32,6 @@ import {
 } from "~/ipc/client";
 import { ClockSmall } from "~/design/icons";
 import { KIND_LABEL } from "~/lib/format";
-import { registerAction } from "~/shell/actions";
 import { router } from "~/shell/router";
 import { bootstrap, refetchProjects } from "~/shell/stores";
 import { openBackupProjectSheet } from "./backupProjectSheet";
@@ -93,7 +93,6 @@ type Phase = { kind: "idle" } | { kind: "installing"; bytes: number; total: numb
 
 /** 00C New Project sheet (always mounted via `registerOverlay`). */
 export function NewProjectSheet() {
-  onMount(() => onCleanup(registerAction("project.new", () => openNewProjectSheet())));
   return (
     <Sheet
       open={open()}
@@ -590,7 +589,7 @@ function SheetBody(props: { seed: SheetSeed | null; close: () => void }) {
         <Button variant="secondary" size={30} onClick={props.close} disabled={phase().kind === "creating"}>
           {t("shell.newProject.cancel")}
         </Button>
-        <Button size={30} loading={busy()} onClick={() => void create()} aria-keyshortcuts="Meta+Enter" title={t("shell.newProject.createTitle")}>
+        <Button size={30} loading={busy()} onClick={() => void create()} aria-keyshortcuts={`${ARIA_MOD}+Enter`} title={t("shell.newProject.createTitle", { create: KEY_LABELS.modEnter })}>
           {createLabel()}
         </Button>
       </footer>

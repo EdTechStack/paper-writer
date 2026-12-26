@@ -287,7 +287,7 @@ registerScreen("05L", {
     openRestore({
       projectId: id,
       entry: base,
-      files: paper ? [`library/papers/${paper.citekey}.toml`] : null,
+      files: paper ? [paper.file] : null,
       area: "papers",
     });
   },

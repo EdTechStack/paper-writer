@@ -4,11 +4,12 @@
  * "Coming in a later step" toast in dev (Issue 1 §3: ⌘S in Issue 1).
  */
 import { toast } from "~/components/Toast";
-import { inTauri } from "~/ipc/client";
+import { call, commands, inTauri } from "~/ipc/client";
+import { isMac } from "~/lib/platform";
 import { t } from "~/i18n";
 import { checkForUpdates } from "~/features/updates/store";
 import { registerAction, setFallbackAction, type ActionId } from "./actions";
-import { actionLabel } from "./keyboardMap";
+import { actionLabel, EDIT_ACTIONS } from "./keyboardMap";
 import { openShortcuts, ShortcutsSheet } from "./KeyboardShortcutsSheet";
 import { announce } from "./LiveRegion";
 import { palette, registerOverlay, settings } from "./slots";
@@ -47,9 +48,25 @@ export function installDefaultActions() {
   registerAction("go.file-back", () => {});
   registerAction("go.file-forward", () => {});
   // ⌘W closes the window (Issue 2b: no editor tabs).
-  registerAction("window.close", () => {
+  const closeWindow = () => {
     if (!inTauri) return;
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close());
+  };
+  registerAction("window.close", closeWindow);
+
+  if (!isMac) {
+    // The app menu (16C): what macOS puts into every app's native menu.
+    registerAction("app.quit", closeWindow); // closing the main window ends the app
+    for (const edit of EDIT_ACTIONS) registerAction(`edit.${edit}`, () => void call(commands.editPressKey(edit)));
+  }
+
+  // F11 off the Mac (there the native menu owns full screen).
+  registerAction("view.fullscreen", () => {
+    if (!inTauri) return;
+    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
+      const win = getCurrentWindow();
+      await win.setFullscreen(!(await win.isFullscreen()));
+    });
   });
 
   for (const view of PROJECT_VIEWS) {

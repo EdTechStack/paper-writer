@@ -19,6 +19,7 @@ use engine_host::{
 use latex_tools::ide::ProjectIndex;
 use tokio::sync::{Mutex, broadcast, oneshot};
 use tokio::time::Instant;
+use tw_core::process::{self, ProcessTree};
 use tw_core::project::LatexSpec;
 
 use crate::build::{self, BuildError, Mode, Runner};
@@ -99,7 +100,7 @@ pub struct LatexHost {
     compiles: StdMutex<CompileQueue>,
     events: broadcast::Sender<HostEvent>,
     /// PID (= process group) of a running pass, if any.
-    running: Arc<StdMutex<Option<u32>>>,
+    running: Arc<StdMutex<Option<ProcessTree>>>,
     /// Set by a newer edit; a build in flight returns `Ok(None)`.
     cancelled: Arc<AtomicBool>,
 }
@@ -191,11 +192,9 @@ impl LatexHost {
         let program = dist.tool(self.config.spec.compiler.program());
         let mut cmd = tokio::process::Command::new(program);
         cmd.arg("--version").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-        cmd.env_clear();
-        cmd.env("PATH", format!("{}:/usr/bin:/bin", dist.bin_dir.display()));
-        if let Some(home) = std::env::var_os("HOME") {
-            cmd.env("HOME", home);
-        }
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&dist.bin_dir));
         let out = tokio::time::timeout(Duration::from_secs(10), cmd.output()).await.ok()?.ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
         text.lines().next().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string)
@@ -203,7 +202,7 @@ impl LatexHost {
 
     /// PID of a running TeX pass, if any.
     pub async fn pid(&self) -> Option<u32> {
-        *self.running.lock().unwrap_or_else(|e| e.into_inner())
+        self.running.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(ProcessTree::pid)
     }
 
     pub async fn overlay_text(&self, path: &str) -> Option<String> {
@@ -273,7 +272,7 @@ impl LatexHost {
                         let Some(root) = root else {
                             return Ok(Response::Error { message: "no project open".into() });
                         };
-                        let disk = match std::fs::read_to_string(root.join(&path)) {
+                        let disk = match tw_core::fsutil::read_text(root.join(&path)) {
                             Ok(text) => text,
                             Err(e) => return Ok(Response::Error { message: format!("{path}: {e}") }),
                         };
@@ -354,9 +353,9 @@ impl LatexHost {
     /// Stop the current process group (a newer edit or shutdown).
     fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        let pid = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if let Some(pid) = pid {
-            build::kill_group(pid);
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(tree) = running {
+            tree.kill();
         }
     }
 
@@ -368,8 +367,8 @@ impl LatexHost {
         let pdf = build.join(format!("{stem}.pdf"));
         // A running pass truncates the output PDF. Serve the last good copy so a
         // preview request during the build never reads a half-written file.
-        let running = *self.running.lock().unwrap_or_else(|e| e.into_inner());
-        if running.is_some() {
+        let running = self.running.lock().unwrap_or_else(|e| e.into_inner()).is_some();
+        if running {
             let good = build.join(format!("{stem}.good.pdf"));
             return good.is_file().then_some(good);
         }
@@ -381,7 +380,7 @@ impl LatexHost {
         if let Some(text) = state.overlays.get(path) {
             return text.clone();
         }
-        state.root.as_ref().and_then(|r| std::fs::read_to_string(r.join(path)).ok()).unwrap_or_default()
+        state.root.as_ref().and_then(|r| tw_core::fsutil::read_text(r.join(path)).ok()).unwrap_or_default()
     }
 
     /// Project index for completion/hover/definition; rebuilt after an edit.
@@ -663,7 +662,7 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
 fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
     if let Some(file) = &d.file
-        && let Some(text) = overlays.get(file).cloned().or_else(|| std::fs::read_to_string(root.join(file)).ok())
+        && let Some(text) = overlays.get(file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(file)).ok())
     {
         let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
         let line = d.line.unwrap_or(0).max(1);
@@ -900,6 +899,7 @@ mod tests {
         assert!(got.iter().any(|l| l == "sec:fresh"), "{got:?}");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn offline_install_reports_the_plain_diagnostic() {
         let tmp = tempfile::tempdir().unwrap();
@@ -923,7 +923,6 @@ Enter file name: \n\
 EOF\nexit 1\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -971,12 +970,13 @@ EOF\nexit 1\n",
             state.root = Some(tmp.path().to_path_buf());
             state.main = "main.tex".into();
         }
-        *host.running.lock().unwrap() = Some(12345);
+        *host.running.lock().unwrap() = Some(ProcessTree::adopt(12345));
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.good.pdf");
         *host.running.lock().unwrap() = None;
         assert_eq!(host.pdf().await.unwrap().file_name().unwrap(), "main.pdf");
     }
 
+    #[cfg(unix)] // The stand-in for TeX is a shell script.
     #[tokio::test]
     async fn export_waits_for_the_running_compile() {
         let tmp = tempfile::tempdir().unwrap();
@@ -997,7 +997,6 @@ printf 'This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026)\\n' > .t
 exit 0\n",
         )
         .unwrap();
-        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
 use tw_core::project::{COLLECTIONS_FILE, CollectionDef, CollectionSpecial, CollectionsFile, MANIFEST_FILE, Manifest};
-use tw_core::{AppError, AppResult, fsutil};
+use tw_core::{AppError, AppResult, fsutil, names};
 
 use crate::bib::{self, REFS_BIB};
 use crate::citekey::{self, CitekeyInput};
@@ -96,6 +96,7 @@ impl LibraryService {
     /// Papers with the content hash of their file (index skips unchanged files).
     pub fn paper_files(&self) -> AppResult<Vec<(PaperFile, String)>> {
         let dir = self.papers_dir();
+        make_names_portable(&self.root);
         let entries = match fs::read_dir(&dir) {
             Ok(e) => e,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -169,7 +170,7 @@ impl LibraryService {
             let tmp = dest.with_extension("pdf.part");
             // `std::fs::copy` uses `fclonefileat` on macOS (zero extra disk on APFS).
             fs::copy(pdf, &tmp)?;
-            fs::rename(&tmp, &dest)?;
+            tw_core::fsutil::rename(&tmp, &dest)?;
         }
         Ok(sha16)
     }
@@ -308,14 +309,17 @@ impl LibraryService {
         for key in citekeys {
             let p = self.paper(key)?;
             removed_shas.extend(p.attachments.iter().map(|a| a.sha.clone()));
-            fs::rename(self.paper_path(key), dir.join("papers").join(format!("{key}.toml")))?;
+            tw_core::fsutil::rename(
+                self.paper_path(key),
+                dir.join("papers").join(format!("{}.toml", names::key_to_stem(key))),
+            )?;
         }
         let still_used: BTreeSet<String> =
             self.papers()?.into_iter().flat_map(|p| p.attachments.into_iter().map(|a| a.sha)).collect();
         for sha in removed_shas.difference(&still_used) {
             let src = self.pdf_path(sha);
             if src.is_file() {
-                fs::rename(&src, dir.join("pdf").join(format!("{sha}.pdf")))?;
+                tw_core::fsutil::rename(&src, dir.join("pdf").join(format!("{sha}.pdf")))?;
             }
         }
         Ok(token)
@@ -335,17 +339,17 @@ impl LibraryService {
             let dest = self.root.join("library/pdf").join(e.file_name());
             fs::create_dir_all(dest.parent().expect("pdf dir"))?;
             if !dest.exists() {
-                fs::rename(e.path(), dest)?;
+                tw_core::fsutil::rename(e.path(), dest)?;
             }
         }
         for e in fs::read_dir(dir.join("papers"))?.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            let key = name.trim_end_matches(".toml").to_string();
+            let key = names::stem_to_key(name.trim_end_matches(".toml"));
             if self.key_taken(&key) {
                 continue; // re-added meanwhile; keep the newer one
             }
             fs::create_dir_all(self.papers_dir())?;
-            fs::rename(e.path(), self.paper_path(&key))?;
+            tw_core::fsutil::rename(e.path(), self.paper_path(&key))?;
             keys.push(key);
         }
         let _ = fs::remove_dir_all(&dir);
@@ -667,6 +671,21 @@ fn foreign_of(text: &str) -> BTreeMap<String, ForeignEntry> {
             Some((key.clone(), ForeignEntry { key, entry_type, fields, source }))
         })
         .collect()
+}
+
+/// `knuth:1984.toml` from an older version → `knuth%3A1984.toml`, which Windows can check out.
+fn make_names_portable(root: &Path) {
+    for dir in ["library/papers", "notes/papers"] {
+        for entry in fs::read_dir(root.join(dir)).into_iter().flatten().flatten() {
+            let old = format!("{dir}/{}", entry.file_name().to_string_lossy());
+            let new = names::portable_paper_path(&old);
+            if new != old
+                && let Err(e) = fsutil::rename(entry.path(), root.join(new))
+            {
+                tracing::warn!(file = old, error = %e, "could not rename a paper file");
+            }
+        }
+    }
 }
 
 fn read_paper(root: &Path, path: &Path) -> AppResult<(PaperFile, String)> {

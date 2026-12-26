@@ -21,6 +21,7 @@ import {
   lineNumbers,
   rectangularSelection,
 } from "@codemirror/view";
+import { editorKeys } from "~/lib/editorKeys";
 import { formatKeymap } from "./format";
 import { createSearchPanel } from "./searchPanel";
 
@@ -100,10 +101,7 @@ export function baseExtensions(): Extension {
     keymap.of([
       ...formatKeymap,
       ...closeBracketsKeymap,
-      ...defaultKeymap,
-      ...searchKeymap,
-      ...historyKeymap,
-      ...foldKeymap,
+      ...editorKeys([...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap]),
       indentWithTab,
     ]),
   ];

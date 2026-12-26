@@ -10,6 +10,7 @@ import { call, commands, inTauri, type AppError, type CloneProgress } from "~/ip
 import { t } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
 import { bootstrap } from "~/shell/stores";
+import { nativeName } from "~/lib/paths";
 import { prettyPath } from "~/features/projects/newProjectForm";
 import { cloneOverleaf, discardOverleaf, finishOverleafImport, importOverleafZip } from "./flow";
 import {
@@ -104,7 +105,7 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
 
   const startZip = async (path: string) => {
     if (busy()) return;
-    const name = path.split("/").pop() ?? "Overleaf export";
+    const name = nativeName(path);
     setCancelled(false);
     setError(null);
     setZipName(name);

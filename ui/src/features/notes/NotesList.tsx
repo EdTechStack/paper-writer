@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { SHORTCUTS } from "~/shell/keyboardMap";
 /**
  * The notes list column (07A, 07B, 00H; Paper JU2-0 / QQ6-0 / YMU-0): one 52 px
  * header with title + subtitle, the filter & sort button and a 150 px search
@@ -185,7 +186,7 @@ export function NotesList(props: NotesListProps) {
               autocomplete="off"
               aria-label={props.searchPlaceholder}
             />
-            <Show when={searching()} fallback={<span class={s.kbd}>{t("research.f")}</span>}>
+            <Show when={searching()} fallback={<span class={s.kbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>}>
               <button
                 type="button"
                 class={s.clear}
@@ -238,7 +239,7 @@ export function NotesList(props: NotesListProps) {
                   <Button variant="primary" size={30} icon={<Plus />} onClick={props.onNew}>
                     {t("research.newNote")}
                   </Button>
-                  <p class={s.emptyHint}>{t("notes.newNoteHint")}</p>
+                  <p class={s.emptyHint}>{t("notes.newNoteHint", { newNote: SHORTCUTS["note.new"]! })}</p>
                 </>
               }
             >

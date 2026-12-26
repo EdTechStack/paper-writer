@@ -6,6 +6,7 @@
 import { createResource, createSignal, Show } from "solid-js";
 import { Button, Select, Toggle } from "~/components";
 import { inTauri } from "~/ipc/client";
+import { cloudService, defaultFolder } from "~/lib/paths";
 import { settings as settingsSlot } from "~/shell/slots";
 import { router } from "~/shell/router";
 import { SRow, SSection } from "../SettingsSearch";
@@ -14,8 +15,6 @@ import { UpdatesSection } from "./Updates";
 import { errorText, patchGeneral, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
-
-const DEFAULT_LOCATION = "~/Thesis";
 
 /** `/tmp/lena/Thesis` → `~/Thesis`. */
 export function tildify(path: string, home: string | undefined): string {
@@ -48,8 +47,10 @@ export function GeneralPane() {
 
   const location = () => {
     const l = general().default_project_location;
-    return l ? tildify(l, home()) : DEFAULT_LOCATION;
+    return l ? tildify(l, home()) : defaultFolder();
   };
+
+  const cloud = () => cloudService(general().default_project_location ?? "");
 
   const chooseLocation = async () => {
     const path = await pickFolder();
@@ -77,7 +78,7 @@ export function GeneralPane() {
       <SSection title={t("shell.settings.general.projects")}>
         <SRow
           title={t("shell.settings.general.location")}
-          subtitle={`New projects are created in ${location()}.`}
+          subtitle={cloud() ? t("shell.settings.general.cloudHint", { service: cloud()! }) : `New projects are created in ${location()}.`}
           keywords="folder directory path where save"
           error={errors().location}
           control={
@@ -88,7 +89,7 @@ export function GeneralPane() {
                   tone="muted"
                   onClick={() => void change("location", { default_project_location: null })}
                 >
-                  {t("shell.settings.general.useDefault")}
+                  {t("shell.settings.general.useDefault", { folder: defaultFolder() })}
                 </Button>
               </Show>
               <Button variant="link" onClick={() => void chooseLocation()}>

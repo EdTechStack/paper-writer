@@ -195,8 +195,9 @@ pub async fn export_set_default_preset(
 #[tauri::command]
 #[specta::specta]
 pub async fn export_reveal(path: String) -> AppResult<()> {
-    tauri_plugin_opener::reveal_item_in_dir(&path)
-        .map_err(|e| AppError::internal("Could not open Finder").with_detail(e.to_string()))
+    tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| {
+        AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER)).with_detail(e.to_string())
+    })
 }
 
 #[tauri::command]

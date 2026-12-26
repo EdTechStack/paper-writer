@@ -191,8 +191,8 @@ fn components_config(paths: &Paths) -> ManagerConfig {
     let mut cfg = ManagerConfig::from_env(paths.components.clone());
     if cfg!(debug_assertions) && !cfg.dev_override {
         let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../components/dist/dev-manifest.json");
-        if let Ok(abs) = local.canonicalize() {
-            cfg.manifest_url = Some(format!("file://{}", abs.display()));
+        if let Ok(abs) = dunce::canonicalize(&local) {
+            cfg.manifest_url = Some(tw_core::fsutil::file_url(&abs));
             cfg.dev_override = true;
         }
     }

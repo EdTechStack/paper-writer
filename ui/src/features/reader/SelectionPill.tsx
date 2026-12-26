@@ -1,4 +1,5 @@
 import { t } from "~/i18n";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 /**
  * Glass selection pill (02A): "Highlight ● ● ● ●  | Add note | Quote in Ch 3".
  * Appears above the selection, originating from it (rule 3). For a selected
@@ -68,7 +69,7 @@ export function SelectionPill(props: SelectionPillProps) {
       </button>
       <Show when={props.mode === "existing"}>
         <div class={s.pillDivider} />
-        <button type="button" class={s.pillAction} title={t("research.delete")} onClick={() => props.onDelete()}>
+        <button type="button" class={s.pillAction} title={t("research.delete", { deleteKey: KEY_LABELS.delete })} onClick={() => props.onDelete()}>
           {t("research.delete2")}
         </button>
       </Show>
