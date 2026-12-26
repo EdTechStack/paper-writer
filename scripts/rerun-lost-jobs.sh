@@ -15,7 +15,7 @@ apply=0
 since="$(python3 -c 'import datetime as d; print((d.datetime.now(d.timezone.utc) - d.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ"))')"
 open_heads="$(gh api --paginate "repos/$repo/pulls?state=open&per_page=100" --jq '.[].head.sha' | jq -Rsc 'split("\n")')"
 
-for workflow in ci.yml release-app.yml; do
+for workflow in ci.yml release-app.yml release-components.yml; do
   # Only the newest run per branch and event: re-running an older one would replace it.
   gh api --paginate "repos/$repo/actions/workflows/$workflow/runs?per_page=100&created=>=$since" --jq '.workflow_runs[]' |
     jq -rs --argjson heads "$open_heads" --argjson max "$max_attempts" '
