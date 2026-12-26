@@ -15,7 +15,7 @@ Gate 1 passed (2026-12-26). Wave 0 (`insert`) and the design agent are running. 
 ## Slices
 | Slice | Wave | Branch | Port | Session | State | Last sha |
 |---|---|---|---|---|---|---|
-| insert | 0 | 11/insert | 1510 | | starting | |
+| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | running | |
 | styles | 1 | 11/styles | 1511 | | waits for insert | |
 | pages | 1 | 11/pages | 1512 | | waits for insert | |
 | create | 1 | 11/create | 1513 | | waits for insert | |
@@ -23,6 +23,9 @@ Gate 1 passed (2026-12-26). Wave 0 (`insert`) and the design agent are running. 
 | paste | 2 | 11/paste | 1515 | | waits for pages, gate 2 | |
 | picker | 2 | 11/picker | 1516 | | waits for styles, gate 2 | |
 | flow | 3 | 11/flow | 1517 | | waits for create, picker, gate 2 | |
+
+## Design agent
+`ada17e097254f0921` (Sonnet, running since 2026-12-26). All revisions go to this agent.
 
 ## Notes
 - `target/` and `components/dist` in `rabat` started as copies of the `sydney` ones (same source tree).
