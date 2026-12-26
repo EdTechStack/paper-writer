@@ -736,10 +736,9 @@ mod tests {
         LatexSpec { compiler, bibliography, shell_escape }
     }
 
+    #[cfg(unix)]
     fn fake_tex_bin(root: &Path) -> PathBuf {
-        let arch = if cfg!(windows) {
-            "windows"
-        } else if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+        let arch = if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
             "aarch64-linux"
         } else if cfg!(target_os = "linux") {
             "x86_64-linux"

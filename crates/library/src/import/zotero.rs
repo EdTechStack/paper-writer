@@ -868,6 +868,9 @@ mod sandbox_tests {
         assert_eq!(default_dir_in(home).as_deref(), Some(home.join("Zotero").as_path()));
     }
 
+    // On Windows Zotero's settings are not under `home`; `finds_a_data_folder_that_was_moved`
+    // covers their path form.
+    #[cfg(not(windows))]
     #[test]
     fn follows_a_data_dir_chosen_in_zotero_prefs() {
         let tmp = tempfile::tempdir().unwrap();
@@ -876,8 +879,6 @@ mod sandbox_tests {
         fake_db(&chosen);
         let profile = if cfg!(target_os = "macos") {
             home.join("Library/Application Support/Zotero/Profiles/abc.default")
-        } else if cfg!(windows) {
-            dirs::config_dir().unwrap().join("Zotero/Zotero/Profiles/abc.default")
         } else {
             home.join(".zotero/zotero/abc.default")
         };

@@ -114,7 +114,11 @@ fn mac_linux_mac_round_trip_keeps_typst_and_latex_projects_identical() {
         let url = tw_core::fsutil::file_url(&bare);
         vcs::remote::set_remote(&mac, &url).unwrap();
         vcs::push(&mac, None).unwrap();
-        assert!(vcs::changed_paths(&mac, &Scope::All).unwrap().is_empty());
+        assert_eq!(
+            vcs::changed_paths(&mac, &Scope::All).unwrap(),
+            Vec::<String>::new(),
+            "{kind}: clean after the push"
+        );
 
         // "Linux" clone: edit through the write path (with an umlaut line), commit and push.
         let linux = tmp.path().join("linux").join(kind);
