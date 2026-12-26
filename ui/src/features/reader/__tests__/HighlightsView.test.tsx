@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import type { HighlightDto, PaperDetail } from "~/ipc/client";
+import { clearMocks, mockCommands } from "~/ipc/mock";
 import { HighlightsView } from "../HighlightsView";
 import type { PaperStore } from "../store";
 
@@ -78,12 +79,46 @@ describe("Highlights view (02B)", () => {
   });
 
   it("copies the focused highlight as a quote", async () => {
+    mockCommands({
+      outline_get: () => ({
+        chapters: [
+          {
+            file: "chapters/03-retrieval.typ",
+            title: "Retrieval",
+            number: 3,
+            target_words: null,
+            words: 0,
+            done: false,
+            sections: [],
+            missing: false,
+          },
+        ],
+        total_words: 0,
+        parts_before: [],
+        parts_after: [],
+        top_level: 1,
+      }),
+      citations_context: () => ({
+        syntax: "typst",
+        bib_package: null,
+        csquotes: false,
+        style: "apa",
+        page_wording: "labelled",
+        language: "en",
+      }),
+    });
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
     const item = screen.getAllByRole("article")[0]!;
+    await new Promise((r) => setTimeout(r, 20));
     fireEvent.keyDown(item, { key: "c", metaKey: true });
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/their answers still cannot be traced to a source.*@abernathy2020selecting/s));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/their answers still cannot be traced to a source.*@abernathy2020selecting/s),
+      ),
+    );
     vi.unstubAllGlobals();
+    clearMocks();
   });
 });

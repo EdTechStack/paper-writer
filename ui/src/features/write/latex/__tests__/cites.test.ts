@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { CiteCandidate } from "~/ipc/client";
+import type { CiteCandidate, CiteContext } from "~/ipc/client";
 import type { LibraryProvider } from "../../intel/completion/libraryProvider";
-import { createLatexCitesProvider, latexCiteCommand, latexCitationResponse } from "../../intel/completion/latexCites";
+import { createLatexCitesProvider, latexCitationResponse } from "../../intel/completion/latexCites";
 
 const paper = (citekey: string, title: string): CiteCandidate => ({
   citekey,
@@ -17,11 +17,22 @@ const paper = (citekey: string, title: string): CiteCandidate => ({
 
 const list = [paper("corrigan2024segmentlevel", "Tessera"), paper("abernathy2020selecting", "Retrieval-Grounded Generation")];
 
+function contextFor(pkg: "biblatex" | "natbib" | "none"): CiteContext {
+  return {
+    syntax: "latex",
+    bib_package: pkg,
+    csquotes: pkg === "biblatex",
+    style: pkg === "biblatex" ? "apa" : "plainnat",
+    page_wording: pkg === "biblatex" ? "bare" : "labelled",
+    language: "en",
+  };
+}
+
 function provider(pkg: "biblatex" | "natbib" | "none" = "biblatex") {
   const library = {
     load: async () => list,
   } as unknown as LibraryProvider;
-  return createLatexCitesProvider(library, { bibliography: async () => pkg });
+  return createLatexCitesProvider(library, { context: async () => contextFor(pkg) });
 }
 
 const req = (lineBefore: string, over: Partial<Parameters<ReturnType<typeof provider>["complete"]>[0]> = {}) => ({
@@ -35,23 +46,26 @@ const req = (lineBefore: string, over: Partial<Parameters<ReturnType<typeof prov
   ...over,
 });
 
-describe("LaTeX citations (D5)", () => {
-  it("names the command per bibliography package", () => {
-    expect(latexCiteCommand("biblatex")).toBe("\\autocite");
-    expect(latexCiteCommand("natbib")).toBe("\\citep");
-    expect(latexCiteCommand("none")).toBe("\\cite");
-  });
-
+describe("LaTeX citations (D5, Issue 11 §1)", () => {
   it("inserts the package's command at @ and an alternative with a page", () => {
-    const r = latexCitationResponse(4, "cor", list, "natbib", false)!;
+    const r = latexCitationResponse(4, "cor", list, contextFor("natbib"), false)!;
     expect(r.from).toBe(4);
     expect(r.rows[0]!.apply).toBe("\\citep{corrigan2024segmentlevel}");
     expect(r.rows[0]!.alternatives?.alt).toBe("\\citep[p.~${}]{corrigan2024segmentlevel}");
     expect(r.groups?.[0]?.label).toBe("From your Library");
   });
 
+  it("uses a bare page for biblatex and a labelled page for plain BibTeX", () => {
+    const biblatex = latexCitationResponse(4, "cor", list, contextFor("biblatex"), false)!;
+    expect(biblatex.rows[0]!.apply).toBe("\\autocite{corrigan2024segmentlevel}");
+    expect(biblatex.rows[0]!.alternatives?.alt).toBe("\\autocite[${}]{corrigan2024segmentlevel}");
+    const plain = latexCitationResponse(4, "cor", list, contextFor("none"), false)!;
+    expect(plain.rows[0]!.apply).toBe("\\cite{corrigan2024segmentlevel}");
+    expect(plain.rows[0]!.alternatives?.alt).toBe("\\cite[p.~${}]{corrigan2024segmentlevel}");
+  });
+
   it("completes keys inside \\cite{…} without replacing the command", () => {
-    const r = latexCitationResponse(10, "cor", list, "biblatex", true)!;
+    const r = latexCitationResponse(10, "cor", list, contextFor("biblatex"), true)!;
     expect(r.rows[0]!.apply).toBe("corrigan2024segmentlevel");
     expect(r.rows[0]!.subtitle).toBe("corrigan2024segmentlevel");
   });

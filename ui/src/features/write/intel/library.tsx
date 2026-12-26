@@ -11,7 +11,8 @@ import { MenuPopover } from "~/components";
 import { overlayRoot } from "~/components/lib/overlay";
 import { openAddPaper } from "~/features/research/addPaperRequest";
 import { t } from "~/i18n";
-import { quoteText } from "~/features/research/format";
+import { citationContext, pdfPage } from "~/features/research/actions";
+import { citationText } from "~/features/research/format";
 import { cachedPaper, paperActions, paperPopoverTheme, renderPaperPopover } from "~/features/research/paperPopover";
 import { call, commands, type HighlightDto } from "~/ipc/client";
 import { registerCompletionProvider, registerEditorExtension, type CompletionRow, type EditorContext } from "../seams";
@@ -27,6 +28,7 @@ export const CITE_HOVER_MS = 350;
 type Picker = {
   view: EditorView;
   projectId: string;
+  path: string;
   citekey: string;
   from: number;
   to: number;
@@ -60,15 +62,26 @@ function PickerHost() {
       onSelect={(id) => {
         const p = picker();
         const h = p?.highlights.find((x) => x.id === id);
-        if (p && h) insertQuote(p, h);
+        if (p && h) void insertQuote(p, h);
       }}
     />
   );
 }
 
 /** Replace the typed `@query` with the quote and record the anchor on the highlight. */
-export function insertQuote(p: Pick<Picker, "view" | "projectId" | "citekey" | "from" | "to">, h: HighlightDto) {
-  const text = quoteText(h.text, p.citekey, h.page);
+export async function insertQuote(
+  p: Pick<Picker, "view" | "projectId" | "path" | "citekey" | "from" | "to">,
+  h: HighlightDto,
+) {
+  const context = await citationContext(p.projectId, p.path);
+  if (!context) return;
+  const text = citationText({
+    context,
+    keys: [p.citekey],
+    pages: pdfPage(h.page),
+    quote: h.kind === "area" ? null : h.text,
+    form: "normal",
+  });
   p.view.dispatch({
     changes: { from: p.from, to: p.to, insert: text },
     selection: { anchor: p.from + text.length },
@@ -90,7 +103,7 @@ export function insertQuote(p: Pick<Picker, "view" | "projectId" | "citekey" | "
 
 async function openPicker(view: EditorView, row: CompletionRow, from: number, to: number) {
   const ctx = view.state.facet(intelContext);
-  const key = row.apply.replace(/^@/, "");
+  const key = (row.subtitle ?? row.apply).replace(/^@/, "");
   if (!ctx) return;
   const r = await call(commands.highlightsList(ctx.projectId, key));
   const highlights = r.ok ? r.data.filter((h) => h.text.trim()) : [];
@@ -109,6 +122,7 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
   setPicker({
     view,
     projectId: ctx.projectId,
+    path: ctx.path(),
     citekey: key,
     from,
     to,

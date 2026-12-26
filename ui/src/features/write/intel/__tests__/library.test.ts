@@ -47,6 +47,15 @@ const LIB: CiteCandidate[] = [
   cand("ballard2020twotower", "Two-Tower Models for Open-Domain Passage Search", ["Ballard", "Rothwell", "Underhill"]),
 ];
 
+const CTX = {
+  syntax: "typst" as const,
+  bib_package: null,
+  csquotes: false,
+  style: "apa",
+  page_wording: "labelled" as const,
+  language: "en",
+};
+const context = async () => CTX;
 const req = (lineBefore: string, extra: Partial<CompletionRequest> = {}): CompletionRequest => ({
   projectId: "p",
   path: "chapters/03-retrieval.typ",
@@ -72,6 +81,13 @@ describe("library @ provider (03I)", () => {
     expect(libraryRow(LIB[1]!).thumb).toEqual({ kind: "paper", highlighted: false });
   });
 
+  it("builds the page alternative from the context (bare / German)", () => {
+    const bare = libraryRow(LIB[0]!, { ...CTX, style: "chicago-author-date", page_wording: "bare" });
+    expect(bare.alternatives?.alt).toBe("@corrigan2024segmentlevel[${}]");
+    const de = libraryRow(LIB[0]!, { ...CTX, language: "de" });
+    expect(de.alternatives?.alt).toBe("@corrigan2024segmentlevel[S. ${}]");
+  });
+
   it("@cor → the two Corrigan papers, footer total = library size", () => {
     const r = libraryResponse({ offset: 4 }, "cor", LIB)!;
     expect(r.rows.map((x) => x.apply)).toEqual(["@corrigan2024segmentlevel", "@elmsley2024grounded"]);
@@ -85,7 +101,7 @@ describe("library @ provider (03I)", () => {
   });
 
   it("is above References and a key in both shows once (in the library group)", async () => {
-    const lib = createLibraryProvider({ candidates: async () => LIB });
+    const lib = createLibraryProvider({ candidates: async () => LIB, context });
     const bib: BibEntryDto[] = [
       { key: "corrigan2024segmentlevel", authors: ["Corrigan"], year: "2024", title: "Tessera", venue: null, entry_type: "inproceedings", file: "refs.bib" },
       { key: "hollister2023tutorial", authors: ["Corrigan", "Hollister"], year: "2023", title: "Retrieval-based LMs", venue: null, entry_type: "misc", file: "refs.bib" },
@@ -98,7 +114,7 @@ describe("library @ provider (03I)", () => {
 
   it("labels and the autocomplete setting", async () => {
     let on = false;
-    const lib = createLibraryProvider({ candidates: async () => LIB, autocomplete: () => on });
+    const lib = createLibraryProvider({ candidates: async () => LIB, autocomplete: () => on, context });
     expect(await lib.complete(req("@cor"))).toBeNull();
     expect(await lib.complete(req("@cor", { explicit: true }))).not.toBeNull();
     on = true;
@@ -111,7 +127,7 @@ describe("library @ provider (03I)", () => {
       cand(`author${i}20${i % 25}topic${i % 97}`, `A study of retrieval topic ${i} for language models`, [`Author${i}`, "Smith", "Lee"]),
     );
     big.push(...LIB);
-    const lib = createLibraryProvider({ candidates: async () => big, autocomplete: () => true });
+    const lib = createLibraryProvider({ candidates: async () => big, autocomplete: () => true, context });
     lib.prefetch("p");
     await new Promise((r) => setTimeout(r, 0));
     const samples: number[] = [];
@@ -140,7 +156,7 @@ describe("⌥↩ with page", () => {
   it("applies @key[p. ] with the cursor inside the brackets", async () => {
     const { completionExtension } = await import("../completion/extension");
     const { startCompletion, completionStatus } = await import("@codemirror/autocomplete");
-    const lib = createLibraryProvider({ candidates: async () => LIB, autocomplete: () => true });
+    const lib = createLibraryProvider({ candidates: async () => LIB, autocomplete: () => true, context });
     const ctx = { projectId: "p", path: () => "ch.typ", view: () => undefined, rev: () => 0 };
     const view = new EditorView({
       state: EditorState.create({ doc: "x @cor", selection: { anchor: 6 }, extensions: [completionExtension(ctx)] }),

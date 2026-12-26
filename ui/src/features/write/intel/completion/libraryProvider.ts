@@ -13,7 +13,8 @@
  * "Citation autocomplete" off (Settings › Citations) = only on ⌃Space.
  */
 import { t, tn } from "~/i18n";
-import { call, commands, events, inTauri, type CiteCandidate } from "~/ipc/client";
+import { call, commands, events, inTauri, type CiteCandidate, type CiteContext } from "~/ipc/client";
+import { citationText } from "~/features/research/format";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
 import { isMac } from "~/lib/platform";
@@ -34,13 +35,27 @@ const LIMIT_TYPED = 5;
 export type LibraryDeps = {
   candidates: (projectId: string) => Promise<CiteCandidate[] | null>;
   onChanged?: (cb: (projectId: string) => void) => void;
+  context?: (projectId: string, path: string) => Promise<CiteContext | null>;
   /** Settings › Citations › "Citation autocomplete". */
   autocomplete?: () => boolean;
+};
+
+const DEFAULT_CONTEXT: CiteContext = {
+  syntax: "typst",
+  bib_package: null,
+  csquotes: false,
+  style: "apa",
+  page_wording: "labelled",
+  language: "en",
 };
 
 const defaultDeps: LibraryDeps = {
   candidates: async (pid) => {
     const r = await call(commands.citeCandidates(pid));
+    return r.ok ? r.data : null;
+  },
+  context: async (pid, path) => {
+    const r = await call(commands.citationsContext(pid, path));
     return r.ok ? r.data : null;
   },
   onChanged: (cb) => {
@@ -63,14 +78,17 @@ export function candidateMeta(c: CiteCandidate): string {
   return [c.authors_short, venueYear, tail].filter(Boolean).join(" · ");
 }
 
-export function libraryRow(c: CiteCandidate): CompletionRow {
+export function libraryRow(c: CiteCandidate, context: CiteContext = DEFAULT_CONTEXT): CompletionRow {
   return {
     title: c.title || c.citekey,
     meta: candidateMeta(c),
     subtitle: `@${c.citekey}`,
     thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
-    apply: `@${c.citekey}`,
-    alternatives: { alt: `@${c.citekey}[p. \${}]`, mod: `@${c.citekey}` },
+    apply: citationText({ context, keys: [c.citekey] }),
+    alternatives: {
+      alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }),
+      mod: `@${c.citekey}`,
+    },
     group: LIBRARY_GROUP,
   };
 }
@@ -80,13 +98,14 @@ export function libraryResponse(
   req: Pick<CompletionRequest, "offset">,
   query: string,
   candidates: readonly CiteCandidate[],
+  context: CiteContext = DEFAULT_CONTEXT,
 ): CompletionResponse | null {
   if (!candidates.length) return null;
   const ranked = rankMatches(candidates, query, (c) => ({
     primary: [c.citekey, c.authors[0]],
     secondary: [c.authors.slice(1).join(", "), c.title],
   }));
-  const rows = ranked.slice(0, query ? LIMIT_TYPED : LIMIT_EMPTY).map(libraryRow);
+  const rows = ranked.slice(0, query ? LIMIT_TYPED : LIMIT_EMPTY).map((c) => libraryRow(c, context));
   if (!rows.length) return null;
   return {
     from: req.offset - query.length - 1,
@@ -147,7 +166,9 @@ export function createLibraryProvider(deps: LibraryDeps = defaultDeps): LibraryP
       if (query.includes(":")) return null;
       const list = loaded.get(req.projectId) ?? (await load(req.projectId));
       if (req.signal.aborted) return null;
-      return libraryResponse(req, query, list);
+      const context = (await deps.context?.(req.projectId, req.path)) ?? null;
+      if (req.signal.aborted || !context) return null;
+      return libraryResponse(req, query, list, context);
     },
   };
 }

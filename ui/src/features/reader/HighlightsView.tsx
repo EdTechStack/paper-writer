@@ -6,10 +6,11 @@ import { t } from "~/i18n";
  * (hover: "Show in paper →"). ⌘C on a focused item copies it as a Typst quote;
  * on the Mac it can also be dragged into another window.
  */
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js";
 import { Button, FilterSortButton, toast, type FilterSortSection } from "~/components";
 import { Pencil } from "~/design/icons";
-import { quoteText } from "~/features/research";
+import { citeTarget, citationContext, pdfPage } from "~/features/research/actions";
+import { citationText } from "~/features/research/format";
 import { editorNav } from "~/features/write/seams";
 import { isMac, primaryKey } from "~/lib/platform";
 import type { HighlightColor, HighlightDto, PaperDetail } from "~/ipc/client";
@@ -49,6 +50,24 @@ export function HighlightsView(props: HighlightsViewProps) {
   const [editing, setEditing] = createSignal<string | null>(null);
 
   const all = () => props.store.highlights().data ?? [];
+  const [quoteContext] = createResource(
+    () => props.store.projectId,
+    async (pid) => {
+      const target = await citeTarget(pid);
+      return target ? await citationContext(pid, target.path) : null;
+    },
+  );
+  const quoteOf = (h: HighlightDto) => {
+    const context = quoteContext();
+    if (!context) return "";
+    return citationText({
+      context,
+      keys: [h.citekey],
+      pages: pdfPage(h.page),
+      quote: h.kind === "area" ? null : h.text,
+      form: "normal",
+    });
+  };
   const counts = createMemo(() => highlightCounts(all()));
   const filtered = createMemo(() => filterHighlights(all(), show()));
   const groups = createMemo(() => groupHighlights(filtered(), sort()));
@@ -148,6 +167,7 @@ export function HighlightsView(props: HighlightsViewProps) {
                       }}
                       onCancel={() => setEditing(null)}
                       onShow={() => props.onShowInPaper(h)}
+                      quote={() => quoteOf(h)}
                     />
                   )}
                 </For>
@@ -169,10 +189,10 @@ function Item(props: {
   onSave: (note: string) => void;
   onCancel: () => void;
   onShow: () => void;
+  quote: () => string;
 }) {
   const used = () => usedInLabel(props.h.used_in);
   const edited = () => editedLabel(props.h, now());
-  const quote = () => (props.h.kind === "area" ? `@${props.h.citekey}[p. ${props.h.page + 1}]` : quoteText(props.h.text, props.h.citekey, props.h.page));
   return (
     <article
       class={s.item}
@@ -181,13 +201,18 @@ function Item(props: {
       draggable={isMac && !props.editing /* WebView2 has no drags out of the page */}
       onClick={props.onSelect}
       onFocus={props.onSelect}
-      onDragStart={(e) => e.dataTransfer?.setData("text/plain", quote())}
+      onDragStart={(e) => {
+        const text = props.quote();
+        if (text) e.dataTransfer?.setData("text/plain", text);
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter") props.onShow();
         else if (primaryKey(e) && e.key.toLowerCase() === "c" && !getSelection()?.toString()) {
           e.preventDefault();
-          void navigator.clipboard.writeText(quote()).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
+          const text = props.quote();
+          if (!text) return;
+          void navigator.clipboard.writeText(text).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
         }
       }}
     >

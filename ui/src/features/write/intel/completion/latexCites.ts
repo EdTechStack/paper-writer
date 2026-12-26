@@ -1,17 +1,16 @@
 /**
- * LaTeX citation completion (Issue 6 D5):
+ * LaTeX citation completion (Issue 6 D5, Issue 11 §1):
  * - typing `@` in prose opens the same grouped "From your Library" picker as
- *   Typst and inserts `\autocite{key}` / `\citep{key}` / `\cite{key}`;
+ *   Typst and inserts the citation the document's setup understands;
  * - typing inside `\autocite{…}` completes keys without replacing the command.
  * Math, comments and verbatim bodies never trigger it (`latex/context.ts`).
  */
 import { t } from "~/i18n";
 import { KEY_LABELS } from "~/shell/keyboardMap";
-import type { BibPackage } from "~/features/research/format";
-import type { CiteCandidate } from "~/ipc/client";
+import { call, commands, type CiteContext, type CiteCandidate } from "~/ipc/client";
+import { citationText } from "~/features/research/format";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { atCiteQuery, citationCommandAt, latexProseAt } from "../../latex/context";
-import { bibliographyFor } from "../../latex/bibliography";
 import { candidateMeta, LIBRARY_GROUP, type LibraryProvider } from "./libraryProvider";
 import { rankMatches } from "./fuzzy";
 
@@ -22,13 +21,7 @@ const AT_OR_COMMAND = /(?:^|[^\w@])@[\w:.-]*$|\\(?:[A-Za-z]*cite[A-Za-z]*\*?)(?:
 
 const LIMIT = 5;
 
-/** The command D5 inserts for a package. */
-export function latexCiteCommand(pkg: BibPackage): string {
-  return pkg === "biblatex" ? "\\autocite" : pkg === "natbib" ? "\\citep" : "\\cite";
-}
-
-function row(c: CiteCandidate, pkg: BibPackage, inside: boolean): CompletionRow {
-  const command = latexCiteCommand(pkg);
+function row(c: CiteCandidate, context: CiteContext, inside: boolean): CompletionRow {
   if (inside) {
     return {
       title: c.title || c.citekey,
@@ -44,8 +37,8 @@ function row(c: CiteCandidate, pkg: BibPackage, inside: boolean): CompletionRow 
     meta: candidateMeta(c),
     subtitle: `@${c.citekey}`,
     thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
-    apply: `${command}{${c.citekey}}`,
-    alternatives: { alt: `${command}[p.~${"${}"}]{${c.citekey}}` },
+    apply: citationText({ context, keys: [c.citekey] }),
+    alternatives: { alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }) },
     group: LIBRARY_GROUP,
   };
 }
@@ -55,14 +48,14 @@ export function latexCitationResponse(
   from: number,
   query: string,
   candidates: readonly CiteCandidate[],
-  pkg: BibPackage,
+  context: CiteContext,
   inside: boolean,
 ): CompletionResponse | null {
   const ranked = rankMatches(candidates, query, (c) => ({
     primary: [c.citekey, c.authors[0]],
     secondary: [c.authors.slice(1).join(", "), c.title],
   }));
-  const rows = ranked.slice(0, query ? LIMIT : 3).map((c) => row(c, pkg, inside));
+  const rows = ranked.slice(0, query ? LIMIT : 3).map((c) => row(c, context, inside));
   if (!rows.length) return null;
   if (inside) return { from, rows, source: t("write.cite.library", { shown: rows.length, total: candidates.length }) };
   return {
@@ -73,10 +66,15 @@ export function latexCitationResponse(
 }
 
 export type LatexCitesDeps = {
-  bibliography: (projectId: string) => Promise<BibPackage>;
+  context: (projectId: string, path: string) => Promise<CiteContext | null>;
 };
 
-const defaultDeps: LatexCitesDeps = { bibliography: bibliographyFor };
+const defaultDeps: LatexCitesDeps = {
+  context: async (projectId, path) => {
+    const r = await call(commands.citationsContext(projectId, path));
+    return r.ok ? r.data : null;
+  },
+};
 
 export function createLatexCitesProvider(
   library: LibraryProvider,
@@ -97,11 +95,11 @@ export function createLatexCitesProvider(
       if (doc && !latexProseAt(doc, req.offset)) return null;
       const list = await library.load(req.projectId);
       if (req.signal.aborted) return null;
-      const pkg = await deps.bibliography(req.projectId);
-      if (req.signal.aborted) return null;
-      if (command) return latexCitationResponse(command.from, command.query, list, pkg, true);
+      const context = await deps.context(req.projectId, req.path);
+      if (req.signal.aborted || !context) return null;
+      if (command) return latexCitationResponse(command.from, command.query, list, context, true);
       const from = req.offset - (at!.length + 1);
-      return latexCitationResponse(from, at!, list, pkg, false);
+      return latexCitationResponse(from, at!, list, context, false);
     },
   };
 }
