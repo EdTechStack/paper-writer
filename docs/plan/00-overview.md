@@ -787,6 +787,11 @@ Every issue also adds **deterministic deep links** for its artboards: `paper-wri
 | 7 | `07-release-open-source.md` | Open Source & First Release (macOS) | public repo (secret scan, license, community files, Discussions, rulesets, security), release pipeline as a matrix (macOS row), updater, docs, launch check; icon from Issue 6c. Public repo = free CI runners for Issues 8/9 | 6c |
 | 8 | `08-windows.md` | Windows | Windows 11 x64/ARM64: chrome + Snap Layouts, app menu, Ctrl/AltGr-safe shortcuts, WebView2 differences, platform services, NSIS + updater, CI matrix + snapshot runner (shared groundwork for Linux), public Windows release | 7 |
 | 9 | `09-linux.md` | Linux | AppImage/deb/rpm, GNOME/KDE, Wayland/X11, WebKitGTK differences, XDG paths, Secret Service, public Linux release | 8 |
+| 10 | `10-security-and-create-freeze.md` | Security alerts & freeze after creating a project | dependency updates, code scanning fixes, stuck sheet layer (PR #37) | 9 |
+| 11 | `11-citation-helper.md` | Citation helper and guided New Project | one citation style per document (APA, IEEE, Chicago, Harvard, MLA), chosen by example; New Project in onboarding-like steps with a live page; printed page numbers, copy in the reader → paste as a quote with its citation, correct citations in LaTeX (planned 2026-12-26, main decisions made) | 3, 6 |
+| 12 | `12-reusable-blocks.md` | Reusable blocks | save a named block, insert it in any project, fields with Tab, blank Typst document, warning for letters no font can print (planned 2026-12-26, main decisions made) | 2, 6 |
+| 13 | `13-own-shortcuts.md` | Your own shortcuts, clearer Settings | Settings split into All projects and This project; change any shortcut by pressing the new keys, on-screen keyboard in the user's layout, one live keyboard map for menus, ⌘K, editor and reader (planned 2026-12-26, main decisions made) | 8, 9 |
+| 14 | `14-browser-import.md` | Import from the browser | extension for Chrome-based browsers: one click saves the open paper with PDF and BibTeX into the current project, drop and paste as fallback, set up from the app without a store account (planned 2026-12-26, main decisions made) | 3, 8, 9 |
 
 Each issue is sized for **one orchestrated run** (plan dialogue → Paper → parallel workers → review; see `.claude/skills/orchestrate-issue`). Issues 6–9 run strictly in order (owner 2026-12-05): LaTeX (6, then 6b), then open source + public macOS release, then Windows, then Linux (reuses the Windows groundwork). Going public before Windows/Linux also makes GitHub's runners free for their CI. Issues 2 and 3 can run **in parallel** after Issue 1 if two agents are available. Issue 3's editor integrations (cite autocomplete, notes pane, "Quote in Ch 3") are then done last, after Issue 2 merges. **Issue 2b** (added 2026-11-13 after the owner reviewed Issue 2) runs between 2 and 3 and changes parts of Issue 2 and Issue 3 (no file tabs, Notes/Preview as windows, grouped `@` completion); where they disagree, 2b wins.
 
@@ -804,6 +809,33 @@ Full step-by-step guide: **`owner-setup.md`**. Summary:
 | 6 | Final bundle identifier | before the first release (needed now) |
 
 Development never blocks on these: the dev manifest (§10) and unsigned local builds work without any of them. When an agent reaches a step that needs one, it stops, says which item from `owner-setup.md` is missing, and continues with everything else.
+
+### 13.2 Issues 11–14 in parallel (owner, 2026-12-26)
+
+Four orchestrated runs at the same time, each in its own workspace and branch, all started from `main` **after Issue 10 (PR #37)**.
+They stay out of each other's way because every shared place has **one owner**. The others make only the small change listed, or
+wait for the owner's merge.
+
+| Shared place | Owner | What the others may do |
+|---|---|---|
+| Shortcuts and commands: `keyboardMap.ts`, `actions.ts`, `menu.rs`, `menuModel.ts`, `ACTIONS` in `search/providers.rs` | 13 | add own commands, one line each |
+| Settings: `features/settings/**`, `core/settings.rs` | 13 | add one row or one field with a default |
+| New Project, `scaffold.rs`, `CreateProjectParams`, onboarding stage | 11 | 12 adds its blank document only as a template folder |
+| Citations and quotes: `research/format.ts`, `libraryProvider.ts`, reader selection | 11 | nothing |
+| Paper import: `library/src/import/**`, `services/import.rs`, Add Paper sheet | 14 | 11 adds its optional `first_page` field in `library/src/model.rs` |
+| Editor completion with Tab stops, document bar | 12 | 11 changes only the citation picker |
+| `bindings.ts` | nobody | never merge by hand: take either side, then `cargo bindings` |
+| `i18n/en`, `CHANGELOG.md`, `ROADMAP.md`, this file | all | add own lines only |
+
+- **Merge small and early.** First the steps that change shared ground, in any order: 11 step 1 (one insert function), 13 step 1 (one
+  keyboard map), 14's duplicate fix. Every other branch takes `main` in after each of these merges.
+- **Nobody waits for a feature.** 13's page "New projects" uses the plain style menu until 11's style picker is merged; 11's New
+  Project uses today's settings until that page exists; 14 puts its row into today's Library & PDFs pane. Whoever merges second
+  connects the two and says so in the pull request.
+- **Machine:** each run has its own `TW_DEV_PORT` and `TW_DEMO_DIR`. Rust builds share one target folder and wait for each other; only
+  one Linux box build at a time. The shared target can pass 100 GB and only 61 GB were free on
+  2026-12-26: make room before a second run starts.
+- **Owner:** one row of boards per issue in Paper. Gates can be answered together, but no issue waits for another issue's gate.
 
 ---
 
