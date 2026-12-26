@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CiteCandidate, CiteContext } from "~/ipc/client";
 import type { LibraryProvider } from "../../intel/completion/libraryProvider";
 import { createLatexCitesProvider, latexCitationResponse } from "../../intel/completion/latexCites";
@@ -52,7 +52,15 @@ describe("LaTeX citations (D5, Issue 11 §1)", () => {
     expect(r.from).toBe(4);
     expect(r.rows[0]!.apply).toBe("\\citep{corrigan2024segmentlevel}");
     expect(r.rows[0]!.alternatives?.alt).toBe("\\citep[p.~${}]{corrigan2024segmentlevel}");
+    expect(r.rows[0]!.alternatives?.mod).toBe("\\citep{corrigan2024segmentlevel}");
     expect(r.groups?.[0]?.label).toBe("From your Library");
+  });
+
+  it("shares the highlight picker's ⌘↩ handler with the LaTeX picker", () => {
+    const handler = vi.fn(() => true);
+    const library = { load: async () => list, onAlternative: handler } as unknown as LibraryProvider;
+    const p = createLatexCitesProvider(library, { context: async () => contextFor("natbib") });
+    expect(p.onAlternative).toBe(handler);
   });
 
   it("uses a bare page for biblatex and a labelled page for plain BibTeX", () => {

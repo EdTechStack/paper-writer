@@ -32,13 +32,14 @@ function row(c: CiteCandidate, context: CiteContext, inside: boolean): Completio
       group: LIBRARY_GROUP,
     };
   }
+  const cite = citationText({ context, keys: [c.citekey] });
   return {
     title: c.title || c.citekey,
     meta: candidateMeta(c),
     subtitle: `@${c.citekey}`,
     thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
-    apply: citationText({ context, keys: [c.citekey] }),
-    alternatives: { alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }) },
+    apply: cite,
+    alternatives: { alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }), mod: cite },
     group: LIBRARY_GROUP,
   };
 }
@@ -84,7 +85,9 @@ export function createLatexCitesProvider(
     id: LATEX_CITES_ID,
     priority: LATEX_CITES_PRIORITY,
     trigger: AT_OR_COMMAND,
-    hints: t("write.cite.hints", { enter: KEY_LABELS.enter, pageCite: KEY_LABELS.altEnter }),
+    hints: t("write.cite.hints", { enter: KEY_LABELS.enter, pageCite: KEY_LABELS.altEnter, quote: KEY_LABELS.modEnter }),
+    // ⌘↩ opens the same highlight picker as Typst (Issue 11 §1).
+    onAlternative: library.onAlternative,
     async complete(req: CompletionRequest): Promise<CompletionResponse | null> {
       if (!req.path.endsWith(".tex")) return null;
       const command = citationCommandAt(req.lineBefore);

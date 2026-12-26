@@ -421,7 +421,7 @@ export const write = {
   "write.group.unread": "Unread",
   "write.group.highlights": { one: "{count} highlight", other: "{count} highlights" },
   "write.cite.library": "From your Library · {shown} of {total}",
-  "write.cite.hints": "{enter} cite · {pageCite} with page · esc",
+  "write.cite.hints": "{enter} cite · {pageCite} with page · {quote} quote · esc",
   "write.group.outsideProject": "Outside the project",
   "write.diag.hideMessage": "Hide the compiler’s message",
   "write.diag.showMessage": "Show the compiler’s message",
