@@ -52,6 +52,7 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
         params: params.clone(),
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
+        citation_style: state.settings().citations.default_style.clone(),
     };
     let author = author(state);
     let store = state.store.clone();

@@ -44,6 +44,7 @@ fn project(template: &str, variant: Option<&str>, kind: ProjectKind) -> Demo {
         params: params.clone(),
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
+        citation_style: None,
     })
     .unwrap();
     let root = tmp.path().join("sparse-dense");
@@ -236,6 +237,14 @@ async fn citation_context_reads_the_latex_thesis_style_file() {
     assert_eq!(f.typography.citation_style, "numeric");
     let c = crate::services::citation_context::context(&d.state, d.id, "chapters/01-introduction.tex").await.unwrap();
     assert_eq!(c.style, "numeric");
+}
+
+#[tokio::test]
+async fn document_settings_does_not_offer_new_latex_styles() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let f = get(&d.state, d.id).await.unwrap();
+    let ids: Vec<&str> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["authoryear", "numeric", "alphabetic"]);
 }
 
 #[tokio::test]

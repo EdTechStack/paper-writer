@@ -194,6 +194,7 @@ async fn install_scaffold_compile_all_variants() {
                 params: params.clone(),
                 profile: profile.clone(),
                 components_dir: components_dir.clone(),
+                citation_style: None,
             };
             let s = scaffold_project(&req).unwrap();
             let files = ProjectFiles {

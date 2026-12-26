@@ -22,6 +22,7 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ### Fixed
 
+- Citations and quotes now fit the document: LaTeX gets the correct command (`\autocite`, `\citep` or `\cite`), quote form and page wording for its bibliography setup and language, passages of 40 words or more become block quotes, and the default citation style in Settings applies to new projects.
 - File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
 - The sidebar highlight sits in the right place at every interface size.
 - Links to web pages open in the browser again.

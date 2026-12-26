@@ -990,8 +990,10 @@ export type CitationRow = {
 
 /**  Settings › Citations (Issue 3 §10). */
 export type CitationSettings = {
-	/**  CSL style id known to Typst for new projects (`ieee`, `apa`, `chicago-author-date`). */
-	default_style?: string,
+	/**  Style for new projects (Issue 11 G2); `None` = Template default. */
+	default_style?: string | null,
+	/**  The user picked `default_style` themselves (Issue 11): an old stored `ieee` reads as `None` once. */
+	default_style_user_set?: boolean,
 	/**  Cite key pattern; tokens `{author}`, `{year}`, `{shorttitle}` (Issue 3 §1.2). */
 	citekey_pattern?: string,
 	/**  "Citation autocomplete": trigger the library `@` provider while typing. */

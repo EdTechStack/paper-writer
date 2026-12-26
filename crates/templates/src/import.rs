@@ -781,6 +781,7 @@ mod tests {
             },
             profile: Profile { name: Some("Lena Hoffmann".into()), degree: Some(Degree::Master), ..Default::default() },
             components_dir: comps,
+            citation_style: None,
         })
         .unwrap();
         let root = tmp.path().join("project");

@@ -3,8 +3,8 @@
  * Open in PDF. All go through `~/features/research` (doc_replace_text).
  */
 import { toast } from "~/components/Toast";
-import { cite, insertAtLastCursor, quote, quoteText } from "~/features/research";
 import { call, commands, type NoteDetail } from "~/ipc/client";
+import { cite, quote } from "~/features/research";
 import { firstQuote } from "./model";
 import { openPaper } from "./noteDeps";
 
@@ -34,9 +34,7 @@ export async function insertQuote(d: NoteDetail): Promise<void> {
     });
     return;
   }
-  await insertAtLastCursor(pid, quoteText(text, paper.citekey, h?.page ?? paper.page ?? 0), {
-    toastTitle: (label, line) => `Quoted in ${label} · line ${line}`,
-  });
+  await quote(pid, { citekey: paper.citekey, page: h?.page ?? paper.page ?? 0, text });
 }
 
 export async function citeNote(d: NoteDetail): Promise<void> {

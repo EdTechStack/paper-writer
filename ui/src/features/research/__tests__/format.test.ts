@@ -1,35 +1,32 @@
 import { describe, expect, it } from "vitest";
 import type { CiteContext } from "~/ipc/client";
 import {
-  bibliographyPackage,
   BLOCK_QUOTE_WORDS,
   citationText,
-  citeText,
   escapeLatex,
-  latexCiteText,
-  latexQuoteText,
+  fallbackCiteContext,
   normalizeQuote,
-  quoteText,
-  stripLatexComments,
   type CitationPages,
 } from "../format";
 
 describe("research format", () => {
-  it("cites one or several keys, with a 1-based page", () => {
-    expect(citeText(["abernathy2020selecting"])).toBe("@abernathy2020selecting");
-    expect(citeText(["abernathy2020selecting"], 3)).toBe("@abernathy2020selecting[p. 4]");
-    expect(citeText(["a", "b"])).toBe("@a @b");
-  });
-
-  it("quotes inline up to 140 chars, as a block beyond", () => {
-    expect(quoteText("the whole output", "abernathy2020selecting", 3)).toBe('"the whole output" @abernathy2020selecting[p. 4]');
-    const long = "x".repeat(141);
-    expect(quoteText(long, "k", 0)).toBe(`#quote(attribution: [@k[p. 1]], block: true)[${long}]`);
-  });
-
-  it("normalizes ligatures, hyphenation and escapes markup", () => {
+  it("normalizes ligatures and hyphenation and escapes markup", () => {
     expect(normalizeQuote("ﬁne-\ngrained  re-\n trieval")).toBe("finegrained retrieval");
-    expect(quoteText("uses #set and @key", "k", 0)).toBe('"uses \\#set and \\@key" @k[p. 1]');
+    expect(escapeLatex("a_b#c")).toBe("a\\_b\\#c");
+    expect(escapeLatex("a\\b^c~d_e%f#g&h{i}$j")).toBe(
+      "a\\textbackslash{}b\\textasciicircum{}c\\textasciitilde{}d\\_e\\%f\\#g\\&h\\{i\\}\\$j",
+    );
+    const context: CiteContext = {
+      syntax: "typst",
+      bib_package: null,
+      csquotes: false,
+      style: "apa",
+      page_wording: "labelled",
+      language: "en",
+    };
+    expect(citationText({ context, keys: ["k"], pages: { from: "1" }, quote: "uses #set and @key" })).toBe(
+      '"uses \\#set and \\@key" @k[p. 1]',
+    );
   });
 });
 
@@ -120,11 +117,21 @@ describe("citationText (Issue 11 §1)", () => {
       `#quote(attribution: [@k[p. 4]], block: true)[${long}]`,
     );
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: long })).toBe(
-      `\\begin{quote}\n\\enquote{${long}}~\\autocite[4]{k}\n\\end{quote}`,
+      `\\begin{quote}\n${long}~\\autocite[4]{k}\n\\end{quote}`,
     );
-    // Block quotes keep their double quotes.
+    // Block quotes keep their quotes (and add no quotation marks around the block).
     const blockWithQuotes = words(39) + ' "kept"';
     expect(citationText({ context: typst("en"), keys: ["k"], quote: blockWithQuotes })).toContain('"kept"');
+    const latexBlock = citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: blockWithQuotes });
+    expect(latexBlock).toBe(`\\begin{quote}\n${blockWithQuotes}~\\autocite[4]{k}\n\\end{quote}`);
+    expect(latexBlock).not.toContain("\\enquote");
+    // German and French double quotes become single marks too; English “…” still works.
+    expect(citationText({ context: typst("de"), keys: ["k"], quote: "„Hallo“ und «Welt» und “Hi”" })).toBe(
+      '"‚Hallo‘ und ‹Welt› und ‘Hi’" @k',
+    );
+    expect(
+      citationText({ context: biblatex("de"), keys: ["k"], pages: page, quote: "„Hallo“ und «Welt» und “Hi”" }),
+    ).toBe("\\enquote{‚Hallo‘ und ‹Welt› und ‘Hi’}~\\autocite[4]{k}");
     // One word less stays inline.
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, quote: words(39) })).toBe(
       `"${words(39)}" @k[p. 4]`,
@@ -135,6 +142,9 @@ describe("citationText (Issue 11 §1)", () => {
     expect(citationText({ context: typst("en"), keys: ["k"], form: "prose" })).toBe('#cite(<k>, form: "prose")');
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, form: "prose" })).toBe(
       '#cite(<k>, form: "prose", supplement: [p. 4])',
+    );
+    expect(citationText({ context: typst("en"), keys: ["a", "b"], form: "prose" })).toBe(
+      '#cite(<a>, form: "prose") #cite(<b>, form: "prose")',
     );
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, form: "prose" })).toBe(
       "\\textcite[4]{k}",
@@ -154,32 +164,17 @@ describe("citationText (Issue 11 §1)", () => {
       "\\autocite[4]{k}",
     );
   });
-});
 
-describe("LaTeX citations (D5)", () => {
-  it("detects biblatex, natbib and plain bibliography setups", () => {
-    expect(bibliographyPackage("\\usepackage[backend=biber]{biblatex}\n\\addbibresource{refs.bib}")).toBe("biblatex");
-    expect(bibliographyPackage("\\usepackage[round]{natbib}")).toBe("natbib");
-    expect(bibliographyPackage("\\citep{x}")).toBe("natbib");
-    expect(bibliographyPackage("\\usepackage{graphicx}\n\\bibliography{refs}")).toBe("none");
-    // A commented-out package does not count.
-    expect(bibliographyPackage("% \\usepackage{biblatex}\n\\usepackage{natbib}")).toBe("natbib");
-    expect(stripLatexComments("a 100\\% b % comment")).toBe("a 100\\% b ");
-  });
-
-  it("inserts the command the package understands, with a 1-based page", () => {
-    expect(latexCiteText(["abernathy2020selecting"], null, "biblatex")).toBe("\\autocite{abernathy2020selecting}");
-    expect(latexCiteText(["abernathy2020selecting"], 3, "biblatex")).toBe("\\autocite[p.~4]{abernathy2020selecting}");
-    expect(latexCiteText(["a", "b"], null, "biblatex")).toBe("\\autocite{a,b}");
-    expect(latexCiteText(["a"], 0, "natbib")).toBe("\\citep[p.~1]{a}");
-    expect(latexCiteText(["a"], 0, "none")).toBe("\\cite{a}");
-  });
-
-  it("quotes with csquotes or plain TeX quotes", () => {
-    expect(latexQuoteText("uses $x$ & 50%", "k", 2, "biblatex")).toBe(
-      '\\enquote{uses \\$x\\$ \\& 50\\%}~\\autocite[p.~3]{k}',
+  it("falls back to a plain citation of the file's syntax", () => {
+    expect(fallbackCiteContext("chapters/03.typ")).toMatchObject({ syntax: "typst", page_wording: "labelled" });
+    expect(fallbackCiteContext("chapters/03.tex")).toMatchObject({
+      syntax: "latex",
+      bib_package: "none",
+      page_wording: "labelled",
+    });
+    expect(citationText({ context: fallbackCiteContext("a.tex"), keys: ["k"], pages: { from: "4" } })).toBe(
+      "\\cite[p.~4]{k}",
     );
-    expect(latexQuoteText("plain", "k", 0, "none", false)).toBe("``plain''~\\cite{k}");
-    expect(escapeLatex("a_b#c")).toBe("a\\_b\\#c");
   });
 });
+
