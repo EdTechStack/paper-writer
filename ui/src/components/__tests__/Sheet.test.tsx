@@ -144,6 +144,34 @@ describe("Sheet", () => {
     expect(document.querySelectorAll("[data-overlay-layer]")).toHaveLength(0);
   }, 10000);
 
+  it("stays below the second sheet when it reopens during its exit", async () => {
+    const [first, setFirst] = createSignal(false);
+    const [second, setSecond] = createSignal(false);
+    render(() => (
+      <>
+        <Sheet open={first()} onClose={() => setFirst(false)} label="First">
+          <button>base</button>
+        </Sheet>
+        <Sheet open={second()} onClose={() => setSecond(false)} label="Second">
+          <button>top</button>
+        </Sheet>
+      </>
+    ));
+    setFirst(true);
+    await tick();
+    await motionIdle();
+    setFirst(false);
+    await tick();
+    setSecond(true);
+    await tick();
+    setFirst(true);
+    await tick();
+    await motionIdle();
+    const opacity = (name: string) => Number((screen.getByRole("dialog", { name }) as HTMLElement).style.opacity);
+    expect(opacity("Second")).toBe(1);
+    expect(opacity("First")).toBeCloseTo(0.82);
+  }, 10000);
+
   it("scales and dims the parent when a second sheet stacks on top (A10)", async () => {
     const [first, setFirst] = createSignal(true);
     const [second, setSecond] = createSignal(false);

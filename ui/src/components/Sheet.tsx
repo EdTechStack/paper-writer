@@ -82,16 +82,16 @@ export function Sheet(props: SheetProps) {
   // sheet below the top one) scales to 0.98 and dims; closing the top returns it.
   const id = createId("sheet");
   let lastCovered: boolean | undefined;
-  // An exiting sheet is not in the stack: a new sheet opening during its exit
-  // must not count it as covered and interrupt the exit animation.
   createEffect(() => {
-    if (presence.mounted() && !presence.exiting()) {
+    if (presence.mounted()) {
       setSheetStack((list) => (list.includes(id) ? list : [...list, id]));
     } else {
       setSheetStack((list) => list.filter((entry) => entry !== id));
     }
   });
   createEffect(() => {
+    // Never animate an exiting sheet: a sheet opening on top would interrupt the
+    // exit, whose `finished` then never settles, and the layer would stay forever.
     if (!presence.mounted() || presence.exiting() || !sheet) {
       lastCovered = undefined;
       return;

@@ -152,6 +152,8 @@ pub fn changed_paths(root: &Path, scope: &Scope) -> AppResult<Vec<String>> {
 fn statuses(repo: &Repository, scope: &Scope) -> AppResult<Vec<String>> {
     let mut opts = StatusOptions::new();
     opts.include_untracked(true).recurse_untracked_dirs(true).include_ignored(false).renames_head_to_index(false);
+    // libgit2 2.0 refreshes the index on a read by default; that would race a commit's index lock.
+    opts.update_index(false);
     let st = settled(|| repo.statuses(Some(&mut opts))).map_err(git_err("Could not read the project status"))?;
     let mut out: Vec<String> = st
         .iter()
@@ -331,6 +333,19 @@ mod tests {
     use super::*;
     use crate::testutil::{author, repo};
     use crate::trailers::Kind;
+
+    /// Status runs without the git lock: it must not write `.git/index` next to a commit.
+    #[test]
+    fn reading_the_status_never_writes_the_index() {
+        let (_t, dir) = repo();
+        let file = dir.join("main.typ");
+        std::fs::write(&file, std::fs::read(&file).unwrap()).unwrap();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(later).unwrap();
+        let before = std::fs::read(dir.join(".git/index")).unwrap();
+        assert!(changed_paths(&dir, &Scope::All).unwrap().is_empty());
+        assert!(before == std::fs::read(dir.join(".git/index")).unwrap(), "the index was rewritten");
+    }
 
     #[test]
     fn commit_stages_only_changed_paths_in_scope() {
