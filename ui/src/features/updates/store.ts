@@ -50,6 +50,11 @@ export function installUpdater(): void {
   void refreshUpdater();
 }
 
+/** Test hook: seed the row without a Tauri event stream. */
+export function setUpdaterStatusForTests(s: UpdateStatus | null): void {
+  setStatus(s);
+}
+
 export { checkedAt };
 
 /** "Version 0.9.0 · Checked today at 09:12" (behind the state line). */

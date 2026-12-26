@@ -572,6 +572,8 @@ pub fn humanize_latex(message: &str, _hints: &[String], project_root: Option<&st
 /// What providers know about the project when a compile reports diagnostics.
 #[derive(Debug, Clone, Default)]
 pub struct FixContext {
+    /// Project folder; lets the case quick fix inspect real file names.
+    pub root: Option<std::path::PathBuf>,
     /// Keys from the project's `.bib` files.
     pub bib_keys: Vec<String>,
     /// Bibliography file for "Add to refs.bib…" and its current text.
@@ -610,6 +612,7 @@ pub fn providers() -> Vec<Box<dyn QuickFixProvider>> {
         Box::new(LabelFix),
         Box::new(UnknownCommandFix),
         Box::new(FontFix),
+        Box::new(CaseFix),
         Box::new(MissingFileFix),
     ]
 }
@@ -773,6 +776,84 @@ impl QuickFixProvider for FontFix {
     }
 }
 
+/// File not found only because the include/image/bibliography wrote a different
+/// capitalization than the file on disk (projects moved from macOS/Windows to a
+/// case-sensitive Linux folder). Only runs for a real compiler "file not found"
+/// diagnostic, so a case-insensitive Mac/Windows build never reports it falsely.
+pub struct CaseFix;
+
+impl QuickFixProvider for CaseFix {
+    fn fixes(&self, t: &FixTarget<'_>, ctx: &FixContext) -> Option<FixOutput> {
+        let root = ctx.root.as_deref()?;
+        let path = match t.kind {
+            DiagKind::FileNotFound { path } => path.clone(),
+            // LaTeX reports missing .tex files as a package-style "File `…' not found".
+            DiagKind::MissingPackage { file } if file.ends_with(".tex") => rel_to(Some(root), file),
+            _ => return None,
+        };
+        let (file_path, text) = (t.path?, t.text?);
+        let actual = tw_core::fsutil::actual_case_path(root, &path)?;
+        let rel_wrong = rel_from(file_path, &path);
+        let rel_actual = rel_from(file_path, &actual);
+        let mut pairs: Vec<(String, String)> = vec![(rel_wrong, rel_actual)];
+        if let Some(stem) = path.strip_suffix(".tex") {
+            let actual_stem = actual.strip_suffix(".tex").unwrap_or(&actual);
+            pairs.push((rel_from(file_path, stem), rel_from(file_path, actual_stem)));
+        }
+        pairs.push((path.clone(), actual.clone()));
+        pairs.retain(|(old, new)| old != new && !old.is_empty());
+        pairs.sort_by(|a, b| b.0.len().cmp(&a.0.len()).then(a.0.cmp(&b.0)));
+        let (at, old_len, new) = replacement(text, &t.range, &pairs)?;
+        let edit = FileEdit {
+            path: file_path.to_string(),
+            from: str_byte_to_utf16(text, at),
+            to: str_byte_to_utf16(text, at + old_len),
+            insert: new,
+        };
+        Some(FixOutput {
+            body: Some("The file exists with a different capitalization.".into()),
+            suggestion: None,
+            fixes: vec![QuickFix { title: "Fix capitalization".into(), edits: vec![edit], action: None }],
+        })
+    }
+}
+
+/// Project-relative target as seen from the directory of `from_file` (`../figures/a.png`).
+fn rel_from(from_file: &str, target: &str) -> String {
+    let base: Vec<&str> = from_file.split('/').collect();
+    let base = &base[..base.len().saturating_sub(1)];
+    let parts: Vec<&str> = target.split('/').filter(|s| !s.is_empty()).collect();
+    let common = base.iter().zip(parts.iter()).take_while(|(a, b)| a == b).count();
+    let mut out: Vec<&str> = vec![".."; base.len() - common];
+    out.extend_from_slice(&parts[common..]);
+    out.join("/")
+}
+
+/// Find `old` inside the diagnostic range first, else a unique occurrence in the file.
+fn replacement(text: &str, range: &Range<usize>, pairs: &[(String, String)]) -> Option<(usize, usize, String)> {
+    let end = range.end.min(text.len());
+    let start = range.start.min(end);
+    if let Some(span) = text.get(start..end) {
+        for (old, new) in pairs {
+            if let Some(i) = span.find(old.as_str()) {
+                return Some((start + i, old.len(), new.clone()));
+            }
+        }
+    }
+    for (old, new) in pairs {
+        let mut at = None;
+        let mut hits = 0;
+        for (i, _) in text.match_indices(old.as_str()) {
+            hits += 1;
+            at = Some(i);
+        }
+        if hits == 1 {
+            return Some((at?, old.len(), new.clone()));
+        }
+    }
+    None
+}
+
 /// Missing file → "Create file" / "Choose file…".
 pub struct MissingFileFix;
 
@@ -887,6 +968,7 @@ mod tests {
         let bib =
             "@inproceedings{corrigan2024segmentlevel,\n  title = {Tessera},\n}\n@article{abernathy2020selecting,\n}\n";
         FixContext {
+            root: None,
             bib_keys: bib_keys(bib),
             bib_file: Some(("refs.bib".into(), bib.into())),
             labels: vec!["tab:granularity".into(), "ch:retrieval".into()],
@@ -1042,5 +1124,57 @@ mod tests {
         assert_eq!(out.suggestion.as_deref(), Some("\\autocite"));
         assert_eq!(out.fixes[0].title, "Fix");
         assert_eq!(out.fixes[0].edits[0].insert, "\\autocite");
+    }
+
+    #[test]
+    fn case_fix_repairs_include_image_and_bib_capitalization() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::create_dir_all(root.join("chapters")).unwrap();
+        std::fs::create_dir_all(root.join("figures")).unwrap();
+        std::fs::write(root.join("chapters/chapter1.typ"), "= Intro\n").unwrap();
+        std::fs::write(root.join("figures/plot.png"), "x").unwrap();
+        std::fs::write(root.join("refs.bib"), "x").unwrap();
+        let mut c = FixContext { root: Some(root.to_path_buf()), ..FixContext::default() };
+
+        let typst = "#include \"chapters/Chapter1.typ\"\n#image(\"figures/Plot.png\")\n#bibliography(\"Refs.bib\")";
+        for (wrong, right, file) in [
+            ("chapters/Chapter1.typ", "chapters/chapter1.typ", "chapters/chapter1.typ"),
+            ("figures/Plot.png", "figures/plot.png", "figures/plot.png"),
+            ("Refs.bib", "refs.bib", "refs.bib"),
+        ] {
+            let at = typst.find(wrong).unwrap();
+            let k = DiagKind::FileNotFound {
+                path: right.replace("chapter1", "Chapter1").replace("plot", "Plot").replace("refs", "Refs"),
+            };
+            let out = quick_fixes(
+                &FixTarget { kind: &k, path: Some("main.typ"), text: Some(typst), range: at..at + wrong.len() },
+                &c,
+            );
+            assert_eq!(out.fixes[0].title, "Fix capitalization");
+            let e = &out.fixes[0].edits[0];
+            assert_eq!(e.path, "main.typ");
+            assert_eq!(e.insert, right);
+            assert_eq!((e.from, e.to), (str_byte_to_utf16(typst, at), str_byte_to_utf16(typst, at + wrong.len())));
+            let _ = file;
+        }
+
+        // LaTeX writes `\include{Chapter1}` without `.tex`; the diagnostic names `Chapter1.tex`.
+        std::fs::write(root.join("chapters/chapter1.tex"), "x").unwrap();
+        let latex = "\\include{chapters/Chapter1}\n";
+        let k = DiagKind::MissingPackage { file: "chapters/Chapter1.tex".into() };
+        let out =
+            quick_fixes(&FixTarget { kind: &k, path: Some("main.tex"), text: Some(latex), range: 0..latex.len() }, &c);
+        assert_eq!(out.fixes[0].title, "Fix capitalization");
+        assert_eq!(out.fixes[0].edits[0].insert, "chapters/chapter1");
+
+        // Exact case already on disk: no capitalization fix, the regular missing-file fixes show.
+        let k = DiagKind::FileNotFound { path: "chapters/chapter1.tex".into() };
+        let out = quick_fixes(
+            &FixTarget { kind: &k, path: Some("main.tex"), text: Some(latex), range: 0..latex.len() },
+            &FixContext { root: Some(root.to_path_buf()), ..FixContext::default() },
+        );
+        let _ = &mut c;
+        assert!(out.fixes.iter().all(|f| f.title != "Fix capitalization"), "no false case fix");
     }
 }

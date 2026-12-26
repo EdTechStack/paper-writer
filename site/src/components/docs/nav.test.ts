@@ -20,7 +20,7 @@ describe("docs nav matches docs/user", () => {
   it("keeps the design groups and order", () => {
     expect(docsNav.map((group) => group.label)).toEqual(["Get started", "Writing", "Research", "Share and submit", "Help"]);
     expect(docsNav[0]!.items.map((item) => item.title)).toEqual(["Getting started", "Templates", "FAQ"]);
-    expect(docsNav[4]!.items.map((item) => item.title)).toEqual(["Troubleshooting", "Report a bug"]);
+    expect(docsNav[4]!.items.map((item) => item.title)).toEqual(["Troubleshooting", "Keyring on Linux", "Report a bug"]);
   });
 
   it("neighbors follow the flattened nav order", () => {

@@ -2,7 +2,7 @@ name: CI
 
 # Public repo (Issue 7 §3.4): no minute limit, but CI stays lean for speed.
 # Every non-draft PR gets fmt + UI checks on cheap Linux runners and clippy +
-# tests + bindings on macOS. macOS runners are scarce (5 at once, and GitHub drops
+# tests + bindings on macOS and Linux. macOS runners are scarce (5 at once, and GitHub drops
 # jobs it cannot place; rerun-lost-jobs.yml retries those), so only changes that can
 # affect Rust use one. The release build runs nightly on main, on `ci: full` and by
 # hand; tags build in release-app.yml. Docs-only PRs skip the expensive jobs through
@@ -186,6 +186,35 @@ jobs:
           cargo bindings
           git diff --exit-code -- ui/src/ipc/bindings.ts || (echo "::error::ui/src/ipc/bindings.ts is stale. Run: cargo bindings" && exit 1)
 
+  linux:
+    name: Clippy, test (Linux)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.rust != 'false')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: System packages
+        run: scripts/linux/install-deps.sh
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ci-linux-x64
+          cache-on-failure: true
+
+      - name: PDFium (pinned, sha256-checked)
+        run: cargo xtask fetch-pdfium
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
   deny:
     name: Licenses and advisories (cargo deny)
     needs: changes
@@ -267,7 +296,7 @@ jobs:
   ci-summary:
     name: CI summary
     if: always()
-    needs: [changes, fmt, ui, site, checks, deny, release]
+    needs: [changes, fmt, ui, site, checks, linux, deny, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

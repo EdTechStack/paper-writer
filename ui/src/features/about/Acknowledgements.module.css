@@ -39,6 +39,10 @@
 :global([data-chrome="pc"]) .sidebar {
   padding-top: 10px;
 }
+/* 17A: with the buttons on the left, the search field moves down to y 60. */
+:global(html[data-caption-leading="1"]) .sidebar {
+  padding-top: 52px;
+}
 
 .lights {
   display: flex;

@@ -30,7 +30,9 @@ fetch() {
   if [ ! -f "$dest" ]; then
     log "download $url"
     mkdir -p "$(dirname "$dest")"
-    curl -sSfL --retry 3 -o "$dest.part" "$url"
+    # mirrors.ctan.org sends every request to another mirror, so a retry also helps
+    # against a mirror with a broken certificate. The sha256 below checks the content.
+    curl -sSfL --retry 5 --retry-delay 2 --retry-all-errors -o "$dest.part" "$url"
     mv "$dest.part" "$dest"
   fi
   local got

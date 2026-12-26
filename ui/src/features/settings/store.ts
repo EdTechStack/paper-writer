@@ -90,11 +90,31 @@ export function patchGeneral(patch: NonNullable<Settings["general"]>) {
   return (s: Settings): Settings => ({ ...s, general: { ...s.general, ...patch } });
 }
 
+/** Deep links: show the Graphics section even when the platform preview is not Linux. */
+const [graphicsForced, setGraphicsForced] = createSignal(false);
+export const graphicsSectionForced = graphicsForced;
+export function requestGraphicsSection() {
+  setGraphicsForced(true);
+}
+
+/** Deep links: scroll the General pane to its end after it opens. */
+const [scrollEnd, setScrollEnd] = createSignal(false);
+export function requestSettingsScrollEnd() {
+  setScrollEnd(true);
+}
+export function consumeSettingsScrollEnd(): boolean {
+  if (!scrollEnd()) return false;
+  setScrollEnd(false);
+  return true;
+}
+
 /** Test hook. */
 export function resetSettingsStoreForTests(s: Settings = {}, p: Profile = {}) {
   setSettingsDoc(s);
   setProfileDoc(p);
   setLoaded(false);
+  setGraphicsForced(false);
+  setScrollEnd(false);
 }
 
 /** Readable message for an inline error. */

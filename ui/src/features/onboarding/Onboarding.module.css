@@ -46,7 +46,7 @@
 :global([data-chrome="pc"]) .back {
   position: absolute;
   top: 20px;
-  left: 20px;
+  left: max(20px, var(--chrome-leading));
 }
 .stage {
   position: relative;

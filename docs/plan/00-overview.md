@@ -165,6 +165,7 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 | Logging | `tracing` + rolling file appender in `~/Library/Logs/Paper Writer/` | Debuggable by agents. No telemetry, nothing leaves the machine. |
 | Async runtime | `tokio` (multi-thread, used by Tauri) | Standard. |
 | Packaging | Tauri bundler + `tauri-plugin-updater` (signed): ad-hoc signed DMG (macOS), NSIS per-user installer (Windows), AppImage/deb/rpm (Linux) | Issues 7 (macOS), 8 (Windows), 9 (Linux); no Apple Developer ID (owner 2026-11-23). |
+| Linux (Issue 9) | WebKitGTK 4.1 (Tauri 2 on Linux); pure-Rust Secret Service keyring (`crates/github`, `keyring`) with a session-only fallback and the quiet notice; XDG folders in `tw_core::paths`; helpers in `tw_core::process` (minimal env, process group, `PR_SET_PDEATHSIG`); safe graphics in `crates/app/src/graphics.rs` before the webview starts (DMA-BUF off, then compositing off; never overrides user env; blank-window marker and 8 s show fallback in `window.rs`) | Ubuntu 22.04 build baseline (glibc, WebKitGTK), tested on Ubuntu 24.04/26.04 and Fedora; AppImage, `.deb` and `.rpm` all update in place (AppImage replaces itself; deb/rpm use `pkexec`), `latest.json` entries `linux-<arch>-{appimage,deb,rpm}` and `linux-<arch>`; packages ≤ 100 MB (AppImage) / 20 MB (deb/rpm). |
 | LaTeX | Managed **TeX Live** component (TinyTeX-based, signed, missing packages via `tlmgr` on demand) or the user's own TeX installation; passes orchestrated in Rust (`crates/latex-host`, no extra sidecar: TeX already runs out of process); PDF pages rendered by PDFium; SyncTeX for click ↔ source; own LaTeX tokenizer `crates/latex-tools`; engine-neutral facade `crates/doc-tools` | Issue 6. Rejected: Tectonic (XeTeX only, no pdfLaTeX/LuaLaTeX), mandatory MacTeX (GBs). |
 
 ### 3.1 Bundle size budget
@@ -292,7 +293,14 @@ Keychain (through /usr/bin/security, so ad-hoc updates never prompt): service "P
 
 On Windows the same tree is `%LOCALAPPDATA%\io.github.edtechstack.paperwriter\` (`%LOCALAPPDATA%\Paper Writer` is where
 the installer puts the app), with the logs in `logs\` inside it and the token in the Credential Manager.
-`crates/core/src/paths.rs` owns these places; no other crate builds platform paths.
+
+On Linux the same files live under the XDG folders (each overridable, relative values ignored):
+`$XDG_DATA_HOME/paper-writer` (default `~/.local/share/paper-writer`; `app.db`, `settings.toml`, `profile.toml`,
+`components/`, `cache/`), `$XDG_CONFIG_HOME/paper-writer` (default `~/.config/paper-writer`), `$XDG_CACHE_HOME/paper-writer`
+(default `~/.cache/paper-writer`), and logs in `$XDG_STATE_HOME/paper-writer/logs` (default `~/.local/state/paper-writer/logs`).
+Default projects folder is `~/Thesis`. Secrets go to the Secret Service (GNOME Keyring or KWallet ≥ 6); without one
+the sign-in is session-only (never a plain file) and the quiet notice says so. `crates/core/src/paths.rs` owns these
+places; no other crate builds platform paths.
 
 ### 5.2 Project folder (a git repository; default parent `~/Thesis/`)
 

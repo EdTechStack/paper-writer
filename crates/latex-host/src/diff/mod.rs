@@ -279,7 +279,7 @@ async fn run_latexdiff_once(
     process::clean_env(cmd.as_std_mut(), &[]);
     process::isolate(cmd.as_std_mut());
     cmd.env("PATH", process::search_path(&req.dist.bin_dir));
-    let child = cmd.spawn().ok()?;
+    let child = crate::spawn_command(cmd).ok()?;
     let tree = ProcessTree::adopt(child.id().unwrap_or(0));
     let waited = tokio::time::timeout(req.timeout, child.wait_with_output()).await;
     let out = waited.inspect_err(|_| tree.kill()).ok()?.ok()?;

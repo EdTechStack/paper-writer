@@ -32,13 +32,16 @@
   padding-top: 24px;
 }
 
+.accountCard {
+  border-radius: 12px;
+  background: var(--c-fill-pill-grey);
+  overflow: hidden;
+}
 .account {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 14px 12px 12px;
-  border-radius: 12px;
-  background: var(--c-fill-pill-grey);
 }
 .who {
   display: flex;

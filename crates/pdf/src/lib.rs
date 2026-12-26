@@ -81,13 +81,13 @@ const LIB_NAME: &str = if cfg!(target_os = "macos") {
 };
 
 /// Where PDFium is loaded from: `TW_PDFIUM_LIB`, the app bundle's
-/// `Contents/Frameworks`, next to the executable, else (dev) `vendor/pdfium/lib` of the
-/// source tree or the current directory.
+/// `Contents/Frameworks`, the Linux package's own folder, next to the executable, else
+/// (dev) `vendor/pdfium/lib` of the source tree or the current directory.
 pub fn find_library() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("TW_PDFIUM_LIB") {
         return Some(PathBuf::from(p));
     }
-    let mut candidates = Vec::new();
+    let mut candidates: Vec<PathBuf> = tw_core::paths::package_dir().map(|d| d.join(LIB_NAME)).into_iter().collect();
     if let Ok(exe) = std::env::current_exe()
         && let Some(dir) = exe.parent()
     {

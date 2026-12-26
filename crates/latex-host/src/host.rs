@@ -195,7 +195,8 @@ impl LatexHost {
         process::clean_env(cmd.as_std_mut(), &[]);
         process::isolate(cmd.as_std_mut());
         cmd.env("PATH", process::search_path(&dist.bin_dir));
-        let out = tokio::time::timeout(Duration::from_secs(10), cmd.output()).await.ok()?.ok()?;
+        let child = crate::spawn_command(cmd).ok()?;
+        let out = tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await.ok()?.ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
         text.lines().next().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string)
     }
@@ -491,30 +492,49 @@ impl LatexHost {
                     }
                     InstallMode::Auto => {
                         if let Some(package) = package.clone() {
-                            let _ =
-                                self.events.send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
-                            let installed =
-                                build::install_package(&dist, &package, self.running.clone(), build::INSTALL_TIMEOUT)
-                                    .await;
-                            let _ =
-                                self.events.send(HostEvent::Engine(engine_protocol_event(&package, 1, Some(1), true)));
-                            if installed.is_ok() {
-                                self.cancelled.store(false, Ordering::SeqCst);
-                                outcome = match runner.run(mode).await {
-                                    Ok(outcome) => outcome,
-                                    Err(e) => return Err(map_build_error(e)),
-                                };
-                                if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
-                                    return Ok(None);
-                                }
+                            #[cfg(target_os = "linux")]
+                            let missing_perl = dist::perl_path().is_none();
+                            #[cfg(not(target_os = "linux"))]
+                            let missing_perl = false;
+                            if missing_perl {
+                                package_needed(&mut outcome.parsed, &file, perl_needed(&name));
                             } else {
-                                package_needed(&mut outcome.parsed, &file, format!("Package {name} {OFFLINE}"));
+                                let _ = self
+                                    .events
+                                    .send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
+                                let installed = build::install_package(
+                                    &dist,
+                                    &package,
+                                    self.running.clone(),
+                                    build::INSTALL_TIMEOUT,
+                                )
+                                .await;
+                                let _ = self.events.send(HostEvent::Engine(engine_protocol_event(
+                                    &package,
+                                    1,
+                                    Some(1),
+                                    true,
+                                )));
+                                if installed.is_ok() {
+                                    self.cancelled.store(false, Ordering::SeqCst);
+                                    outcome = match runner.run(mode).await {
+                                        Ok(outcome) => outcome,
+                                        Err(e) => return Err(map_build_error(e)),
+                                    };
+                                    if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
+                                        return Ok(None);
+                                    }
+                                } else {
+                                    package_needed(&mut outcome.parsed, &file, format!("Package {name} {OFFLINE}"));
+                                }
                             }
                         } else {
                             package_needed(&mut outcome.parsed, &file, own_tex(&name));
                         }
                     }
                 }
+            } else if dist.is_distro() {
+                package_needed(&mut outcome.parsed, &file, distro_tex(&name));
             } else {
                 package_needed(&mut outcome.parsed, &file, own_tex(&name));
             }
@@ -590,6 +610,16 @@ const OFFLINE: &str = "is needed. Connect to the internet to install it.";
 
 fn own_tex(name: &str) -> String {
     format!("Package {name} is needed. Install it in your own TeX installation (tlmgr install {name}).")
+}
+
+/// A Linux distribution's TeX Live has tlmgr disabled: say how its package manager gets the package.
+fn distro_tex(name: &str) -> String {
+    format!("Package {name} is needed. {}", dist::distro_hint(name))
+}
+
+/// Managed TeX Live cannot install packages without system Perl on Linux.
+fn perl_needed(name: &str) -> String {
+    format!("Missing TeX package {name}. {}", dist::PERL_MISSING)
 }
 
 /// A missing `.sty`/`.cls` stops TeX and leaves a cascade of follow-on errors
@@ -704,6 +734,29 @@ mod tests {
 
     fn spec(compiler: LatexCompiler, bibliography: BibTool, shell_escape: bool) -> LatexSpec {
         LatexSpec { compiler, bibliography, shell_escape }
+    }
+
+    #[cfg(unix)]
+    fn fake_tex_bin(root: &Path) -> PathBuf {
+        let arch = if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+            "aarch64-linux"
+        } else if cfg!(target_os = "linux") {
+            "x86_64-linux"
+        } else {
+            "universal-darwin"
+        };
+        root.join("tex/bin").join(arch)
+    }
+
+    #[test]
+    fn linux_distro_hint_names_package_apt_and_dnf() {
+        let msg = distro_tex("algorithm2e");
+        assert!(msg.contains("texlive-science"), "{msg}");
+        assert!(msg.contains("apt install texlive-science"), "{msg}");
+        assert!(msg.contains("dnf install texlive-algorithm2e"), "{msg}");
+        assert!(perl_needed("siunitx").contains("perl"), "{}", perl_needed("siunitx"));
+        assert!(perl_needed("siunitx").contains("apt install perl"));
+        assert!(perl_needed("siunitx").contains("dnf install perl"));
     }
 
     #[test]
@@ -905,7 +958,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().to_path_buf();
         std::fs::write(root.join("main.tex"), "\\documentclass{article}\n\\usepackage{algorithm2e}\n").unwrap();
-        let bin = root.join("tex/bin/universal-darwin");
+        let bin = fake_tex_bin(&root);
         std::fs::create_dir_all(&bin).unwrap();
         let script = bin.join("pdflatex");
         std::fs::write(
@@ -983,7 +1036,7 @@ EOF\nexit 1\n",
         let root = tmp.path().to_path_buf();
         std::fs::write(root.join("main.tex"), "\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n")
             .unwrap();
-        let bin = root.join("tex/bin/universal-darwin");
+        let bin = fake_tex_bin(&root);
         std::fs::create_dir_all(&bin).unwrap();
         let script = bin.join("pdflatex");
         std::fs::write(

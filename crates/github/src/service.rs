@@ -17,10 +17,11 @@ use tw_core::{AppError, AppResult, ErrorKind, fsutil, product};
 use crate::api::{Api, Created, GhInstallation, MANIFEST, REPO_DESCRIPTION, SIGN_IN_EXPIRED, validate_repo_name};
 use crate::config::{self, Endpoints};
 use crate::device::{self, CancelToken, DeviceFlow, PollOutcome};
+use crate::linux_keyring::KeyringAccess;
 use crate::model::{
     DeviceCode, DeviceFlowEvent, GithubAccount, NameCheck, RepoAccessEvent, RepoInfo, RepoList, RepoSetup,
 };
-use crate::token::{KeychainStore, StoredToken, TokenStore, unix_now};
+use crate::token::{StoredToken, TokenStore, system_store, unix_now};
 
 const ACCOUNT_FILE: &str = "github.toml";
 
@@ -87,7 +88,7 @@ impl GithubConfig {
             endpoints: Endpoints::default(),
             client_id: config::client_id(),
             app_slug: config::app_slug(),
-            tokens: Arc::new(KeychainStore::default()),
+            tokens: system_store(),
             data_dir: data_dir.to_path_buf(),
             tick: Duration::from_secs(1),
             repo_wait: RepoWait::default(),
@@ -135,19 +136,24 @@ impl GithubService {
     }
 
     fn public(&self, a: &StoredAccount) -> GithubAccount {
+        // Linux: a sign-in kept for this session, or behind a locked keyring, isn't read again
+        // here. A keyring that was late at startup is.
+        let read = matches!(self.cfg.tokens.access(&a.login), KeyringAccess::Ready | KeyringAccess::NotRemembered);
         // The demo world remembers an account without a token; anywhere else a missing
         // token (e.g. signed in before the Keychain store changed) means "Reconnect".
-        let (dead, missing) = match self.load(&a.login) {
-            Ok(Some(t)) => (t.is_dead(unix_now()), false),
-            Ok(None) => (false, !self.cfg.demo),
-            Err(_) => (false, false),
+        let (dead, missing) = match read.then(|| self.load(&a.login)) {
+            Some(Ok(Some(t))) => (t.is_dead(unix_now()), false),
+            Some(Ok(None)) => (false, !self.cfg.demo),
+            Some(Err(_)) | None => (false, false),
         };
+        let keyring = self.cfg.tokens.access(&a.login);
         GithubAccount {
             login: a.login.clone(),
             name: a.name.clone(),
             avatar_url: self.avatar_path(&a.login).is_file().then(|| format!("twthumb://avatar/{}", a.login)),
             needs_reconnect: dead || missing || self.expired.load(Ordering::Relaxed),
             id: a.id,
+            keyring: (keyring != KeyringAccess::Ready).then_some(keyring),
         }
     }
 
@@ -193,6 +199,16 @@ impl GithubService {
             return true; // the demo remembers the account but has no token
         }
         login.is_some_and(|l| matches!(self.load(&l), Ok(Some(_))))
+    }
+
+    /// "Try again" (Linux): save the session's sign-in, or read the saved one. Blocks while the
+    /// desktop shows its unlock dialog.
+    pub fn retry_keyring(&self) -> AppResult<Option<GithubAccount>> {
+        let login = self.account.read().expect("account lock").as_ref().map(|a| a.login.clone());
+        if let Some(login) = login {
+            self.cfg.tokens.retry(&login)?;
+        }
+        Ok(self.account())
     }
 
     /// A usable access token for the signed-in account (API calls and `git push` as

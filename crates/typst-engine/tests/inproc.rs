@@ -432,14 +432,15 @@ fn export_pdf_with_inputs_ranges_and_pdfa() {
         let pdf = std::fs::read(&out).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.contains("pdfaid:part") || s.contains("pdfaid"), "PDF/A metadata present");
-        // Stable ident → same document id across exports. Read the trailer bytes
-        // (the last `/ID [<…> <…>]`); a lossy string slice could land inside a
-        // multi-byte replacement char or inside a compressed stream.
+        // Stable ident → same document id across exports: the first string of the last
+        // `/ID [(…)(…)]`; the second names this very export and changes with its time.
+        // Read the bytes: a lossy string slice could land inside a multi-byte
+        // replacement char or inside a compressed stream.
         let doc_id = |pdf: &[u8]| -> Vec<u8> {
             let at = pdf.windows(3).rposition(|w| w == b"/ID").expect("PDF trailer /ID");
             let rest = &pdf[at..];
             let open = rest.iter().position(|&b| b == b'[').expect("document id array");
-            let end = rest[open..].iter().position(|&b| b == b']').expect("document id array end");
+            let end = rest[open..].iter().position(|&b| b == b')').expect("document id array end");
             rest[open..open + end].to_vec()
         };
         let first_id = doc_id(&pdf);

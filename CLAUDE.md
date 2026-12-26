@@ -53,6 +53,50 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   button Snap Layouts, `AppMenu.tsx` + `menuModel.ts` mirror `menu.rs` (a test fails when they drift).
 - **Files**: names that Windows can't store are refused (`tw_core::names`); projects are LF on every system.
 
+## Linux (Issue 9)
+- **Linux box**: `scripts/linux.sh <command>` runs it for this checkout in an Ubuntu 24.04 Docker box (aarch64 on
+  the Mac); `scripts/linux.sh --gui <command>` adds Xvfb, openbox and D-Bus. Target, `vendor/`, `components/dist`,
+  `ui/node_modules`, `ui/dist` are separate Linux volumes: run `scripts/linux.sh cargo xtask fetch-pdfium` once and
+  `scripts/linux.sh pnpm -C ui install --frozen-lockfile`. One Linux build at a time (`TW_LINUX_JOBS=6`). Never
+  remove containers, images or volumes you did not start; name your own containers `tw-int-…`. Disk under 45 GB free
+  → stop.
+- **CI**: `platform-check.yml` runs Linux clippy + tests + smoke on every push to `09/**`; `[screens]` adds the
+  Linux pictures (`screens-linux-<arch>`), `[arm]` adds aarch64, `[packages]` builds the AppImage, `.deb` and `.rpm`
+  and runs `scripts/linux/test-package.sh` in Ubuntu, Debian and Fedora containers. Packages are built on Ubuntu 22.04
+  (`scripts/linux/build-packages.sh`, sizes in `collect-packages.sh`: AppImage ≤ 100 MB, deb/rpm ≤ 25 MB); release
+  signatures are made in `release-app.yml` (`Updater signatures`), and `latest.json` has the `linux-<arch>-{appimage,deb,rpm}`
+  entries plus `linux-<arch>` for the AppImage.
+- **Update proof**: `scripts/linux/build-update-packages.sh` builds throwaway old/new versions with a temp key and
+  temp configs (never the real key, repo version unchanged; the proof build skips fat LTO for the 7 GB box);
+  `scripts/linux/test-update.sh` serves `latest.json` and checks AppImage (plain `.AppImage`), deb (Ubuntu) and rpm
+  (Fedora) in containers: install + restart new, closed prompt (`pkexec` 126: old starts again, nothing changes),
+  failed install (`pkexec` 127/dpkg error: writes `<data>/update-failed`, next check offers Download instead of
+  installing again) and bad signature. `TW_UPDATER_AUTO_INSTALL=1` (install without a click, once
+  per data folder) exists only in these packages: cargo feature `update-proof`, never in a release.
+- **System services**: XDG paths live in `tw_core::paths` (data/config/cache/state, env overrides, relative values
+  ignored); every child goes through `tw_core::process` (minimal env, own process group, `PR_SET_PDEATHSIG`), and
+  `scrub_appimage_env()` removes everything that leads into the AppImage from the app after the webview starts (GTK
+  settings schemas and pixbuf loaders are pre-warmed first for the native file dialog; helpers only get the base
+  env). Keyring is the Secret
+  Service via pure-Rust D-Bus (`crates/github` + `keyring`); without a keyring the sign-in is session-only and the
+  quiet notice follows board 17B (`ui/src/features/settings/panes/Account.tsx`, `docs/user/linux-keyring.md`).
+  Reveal uses `FileManager1.ShowItems` with `xdg-open` fallback; Trash uses the freedesktop trash.
+- **Graphics**: `crates/app/src/graphics.rs` picks the WebKitGTK environment before the webview starts (DMA-BUF off,
+  then compositing off; never overrides the user's env), stores the safe-graphics setting, and marks a start that
+  never painted (`graphics-last-start` in the data folder); `TW_GRAPHICS_ENV` marks the variables the app set so a
+  Restart does not take them for the user's. `window.rs` shows every window (main, Preview, Notes, About) after 8 s
+  even when no paint arrived; `tune_text_rendering()` picks slight hinting. Settings › General follows board 17C.
+- **Frame and look**: Linux windows are frameless, rounded when composited (12 px), square with an inside line
+  without a compositor; caption buttons follow `gtk-decoration-layout` (`caption.rs`, `ui/src/shell/CaptionButtons.*`).
+  Words and shortcuts use the `linux` variants (`ui/src/i18n/en`, `~/lib/platform.ts`, `~/shell/keyboardMap.ts`).
+- **Pictures and round trip**: Linux snapshots are 1520×930 under Xvfb (`screens-linux-<arch>` artifacts; compare with
+  the Mac pictures via `sheets.py`); `00S`, `A11Y` and the scrollbar in snapshots are dev-only differences. A project
+  with umlauts, spaces and mixed case in file names round-trips Mac ⇄ Linux ⇄ Windows
+  (`crates/vcs/tests/round_trip.rs`, `fixtures/roundtrip/{typst,latex}`).
+- **Helpers**: `tw_core::{paths,fsutil,process,names,words}`, `ui/src/lib/platform.ts`, `ui/src/ipc/scheme.ts`,
+  `scripts/linux/{build-packages,collect-packages,test-package*,build-update-packages,test-update*}.sh`,
+  `scripts/linux.sh`, `crates/app/src/{graphics,window,caption,single_instance}.rs`.
+
 ## Layout & naming
 - Crates live in `crates/<name>`; the package name equals the dir name, except `crates/core`
   whose package is **`tw-core`** (`core` collides with Rust's `core`).

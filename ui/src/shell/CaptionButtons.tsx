@@ -1,21 +1,26 @@
 /**
- * Window buttons off the Mac (16A): minimize, maximize/restore, close. The window has no
- * frame, so the page draws them; one set per window, above everything else on the page.
+ * Window buttons off the Mac (16A; Linux 17A): minimize, maximize/restore, close.
+ * The window has no frame, so the page draws them; one set per window, above
+ * everything else on the page.
  *
- * Windows 11 shows its Snap Layouts only for a native maximize button. Rust puts a
- * transparent one exactly over ours (`caption.rs`) and reports hover, press and click.
+ * Linux follows the desktop's `gtk-decoration-layout` (left, right or split),
+ * with 24 px circles in 34 px click areas, grey close and desktop double-click
+ * / right-click behaviour (`caption.rs`). Windows keeps its Windows 11 look and
+ * Snap Layouts native button.
  */
-import { createSignal, For, onCleanup, onMount } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { cx } from "~/components/lib/overlay";
 import { t } from "~/i18n";
-import { commands, events, inTauri } from "~/ipc/client";
-import { isWindows } from "~/lib/platform";
+import { call, commands, events, inTauri } from "~/ipc/client";
+import { isLinux, isWindows } from "~/lib/platform";
 import { registerAction } from "./actions";
+import { captionGroups, isDragRegionPath, layout, refreshCaptionChrome, windowState } from "./captionLayout";
 import s from "./CaptionButtons.module.css";
 
 type Which = "minimize" | "maximize" | "close";
-const GLYPH = {
+type GlyphName = Which | "restore";
+const GLYPH: Record<GlyphName, string> = {
   minimize: "M0 5.5h10",
   maximize: "M2 .5h6A1.5 1.5 0 0 1 9.5 2v6A1.5 1.5 0 0 1 8 9.5H2A1.5 1.5 0 0 1 .5 8V2A1.5 1.5 0 0 1 2 .5z",
   restore:
@@ -31,18 +36,62 @@ function Glyph(props: { path: string }) {
   );
 }
 
-/** Only the picture: the small windows drawn on the 16G deep links. */
+/** 17A: 10 × 10 glyphs in an 8 × 8 viewBox, 1.5 px round stroke. */
+function LinuxGlyph(props: { id: GlyphName }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true">
+      {props.id === "minimize" && <path d="M1 4.5h6" />}
+      {props.id === "maximize" && <rect x="1" y="1" width="6" height="6" rx="1.2" />}
+      {props.id === "restore" && (
+        <>
+          <path d="M2.9 1.1h3a1 1 0 0 1 1 1v3" />
+          <rect x="1.1" y="2.9" width="4" height="4" rx="1" />
+        </>
+      )}
+      {props.id === "close" && <path d="M1.2 1.2l5.6 5.6M6.8 1.2L1.2 6.8" />}
+    </svg>
+  );
+}
+
+function glyphButton(id: Which, restore: boolean) {
+  if (isLinux) {
+    const name: GlyphName = id === "maximize" ? (restore ? "restore" : "maximize") : id;
+    return <LinuxGlyph id={name} />;
+  }
+  return <Glyph path={GLYPH[id === "maximize" ? (restore ? "restore" : "maximize") : id]} />;
+}
+
+/** Only the picture: the small windows drawn on the 16G deep links (and Linux stages). */
 export function CaptionDrawing(props: { closeOnly?: boolean }) {
   return (
-    <div class={cx(s.caption, s.drawn)} aria-hidden="true">
-      <For each={props.closeOnly ? (["close"] as const) : (["minimize", "maximize", "close"] as const)}>
-        {(id) => (
-          <span class={s.button}>
-            <Glyph path={GLYPH[id]} />
-          </span>
+    <Show
+      when={isLinux}
+      fallback={
+        <div class={cx(s.caption, s.drawn)} aria-hidden="true">
+          <For each={props.closeOnly ? (["close"] as const) : (["minimize", "maximize", "close"] as const)}>
+            {(id) => (
+              <span class={s.button}>
+                <Glyph path={GLYPH[id]} />
+              </span>
+            )}
+          </For>
+        </div>
+      }
+    >
+      <For each={captionGroups(layout(), !!props.closeOnly)}>
+        {(group) => (
+          <div class={cx(s.caption, s.drawn, s.linux)} data-side={group.side} aria-hidden="true">
+            <For each={group.buttons}>
+              {(id) => (
+                <span class={s.button}>
+                  <span class={s.circle}>{glyphButton(id, false)}</span>
+                </span>
+              )}
+            </For>
+          </div>
         )}
       </For>
-    </div>
+    </Show>
   );
 }
 
@@ -75,6 +124,52 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
     const cleanups: Array<() => void> = [];
     onCleanup(() => cleanups.forEach((f) => f()));
 
+    if (isLinux) {
+      // Tauri's drag script maximizes on every double click and starts a move drag on
+      // the first click, which can swallow the second click. Drag after a small move
+      // instead and follow the desktop's own double-click setting.
+      let pressed: { x: number; y: number } | null = null;
+      const onMouseDown = (e: MouseEvent) => {
+        if (e.button !== 0 || !isDragRegionPath(e.composedPath())) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.detail === 2) {
+          pressed = null;
+          void call(commands.captionDoubleClick());
+        } else if (e.detail === 1) {
+          pressed = { x: e.clientX, y: e.clientY };
+        }
+      };
+      const onMouseMove = (e: MouseEvent) => {
+        if (!pressed) return;
+        if ((e.buttons & 1) === 0) {
+          pressed = null;
+          return;
+        }
+        if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 3) return;
+        pressed = null;
+        void currentWindow().then((w) => w.startDragging());
+      };
+      const onMouseUp = () => {
+        pressed = null;
+      };
+      // Right click on a drag region asks GTK for the window menu (Wayland/X11 if offered).
+      const onContextMenu = (e: MouseEvent) => {
+        if (!isDragRegionPath(e.composedPath())) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void call(commands.captionWindowMenu(e.clientX, e.clientY));
+      };
+      document.addEventListener("mousedown", onMouseDown, true);
+      document.addEventListener("mousemove", onMouseMove, true);
+      document.addEventListener("mouseup", onMouseUp, true);
+      document.addEventListener("contextmenu", onContextMenu, true);
+      cleanups.push(() => document.removeEventListener("mousedown", onMouseDown, true));
+      cleanups.push(() => document.removeEventListener("mousemove", onMouseMove, true));
+      cleanups.push(() => document.removeEventListener("mouseup", onMouseUp, true));
+      cleanups.push(() => document.removeEventListener("contextmenu", onContextMenu, true));
+    }
+
     const placeNativeButton = () => {
       if (!isWindows || !maximizeButton) return;
       const r = maximizeButton.getBoundingClientRect();
@@ -88,9 +183,12 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
     };
     void currentWindow().then(async (win) => {
       const refresh = async () => {
-        setMaximized(await win.isMaximized());
-        setFullScreen(await win.isFullscreen());
+        const isMax = await win.isMaximized();
+        const isFull = await win.isFullscreen();
+        setMaximized(isMax);
+        setFullScreen(isFull);
         placeNativeButton();
+        if (isLinux) await refreshCaptionChrome();
       };
       cleanups.push(await win.onResized(() => void refresh()));
       cleanups.push(await win.onFocusChanged((e) => setActive(e.payload)));
@@ -115,7 +213,7 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
   const middleLabel = () =>
     fullScreen() ? t("menu.caption.exitFullScreen") : maximized() ? t("menu.caption.restore") : t("menu.caption.maximize");
 
-  const button = (id: Which, label: () => string, glyph: () => string) => (
+  const button = (id: Which, label: () => string) => (
     <button
       ref={(el) => id === "maximize" && (maximizeButton = el)}
       type="button"
@@ -125,16 +223,47 @@ export function CaptionButtons(props: { closeOnly?: boolean }) {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => press(id)}
     >
-      <Glyph path={glyph()} />
+      {isLinux ? (
+        <span class={s.circle}>{glyphButton(id, maximized() || fullScreen())}</span>
+      ) : (
+        glyphButton(id, maximized() || fullScreen())
+      )}
     </button>
   );
 
+  const groups = () => {
+    if (isLinux) return captionGroups(layout(), !!props.closeOnly);
+    const buttons: Which[] = props.closeOnly ? ["close"] : ["minimize", "maximize", "close"];
+    return [{ side: "right" as const, buttons }];
+  };
+  const corner = () => windowState() === "maximized" || windowState() === "tiled";
+
   return (
-    <div class={s.caption} classList={{ [s.inactive!]: !active() }} role="group" aria-label={t("menu.caption.label")} data-window-buttons>
-      {!props.closeOnly && button("minimize", () => t("menu.caption.minimize"), () => GLYPH.minimize)}
-      {!props.closeOnly && button("maximize", middleLabel, () => (maximized() || fullScreen() ? GLYPH.restore : GLYPH.maximize))}
-      {button("close", () => t("menu.caption.close"), () => GLYPH.close)}
-    </div>
+    <For each={groups()}>
+      {(group) => (
+        <div
+          class={cx(s.caption, isLinux && s.linux)}
+          classList={{
+            [s.inactive!]: !active(),
+            [s.corner!]: isLinux && corner(),
+          }}
+          data-side={isLinux ? group.side : undefined}
+          role="group"
+          aria-label={t("menu.caption.label")}
+          data-window-buttons
+        >
+          <For each={group.buttons}>
+            {(id) =>
+              id === "close"
+                ? button("close", () => t("menu.caption.close"))
+                : id === "minimize"
+                  ? button("minimize", () => t("menu.caption.minimize"))
+                  : button("maximize", middleLabel)
+            }
+          </For>
+        </div>
+      )}
+    </For>
   );
 }
 

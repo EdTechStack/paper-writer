@@ -20,11 +20,15 @@ import hashlib
 import json
 import os
 import re
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 (Ubuntu 22.04 CI)
+    tomllib = None
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # One TeX archive serves two targets: universal Mac binaries, and x64 Windows binaries
-# that ARM64 PCs run under emulation.
+# that ARM64 PCs run under emulation. Linux has one archive per target.
 # Raise it when `TEXLIVE_PACKAGES` changes within one TeX Live year, so that people who have
 # the older pack get an update. The version stays the year: apps find the pack by it.
 TEX_REVISION = 1
@@ -51,6 +55,19 @@ def upstream():
                 k, v = line.split("=", 1)
                 vals[k] = v
     return vals
+
+
+def template_metadata():
+    path = os.path.join(ROOT, "templates/uni-ms-thesis/adapter/template.toml")
+    if tomllib is not None:
+        with open(path, "rb") as f:
+            return tomllib.load(f)
+    # Minimal TOML fallback for Python 3.10: only `universities = [...]` is needed.
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r'^universities\s*=\s*\[(.*?)\]', text, re.S | re.M)
+    if not m:
+        return {"universities": []}
+    return {"universities": [json.loads(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"', m.group(1))]}
 
 
 def entry(path, base_url, **fields):
@@ -114,8 +131,7 @@ def main():
             comps.append(entry(p, base, id=f"dict:{m.group(1)}", version=m.group(2), label=label, detail=detail))
 
     up = upstream()
-    with open(os.path.join(ROOT, "templates/uni-ms-thesis/adapter/template.toml"), "rb") as f:
-        tpl = tomllib.load(f)
+    tpl = template_metadata()
     for p in sorted(glob.glob(os.path.join(a.dist, "template-uni-ms-thesis-*.tar.zst"))):
         v = re.match(r"template-uni-ms-thesis-(.+)\.tar\.zst$", os.path.basename(p)).group(1)
         raw = up["REPO"].replace("https://github.com/", "https://raw.githubusercontent.com/")

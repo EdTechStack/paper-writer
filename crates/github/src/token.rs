@@ -1,17 +1,20 @@
 //! Token storage. Production: the system's key store ([`tw_core::keychain`]: no prompts
-//! after updates), service "Paper Writer GitHub", account `github:<login>`. Tests: in
-//! memory. Tokens never touch disk or logs.
+//! after updates), service "Paper Writer GitHub", account `github:<login>`. Linux may have
+//! no keyring, or a locked one: see [`crate::linux_keyring`]. Tests: in memory. Tokens never
+//! touch disk or logs.
 //!
 //! The Keychain item holds a [`StoredToken`] as JSON: GitHub App user access tokens
 //! expire after 8 h and come with a refresh token (valid 6 months). A plain-string item
 //! (written by the earlier OAuth App build) still reads as a non-expiring token.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tw_core::{AppError, AppResult};
+
+use crate::linux_keyring::{KeyringAccess, KeyringStore};
 
 pub const KEYCHAIN_SERVICE: &str = "Paper Writer GitHub";
 
@@ -126,6 +129,19 @@ pub trait TokenStore: Send + Sync {
     /// token, so dropping the fresh one would sign the user out.
     fn set(&self, login: &str, token: &str) -> AppResult<()>;
     fn delete(&self, login: &str) -> AppResult<()>;
+    /// The user asked to try the keyring again (Linux): it may show its unlock dialog.
+    fn retry(&self, login: &str) -> AppResult<Option<String>> {
+        self.get(login)
+    }
+    /// Whether the sign-in is really saved; only Linux can answer anything but `Ready`.
+    fn access(&self, _login: &str) -> KeyringAccess {
+        KeyringAccess::Ready
+    }
+}
+
+/// The store of this system.
+pub fn system_store() -> Arc<dyn TokenStore> {
+    if cfg!(target_os = "linux") { Arc::new(KeyringStore::default()) } else { Arc::new(KeychainStore::default()) }
 }
 
 /// The Keychain, read at most once per launch per login (status checks, backups and

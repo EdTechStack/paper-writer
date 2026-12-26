@@ -169,7 +169,11 @@ export const shell = {
   "shell.settings.general.language": "Language",
   "shell.settings.general.languageEnglish": "English",
   "shell.settings.general.appIcon": "App icon",
-  "shell.settings.general.appIconSubtitle": "Automatic follows Light and Dark Mode. Your choice shows in the Dock and the app switcher.",
+  "shell.settings.general.appIconSubtitle": {
+    mac: "Automatic follows Light and Dark Mode. Your choice shows in the Dock and the app switcher.",
+    windows: "Automatic follows Light and Dark Mode. Your choice shows in the Dock and the app switcher.",
+    linux: "Your choice shows in the app, and in the taskbar if your desktop allows it.",
+  },
   "shell.settings.general.appIcon.automatic": "Automatic",
   "shell.settings.general.appIcon.white": "White",
   "shell.settings.general.appIcon.dark": "Dark",
@@ -180,6 +184,33 @@ export const shell = {
   "shell.settings.general.onboarding": "Onboarding",
   "shell.settings.general.reset": "Reset onboarding",
   "shell.settings.general.startAgain": "Start again…",
+  "shell.settings.general.graphics": { mac: "Graphics", windows: "Graphics", linux: "Graphics" },
+  "shell.settings.general.safeGraphics": {
+    mac: "Use safe graphics mode",
+    windows: "Use safe graphics mode",
+    linux: "Use safe graphics mode",
+  },
+  "shell.settings.general.safeGraphicsHint": {
+    mac: "Turn this on if the window stays blank or flickers. Takes effect after a restart.",
+    windows: "Turn this on if the window stays blank or flickers. Takes effect after a restart.",
+    linux: "Turn this on if the window stays blank or flickers. Takes effect after a restart.",
+  },
+  "shell.settings.general.safeGraphicsBlank": {
+    mac: "Paper Writer turned this on because its window stayed blank last time.",
+    windows: "Paper Writer turned this on because its window stayed blank last time.",
+    linux: "Paper Writer turned this on because its window stayed blank last time.",
+  },
+  "shell.settings.general.safeGraphicsKnown": {
+    mac: "Paper Writer turned this on because it runs better with this computer's graphics.",
+    windows: "Paper Writer turned this on because it runs better with this computer's graphics.",
+    linux: "Paper Writer turned this on because it runs better with this computer's graphics.",
+  },
+  "shell.settings.general.safeGraphicsEnv": {
+    mac: "This is set on this computer, outside Paper Writer.",
+    windows: "This is set on this computer, outside Paper Writer.",
+    linux: "This is set on this computer, outside Paper Writer.",
+  },
+  "shell.settings.general.restart": { mac: "Restart", windows: "Restart", linux: "Restart" },
   "shell.settings.updates.section": "Updates",
   "shell.settings.updates.upToDate": "Paper Writer is up to date",
   "shell.settings.updates.checking": "Checking for updates…",
@@ -188,6 +219,8 @@ export const shell = {
   "shell.settings.updates.downloadingUnknown": "Keep writing, nothing changes until you restart.",
   "shell.settings.updates.ready": "Update available · v{version}",
   "shell.settings.updates.readyHint": "Downloaded. Installs when you restart; your work is saved first.",
+  "shell.settings.updates.downloadHint": "Get the new version from the releases page. Your projects and settings stay.",
+  "shell.settings.updates.download": "Download",
   "shell.settings.updates.whatsNew": "What’s new",
   "shell.settings.updates.restart": "Restart to Update",
   "shell.settings.updates.error": "Couldn’t check for updates. Try again later.",
@@ -578,6 +611,22 @@ export const shell = {
   "shell.adopt.setUp": "Set Up",
 
   // ── Import from Overleaf (00P-tex) ───────────────────────────────────────
+  // ── Linux 17B: no keyring (Settings › Account, 00K, 11F) ─────────────────
+  "shell.keyring.cardTitle": "GitHub will ask you to sign in again next time",
+  "shell.keyring.noKeyring": "This computer has no keyring to keep your sign-in safe. Install GNOME Keyring or KWallet, then try again.",
+  "shell.keyring.locked": "Your keyring is locked. Unlock it, then try again.",
+  "shell.keyring.howToInstall": "How to install",
+  "shell.keyring.tryAgain": "Try again",
+  "shell.keyring.signedInUntilQuit": {
+    mac: "signed in until you quit",
+    windows: "signed in until you quit",
+    linux: "signed in until you quit",
+  },
+  "shell.keyring.quietLine": "There’s no keyring on this computer to remember it.",
+  "shell.keyring.howToFix": "How to fix this",
+  "shell.keyring.nextStart": "This computer didn’t remember your sign-in. Your work is safe here and backs up once you sign in.",
+  "shell.keyring.connectGithub": "Connect GitHub…",
+
   "shell.overleaf.title": "Import from Overleaf",
   "shell.overleaf.subtitle": {
     mac: "Bring an Overleaf project to this Mac. We make a copy; your Overleaf project stays as it is.",
@@ -601,6 +650,13 @@ export const shell = {
     windows: "Saved in Windows Credential Manager",
     linux: "Saved in keyring",
   },
+  "shell.overleaf.keptUntilQuit": {
+    mac: "Kept until you quit",
+    windows: "Kept until you quit",
+    linux: "Kept until you quit",
+  },
+  "shell.overleaf.keyringLocked": "Your keyring is locked. A token saved there can’t be read.",
+  "shell.overleaf.unlockKeyring": "Unlock…",
   "shell.overleaf.remember": {
     mac: "Remember token in Keychain",
     windows: "Remember token in Windows Credential Manager",

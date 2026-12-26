@@ -10,17 +10,21 @@ All notable changes to Paper Writer are documented here. The format follows
 
 - Paper Writer for Windows 11, on x64 and ARM64: the same app with Windows title bar, menus,
   shortcuts and wording, installed per user without administrator rights.
+- Paper Writer for Linux, on x64 and ARM64: AppImage, `.deb` and `.rpm` with in-app updates, window
+  buttons where your desktop has them, and the sign-in in your keyring. Without a keyring you stay
+  signed in until you quit; the sign-in is never written to a plain file.
 - A warning when a project you open lies in OneDrive, Dropbox or Google Drive.
 
 ### Changed
 
-- Projects move between Mac and Windows: new projects get a `.gitattributes`, and new files can't
+- Projects move between Mac, Windows and Linux: new projects get a `.gitattributes`, and new files can't
   get names that Windows can't store.
 
 ### Fixed
 
 - File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
 - The sidebar highlight sits in the right place at every interface size.
+- Links to web pages open in the browser again.
 
 ## [0.9.0] - 2026-12-25
 

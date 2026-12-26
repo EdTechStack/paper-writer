@@ -6,7 +6,7 @@
 import { Channel } from "@tauri-apps/api/core";
 import { createEffect, createSignal, on, onMount, Show, untrack } from "solid-js";
 import { Button, Checkbox, DropZone, Eyebrow, ProgressBar, SegmentedControl, Sheet } from "~/components";
-import { call, commands, inTauri, type AppError, type CloneProgress } from "~/ipc/client";
+import { call, commands, inTauri, type AppError, type CloneProgress, type OverleafTokenState } from "~/ipc/client";
 import { t } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
 import { bootstrap } from "~/shell/stores";
@@ -51,7 +51,11 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
   const [url, setUrl] = createSignal(seed?.url ?? "");
   const [token, setToken] = createSignal(seed?.token ?? "");
   const [remember, setRemember] = createSignal(seed?.remember ?? true);
-  const [tokenSaved, setTokenSaved] = createSignal(seed?.tokenSaved ?? false);
+  const [tokenState, setTokenState] = createSignal<OverleafTokenState>(
+    seed?.tokenState ?? (seed?.tokenSaved ? "saved" : "none"),
+  );
+  const tokenSaved = () => tokenState() === "saved" || tokenState() === "session";
+  const [unlocking, setUnlocking] = createSignal(false);
   const [tokenChecked, setTokenChecked] = createSignal(!inTauri || !!seed);
   const [zipName, setZipName] = createSignal<string | null>(seed?.zipName ?? null);
   const [phase, setPhase] = createSignal<OverleafPhase>(seed?.phase ?? { kind: "idle" });
@@ -82,10 +86,17 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
 
   onMount(async () => {
     if (seed || !inTauri) return;
-    const r = await call(commands.overleafTokenSaved());
-    if (r.ok) setTokenSaved(r.data);
+    const r = await call(commands.overleafTokenState());
+    if (r.ok) setTokenState(r.data);
     setTokenChecked(true);
   });
+
+  const unlockKeyring = async () => {
+    setUnlocking(true);
+    const r = await call(commands.overleafUnlockToken());
+    setUnlocking(false);
+    if (r.ok) setTokenState(r.data);
+  };
 
   const setFieldError = (field: OverleafErrorField, message: string) => setError({ field, message });
 
@@ -288,10 +299,24 @@ function Body(props: { seed: ReturnType<typeof overleafSeed> }) {
                     setToken(e.currentTarget.value);
                     if (error()?.field === "token") setError(null);
                   }}
-                  placeholder={tokenSaved() ? t("shell.overleaf.savedInKeychain") : ""}
+                  placeholder={
+                    tokenState() === "saved"
+                      ? t("shell.overleaf.savedInKeychain")
+                      : tokenState() === "session"
+                        ? t("shell.overleaf.keptUntilQuit")
+                        : ""
+                  }
                   spellcheck={false}
                   autocomplete="off"
                 />
+                <Show when={tokenState() === "locked" && error()?.field !== "token"}>
+                  <div class={s.labelRow}>
+                    <div class={s.rememberHint}>{t("shell.overleaf.keyringLocked")}</div>
+                    <button type="button" class={s.findLink} disabled={unlocking()} onClick={() => void unlockKeyring()}>
+                      {t("shell.overleaf.unlockKeyring")}
+                    </button>
+                  </div>
+                </Show>
                 <Show when={error()?.field === "token"}>
                   <div class={s.fieldError} role="alert">
                     {error()!.message}

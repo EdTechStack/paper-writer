@@ -1,4 +1,4 @@
-import { applyUiZoom, uiZoom, zoomed } from "../zoom";
+import { applyUiZoom, uiZoom, wheelZoomScale, zoomed } from "../zoom";
 
 afterEach(() => applyUiZoom(1));
 
@@ -25,5 +25,15 @@ describe("design zoom primitive", () => {
     applyUiZoom(1.2);
     expect(zoomed(117)).toBeCloseTo(117 * factor, 5);
     offsetLeft.mockRestore();
+  });
+
+  it("handles pixel, line and page wheel deltas for pinch zoom", () => {
+    // Up (negative delta) zooms in; down zooms out; a line notch is a fixed step.
+    expect(wheelZoomScale(-100, 0, 0.0025)).toBeGreaterThan(1);
+    expect(wheelZoomScale(-1, 1, 0.0025)).toBeCloseTo(Math.exp(0.05), 6);
+    expect(wheelZoomScale(1, 1, 0.01)).toBeCloseTo(Math.exp(-0.05), 6);
+    expect(wheelZoomScale(-1, 2, 0.01)).toBeCloseTo(Math.exp(0.5), 6);
+    // One stray huge delta is clamped instead of exploding.
+    expect(wheelZoomScale(-10000, 0, 0.01)).toBeCloseTo(Math.exp(1.5), 6);
   });
 });

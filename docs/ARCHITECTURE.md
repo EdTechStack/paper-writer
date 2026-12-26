@@ -221,7 +221,7 @@ On Windows these become `http://<scheme>.localhost/…`. CSP allows exactly thes
 └── cache/                  thumbnails and PDF tiles (LRU, capped)
 
 ~/Library/Logs/Paper Writer/   rolling logs, 7 days; crash/ for crash reports
-Keychain: services "Paper Writer GitHub" and "Paper Writer Overleaf" (Credential Manager on Windows)
+Keychain: services "Paper Writer GitHub" and "Paper Writer Overleaf" (Credential Manager on Windows, Secret Service keyring on Linux)
 ```
 
 ### 4.2 Project folder
@@ -330,8 +330,8 @@ versioned **components**, installable on demand:
   happen for components, updates, GitHub actions the user starts, metadata/PDF lookups the user
   starts, and package downloads needed by a compile. The update check (daily, can be turned off)
   and the GitHub backup retry are the only scheduled calls; nothing is sent for analytics.
-- **Credentials** — the GitHub App user token and the Overleaf token live in the macOS Keychain,
-  never in files or logs. Git push uses the token through an in-memory credential callback.
+- **Credentials** — the GitHub App user token and the Overleaf token live in the macOS Keychain, the
+  Windows Credential Manager or the Linux keyring (without one: in memory until you quit), never in files or logs. Git push uses the token through an in-memory credential callback.
 - **Downloads** — every component is verified by SHA-256 and a minisign signature before use.
   Release assets are covered by `SHA256SUMS` and build-provenance attestations.
 - **WebView** — capabilities restrict the file scope to project folders and app data; CSP is locked

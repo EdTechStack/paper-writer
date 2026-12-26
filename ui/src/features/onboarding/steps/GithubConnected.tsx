@@ -17,6 +17,7 @@ import {
 } from "../state";
 import { nextBrowserStep, RepoAccessPanel } from "./RepoAccessPanel";
 import { t } from "~/i18n";
+import { KeyringQuietLine, sessionOnly, showKeyringQuietLine } from "~/features/sync/KeyringNotice";
 import s from "./GithubConnected.module.css";
 import ui from "./shared.module.css";
 
@@ -274,15 +275,24 @@ export function GithubConnected(props: StepProps) {
       }
     >
       <div class={s.column}>
-        <div class={s.account}>
-          <Avatar name={displayName()} src={onboarding.account?.avatar_url} size={36} gradient="github" badge />
-          <div class={s.who}>
-            <span class={s.name}>{displayName()}</span>
-            <span class={s.login}>{t("shell.onboarding.github.signedIn", { login: login() })}</span>
+        <div class={s.accountCard}>
+          <div class={s.account}>
+            <Avatar name={displayName()} src={onboarding.account?.avatar_url} size={36} gradient="github" badge />
+            <div class={s.who}>
+              <span class={s.name}>{displayName()}</span>
+              <span class={s.login}>
+                {sessionOnly(onboarding.account?.keyring)
+                  ? `@${login()} · ${t("shell.keyring.signedInUntilQuit")}`
+                  : t("shell.onboarding.github.signedIn", { login: login() })}
+              </span>
+            </div>
+            <button type="button" class={s.switch} onClick={() => void switchAccount()}>
+              {t("shell.onboarding.github.switchAccount")}
+            </button>
           </div>
-          <button type="button" class={s.switch} onClick={() => void switchAccount()}>
-            {t("shell.onboarding.github.switchAccount")}
-          </button>
+          <Show when={showKeyringQuietLine(onboarding.account?.keyring)}>
+            <KeyringQuietLine />
+          </Show>
         </div>
 
         <Show

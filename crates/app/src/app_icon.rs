@@ -29,25 +29,54 @@ pub fn apply(app: &AppHandle, icon: AppIcon) {
             apply_to(window, icon);
         }
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(target_os = "linux")]
     {
-        // LATER(issue-9): Linux.
+        use tauri::Manager;
+        for window in app.webview_windows().values() {
+            apply_to(window, icon);
+        }
+    }
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
+    {
         let _ = (app, icon);
     }
 }
 
-/// A new window starts with the icon of the `.exe`; the Mac has one icon for the whole app.
-#[cfg(windows)]
+/// A new window starts with the icon of the `.exe` on Windows; Linux sets it on every
+/// window too (the `.desktop` file covers the launcher and taskbar). The Mac has one
+/// icon for the whole app.
+#[cfg(any(windows, target_os = "linux"))]
 pub fn apply_to<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>, icon: AppIcon) {
+    #[cfg(windows)]
     let id = match icon {
         AppIcon::Automatic if taskbar_is_dark() => "dark",
         AppIcon::Automatic => "white",
         fixed => fixed.id(),
     };
+    // No desktop theme query here: Automatic uses the light-mode artwork.
+    #[cfg(target_os = "linux")]
+    let id = match icon {
+        AppIcon::Automatic => "white",
+        fixed => fixed.id(),
+    };
+    #[cfg(windows)]
     let result = tauri::image::Image::from_bytes(artwork(id)).and_then(|image| window.set_icon(image));
+    #[cfg(target_os = "linux")]
+    let result = linux_icon(id).and_then(|image| window.set_icon(image).map_err(|e| e.to_string()));
     if let Err(e) = result {
         tracing::warn!("setting the window icon failed: {e}");
     }
+}
+
+/// Decode a bundled RGBA PNG icon variant for `tauri::image::Image`.
+#[cfg(target_os = "linux")]
+fn linux_icon(id: &str) -> Result<tauri::image::Image<'static>, String> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(artwork(id)));
+    let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
+    let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
+    let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
+    let rgba = buf[..info.buffer_size()].to_vec();
+    Ok(tauri::image::Image::new_owned(rgba, info.width, info.height))
 }
 
 #[cfg(windows)]
@@ -70,7 +99,7 @@ fn taskbar_is_dark() -> bool {
     result.is_ok() && light == 0
 }
 
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn artwork(id: &str) -> &'static [u8] {
     match id {
         "dark" => include_bytes!("../icons/variants/dark.png"),
@@ -165,5 +194,16 @@ mod macos {
             };
             *slot = Some(observer);
         });
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    #[test]
+    fn decodes_every_icon_variant() {
+        for id in ["white", "dark", "ink", "hyperlink", "graphite", "vellum"] {
+            let img = super::linux_icon(id).unwrap_or_else(|e| panic!("{id}: {e}"));
+            assert!(img.width() == 512 && img.height() == 512);
+        }
     }
 }

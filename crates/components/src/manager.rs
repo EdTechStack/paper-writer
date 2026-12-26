@@ -27,6 +27,14 @@ const DOWNLOADS_DIR: &str = ".downloads";
 /// Display order of the core components (11D rows).
 const CORE: [&str; 3] = ["typst-engine", "fonts-thesis", "styles-csl"];
 
+/// A Typst engine shipped inside the app package (Linux deb/rpm/AppImage)
+/// instead of downloaded into the components folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BundledEngine {
+    pub version: String,
+    pub path: PathBuf,
+}
+
 #[derive(Debug, Clone)]
 pub struct ManagerConfig {
     pub components_dir: PathBuf,
@@ -41,6 +49,8 @@ pub struct ManagerConfig {
     /// Typst Universe base URL for package pre-fetch.
     pub packages_url: String,
     pub max_parallel: usize,
+    /// Engine inside the package, reported as installed when present.
+    pub bundled_engine: Option<BundledEngine>,
 }
 
 impl ManagerConfig {
@@ -55,6 +65,7 @@ impl ManagerConfig {
             allow_unsigned_dev: cfg!(debug_assertions) || std::env::var(ENV_ALLOW_UNSIGNED).is_ok_and(|v| v == "1"),
             packages_url: "https://packages.typst.org".into(),
             max_parallel: 3,
+            bundled_engine: None,
         }
     }
 }
@@ -106,9 +117,28 @@ impl ComponentsManager {
         &self.cfg.components_dir
     }
 
+    /// What the app can use: the components folder and the engine in the app package.
     pub fn installed(&self) -> Installed {
         let mut i = Installed::load(&self.cfg.components_dir);
         i.prune_missing(&self.cfg.components_dir);
+        // It is built from the same source as the app, so no published pack of that version
+        // is newer: `u32::MAX` keeps "Update" away.
+        if let Some(engine) = &self.cfg.bundled_engine {
+            i.components.insert(
+                key("typst-engine", &engine.version),
+                InstalledComponent {
+                    id: "typst-engine".into(),
+                    version: engine.version.clone(),
+                    revision: u32::MAX,
+                    sha256: String::new(),
+                    path: engine.path.to_string_lossy().into_owned(),
+                    size: engine.path.metadata().map(|m| m.len()).unwrap_or(0),
+                    installed_at: chrono::DateTime::UNIX_EPOCH,
+                    extras: Default::default(),
+                    packages: Vec::new(),
+                },
+            );
+        }
         i
     }
 
@@ -225,7 +255,12 @@ impl ComponentsManager {
             version: entry.version.clone(),
             installed_version: inst.map(|i| i.version.clone()),
             size: entry.size,
-            installed_size: if entry.installed_size > 0 { entry.installed_size } else { entry.size },
+            installed_size: match inst.filter(|i| i.bundled()) {
+                Some(i) => i.size,
+                None if entry.installed_size > 0 => entry.installed_size,
+                None => entry.size,
+            },
+            bundled: inst.is_some_and(InstalledComponent::bundled),
             state,
         }
     }

@@ -9,12 +9,15 @@
 //!   Clear and Tinted from its layers). The bundler compiles it into `Assets.car`;
 //! - `crates/app/icons/variants/<id>.png` (512 px): the Dock/⌘-Tab image for a fixed choice;
 //! - `ui/public/brand/app-icon-<id>.svg`: the app's own marks;
-//! - `crates/app/icons/dmg-background.png` + `@2x`: the 14A DMG background (600×400).
+//! - `crates/app/icons/dmg-background.png` + `@2x`: the 14A DMG background (600×400);
+//! - `crates/app/icons/hicolor/<size>x<size>/apps/paper-writer.png` (16–512)
+//!   and `hicolor/scalable/apps/paper-writer.svg`: the Linux icon theme.
 
 use anyhow::{Context, Result, bail};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+use tw_core::product;
 
 /// Tile on the 1024 grid (Paper "Tile": 824×824 at 100,100, radius 185).
 const TILE: Rect = Rect { x: 100.0, y: 100.0, w: 824.0, h: 824.0, r: 185.0 };
@@ -453,6 +456,14 @@ pub fn run(root: &Path) -> Result<()> {
         write(&icons.join(name), render(&white, px)?)?;
     }
     icns(&white, &icons.join("icon.icns"))?;
+
+    // Linux icon theme: hicolor PNGs 16–512 + the scalable SVG (same White artwork).
+    let linux_icons = icons.join("hicolor");
+    for px in [16u32, 24, 32, 48, 64, 128, 256, 512] {
+        let dir = linux_icons.join(format!("{px}x{px}")).join("apps");
+        write(&dir.join(format!("{}.png", product::BINARY)), render(&white, px)?)?;
+    }
+    write(&linux_icons.join("scalable/apps").join(format!("{}.svg", product::BINARY)), &white)?;
 
     // macOS 26: Icon Composer document, compiled into Assets.car by the bundler.
     let doc = icons.join("AppIcon.icon");

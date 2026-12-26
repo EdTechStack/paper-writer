@@ -50,6 +50,17 @@ impl Settings {
         if self.editor.live_preview != previous.editor.live_preview {
             self.editor.live_preview_user_set = true;
         }
+        // Board 17C: once the student flips safe graphics, their choice wins
+        // over automatic detection; the automatic reason is cleared. A state
+        // that explicitly names an automatic reason and is not user-set comes
+        // from a deep link or the app itself, so it is kept as sent.
+        if self.general.safe_graphics_mode != previous.general.safe_graphics_mode {
+            let automatic = self.general.safe_graphics_auto.is_some() && !self.general.safe_graphics_user_set;
+            if !automatic {
+                self.general.safe_graphics_user_set = true;
+                self.general.safe_graphics_auto = None;
+            }
+        }
     }
 }
 
@@ -69,6 +80,24 @@ pub struct GeneralSettings {
     pub check_updates_automatically: bool,
     /// RFC 3339 time of the last finished update check (Issue 7).
     pub last_update_check: Option<String>,
+    /// Linux: safe graphics mode on/off (Issue 9 §3, board 17C).
+    pub safe_graphics_mode: bool,
+    /// The student flipped the safe graphics switch; their choice wins.
+    pub safe_graphics_user_set: bool,
+    /// Why Paper Writer turned safe graphics on by itself.
+    pub safe_graphics_auto: Option<SafeGraphicsAuto>,
+}
+
+/// Why the Linux graphics fallback switched safe graphics on by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "kebab-case")]
+pub enum SafeGraphicsAuto {
+    /// Known graphics case: NVIDIA driver or VM without a usable GPU.
+    Known,
+    /// Last window stayed blank; DMA-BUF renderer off.
+    BlankDmabuf,
+    /// Last window stayed blank even with DMA-BUF off; compositing off.
+    BlankCompositing,
 }
 
 /// The `@_` artwork in the Dock, the app switcher and the app's own marks (Issue 6c, Paper page "Icon").
@@ -122,6 +151,9 @@ impl Default for GeneralSettings {
             app_icon: AppIcon::Automatic,
             check_updates_automatically: true,
             last_update_check: None,
+            safe_graphics_mode: false,
+            safe_graphics_user_set: false,
+            safe_graphics_auto: None,
         }
     }
 }
@@ -371,6 +403,64 @@ mod updater_tests {
         let back: Settings = toml::from_str(&text).unwrap();
         assert!(!back.general.check_updates_automatically);
         assert_eq!(back.general.last_update_check.as_deref(), Some("2026-11-05T08:12:00+00:00"));
+    }
+}
+
+#[cfg(test)]
+mod safe_graphics_tests {
+    use super::*;
+
+    #[test]
+    fn auto_reason_round_trips_and_old_files_default_off() {
+        let old: Settings = toml::from_str("[general]\nshow_launch_quote = false\n").unwrap();
+        assert!(!old.general.safe_graphics_mode);
+        assert!(!old.general.safe_graphics_user_set);
+        assert_eq!(old.general.safe_graphics_auto, None);
+
+        let mut s = Settings::default();
+        s.general.safe_graphics_mode = true;
+        s.general.safe_graphics_auto = Some(SafeGraphicsAuto::BlankDmabuf);
+        let text = toml::to_string(&s).unwrap();
+        assert!(text.contains("safe_graphics_auto = \"blank-dmabuf\""));
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert!(back.general.safe_graphics_mode);
+        assert!(!back.general.safe_graphics_user_set);
+        assert_eq!(back.general.safe_graphics_auto, Some(SafeGraphicsAuto::BlankDmabuf));
+    }
+
+    #[test]
+    fn student_flip_marks_choice_and_clears_auto_reason() {
+        let mut prev = Settings::default();
+        prev.general.safe_graphics_mode = true;
+        prev.general.safe_graphics_auto = Some(SafeGraphicsAuto::Known);
+        let mut next = prev.clone();
+        // The switch sends its own choice with no automatic reason.
+        next.general.safe_graphics_mode = false;
+        next.general.safe_graphics_user_set = true;
+        next.general.safe_graphics_auto = None;
+        next.note_user_change(&prev);
+        assert!(next.general.safe_graphics_user_set);
+        assert_eq!(next.general.safe_graphics_auto, None);
+        assert!(!next.general.safe_graphics_mode);
+        // Other settings do not touch the safe graphics choice.
+        let mut other = prev.clone();
+        other.general.show_launch_quote = false;
+        other.note_user_change(&prev);
+        assert!(!other.general.safe_graphics_user_set);
+        assert_eq!(other.general.safe_graphics_auto, Some(SafeGraphicsAuto::Known));
+    }
+
+    #[test]
+    fn deep_link_automatic_state_is_kept_as_sent() {
+        let prev = Settings::default();
+        let mut next = prev.clone();
+        next.general.safe_graphics_mode = true;
+        next.general.safe_graphics_user_set = false;
+        next.general.safe_graphics_auto = Some(SafeGraphicsAuto::BlankDmabuf);
+        next.note_user_change(&prev);
+        assert!(next.general.safe_graphics_mode);
+        assert!(!next.general.safe_graphics_user_set);
+        assert_eq!(next.general.safe_graphics_auto, Some(SafeGraphicsAuto::BlankDmabuf));
     }
 }
 

@@ -255,7 +255,12 @@ pub fn watch(state: &AppState, id: ProjectId, root: &Path) {
             }
         }
     }) {
-        Ok(w) => *guard = Some((id, w)),
+        Ok(w) => {
+            if let Some(note) = w.note() {
+                tracing::warn!(note, "project watcher is polling");
+            }
+            *guard = Some((id, w));
+        }
         Err(e) => tracing::warn!(error = %e, "could not watch project"),
     }
 }

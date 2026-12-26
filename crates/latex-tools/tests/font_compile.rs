@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use latex_tools::preamble::FONT_FAMILIES;
-use tw_core::process::tool;
+use tw_core::process::{search_path, tool};
 
 fn bin_dir() -> Option<PathBuf> {
     let root = std::env::var_os("TW_TEX_ROOT").map(PathBuf::from)?;
@@ -24,6 +24,7 @@ fn compile(bin: &Path, dir: &Path, package: Option<&str>) {
     let out = Command::new(tool(bin, "pdflatex"))
         .args(["-interaction=nonstopmode", "-halt-on-error", "main.tex"])
         .current_dir(dir)
+        .env("PATH", search_path(bin))
         .output()
         .unwrap();
     assert!(out.status.success(), "pdflatex failed for {package:?}:\n{}", String::from_utf8_lossy(&out.stdout));

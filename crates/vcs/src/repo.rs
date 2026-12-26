@@ -33,6 +33,7 @@ pub fn init(root: &Path, author: &Author) -> AppResult<InitOutcome> {
     if let Ok(repo) = Repository::open(root)
         && let Ok(head) = repo.head().and_then(|h| h.peel_to_commit())
     {
+        respect_case(&repo).map_err(git_err("Could not write git config"))?;
         return Ok(InitOutcome { head: head.id().to_string(), created: false });
     }
     let mut opts = RepositoryInitOptions::new();
@@ -73,6 +74,16 @@ pub fn configure(repo: &Repository) -> Result<(), git2::Error> {
         let mut cfg = repo.config()?.open_level(git2::ConfigLevel::Local)?;
         cfg.set_bool("core.autocrlf", false)?;
         cfg.set_bool("core.longpaths", true)?;
+    }
+    respect_case(repo)
+}
+
+/// On Windows ARM, libgit2 (1.9.7) compares names wrong when it ignores case: a file in a folder
+/// whose name starts with a non-ASCII letter ("Kapitel/Übung.typ") counts as deleted and new at
+/// once, forever. Proven by `tests/round_trip.rs` there; x64 is fine.
+fn respect_case(repo: &Repository) -> Result<(), git2::Error> {
+    if cfg!(all(windows, target_arch = "aarch64")) {
+        repo.config()?.open_level(git2::ConfigLevel::Local)?.set_bool("core.ignorecase", false)?;
     }
     Ok(())
 }

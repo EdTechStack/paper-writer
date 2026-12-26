@@ -200,8 +200,7 @@ async fn dropped_arxiv_pdfs_resolve_with_keys_and_new_rows() {
     assert_eq!(batch.items.len(), 3);
     assert!(batch.items.iter().all(|i| i.state == PendingState::Queued));
     assert_eq!(batch.items[0].label, "toolwright.pdf");
-    let page = crate::services::library::list(&d.state, Some(d.id), Default::default()).await.unwrap();
-    assert!(page.importing > 0 || finished(&d, &batch.batch_id).is_some());
+    assert!(state_importing(&d) > 0);
 
     until("batch", Duration::from_secs(20), || finished(&d, &batch.batch_id).is_some()).await;
     let elapsed = t.elapsed();

@@ -39,7 +39,7 @@ export const DEMO_ACCOUNT: GithubAccount = {
 };
 
 function component(id: string, label: string, detail: string | null, version: string, size: number): ComponentStatus {
-  return { id, label, detail, version, installed_version: null, size, installed_size: size * 2, state: { phase: "not-installed" } };
+  return { id, label, detail, version, installed_version: null, size, installed_size: size * 2, bundled: false, state: { phase: "not-installed" } };
 }
 
 /** The four Typst 11D rows (sizes as in the demo manifest: 12 + 28 + 1 + 2 MB) plus LaTeX. */
@@ -178,6 +178,16 @@ export function registerOnboardingScreens() {
   screen("11F", "github-connected", "Onboarding: Connected to GitHub (lenahoffmann)", () => {
     setOnboarding({ account: DEMO_ACCOUNT, backupChoice: "github" });
     setFixtureFocus("repo");
+  });
+  registerScreen("17B-onboarding", {
+    description: "Onboarding: Connected to GitHub (Linux, no keyring)",
+    route: (ctx) => {
+      seed(ctx);
+      // The keyring state comes from the backend demo seam (bootstrap account).
+      setOnboarding({ account: ctx.bootstrap?.github ?? DEMO_ACCOUNT, backupChoice: "github" });
+      setFixtureFocus("repo");
+      return at("github-connected");
+    },
   });
   screen("11F-browser", "github-connected", "Onboarding: GitHub browser steps (create repo, give access)", () => {
     setOnboarding({

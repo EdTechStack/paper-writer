@@ -11,7 +11,7 @@ import type { SlotContentProps } from "~/shell/slots";
 import { useScreenReady } from "~/shell/screens";
 import { createSettingsSearch, SPane } from "./SettingsSearch";
 import { isPaneId, PANE_ORDER, paneSpec, type PaneId } from "./panes";
-import { loadSettings, settingsLoaded } from "./store";
+import { consumeSettingsScrollEnd, loadSettings, settingsLoaded } from "./store";
 import { t } from "~/i18n";
 import s from "./SettingsPanel.module.css";
 
@@ -36,6 +36,18 @@ export function SettingsPanel(props: SlotContentProps<string>) {
 
   onMount(() => void loadSettings());
   useScreenReady(settingsLoaded);
+
+  // 17C deep links open General scrolled to its end (Graphics row in view).
+  createEffect(
+    on([pane, settingsLoaded], () => {
+      if (pane() !== "general" || !consumeSettingsScrollEnd()) return;
+      const toEnd = () => {
+        if (body) body.scrollTop = body.scrollHeight;
+      };
+      queueMicrotask(toEnd);
+      requestAnimationFrame(toEnd);
+    }),
+  );
 
   function select(id: PaneId) {
     setQuery("");

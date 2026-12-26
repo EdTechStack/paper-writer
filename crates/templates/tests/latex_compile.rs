@@ -13,7 +13,8 @@ use tw_core::profile::{Degree, Profile};
 use tw_core::project::{CreateProjectParams, EngineKind, Language, LatexSpec, ProjectKind};
 
 fn tex_bin() -> Option<PathBuf> {
-    let arches = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows"];
+    let arches =
+        ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows", "x86_64-linux", "aarch64-linux"];
     if let Ok(root) = std::env::var("TW_TEX_ROOT") {
         for arch in arches {
             let dir = Path::new(&root).join("bin").join(arch);

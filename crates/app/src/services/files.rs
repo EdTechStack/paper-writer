@@ -268,16 +268,92 @@ fn existing(state: &AppState, project_id: ProjectId, path: &str) -> AppResult<Pa
 }
 
 pub async fn reveal(state: &AppState, project_id: ProjectId, path: Option<&str>) -> AppResult<()> {
+    let is_folder = path.is_none_or(|p| p.is_empty());
     let abs = match path {
         Some(p) if !p.is_empty() => existing(state, project_id, p)?,
-        _ => {
-            // The project folder itself: open it in the file manager.
-            let root = session(state, project_id)?.root().to_path_buf();
-            return open_path(&root);
-        }
+        _ => session(state, project_id)?.root().to_path_buf(),
     };
-    tauri_plugin_opener::reveal_item_in_dir(&abs)
-        .map_err(|e| AppError::internal("Could not reveal the item").with_detail(e.to_string()))
+    #[cfg(target_os = "linux")]
+    {
+        // FileManager1.ShowItems handles both a file (select it) and the folder (open it).
+        let _ = is_folder;
+        reveal_item(&abs)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        if is_folder {
+            // The project folder itself: open it in the file manager (Mac opens the folder).
+            return open_path(&abs);
+        }
+        tauri_plugin_opener::reveal_item_in_dir(&abs)
+            .map_err(|e| AppError::internal("Could not reveal the item").with_detail(e.to_string()))
+    }
+}
+
+/// Reveal a file (selected) or a folder in the system file manager.
+/// Linux asks `org.freedesktop.FileManager1.ShowItems`; when no file manager
+/// owns that name it opens the parent folder with `xdg-open`.
+pub fn reveal_item(abs: &Path) -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    {
+        let path = abs.to_path_buf();
+        let via_dbus = std::thread::scope(|s| {
+            s.spawn(|| reveal_linux(&path)).join().unwrap_or_else(|_| Err("file manager thread panicked".into()))
+        });
+        match via_dbus {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                tracing::info!(error = %e, path = %abs.display(), "FileManager1.ShowItems unavailable; using xdg-open");
+                let folder = if abs.is_dir() { abs } else { abs.parent().unwrap_or(abs) };
+                xdg_open(folder)
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        tauri_plugin_opener::reveal_item_in_dir(abs)
+            .map_err(|e| AppError::internal("Could not reveal the item").with_detail(e.to_string()))
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn reveal_linux(path: &Path) -> Result<(), String> {
+    use zbus::proxy;
+
+    #[proxy(
+        interface = "org.freedesktop.FileManager1",
+        default_service = "org.freedesktop.FileManager1",
+        default_path = "/org/freedesktop/FileManager1"
+    )]
+    trait FileManager1 {
+        fn ShowItems(&self, uris: Vec<&str>, startup_id: &str) -> zbus::Result<()>;
+    }
+
+    let uri = url::Url::from_file_path(path).map_err(|_| "not a local path".to_string())?;
+    let connection = zbus::blocking::connection::Builder::session()
+        .and_then(|b| b.method_timeout(std::time::Duration::from_secs(3)).build())
+        .map_err(|e| e.to_string())?;
+    let proxy = FileManager1ProxyBlocking::new(&connection).map_err(|e| e.to_string())?;
+    proxy.ShowItems(vec![uri.as_str()], "").map_err(|e| e.to_string())
+}
+
+/// `xdg-open` on a folder, through the app's spawn seam (minimal environment + own group).
+/// `launch_detached` does not tie it to this thread with `PR_SET_PDEATHSIG`.
+#[cfg(target_os = "linux")]
+fn xdg_open(folder: &Path) -> AppResult<()> {
+    use std::process::{Command, Stdio};
+    let mut cmd = Command::new("xdg-open");
+    cmd.arg(folder).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // clean_env already passes DISPLAY, WAYLAND_DISPLAY, DBUS_SESSION_BUS_ADDRESS,
+    // XDG_RUNTIME_DIR, XDG_CURRENT_DESKTOP, XDG_SESSION_TYPE, XDG_CONFIG_HOME,
+    // USER, LOGNAME, HOME and locale. These are the rest a desktop opener needs.
+    tw_core::process::clean_env(
+        &mut cmd,
+        &["PATH", "XDG_DATA_DIRS", "XDG_CONFIG_DIRS", "XDG_DATA_HOME", "XDG_CACHE_HOME"],
+    );
+    tw_core::process::launch_detached(&mut cmd).map_err(|e| {
+        AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER)).with_detail(e.to_string())
+    })
 }
 
 pub async fn quick_look(state: &AppState, project_id: ProjectId, path: &str) -> AppResult<()> {

@@ -360,13 +360,16 @@ function PaperPages(props: {
     window.clearTimeout(readyTimer);
     readyTimer = undefined;
     let frames = 0;
+    let timer: number | undefined;
+    // Another paper or a closed view ends this run.
+    onCleanup(() => window.clearTimeout(timer));
     const attempt = () => {
       if (!scroller) {
-        if (frames++ < 60) window.setTimeout(attempt, 16);
+        if (frames++ < 60) timer = window.setTimeout(attempt, 16);
         return;
       }
       if (scroller.scrollHeight <= scroller.clientHeight && frames++ < 60) {
-        window.setTimeout(attempt, 16);
+        timer = window.setTimeout(attempt, 16);
         return;
       }
       const page = mark?.page ?? props.paper.first_change_page;
@@ -375,10 +378,10 @@ function PaperPages(props: {
       // Keep a little of the page above the change so the heading stays visible (05G).
       scroller.scrollTop = Math.max(0, scrollTopFor(layout().boxes, page, k(), y, 0) - 110);
       // Fallback if the bitmap never reports; normally PdfPage's onReady fires first.
-      window.setTimeout(() => props.onSettled(true), 4500);
+      timer = window.setTimeout(() => props.onSettled(true), 4500);
     };
     void d;
-    window.setTimeout(attempt, 0);
+    timer = window.setTimeout(attempt, 0);
   });
 
   const scale = () => tileScale(k(), 2);

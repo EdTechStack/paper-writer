@@ -1,6 +1,7 @@
 //! Secrets (GitHub and Overleaf tokens) in the system's own store: the login
 //! Keychain on macOS ([`security_tool`]), Credential Manager on Windows and the
-//! keyring on Linux ([`credential_store`]). Never on disk, in errors or in logs.
+//! keyring on Linux ([`credential_store`]; the sign-ins use `github::linux_keyring`, which
+//! copes with a missing or locked keyring). Never on disk, in errors or in logs.
 
 use crate::{AppError, AppResult};
 

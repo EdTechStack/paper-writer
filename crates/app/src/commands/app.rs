@@ -241,6 +241,8 @@ pub async fn app_ready(app: tauri::AppHandle, state: State<'_, AppState>, ui: Op
         let _ = w.set_focus();
     }
     tracing::info!(first_paint_ms = ms, ui = ?ui, "first paint");
+    // The graphics fallback marker only survives starts that never painted.
+    crate::graphics::clear_pending(&state.paths);
     // A snapshot run has no background work: manifest + demo components were
     // installed before the window, and a thumbnail compile racing the capture
     // hangs WebKit's takeSnapshot.
@@ -249,6 +251,36 @@ pub async fn app_ready(app: tauri::AppHandle, state: State<'_, AppState>, ui: Op
     }
     spawn_cache_refresh(app);
     Ok(ms)
+}
+
+/// Linux safe graphics state of this run (board 17C): env set outside, and
+/// whether safe graphics is active until the next restart.
+#[tauri::command]
+#[specta::specta]
+pub async fn graphics_status(state: State<'_, AppState>) -> AppResult<crate::graphics::GraphicsStatus> {
+    let mut status = crate::graphics::status();
+    // Deep links force the running state for board 17C side frames.
+    match state.cli.screen.as_deref() {
+        Some("17C") | Some("17C-changed") => {
+            status.env_set = false;
+            status.running_safe = false;
+        }
+        Some("17C-auto") => {
+            status.env_set = false;
+            status.running_safe = true;
+        }
+        _ => {}
+    }
+    Ok(status)
+}
+
+/// "Restart" next to the safe graphics switch (board 17C): saves everything
+/// on exit, quits and opens the app again.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_restart(app: tauri::AppHandle) -> AppResult<()> {
+    app.request_restart();
+    Ok(())
 }
 
 /// Called once the shell is interactive (bootstrap + project list loaded): the

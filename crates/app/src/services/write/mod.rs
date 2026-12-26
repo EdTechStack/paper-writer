@@ -954,7 +954,7 @@ impl WriteSession {
 
     /// Bibliography keys, labels and fonts for quick fixes (only built when needed).
     async fn fix_context(self: &Arc<Self>, r: &CompileResult) -> FixContext {
-        let mut ctx = FixContext::default();
+        let mut ctx = FixContext { root: Some(self.root.clone()), ..FixContext::default() };
         let files = files::walk_files(&self.root);
         let mut bibs: Vec<&String> = files.iter().filter(|f| f.ends_with(".bib")).collect();
         bibs.sort_by_key(|f| (f.as_str() != "refs.bib", f.contains('/'), f.to_string()));

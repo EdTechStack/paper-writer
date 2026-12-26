@@ -1091,7 +1091,9 @@
   background: var(--c-warning);
 }
 .diagText {
-  text-decoration: underline dotted var(--c-warning);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--c-warning);
   text-underline-offset: 3px;
 }
 .diagCard {
