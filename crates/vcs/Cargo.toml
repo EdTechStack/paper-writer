@@ -23,6 +23,7 @@ toml_edit.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 criterion = "0.7"
+tar.workspace = true
 
 [[bench]]
 name = "milestone"

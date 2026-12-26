@@ -36,7 +36,8 @@ pub fn init(root: &Path, author: &Author) -> AppResult<InitOutcome> {
         return Ok(InitOutcome { head: head.id().to_string(), created: false });
     }
     let mut opts = RepositoryInitOptions::new();
-    opts.initial_head(DEFAULT_BRANCH).no_reinit(false);
+    opts.initial_head(DEFAULT_BRANCH).map_err(git_err("Could not create the git repository"))?;
+    opts.no_reinit(false);
     let repo = Repository::init_opts(root, &opts).map_err(git_err("Could not create the git repository"))?;
     let mut index = repo.index().map_err(git_err("Could not open the git index"))?;
     // Never stage app-local folders, manifest backups or leftover TeX build products, even
@@ -139,11 +140,11 @@ mod tests {
         assert!(out.created);
         let repo = Repository::open(&dir).unwrap();
         let head = repo.head().unwrap();
-        assert_eq!(head.shorthand(), Some("main"));
+        assert_eq!(head.shorthand().unwrap(), "main");
         let commit = head.peel_to_commit().unwrap();
-        assert_eq!(commit.message(), Some(INITIAL_MESSAGE));
+        assert_eq!(commit.message().unwrap(), INITIAL_MESSAGE);
         assert!(commit.message().unwrap().contains("Thesis-Version: 1"));
-        assert_eq!(commit.author().name(), Some("Lena Hoffmann"));
+        assert_eq!(commit.author().name().unwrap(), "Lena Hoffmann");
         let tree = commit.tree().unwrap();
         assert!(tree.get_path(Path::new("main.typ")).is_ok());
         assert!(tree.get_path(Path::new("chapters/01-introduction.typ")).is_ok());

@@ -15,7 +15,8 @@ fn at() -> chrono::DateTime<chrono::Utc> {
 /// Bare remote with `main` as HEAD, independent of the machine's `init.defaultBranch`.
 fn bare_repo(path: &std::path::Path) {
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.initial_head(vcs::DEFAULT_BRANCH).bare(true);
+    opts.initial_head(vcs::DEFAULT_BRANCH).unwrap();
+    opts.bare(true);
     git2::Repository::init_opts(path, &opts).unwrap();
 }
 

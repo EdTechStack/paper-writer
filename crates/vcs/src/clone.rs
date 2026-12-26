@@ -64,7 +64,7 @@ pub fn clone(
     progress(CloneProgress::CheckingOut);
     // GitHub's default branch may have another name; Paper Writer works on `main`.
     if let Ok(head) = repo.head()
-        && head.shorthand() != Some(DEFAULT_BRANCH)
+        && head.shorthand().ok() != Some(DEFAULT_BRANCH)
         && let Some(target) = head.target()
     {
         let commit = repo.find_commit(target).map_err(|e| AppError::internal(e.message().to_string()))?;

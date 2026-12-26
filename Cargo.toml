@@ -60,7 +60,7 @@ postcard = { version = "1", features = ["use-std"] }
 nucleo-matcher = "0.3"
 # vendored-openssl: link OpenSSL statically. Without it the release binary links
 # Homebrew's libssl dynamically and fails to launch on Macs without Homebrew.
-git2 = { version = "0.20", default-features = false, features = ["https", "vendored-libgit2", "vendored-openssl"] }
+git2 = { version = "0.22", default-features = false, features = ["https", "vendored-libgit2", "vendored-openssl"] }
 keyring = { version = "3", features = ["apple-native", "windows-native"] }
 notify = "8"
 notify-debouncer-full = "0.5"

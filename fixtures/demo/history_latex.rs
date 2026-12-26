@@ -116,7 +116,7 @@ pub fn build(root: &Path) -> AppResult<()> {
     }
 
     let mut opts = git2::RepositoryInitOptions::new();
-    opts.initial_head(vcs::DEFAULT_BRANCH);
+    opts.initial_head(vcs::DEFAULT_BRANCH).map_err(git_err("Could not create the git repository"))?;
     let repo = Repository::init_opts(root, &opts).map_err(git_err("Could not create the git repository"))?;
     let mut cache = HashMap::new();
     let mut parent = None;

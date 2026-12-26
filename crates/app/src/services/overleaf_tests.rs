@@ -307,7 +307,10 @@ fn clone_from_a_local_bare_remote_removes_origin() {
     vcs::init(&src, &vcs::Author::default()).unwrap();
     let bare = tmp.path().join("remote.git");
     // HEAD on the pushed branch, as on a real remote (not the machine's `init.defaultBranch`).
-    git2::Repository::init_opts(&bare, git2::RepositoryInitOptions::new().bare(true).initial_head("main")).unwrap();
+    let mut opts = git2::RepositoryInitOptions::new();
+    opts.bare(true);
+    opts.initial_head("main").unwrap();
+    git2::Repository::init_opts(&bare, &opts).unwrap();
     let url = format!("file://{}", bare.display());
     vcs::set_remote(&src, &url).unwrap();
     vcs::push(&src, None).unwrap();

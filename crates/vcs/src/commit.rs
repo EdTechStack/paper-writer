@@ -156,7 +156,7 @@ fn statuses(repo: &Repository, scope: &Scope) -> AppResult<Vec<String>> {
     let mut out: Vec<String> = st
         .iter()
         .filter(|e| !e.status().is_empty() && !e.status().contains(Status::IGNORED))
-        .filter_map(|e| e.path().map(str::to_string))
+        .filter_map(|e| e.path().ok().map(str::to_string))
         .filter(|p| !never_staged(p) && scope.contains(p))
         .collect();
     out.sort();
