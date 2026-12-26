@@ -405,6 +405,13 @@ mod tests {
         assert_eq!(got.labels.len(), 19);
         assert_eq!(got.labels[0], "1");
 
+        // Demo paper whose PDF has /PageLabels: labels win over the entry range.
+        let got = printed_pages(&d.state, d.thesis, "brattle2024input".into()).await.unwrap();
+        assert_eq!(got.source, Some(PrintedPageSource::Label));
+        assert_eq!(got.labels.len(), 17);
+        assert_eq!((got.labels[0].as_str(), got.labels[16].as_str()), ("6791", "6807"));
+        assert_eq!(got.labels[3], "6794");
+
         // Set "page 4 is printed as 4455" (PDF page index 3) → first page 4452.
         let got =
             set_first_page(&d.state, d.thesis, "abernathy2020selecting".into(), 3, Some("4455".into())).await.unwrap();

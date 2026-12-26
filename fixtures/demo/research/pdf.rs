@@ -324,11 +324,24 @@ pub fn layout(pages: &[Page]) -> (Vec<String>, Vec<HlRect>) {
 
 /// A complete PDF from laid-out content streams. `title` goes into the Info dict.
 pub fn build(streams: &[String], title: &str, author: &str) -> Vec<u8> {
+    build_with_labels(streams, title, author, None)
+}
+
+/// Like [`build`], with decimal PDF page labels starting at `first_page`
+/// (`/PageLabels` 1, 2, 3… replaced by 6791, 6792, …).
+pub fn build_with_page_labels(streams: &[String], title: &str, author: &str, first_page: u32) -> Vec<u8> {
+    build_with_labels(streams, title, author, Some(first_page))
+}
+
+fn build_with_labels(streams: &[String], title: &str, author: &str, first_page: Option<u32>) -> Vec<u8> {
     let n = streams.len();
-    // Objects: 1 catalog, 2 pages, 3 info, 4..=7 fonts, then (page, content) pairs.
-    let mut objects: Vec<String> = Vec::with_capacity(7 + 2 * n);
+    // Objects: 1 catalog, 2 pages, 3 info, 4..=7 fonts, then (page, content) pairs,
+    // then the optional /PageLabels dictionary.
+    let labels_obj = 8 + 2 * n;
+    let mut objects: Vec<String> = Vec::with_capacity(7 + 2 * n + usize::from(first_page.is_some()));
     let kids: Vec<String> = (0..n).map(|i| format!("{} 0 R", 8 + 2 * i)).collect();
-    objects.push("<< /Type /Catalog /Pages 2 0 R >>".into());
+    let labels_ref = first_page.map(|_| format!(" /PageLabels {labels_obj} 0 R")).unwrap_or_default();
+    objects.push(format!("<< /Type /Catalog /Pages 2 0 R{labels_ref} >>"));
     objects.push(format!("<< /Type /Pages /Kids [{}] /Count {n} >>", kids.join(" ")));
     objects.push(format!(
         "<< /Title {} /Author {} /Producer (Paper Writer demo) >>",
@@ -345,6 +358,9 @@ pub fn build(streams: &[String], title: &str, author: &str) -> Vec<u8> {
             9 + 2 * i
         ));
         objects.push(format!("<< /Length {} >>\nstream\n{s}endstream", s.len()));
+    }
+    if let Some(start) = first_page {
+        objects.push(format!("<< /Nums [0 << /S /D /St {start} >>] >>"));
     }
     let mut out = b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();
     let mut offsets = Vec::with_capacity(objects.len());
