@@ -79,6 +79,10 @@ pub struct Attachment {
     pub pages: u32,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub primary: bool,
+    /// Printed label of the first PDF page ("4452", "iv"); `None` = derive from the PDF
+    /// labels, the entry's `pages` or the PDF page number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_page: Option<String>,
     /// Where the PDF was downloaded from, so a missing file can be fetched again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,

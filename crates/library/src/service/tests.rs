@@ -386,6 +386,32 @@ rects = [[1.0, 2.0, 3.0, 4.0]]
     assert_eq!(p.attachments.len(), 1);
     assert_eq!(p.attachments[0].source_url, None);
     assert_eq!(p.attachments[0].file_name, None);
+    assert_eq!(p.attachments[0].first_page, None);
     assert!(!p.attachments[0].version_changed);
     assert!(!p.highlights[0].not_found);
+}
+
+#[test]
+fn missing_first_page_keeps_old_paper_files_identical() {
+    let (_d, svc) = project();
+    let mut p = paper("abernathy2020", "Retrieval-Grounded Generation", "Abernathy", 2020);
+    p.attachments.push(Attachment { sha: "0123456789abcdef".into(), pages: 19, primary: true, ..Default::default() });
+    svc.save(&p).unwrap();
+    let path = svc.paper_path("abernathy2020");
+    let before = fs::read_to_string(&path).unwrap();
+    assert!(!before.contains("first_page"), "{before}");
+    // Load and save again: no new key appears for old files.
+    let loaded = svc.paper("abernathy2020").unwrap();
+    svc.save(&loaded).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+
+    // A manual value (roman or decimal) round-trips as text.
+    svc.update("abernathy2020", |p| {
+        p.attachments[0].first_page = Some("iv".into());
+        Ok(())
+    })
+    .unwrap();
+    let saved = fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("first_page = \"iv\""), "{saved}");
+    assert_eq!(svc.paper("abernathy2020").unwrap().attachments[0].first_page.as_deref(), Some("iv"));
 }
