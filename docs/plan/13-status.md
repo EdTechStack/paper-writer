@@ -10,6 +10,11 @@ Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (b
 See the issue file. Most important: one pull request, nothing pushed before the owner has seen the result, no feature code before gate 2.
 The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 
+## Design agent
+| Agent id | State |
+|---|---|
+| a79097b33db368d96 | draws 20A–20M |
+
 ## Slices
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
