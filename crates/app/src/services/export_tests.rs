@@ -440,7 +440,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
             .unwrap()
             .iter()
             .filter(|e| e.status().contains(git2::Status::WT_NEW))
-            .filter_map(|e| e.path().map(|p| d.thesis_root.join(p)))
+            .filter_map(|e| e.path().ok().map(|p| d.thesis_root.join(p)))
             .collect();
         for path in untracked {
             std::fs::remove_file(path).unwrap();

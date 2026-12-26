@@ -106,7 +106,8 @@ pub(crate) mod testutil {
     /// `init.defaultBranch` (libgit2 defaults to `master` when it is unset).
     pub fn bare_repo(dir: &Path) {
         let mut opts = git2::RepositoryInitOptions::new();
-        opts.initial_head(crate::DEFAULT_BRANCH).bare(true);
+        opts.initial_head(crate::DEFAULT_BRANCH).unwrap();
+        opts.bare(true);
         git2::Repository::init_opts(dir, &opts).unwrap();
     }
 

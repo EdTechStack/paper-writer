@@ -104,7 +104,7 @@ pub fn remove_remote(root: &Path) -> AppResult<()> {
 
 pub fn remote_url(root: &Path) -> AppResult<Option<String>> {
     let repo = Repository::open(root).map_err(git_err("Not a git repository"))?;
-    Ok(repo.find_remote(REMOTE).ok().and_then(|r| r.url().map(str::to_string)))
+    Ok(repo.find_remote(REMOTE).ok().and_then(|r| r.url().ok().map(str::to_string)))
 }
 
 /// Credential callback: one try with the token, then give up (libgit2 would loop).
@@ -193,7 +193,8 @@ fn adopt_in(repo: &Repository) -> AppResult<Vec<String>> {
     let mut adopted = Vec::new();
     let Ok(names) = repo.references_glob(&format!("{REMOTE_TAGS_PREFIX}{TAG_PREFIX}*")) else { return Ok(adopted) };
     for reference in names.flatten() {
-        let Some(name) = reference.name().and_then(|n| n.strip_prefix(&format!("{REMOTE_TAGS_PREFIX}{TAG_PREFIX}")))
+        let Some(name) =
+            reference.name().ok().and_then(|n| n.strip_prefix(&format!("{REMOTE_TAGS_PREFIX}{TAG_PREFIX}")))
         else {
             continue;
         };
@@ -225,7 +226,8 @@ pub fn remote_milestones(repo: &Repository) -> BTreeMap<u32, String> {
         return out;
     };
     for reference in names.flatten() {
-        let Some(name) = reference.name().and_then(|n| n.strip_prefix(&format!("{REMOTE_TAGS_PREFIX}{TAG_PREFIX}")))
+        let Some(name) =
+            reference.name().ok().and_then(|n| n.strip_prefix(&format!("{REMOTE_TAGS_PREFIX}{TAG_PREFIX}")))
         else {
             continue;
         };
@@ -283,7 +285,7 @@ fn rename_tag(repo: &Repository, old: &str, new: &str) -> AppResult<()> {
         Some(tag) => {
             let target = tag.target().map_err(git_err("Could not read milestone"))?;
             let sig = tag.tagger().ok_or_else(|| AppError::internal("Milestone has no tagger"))?;
-            let message = tag.message().unwrap_or_default().to_string();
+            let message = tag.message().ok().flatten().unwrap_or_default().to_string();
             repo.tag(new, &target, &sig, &message, false).map_err(git_err("Could not renumber milestone"))?;
         }
         None => {
