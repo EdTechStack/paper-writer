@@ -4,10 +4,31 @@
 use library::health::CitationFix;
 use library::view::*;
 use tauri::State;
+use tw_core::citation::{CitationStyle, CiteContext};
 use tw_core::{AppResult, ProjectId};
 
+use crate::services::citation_context as context_svc;
 use crate::services::library as svc;
 use crate::state::AppState;
+
+/// The one list of citation styles (Issue 11).
+#[tauri::command]
+#[specta::specta]
+pub async fn citations_styles() -> AppResult<Vec<CitationStyle>> {
+    Ok(tw_core::citation::styles())
+}
+
+/// What an insertion into `path` needs: syntax, bibliography package, csquotes,
+/// style, page wording and main language, from the live document text.
+#[tauri::command]
+#[specta::specta]
+pub async fn citations_context(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    path: String,
+) -> AppResult<CiteContext> {
+    context_svc::context(&state, project_id, &path).await
+}
 
 #[tauri::command]
 #[specta::specta]
