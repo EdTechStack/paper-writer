@@ -33,6 +33,7 @@ rm -f "$pkg/src/"*.svg
 cp "$tpl"/adapter/*.typ "$tpl/adapter/template.toml" "$pkg/"
 cp "$tpl/adapter/placeholder-logo.svg" "$pkg/assets/placeholder-logo.svg"
 cp -R "$tpl/scaffold" "$pkg/scaffold"
+if [ -d "$tpl/adapter/previews" ]; then cp -R "$tpl/adapter/previews" "$pkg/previews"; fi
 cp "$tpl/LICENSE-upstream.md" "$pkg/LICENSE-upstream.md"
 cat > "$pkg/typst.toml" <<EOF
 [package]

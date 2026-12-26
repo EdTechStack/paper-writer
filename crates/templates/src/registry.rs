@@ -82,6 +82,22 @@ pub fn preview_path(components_dir: &Path, id: &str, variant: Option<&str>) -> O
     candidates.into_iter().flatten().find(|p| p.is_file())
 }
 
+/// Ready-made preview picture bytes: installed file first, else the copy
+/// embedded in the app (works offline before the template is installed).
+pub fn preview_bytes(components_dir: &Path, id: &str, variant: Option<&str>) -> Option<Vec<u8>> {
+    if let Some(path) = preview_path(components_dir, id, variant)
+        && let Ok(bytes) = std::fs::read(path)
+    {
+        return Some(bytes);
+    }
+    let candidates = [
+        variant.map(|v| format!("{id}/previews/{v}.png")),
+        Some(format!("{id}/previews/default.png")),
+        Some(format!("{id}/preview.png")),
+    ];
+    candidates.into_iter().flatten().find_map(|key| embedded::get(&key).map(<[u8]>::to_vec))
+}
+
 /// The gallery (00D) in design order: Münster variants, Plain Report, the
 /// built-in LaTeX templates, then other installed templates.
 /// `download_sizes`: component id (`template:<id>`) → bytes, from the manifest.
@@ -197,6 +213,25 @@ mod tests {
             let entries: Vec<_> = list.iter().filter(|x| x.id == id).collect();
             assert!(!entries.is_empty(), "{id} missing");
             assert!(entries.iter().all(|x| x.preview_url.is_some() && x.installed), "{id}: {entries:?}");
+        }
+    }
+
+    #[test]
+    fn ready_made_preview_pictures_are_embedded() {
+        let empty = tempfile::tempdir().unwrap();
+        for (id, variant) in [
+            ("plain-report", None),
+            ("uni-ms-thesis", Some("master")),
+            ("uni-ms-thesis", Some("bachelor")),
+            ("uni-ms-thesis", Some("expose")),
+            ("latex-thesis", Some("master")),
+            ("acl-paper", None),
+            ("ieee-conference", None),
+            ("latex-blank", None),
+        ] {
+            let bytes = preview_bytes(empty.path(), id, variant)
+                .unwrap_or_else(|| panic!("no embedded picture for {id} {variant:?}"));
+            assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "{id} {variant:?} is not PNG");
         }
     }
 

@@ -16,6 +16,7 @@ pub mod history;
 pub mod import;
 pub mod latex;
 pub mod library;
+pub mod new_project;
 pub mod notes;
 pub mod outline;
 pub mod overleaf;
