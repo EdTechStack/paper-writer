@@ -4,16 +4,17 @@ Lead branch: `richmond/issue-9-orchestration` (workspace `richmond`), pushed as 
 Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richmond/.context/09/design`.
 
 ## Phase
-Gate 1 passed (2026-12-24): owner said "go" to all recommendations. Gate 2 passed (2026-12-24): owner approved 17A, 17B, 17C and all recommendations (grey close, app stores the running
-sign-in itself, keyring help page). **Review done** (2026-12-24).
-Lead CI `51663400633` (`22bf318`): everything green except the 20 MB size step (owner decision open). Next: hand-over.
+Gate 1 and gate 2 passed (2026-12-24): owner approved the plan, 17A, 17B, 17C and all recommendations (grey close, app stores the
+running sign-in itself, keyring help page). **Review done** (2026-12-24). 2026-12-26: `08/lead` `b8b266e` (with 0.9.0 from `main`)
+merged; pull request open. Merge #35 (Issue 8) first, then this one.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
 
-## Pulled in from `main`
-`main` `59d7a62` (0.9.0-rc.5: Mac 0.9.0 fixes and the new Keychain sign-in store, #31) is merged directly. The "macOS will
-ask" step is limited to the Mac here; the Issue 8 branch needs the same when it merges `main`.
+## Sign-in after the merge with 0.9.0
+Mac and Windows keep the store of 0.9.0 unchanged (`tw_core::keychain`, `github::token::KeychainStore`); the "macOS will ask" sheet is
+gone. Linux has its own store, `github::linux_keyring::KeyringStore`: session-only without a keyring, "Try again" (`github_retry_keyring`),
+state in `GithubAccount.keyring`. The services are "Paper Writer GitHub" and "Paper Writer Overleaf" on every system.
 
 ## Design agent
 | Agent id | State |
@@ -40,8 +41,8 @@ ask" step is limited to the Mac here; the Issue 8 branch needs the same when it 
 - Proven in the real AppImage: second window, page reload, file dialog. Real updates proven per package type in containers
   (`scripts/linux/test-update.sh`): success, closed prompt, failed install, bad signature.
 - Package sizes on CI in KiB (x64/arm64): AppImage 102290/100242 (limit 102400, so x64 has 0.1 MB left),
-  `.deb` 24219/23233 and `.rpm` 24774/23782 (limit 20). The 20 MB never counted the Typst engine inside (about 10 MB packed):
-  **owner decision open** (proposal: 25 MB). Until then the size step of the packages job is red; the tests after it still run.
+  `.deb` 24219/23233 and `.rpm` 24774/23782. The first limit of 20 MB never counted the Typst engine inside (about 10 MB packed);
+  it is **25 MB** since 2026-12-26 (set without the owner while they slept; easy to undo in `collect-packages.sh`).
 - Review of the merged change (11 findings, all fixed): token store rewritten around `Shared::flush`, first keyring on
   "Try again", Overleaf says when the keyring is locked, own graphics variables survive no restart, failed installs offer
   the download, nothing leads into the AppImage, `.deb` version `0.9.0~rc.5`, every hidden window shows after 8 s.

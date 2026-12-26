@@ -177,11 +177,8 @@ export const commands = {
 	githubSignIn: (onEvent: Channel<DeviceFlowEvent>) => typedError<GithubAccount, AppError>(__TAURI_INVOKE("github_sign_in", { onEvent })),
 	githubCancelSignIn: () => typedError<null, AppError>(__TAURI_INVOKE("github_cancel_sign_in")),
 	githubSignOut: () => typedError<null, AppError>(__TAURI_INVOKE("github_sign_out")),
-	/**
-	 *  The user continued past the Keychain note (Settings › Account "Allow access…" or
-	 *  the sheet after an update): read the sign-in, which shows the macOS prompt once.
-	 */
-	githubAllowKeychain: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_allow_keychain")),
+	/**  "Try again" in Settings › Account (Linux): use the keyring now; the desktop may ask to unlock it. */
+	githubRetryKeyring: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_retry_keyring")),
 	/**
 	 *  11F name field: GitHub naming rules + availability (`GET /repos/{login}/{name}`).
 	 *  A private repository the app can't access also reads as available; creation then
@@ -1858,12 +1855,15 @@ export type GithubAccount = {
 	name: string | null,
 	/**  Local cached avatar (`twthumb://avatar/<login>`), falls back to initials. */
 	avatar_url: string | null,
-	/**  The sign-in expired (refresh token expired or refused): show "Reconnect". */
+	/**
+	 *  The sign-in expired (refresh token expired or refused) or is missing from the
+	 *  Keychain: show "Reconnect".
+	 */
 	needs_reconnect: boolean,
 	/**  GitHub user id (known after sign-in; older sign-ins learn it on the next refresh). */
 	id?: number | null,
-	/**  Whether backups can read the sign-in from the Keychain; absent = ready. */
-	keychain?: KeychainAccess | null,
+	/**  Linux: the sign-in is not (or can't be) kept in the keyring; absent = all is well. */
+	keyring?: KeyringAccess | null,
 };
 
 export type GithubBinding = {
@@ -2111,27 +2111,19 @@ export type Jump =
 /**  UTF-16 offset in a project file (package files are not jumped to). */
 { kind: "source"; path: string; offset: number; line: number; col: number } | { kind: "url"; url: string } | { kind: "position"; page: number; x_pt: number | null; y_pt: number | null };
 
-/**  Can background work read the sign-in without a surprise macOS prompt? */
-export type KeychainAccess = 
-/**  Read this launch, or nothing stands in the way of a background read. */
+/**  Is the sign-in saved, and if not, why? */
+export type KeyringAccess = 
+/**  Saved, or nothing known that stands in the way. */
 "ready" | 
-/**
- *  The app changed since the Keychain last let it in: macOS will ask once.
- *  Backups wait until the user continues past the in-app note.
- */
-"confirm" | 
-/**
- *  macOS refused this launch (Deny, wrong password), or Linux's keyring was
- *  locked when the app started. Backups wait for a retry.
- */
+/**  The keyring was locked when the app wanted to read the sign-in. Backups wait for a retry. */
 "denied" | 
-/**  Linux: the token is kept in memory for this session only; no keyring is there. */
+/**  The token is kept in memory for this session only; no keyring is there. */
 "session-missing" | 
-/**  Linux: the token is kept in memory for this session only; the keyring is locked. */
+/**  The token is kept in memory for this session only; the keyring is locked. */
 "session-locked" | 
 /**
- *  Linux: the account is remembered, but no sign-in token was found (the
- *  computer did not remember the sign-in).
+ *  The account is remembered, but no token was found (the computer did not remember
+ *  the sign-in).
  */
 "not-remembered";
 

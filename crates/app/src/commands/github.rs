@@ -88,13 +88,12 @@ pub async fn github_sign_out(state: State<'_, AppState>) -> AppResult<()> {
     Ok(())
 }
 
-/// The user continued past the Keychain note (Settings › Account "Allow access…" or
-/// the sheet after an update): read the sign-in, which shows the macOS prompt once.
+/// "Try again" in Settings › Account (Linux): use the keyring now; the desktop may ask to unlock it.
 #[tauri::command]
 #[specta::specta]
-pub async fn github_allow_keychain(state: State<'_, AppState>) -> AppResult<Option<GithubAccount>> {
+pub async fn github_retry_keyring(state: State<'_, AppState>) -> AppResult<Option<GithubAccount>> {
     let github = state.github.clone();
-    let account = crate::services::blocking(move || github.allow_keychain()).await?;
+    let account = crate::services::blocking(move || github.retry_keyring()).await?;
     state.sync.wake();
     Ok(account)
 }

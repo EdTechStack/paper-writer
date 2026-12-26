@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::TICK;
 use github::{
-    Endpoints, GithubConfig, GithubService, KeychainAccess, KeychainStore, RefusingKeyring, RepoWait, TokenStore,
+    Endpoints, GithubConfig, GithubService, KeyringAccess, KeyringStore, RefusingKeyring, RepoWait, TokenStore,
 };
 use serde_json::json;
 use wiremock::matchers::{method, path};
@@ -78,8 +78,7 @@ async fn sign_in_without_keyring_never_writes_the_token_to_disk() {
         .await;
 
     // No keyring: the production Linux store with a refusing backend keeps the token in memory only.
-    let tokens: Arc<dyn TokenStore> =
-        Arc::new(KeychainStore::with_backend(&data, Arc::new(RefusingKeyring::missing())));
+    let tokens: Arc<dyn TokenStore> = Arc::new(KeyringStore::new(Arc::new(RefusingKeyring::missing())));
     let cfg = GithubConfig {
         endpoints: Endpoints::single(&server.uri()),
         client_id: Some("test-client".into()),
@@ -96,7 +95,7 @@ async fn sign_in_without_keyring_never_writes_the_token_to_disk() {
     assert!(service.is_connected());
     assert_eq!(service.access_token().await.unwrap(), "gho_secret_session_token");
     assert!(tokens.get("lenahoffmann").unwrap().is_some(), "token is kept in memory");
-    assert_eq!(account.keychain, Some(KeychainAccess::SessionMissing));
+    assert_eq!(account.keyring, Some(KeyringAccess::SessionMissing));
 
     // The secret must not appear in any file the app wrote (nor anywhere in the four roots).
     let mut files = Vec::new();

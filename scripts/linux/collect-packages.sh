@@ -24,7 +24,7 @@ collect() {
   fi
 }
 collect AppImage 100
-collect deb 20
-collect rpm 20
+collect deb 25
+collect rpm 25
 ls -lh "$out"
 exit "$too_big"

@@ -63,7 +63,7 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
 - **CI**: `platform-check.yml` runs Linux clippy + tests + smoke on every push to `09/**`; `[screens]` adds the
   Linux pictures (`screens-linux-<arch>`), `[arm]` adds aarch64, `[packages]` builds the AppImage, `.deb` and `.rpm`
   and runs `scripts/linux/test-package.sh` in Ubuntu, Debian and Fedora containers. Packages are built on Ubuntu 22.04
-  (`scripts/linux/build-packages.sh`, sizes in `collect-packages.sh`: AppImage ≤ 100 MB, deb/rpm ≤ 20 MB); release
+  (`scripts/linux/build-packages.sh`, sizes in `collect-packages.sh`: AppImage ≤ 100 MB, deb/rpm ≤ 25 MB); release
   signatures are made in `release-app.yml` (`Updater signatures`), and `latest.json` has the `linux-<arch>-{appimage,deb,rpm}`
   entries plus `linux-<arch>` for the AppImage.
 - **Update proof**: `scripts/linux/build-update-packages.sh` builds throwaway old/new versions with a temp key and

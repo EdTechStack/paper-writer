@@ -281,7 +281,7 @@ export function GithubConnected(props: StepProps) {
             <div class={s.who}>
               <span class={s.name}>{displayName()}</span>
               <span class={s.login}>
-                {sessionOnly(onboarding.account?.keychain)
+                {sessionOnly(onboarding.account?.keyring)
                   ? `@${login()} · ${t("shell.keyring.signedInUntilQuit")}`
                   : t("shell.onboarding.github.signedIn", { login: login() })}
               </span>
@@ -290,7 +290,7 @@ export function GithubConnected(props: StepProps) {
               {t("shell.onboarding.github.switchAccount")}
             </button>
           </div>
-          <Show when={showKeyringQuietLine(onboarding.account?.keychain)}>
+          <Show when={showKeyringQuietLine(onboarding.account?.keyring)}>
             <KeyringQuietLine />
           </Show>
         </div>

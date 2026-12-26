@@ -107,7 +107,7 @@ describe("00K back up this project", () => {
     render(() => <BackupProjectSheetHost />);
     openBackupProjectSheet({
       ...seed,
-      account: { ...ACCOUNT, keychain: "session-missing" as const },
+      account: { ...ACCOUNT, keyring: "session-missing" as const },
       setup: BROWSER,
     });
     expect(await screen.findByText("There’s no keyring on this computer to remember it.")).toBeInTheDocument();

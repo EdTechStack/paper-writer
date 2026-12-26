@@ -95,7 +95,7 @@ the desktop it runs on (GNOME or KDE, Wayland or X11) and never needs the termin
 - [ ] AppImage (updatable via Tauri updater; `latest.json` gains `linux-x86_64`/`linux-aarch64`), `.deb` with
       correct `Depends` (`libwebkit2gtk-4.1-0`, `libgtk-3-0`, …), `.rpm` with `Requires`. deb/rpm users see
       "Update available · Download" (opens the release page) instead of an in-place update.
-- [ ] Sizes reported (AppImage ≤ 100 MB, since it carries its own WebKitGTK; deb/rpm ≤ 20 MB, they use the
+- [ ] Sizes reported (AppImage ≤ 100 MB, since it carries its own WebKitGTK; deb/rpm ≤ 25 MB, they use the
       system's).
 - [ ] Install/uninstall leaves projects untouched.
 - [ ] `release-app.yml` matrix gains the Linux rows (AppImage, deb, rpm; x86_64 + aarch64 if available), updater

@@ -24,7 +24,7 @@ const base: GithubAccount = {
   needs_reconnect: false,
 };
 
-let current: GithubAccount | null = { ...base, keychain: "session-missing" };
+let current: GithubAccount | null = { ...base, keyring: "session-missing" };
 let allowCalls = 0;
 let opened: string[] = [];
 
@@ -37,7 +37,7 @@ function mocks() {
   });
   mockCommands({
     github_account: () => current,
-    github_allow_keychain: () => {
+    github_retry_keyring: () => {
       allowCalls++;
       current = { ...base };
       return current;
@@ -57,7 +57,7 @@ afterEach(() => {
 
 describe("Linux 17B — No keyring (Settings › Account)", () => {
   it("shows the grey card with How to install and Try again, and saves on Try again", async () => {
-    current = { ...base, keychain: "session-missing" };
+    current = { ...base, keyring: "session-missing" };
     mocks();
     render(() => <AccountPane />);
     expect(await screen.findByText("GitHub will ask you to sign in again next time")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("Linux 17B — No keyring (Settings › Account)", () => {
   });
 
   it("shows the locked wording when the keyring is locked", async () => {
-    current = { ...base, keychain: "session-locked" };
+    current = { ...base, keyring: "session-locked" };
     mocks();
     render(() => <AccountPane />);
     expect(await screen.findByText("Your keyring is locked. Unlock it, then try again.")).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe("Linux 17B — No keyring (Settings › Account)", () => {
   });
 
   it("shows the next-start row when the computer did not remember the sign-in", async () => {
-    current = { ...base, keychain: "not-remembered" };
+    current = { ...base, keyring: "not-remembered" };
     mocks();
     render(() => <AccountPane />);
     expect(
@@ -96,7 +96,7 @@ describe("Linux 17B — No keyring (Settings › Account)", () => {
   });
 
   it("opens the linux-keyring guide from How to install", async () => {
-    current = { ...base, keychain: "session-missing" };
+    current = { ...base, keyring: "session-missing" };
     mocks();
     render(() => <AccountPane />);
     fireEvent.click(await screen.findByRole("button", { name: "How to install" }));

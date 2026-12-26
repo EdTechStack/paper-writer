@@ -183,7 +183,7 @@ export function registerOnboardingScreens() {
     description: "Onboarding: Connected to GitHub (Linux, no keyring)",
     route: (ctx) => {
       seed(ctx);
-      // The keychain state comes from the backend demo seam (bootstrap account).
+      // The keyring state comes from the backend demo seam (bootstrap account).
       setOnboarding({ account: ctx.bootstrap?.github ?? DEMO_ACCOUNT, backupChoice: "github" });
       setFixtureFocus("repo");
       return at("github-connected");

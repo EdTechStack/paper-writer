@@ -71,11 +71,11 @@ export function KeyringQuietLine() {
 }
 
 /** True when the account is shown with the session-only no-keyring state. */
-export function showKeyringQuietLine(keychain: string | null | undefined): boolean {
-  return keychain === "session-missing";
+export function showKeyringQuietLine(keyring: string | null | undefined): boolean {
+  return keyring === "session-missing";
 }
 
 /** Account subtitle: "signed in until you quit" for session-only Linux sign-ins. */
-export function sessionOnly(keychain: string | null | undefined): boolean {
-  return keychain === "session-missing" || keychain === "session-locked";
+export function sessionOnly(keyring: string | null | undefined): boolean {
+  return keyring === "session-missing" || keyring === "session-locked";
 }

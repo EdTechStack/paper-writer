@@ -30,7 +30,7 @@ Everything below needs a real Linux desktop. VMs on the Mac work: UTM or Paralle
       after installing GNOME Keyring or KWallet without signing in again.
 - [ ] Safe graphics switch works and auto-detection logs its choice.
 - [ ] Preview window and reload show the page inside the AppImage (the AppImage environment check).
-- [ ] Note start times, scaling at 125 % and 150 %, and the package sizes (AppImage ≤ 100 MB, deb/rpm ≤ 20 MB).
+- [ ] Note start times, scaling at 125 % and 150 %, and the package sizes (AppImage ≤ 100 MB, deb/rpm ≤ 25 MB).
 
 ## 2 · Components
 

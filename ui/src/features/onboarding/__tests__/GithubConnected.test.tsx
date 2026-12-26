@@ -186,7 +186,7 @@ describe("backup copy (11E/11F)", () => {
     resetOnboardingForTests();
     setFixture(true);
     setOnboarding({
-      account: { ...account, keychain: "session-missing" },
+      account: { ...account, keyring: "session-missing" },
       repo: { name: "masters-thesis", isPrivate: true, autoBackup: true },
     });
     render(() => <GithubConnected next={() => {}} back={() => {}} />);

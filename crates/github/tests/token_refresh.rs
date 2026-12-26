@@ -128,3 +128,13 @@ async fn unauthorized_api_answer_marks_reconnect() {
     h.service.sign_out().unwrap();
     assert!(h.service.account().is_none());
 }
+
+/// Signed in before the token store moved (rc.3–rc.5): the account is remembered but
+/// its token isn't in the new place. Settings must say "Reconnect", backups wait.
+#[tokio::test]
+async fn a_remembered_account_without_a_token_needs_reconnect() {
+    let h = harness(Some("test-client")).await;
+    h.service.remember_account(github::StoredAccount { login: LOGIN.into(), name: None, id: None }).unwrap();
+    assert!(h.service.account().unwrap().needs_reconnect);
+    assert!(!h.service.is_connected());
+}

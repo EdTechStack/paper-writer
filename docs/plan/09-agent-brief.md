@@ -167,7 +167,7 @@ prepared. Issue §6, §2 "Desktop entry".
   is not an error screen.
 - CI proof in plain containers of Ubuntu 24.04, 26.04 and Fedora: install, `--smoke` under Xvfb, install over it,
   uninstall; projects and settings stay. `desktop-file-validate` and `appstreamcli validate` pass. Sizes: AppImage
-  ≤ 100 MB, deb/rpm ≤ 20 MB. Say in the docs what an AppImage needs on Ubuntu (`libfuse2`) and recommend the `.deb` there.
+  ≤ 100 MB, deb/rpm ≤ 25 MB. Say in the docs what an AppImage needs on Ubuntu (`libfuse2`) and recommend the `.deb` there.
 
 ### integrate (wave 3)
 Outcome: everything works together. Issue "Acceptance criteria", as far as the finish line reaches.

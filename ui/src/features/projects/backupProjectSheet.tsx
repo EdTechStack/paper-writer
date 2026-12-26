@@ -192,7 +192,7 @@ function SheetBody(props: { project: BackupProjectSeed; close: () => void }) {
                 <div class={s.who}>
                   <span class={s.name}>{gh().name ?? gh().login}</span>
                   <span class={s.login}>
-                    {sessionOnly(gh().keychain)
+                    {sessionOnly(gh().keyring)
                       ? `@${gh().login} · ${t("shell.keyring.signedInUntilQuit")}`
                       : t("shell.backupSheet.signedIn", { login: gh().login })}
                   </span>
@@ -201,7 +201,7 @@ function SheetBody(props: { project: BackupProjectSeed; close: () => void }) {
                   {t("shell.backupSheet.switchAccount")}
                 </button>
               </div>
-              <Show when={showKeyringQuietLine(gh().keychain)}>
+              <Show when={showKeyringQuietLine(gh().keyring)}>
                 <KeyringQuietLine />
               </Show>
             </div>

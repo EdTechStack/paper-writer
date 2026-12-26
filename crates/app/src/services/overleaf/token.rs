@@ -1,23 +1,18 @@
-//! Overleaf personal token. Production: macOS Keychain / Windows Credential
-//! Manager / Linux Secret Service (service "Paper Writer", account `overleaf`).
+//! Overleaf personal token. Production: the system's key store ([`tw_core::keychain`]:
+//! no prompts after updates), service "Paper Writer Overleaf", account `overleaf`.
 //! Tests: in memory. Tokens never touch disk or logs.
 //!
-//! Items written before the rename live under the legacy service; reads fall
-//! back to it until the startup migration has copied them.
-//!
-//! Linux follows the GitHub rule: when no keyring is there (or it is locked) the
-//! token is kept in memory for this session only, and the UI says "Kept until you
-//! quit" instead of "Saved in keyring".
+//! Linux follows the GitHub rule ([`github::linux_keyring`]): when no keyring is there (or it
+//! is locked) the token is kept in memory for this session only, and the UI says "Kept until
+//! you quit" instead of "Saved in keyring".
 
 #[cfg(any(test, target_os = "linux"))]
 use std::sync::Mutex;
 
-#[cfg(target_os = "linux")]
-use github::token::KeyringProblem;
 use serde::{Deserialize, Serialize};
-use tw_core::{AppError, AppResult, product};
+use tw_core::AppResult;
 
-pub const KEYCHAIN_SERVICE: &str = product::NAME;
+pub const KEYCHAIN_SERVICE: &str = "Paper Writer Overleaf";
 pub const KEYCHAIN_ACCOUNT: &str = "overleaf";
 
 /// Where the Overleaf token lives right now.
@@ -54,166 +49,104 @@ pub trait TokenStore: Send + Sync {
     }
 }
 
-/// The production store: the platform keyring, with a Linux session fallback.
+/// The production store.
 pub fn keychain() -> Box<dyn TokenStore> {
     Box::new(Keychain)
 }
 
 struct Keychain;
 
-#[cfg(target_os = "linux")]
-#[derive(Default)]
-struct Live {
-    /// Linux: token kept for this session only (never written to disk).
-    session: Option<String>,
-}
-
-#[cfg(target_os = "linux")]
-fn live() -> &'static Mutex<Live> {
-    static LIVE: std::sync::OnceLock<Mutex<Live>> = std::sync::OnceLock::new();
-    LIVE.get_or_init(|| Mutex::new(Live::default()))
-}
-
 #[cfg(not(target_os = "linux"))]
-fn kc_err(e: keyring::Error) -> AppError {
-    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(e.to_string())
-}
-
-#[cfg(target_os = "linux")]
-fn kc_err_detail(detail: &str) -> AppError {
-    AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(detail.to_string())
-}
-
-/// Mac and Windows: the lead's direct keyring calls (no behaviour change).
-#[cfg(not(target_os = "linux"))]
-fn read_keyring() -> AppResult<Option<String>> {
-    for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-        let entry = keyring::Entry::new(service, KEYCHAIN_ACCOUNT).map_err(kc_err)?;
-        match entry.get_password() {
-            Ok(t) => return Ok(Some(t)),
-            Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(kc_err(e)),
-        }
-    }
-    Ok(None)
-}
-
-#[cfg(not(target_os = "linux"))]
-fn write_keyring(token: &str) -> AppResult<()> {
-    keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).and_then(|e| e.set_password(token)).map_err(kc_err)
-}
-
-#[cfg(not(target_os = "linux"))]
-fn delete_keyring() -> AppResult<()> {
-    let entry = keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).map_err(kc_err)?;
-    match entry.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(kc_err(e)),
-    }
-}
-
-#[cfg(target_os = "linux")]
-const KEYRING_LOCKED: &str = "Your keyring is locked. Unlock it, then try again.";
-
-#[cfg(target_os = "linux")]
-fn find_saved() -> Result<Option<String>, keyring::Error> {
-    for service in [KEYCHAIN_SERVICE, product::LEGACY_NAME] {
-        match keyring::Entry::new(service, KEYCHAIN_ACCOUNT)?.get_password() {
-            Ok(t) => return Ok(Some(t)),
-            Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(None)
-}
-
-/// The user asked for the saved token: the desktop may show its unlock dialog.
-pub fn unlock() -> AppResult<()> {
-    #[cfg(target_os = "linux")]
-    find_saved().map_err(|e| AppError::auth(KEYRING_LOCKED).with_detail(e.to_string()))?;
-    Ok(())
-}
-
-/// Linux: bounded Secret Service calls, session-only when no keyring answers.
-#[cfg(target_os = "linux")]
-fn read_keyring() -> AppResult<Option<String>> {
-    if let Some(tok) = live().lock().expect("overleaf token").session.clone() {
-        return Ok(Some(tok));
-    }
-    match github::token::keyring_quiet(find_saved) {
-        Ok(found) => Ok(found),
-        Err(f) if f.problem == KeyringProblem::Locked => Err(AppError::auth(KEYRING_LOCKED).with_detail(f.detail)),
-        Err(f) => {
-            tracing::debug!(error = %f.detail, "Overleaf keyring unavailable");
-            Ok(None)
-        }
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn write_keyring(token: &str) -> AppResult<()> {
-    let owned = token.to_string();
-    let res = github::token::keyring_quiet(move || {
-        keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT).and_then(|e| e.set_password(&owned))
-    });
-    let mut live = live().lock().expect("overleaf token");
-    match res {
-        Ok(()) => {
-            live.session = None;
-            Ok(())
-        }
-        Err(f) => {
-            tracing::warn!(error = %f.detail, "Overleaf token kept until you quit; no keyring");
-            live.session = Some(token.to_string());
-            Ok(())
-        }
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn delete_keyring() -> AppResult<()> {
-    {
-        let mut live = live().lock().expect("overleaf token");
-        live.session = None;
-    }
-    let res = github::token::keyring_quiet(|| {
-        let entry = keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)?;
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(e),
-        }
-    });
-    match res {
-        Ok(()) => Ok(()),
-        Err(f) if f.problem == KeyringProblem::Missing => Ok(()),
-        Err(f) => Err(kc_err_detail(&f.detail)),
-    }
-}
-
 impl TokenStore for Keychain {
     fn get(&self) -> AppResult<Option<String>> {
-        read_keyring()
+        tw_core::keychain::read(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
     }
 
     fn set(&self, token: &str) -> AppResult<()> {
-        write_keyring(token)
+        tw_core::keychain::write(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, token)
     }
 
     fn forget(&self) -> AppResult<()> {
-        delete_keyring()
+        tw_core::keychain::delete(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+    }
+}
+
+/// The user asked for the saved token (Linux): the desktop may show its unlock dialog.
+pub fn unlock() -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    linux::unlock()?;
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use github::linux_keyring::{KeyringProblem, delete_item, keyring_quiet, read_item, write_item};
+    use tw_core::AppError;
+
+    use super::*;
+
+    const KEYRING_LOCKED: &str = "Your keyring is locked. Unlock it, then try again.";
+
+    /// The token the keyring didn't take: kept until the app quits, never written to disk.
+    static SESSION: Mutex<Option<String>> = Mutex::new(None);
+
+    fn session() -> std::sync::MutexGuard<'static, Option<String>> {
+        SESSION.lock().expect("overleaf token")
     }
 
-    fn state(&self) -> AppResult<OverleafTokenState> {
-        #[cfg(target_os = "linux")]
-        if live().lock().expect("overleaf token").session.is_some() {
-            return Ok(OverleafTokenState::Session);
+    pub fn unlock() -> AppResult<()> {
+        read_item(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
+            .map(drop)
+            .map_err(|e| AppError::auth(KEYRING_LOCKED).with_detail(e.to_string()))
+    }
+
+    impl TokenStore for Keychain {
+        fn get(&self) -> AppResult<Option<String>> {
+            if let Some(token) = session().clone() {
+                return Ok(Some(token));
+            }
+            match keyring_quiet(|| read_item(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)) {
+                Ok(found) => Ok(found),
+                Err(f) if f.problem == KeyringProblem::Locked => {
+                    Err(AppError::auth(KEYRING_LOCKED).with_detail(f.detail))
+                }
+                Err(f) => {
+                    tracing::debug!(error = %f.detail, "Overleaf keyring unavailable");
+                    Ok(None)
+                }
+            }
         }
-        match self.get() {
-            #[cfg(target_os = "linux")]
-            Err(e) if e.message == KEYRING_LOCKED => Ok(OverleafTokenState::Locked),
-            Err(e) => Err(e),
-            Ok(Some(t)) if !t.trim().is_empty() => Ok(OverleafTokenState::Saved),
-            Ok(_) => Ok(OverleafTokenState::None),
+
+        fn set(&self, token: &str) -> AppResult<()> {
+            let owned = token.to_string();
+            let saved = keyring_quiet(move || write_item(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, &owned));
+            *session() = saved.is_err().then(|| token.to_string());
+            if let Err(f) = saved {
+                tracing::warn!(error = %f.detail, "Overleaf token kept until you quit; no keyring");
+            }
+            Ok(())
+        }
+
+        fn forget(&self) -> AppResult<()> {
+            *session() = None;
+            match keyring_quiet(|| delete_item(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)) {
+                Err(f) if f.problem == KeyringProblem::Locked => {
+                    Err(AppError::internal(format!("{} error", tw_core::words::KEY_STORE)).with_detail(f.detail))
+                }
+                _ => Ok(()),
+            }
+        }
+
+        fn state(&self) -> AppResult<OverleafTokenState> {
+            if session().is_some() {
+                return Ok(OverleafTokenState::Session);
+            }
+            match self.get() {
+                Err(e) if e.message == KEYRING_LOCKED => Ok(OverleafTokenState::Locked),
+                Err(e) => Err(e),
+                Ok(Some(t)) if !t.trim().is_empty() => Ok(OverleafTokenState::Saved),
+                Ok(_) => Ok(OverleafTokenState::None),
+            }
         }
     }
 }

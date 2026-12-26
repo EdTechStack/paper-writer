@@ -1,4 +1,4 @@
-//! Linux keyring states on the lead's KeychainStore, through its injectable backend:
+//! Linux keyring states in the KeyringStore, through its injectable backend:
 //! no keyring -> memory only; keyring appears -> Try again saves; locked at start
 //! -> account remembered, access denied, Try again reads; signing out always works;
 //! a slow write never brings an old token back; calls have a time limit.
@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use github::{
-    Endpoints, GithubConfig, GithubService, KEYCHAIN_DENIED, KeychainAccess, KeychainStore, KeyringBackend, RepoWait,
+    Endpoints, GithubConfig, GithubService, KEYCHAIN_UNREADABLE, KeyringAccess, KeyringBackend, KeyringStore, RepoWait,
     TokenStore,
 };
 
@@ -140,38 +140,36 @@ fn remember(dir: &std::path::Path) {
 
 #[test]
 fn missing_keyring_keeps_the_token_in_memory_until_try_again_saves_it() {
-    let tmp = tempfile::tempdir().unwrap();
     let fake = FakeKeyring::missing();
-    let store = KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone()));
+    let store = KeyringStore::new(Arc::new(fake.clone()));
 
     store.set("lena", "tok-1").unwrap();
-    assert_eq!(store.access("lena"), KeychainAccess::SessionMissing);
+    assert_eq!(store.access("lena"), KeyringAccess::SessionMissing);
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-1"));
     assert_eq!(fake.stored("lena"), None, "nothing reached the keyring");
 
     // A keyring appears; Try again saves the token the app already has.
     fake.appear();
-    assert_eq!(store.get_now("lena").unwrap().as_deref(), Some("tok-1"));
+    assert_eq!(store.retry("lena").unwrap().as_deref(), Some("tok-1"));
     assert_eq!(fake.stored("lena").as_deref(), Some("tok-1"));
-    assert_eq!(store.access("lena"), KeychainAccess::Ready);
-    assert_eq!(KeychainStore::with_backend(tmp.path(), Arc::new(fake)).get("lena").unwrap().as_deref(), Some("tok-1"));
+    assert_eq!(store.access("lena"), KeyringAccess::Ready);
+    assert_eq!(KeyringStore::new(Arc::new(fake)).get("lena").unwrap().as_deref(), Some("tok-1"));
 }
 
 #[test]
 fn locked_keyring_set_keeps_the_session_and_the_next_backup_saves_it() {
-    let tmp = tempfile::tempdir().unwrap();
     let fake = FakeKeyring::locked_with("other", "x");
-    let store = KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone()));
+    let store = KeyringStore::new(Arc::new(fake.clone()));
 
     store.set("lena", "tok-2").unwrap();
-    assert_eq!(store.access("lena"), KeychainAccess::SessionLocked);
+    assert_eq!(store.access("lena"), KeyringAccess::SessionLocked);
     assert_eq!(fake.stored("lena"), None);
 
     fake.unlock();
     // The app also tries by itself at the next backup (a normal get).
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-2"));
     assert_eq!(fake.stored("lena").as_deref(), Some("tok-2"));
-    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+    assert_eq!(store.access("lena"), KeyringAccess::Ready);
 }
 
 #[tokio::test]
@@ -180,23 +178,23 @@ async fn locked_keyring_at_start_keeps_the_account_and_try_again_reads_it() {
     let data = tmp.path().join("data");
     remember(&data);
     let fake = FakeKeyring::locked_with("lena", "tok-3");
-    let store = KeychainStore::with_backend(&data, Arc::new(fake.clone()));
+    let store = KeyringStore::new(Arc::new(fake.clone()));
     let service = GithubService::new(config(Arc::new(store), &data));
 
     let account = service.account().expect("account stays remembered");
     assert_eq!(account.login, "lena");
-    assert_eq!(account.keychain, Some(KeychainAccess::Denied));
+    assert_eq!(account.keyring, Some(KeyringAccess::Denied));
     assert!(account_file(&data).is_file(), "github.toml is never forgotten because of a locked keyring");
 
     // Background work never opens the unlock dialog; Try again does.
     assert!(service.access_token().await.is_err());
     assert_eq!(fake.inner.lock().unwrap().dialogs, 0);
-    assert!(service.allow_keychain().is_err());
+    assert!(service.retry_keyring().is_err());
     assert_eq!(fake.inner.lock().unwrap().dialogs, 1);
 
     fake.unlock();
-    let account = service.allow_keychain().unwrap().expect("account after Try again");
-    assert_eq!(account.keychain, None);
+    let account = service.retry_keyring().unwrap().expect("account after Try again");
+    assert_eq!(account.keyring, None);
     assert_eq!(service.access_token().await.unwrap(), "tok-3");
     assert!(account_file(&data).is_file());
 }
@@ -207,10 +205,10 @@ fn no_keyring_and_no_token_at_start_is_not_remembered() {
     let data = tmp.path().join("data");
     remember(&data);
     let fake = FakeKeyring::missing();
-    let store = KeychainStore::with_backend(&data, Arc::new(fake));
+    let store = KeyringStore::new(Arc::new(fake));
     let service = GithubService::new(config(Arc::new(store), &data));
     let account = service.account().expect("account stays remembered");
-    assert_eq!(account.keychain, Some(KeychainAccess::NotRemembered));
+    assert_eq!(account.keyring, Some(KeyringAccess::NotRemembered));
     assert!(account_file(&data).is_file());
 }
 
@@ -221,31 +219,29 @@ fn a_keyring_that_is_late_at_startup_is_asked_again() {
     remember(&data);
     let fake = FakeKeyring::missing();
     fake.inner.lock().unwrap().entries.insert("lena".into(), "tok-4".into());
-    let service =
-        GithubService::new(config(Arc::new(KeychainStore::with_backend(&data, Arc::new(fake.clone()))), &data));
-    assert_eq!(service.account().unwrap().keychain, Some(KeychainAccess::NotRemembered));
+    let service = GithubService::new(config(Arc::new(KeyringStore::new(Arc::new(fake.clone()))), &data));
+    assert_eq!(service.account().unwrap().keyring, Some(KeyringAccess::NotRemembered));
     assert!(!service.is_connected());
 
     fake.appear();
-    assert_eq!(service.account().unwrap().keychain, None);
+    assert_eq!(service.account().unwrap().keyring, None);
     assert!(service.is_connected());
 }
 
 #[test]
 fn try_again_makes_the_first_keyring_and_background_work_does_not() {
-    let tmp = tempfile::tempdir().unwrap();
     let fake = FakeKeyring::missing();
     fake.appear();
     fake.inner.lock().unwrap().empty = true;
-    let store = KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone()));
+    let store = KeyringStore::new(Arc::new(fake.clone()));
     store.set("lena", "tok-8").unwrap();
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-8"));
-    assert_eq!(store.access("lena"), KeychainAccess::SessionLocked);
+    assert_eq!(store.access("lena"), KeyringAccess::SessionLocked);
     assert_eq!(fake.stored("lena"), None);
 
-    store.get_now("lena").unwrap();
+    store.retry("lena").unwrap();
     assert_eq!(fake.stored("lena").as_deref(), Some("tok-8"));
-    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+    assert_eq!(store.access("lena"), KeyringAccess::Ready);
 }
 
 #[test]
@@ -254,9 +250,9 @@ fn signing_out_works_with_a_locked_keyring() {
     let data = tmp.path().join("data");
     remember(&data);
     let fake = FakeKeyring::locked_with("lena", "tok-5");
-    let store = Arc::new(KeychainStore::with_backend(&data, Arc::new(fake.clone())));
+    let store = Arc::new(KeyringStore::new(Arc::new(fake.clone())));
     let service = GithubService::new(config(store.clone(), &data));
-    assert_eq!(service.account().unwrap().keychain, Some(KeychainAccess::Denied));
+    assert_eq!(service.account().unwrap().keyring, Some(KeyringAccess::Denied));
 
     service.sign_out().unwrap();
     assert!(service.account().is_none() && !account_file(&data).exists());
@@ -271,16 +267,15 @@ fn signing_out_works_with_a_locked_keyring() {
 }
 
 /// Start "Try again" on a slow keyring and run `meanwhile` while it saves the old token.
-fn during_a_slow_save(meanwhile: impl FnOnce(&KeychainStore)) -> (Arc<KeychainStore>, FakeKeyring) {
-    let tmp = tempfile::tempdir().unwrap();
+fn during_a_slow_save(meanwhile: impl FnOnce(&KeyringStore)) -> (Arc<KeyringStore>, FakeKeyring) {
     let fake = FakeKeyring::missing();
-    let store = Arc::new(KeychainStore::with_backend(tmp.path(), Arc::new(fake.clone())));
+    let store = Arc::new(KeyringStore::new(Arc::new(fake.clone())));
     store.set("lena", "old").unwrap();
     fake.appear();
     fake.slow(Duration::from_millis(200));
     let saving = std::thread::spawn({
         let store = store.clone();
-        move || store.get_now("lena").unwrap()
+        move || store.retry("lena").unwrap()
     });
     std::thread::sleep(Duration::from_millis(60));
     meanwhile(&store);
@@ -293,7 +288,7 @@ fn a_slow_save_never_overwrites_a_newer_token() {
     let (store, fake) = during_a_slow_save(|store| store.set("lena", "new").unwrap());
     assert_eq!(fake.stored("lena").as_deref(), Some("new"));
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("new"));
-    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+    assert_eq!(store.access("lena"), KeyringAccess::Ready);
 }
 
 #[test]
@@ -305,15 +300,14 @@ fn a_slow_save_never_brings_a_signed_out_token_back() {
 
 #[test]
 fn keyring_calls_have_a_time_limit() {
-    let tmp = tempfile::tempdir().unwrap();
     let fake = FakeKeyring::missing();
     fake.appear();
     fake.slow(Duration::from_millis(500));
-    let store = KeychainStore::with_backend_timeout(tmp.path(), Arc::new(fake), Duration::from_millis(40));
+    let store = KeyringStore::with_timeout(Arc::new(fake), Duration::from_millis(40));
     let started = Instant::now();
     store.set("lena", "tok-6").unwrap();
     assert!(started.elapsed() < Duration::from_millis(300), "set hung: {:?}", started.elapsed());
-    assert_eq!(store.access("lena"), KeychainAccess::SessionLocked);
+    assert_eq!(store.access("lena"), KeyringAccess::SessionLocked);
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-6"));
     store.delete("lena").unwrap();
     assert_eq!(store.get("lena").unwrap(), None);
@@ -321,15 +315,14 @@ fn keyring_calls_have_a_time_limit() {
 
 #[test]
 fn a_slow_keyring_at_start_is_not_a_forgotten_sign_in() {
-    let tmp = tempfile::tempdir().unwrap();
     let fake = FakeKeyring::locked_with("lena", "tok-7");
     fake.unlock();
     fake.slow(Duration::from_millis(200));
-    let store = KeychainStore::with_backend_timeout(tmp.path(), Arc::new(fake.clone()), Duration::from_millis(40));
-    assert_eq!(store.get("lena").unwrap_err().message, KEYCHAIN_DENIED);
-    assert_eq!(store.access("lena"), KeychainAccess::Denied, "the user can try again");
+    let store = KeyringStore::with_timeout(Arc::new(fake.clone()), Duration::from_millis(40));
+    assert_eq!(store.get("lena").unwrap_err().message, KEYCHAIN_UNREADABLE);
+    assert_eq!(store.access("lena"), KeyringAccess::Denied, "the user can try again");
 
     fake.slow(Duration::ZERO);
     assert_eq!(store.get("lena").unwrap().as_deref(), Some("tok-7"));
-    assert_eq!(store.access("lena"), KeychainAccess::Ready);
+    assert_eq!(store.access("lena"), KeyringAccess::Ready);
 }

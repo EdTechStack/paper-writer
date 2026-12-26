@@ -102,13 +102,13 @@ impl AppState {
         github_config.demo = cli.demo;
         // 17B deep links: the backend demo seam seeds a session-only keyring state.
         if cli.demo
-            && let Some(access) = tw_demo::states_keyring::keychain_access(cli.screen.as_deref())
+            && let Some(access) = tw_demo::states_keyring::keyring_access(cli.screen.as_deref())
         {
             let backend = match access {
-                github::KeychainAccess::SessionLocked => github::RefusingKeyring::locked(),
+                github::KeyringAccess::SessionLocked => github::RefusingKeyring::locked(),
                 _ => github::RefusingKeyring::missing(),
             };
-            let store = github::KeychainStore::with_backend(&paths.data, Arc::new(backend));
+            let store = github::KeyringStore::new(Arc::new(backend));
             let _ = store.set(tw_demo::GITHUB_LOGIN, "demo-session-token");
             github_config.tokens = Arc::new(store);
         }
