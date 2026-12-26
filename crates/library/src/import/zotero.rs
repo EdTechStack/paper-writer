@@ -834,7 +834,9 @@ pub(crate) mod tests {
     }
 }
 
-#[cfg(test)]
+// On Windows Zotero's settings are not under `home`; `finds_a_data_folder_that_was_moved`
+// covers their path form.
+#[cfg(all(test, not(windows)))]
 mod sandbox_tests {
     use super::*;
 
@@ -868,9 +870,6 @@ mod sandbox_tests {
         assert_eq!(default_dir_in(home).as_deref(), Some(home.join("Zotero").as_path()));
     }
 
-    // On Windows Zotero's settings are not under `home`; `finds_a_data_folder_that_was_moved`
-    // covers their path form.
-    #[cfg(not(windows))]
     #[test]
     fn follows_a_data_dir_chosen_in_zotero_prefs() {
         let tmp = tempfile::tempdir().unwrap();
