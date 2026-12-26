@@ -7,7 +7,7 @@ import { t } from "~/i18n";
  * selects, double-click / ↩ opens; sortable headers; Select mode (08C) with the
  * glass batch bar (Copy cite keys · Copy BibTeX).
  */
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Button, Checkbox, createPresence, FilterSortButton, IconButton, toast, type FilterSortSection } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { BookOpen, CheckStatus, CopyBib, LinkCopy, Plus, Quote, SelectMode } from "~/design/icons";
@@ -25,7 +25,7 @@ import { useScreenReady } from "~/shell/screens";
 import { useToolbar } from "~/shell/toolbarStore";
 import { primaryKey } from "~/lib/platform";
 import { citationText } from "../research/format";
-import { citationContext, citeTarget } from "../research/actions";
+import { citeTarget, loadCitationContext } from "../research/actions";
 import { CitationInspector } from "./Inspector";
 import {
   CITATION_NATURAL,
@@ -43,7 +43,7 @@ import {
   type CitationSortChoice,
 } from "./model";
 import { applyFixKey, openUsage } from "./fixes";
-import { createCitationsPage } from "./store";
+import { citationsVersion, createCitationsPage } from "./store";
 import s from "./CitationsView.module.css";
 
 /** Imperative handle for deep links (08A selects RAG and checks two rows, 08B opens the sheet). */
@@ -265,18 +265,29 @@ export function CitationsView(props: { route: Route }) {
   onCleanup(() => setViewApi(null));
   useScreenReady(() => data.loaded());
 
-  const copyKeys = async () => {
+  // Ready before the click so the clipboard write stays inside the user gesture.
+  const [copyContext] = createResource(
+    () => [projectId(), citationsVersion(projectId())] as const,
+    async ([pid]) => {
+      if (!pid) return null;
+      const target = await citeTarget(pid);
+      // No chapter yet: the main file decides the syntax.
+      return await loadCitationContext(pid, target?.path ?? "");
+    },
+  );
+
+  const copyKeys = () => {
     const keys = [...checked()];
-    const target = await citeTarget(projectId());
-    if (!target) {
-      toast.show({ title: "Nothing to copy", meta: "Create a chapter in the Manuscript first.", tone: "info" });
+    const context = copyContext();
+    if (!context) {
+      toast.show({ title: "Citations aren’t ready yet", meta: "Try again in a moment.", tone: "info" });
       return;
     }
-    const context = await citationContext(projectId(), target.path);
-    if (!context) return;
     const text = citationText({ context, keys, form: "normal" });
-    await navigator.clipboard.writeText(text);
-    toast.show({ title: `Copied ${keys.length} cite key${keys.length === 1 ? "" : "s"}`, meta: text });
+    void navigator.clipboard.writeText(text).then(
+      () => toast.show({ title: `Copied ${keys.length} cite key${keys.length === 1 ? "" : "s"}`, meta: text }),
+      () => toast.show({ title: "Couldn’t copy to the clipboard", tone: "error" }),
+    );
   };
   const copyBibtex = async () => {
     const keys = [...checked()];
@@ -425,7 +436,7 @@ export function CitationsView(props: { route: Route }) {
           label={t("research.selectedReferences")}
           count={selectMode() ? checked().size : 0}
           actions={[
-            { id: "keys", label: "Copy cite keys", icon: <LinkCopy size={14} />, run: () => void copyKeys() },
+            { id: "keys", label: "Copy cite keys", icon: <LinkCopy size={14} />, run: copyKeys },
             { id: "bibtex", label: "Copy BibTeX", icon: <CopyBib size={13} />, primary: true, run: () => void copyBibtex() },
           ]}
           onClose={leaveSelect}

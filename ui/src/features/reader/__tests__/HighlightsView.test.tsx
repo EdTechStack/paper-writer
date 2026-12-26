@@ -1,9 +1,30 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
+import { toast } from "~/components/Toast";
 import type { HighlightDto, PaperDetail } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
+import { setCursorSync } from "~/features/write/seams";
 import { HighlightsView } from "../HighlightsView";
 import type { PaperStore } from "../store";
+
+const OUTLINE = {
+  chapters: [
+    {
+      file: "chapters/03-retrieval.typ",
+      title: "Retrieval",
+      number: 3,
+      target_words: null,
+      words: 0,
+      done: false,
+      sections: [],
+      missing: false,
+    },
+  ],
+  total_words: 0,
+  parts_before: [],
+  parts_after: [],
+  top_level: 1,
+};
 
 const base: Omit<HighlightDto, "id" | "page" | "color" | "text"> = {
   citekey: "abernathy2020selecting",
@@ -80,24 +101,7 @@ describe("Highlights view (02B)", () => {
 
   it("copies the focused highlight as a quote", async () => {
     mockCommands({
-      outline_get: () => ({
-        chapters: [
-          {
-            file: "chapters/03-retrieval.typ",
-            title: "Retrieval",
-            number: 3,
-            target_words: null,
-            words: 0,
-            done: false,
-            sections: [],
-            missing: false,
-          },
-        ],
-        total_words: 0,
-        parts_before: [],
-        parts_after: [],
-        top_level: 1,
-      }),
+      outline_get: () => OUTLINE,
       citations_context: () => ({
         syntax: "typst",
         bib_package: null,
@@ -119,6 +123,67 @@ describe("Highlights view (02B)", () => {
       ),
     );
     vi.unstubAllGlobals();
+    clearMocks();
+  });
+
+  it("refreshes the quote context when the cursor moves to another file", async () => {
+    const paths: string[] = [];
+    mockCommands({
+      outline_get: () => OUTLINE,
+      citations_context: (args) => {
+        const path = args.path as string;
+        paths.push(path);
+        const bare = path === "chapters/04-evaluation.typ";
+        return {
+          syntax: "typst",
+          bib_package: null,
+          csquotes: false,
+          style: bare ? "chicago-author-date" : "apa",
+          page_wording: bare ? "bare" : "labelled",
+          language: "en",
+        };
+      },
+    });
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
+    await waitFor(() => expect(paths).toContain("chapters/03-retrieval.typ"));
+    await new Promise((r) => setTimeout(r, 20));
+    setCursorSync({ projectId: "p1", path: "chapters/04-evaluation.typ", offset: 0 });
+    await waitFor(() => expect(paths).toContain("chapters/04-evaluation.typ"));
+    await new Promise((r) => setTimeout(r, 20));
+    const item = screen.getAllByRole("article")[0]!;
+    const setData = vi.fn();
+    fireEvent.dragStart(item, { dataTransfer: { setData } });
+    expect(setData).toHaveBeenCalledWith(
+      "text/plain",
+      '"their answers still cannot be traced to a source" @abernathy2020selecting[2]',
+    );
+    writeText.mockClear();
+    fireEvent.keyDown(item, { key: "c", metaKey: true });
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        '"their answers still cannot be traced to a source" @abernathy2020selecting[2]',
+      ),
+    );
+    setCursorSync(null);
+    vi.unstubAllGlobals();
+    clearMocks();
+  });
+
+  it("says so with a toast when the citation context is missing", async () => {
+    mockCommands({
+      outline_get: () => OUTLINE,
+      citations_context: () => {
+        throw new Error("no context");
+      },
+    });
+    render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.keyDown(screen.getAllByRole("article")[0]!, { key: "c", metaKey: true });
+    await waitFor(() =>
+      expect(toast.list().some((t) => t.title === "Couldn't read the citation setup")).toBe(true),
+    );
     clearMocks();
   });
 });

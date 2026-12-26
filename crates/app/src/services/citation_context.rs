@@ -12,6 +12,8 @@ use crate::services::frontmatter::{read_manifest, template_manifest};
 use crate::state::AppState;
 
 /// Context for inserting into `path` (target file decides Typst or LaTeX).
+/// An empty `path` reads the project's main file (e.g. copying cite keys before
+/// the first chapter exists).
 pub async fn context(state: &AppState, project_id: ProjectId, path: &str) -> AppResult<CiteContext> {
     let session = state.write.get(state, project_id)?;
     let project = read_manifest(session.root())?;
@@ -19,7 +21,13 @@ pub async fn context(state: &AppState, project_id: ProjectId, path: &str) -> App
         template_manifest(state.components.components_dir(), &project.template.id, &project.template.version)
             .ok()
             .map(|(m, _)| m);
-    if path.ends_with(".tex") {
+    let target = if path.trim().is_empty() {
+        let main = project.engine.main.trim();
+        if main.is_empty() { "main.typ".to_string() } else { main.to_string() }
+    } else {
+        path.to_string()
+    };
+    if target.ends_with(".tex") {
         latex_context(&session, &project, template.as_ref()).await
     } else {
         typst_context(&session, &project, template.as_ref()).await
@@ -200,6 +208,19 @@ mod tests {
         let s = crate::services::projects::create(&d.state, params("Apa style")).await.unwrap();
         let t = std::fs::read_to_string(std::path::Path::new(&s.path).join("template.typ")).unwrap();
         assert!(t.contains("  citation-style: \"apa\",\n"), "{t}");
+    }
+
+    #[tokio::test]
+    async fn empty_target_reads_the_main_file() {
+        let d = demo();
+        let typst = context(&d.state, d.thesis, "").await.unwrap();
+        assert_eq!(typst.syntax, CiteSyntax::Typst);
+        assert_eq!(typst.style, "ieee");
+        let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+        let latex = context(&d.state, id, "").await.unwrap();
+        assert_eq!(latex.syntax, CiteSyntax::Latex);
+        assert_eq!(latex.bib_package, Some(BibPackage::Biblatex));
+        assert_eq!(latex.style, "numeric");
     }
 
     #[tokio::test]

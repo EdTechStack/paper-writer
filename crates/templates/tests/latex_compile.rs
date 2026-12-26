@@ -198,7 +198,7 @@ fn inserted_biblatex_quote_compiles_in_latex_thesis() {
     let long = "Retrieval grounds an answer in the selected passages so a reader can check every claim against the source text.";
     let mut text = std::fs::read_to_string(&chapter).unwrap();
     text.push_str(&format!(
-        "\nAn inline quote: \\enquote{{Selecting evidence matters}}~\\autocite[4]{{abernathy2020selecting}}.\n\n\\begin{{quote}}\n\\enquote{{{long}}}~\\autocite[4455--4456]{{abernathy2020selecting}}\n\\end{{quote}}\n"
+        "\nAn inline quote: \\enquote{{Selecting evidence matters}}~\\autocite[4]{{abernathy2020selecting}}.\n\n\\begin{{quote}}\n{long}~\\autocite[4455--4456]{{abernathy2020selecting}}\n\\end{{quote}}\n"
     ));
     std::fs::write(&chapter, text).unwrap();
     compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap();
@@ -219,11 +219,51 @@ fn inserted_natbib_quote_compiles() {
          Citations: \\citep{khan2018} and \\citep[p.~4]{khan2018}.\n\n\
          Inline: ``the whole output''~\\citep[p.~4]{khan2018}.\n\n\
          German: ``die ganze Ausgabe''~\\citep[S.~4]{khan2018}.\n\n\
-         \\begin{quote}\n``A longer quotation that becomes a block quote in the document.''~\\citep[4455--4456]{khan2018}\n\\end{quote}\n\n\
+         \\begin{quote}\nA longer quotation that becomes a block quote in the document.~\\citep[4455--4456]{khan2018}\n\\end{quote}\n\n\
          Plain: \\cite[p.~4]{khan2018}\n\
          \\bibliographystyle{plainnat}\n\\bibliography{refs}\n\\end{document}\n",
     )
     .unwrap();
+    std::fs::write(
+        root.join("refs.bib"),
+        "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  year = {2018}\n}\n",
+    )
+    .unwrap();
+    let spec = LatexSpec {
+        compiler: tw_core::project::LatexCompiler::Pdflatex,
+        bibliography: tw_core::project::BibTool::Bibtex,
+        shell_escape: false,
+    };
+    compile(&bin, root, spec, "main.tex").unwrap();
+}
+
+/// `escapeLatex` output for every special character compiles in a quote.
+#[test]
+fn escaped_quote_with_all_special_characters_compiles() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let escaped = r"A \textbackslash{} B \textasciicircum{} C \textasciitilde{} D \_ \% \# \& \{ \} \$";
+    let main = format!(
+        r#"\documentclass{{article}}
+\usepackage[round]{{natbib}}
+\usepackage{{csquotes}}
+\begin{{document}}
+Inline: \enquote{{{escaped}}}~\citep[p.~4]{{khan2018}}.
+
+\begin{{quote}}
+{escaped}~\citep[4455--4456]{{khan2018}}
+\end{{quote}}
+
+\bibliographystyle{{plainnat}}
+\bibliography{{refs}}
+\end{{document}}
+"#
+    );
+    std::fs::write(root.join("main.tex"), main).unwrap();
     std::fs::write(
         root.join("refs.bib"),
         "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  year = {2018}\n}\n",

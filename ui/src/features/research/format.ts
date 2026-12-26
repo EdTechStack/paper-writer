@@ -51,9 +51,8 @@ function pageText(context: CiteContext, pages: CitationPages): string | null {
 function typstCite(context: CiteContext, keys: readonly string[], pages: CitationPages, form: CitationForm): string {
   const page = keys.length === 1 ? pageText(context, pages) : null;
   if (form === "prose") {
-    const list = keys.map((k) => `<${k}>`).join(", ");
-    const extra = page ? `, supplement: [${page}]` : "";
-    return `#cite(${list}, form: "prose"${extra})`;
+    // Typst `#cite` takes one key; several keys become one call per key.
+    return keys.map((k) => `#cite(<${k}>, form: "prose"${page ? `, supplement: [${page}]` : ""})`).join(" ");
   }
   return keys.map((k, i) => (i === 0 && page ? `@${k}[${page}]` : `@${k}`)).join(" ");
 }
@@ -72,7 +71,34 @@ function latexCite(context: CiteContext, keys: readonly string[], pages: Citatio
 
 /** Double quotes inside an inline quote become single ones (block quotes keep them). */
 function inlineQuotes(text: string): string {
-  return text.replace(/[“”]/g, (c) => (c === "“" ? "‘" : "’")).replace(/"/g, "'");
+  return text
+    .replace(/„/g, "‚")
+    .replace(/[“”]/g, (c) => (c === "“" ? "‘" : "’"))
+    .replace(/«/g, "‹")
+    .replace(/»/g, "›")
+    .replace(/"/g, "'");
+}
+
+/** Context used only when the live context cannot be read: plain citation of the file's syntax. */
+export function fallbackCiteContext(path: string): CiteContext {
+  if (path.endsWith(".tex")) {
+    return {
+      syntax: "latex",
+      bib_package: "none",
+      csquotes: false,
+      style: "plain",
+      page_wording: "labelled",
+      language: "en",
+    };
+  }
+  return {
+    syntax: "typst",
+    bib_package: null,
+    csquotes: false,
+    style: "apa",
+    page_wording: "labelled",
+    language: "en",
+  };
 }
 
 /**
@@ -94,9 +120,12 @@ export function citationText(input: CitationInput): string {
     if (block) return `#quote(attribution: [${cite}], block: true)[${escapeTypst(quote)}]`;
     return `"${escapeTypst(inlineQuotes(quote))}" ${cite}`;
   }
-  const body = escapeLatex(block ? quote : inlineQuotes(quote));
+  if (block) {
+    // Like Typst's block quote: no quotation marks around the block; marks in the text stay.
+    return `\\begin{quote}\n${escapeLatex(quote)}~${cite}\n\\end{quote}`;
+  }
+  const body = escapeLatex(inlineQuotes(quote));
   const enclosed = context.csquotes ? `\\enquote{${body}}` : `\`\`${body}''`;
-  if (block) return `\\begin{quote}\n${enclosed}~${cite}\n\\end{quote}`;
   return `${enclosed}~${cite}`;
 }
 
@@ -120,5 +149,17 @@ export function normalizeQuote(text: string): string {
 
 /** Escape prose for a LaTeX argument. */
 export function escapeLatex(text: string): string {
-  return text.replace(/[\\{}$&#^_%~]/g, (c) => `\\${c}`);
+  const map: Record<string, string> = {
+    "\\": "\\textbackslash{}",
+    "{": "\\{",
+    "}": "\\}",
+    $: "\\$",
+    "&": "\\&",
+    "#": "\\#",
+    "^": "\\textasciicircum{}",
+    _: "\\_",
+    "%": "\\%",
+    "~": "\\textasciitilde{}",
+  };
+  return text.replace(/[\\{}$&#^_%~]/g, (c) => map[c]!);
 }

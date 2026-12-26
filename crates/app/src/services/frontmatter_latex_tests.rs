@@ -240,6 +240,14 @@ async fn citation_context_reads_the_latex_thesis_style_file() {
 }
 
 #[tokio::test]
+async fn document_settings_does_not_offer_new_latex_styles() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let f = get(&d.state, d.id).await.unwrap();
+    let ids: Vec<&str> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["authoryear", "numeric", "alphabetic"]);
+}
+
+#[tokio::test]
 async fn latex_projects_do_not_offer_template_switching() {
     let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
     assert!(template_options(&d.state, d.id).await.unwrap().is_empty());

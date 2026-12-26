@@ -56,6 +56,14 @@ describe("LaTeX citations (D5, Issue 11 §1)", () => {
     expect(r.groups?.[0]?.label).toBe("From your Library");
   });
 
+  it("falls back to plain \\cite when the context command fails", async () => {
+    const library = { load: async () => list } as unknown as LibraryProvider;
+    const p = createLatexCitesProvider(library, { context: async () => null });
+    const r = await p.complete(req("See @cor"));
+    expect(r?.rows[0]?.apply).toBe("\\cite{corrigan2024segmentlevel}");
+    expect(r?.rows[0]?.alternatives?.alt).toBe("\\cite[p.~${}]{corrigan2024segmentlevel}");
+  });
+
   it("shares the highlight picker's ⌘↩ handler with the LaTeX picker", () => {
     const handler = vi.fn(() => true);
     const library = { load: async () => list, onAlternative: handler } as unknown as LibraryProvider;
