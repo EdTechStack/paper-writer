@@ -38,6 +38,23 @@ describe("research format", () => {
     expect(pagesFromLabels([], 0)).toBeNull();
     expect(pagesFromLabels(labels, 9)).toBeNull();
   });
+
+  it("treats an empty label as no printed page, also across two pages", () => {
+    // Cover sheets before printed page 1 (backend sends "").
+    const labels = ["", "", "1", "2"];
+    expect(pagesFromLabels(labels, 0)).toBeNull();
+    expect(pagesFromLabels(labels, 0, 1)).toBeNull();
+    expect(pagesFromLabels(labels, 2)).toEqual({ from: "1" });
+    // Two-page selection where only one end has a number.
+    expect(pagesFromLabels(["", "4"], 0, 1)).toEqual({ from: "4" });
+    expect(pagesFromLabels(["4", ""], 0, 1)).toEqual({ from: "4" });
+    expect(pagesFromLabels(["", ""], 0, 1)).toBeNull();
+    // Non-numeric labels keep working; an empty middle page is no page.
+    const custom = ["A-3", "iv", "", "e1005"];
+    expect(pagesFromLabels(custom, 2)).toBeNull();
+    expect(pagesFromLabels(custom, 0, 1)).toEqual({ from: "A-3", to: "iv" });
+    expect(pagesFromLabels(custom, 1, 3)).toEqual({ from: "iv", to: "e1005" });
+  });
 });
 
 describe("citationText (Issue 11 §1)", () => {
