@@ -16,7 +16,7 @@ import { toast } from "~/components";
 import { call, commands, type CiteContext, type TextReplaced } from "~/ipc/client";
 import { projects } from "~/shell/stores";
 import { cursorSync } from "../write/seams";
-import { citationText, type CitationForm, type CitationPages } from "./format";
+import { citationText, pagesFromLabels, type CitationForm, type CitationPages } from "./format";
 
 export type CursorTarget = { path: string; offset: number };
 export type Inserted = TextReplaced & { projectId: string; label: string };
@@ -90,9 +90,27 @@ export async function undoInsert(i: Inserted): Promise<void> {
   if (r.ok) setLastCursor((m) => ({ ...m, [i.projectId]: { path: i.path, offset: i.from } }));
 }
 
-/** PDF page as printed-page text until printed pages are looked up (Issue 11 §5). */
-export function pdfPage(page: number | null | undefined): CitationPages {
-  return page == null ? null : { from: String(page + 1) };
+/** PDF page as printed-page text when the lookup fails (Issue 11 §5). */
+export function pdfPage(page: number | null | undefined, lastPage?: number | null): CitationPages {
+  if (page == null) return null;
+  const from = String(page + 1);
+  if (lastPage != null && lastPage > page) return { from, to: String(lastPage + 1) };
+  return { from };
+}
+
+/**
+ * Printed pages of the paper's PDF for a range of PDF pages (0-based). Web pages and
+ * papers without a PDF get none; only a failed command falls back to the PDF page.
+ */
+export async function citationPages(
+  projectId: string,
+  citekey: string,
+  from: number,
+  to = from,
+): Promise<CitationPages> {
+  const r = await call(commands.libraryPrintedPages(projectId, citekey));
+  if (r.ok) return pagesFromLabels(r.data.labels, from, to);
+  return pdfPage(from, to);
 }
 
 /** Live citation context of a target file; shows an error toast when it fails. */
@@ -124,14 +142,15 @@ async function citationFor(
 
 /** `@key` / `@a @b` / `@key[p. 4]` at the last cursor ("Cited in Ch 3 · line 24"). */
 export async function cite(projectId: string, keys: readonly string[], page?: number | null): Promise<Inserted | null> {
-  const built = await citationFor(projectId, { keys, pages: pdfPage(page) });
+  const pages = page != null && keys.length === 1 ? await citationPages(projectId, keys[0]!, page) : pdfPage(page);
+  const built = await citationFor(projectId, { keys, pages });
   if (!built) return null;
   return insertAtLastCursor(projectId, built.text, {
     toastTitle: (label, line) => `Cited in ${label} · line ${line}`,
   });
 }
 
-export type QuotableHighlight = { id?: string; citekey: string; page: number; text: string };
+export type QuotableHighlight = { id?: string; citekey: string; page: number; lastPage?: number; text: string };
 
 /**
  * Quote a highlight at the last cursor and record the manuscript anchor on the
@@ -139,9 +158,10 @@ export type QuotableHighlight = { id?: string; citekey: string; page: number; te
  * quote) nothing is recorded on the paper.
  */
 export async function quote(projectId: string, h: QuotableHighlight): Promise<Inserted | null> {
+  const pages = await citationPages(projectId, h.citekey, h.page, h.lastPage ?? h.page);
   const built = await citationFor(projectId, {
     keys: [h.citekey],
-    pages: pdfPage(h.page),
+    pages,
     quote: h.text || null,
     form: "normal",
   });

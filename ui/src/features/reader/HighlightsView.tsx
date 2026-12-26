@@ -10,10 +10,10 @@ import { createMemo, createResource, createSignal, For, onMount, Show } from "so
 import { Button, FilterSortButton, toast, type FilterSortSection } from "~/components";
 import { Pencil } from "~/design/icons";
 import { citeTarget, citationContext, pdfPage } from "~/features/research/actions";
-import { citationText } from "~/features/research/format";
+import { citationText, pagesFromLabels } from "~/features/research/format";
 import { editorNav } from "~/features/write/seams";
 import { isMac, primaryKey } from "~/lib/platform";
-import type { HighlightColor, HighlightDto, PaperDetail } from "~/ipc/client";
+import { call, commands, type HighlightColor, type HighlightDto, type PaperDetail } from "~/ipc/client";
 import { now } from "~/shell/stores";
 import { colorVar, editedLabel, noteText, quoted, usedInLabel } from "./format";
 import {
@@ -33,7 +33,7 @@ export type HighlightsViewProps = {
   store: PaperStore;
   detail: PaperDetail;
   onShowInPaper: (h: HighlightDto) => void;
-  onQuote: (h: HighlightDto) => void;
+  onQuote: (h: HighlightDto, lastPage?: number) => void;
   /** 07S "Back to the paper" (the reader's Paper mode). */
   onBack: () => void;
 };
@@ -57,13 +57,21 @@ export function HighlightsView(props: HighlightsViewProps) {
       return target ? await citationContext(pid, target.path) : null;
     },
   );
+  const [printed] = createResource(
+    () => [props.store.projectId, props.detail.row.citekey] as const,
+    async ([pid, citekey]) => {
+      const r = await call(commands.libraryPrintedPages(pid, citekey));
+      return r.ok ? r.data.labels : null;
+    },
+  );
   const quoteOf = (h: HighlightDto) => {
     const context = quoteContext();
     if (!context) return "";
+    const labels = printed();
     return citationText({
       context,
       keys: [h.citekey],
-      pages: pdfPage(h.page),
+      pages: labels ? pagesFromLabels(labels, h.page) : pdfPage(h.page),
       quote: h.kind === "area" ? null : h.text,
       form: "normal",
     });

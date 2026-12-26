@@ -106,6 +106,10 @@ describe("Highlights view (02B)", () => {
         page_wording: "labelled",
         language: "en",
       }),
+      library_printed_pages: () => ({
+        labels: ["i", "4453", "4454", "4455"],
+        source: "entry",
+      }),
     });
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
@@ -115,7 +119,9 @@ describe("Highlights view (02B)", () => {
     fireEvent.keyDown(item, { key: "c", metaKey: true });
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        expect.stringMatching(/their answers still cannot be traced to a source.*@abernathy2020selecting/s),
+        expect.stringMatching(
+          /their answers still cannot be traced to a source.*@abernathy2020selecting\[p\. 4453\]/s,
+        ),
       ),
     );
     vi.unstubAllGlobals();

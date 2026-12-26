@@ -11,7 +11,7 @@ import { MenuPopover } from "~/components";
 import { overlayRoot } from "~/components/lib/overlay";
 import { openAddPaper } from "~/features/research/addPaperRequest";
 import { t } from "~/i18n";
-import { citationContext, pdfPage } from "~/features/research/actions";
+import { citationContext, citationPages } from "~/features/research/actions";
 import { citationText } from "~/features/research/format";
 import { cachedPaper, paperActions, paperPopoverTheme, renderPaperPopover } from "~/features/research/paperPopover";
 import { call, commands, type HighlightDto } from "~/ipc/client";
@@ -75,10 +75,11 @@ export async function insertQuote(
 ) {
   const context = await citationContext(p.projectId, p.path);
   if (!context) return;
+  const pages = await citationPages(p.projectId, p.citekey, h.page);
   const text = citationText({
     context,
     keys: [p.citekey],
-    pages: pdfPage(h.page),
+    pages,
     quote: h.kind === "area" ? null : h.text,
     form: "normal",
   });

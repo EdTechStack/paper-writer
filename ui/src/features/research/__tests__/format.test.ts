@@ -5,6 +5,7 @@ import {
   citationText,
   escapeLatex,
   normalizeQuote,
+  pagesFromLabels,
   type CitationPages,
 } from "../format";
 
@@ -23,6 +24,15 @@ describe("research format", () => {
     expect(citationText({ context, keys: ["k"], pages: { from: "1" }, quote: "uses #set and @key" })).toBe(
       '"uses \\#set and \\@key" @k[p. 1]',
     );
+  });
+
+  it("maps a PDF page range to printed labels, and no label to no page", () => {
+    const labels = ["i", "ii", "4455", "4456"];
+    expect(pagesFromLabels(labels, 2)).toEqual({ from: "4455" });
+    expect(pagesFromLabels(labels, 1, 3)).toEqual({ from: "ii", to: "4456" });
+    expect(pagesFromLabels(labels, 2, 2)).toEqual({ from: "4455" });
+    expect(pagesFromLabels([], 0)).toBeNull();
+    expect(pagesFromLabels(labels, 9)).toBeNull();
   });
 });
 
