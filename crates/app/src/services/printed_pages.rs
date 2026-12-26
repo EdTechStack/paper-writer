@@ -24,7 +24,8 @@ pub enum PrintedPageSource {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct PrintedPages {
-    /// One printed label per PDF page; empty = no printed page (web page, no PDF).
+    /// One label per PDF page; `""` = no printed number on that page (cover sheet,
+    /// word label). Empty Vec = no printed pages at all (web page, no PDF).
     pub labels: Vec<String>,
     /// Which rule produced the labels; `None` when there are no labels.
     pub source: Option<PrintedPageSource>,
@@ -138,43 +139,88 @@ fn roman_case(s: &str, value: u32) -> Option<String> {
     if s.chars().all(|c| c.is_ascii_lowercase()) { Some(r.to_ascii_lowercase()) } else { Some(r) }
 }
 
-/// Labels for a manual `first_page` ("4452", "iv"), starting at PDF page 0.
-fn manual_labels(first_page: &str, page_count: u32) -> Option<Vec<String>> {
+/// Labels for a manual `first_page` ("4452", "iv") at `first_page_pdf` (1-based,
+/// `None` = 1); pages before it have no printed number.
+fn manual_labels(first_page: &str, first_page_pdf: Option<u32>, page_count: u32) -> Option<Vec<String>> {
     let first = first_page.trim();
     if first.is_empty() || page_count == 0 {
         return None;
     }
+    let start = first_page_pdf.unwrap_or(1).max(1) as usize - 1;
+    if start >= page_count as usize {
+        return None;
+    }
+    let mut labels = vec![String::new(); start];
     if first.bytes().all(|b| b.is_ascii_digit()) {
         let n: u32 = first.parse().ok()?;
-        return (0..page_count).map(|i| n.checked_add(i).map(|v| v.to_string())).collect();
+        labels.extend(
+            (start..page_count as usize)
+                .map(|i| n.checked_add((i - start) as u32).map(|v| v.to_string()))
+                .collect::<Option<Vec<_>>>()?,
+        );
+        return Some(labels);
     }
     let n = roman_value(first)?;
-    (0..page_count).map(|i| roman_case(first, n.checked_add(i)?)).collect()
+    labels.extend(
+        (start..page_count as usize)
+            .map(|i| roman_case(first, n.checked_add((i - start) as u32)?))
+            .collect::<Option<Vec<_>>>()?,
+    );
+    Some(labels)
 }
 
-/// The printed label that means PDF page 0, given the label shown at `pdf_page`.
-fn first_from_printed(printed: &str, pdf_page: u32) -> AppResult<String> {
+/// The manual start derived from "PDF page `pdf_page` is printed as `printed`":
+/// the label of the first numbered PDF page (decimal without zero padding, or Roman)
+/// and its 1-based PDF page when that is not page 1.
+/// Example: page 4 (index 3) printed as 2 → first printed page 1 sits on PDF page 3,
+/// pages 1–2 are cover sheets with no printed number.
+fn first_from_printed(printed: &str, pdf_page: u32) -> AppResult<(String, Option<u32>)> {
     let text = printed.trim();
     if text.is_empty() {
         return Err(AppError::invalid("Enter a printed page number"));
     }
-    if text.bytes().all(|b| b.is_ascii_digit()) {
-        let value: u64 = text.parse().map_err(|_| AppError::invalid("Use a page number or Roman numeral"))?;
-        if value < 1 || value <= pdf_page as u64 {
+    let value = if text.bytes().all(|b| b.is_ascii_digit()) {
+        let v: u64 = text.parse().map_err(|_| AppError::invalid("Use a page number or Roman numeral"))?;
+        if v < 1 || v > u32::MAX as u64 {
             return Err(AppError::invalid("Page numbers start at 1"));
         }
-        let first = value - pdf_page as u64;
-        let width = text.len();
-        return Ok(format!("{first:0width$}"));
+        v as u32
+    } else {
+        roman_value(text).ok_or_else(|| AppError::invalid("Use a page number or Roman numeral"))?
+    };
+    if value < 1 {
+        return Err(AppError::invalid("Page numbers start at 1"));
     }
-    if let Some(value) = roman_value(text) {
-        if value <= pdf_page {
-            return Err(AppError::invalid("Page numbers start at 1"));
-        }
-        return roman_case(text, value - pdf_page)
-            .ok_or_else(|| AppError::invalid("Use a page number or Roman numeral"));
+    let offset = value as i64 - pdf_page as i64;
+    if offset > 0 {
+        let label = if text.bytes().all(|b| b.is_ascii_digit()) {
+            offset.to_string()
+        } else {
+            roman_case(text, offset as u32).ok_or_else(|| AppError::invalid("Use a page number or Roman numeral"))?
+        };
+        return Ok((label, None));
     }
-    Err(AppError::invalid("Use a page number or Roman numeral"))
+    // The page sits before printed page 1 (offset ≤ 0): printed page 1 is on a later PDF page.
+    let first_index = pdf_page as i64 - (value as i64 - 1);
+    let first_pdf = first_index as u32 + 1;
+    let one = if text.chars().all(|c| c.is_ascii_lowercase()) { "i" } else { "I" };
+    let label = if text.bytes().all(|b| b.is_ascii_digit()) { "1".to_string() } else { one.to_string() };
+    Ok((label, Some(first_pdf)))
+}
+
+/// A PDF page label only counts as a printed page number when it has a digit
+/// ("A-3", "e1005") or is a canonical Roman numeral ("iv"). Words like "Cover" and
+/// "Title" have no printed number.
+fn printed_pdf_label(label: &str) -> String {
+    let text = label.trim();
+    if text.is_empty() {
+        return String::new();
+    }
+    if text.bytes().any(|b| b.is_ascii_digit()) || roman_value(text).is_some() {
+        text.to_string()
+    } else {
+        String::new()
+    }
 }
 
 /// Web pages and similar have no printed page number.
@@ -207,14 +253,16 @@ fn labels_for(
     if page_count == 0 {
         return PrintedPages::none();
     }
-    if let Some(labels) = attachment.first_page.as_deref().and_then(|f| manual_labels(f, page_count)) {
+    if let Some(labels) =
+        attachment.first_page.as_deref().and_then(|f| manual_labels(f, attachment.first_page_pdf, page_count))
+    {
         return PrintedPages::of(labels, PrintedPageSource::Manual);
     }
     if !has_printed_page(&paper.entry_type) {
         return PrintedPages::none();
     }
     if let Some(labels) = pdf_labels.filter(|l| l.len() == page_count as usize) {
-        return PrintedPages::of(labels.to_vec(), PrintedPageSource::Label);
+        return PrintedPages::of(labels.iter().map(|l| printed_pdf_label(l)).collect(), PrintedPageSource::Label);
     }
     if let Some(labels) = entry_labels(paper.pages.as_deref().unwrap_or(""), page_count) {
         return PrintedPages::of(labels, PrintedPageSource::Entry);
@@ -276,15 +324,19 @@ pub async fn set_first_page(
     if probe.page_count == 0 || pdf_page >= probe.page_count {
         return Err(AppError::invalid("Page not in this PDF").with_detail(pdf_page.to_string()));
     }
-    let first = match printed.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        Some(text) => Some(first_from_printed(text, pdf_page)?),
-        None => None,
+    let (first, first_pdf) = match printed.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(text) => {
+            let (label, pdf_start) = first_from_printed(text, pdf_page)?;
+            (Some(label), pdf_start)
+        }
+        None => (None, None),
     };
     let key = citekey.clone();
     with_svc(&root, move |svc| {
         svc.update(&key, |paper| {
             let attachment = paper.primary_pdf_mut().ok_or_else(|| AppError::invalid("This paper has no PDF"))?;
             attachment.first_page = first;
+            attachment.first_page_pdf = first_pdf;
             Ok(())
         })?;
         Ok(())
@@ -333,24 +385,49 @@ mod tests {
 
     #[test]
     fn manual_labels_increment_decimal_and_roman() {
-        assert_eq!(manual_labels("4452", 3), Some(vec!["4452".into(), "4453".into(), "4454".into()]));
-        assert_eq!(manual_labels("iv", 4), Some(vec!["iv".into(), "v".into(), "vi".into(), "vii".into()]));
-        assert_eq!(manual_labels("IX", 2), Some(vec!["IX".into(), "X".into()]));
-        assert_eq!(manual_labels("iiii", 2), None, "not a canonical Roman numeral");
-        assert_eq!(manual_labels("", 2), None);
+        assert_eq!(manual_labels("4452", None, 3), Some(vec!["4452".into(), "4453".into(), "4454".into()]));
+        assert_eq!(manual_labels("iv", None, 4), Some(vec!["iv".into(), "v".into(), "vi".into(), "vii".into()]));
+        assert_eq!(manual_labels("IX", None, 2), Some(vec!["IX".into(), "X".into()]));
+        assert_eq!(manual_labels("iiii", None, 2), None, "not a canonical Roman numeral");
+        assert_eq!(manual_labels("", None, 2), None);
+        // Cover sheets before the first numbered page stay empty.
+        assert_eq!(manual_labels("1", Some(3), 4), Some(vec!["".into(), "".into(), "1".into(), "2".into()]));
+        assert_eq!(manual_labels("i", Some(3), 4), Some(vec!["".into(), "".into(), "i".into(), "ii".into()]));
+        assert_eq!(manual_labels("1", Some(5), 4), None, "start past the PDF end");
     }
 
     #[test]
     fn printed_page_setter_derives_the_first_page() {
-        assert_eq!(first_from_printed("4455", 3).unwrap(), "4452");
-        assert_eq!(first_from_printed("4455", 0).unwrap(), "4455");
-        assert_eq!(first_from_printed("v", 2).unwrap(), "iii");
-        assert_eq!(first_from_printed("V", 2).unwrap(), "III");
-        assert_eq!(first_from_printed("004", 2).unwrap(), "002");
+        // Returns (first numbered label, 1-based PDF start page when not 1).
+        assert_eq!(first_from_printed("4455", 3).unwrap(), ("4452".into(), None));
+        assert_eq!(first_from_printed("4455", 0).unwrap(), ("4455".into(), None));
+        assert_eq!(first_from_printed("100", 4).unwrap(), ("96".into(), None), "no zero padding");
+        assert_eq!(first_from_printed("004", 2).unwrap(), ("2".into(), None), "no zero padding");
+        assert_eq!(first_from_printed("v", 2).unwrap(), ("iii".into(), None));
+        assert_eq!(first_from_printed("V", 2).unwrap(), ("III".into(), None));
+        // Cover sheets: PDF page 4 (index 3) printed as page 2 → page 1 is PDF page 3.
+        assert_eq!(first_from_printed("2", 3).unwrap(), ("1".into(), Some(3)));
+        assert_eq!(first_from_printed("ii", 3).unwrap(), ("i".into(), Some(3)));
+        // First printed page 1 on PDF page 4: three cover sheets before it.
+        assert_eq!(first_from_printed("i", 3).unwrap(), ("i".into(), Some(4)));
+        assert_eq!(first_from_printed("1", 1).unwrap(), ("1".into(), Some(2)));
         assert!(first_from_printed("0", 0).is_err());
-        assert!(first_from_printed("i", 1).is_err());
         assert!(first_from_printed("Cover", 0).is_err());
         assert!(first_from_printed("", 0).is_err());
+    }
+
+    #[test]
+    fn word_labels_have_no_printed_number() {
+        let (p, a) = paper_with("article", None, None);
+        let pdf_labels = vec!["Cover".into(), "Title".into(), "A-3".into(), "iv".into(), "e1005".into()];
+        let got = labels_for(&p, &a, Some(&pdf_labels), 5);
+        assert_eq!(got.source, Some(PrintedPageSource::Label));
+        assert_eq!(got.labels, ["", "", "A-3", "iv", "e1005"]);
+        // All words: still one empty label per page, never "p. Cover".
+        let (p, a) = paper_with("article", Some("1--2"), None);
+        let got = labels_for(&p, &a, Some(&["Cover".into(), "Title".into()]), 2);
+        assert_eq!(got.source, Some(PrintedPageSource::Label));
+        assert_eq!(got.labels, ["", ""]);
     }
 
     #[test]
@@ -420,15 +497,38 @@ mod tests {
         assert_eq!(got.labels[3], "4455");
         assert_eq!(got.labels.len(), 19);
 
+        // Printed 100 on PDF page 5 (index 4): stored without zero padding, labels 96…
+        let got =
+            set_first_page(&d.state, d.thesis, "abernathy2020selecting".into(), 4, Some("100".into())).await.unwrap();
+        assert_eq!(got.source, Some(PrintedPageSource::Manual));
+        assert_eq!((got.labels[0].as_str(), got.labels[4].as_str()), ("96", "100"));
+        let saved = std::fs::read_to_string(d.thesis_root.join("library/papers/abernathy2020selecting.toml")).unwrap();
+        assert!(saved.contains("first_page = \"96\""), "{saved}");
+        assert!(!saved.contains("096"), "{saved}");
+
         // Manual wins over the entry range too.
         let got = set_first_page(&d.state, d.thesis, "ashcombe2017layered".into(), 2, Some("iv".into())).await.unwrap();
         assert_eq!(got.source, Some(PrintedPageSource::Manual));
         assert_eq!(&got.labels[..4], ["ii", "iii", "iv", "v"]);
 
-        // Reset returns to the derived source.
+        // Cover sheets: PDF page 4 (index 3) printed as page 2 → pages 1 and 2 have no number.
+        let got = set_first_page(&d.state, d.thesis, "ashcombe2017layered".into(), 3, Some("2".into())).await.unwrap();
+        assert_eq!(got.source, Some(PrintedPageSource::Manual));
+        assert_eq!(&got.labels[..5], ["", "", "1", "2", "3"]);
+        assert_eq!(got.labels.len(), 11);
+        let saved = std::fs::read_to_string(d.thesis_root.join("library/papers/ashcombe2017layered.toml")).unwrap();
+        assert!(saved.contains("first_page = \"1\""), "{saved}");
+        assert!(saved.contains("first_page_pdf = 3"), "{saved}");
+        // Reading it back gives the same empty cover pages.
+        let again = printed_pages(&d.state, d.thesis, "ashcombe2017layered".into()).await.unwrap();
+        assert_eq!(again, got);
+
+        // Reset returns to the derived source (and clears both stored fields).
         let got = set_first_page(&d.state, d.thesis, "ashcombe2017layered".into(), 2, None).await.unwrap();
         assert_eq!(got.source, Some(PrintedPageSource::Entry));
         assert_eq!(got.labels[0], "1672");
+        let saved = std::fs::read_to_string(d.thesis_root.join("library/papers/ashcombe2017layered.toml")).unwrap();
+        assert!(!saved.contains("first_page"), "{saved}");
     }
 
     #[tokio::test]
