@@ -46,7 +46,7 @@ only what is left.
 | W3 | Which project? | **The one opened last in the app**, always visible in the panel and changeable there. | Papers belong to a project; there is no shared library. Alternative: ask every time. |
 | W4 | Which permissions? | **Only the page you click on.** If a publisher keeps its PDFs on another address, the panel asks once for that address. | "Read all your data on all websites" is a scary message. Downside: one extra click at some publishers. |
 | W5 | Where does the BibTeX come from? | **DOI or arXiv id → our own lookup.** Then the page's own data, then the PDF. BibTeX that the user pastes is taken as it is. | BibTeX from publishers is often incomplete or badly written. The result is always an entry in `refs.bib`. |
-| W6 | Which browsers? | **Chrome, Edge and Brave are tested and promised.** Other Chrome-based ones (Arc, Vivaldi, Opera, Chromium) "should work". | Firefox and Safari need their own packages: later. |
+| W6 | Which browsers? | **Chrome and Edge are tested and promised** (owner, 2026-12-26). Other Chrome-based ones (Brave, Arc, Vivaldi, Opera, Chromium) are not promised. | Firefox and Safari need their own packages: later. |
 | W7 | App is closed | **Saved anyway**, added when the app opens next. The panel says so and offers "Open Paper Writer". | Nothing is lost. Alternative: always start the app, which interrupts reading. |
 
 **Why not simpler without the store?** On Windows and Mac, Chrome accepts extensions from outside only from its own store or as an
@@ -68,6 +68,29 @@ Each of these can change the plan. Write down the results here before design sta
       Flatpak, which may block this.
 - [ ] PDFs from arXiv, ACM, IEEE, Springer, Elsevier, Wiley and one university login: which work with the page permission only,
       which need the extra question, which don't work.
+
+### Results (2026-12-26, macOS, Chrome 159, throwaway profile)
+| Question | Result |
+|---|---|
+| Click opens the panel and may read the page | **Works** (`action.onClicked` + `sidePanel.open()` + `activeTab`). If the page is still loading, the right to read is lost on the next address: the panel must say "Page is still loading, click again". |
+| Fixed `key` → same id | **Works.** The helper gets `chrome-extension://<id>/` as its argument. |
+| Chrome starts an ad-hoc signed, not notarized program | **Works** with a small test program built here. Not yet tried with the app from a downloaded disk image. |
+| Large PDF | 70 MB in 1 MB pieces: 2.4 s. A 2 MB paper: 0.1 s. |
+| Tab that is a PDF | **Works** with the page permission. |
+| PDF dropped on the panel | **Works** as a simulated drop. Finder and download list: by hand (owner). |
+| No helper | Clear error: "Specified native messaging host not found". |
+
+| Publisher | Entry | PDF with the page permission only |
+|---|---|---|
+| arXiv, ACL, PLOS, bioRxiv, Frontiers | yes | yes |
+| NeurIPS | no DOI on the page; title and authors only | yes |
+| ACM, IEEE | yes | yes, with **one address rule each**: no `citation_pdf_url` tag. ACM's rule fits the whole `/doi/` platform. |
+| MDPI | yes | no: the PDF lies on another address. With access to all sites it works. The failed fetch does not say which address it was. |
+| Taylor & Francis | yes | 403 for the paper tried (it is sold there) |
+| Wiley | yes | no: refused, also with access to all sites |
+| Elsevier, Oxford, Springer, Nature | not tested | robot check or 503 for the automated browser: by hand (owner) |
+
+Open: Windows, Linux (AppImage, `.deb`, Snap and Flatpak browsers), Edge, a university login, the setup steps by hand.
 
 ## 2. Step 1: The app takes papers from the browser
 **How they talk:** Chrome's *native messaging*. Chrome starts a small helper and speaks to it directly. No open port, no
