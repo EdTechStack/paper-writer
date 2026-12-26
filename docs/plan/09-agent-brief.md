@@ -72,7 +72,7 @@ One design agent, in this order, in a new row below the Issue 8 row (y 18400). D
 
 **Approved by the owner 2026-12-24** (gate 2). File `01M6KMWEXRH83MJCS6E719RBDK`, page "Full Design", row at y 19640. Side
 frames on each board hold the states and exact values: follow them. PNGs:
-`/Users/juliusluckefahr/conductor/workspaces/paper-writer/richmond/.context/09/design/<code>.png`, `-board.png`, `-notes<n>.png`.
+`.context/09/design/<code>.png`, `-board.png`, `-notes<n>.png`.
 | Code | Title | Window (board) | Slice | Deep links |
 |---|---|---|---|---|
 | 17A | Linux — Window buttons | a35SF (a35M1) | frame | `17A`, `17A-kde`, `17A-left`, `17A-left-collapsed`, `17A-split` |

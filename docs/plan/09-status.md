@@ -6,7 +6,7 @@ Brief: `09-agent-brief.md`. Run dir: `richmond/.context/09/run`. Designs: `richm
 ## Phase
 Gate 1 and gate 2 passed (2026-12-24): owner approved the plan, 17A, 17B, 17C and all recommendations (grey close, app stores the
 running sign-in itself, keyring help page). **Review done** (2026-12-24). 2026-12-26: `08/lead` `b8b266e` (with 0.9.0 from `main`)
-merged; pull request open. Merge #35 (Issue 8) first, then this one.
+merged; pull request #36 open (base `08/lead`). Merge #35 (Issue 8) first, then this one.
 
 ## Owner decisions
 See the brief. Finish line: reviewed build + CI packages; no release, no tag, no merge to `main`.
