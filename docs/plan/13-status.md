@@ -13,7 +13,7 @@ The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 ## Design agent
 | Agent id | State |
 |---|---|
-| a79097b33db368d96 | draws 20A–20M |
+| a79097b33db368d96 | 20A–20M drawn; first corrections by the orchestrator running (2026-12-26), then gate 2 |
 
 ## Slices
 | Slice | Wave | Port | Session | State |
