@@ -17,7 +17,9 @@ In **Manuscript**, type `@` and the first letters of an author, title or key. A 
 - Press **⌘↩** to pick a highlight and insert it as a quote.
 - With a paper highlighted in the list, **Open** shows the paper in the reader.
 
-In LaTeX projects write `\cite{key}` or `\parencite{key}` as usual. The bibliography style comes from your template and **Document Settings**.
+LaTeX projects get the command your document actually uses: `\autocite{key}` with biblatex, `\citep{key}` with natbib, and `\cite{key}` with plain BibTeX. Pages are written the way the style expects: biblatex takes the bare number (it adds “p.” or “S.” itself, in the document language), while natbib and plain BibTeX take the labelled or bare page the style asks for, such as `p. 4` / `p. 4–5` in English and `S. 4` in German.
+
+The quote uses `\enquote{…}` when the document loads csquotes; otherwise it uses TeX quotes. A passage of 40 words or more becomes a block quote (`quote` environment in LaTeX, `quote` in Typst). Double quotes inside an inline quote become single ones.
 
 The preview uses the real reference from your library, so a typo in a key shows up as an unresolved citation right away.
 
@@ -27,7 +29,7 @@ New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernath
 
 Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
 
-You can change the default pattern in **Settings › Citations**. There you can also turn **Citation autocomplete** on or off and choose whether cite keys are shown under paper titles.
+You can change the default pattern in **Settings › Citations**. There you can also choose the **Default citation style** for new projects — **Template default** keeps the style your template sets (for example IEEE in Plain Report or author–year in LaTeX Thesis). Once a project exists, its style lives in **Document Settings**.
 
 ## refs.bib stays in sync
 
