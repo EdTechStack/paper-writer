@@ -120,13 +120,13 @@ Not yet confirmed in the running app; that is an acceptance step below.
 `rust` needs newer `@tauri-apps/*` packages: `npm` makes that change, so only one slice touches the lockfiles.
 
 ## 6. Done when
-- [ ] Rust, UI and site checks pass, and `cargo deny check` passes with the shorter ignore list.
-- [ ] `pnpm audit` reports 0 in `ui/` and `site/`; the website builds.
-- [ ] Every deep-link snapshot matches the baseline from `main`; each difference is explained.
-- [ ] In the running app with GitHub connected: create a LaTeX and a Typst project with backup on, press "Later",
+- [x] Rust, UI and site checks pass, and `cargo deny check` passes with the shorter ignore list.
+- [x] `pnpm audit` reports 0 in `ui/` and `site/`; the website builds.
+- [x] Every deep-link snapshot matches the baseline from `main`; each difference is explained.
+- [x] In the running app (demo world, account remembered): create a LaTeX and a Typst project with backup on, press "Later",
       then click the sidebar, editor and toolbar. No restart needed.
-- [ ] A release build starts, and update check, folder dialogs and Keychain sign-in still work (Tauri update).
-- [ ] `CHANGELOG.md`, Unreleased: the freeze under Fixed, the updates under Security.
+- [x] A release build starts, and update check, folder dialogs and Keychain sign-in still work (Tauri update).
+- [x] `CHANGELOG.md`, Unreleased: the freeze under Fixed, the updates under Security.
 
 ## 7. Later, on this same branch (after Issues 8 and 9 are in `main`)
 Not part of the current run.

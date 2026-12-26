@@ -75,3 +75,7 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
 - CI caches need the architecture in the key (`runner.arch`): `runner.os` is `Linux` for x64 and ARM.
 - A test that waits for "the next build" can catch one that a file event started. Wait for the rev of your own change.
 - Linux: the box is `scripts/linux.sh`, real updates are `scripts/linux/{build-update-packages,test-update}.sh` (`CLAUDE.md`).
+- libgit2 2.0 refreshes the index on every status read. Set `update_index(false)` on reads.
+- Focus rings differ between parallel snapshot runs (only one window has focus): repeat such a screen alone.
+- To test a real update, build with `tauri build --config` and an own `identifier` + lower `version`, copy the app away and
+  start it with a temporary `HOME` that has the migration marker (`migrate_legacy.rs`), else it moves Keychain items.
