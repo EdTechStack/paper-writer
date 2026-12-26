@@ -15,13 +15,15 @@ import e from "./Editor.module.css";
 
 /** Mirrors `CitationSettings::default()` (crates/core/src/settings.rs). */
 export const CITATION_DEFAULTS: Required<CitationSettings> = {
-  default_style: "ieee",
+  default_style: null,
+  default_style_user_set: false,
   citekey_pattern: "{author}{year}{shorttitle}",
   autocomplete: true,
   show_cite_keys: true,
 };
 
 export const STYLES = [
+  { value: "", label: "Template default" },
   { value: "ieee", label: "IEEE" },
   { value: "apa", label: "APA 7th" },
   { value: "chicago-author-date", label: "Chicago (author-date)" },
@@ -63,9 +65,9 @@ export function CitationsPane() {
           control={
             <Select
               label={t("shell.settings.citations.style")}
-              value={c().default_style}
+              value={c().default_style ?? ""}
               options={STYLES.map((o) => ({ value: o.value as string, label: o.label }))}
-              onChange={(v) => void change("style", { default_style: v })}
+              onChange={(v) => void change("style", { default_style: v || null })}
             />
           }
         />

@@ -176,6 +176,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn new_project_uses_the_settings_default_style() {
+        use tw_core::project::{CreateProjectParams, EngineKind, Language, ProjectKind};
+        let d = demo();
+        let out = d._tmp.path().join("new-projects");
+        std::fs::create_dir_all(&out).unwrap();
+        let params = |title: &str| CreateProjectParams {
+            title: title.into(),
+            kind: ProjectKind::Paper,
+            engine: EngineKind::Typst,
+            template_id: "plain-report".into(),
+            template_variant: None,
+            field: None,
+            due: None,
+            language: Language::En,
+            location: Some(out.clone()),
+            github: None,
+        };
+        let s = crate::services::projects::create(&d.state, params("Default style")).await.unwrap();
+        let t = std::fs::read_to_string(std::path::Path::new(&s.path).join("template.typ")).unwrap();
+        assert!(t.contains("  citation-style: \"ieee\",\n"), "template default unchanged");
+        d.state.settings.write().unwrap().citations.default_style = Some("apa".into());
+        let s = crate::services::projects::create(&d.state, params("Apa style")).await.unwrap();
+        let t = std::fs::read_to_string(std::path::Path::new(&s.path).join("template.typ")).unwrap();
+        assert!(t.contains("  citation-style: \"apa\",\n"), "{t}");
+    }
+
+    #[tokio::test]
     async fn follows_a_latex_preamble_edit() {
         let d = demo();
         let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();

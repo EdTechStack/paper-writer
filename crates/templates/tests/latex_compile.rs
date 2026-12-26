@@ -49,6 +49,7 @@ fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Languag
             ..Default::default()
         },
         components_dir: PathBuf::from("/nonexistent-components"),
+        citation_style: None,
     }
 }
 
