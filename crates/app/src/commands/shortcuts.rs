@@ -80,8 +80,7 @@ pub async fn menu_set_shortcuts(app: tauri::AppHandle, items: Vec<MenuShortcut>)
 
 /// Shared by the command and the real-app proof/test hooks.
 pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuShortcut>) -> AppResult<()> {
-    let parsed = crate::menu::parse_menu_shortcuts(&items)
-        .map_err(|e| AppError::invalid("This shortcut can’t be shown in the menu").with_detail(e))?;
+    let update = crate::menu::parse_menu_shortcuts(&items);
 
     #[cfg(target_os = "macos")]
     {
@@ -89,7 +88,7 @@ pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuSh
         let state = app.state::<AppState>();
         let seq = {
             let mut keys = state.menu_shortcuts.write().expect("menu keys lock");
-            *keys = parsed;
+            *keys = update.keys;
             state.menu_keys_seq.fetch_add(1, Ordering::SeqCst) + 1
         };
         let main_app = app.clone();
@@ -116,7 +115,10 @@ pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuSh
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (app, parsed);
+        let _ = (app, update.keys);
+    }
+    if let Some(detail) = update.error {
+        return Err(AppError::invalid("This shortcut can’t be shown in the menu").with_detail(detail));
     }
     Ok(())
 }

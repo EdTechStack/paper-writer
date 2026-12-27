@@ -144,38 +144,90 @@ fn char_accelerator(c: char) -> Result<String, String> {
     Ok(code.into())
 }
 
-/// Validate the UI's menu list and build the full map for our menu items. Items not in
-/// the list have no key; an unreadable text is an error, never dropped.
-pub fn parse_menu_shortcuts(items: &[MenuShortcut]) -> Result<BTreeMap<String, Option<String>>, String> {
+/// The validated menu map plus the first key text that was not key text at all. A
+/// readable text that muda can't show already became `None` (with one log line).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MenuShortcutUpdate {
+    pub keys: BTreeMap<String, Option<String>>,
+    pub error: Option<String>,
+}
+
+/// Read the UI's menu list. Unknown command ids are ignored before reading; a readable
+/// key text muda can't show gives that item no key and one log line; only text that is
+/// not key text at all is an error (other items still get their keys).
+pub fn parse_menu_shortcuts(items: &[MenuShortcut]) -> MenuShortcutUpdate {
     let mut provided: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut error: Option<String> = None;
     for item in items {
+        if !MENU_ITEM_IDS.contains(&item.id.as_str()) {
+            continue;
+        }
         let accel = match &item.keys {
-            Some(text) => Some(accelerator(text).map_err(|e| format!("shortcut for `{}`: {e}", item.id))?),
             None => None,
+            Some(text) => {
+                if let Err(e) = tw_core::settings::parse_key_text(text) {
+                    error.get_or_insert_with(|| format!("shortcut for `{}`: {e}", item.id));
+                    None
+                } else {
+                    match accelerator(text) {
+                        Ok(accel) => Some(accel),
+                        Err(reason) => {
+                            tracing::warn!(command = %item.id, shortcut = %text, "menu cannot show shortcut: {reason}");
+                            None
+                        }
+                    }
+                }
+            }
         };
         provided.insert(item.id.clone(), accel);
     }
-    let mut out = BTreeMap::new();
+    let mut keys = BTreeMap::new();
     for id in MENU_ITEM_IDS {
-        out.insert((*id).to_string(), provided.get(*id).cloned().flatten());
+        keys.insert((*id).to_string(), provided.get(*id).cloned().flatten());
     }
-    Ok(out)
+    MenuShortcutUpdate { keys, error }
 }
 
 /// Keys the menu starts with before the UI sends its first list: saved user keys on top
-/// of today's standard keys. Only ids this menu has are kept.
+/// of today's standard keys. A user's key takes the same standard key away from the
+/// other item, so the first menu never shows one key twice. Only ids this menu has are kept.
 pub fn initial_menu_keys(shortcuts: &ShortcutTable) -> BTreeMap<String, Option<String>> {
     let mut keys: BTreeMap<String, Option<String>> = MENU_ITEM_IDS.iter().map(|id| ((*id).to_string(), None)).collect();
     for (id, text) in STANDARD_KEYS {
         keys.insert((*id).to_string(), accelerator(text).ok());
     }
+    let mut overridden: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut taken: Vec<String> = Vec::new();
     for (id, value) in shortcuts {
         if !MENU_ITEM_IDS.contains(&id.as_str()) {
             continue;
         }
         let Ok(list) = tw_core::settings::shortcut_list(value) else { continue };
-        let accel = list.first().and_then(|text| accelerator(text).ok());
-        keys.insert(id.clone(), accel);
+        let accel = match list.first() {
+            None => None,
+            Some(text) => match accelerator(text) {
+                Ok(accel) => Some(accel),
+                Err(reason) => {
+                    tracing::warn!(command = %id, shortcut = %text, "menu cannot show saved shortcut: {reason}");
+                    None
+                }
+            },
+        };
+        if let Some(accel) = &accel {
+            taken.push(accel.clone());
+        }
+        overridden.insert(id.clone(), accel);
+    }
+    for (id, slot) in keys.iter_mut() {
+        if overridden.contains_key(id) {
+            continue;
+        }
+        if slot.as_ref().is_some_and(|accel| taken.contains(accel)) {
+            *slot = None;
+        }
+    }
+    for (id, accel) in overridden {
+        keys.insert(id, accel);
     }
     keys
 }
@@ -391,12 +443,38 @@ mod tests {
             MenuShortcut { id: "version.save".into(), keys: None },
             MenuShortcut { id: "not.a.menu.item".into(), keys: Some("mod+j".into()) },
         ];
-        let keys = parse_menu_shortcuts(&items).unwrap();
+        let update = parse_menu_shortcuts(&items);
+        assert_eq!(update.error, None);
+        let keys = update.keys;
         assert_eq!(keys.get("export.pdf").unwrap().as_deref(), Some("Cmd+KeyE"));
         assert_eq!(keys.get("version.save").unwrap(), &None);
         assert_eq!(keys.get("project.open").unwrap(), &None, "not in the list = no key");
         assert!(!keys.contains_key("not.a.menu.item"));
-        assert!(parse_menu_shortcuts(&[MenuShortcut { id: "export.pdf".into(), keys: Some("nope".into()) }]).is_err());
+    }
+
+    #[test]
+    fn menu_shortcuts_ignore_unknown_ids_and_keep_other_items_on_bad_text() {
+        let items = vec![
+            MenuShortcut { id: "reader.note".into(), keys: Some("not a key".into()) },
+            MenuShortcut { id: "export.pdf".into(), keys: Some("mod+ü".into()) },
+            MenuShortcut { id: "project.new".into(), keys: Some("mod+shift+n".into()) },
+            MenuShortcut { id: "version.save".into(), keys: Some("nope".into()) },
+        ];
+        let update = parse_menu_shortcuts(&items);
+        assert!(update.error.is_some(), "nope is not key text at all");
+        assert_eq!(update.keys.get("export.pdf"), Some(&None), "muda can't show this key");
+        assert_eq!(update.keys.get("project.new").unwrap().as_deref(), Some("Cmd+Shift+KeyN"));
+        assert_eq!(update.keys.get("version.save"), Some(&None));
+        assert!(!update.keys.contains_key("reader.note"), "unknown id ignored before reading");
+    }
+
+    #[test]
+    fn initial_menu_keys_take_the_standard_key_from_the_other_item() {
+        let saved = tw_core::settings::parse_tolerant("[shortcuts]\n\"export.pdf\" = [\"mod+k\"]\n").0.shortcuts;
+        let keys = initial_menu_keys(&saved);
+        assert_eq!(keys.get("export.pdf").unwrap().as_deref(), Some("Cmd+KeyK"));
+        assert_eq!(keys.get("search.palette").unwrap(), &None, "standard ⌘K moved to Export");
+        assert_eq!(keys.get("project.new").unwrap().as_deref(), Some("Cmd+Shift+KeyN"));
     }
 
     #[test]
