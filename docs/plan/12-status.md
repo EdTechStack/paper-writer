@@ -35,3 +35,6 @@ Run from the local copy `.context/12/skill` (rules without push): `.context/12/s
 | blocks-core | 1510 | ses_d491df2c6ffe1O4awh7IFhDrGI |
 | letters | 1511 | ses_d491def34ffe3p0Z3LPpellbXj |
 | blank-typst | 1512 | ses_d491dfff9ffebC72tFwjbc9T79 |
+
+2026-12-27: the Mac's battery ran empty and it restarted at 12:18; all three workers stopped. Resumed at 18:08 in the same sessions.
+After a restart: `ps aux | grep 'opencode run'`, then `launch.sh .context/12/run <slice> <session> .context/12/skill/continue.md`.
