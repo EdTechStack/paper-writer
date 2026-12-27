@@ -11,7 +11,7 @@ Typst engine needs a components release then.
 ## Slices
 | Slice | Wave | State | Branch |
 |---|---|---|---|
-| blocks-core | 1 | merged (2637604); review fixes running | `12/blocks-core` |
+| blocks-core | 1 | merged, review fixes too | `12/blocks-core` |
 | letters | 1 | merged (52daf8e) | `12/letters` |
 | blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
 | insert | 2 | running | `12/insert` |
