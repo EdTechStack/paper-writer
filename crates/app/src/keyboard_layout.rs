@@ -87,7 +87,6 @@ const US_KEYS: &[(&str, &str, &str)] = &[
     ("KeyL", "l", "L"),
     ("Semicolon", ";", ":"),
     ("Quote", "'", "\""),
-    ("IntlBackslash", "<", ">"),
     ("KeyZ", "z", "Z"),
     ("KeyX", "x", "X"),
     ("KeyC", "c", "C"),
@@ -190,6 +189,7 @@ pub fn key_codes(shape: KeyboardShape) -> Vec<&'static str> {
         "KeyG",
         "KeyH",
         "KeyJ",
+        "KeyK",
         "KeyL",
         "Semicolon",
         "Quote",
@@ -202,6 +202,9 @@ pub fn key_codes(shape: KeyboardShape) -> Vec<&'static str> {
 }
 
 fn us_label(code: &str) -> Option<(&'static str, &'static str)> {
+    if code == "IntlBackslash" {
+        return Some(("<", ">"));
+    }
     US_KEYS.iter().find(|(c, _, _)| *c == code).map(|(_, a, b)| (*a, *b))
 }
 
@@ -838,6 +841,29 @@ mod tests {
 
     fn label<'a>(layout: &'a KeyboardLayout, code: &str) -> Option<(&'a str, &'a str)> {
         layout.keys.iter().find(|k| k.code == code).map(|k| (k.label.as_str(), k.shifted.as_str()))
+    }
+
+    #[test]
+    fn every_table_code_is_in_the_key_list_and_nothing_repeats() {
+        let ansi = key_codes(KeyboardShape::Ansi);
+        let iso = key_codes(KeyboardShape::Iso);
+        let jis = key_codes(KeyboardShape::Jis);
+        assert_eq!(ansi.len(), 48, "47 printing keys + Space");
+        assert_eq!(iso.len(), 49, "48 printing keys + Space");
+        for (codes, shape) in [(&ansi, KeyboardShape::Ansi), (&iso, KeyboardShape::Iso), (&jis, KeyboardShape::Jis)] {
+            assert_eq!(codes.iter().filter(|c| **c == "Space").count(), 1, "{shape:?}");
+            let mut sorted = codes.clone();
+            sorted.sort();
+            sorted.dedup();
+            assert_eq!(sorted.len(), codes.len(), "{shape:?} has a repeated code");
+        }
+        for (code, _, _) in US_KEYS {
+            assert!(ansi.contains(code), "US code {code} missing in ANSI");
+            assert!(iso.contains(code), "US code {code} missing in ISO");
+        }
+        for (code, _, _) in DE_KEYS {
+            assert!(iso.contains(code), "DE code {code} missing in ISO");
+        }
     }
 
     #[test]
