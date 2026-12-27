@@ -16,7 +16,10 @@ The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 ## Design agent
 | Agent id | State |
 |---|---|
-| a79097b33db368d96 | 20A–20M shown to the owner; first owner round (2026-12-27, see the issue file) being drawn |
+| a79097b33db368d96 | 20A–20M shown to the owner; first owner round drawn and shown again (2026-12-27); waits for approval |
+
+**Follow the rule, not the board:** ↩ is a fixed key (20A side frame shows it as used); section dots stand on the text's left edge (20A has one
+2 px off); the computer's name comes from `~/lib/platform`, not from 20E. Old pictures: `.context/13/design/round1`.
 
 ## Slices
 | Slice | Wave | Port | Session | State |
