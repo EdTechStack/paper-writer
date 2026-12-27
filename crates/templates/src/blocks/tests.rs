@@ -522,3 +522,28 @@ fn git_status_of_a_project_is_unchanged_after_editing_and_deleting_a_block() {
 // keep unused helper import quiet on cfg paths
 #[allow(dead_code)]
 fn _touch(_: &Utc) {}
+
+#[test]
+fn markers_utf16_gives_the_rust_field_rule_with_utf16_ranges() {
+    // 😀 is two UTF-16 code units. Math, code and raw text never hold fields.
+    let text = "😀 Hi ⟦Name⟧ $⟦x⟧$ #code(`⟦y⟧`) ⟦Name⟧ ⟦Service period⟧";
+    let got = markers_utf16(BlockSyntax::Plain, text);
+    let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["Name", "x", "y", "Name", "Service period"]);
+
+    let typst = "😀 Hi ⟦Name⟧ $⟦x⟧$ `⟦y⟧` ⟦Name⟧ ⟦Service period⟧";
+    let got = markers_utf16(BlockSyntax::Typst, typst);
+    let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["Name", "Name", "Service period"]);
+    // Slice by the reported UTF-16 offsets, as the UI does.
+    let units: Vec<u16> = typst.encode_utf16().collect();
+    let first = &got[0];
+    let slice = String::from_utf16(&units[first.from as usize..first.to as usize]).unwrap();
+    assert_eq!(slice, "⟦Name⟧");
+    assert_eq!(first.from, 6);
+
+    let latex = "Hi ⟦Name⟧ $⟦x⟧$ \\verb|⟦y⟧| ⟦Service period⟧";
+    let got = markers_utf16(BlockSyntax::Latex, latex);
+    let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
+    assert_eq!(names, ["Name", "Service period"]);
+}

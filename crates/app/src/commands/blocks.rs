@@ -3,8 +3,8 @@
 
 use tauri::State;
 use templates::blocks::{
-    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockRender, BlockRenderRequest,
-    BlockSaveOutcome, BlockSaveRequest,
+    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockMarker, BlockRender,
+    BlockRenderRequest, BlockSaveOutcome, BlockSaveRequest, BlockSyntax,
 };
 use tw_core::AppResult;
 
@@ -16,6 +16,15 @@ use crate::state::AppState;
 #[specta::specta]
 pub async fn blocks_list(state: State<'_, AppState>) -> AppResult<Vec<BlockEntry>> {
     svc::list(&state).await
+}
+
+/// Field markers in block text for a syntax, with UTF-16 ranges. Math, code
+/// and raw text hold no fields; the save sheet asks this rule before it turns
+/// words into a field.
+#[tauri::command]
+#[specta::specta]
+pub async fn blocks_text_markers(syntax: BlockSyntax, text: String) -> AppResult<Vec<BlockMarker>> {
+    Ok(svc::text_markers(syntax, &text))
 }
 
 /// Check the selection in the open document: complete range, syntax, text,

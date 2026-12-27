@@ -171,6 +171,12 @@ export const commands = {
 	/**  Saved blocks plus damaged and newer-schema files, each as an entry. */
 	blocksList: () => typedError<BlockEntry[], AppError>(__TAURI_INVOKE("blocks_list")),
 	/**
+	 *  Field markers in block text for a syntax, with UTF-16 ranges. Math, code
+	 *  and raw text hold no fields; the save sheet asks this rule before it turns
+	 *  words into a field.
+	 */
+	blocksTextMarkers: (syntax: BlockSyntax, text: string) => typedError<BlockMarker[], AppError>(__TAURI_INVOKE("blocks_text_markers", { syntax, text })),
+	/**
 	 *  Check the selection in the open document: complete range, syntax, text,
 	 *  suggested name, needs and fields.
 	 */
@@ -906,6 +912,13 @@ export type BlockImportOutcome = { kind: "imported"; file: string; block: Block 
 { kind: "newer"; file: string; schema: number } | 
 /**  Not copied: the file is unreadable or not a block. */
 { kind: "damaged"; reason: string };
+
+/**  One field marker in block text, with UTF-16 offsets (IPC units). */
+export type BlockMarker = {
+	name: string,
+	from: number,
+	to: number,
+};
 
 /**  What a block needs from the target project. */
 export type BlockNeeds = {

@@ -107,6 +107,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::templates::templates_reveal_folder,
             // Issue 12: reusable blocks
             commands::blocks::blocks_list,
+            commands::blocks::blocks_text_markers,
             commands::blocks::blocks_check,
             commands::blocks::blocks_save,
             commands::blocks::blocks_delete,

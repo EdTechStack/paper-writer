@@ -100,6 +100,14 @@ pub struct BlockRange {
     pub to: u32,
 }
 
+/// One field marker in block text, with UTF-16 offsets (IPC units).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct BlockMarker {
+    pub name: String,
+    pub from: u32,
+    pub to: u32,
+}
+
 /// What a block needs from the target project.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct BlockNeeds {
@@ -286,6 +294,20 @@ pub(crate) fn field_name(raw: &str) -> Option<String> {
 /// Field names used in `text` for a syntax, in first-appearance order.
 pub fn fields_in_text(syntax: BlockSyntax, text: &str) -> Vec<BlockField> {
     fields_for_markers(syntax, text)
+}
+
+/// Every field marker in `text` for `syntax`, with UTF-16 ranges in source
+/// order. The same rule saving and rendering use: math, code and raw text
+/// never hold a field.
+pub fn markers_utf16(syntax: BlockSyntax, text: &str) -> Vec<BlockMarker> {
+    markers(syntax, text)
+        .into_iter()
+        .map(|m| BlockMarker {
+            name: m.name,
+            from: text[..m.range.start].encode_utf16().count() as u32,
+            to: text[..m.range.end].encode_utf16().count() as u32,
+        })
+        .collect()
 }
 
 #[cfg(test)]
