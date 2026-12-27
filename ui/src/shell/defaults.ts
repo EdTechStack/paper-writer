@@ -10,9 +10,8 @@ import { t } from "~/i18n";
 import { checkForUpdates } from "~/features/updates/store";
 import { registerAction, setFallbackAction, type ActionId } from "./actions";
 import { actionLabel, EDIT_ACTIONS } from "./keyboardMap";
-import { openShortcuts, ShortcutsSheet } from "./KeyboardShortcutsSheet";
 import { announce } from "./LiveRegion";
-import { palette, registerOverlay, settings } from "./slots";
+import { palette, settings } from "./slots";
 import { PROJECT_VIEWS, router, VIEW_LABEL } from "./router";
 import { bootstrap, projects } from "./stores";
 import { toggleInspector, toggleSidebar } from "./ui";
@@ -30,7 +29,6 @@ export function installDefaultActions() {
   if (installed) return;
   installed = true;
 
-  registerOverlay("keyboard-shortcuts", ShortcutsSheet);
   registerAction("settings.open", () => settings.open());
   registerAction("search.palette", () => palette.toggle());
   registerAction("nav.back", () => router.back());
@@ -40,7 +38,7 @@ export function installDefaultActions() {
   registerAction("view.zoom-in", () => zoomStep(zoomIn));
   registerAction("view.zoom-out", () => zoomStep(zoomOut));
   registerAction("view.zoom-reset", () => zoomStep(zoomReset));
-  registerAction("help.shortcuts", openShortcuts);
+  registerAction("help.shortcuts", () => settings.open("shortcuts"));
   // Issue 7: native menu "Check for Updates…" (same path as the row's Check Now).
   registerAction("app.check-updates", () => void checkForUpdates());
   registerAction("go.all-projects", () => router.navigate({ kind: "home", filter: "all" }));

@@ -10,7 +10,7 @@
  */
 import { setProjectNav } from "./projectNav";
 import { registerScreen, frame } from "./screens";
-import { openShortcuts } from "./KeyboardShortcutsSheet";
+import { settings } from "./slots";
 import { forceCaptionLayout, GNOME_LAYOUT, KDE_LAYOUT, LEFT_LAYOUT, SPLIT_LAYOUT } from "./captionLayout";
 import { setSidebarCollapsed } from "./ui";
 
@@ -63,7 +63,7 @@ export function registerShellScreens() {
     setup: async () => {
       setProjectNav(MANUSCRIPT_NAV());
       await frame();
-      openShortcuts();
+      settings.open("shortcuts");
     },
   });
 

@@ -72,13 +72,10 @@ describe("keyboard map on a PC", () => {
     expect(all).not.toMatch(/[⌘⌥⇧⌃⌫⎋↩⇥−]|Ctrl\+Alt/);
   });
 
-  it("lists full screen and undo, not Quick Look (16D)", () => {
-    const rows = store.shortcutGroups().flatMap((g) => g.rows);
-    const keys = (id: string) => rows.find((r) => r.id === id)?.keys;
-    expect(keys("view.fullscreen")).toEqual(["F11"]);
-    expect(keys("editor.undo-redo")).toEqual(["Ctrl+Z", "Ctrl+Y"]);
-    expect(keys("editor.heading")).toEqual(["Alt+1", "–", "Alt+4"]);
-    expect(rows.find((r) => r.id === "reader.quick-look")).toMatchObject({ label: "Open paper", keys: ["Enter"] });
+  it("uses F11 for full screen and Alt+K for Keyboard Shortcuts", () => {
+    expect(store.SHORTCUTS["view.fullscreen"]).toBe("F11");
+    expect(store.SHORTCUTS["help.shortcuts"]).toBe("Alt+K");
+    expect(store.SHORTCUTS["export.pdf"]).toBe("Ctrl+Shift+E");
   });
 
   it("clears CodeMirror's keys that would swallow AltGr or Back/Forward", () => {

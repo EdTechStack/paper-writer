@@ -4,7 +4,6 @@
  * store so every label follows a change at once.
  */
 import { createStore, produce } from "solid-js/store";
-import { t } from "~/i18n";
 import { call, commands, events, type Result } from "~/ipc/client";
 import type { AppError } from "~/ipc/client";
 import { isMac, platform, type Platform } from "~/lib/platform";
@@ -18,7 +17,6 @@ import {
   isTextTarget,
   type Command,
   type CommandPlace,
-  type ShortcutGroup,
 } from "./keyboardMap";
 import { normalizeKeyText, parseKeyText, writeKeyText } from "./keyText";
 
@@ -557,166 +555,6 @@ export function pauseShortcuts(): () => void {
   };
 }
 
-
-// ── Keyboard Shortcuts sheet rows (12A; replaced by the page in wave 2) ──────
-/** One row of the sheet. `actions` borrow their keys from the store; `keys` are fixed labels. */
-export type SheetRow = {
-  id: string;
-  label: string;
-  actions?: readonly string[];
-  keys?: readonly string[];
-  /** Show the first and last key of a range with a dash between (`⌘1 – ⌘8`). */
-  range?: boolean;
-};
-export type SheetGroup = { group: ShortcutGroup; title: string; rows: SheetRow[] };
-export type ShortcutRow = { id: string; label: string; keys: string[]; actions?: string[] };
-
-/** Rows the Mac sheet does not list (artboard 16D). */
-const pcOnly = (row: SheetRow): SheetRow[] => (isMac ? [] : [row]);
-
-/** Two columns, top to bottom (artboard 12A). */
-function sheetColumns(): ReadonlyArray<ReadonlyArray<SheetGroup>> {
-  return [
-    [
-      {
-        group: "general",
-        title: t("shell.shortcuts.group.general"),
-        rows: [
-          { id: "search.palette", label: t("shell.shortcuts.row.searchEverything"), actions: ["search.palette"] },
-          { id: "search.contextual", label: t("shell.shortcuts.row.find"), actions: ["search.contextual"] },
-          { id: "project.new", label: t("shell.shortcuts.row.newProject"), actions: ["project.new"] },
-          { id: "project.open", label: t("shell.shortcuts.row.open"), actions: ["project.open"] },
-          { id: "settings.open", label: t("shell.shortcuts.row.settings"), actions: ["settings.open"] },
-          { id: "help.shortcuts", label: t("shell.shortcuts.row.shortcuts"), actions: ["help.shortcuts"] },
-          { id: "window.close", label: t("shell.shortcuts.row.close"), actions: ["window.close"] },
-        ],
-      },
-      {
-        group: "navigation",
-        title: t("shell.shortcuts.group.navigation"),
-        rows: [
-          { id: "nav.back-forward", label: t("shell.shortcuts.row.backForward"), actions: ["nav.back", "nav.forward"] },
-          {
-            id: "go.areas", label: t("shell.shortcuts.row.goToArea"),
-            actions: ["go.library", "go.reading", "go.notes", "go.manuscript", "go.frontmatter", "go.citations", "go.history", "go.export"],
-            range: true,
-          },
-          { id: "go.all-projects", label: t("shell.shortcuts.row.allProjects"), actions: ["go.all-projects"] },
-          { id: "go.quick-open", label: t("shell.shortcuts.row.quickOpen"), actions: ["go.quick-open"] },
-          { id: "go.file-step", label: t("shell.shortcuts.row.fileStep"), actions: ["go.file-back", "go.file-forward"] },
-          { id: "view.toggle-sidebar", label: t("shell.shortcuts.row.sidebar"), actions: ["view.toggle-sidebar"] },
-          { id: "view.toggle-inspector", label: t("shell.shortcuts.row.inspector"), actions: ["view.toggle-inspector"] },
-          { id: "view.preview-window", label: t("shell.shortcuts.row.previewWindow"), actions: ["view.preview-window"] },
-          ...pcOnly({ id: "view.fullscreen", label: t("shell.shortcuts.row.fullScreen"), actions: ["view.fullscreen"] }),
-        ],
-      },
-      {
-        group: "history",
-        title: t("shell.shortcuts.group.history"),
-        rows: [
-          { id: "version.save", label: t("shell.shortcuts.row.saveMilestone"), actions: ["version.save"] },
-          { id: "history.change-step", label: t("shell.shortcuts.row.changeStep"), actions: ["history.next-change", "history.previous-change"] },
-        ],
-      },
-    ],
-    [
-      {
-        group: "writing",
-        title: t("shell.shortcuts.group.writing"),
-        rows: [
-          ...pcOnly({ id: "editor.undo-redo", label: t("shell.shortcuts.row.undoRedo"), keys: [KEY_LABELS.undo, KEY_LABELS.redo] }),
-          { id: "editor.bold-italic", label: t("shell.shortcuts.row.boldItalic"), actions: ["editor.bold", "editor.italic"] },
-          {
-            id: "editor.heading", label: t("shell.shortcuts.row.heading"),
-            actions: ["editor.heading-1", "editor.heading-2", "editor.heading-3", "editor.heading-4"],
-            range: true,
-          },
-          { id: "editor.figure", label: t("shell.shortcuts.row.figure"), actions: ["editor.figure"] },
-          { id: "editor.comment", label: t("shell.shortcuts.row.comment"), actions: ["editor.comment"] },
-          { id: "editor.cite", label: t("shell.shortcuts.row.cite"), keys: ["@"] },
-          { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), actions: ["editor.quick-fix"] },
-          { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), actions: ["editor.spelling"] },
-          { id: "editor.definition", label: t("shell.shortcuts.row.definition"), actions: ["editor.definition"] },
-          { id: "export.pdf", label: t("shell.shortcuts.row.exportPdf"), actions: ["export.pdf"] },
-        ],
-      },
-      {
-        group: "research",
-        title: t("shell.shortcuts.group.research"),
-        rows: [
-          { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), actions: ["library.add-paper"] },
-          { id: "note.new", label: t("shell.shortcuts.row.newNote"), actions: ["note.new"] },
-          { id: "reader.quick-look", label: t("shell.shortcuts.row.quickLook"), keys: isMac ? [KEY_LABELS.enter, "Space"] : [KEY_LABELS.enter] },
-          { id: "view.zoom", label: t("shell.shortcuts.row.zoom"), actions: ["view.zoom-in", "view.zoom-out", "view.zoom-reset"] },
-          { id: "reader.paper-step", label: t("shell.shortcuts.row.paperStep"), actions: ["reader.next-paper", "reader.previous-paper"] },
-          { id: "reader.go-to-page", label: t("shell.shortcuts.row.goToPage"), actions: ["reader.go-to-page"] },
-          {
-            id: "reader.highlight-color", label: t("shell.shortcuts.row.highlightColor"),
-            actions: ["reader.highlight-1", "reader.highlight-2", "reader.highlight-3", "reader.highlight-4"],
-            range: true,
-          },
-          { id: "reader.note-quote", label: t("shell.shortcuts.row.noteQuote"), actions: ["reader.note", "reader.quote"] },
-          { id: "reading.queue-move", label: t("shell.shortcuts.row.queueMove"), actions: ["reading.move-up", "reading.move-down"] },
-        ],
-      },
-    ],
-  ];
-}
-
-/** Key caps of a row: bound keys come from the store, so they cannot drift. */
-function rowKeys(row: SheetRow): string[] {
-  if (row.actions) {
-    const keys = row.actions.flatMap((id) => {
-      const label = SHORTCUTS[id]?.split(" / ")[0];
-      return label ? [label] : [];
-    });
-    if (row.range && keys.length > 1) return [keys[0]!, "–", keys[keys.length - 1]!];
-    return keys;
-  }
-  return (row.keys ?? []).filter((k) => k !== undefined && k !== "");
-}
-
-/** The sheet's two columns, grouped and in reading order. */
-export function shortcutColumns(): Array<Array<{ group: ShortcutGroup; title: string; rows: ShortcutRow[] }>> {
-  return sheetColumns().map((column) =>
-    column.map((group) => ({
-      group: group.group,
-      title: group.title,
-      rows: group.rows.map((row) => ({
-        id: row.id,
-        label: row.label,
-        keys: rowKeys(row),
-        ...(row.actions ? { actions: [...row.actions] } : {}),
-      })),
-    })),
-  );
-}
-
-/** Flat reading order (tests, the palette's "Keyboard Shortcuts" action). */
-export function shortcutGroups() {
-  return shortcutColumns().flat();
-}
-
-/** Filter rows for the sheet's search field (label or key sequence); empty groups drop out. */
-export function filterShortcutColumns(query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return shortcutColumns();
-  return shortcutColumns()
-    .map((column) =>
-      column
-        .map((group) => ({
-          ...group,
-          rows: group.rows.filter((r) => r.label.toLowerCase().includes(q) || r.keys.join(" ").toLowerCase().includes(q)),
-        }))
-        .filter((group) => group.rows.length > 0),
-    )
-    .filter((column) => column.length > 0);
-}
-
-/** Rows as one list (search results, tests). */
-export function filterShortcutGroups(query: string) {
-  return filterShortcutColumns(query).flatMap((column) => column.flatMap((group) => group.rows));
-}
 
 // ── Matching ─────────────────────────────────────────────────────────────────
 type KeyLike = Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey"> & {

@@ -1,0 +1,87 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { DE_ISO, FR_ISO, US_ANSI } from "./testLayouts";
+
+let model: typeof import("../model");
+let keyboard: typeof import("../keyboardModel");
+let commands: typeof import("~/shell/keyboardMap").COMMANDS;
+
+beforeAll(async () => {
+  vi.resetModules();
+  vi.stubEnv("VITE_TW_PLATFORM", "windows");
+  model = await import("../model");
+  keyboard = await import("../keyboardModel");
+  ({ COMMANDS: commands } = await import("~/shell/keyboardMap"));
+});
+afterAll(() => vi.unstubAllEnvs());
+
+const modsKeyText = (m: import("../keyboardModel").Mods) =>
+  ["mod", "ctrl", "alt", "shift"].filter((t) => m[t as keyof import("../keyboardModel").Mods]).join("+");
+
+function expectPlacement(text: string, keyId: string, mods: string, layout = DE_ISO) {
+  const kb = keyboard.buildKeyboard(layout);
+  const p = keyboard.resolveKeyText(text, kb);
+  expect(p, text).not.toBeNull();
+  expect(p!.keyId, text).toBe(keyId);
+  expect(modsKeyText(p!.mods), text).toBe(mods);
+}
+
+describe("keyboard picture placement on Windows and Linux", () => {
+  for (const [name, layout] of [
+    ["US PC", US_ANSI],
+    ["German PC", DE_ISO],
+    ["French PC", FR_ISO],
+  ] as const) {
+    it(`places every PC command key text on ${name} or gives a reason`, () => {
+      const kb = keyboard.buildKeyboard(layout);
+      for (const cmd of commands) {
+        for (const text of cmd.defaults.windows ?? []) {
+          const p = keyboard.resolveKeyText(text, kb);
+          if (!p) {
+            expect(keyboard.placementReason(text, kb), `${cmd.id} ${text}`).not.toBe("");
+            continue;
+          }
+          expect(kb.byId.has(p.keyId), `${cmd.id} ${text}`).toBe(true);
+        }
+      }
+    });
+  }
+
+  it("German PC: AltGr signs sit on Ctrl+Alt and shifted signs need Shift", () => {
+    expectPlacement("mod+@", "code:KeyQ", "mod+alt");
+    expectPlacement("mod+\\", "code:Minus", "mod+alt");
+    expectPlacement("mod+[", "code:Digit8", "mod+alt");
+    expectPlacement("mod+]", "code:Digit9", "mod+alt");
+    expectPlacement("mod+{", "code:Digit7", "mod+alt");
+    expectPlacement("mod+}", "code:Digit0", "mod+alt");
+    expectPlacement("mod+~", "code:BracketRight", "mod+alt");
+    expectPlacement("mod+|", "code:IntlBackslash", "mod+alt");
+    expectPlacement("mod+;", "code:Comma", "mod+shift");
+    expectPlacement("mod+/", "code:Digit7", "mod+shift");
+    expectPlacement("mod++", "code:BracketRight", "mod");
+    expectPlacement("mod+-", "code:Slash", "mod");
+    expectPlacement("alt+left", "fixed:left", "alt");
+    expectPlacement("f11", "fixed:F11", "");
+  });
+
+  it("French PC: brackets, @ and braces are on AltGr", () => {
+    expectPlacement("mod+[", "code:Digit5", "mod+alt", FR_ISO);
+    expectPlacement("mod+]", "code:Minus", "mod+alt", FR_ISO);
+    expectPlacement("mod+@", "code:Digit0", "mod+alt", FR_ISO);
+    expectPlacement("mod+{", "code:Digit4", "mod+alt", FR_ISO);
+    expectPlacement("mod+}", "code:Equal", "mod+alt", FR_ISO);
+    expectPlacement("mod+\\", "code:Digit8", "mod+alt", FR_ISO);
+    expectPlacement("mod+~", "code:Digit2", "mod+alt", FR_ISO);
+  });
+
+  it("writes PC labels and the AltGr refusal", () => {
+    const kb = keyboard.buildKeyboard(DE_ISO);
+    const q = kb.byId.get("code:KeyQ")!;
+    expect(keyboard.keyTextForLayerKey(q, keyboard.makeMods({ mod: true, alt: true }), kb)).toBeNull();
+    expect(model.refusalText({ reason: "plain-letter", key: "b" })).toBe(
+      "B alone must still type a “b”. Add Ctrl or Alt.",
+    );
+    expect(model.refusalText({ reason: "altgr", key: "mod+alt+q" })).toBe(
+      "Ctrl+Alt is AltGr, which types @ { [ ] }. Try Ctrl+Shift.",
+    );
+  });
+});
