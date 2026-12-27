@@ -13,7 +13,7 @@ Typst engine needs a components release then.
 |---|---|---|---|
 | blocks-core | 1 | running | `12/blocks-core` |
 | letters | 1 | running | `12/letters` |
-| blank-typst | 1 | running | `12/blank-typst` |
+| blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
 | insert | 2 | waits for blocks-core | `12/insert` |
 | save-sheet | 2 | waits for blocks-core | `12/save-sheet` |
 | unfilled | 2 | waits for blocks-core, letters | `12/unfilled` |
