@@ -425,6 +425,39 @@ async fn typography_copies_a_picked_font_file_and_bad_files_change_nothing() {
 }
 
 #[tokio::test]
+async fn typography_reports_missing_faces_of_a_single_picked_file() {
+    let d = demo();
+    let folder = tempfile::tempdir().unwrap();
+    let font = folder.path().join("X-Regular.ttf");
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+    std::fs::copy(fixture, &font).unwrap();
+    let f = set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.missing_faces, ["bold", "italic", "bold italic"]);
+    assert!(!d.thesis_root.join("fonts/TW-Test-Serif-Bold.ttf").exists());
+    let again = get(&d.state, d.thesis).await.unwrap();
+    assert_eq!(again.typography.missing_faces, ["bold", "italic", "bold italic"]);
+}
+
+#[tokio::test]
+async fn typography_accepts_a_variable_font_in_typst() {
+    let d = demo();
+    let folder = tempfile::tempdir().unwrap();
+    let font = folder.path().join("X-Regular.ttf");
+    std::fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestMovable-Regular.ttf"),
+        &font,
+    )
+    .unwrap();
+    let f = set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Movable");
+    assert_eq!(f.typography.missing_faces, ["italic", "bold italic"]);
+    d.state.write.get(&d.state, d.thesis).unwrap().flush().await.unwrap();
+    assert!(read(&d.thesis_root, "template.typ").contains("body-font: \"TW Test Movable\""));
+    assert!(d.thesis_root.join("fonts/TW-Test-Movable-Regular.ttf").is_file());
+}
+
+#[tokio::test]
 async fn parse_errors_freeze_the_form() {
     let d = demo();
     let session = d.state.write.get(&d.state, d.thesis).unwrap();

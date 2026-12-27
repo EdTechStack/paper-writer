@@ -58,24 +58,26 @@ pub fn default_engine(state: &AppState) -> EngineKind {
 }
 
 /// `projects_create` (00C → Create).
-pub async fn create(state: &AppState, mut params: CreateProjectParams) -> AppResult<ProjectSummary> {
+pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<ProjectSummary> {
     let parent = parent_dir(state, params.location.as_deref());
-    let manifest = templates::registry::manifest(&state.paths.components, &params.template_id).map(|(m, _)| m);
-    let font = match &manifest {
-        Some(manifest) => crate::services::fonts::plan_for_create(&state.components, manifest, &mut params)?,
-        None => None,
-    };
-    let req = ScaffoldRequest {
-        params: params.clone(),
-        profile: state.profile(),
-        components_dir: state.paths.components.clone(),
-        citation_style: state.settings().citations.default_style.clone(),
-    };
     let author = author(state);
     let store = state.store.clone();
     let now = state.now();
     let p2 = params.clone();
+    let components = state.components.clone();
+    let components_dir = state.paths.components.clone();
+    let profile = state.profile();
+    let default_style = state.settings().citations.default_style.clone();
     let (summary, root) = blocking(move || {
+        // Font planning (folder / system scans) and scaffolding are disk work:
+        // keep them off the async thread. A typical font answers without any scan.
+        let manifest = templates::registry::manifest(&components_dir, &p2.template_id).map(|(m, _)| m);
+        let mut p2 = p2;
+        let font = match &manifest {
+            Some(manifest) => crate::services::fonts::plan_for_create(&components, manifest, &mut p2)?,
+            None => None,
+        };
+        let req = ScaffoldRequest { params: p2.clone(), profile, components_dir, citation_style: default_style };
         // The template decides main file and `[engine.latex]` (compiler, bibliography tool).
         let mut scaffold = scaffold_project(&req)?;
         if let (Some(plan), Some(manifest)) = (&font, &manifest) {

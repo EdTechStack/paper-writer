@@ -502,7 +502,8 @@ async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
     assert!(settings.contains("\\twset{body-font-family}{TW Test Serif}"), "{settings}");
     assert!(settings.contains("\\twset{body-font}{}"), "{settings}");
     assert!(settings.contains("\\twset{body-font-regular}{TW-Test-Serif-Regular.ttf}"), "{settings}");
-    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/]"), "{settings}");
+    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/"), "{settings}");
+    assert!(settings.contains("BoldFont=TW-Test-Serif-Bold.ttf"), "{settings}");
     assert!(settings.contains("\\twset{body-size}{11.5}"), "{settings}");
     // Reading the form reports 11.5 (not the old 11 default).
     let again = get(&d.state, d.id).await.unwrap();
@@ -523,6 +524,22 @@ async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
     assert!(settings.contains("\\twset{body-font}{Libertinus Serif}"), "{settings}");
     assert!(!settings.contains("tw-project-font-start"), "{settings}");
     assert!(!settings.contains("\\twset{body-font-regular}{TW"), "{settings}");
+}
+
+#[tokio::test]
+async fn latex_set_typography_refuses_variable_fonts() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let before = read(&d.root, "settings.tex");
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestMovable-Regular.ttf");
+    let err =
+        set_typography(&d.state, d.id, Some(fixture.to_string_lossy().into_owned()), None, None).await.unwrap_err();
+    assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+    assert_eq!(
+        err.message,
+        "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files."
+    );
+    assert_eq!(read(&d.root, "settings.tex"), before);
+    assert!(!d.root.join("fonts").exists());
 }
 
 #[tokio::test]

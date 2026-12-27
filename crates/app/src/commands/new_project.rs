@@ -31,6 +31,10 @@ pub struct NewProjectPreview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub reason: Option<String>,
+    /// Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub missing_faces: Vec<String>,
 }
 
 /// What each project kind is, how long it usually is and what it contains.

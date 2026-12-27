@@ -171,22 +171,27 @@ impl PreviewState {
         rx.await.unwrap_or_else(|_| Err(AppError::cancelled()))
     }
 
-    async fn render(self: &Arc<Self>, ctx: Ctx, mut params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+    async fn render(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
         let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id)
             .ok_or_else(|| AppError::not_found(format!("Template {} is not installed", params.template_id)))?;
-        // The page shows a chosen installed font or font file before the project
-        // exists: the same plan puts the faces into the scratch `fonts/` folder.
-        let font = crate::services::fonts::plan_for_create(&ctx.components, &manifest, &mut params)?;
-        let req = ScaffoldRequest {
-            params: params.clone(),
-            profile: ctx.profile.clone(),
-            components_dir: ctx.components_dir.clone(),
-            citation_style: ctx.default_style.clone(),
-        };
-        let mut scaffold = crate::services::blocking(move || templates::scaffold_project(&req)).await?;
-        if let Some(plan) = &font {
-            crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, &manifest);
-        }
+        // Font planning (folder / system scans) and scaffolding are disk work:
+        // keep them off the async thread. A typical font answers without any scan.
+        let (components, profile, components_dir, default_style) =
+            (ctx.components.clone(), ctx.profile.clone(), ctx.components_dir.clone(), ctx.default_style.clone());
+        let manifest_for_font = manifest.clone();
+        let (params, scaffold, font) = crate::services::blocking(move || {
+            let mut params = params;
+            let font = crate::services::fonts::plan_for_create(&components, &manifest_for_font, &mut params)?;
+            let req =
+                ScaffoldRequest { params: params.clone(), profile, components_dir, citation_style: default_style };
+            let mut scaffold = templates::scaffold_project(&req)?;
+            if let Some(plan) = &font {
+                crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, &manifest_for_font);
+            }
+            Ok((params, scaffold, font))
+        })
+        .await?;
+        let missing_faces = font.as_ref().map(|p| p.missing_faces.clone()).unwrap_or_default();
         let variant = selected_variant(&manifest, &params)?;
         let installed = templates::registry::latest_installed(&ctx.components_dir, &params.template_id).is_some();
         let bin = engine_host::engine_binary_path(&ctx.components_dir, &scaffold.engine_version);
@@ -200,15 +205,19 @@ impl PreviewState {
             } else {
                 "Typst is not installed".to_string()
             };
-            return ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(reason));
+            let mut preview = ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(reason))?;
+            preview.missing_faces = missing_faces;
+            return Ok(preview);
         }
-        match self.render_live(&ctx, &params, scaffold, &manifest, bin).await {
-            Ok(preview) => Ok(preview),
+        let mut preview = match self.render_live(&ctx, &params, scaffold, &manifest, bin).await {
+            Ok(preview) => preview,
             Err(e) => {
                 tracing::warn!(error = %e, template = %params.template_id, "New Project live preview failed; using the ready-made picture");
-                ready_made(&ctx, &params, &manifest, variant.as_deref(), Some("Live preview failed".into()))
+                ready_made(&ctx, &params, &manifest, variant.as_deref(), Some("Live preview failed".into()))?
             }
-        }
+        };
+        preview.missing_faces = missing_faces;
+        Ok(preview)
     }
 
     async fn render_live(
@@ -306,7 +315,7 @@ impl PreviewState {
             pages.push(NewProjectPreviewPage { key, label, image: data_url(png) });
         }
         drop(scratch);
-        Ok(NewProjectPreview { live: true, sample: true, pages, reason: None })
+        Ok(NewProjectPreview { live: true, sample: true, pages, reason: None, missing_faces: Vec::new() })
     }
 
     #[cfg(test)]
@@ -344,6 +353,7 @@ fn ready_made(
             image: data_url(png),
         }],
         reason,
+        missing_faces: Vec::new(),
     })
 }
 
@@ -684,14 +694,62 @@ mod tests {
             return;
         }
         let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+        let folder = tempfile::tempdir().unwrap();
+        let font = folder.path().join("X-Regular.ttf");
+        std::fs::copy(fixture, &font).unwrap();
         let mut p = params("plain-report", None, ProjectKind::MastersThesis, EngineKind::Typst);
         p.citation_style = Some("apa".into());
-        p.body_font = Some(fixture.to_string_lossy().into_owned());
+        p.body_font = Some(font.to_string_lossy().into_owned());
         p.body_size = Some(11.5);
         let preview = preview(&state, p).await.unwrap();
         assert!(preview.live && preview.sample, "{preview:?}");
         assert!(!preview.pages.is_empty());
+        assert_eq!(preview.missing_faces, ["bold", "italic", "bold italic"]);
         assert!(!scratch_path(&state).exists());
+        close(&state).await.unwrap();
+    }
+
+    /// Warm preview time with a typical font vs an installed font (printed with `--nocapture`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn warm_preview_time_typical_and_installed_font() {
+        if !engine_ready() {
+            return;
+        }
+        let (_tmp, state) = test_state();
+        if !install(&state, &["fonts-thesis"]).await {
+            return;
+        }
+        let mut typical = params("plain-report", None, ProjectKind::MastersThesis, EngineKind::Typst);
+        typical.citation_style = Some("apa".into());
+        typical.body_font = Some("Libertinus Serif".into());
+        typical.body_size = Some(11.5);
+        let first = preview(&state, typical.clone()).await.unwrap();
+        assert!(first.live, "{first:?}");
+        let t = std::time::Instant::now();
+        let warm = preview(&state, typical).await.unwrap();
+        let typical_ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(warm.live);
+
+        let list = crate::services::fonts::list(&state, None, Some("plain-report".into())).await.unwrap();
+        let installed = list
+            .families
+            .iter()
+            .find(|f| f.installed && !f.bundled && !f.typical && !f.in_project && f.files.regular.is_some())
+            .unwrap_or_else(|| panic!("no installed font in {}", list.families.len()));
+        let family = installed.name.clone();
+        let mut installed_params = params("plain-report", None, ProjectKind::MastersThesis, EngineKind::Typst);
+        installed_params.citation_style = Some("apa".into());
+        installed_params.body_font = Some(family.clone());
+        installed_params.body_size = Some(11.5);
+        let first = preview(&state, installed_params.clone()).await.unwrap();
+        assert!(first.live, "installed {family}: {first:?}");
+        let t = std::time::Instant::now();
+        let warm = preview(&state, installed_params).await.unwrap();
+        let installed_ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(warm.live);
+        eprintln!(
+            "warm preview: {typical_ms:.1} ms typical (Libertinus Serif), {installed_ms:.1} ms installed ({family})"
+        );
         close(&state).await.unwrap();
     }
 }
