@@ -4,11 +4,14 @@
  */
 import { lazy } from "solid-js";
 import { registerView } from "~/shell/router";
+import { registerOverlay } from "~/shell/slots";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
+import { CitationStyleSheetHost } from "./styles/CitationStyleSheet";
 import { installCitationsNavCount, listenCitationEvents } from "./store";
 
 const CitationsView = lazy(() => import("./CitationsView").then((m) => ({ default: m.CitationsView })));
 registerView("project:citations", CitationsView);
+registerOverlay("citation-style", CitationStyleSheetHost);
 
 listenCitationEvents();
 installCitationsNavCount();
