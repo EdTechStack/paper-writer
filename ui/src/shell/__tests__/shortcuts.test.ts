@@ -278,10 +278,17 @@ describe("checkKeys", () => {
     }
   });
 
-  it("refuses Alt+key alone in the Mac editor", () => {
+  it("refuses Alt+typing key on the Mac in the editor and everywhere", () => {
     expect(checkKeys("editor.bold", "alt+e")).toMatchObject({ ok: false, reason: "alt-editor" });
+    expect(checkKeys("export.pdf", "alt+l")).toMatchObject({ ok: false, reason: "alt-editor" });
+    expect(checkKeys("version.save", "alt+5")).toMatchObject({ ok: false, reason: "alt-editor" });
+    expect(checkKeys("export.pdf", "alt+space")).toMatchObject({ ok: false, reason: "alt-editor" });
     expect(checkKeys("reader.note", "alt+e")).toMatchObject({ ok: true });
     expect(checkKeys("editor.bold", "mod+alt+e")).toMatchObject({ ok: true });
+    // Named keys that type nothing are only refused by locked keys.
+    expect(checkKeys("export.pdf", "alt+f5")).toMatchObject({ ok: true });
+    expect(checkKeys("export.pdf", "alt+home")).toMatchObject({ ok: true });
+    expect(checkKeys("export.pdf", "alt+left")).toMatchObject({ ok: false, reason: "locked-key" });
   });
 
   it("accepts a free key and reads [] as remove", () => {

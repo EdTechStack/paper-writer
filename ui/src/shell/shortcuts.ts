@@ -375,6 +375,12 @@ export type CheckResult =
 
 const ALTGR_CHARS = new Set(["@", "{", "}", "[", "]", "\\", "|", "~", "€"]);
 const F_KEY = /^F([1-9]|1[0-2])$/;
+const TYPING_CODE = /^(?:Digit[0-9]|Numpad.+|Space|Enter|Tab)$/;
+
+/** Does this combination type a character on a Mac keyboard? (Arrows and F keys do not.) */
+function typesText(combo: NonNullable<ReturnType<typeof parseKeyText>>): boolean {
+  return combo.key !== undefined || (combo.code !== undefined && TYPING_CODE.test(combo.code));
+}
 
 function lockedMatch(combo: ReturnType<typeof parseKeyText>, cmd: Command): Command | undefined {
   for (const text of [...(cmd.defaults[platformKey] ?? []), ...(cmd.outsideText?.[platformKey] ?? [])]) {
@@ -401,8 +407,12 @@ export function checkKeys(id: string, keys: string | readonly string[]): CheckRe
       // Ctrl+Alt is AltGr on Windows and Linux; so are its characters typed alone.
       if (combo.alt && !combo.bare) return { ok: false, reason: "altgr", key: text };
       if (combo.bare && combo.key && ALTGR_CHARS.has(combo.key)) return { ok: false, reason: "altgr", key: text };
-    } else if (combo.bare && combo.alt && (cmd.place === "editor" || cmd.place === "notes")) {
-      // ⌥ + key alone types a special character in the editor on the Mac.
+    } else if (
+      combo.bare && combo.alt && typesText(combo) &&
+      cmd.place !== "reader" && cmd.place !== "history"
+    ) {
+      // ⌥ + typing key alone types a special character in text on the Mac; a
+      // command that works everywhere also runs in the editor.
       return { ok: false, reason: "alt-editor", key: text };
     }
 
