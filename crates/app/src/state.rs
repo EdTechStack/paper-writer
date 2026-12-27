@@ -186,6 +186,7 @@ impl AppState {
     /// Registry changed: drop caches and tell the UI to refetch `projects_list`.
     pub fn projects_changed(&self) {
         *self.palette_projects.write().expect("palette lock") = None;
+        crate::services::browser_inbox::sync_facts(self);
         self.notifier().projects_changed();
     }
 

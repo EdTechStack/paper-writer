@@ -16,7 +16,7 @@ use pdf::PdfInfo;
 use tw_core::{AppError, AppResult};
 
 use super::bibtex_file;
-use super::meta::{AuthorEvidence, Meta, clean_text, split_name};
+use super::meta::{AuthorEvidence, Meta, clean_text, norm_title, split_name};
 use super::parse::{self, Query};
 use super::pipeline::{
     ItemOptions, Pipeline, authors_from_meta, blocking, meta_of_paper, paper_from_meta, pdf_info, verify_pdf,
@@ -31,6 +31,7 @@ pub const CHECK_DETAILS: &str = "Check details";
 pub const DIFFERENT_PAPER: &str = "This PDF belongs to a different paper";
 pub const COULD_NOT_DOWNLOAD: &str = "Couldn't download the PDF";
 pub const NOTHING_TO_SAVE: &str = "No paper found to save";
+pub const ENTRY_NOT_CHANGED: &str = "Already in your library. Its entry was not changed.";
 
 /// What the page says about its paper (protocol `PagePaper`, without protocol types).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -255,7 +256,17 @@ async fn check_pdf(pdf: &BrowserPdf) -> AppResult<CheckedPdf> {
 fn apply_entry(paper: &mut PaperFile, src: EntrySource) {
     match src {
         EntrySource::Meta { meta, .. } => {
-            meta.apply_to(paper);
+            paper.title = meta.title;
+            paper.authors = meta.authors;
+            paper.year = meta.year;
+            paper.venue = meta.venue;
+            paper.entry_type = meta.entry_type;
+            paper.doi = meta.doi;
+            paper.arxiv = meta.arxiv;
+            paper.url = meta.url;
+            paper.pages = meta.pages;
+            paper.abstract_text = meta.abstract_text;
+            paper.bibtex_extra = meta.extra;
         }
         EntrySource::Paper(imported) => {
             paper.title = imported.title;
@@ -272,6 +283,49 @@ fn apply_entry(paper: &mut PaperFile, src: EntrySource) {
         }
     }
     paper.needs_review = false;
+}
+
+/// Does `title` (normalized) appear in the PDF's title or first pages? Titles with
+/// four or more words match as a substring; shorter ones only as the exact candidate.
+fn title_in_pdf(title: &str, pdf: &CheckedPdf) -> bool {
+    let Some(info) = pdf.info.as_ref() else { return false };
+    let wanted = norm_title(title);
+    if wanted.is_empty() {
+        return false;
+    }
+    let candidate = info.title_candidate.as_deref().or(info.meta_title.as_deref()).map(norm_title);
+    if wanted.split_whitespace().count() >= 4 {
+        let needle = format!(" {wanted} ");
+        let pages = format!(" {} ", norm_title(&info.first_pages_text));
+        let title_text = candidate.as_deref().map(|t| format!(" {t} ")).unwrap_or_default();
+        pages.contains(&needle) || title_text.contains(&needle)
+    } else {
+        candidate.as_deref() == Some(wanted.as_str())
+    }
+}
+
+/// A PDF belongs to a different paper when its DOI differs and neither an agreeing
+/// arXiv id nor the paper's title in the PDF says it is the same work (preprint and
+/// journal versions, or a DOI quoted from a reference).
+fn pdf_conflicts(paper: &PaperFile, pdf: &CheckedPdf) -> bool {
+    if title_in_pdf(&paper.title, pdf) {
+        return false;
+    }
+    let doi_agrees = match (paper.doi.as_deref().map(normalize_doi), pdf.doi.as_deref()) {
+        (Some(a), Some(b)) if !a.is_empty() && !b.is_empty() => Some(a.as_str() == b),
+        _ => None,
+    };
+    if doi_agrees == Some(true) {
+        return false;
+    }
+    let arxiv_agrees = match (paper.arxiv.as_deref().map(normalize_arxiv), pdf.arxiv.as_deref()) {
+        (Some(a), Some(b)) if !a.is_empty() && !b.is_empty() => Some(a.as_str() == b),
+        _ => None,
+    };
+    if arxiv_agrees == Some(true) {
+        return false;
+    }
+    doi_agrees == Some(false) || arxiv_agrees == Some(false)
 }
 
 async fn resolve_pasted(pipeline: &Pipeline, pasted: &str, page_authors: &[Author], opts: &ItemOptions) -> Pasted {
@@ -423,9 +477,10 @@ impl Pipeline {
         input: &BrowserItem,
         opts: &ItemOptions,
         known: Option<&str>,
+        item_added_paper: bool,
         on_paper: &mut (dyn FnMut(&BrowserPaper) + Send),
     ) -> BrowserSaveResult {
-        match self.browser_save_inner(input, opts, known, on_paper).await {
+        match self.browser_save_inner(input, opts, known, item_added_paper, on_paper).await {
             Ok(result) => result,
             Err(e) => BrowserSaveResult::Failed(e.message),
         }
@@ -436,6 +491,7 @@ impl Pipeline {
         input: &BrowserItem,
         opts: &ItemOptions,
         known: Option<&str>,
+        item_added_paper: bool,
         on_paper: &mut (dyn FnMut(&BrowserPaper) + Send),
     ) -> AppResult<BrowserSaveResult> {
         let now = opts.now.unwrap_or_else(Utc::now);
@@ -456,33 +512,36 @@ impl Pipeline {
             None => None,
         };
         let mut paper_changed = false;
+        let mut pasted_ignored = false;
         let (citekey, created, paper, mut message) = if let Some(mut paper) = known_paper {
-            // A paper saved before with "Check details" or no entry yet can take the
-            // entry the user pastes later (same item, same paper).
+            // A pasted entry on a paper this item added replaces ours (cite key stays).
+            // On a paper that was there before, nothing is replaced.
             let pasted = input.pasted.as_deref().map(str::trim).filter(|p| !p.is_empty());
-            if (paper.needs_review || !entry_present(&paper))
-                && let Some(pasted) = pasted
-            {
-                let authors = page_authors(input.page.as_ref());
-                match resolve_pasted(self, pasted, &authors, opts).await {
-                    Pasted::Entry(src) => {
-                        let src = *src;
-                        let root = root.clone();
-                        let key = paper.citekey.clone();
-                        paper = blocking(move || {
-                            let svc = LibraryService::new(&root);
-                            let (p, _) = svc.update(&key, |p| {
-                                apply_entry(p, src);
-                                Ok(())
-                            })?;
-                            Ok(p)
-                        })
-                        .await?;
-                        paper_changed = true;
+            if let Some(pasted) = pasted {
+                if item_added_paper {
+                    let authors = page_authors(input.page.as_ref());
+                    match resolve_pasted(self, pasted, &authors, opts).await {
+                        Pasted::Entry(src) => {
+                            let src = *src;
+                            let root = root.clone();
+                            let key = paper.citekey.clone();
+                            paper = blocking(move || {
+                                let svc = LibraryService::new(&root);
+                                let (p, _) = svc.update(&key, |p| {
+                                    apply_entry(p, src);
+                                    Ok(())
+                                })?;
+                                Ok(p)
+                            })
+                            .await?;
+                            paper_changed = true;
+                        }
+                        Pasted::Offline => return Ok(BrowserSaveResult::Offline),
+                        Pasted::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
+                        Pasted::Continue => {}
                     }
-                    Pasted::Offline => return Ok(BrowserSaveResult::Offline),
-                    Pasted::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
-                    Pasted::Continue => {}
+                } else {
+                    pasted_ignored = true;
                 }
             }
             let message = (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string());
@@ -494,6 +553,8 @@ impl Pipeline {
                 EntryResolution::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
                 EntryResolution::Nothing => return Ok(BrowserSaveResult::Failed(NOTHING_TO_SAVE.into())),
             };
+            let pasted = input.pasted.as_deref().map(str::trim).is_some_and(|p| !p.is_empty());
+            let pdf_sha = pdf.as_ref().map(|p| p.sha16.clone());
             let root = root.clone();
             let opts = opts.clone();
             let (key, created, paper) = blocking(move || {
@@ -503,7 +564,8 @@ impl Pipeline {
                     EntrySource::Meta { meta, needs_review } => (paper_from_meta(&meta, now), needs_review),
                     EntrySource::Paper(paper) => (paper, false),
                 };
-                if let Some(k) = find_existing(&svc, paper.doi.as_deref(), paper.arxiv.as_deref(), None, &paper.title)?
+                if let Some(k) =
+                    find_existing(&svc, paper.doi.as_deref(), paper.arxiv.as_deref(), pdf_sha.as_deref(), &paper.title)?
                 {
                     return Ok((k.clone(), false, svc.paper(&k)?));
                 }
@@ -525,6 +587,9 @@ impl Pipeline {
             })
             .await?;
             let message = (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string());
+            if pasted && !created {
+                pasted_ignored = true;
+            }
             (key, created, paper, message)
         };
 
@@ -537,10 +602,9 @@ impl Pipeline {
         let mut outcome = if created { BrowserOutcome::Added } else { BrowserOutcome::AlreadyThere };
         let mut pdf_ok = paper.primary_pdf().is_some();
 
+        let mut conflict = false;
         if let Some(pdf) = pdf.as_ref() {
-            let entry_doi = paper.doi.as_deref().map(normalize_doi).filter(|d| !d.is_empty());
-            let conflict = matches!((entry_doi.as_deref(), pdf.doi.as_deref()),
-                (Some(a), Some(b)) if a != b);
+            conflict = pdf_conflicts(&paper, pdf);
             if conflict {
                 let (separate, added) = self.save_separate_pdf(pdf, opts, &citekey).await?;
                 match separate {
@@ -606,6 +670,9 @@ impl Pipeline {
             }
         }
 
+        if pasted_ignored && !conflict {
+            message = Some(ENTRY_NOT_CHANGED.to_string());
+        }
         let root = root.clone();
         let key = citekey.clone();
         let paper = blocking(move || LibraryService::new(&root).paper(&key)).await?;
