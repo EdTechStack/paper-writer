@@ -652,6 +652,30 @@ pub fn read_settings(path: &Path) -> (Settings, Vec<String>) {
     }
 }
 
+/// The one write path for `settings.toml`. Before the first write over a lossy file it
+/// keeps the broken original beside it (`settings.toml.broken`) so nothing the tolerant
+/// reader dropped is lost.
+pub fn write_settings(path: &Path, settings: &Settings) -> crate::AppResult<()> {
+    preserve_broken_settings(path)?;
+    let text = toml::to_string_pretty(settings)?;
+    crate::fsutil::write_atomic(path, text.as_bytes())?;
+    Ok(())
+}
+
+fn preserve_broken_settings(path: &Path) -> crate::AppResult<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+    let (_, dropped) = read_settings(path);
+    if dropped.is_empty() {
+        return Ok(());
+    }
+    let broken = path.with_file_name("settings.toml.broken");
+    std::fs::copy(path, &broken)?;
+    tracing::warn!(file = %broken.display(), dropped = ?dropped, "kept a copy of the broken settings file");
+    Ok(())
+}
+
 #[cfg(test)]
 mod live_preview_tests {
     use super::*;
@@ -928,6 +952,31 @@ show_launch_quote = false
         let bad = BTreeMap::from([("export.pdf".to_string(), Some(vec!["mod+nope".to_string()]))]);
         assert!(apply_shortcut_changes(&mut table, &bad).is_err());
         assert!(!table.contains_key("export.pdf"));
+    }
+
+    #[test]
+    fn broken_settings_file_is_copied_before_the_first_write() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.toml");
+        let broken = tmp.path().join("settings.toml.broken");
+        let text = "[general]\nshow_launch_quote = false\nopen_last_project_on_launch = \"nope\"\n";
+        std::fs::write(&path, text).unwrap();
+        let (settings, dropped) = read_settings(&path);
+        assert!(!settings.general.show_launch_quote);
+        assert_eq!(dropped.len(), 1);
+        assert!(!broken.exists(), "no copy until the first write");
+
+        let mut keep = settings.clone();
+        keep.general.show_launch_quote = true;
+        write_settings(&path, &keep).unwrap();
+        assert_eq!(std::fs::read_to_string(&broken).unwrap(), text);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(!written.contains("nope"), "bad value is gone after the write");
+
+        // A clean file does not replace the broken copy.
+        keep.general.show_launch_quote = false;
+        write_settings(&path, &keep).unwrap();
+        assert_eq!(std::fs::read_to_string(&broken).unwrap(), text);
     }
 
     #[test]
