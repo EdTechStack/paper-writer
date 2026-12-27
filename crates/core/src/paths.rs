@@ -126,6 +126,10 @@ impl Paths {
     pub fn installed_components(&self) -> PathBuf {
         self.components.join("installed.toml")
     }
+    /// `<data>/blocks/`: one small TOML file per reusable block (Issue 12).
+    pub fn blocks(&self) -> PathBuf {
+        self.data.join("blocks")
+    }
     pub fn packages(&self) -> PathBuf {
         self.components.join("packages")
     }
@@ -170,6 +174,7 @@ mod tests {
         assert_eq!(p.logs, Path::new("/state/paper-writer/logs"));
         assert_eq!(p.settings(), Path::new("/home/lena/.config/paper-writer/settings.toml"));
         assert_eq!(p.components, Path::new("/data/paper-writer/components"));
+        assert_eq!(p.blocks(), Path::new("/data/paper-writer/blocks"));
         assert_eq!(p.projects_default, Path::new("/home/lena/Thesis"));
 
         let relative = Paths::system_in(

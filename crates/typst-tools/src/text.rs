@@ -94,29 +94,76 @@ pub(crate) fn collect_prose(node: &SyntaxNode, out: &mut String) {
 }
 
 /// Escape plain text so it renders literally in markup (`*`, `_`, `#`, `@`, …).
+///
+/// Paragraphs stay paragraphs (one blank line between them); line breaks inside
+/// a paragraph become spaces. Line-start markup (`=`, `-`, `+`, `/`, `1.`) is
+/// escaped too, so plain blocks with several paragraphs render as typed.
 pub fn escape_markup(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut lines: Vec<&str> = Vec::new();
+    let flush = |lines: &mut Vec<&str>, paragraphs: &mut Vec<String>| {
+        if !lines.is_empty() {
+            let joined = lines.iter().map(|l| l.trim()).collect::<Vec<_>>().join(" ");
+            paragraphs.push(escape_paragraph(&joined));
+            lines.clear();
+        }
+    };
+    for line in normalized.split('\n') {
+        if line.trim().is_empty() {
+            flush(&mut lines, &mut paragraphs);
+        } else {
+            lines.push(line);
+        }
+    }
+    flush(&mut lines, &mut paragraphs);
+    paragraphs.join("\n\n")
+}
+
+fn escape_paragraph(text: &str) -> String {
+    let indent = text.len() - text.trim_start_matches([' ', '\t']).len();
+    let body = &text[indent..];
+    // Byte offset in `body` of the character that needs a backslash only
+    // because it starts a line/paragraph.
+    let mut start_escape = None;
+    if body.starts_with(['=', '-', '+', '/']) {
+        start_escape = Some(0);
+    } else {
+        let digits = body.bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && body.as_bytes().get(digits) == Some(&b'.') {
+            let after = body[digits + 1..].chars().next();
+            if after.is_none_or(char::is_whitespace) {
+                start_escape = Some(digits);
+            }
+        }
+    }
+    let mut out = String::with_capacity(text.len() + 8);
+    out.push_str(&text[..indent]);
+    let mut chars = body.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if start_escape == Some(at) {
+            out.push('\\');
+            out.push(c);
+            continue;
+        }
         match c {
             '\\' | '*' | '_' | '#' | '$' | '@' | '<' | '[' | ']' | '`' | '~' => {
                 out.push('\\');
                 out.push(c);
             }
             // Comments (`//`, `/*`) and shorthands (`--`, `-?`, `-1` minus, `...`).
-            '/' if matches!(chars.peek(), Some('/') | Some('*')) => {
+            '/' if matches!(chars.peek().map(|(_, c)| c), Some('/') | Some('*')) => {
                 out.push('\\');
                 out.push(c);
             }
-            '-' if chars.peek().is_some_and(|n| matches!(n, '-' | '?') || n.is_ascii_digit()) => {
+            '-' if chars.peek().is_some_and(|(_, n)| matches!(n, '-' | '?' | '0'..='9')) => {
                 out.push('\\');
                 out.push(c);
             }
-            '.' if chars.clone().take(2).eq("..".chars()) => {
+            '.' if chars.clone().take(2).map(|(_, c)| c).eq(['.', '.']) => {
                 out.push('\\');
                 out.push(c);
             }
-            '\n' | '\r' => out.push(' '),
             _ => out.push(c),
         }
     }

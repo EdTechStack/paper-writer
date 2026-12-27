@@ -2,42 +2,119 @@
 //! `templates::blocks` domain logic. Owns the in-memory undo tokens for delete
 //! and emits `blocks://changed`.
 
-use tw_core::{AppError, AppResult};
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
-use crate::state::AppState;
+use doc_tools::Lang;
 use templates::blocks::{
-    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockRender, BlockRenderRequest,
-    BlockSaveOutcome, BlockSaveRequest,
+    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockImportOutcome, BlockRender,
+    BlockRenderRequest, BlockSaveOutcome, BlockSaveRequest, RemovedBlock,
 };
+use tw_core::{AppError, AppResult, ProjectId};
 
-pub async fn list(_state: &AppState) -> AppResult<Vec<BlockEntry>> {
-    Ok(Vec::new())
+use crate::services::write::store::str_utf16_to_byte;
+use crate::state::AppState;
+
+/// Deleted files waiting for Undo, by token. An undo toast is short-lived, so
+/// the bytes stay in memory instead of reading the platform Trash back.
+static UNDO: OnceLock<Mutex<HashMap<String, RemovedBlock>>> = OnceLock::new();
+
+fn undo_map() -> &'static Mutex<HashMap<String, RemovedBlock>> {
+    UNDO.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub async fn check(_state: &AppState, _request: BlockCheckRequest) -> AppResult<BlockCheck> {
-    Err(AppError::internal("Blocks are not ready yet"))
+fn document_lang(file: &str) -> AppResult<Lang> {
+    match doc_tools::Lang::of_path(file) {
+        Some(lang) => Ok(lang),
+        None => Err(AppError::invalid("Blocks only go into Typst and LaTeX documents.").with_detail(file.to_string())),
+    }
 }
 
-pub async fn save(_state: &AppState, _request: BlockSaveRequest) -> AppResult<BlockSaveOutcome> {
-    Err(AppError::internal("Blocks are not ready yet"))
+pub async fn list(state: &AppState) -> AppResult<Vec<BlockEntry>> {
+    Ok(templates::blocks::list(&state.paths.blocks()))
 }
 
-pub async fn delete(_state: &AppState, _id: String) -> AppResult<BlockDeleted> {
-    Err(AppError::internal("Blocks are not ready yet"))
+pub async fn check(state: &AppState, request: BlockCheckRequest) -> AppResult<BlockCheck> {
+    let lang = document_lang(&request.file)?;
+    let session = state.write.get(state, request.project_id)?;
+    // Open buffer, not the stale file on disk.
+    let (doc, _rev) = session.text(&request.file).await?;
+    let from = str_utf16_to_byte(&doc, request.from)
+        .ok_or_else(|| AppError::invalid("The selection is outside the document."))?;
+    let to = str_utf16_to_byte(&doc, request.to)
+        .ok_or_else(|| AppError::invalid("The selection is outside the document."))?;
+    templates::blocks::check_bytes(lang, &doc, from, to)
 }
 
-pub async fn undo_delete(_state: &AppState, _token: String) -> AppResult<Block> {
-    Err(AppError::internal("Blocks are not ready yet"))
+pub async fn save(state: &AppState, request: BlockSaveRequest) -> AppResult<BlockSaveOutcome> {
+    let outcome = templates::blocks::save(&state.paths.blocks(), request, state.now())?;
+    if matches!(outcome, BlockSaveOutcome::Saved { .. }) {
+        state.notifier().blocks_changed();
+    }
+    Ok(outcome)
 }
 
-pub async fn import(_state: &AppState, _paths: Vec<String>) -> AppResult<Vec<BlockImportItem>> {
-    Ok(Vec::new())
+pub async fn delete(state: &AppState, id: String) -> AppResult<BlockDeleted> {
+    let dir = state.paths.blocks();
+    let removed = templates::blocks::take_for_delete(&dir, &id)?;
+    let path = templates::blocks::block_path(&dir, &removed.file)?;
+    crate::services::write::fileops::move_to_trash(&path)?;
+    let token = ProjectId::new().to_string();
+    undo_map().lock().expect("blocks undo lock").insert(token.clone(), removed.clone());
+    state.notifier().blocks_changed();
+    Ok(BlockDeleted { token, id: removed.block.id, name: removed.block.name, file: removed.file })
 }
 
-pub async fn reveal(_state: &AppState, _file: String) -> AppResult<()> {
-    Err(AppError::internal("Blocks are not ready yet"))
+pub async fn undo_delete(state: &AppState, token: String) -> AppResult<Block> {
+    let removed = undo_map().lock().expect("blocks undo lock").remove(&token);
+    let Some(removed) = removed else {
+        return Err(AppError::invalid("That delete can no longer be undone."));
+    };
+    match templates::blocks::restore_block(&state.paths.blocks(), &removed.file, &removed.bytes) {
+        Ok(block) => {
+            state.notifier().blocks_changed();
+            Ok(block)
+        }
+        Err(e) => {
+            undo_map().lock().expect("blocks undo lock").insert(token, removed);
+            Err(e)
+        }
+    }
 }
 
-pub async fn render(_state: &AppState, _request: BlockRenderRequest) -> AppResult<BlockRender> {
-    Err(AppError::internal("Blocks are not ready yet"))
+pub async fn import(state: &AppState, paths: Vec<String>) -> AppResult<Vec<BlockImportItem>> {
+    let items = templates::blocks::import(&state.paths.blocks(), &paths);
+    if items.iter().any(|item| {
+        matches!(item.outcome, BlockImportOutcome::Imported { .. } | BlockImportOutcome::Newer { .. })
+    }) {
+        state.notifier().blocks_changed();
+    }
+    Ok(items)
 }
+
+pub async fn reveal(state: &AppState, file: String) -> AppResult<()> {
+    let dir = state.paths.blocks();
+    let path = templates::blocks::block_path(&dir, &file)?;
+    if std::fs::symlink_metadata(&path).is_err() {
+        return Err(AppError::not_found("Block file not found").with_detail(file));
+    }
+    tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| {
+        AppError::internal(format!("Could not open {}", tw_core::words::FILE_MANAGER)).with_detail(e.to_string())
+    })
+}
+
+pub async fn render(state: &AppState, request: BlockRenderRequest) -> AppResult<BlockRender> {
+    let lang = document_lang(&request.file)?;
+    let session = state.write.get(state, request.project_id)?;
+    let (doc, _rev) = session.text(&request.file).await?;
+    let cursor = str_utf16_to_byte(&doc, request.cursor)
+        .ok_or_else(|| AppError::invalid("The cursor is outside the document."))?;
+    let dir = state.paths.blocks();
+    let Some((_file, block)) = templates::blocks::find(&dir, &request.block_id) else {
+        return Err(AppError::not_found("Block not found"));
+    };
+    templates::blocks::render_block(&block, lang, &doc[..cursor], &doc[cursor..])
+}
+
+#[cfg(test)]
+mod tests;

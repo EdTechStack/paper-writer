@@ -9,6 +9,19 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tw_core::ProjectId;
 
+pub mod render;
+pub mod select;
+pub mod store;
+
+pub use render::render_block;
+pub use select::{
+    Marker, check_bytes, complete_range, fields_for_markers, is_plain_text, markers, needs, validate_latex_block,
+    validate_typst_block,
+};
+pub use store::{
+    RemovedBlock, block_path, find, import, list, restore_block, save, slugify, take_for_delete, to_toml,
+};
+
 /// Current file format version. A file with a higher number is never touched.
 pub const SCHEMA: u32 = 1;
 /// Block files larger than this are listed as damaged and never read whole.
@@ -231,3 +244,24 @@ pub struct BlockRender {
     /// All parts joined as literal text (`⟦Name⟧` for fields without default).
     pub text: String,
 }
+
+/// Trim and validate a field name: non-empty, no `⟦⟧{}`, no line breaks or
+/// control characters, at most [`FIELD_NAME_MAX`] characters.
+pub(crate) fn field_name(raw: &str) -> Option<String> {
+    if raw.contains(['⟦', '⟧', '{', '}', '\n', '\r']) || raw.chars().any(char::is_control) {
+        return None;
+    }
+    let name = raw.trim();
+    if name.is_empty() || name.chars().count() > FIELD_NAME_MAX {
+        return None;
+    }
+    Some(name.to_string())
+}
+
+/// Field names used in `text` for a syntax, in first-appearance order.
+pub fn fields_in_text(syntax: BlockSyntax, text: &str) -> Vec<BlockField> {
+    fields_for_markers(syntax, text)
+}
+
+#[cfg(test)]
+mod tests;

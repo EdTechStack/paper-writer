@@ -11,6 +11,7 @@
 //! (chapter 3 + Table 3.1 exactly as in artboard 03A) and are embedded here, so
 //! the binary seeds without the repo checkout.
 
+pub mod blocks;
 pub mod foreign_latex;
 pub mod history;
 pub mod history_latex;
@@ -372,6 +373,8 @@ pub fn seed(paths: &Paths, store: &Store) -> AppResult<SeedReport> {
     let started = std::time::Instant::now();
     paths.ensure()?;
     std::fs::create_dir_all(&paths.projects_default)?;
+    // Issue 12: four saved blocks on this computer (19A/19B boards).
+    blocks::seed(paths)?;
     let author = vcs::Author { name: Some("Lena Hoffmann".into()), email: Some(EMAIL.into()), time: None };
     let mut report = SeedReport { projects: vec![] };
     let projects = projects();
