@@ -363,6 +363,28 @@ mod tests {
     }
 
     #[test]
+    fn every_built_menu_item_is_in_the_id_list_and_vice_versa() {
+        let source = include_str!("menu.rs");
+        let start = source.find("fn build_with_keys").unwrap();
+        let end = source.find("pub fn on_event").unwrap();
+        let body = &source[start..end];
+        let mut built: Vec<&str> = Vec::new();
+        let mut rest = body;
+        while let Some(pos) = rest.find("item(\"") {
+            rest = &rest[pos + "item(\"".len()..];
+            let Some(quote) = rest.find('"') else { break };
+            built.push(&rest[..quote]);
+            rest = &rest[quote..];
+        }
+        built.sort();
+        built.dedup();
+        let mut known = MENU_ITEM_IDS.to_vec();
+        known.sort();
+        known.dedup();
+        assert_eq!(built, known);
+    }
+
+    #[test]
     fn menu_shortcuts_replace_the_list_and_absent_items_have_no_key() {
         let items = vec![
             MenuShortcut { id: "export.pdf".into(), keys: Some("mod+e".into()) },
