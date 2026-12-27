@@ -16,6 +16,11 @@ use crate::state::AppState;
 /// Languages offered in Settings › Editor › Spell check.
 pub const SPELL_LANGUAGES: &[(&str, &str)] = &[("en_US", "English (US)"), ("de_DE", "German")];
 
+/// Whether `lang` is a dictionary id this app knows.
+pub fn is_known_language(lang: &str) -> bool {
+    SPELL_LANGUAGES.iter().any(|(id, _)| *id == lang)
+}
+
 /// Loaded dictionaries, shared by all sessions.
 #[derive(Default)]
 pub struct SpellCache {
@@ -81,8 +86,21 @@ impl SpellCache {
     }
 }
 
-fn speller(state: &AppState) -> Option<Arc<Speller>> {
-    let langs = state.settings().editor.spell_languages;
+/// Active dictionaries for a project: its own `[writing] spell_languages` override
+/// when set (empty = off only here), else the general Settings › Editor list.
+pub fn active_languages(state: &AppState, project_id: ProjectId) -> Vec<String> {
+    let root = state.store.get_project(project_id).ok().flatten().map(|p| p.path);
+    if let Some(root) = root
+        && let Ok(manifest) = tw_core::project::read_manifest(&root)
+        && let Some(langs) = manifest.writing.spell_languages
+    {
+        return langs;
+    }
+    state.settings().editor.spell_languages
+}
+
+fn speller(state: &AppState, project_id: ProjectId) -> Option<Arc<Speller>> {
+    let langs = active_languages(state, project_id);
     if langs.is_empty() {
         return None;
     }
@@ -95,7 +113,7 @@ pub async fn spell_check(
     path: &str,
     ranges: Vec<TextRange>,
 ) -> AppResult<Vec<Misspelling>> {
-    let Some(speller) = speller(state) else { return Ok(Vec::new()) };
+    let Some(speller) = speller(state, project_id) else { return Ok(Vec::new()) };
     let lang = doc_tools::Lang::of_path(path).unwrap_or(doc_tools::Lang::Typst);
     // `.sty`/`.cls` are LaTeX code, not prose.
     if lang == doc_tools::Lang::Latex && !doc_tools::Lang::is_prose_path(path) {
@@ -122,8 +140,7 @@ pub async fn spell_check(
 }
 
 pub async fn spell_suggest(state: &AppState, project_id: ProjectId, word: &str) -> AppResult<Vec<String>> {
-    let _ = project_id;
-    Ok(speller(state).map(|s| s.suggest(word, 5)).unwrap_or_default())
+    Ok(speller(state, project_id).map(|s| s.suggest(word, 5)).unwrap_or_default())
 }
 
 pub async fn spell_add_word(state: &AppState, project_id: ProjectId, word: &str) -> AppResult<()> {
@@ -139,9 +156,18 @@ pub async fn spell_ignore_word(state: &AppState, project_id: ProjectId, word: &s
 }
 
 pub async fn spell_status(state: &AppState) -> AppResult<SpellStatus> {
+    Ok(spell_status_with(state, state.settings().editor.spell_languages))
+}
+
+/// Spell-status for one project: `active` follows its override when set.
+pub async fn spell_status_for(state: &AppState, project_id: ProjectId) -> AppResult<SpellStatus> {
+    Ok(spell_status_with(state, active_languages(state, project_id)))
+}
+
+fn spell_status_with(state: &AppState, active: Vec<String>) -> SpellStatus {
     let sizes = state.components.download_sizes();
     let dir = state.components.components_dir();
-    Ok(SpellStatus {
+    SpellStatus {
         languages: SPELL_LANGUAGES
             .iter()
             .map(|(id, label)| SpellLanguage {
@@ -151,6 +177,6 @@ pub async fn spell_status(state: &AppState) -> AppResult<SpellStatus> {
                 size_bytes: sizes.get(&format!("dict:{id}")).copied(),
             })
             .collect(),
-        active: state.settings().editor.spell_languages,
-    })
+        active,
+    }
 }

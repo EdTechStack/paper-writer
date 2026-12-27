@@ -3,7 +3,8 @@
  * were never checked or changed since (debounced 300 ms), underlines the
  * misspellings (dotted `--c-danger`, 1.5 px) and offers a glass menu on
  * right-click / ⌘; with ≤ 5 suggestions, "Add to Project Dictionary" and
- * "Ignore". Off when `Settings.editor.spell_languages` is empty.
+ * "Ignore". Off when the active languages are empty (project override when set,
+ * else `Settings.editor.spell_languages`).
  */
 import { MapMode, StateEffect, StateField, type ChangeSet, type Extension } from "@codemirror/state";
 import {
@@ -14,8 +15,8 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
-import { createEffect, createRoot, on } from "solid-js";
-import { call, commands, type Misspelling, type TextRange } from "~/ipc/client";
+import { createEffect, createRoot, createSignal, on } from "solid-js";
+import { call, commands, events, inTauri, type Misspelling, type TextRange } from "~/ipc/client";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
 import type { EditorContext } from "../../seams";
@@ -23,9 +24,14 @@ import { Coverage, lineAligned, type Interval } from "./coverage";
 
 export const SPELL_DEBOUNCE_MS = 300;
 
-/** Active dictionaries (`en_US`, …); empty = spell check off. Rust's default is `["en_US"]`. */
-export function spellLanguages(): string[] {
+/** General dictionaries from Settings › Editor (`en_US`, …); Rust's default is `["en_US"]`. */
+export function generalSpellLanguages(): string[] {
   return settingsDoc().editor?.spell_languages ?? bootstrap()?.settings.editor?.spell_languages ?? ["en_US"];
+}
+
+/** Active dictionaries (`en_US`, …); empty = spell check off. A project override wins. */
+export function spellLanguages(projectOverride?: string[] | null): string[] {
+  return projectOverride ?? generalSpellLanguages();
 }
 
 type SpellSpec = { word: string };
@@ -119,6 +125,7 @@ export class SpellChecker {
   private dispose: () => void;
   private enabled = false;
   private destroyed = false;
+  private reloadProject: () => Promise<void> = async () => {};
 
   constructor(
     readonly view: EditorView,
@@ -126,16 +133,41 @@ export class SpellChecker {
     readonly fetch: SpellCheckFetch = fetchSpell,
   ) {
     this.dispose = createRoot((dispose) => {
+      const [projectLangs, setProjectLangs] = createSignal<string[] | null | undefined>(undefined);
+      let alive = true;
+      let unlisten: (() => void) | undefined;
+      const loadProject = async () => {
+        try {
+          const r = await call(commands.projectSettingsGet(ctx.projectId));
+          if (alive && r.ok) setProjectLangs(r.data.spell_languages);
+        } catch {
+          // Not in the app (or the project is gone): fall back to the general setting.
+        }
+      };
+      this.reloadProject = loadProject;
+      void loadProject();
+      if (inTauri) {
+        void events.projectsChanged
+          .listen(() => void loadProject())
+          .then((un) => {
+            if (alive) unlisten = un;
+            else un();
+          });
+      }
       createEffect(
         on(
-          () => spellLanguages().join(","),
+          () => spellLanguages(projectLangs()).join(","),
           (langs) => {
             this.enabled = langs.length > 0;
             this.reset();
           },
         ),
       );
-      return dispose;
+      return () => {
+        alive = false;
+        unlisten?.();
+        dispose();
+      };
     });
   }
 
@@ -145,6 +177,11 @@ export class SpellChecker {
       for (const f of this.inflight) f.changes = f.changes ? f.changes.compose(u.changes) : u.changes;
     }
     if (u.docChanged || u.viewportChanged) this.schedule();
+  }
+
+  /** Ask the backend for this project's override again (e.g. after Settings › Writing). */
+  async reloadProjectSettings(): Promise<void> {
+    await this.reloadProject();
   }
 
   /** Forget everything (languages changed, dictionary changed) and re-check. */

@@ -122,6 +122,7 @@ pub fn write(root: &Path, created: DateTime<Utc>) -> AppResult<()> {
         outline: Outline { chapters: Vec::new() },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: Vec::new(),
         extra: Default::default(),
     };

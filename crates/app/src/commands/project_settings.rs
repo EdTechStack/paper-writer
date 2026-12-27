@@ -6,10 +6,11 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tw_core::{
-    AppError, AppResult, ProjectId,
+    AppResult, ProjectId,
     project::{ProjectKind, ProjectStatus},
 };
 
+use crate::services::project_settings as svc;
 use crate::state::AppState;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -41,19 +42,17 @@ pub enum ProjectSettingChange {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn project_settings_get(_state: State<'_, AppState>, _project_id: ProjectId) -> AppResult<ProjectSettings> {
-    // LATER(issue-13): slice `settings-core`.
-    Err(AppError::internal("Project settings are not available yet"))
+pub async fn project_settings_get(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<ProjectSettings> {
+    svc::get(&state, project_id).await
 }
 
 /// Write one setting to the project's `thesis.toml`; returns the settings as they are now.
 #[tauri::command]
 #[specta::specta]
 pub async fn project_settings_update(
-    _state: State<'_, AppState>,
-    _project_id: ProjectId,
-    _change: ProjectSettingChange,
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    change: ProjectSettingChange,
 ) -> AppResult<ProjectSettings> {
-    // LATER(issue-13): slice `settings-core`.
-    Err(AppError::internal("Project settings are not available yet"))
+    svc::update(&state, project_id, change).await
 }

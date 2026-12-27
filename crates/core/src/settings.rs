@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+use crate::project::EngineKind;
+
 /// `settings.toml`. Every field has a default so old files keep loading.
 /// Issues 2–4 add their own sections (editor, citations, library, export, sync).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -92,6 +94,10 @@ pub struct GeneralSettings {
     pub safe_graphics_user_set: bool,
     /// Why Paper Writer turned safe graphics on by itself.
     pub safe_graphics_auto: Option<SafeGraphicsAuto>,
+    /// Settings › New projects › Writing engine (default for new projects).
+    pub new_project_engine: EngineKind,
+    /// Settings › New projects › Back up to GitHub by default.
+    pub new_project_backup: bool,
 }
 
 /// Why the Linux graphics fallback switched safe graphics on by itself.
@@ -160,6 +166,8 @@ impl Default for GeneralSettings {
             safe_graphics_mode: false,
             safe_graphics_user_set: false,
             safe_graphics_auto: None,
+            new_project_engine: EngineKind::Typst,
+            new_project_backup: true,
         }
     }
 }
@@ -490,5 +498,32 @@ mod app_icon_tests {
         let text = toml::to_string(&s).unwrap();
         assert!(text.contains("app_icon = \"hyperlink\""));
         assert_eq!(toml::from_str::<Settings>(&text).unwrap().general.app_icon, AppIcon::Hyperlink);
+    }
+}
+
+#[cfg(test)]
+mod new_project_defaults_tests {
+    use super::*;
+
+    #[test]
+    fn old_files_keep_todays_new_project_defaults() {
+        let old: Settings = toml::from_str("[general]\nshow_launch_quote = false\n").unwrap();
+        assert_eq!(old.general.new_project_engine, EngineKind::Typst);
+        assert!(old.general.new_project_backup);
+        assert_eq!(Settings::default().general.new_project_engine, EngineKind::Typst);
+        assert!(Settings::default().general.new_project_backup);
+    }
+
+    #[test]
+    fn new_project_defaults_round_trip() {
+        let mut s = Settings::default();
+        s.general.new_project_engine = EngineKind::Latex;
+        s.general.new_project_backup = false;
+        let text = toml::to_string(&s).unwrap();
+        assert!(text.contains("new_project_engine = \"latex\""), "{text}");
+        assert!(text.contains("new_project_backup = false"), "{text}");
+        let back: Settings = toml::from_str(&text).unwrap();
+        assert_eq!(back.general.new_project_engine, EngineKind::Latex);
+        assert!(!back.general.new_project_backup);
     }
 }

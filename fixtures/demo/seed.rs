@@ -703,6 +703,7 @@ fn write_project(root: &Path, p: &DemoProject) -> AppResult<Option<DemoLibrary>>
         outline: Outline { chapters },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: library.as_ref().map(|l| l.collections.clone()).unwrap_or_default(),
         extra: Default::default(),
     };
@@ -1091,6 +1092,15 @@ mod tests {
         let m = Manifest::parse(MASTERS_THESIS_FILES[0].1).unwrap();
         assert_eq!(m.id.to_string(), MASTERS_THESIS_ID);
         assert_eq!(m.outline.chapters.len(), 6);
+        // Issue 13 §4 board 20I: every Project page field has a value on the demo thesis.
+        assert_eq!(m.kind, ProjectKind::MastersThesis);
+        assert_eq!(m.field.as_deref(), Some("Informatics"));
+        assert!(m.due.is_some());
+        assert_eq!(m.page_limit, Some(80));
+        assert_eq!(m.status, ProjectStatus::Writing);
+        // Board 20J: one demo project has German spell check as its own setting.
+        assert_eq!(m.writing.spell_languages, Some(vec!["de_DE".to_string()]));
+        assert_eq!(m.export.project_default(), None, "default export is same as all projects (20J)");
     }
 
     #[test]

@@ -10,9 +10,11 @@ import {
   spellAt,
   spellExtension,
   spellField,
+  spellLanguages,
   SpellChecker,
   type SpellCheckFetch,
 } from "../spell/extension";
+import { resetSettingsStoreForTests } from "~/features/settings/store";
 import { candidateFiles, diagnosticItems, runSpellChoice, spellMenuItems } from "../overlays";
 
 const ctx: EditorContext = {
@@ -151,6 +153,56 @@ describe("spell check decorations", () => {
     release();
     await running;
     expect(marks(view)).toEqual([]);
+  });
+});
+
+
+describe("project spell languages", () => {
+  afterEach(() => resetSettingsStoreForTests());
+
+  it("prefers the project override from the backend and re-checks when it changes", async () => {
+    resetSettingsStoreForTests({ editor: { spell_languages: ["en_US"] } });
+    let projectLangs: string[] | null = [];
+    mockCommands({ project_settings_get: () => ({ spell_languages: projectLangs }) });
+    const doc = "teh wrod";
+    const { fetch, calls } = fakeFetch(() => doc);
+    const { checker } = mk(doc, fetch);
+    await checker.reloadProjectSettings();
+    await new Promise((r) => setTimeout(r, 0));
+    await checker.run();
+    expect(calls).toHaveLength(0); // empty override = spell check off only here
+
+    projectLangs = ["de_DE"];
+    await checker.reloadProjectSettings();
+    await new Promise((r) => setTimeout(r, 0));
+    await checker.run();
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it("falls back to the general setting and follows general setting changes", async () => {
+    resetSettingsStoreForTests({ editor: { spell_languages: ["en_US"] } });
+    mockCommands({ project_settings_get: () => ({ spell_languages: null }) });
+    const doc = "teh";
+    const { fetch, calls } = fakeFetch(() => doc);
+    const { checker } = mk(doc, fetch);
+    await checker.reloadProjectSettings();
+    await new Promise((r) => setTimeout(r, 0));
+    await checker.run();
+    expect(calls.length).toBeGreaterThan(0);
+
+    resetSettingsStoreForTests({ editor: { spell_languages: [] } });
+    await new Promise((r) => setTimeout(r, 0));
+    const before = calls.length;
+    await checker.run();
+    expect(calls.length).toBe(before); // general setting off
+  });
+
+  it("active language helper: project override wins, missing uses general", () => {
+    resetSettingsStoreForTests({ editor: { spell_languages: ["en_US"] } });
+    expect(spellLanguages(undefined)).toEqual(["en_US"]);
+    expect(spellLanguages(null)).toEqual(["en_US"]);
+    expect(spellLanguages([])).toEqual([]);
+    expect(spellLanguages(["de_DE"])).toEqual(["de_DE"]);
   });
 });
 
