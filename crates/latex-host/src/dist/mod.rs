@@ -444,6 +444,28 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
     }
 }
 
+/// Is the TeX Live package `package` installed in `dist`?
+pub async fn package_installed(dist: &Distribution, package: &str) -> bool {
+    let tlmgr = dist.tool("tlmgr");
+    if !tlmgr.is_file() && !tlmgr.is_symlink() {
+        return false;
+    }
+    let mut cmd = tokio::process::Command::new(&tlmgr);
+    cmd.args(["info", "--only-installed", "--data", "name", package])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    process::clean_env(cmd.as_std_mut(), &[]);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&dist.bin_dir));
+    let Ok(child) = crate::spawn_command(cmd) else { return false };
+    let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await else {
+        return false;
+    };
+    out.status.success() && String::from_utf8_lossy(&out.stdout).split_whitespace().any(|n| n == package)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

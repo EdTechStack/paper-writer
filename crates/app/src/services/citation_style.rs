@@ -6,8 +6,9 @@
 //! our corrected MLA file is a `path("styles/<name>.csl")` and the file lives in
 //! the project (`styles/<name>.csl`). LaTeX stores the biblatex style in
 //! `settings.tex` (our templates) or the preamble (foreign projects); biblatex
-//! pages are always bare, so only the style changes. The seam for slice `latex`
-//! is [`ensure_latex_style_ready`] (package install before any edit).
+//! pages are always bare, so only the style changes. A LaTeX style's TeX
+//! package is installed before any edit; offline or a failed install leaves the
+//! document unchanged.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -21,6 +22,7 @@ use tw_core::citation::{self, StyleChange, StyleFile, StylePlace, StyleUndo};
 use tw_core::project::{EngineKind, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
 
+use crate::events::{LibraryChangeKind, WriteEvent};
 use crate::services::frontmatter::{read_manifest, template_manifest};
 use crate::services::write::{ByteEdit, EditOrigin, WriteSession};
 use crate::state::AppState;
@@ -69,6 +71,15 @@ struct Applied {
     record: UndoRecord,
 }
 
+/// One file's pending change: the revision the edits were computed from and
+/// the edits themselves. Applying checks that revision, never a newer text.
+#[derive(Clone)]
+struct PlannedConfig {
+    file: String,
+    rev: u64,
+    edits: Vec<ByteEdit>,
+}
+
 // ── Public API ───────────────────────────────────────────────────────────────
 
 /// Change the document style and rewrite recognised page texts in all chapters.
@@ -109,62 +120,130 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
         return Err(AppError::conflict("The citation style changed after this edit"));
     }
 
+    // Compute the config edit first: if it can't be written, nothing is touched.
+    let mut cfg_plan = config_plan(&session, &config, false).await?;
+
     let mut failed: Vec<StylePlace> = Vec::new();
     let mut restored = 0u32;
-    let mut by_file: HashMap<String, Vec<&UndoSpot>> = HashMap::new();
+    let mut originals: Vec<(String, String)> = Vec::new();
+    let mut files: Vec<String> = Vec::new();
     for spot in &spots {
-        by_file.entry(spot.file.clone()).or_default().push(spot);
+        if !files.iter().any(|f| f == &spot.file) {
+            files.push(spot.file.clone());
+        }
     }
-    for (file, file_spots) in by_file {
-        let Some(text) = session.text_opt(&file).await else {
-            failed.extend(file_spots.into_iter().map(|s| s.place.clone()));
-            continue;
-        };
-        let lang = doc_tools::Lang::of_path(&file).unwrap_or(doc_tools::Lang::Typst);
-        let mut candidates: Vec<(String, std::ops::Range<usize>)> = Vec::new();
-        let mut seen: HashSet<(usize, usize)> = HashSet::new();
-        for c in doc_tools::scan_citations(lang, &text) {
-            let Some(range) = c.page_range else { continue };
-            if range.end > text.len() || !seen.insert((range.start, range.end)) {
-                continue;
+    for file in files {
+        let file_spots: Vec<&UndoSpot> = spots.iter().filter(|s| s.file == file).collect();
+        let mut applied_ok = false;
+        let mut last_err: Option<AppError> = None;
+        for attempt in 0..5 {
+            let Some((text, rev)) = session.text_opt_with_rev(&file).await else {
+                failed.extend(file_spots.iter().map(|s| s.place.clone()));
+                applied_ok = true;
+                break;
+            };
+            let lang = doc_tools::Lang::of_path(&file).unwrap_or(doc_tools::Lang::Typst);
+            let mut candidates: Vec<(String, std::ops::Range<usize>)> = Vec::new();
+            let mut seen: HashSet<(usize, usize)> = HashSet::new();
+            for c in doc_tools::scan_citations(lang, &text) {
+                let Some(range) = c.page_range else { continue };
+                if range.end > text.len() || !seen.insert((range.start, range.end)) {
+                    continue;
+                }
+                candidates.push((c.key, range));
             }
-            candidates.push((c.key, range));
-        }
-        let mut edits: Vec<(std::ops::Range<usize>, String, &UndoSpot)> = Vec::new();
-        for spot in file_spots {
-            let found = candidates
-                .iter()
-                .filter(|(key, r)| *key == spot.key && text.get(r.clone()) == Some(spot.new_text.as_str()))
-                .map(|(_, r)| r.clone())
-                .filter(|r| !edits.iter().any(|(t, _, _)| r.start < t.end && r.end > t.start))
-                .min_by_key(|r| r.start.abs_diff(spot.start_after));
-            match found {
-                Some(range) => edits.push((range, spot.old_text.clone(), spot)),
-                None => failed.push(spot.place.clone()),
+            let mut edits: Vec<(std::ops::Range<usize>, String, &UndoSpot)> = Vec::new();
+            let mut file_failed: Vec<StylePlace> = Vec::new();
+            for spot in &file_spots {
+                let found = candidates
+                    .iter()
+                    .filter(|(key, r)| *key == spot.key && text.get(r.clone()) == Some(spot.new_text.as_str()))
+                    .map(|(_, r)| r.clone())
+                    .filter(|r| !edits.iter().any(|(t, _, _)| r.start < t.end && r.end > t.start))
+                    .min_by_key(|r| r.start.abs_diff(spot.start_after));
+                match found {
+                    Some(range) => edits.push((range, spot.old_text.clone(), spot)),
+                    None => file_failed.push(spot.place.clone()),
+                }
+            }
+            if edits.is_empty() {
+                failed.extend(file_failed);
+                applied_ok = true;
+                break;
+            }
+            let mut byte_edits: Vec<ByteEdit> =
+                edits.iter().map(|(range, text, _)| ByteEdit { range: range.clone(), text: text.clone() }).collect();
+            byte_edits.sort_by_key(|e| e.range.start);
+            match session.apply_edits_at(&file, rev, byte_edits.clone(), EditOrigin::FrontMatter).await {
+                Ok(_) => {
+                    originals.push((file.clone(), text));
+                    restored += byte_edits.len() as u32;
+                    failed.extend(file_failed);
+                    applied_ok = true;
+                    break;
+                }
+                Err(e) if e.kind == tw_core::ErrorKind::Conflict && attempt < 4 => {
+                    last_err = Some(e);
+                }
+                Err(e) => {
+                    last_err = Some(e);
+                    break;
+                }
             }
         }
-        if edits.is_empty() {
-            continue;
+        if !applied_ok {
+            rollback_files(&session, &originals, None).await;
+            return Err(last_err.unwrap_or_else(|| AppError::conflict("The document kept changing")));
         }
-        let mut byte_edits: Vec<ByteEdit> =
-            edits.iter().map(|(range, text, _)| ByteEdit { range: range.clone(), text: text.clone() }).collect();
-        byte_edits.sort_by_key(|e| e.range.start);
-        restored += byte_edits.len() as u32;
-        session.apply_edits(&file, byte_edits, EditOrigin::FrontMatter).await?;
     }
 
-    // Restore the style itself.
-    write_config(&session, &config, false).await?;
+    // Restore the style itself last; retry if the config changed meanwhile.
+    let mut config_applied = false;
+    let mut last_err: Option<AppError> = None;
+    for attempt in 0..5 {
+        if cfg_plan.edits.is_empty() {
+            config_applied = true;
+            break;
+        }
+        match session
+            .apply_edits_at(&cfg_plan.file, cfg_plan.rev, cfg_plan.edits.clone(), EditOrigin::FrontMatter)
+            .await
+        {
+            Ok(_) => {
+                config_applied = true;
+                break;
+            }
+            Err(e) if e.kind == tw_core::ErrorKind::Conflict && attempt < 4 => {
+                match config_plan(&session, &config, false).await {
+                    Ok(next) => cfg_plan = next,
+                    Err(fresh) => {
+                        last_err = Some(fresh);
+                        break;
+                    }
+                }
+            }
+            Err(e) => {
+                last_err = Some(e);
+                break;
+            }
+        }
+    }
+    if !config_applied {
+        rollback_files(&session, &originals, None).await;
+        return Err(last_err.unwrap_or_else(|| AppError::conflict("template.typ can't be updated")));
+    }
+
     failed.sort_by(|a, b| (&a.file, a.line, &a.text).cmp(&(&b.file, b.line, &b.text)));
     state.style.undo.lock().expect("style undo lock").remove(token);
 
-    let ctx = crate::services::library_index::Ctx::from_state(state);
-    crate::services::library_index::refresh_cites(&ctx, project_id, &root, true).await;
+    notify_citations(state, project_id, &root).await;
     Ok(StyleUndo { restored, failed })
 }
 
 /// Add a user's `.csl` file to the project as `styles/<name>.csl`. Validates
-/// before writing anything; a bad file changes nothing.
+/// before writing anything; a bad file changes nothing. Built-in style ids are
+/// never taken over: `mla.csl` becomes `mla-own.csl`. File names are made
+/// portable; the UI name is the title inside the CSL file.
 pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str) -> AppResult<StyleFile> {
     let session = state.write.get(state, project_id)?;
     let manifest = read_manifest(session.root())?;
@@ -179,24 +258,43 @@ pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str)
     if meta.len() as usize > MAX_CSL_BYTES {
         return Err(AppError::invalid("The style file is larger than 1 MB"));
     }
-    let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("").trim();
-    if stem.is_empty() || !stem.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) {
-        return Err(AppError::invalid("The file name can only use letters, digits and - or _"));
-    }
     if source.extension().and_then(|e| e.to_str()).is_none_or(|e| !e.eq_ignore_ascii_case("csl")) {
         return Err(AppError::invalid("Choose a .csl style file"));
+    }
+    let original_stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("").trim();
+    if original_stem.is_empty() {
+        return Err(AppError::invalid("Choose a CSL style file"));
     }
     let bytes = std::fs::read(source).map_err(|_| AppError::invalid("The style file could not be read"))?;
     let text = String::from_utf8(bytes.clone()).map_err(|_| AppError::invalid("This file is not a CSL style"))?;
     validate_csl(&text)?;
 
+    let mut stem = tw_core::names::safe_stem(original_stem);
+    if is_builtin_style_stem(&stem) {
+        stem = format!("{stem}-own");
+    }
     let rel = format!("styles/{stem}.csl");
     let dest = session.root().join(&rel);
     if dest.exists() && std::fs::read(&dest).ok().as_deref() != Some(bytes.as_slice()) {
         return Err(AppError::invalid("A style with this name already exists").with_detail(rel));
     }
     tw_core::fsutil::write_atomic(&dest, &bytes)?;
-    Ok(StyleFile { id: rel.clone(), name: stem.to_string(), path: rel })
+    let shown = csl_title(&text).unwrap_or_else(|| original_stem.to_string());
+    Ok(StyleFile { id: rel.clone(), name: shown, path: rel })
+}
+
+/// Is `stem` the id or path stem of a built-in style?
+fn is_builtin_style_stem(stem: &str) -> bool {
+    citation::styles().into_iter().any(|s| {
+        s.id == stem || s.typst_name.as_deref() == Some(stem) || s.biblatex.as_ref().is_some_and(|b| b.style == stem)
+    })
+}
+
+/// The CSL title (`<info><title>…`) of a style file, if it has one.
+pub fn csl_title(text: &str) -> Option<String> {
+    let citationberg::Style::Independent(style) = citationberg::Style::from_xml(text).ok()? else { return None };
+    let title = style.info.title.value.trim();
+    (!title.is_empty()).then(|| title.to_string())
 }
 
 /// Validate CSL text: parseable, an independent style, with a citation layout.
@@ -239,7 +337,7 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
             ConfigValue::Str(s) => citation::style_by_id(s).and_then(|st| st.typst_name).unwrap_or_else(|| s.clone()),
             _ => id.clone(),
         };
-        let name = citation::style_name(&id);
+        let name = own_or_builtin_name(session.root(), &id);
         return Ok(DocumentStyle { id, name, engine_style });
     }
     let main_path =
@@ -254,8 +352,21 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
     };
     let id = biblatex_id(&raw);
     let engine_style = citation::style_by_id(&id).and_then(|st| st.typst_name).unwrap_or_else(|| id.clone());
-    let name = citation::style_name(&id);
+    let name = own_or_builtin_name(session.root(), &id);
     Ok(DocumentStyle { id, name, engine_style })
+}
+
+fn own_or_builtin_name(root: &Path, id: &str) -> String {
+    if citation::style_by_id(id).is_some() {
+        return citation::style_name(id);
+    }
+    if id.to_ascii_lowercase().ends_with(".csl")
+        && let Ok(text) = tw_core::fsutil::read_text(root.join(id))
+        && let Some(title) = csl_title(&text)
+    {
+        return title;
+    }
+    citation::style_name(id)
 }
 
 // ── Applying a style change ──────────────────────────────────────────────────
@@ -314,6 +425,62 @@ fn config_style_value(doc: Option<&ConfigDoc>, template: Option<&TemplateManifes
     }
 }
 
+fn plan_file(
+    manifest: &Manifest,
+    file: &str,
+    text: &str,
+    labels: &HashSet<String>,
+    old_wording: citation::PageWording,
+    new_wording: citation::PageWording,
+    language: &str,
+) -> (Vec<RawEdit>, Vec<StylePlace>) {
+    let lang = doc_tools::Lang::of_path(file).unwrap_or(doc_tools::Lang::Typst);
+    let chapter = chapter_label(manifest, file);
+    let mut seen: HashSet<(usize, usize)> = HashSet::new();
+    let mut edits: Vec<RawEdit> = Vec::new();
+    let mut unrecognised: Vec<StylePlace> = Vec::new();
+    for c in doc_tools::scan_citations(lang, text) {
+        if labels.contains(&c.key) {
+            continue;
+        }
+        let Some(range) = c.page_range else { continue };
+        if range.end > text.len() || !seen.insert((range.start, range.end)) {
+            continue;
+        }
+        let Some(slice) = text.get(range.clone()) else { continue };
+        let line = line_at(text, range.start);
+        let place = StylePlace { file: file.to_string(), chapter: chapter.clone(), line, text: slice.to_string() };
+        match citation::rewrite_page_text(slice, old_wording, new_wording, language) {
+            None => unrecognised.push(place),
+            Some(new_text) if new_text != slice => {
+                edits.push(RawEdit { range, text: new_text, key: c.key, place });
+            }
+            Some(_) => {}
+        }
+    }
+    (edits, unrecognised)
+}
+
+/// Compute the undo spots of `edits` applied to `before` (in order).
+fn spots_for(file: &str, before: &str, edits: &[RawEdit]) -> Vec<UndoSpot> {
+    let mut spots = Vec::new();
+    let mut delta: isize = 0;
+    for edit in edits {
+        let start_after = (edit.range.start as isize + delta) as usize;
+        let old_text = before.get(edit.range.clone()).unwrap_or("").to_string();
+        spots.push(UndoSpot {
+            file: file.to_string(),
+            old_text,
+            new_text: edit.text.clone(),
+            key: edit.key.clone(),
+            start_after,
+            place: edit.place.clone(),
+        });
+        delta += edit.text.len() as isize - (edit.range.end - edit.range.start) as isize;
+    }
+    spots
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn apply_typst(
     state: &AppState,
@@ -326,7 +493,7 @@ async fn apply_typst(
     token: String,
 ) -> AppResult<Applied> {
     let (new_id, new_value) = typst_target(root, style)?;
-    let (template_text, _) = session.text("template.typ").await?;
+    let (template_text, template_rev) = session.text("template.typ").await?;
     let doc = templates::config::parse_config(&template_text).ok();
     let (old_id, old_value) = config_style_value(doc.as_ref(), template);
     let language = doc
@@ -340,98 +507,156 @@ async fn apply_typst(
             tw_core::project::Language::De => "de".into(),
             _ => "en".into(),
         });
+    let schema: Vec<String> = template.map(|t| t.config_keys()).unwrap_or_default();
+    let schema_refs: Vec<&str> = schema.iter().map(String::as_str).collect();
 
-    // The corrected MLA file lives in the project.
-    if let ConfigValue::Path(p) = &new_value
-        && p == MLA_PATH
-    {
-        let dest = root.join(MLA_PATH);
-        tw_core::fsutil::write_atomic(&dest, MLA_CSL.as_bytes())?;
-    }
+    // Compute every edit first: nothing is written if the style can't be set.
+    let cfg_edits = templates::config::set_value(&template_text, "citation-style", &new_value, &schema_refs)
+        .map_err(|e| AppError::invalid(format!("template.typ can't be updated: {}", e.message)))?;
+    let cfg_byte_edits: Vec<ByteEdit> =
+        cfg_edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect();
 
     let old_wording = citation::page_wording(&old_id);
     let new_wording = citation::page_wording(&new_id);
     let files = ordered_doc_files(root, manifest);
-    let mut texts: Vec<(String, String)> = Vec::new();
-    let mut labels: HashSet<String> = HashSet::new();
+    let mut texts: Vec<(String, String, u64)> = Vec::new();
     for file in &files {
-        let Some(text) = session.text_opt(file).await else { continue };
+        if let Some((text, rev)) = session.text_opt_with_rev(file).await {
+            texts.push((file.clone(), text, rev));
+        }
+    }
+    let mut labels: HashSet<String> = HashSet::new();
+    for (file, text, _) in &texts {
         let lang = doc_tools::Lang::of_path(file).unwrap_or(doc_tools::Lang::Typst);
-        labels.extend(doc_tools::labels(lang, &text).into_iter().map(|l| l.name));
-        texts.push((file.clone(), text));
+        labels.extend(doc_tools::labels(lang, text).into_iter().map(|l| l.name));
     }
 
     let mut unrecognised: Vec<StylePlace> = Vec::new();
-    let mut by_file: Vec<(String, Vec<RawEdit>)> = Vec::new();
-    for (file, text) in &texts {
-        let lang = doc_tools::Lang::of_path(file).unwrap_or(doc_tools::Lang::Typst);
-        let chapter = chapter_label(manifest, file);
-        let mut seen: HashSet<(usize, usize)> = HashSet::new();
-        let mut edits: Vec<RawEdit> = Vec::new();
-        for c in doc_tools::scan_citations(lang, text) {
-            if labels.contains(&c.key) {
-                continue;
-            }
-            let Some(range) = c.page_range else { continue };
-            if range.end > text.len() || !seen.insert((range.start, range.end)) {
-                continue;
-            }
-            let Some(slice) = text.get(range.clone()) else { continue };
-            let line = line_at(text, range.start);
-            let place = StylePlace { file: file.clone(), chapter: chapter.clone(), line, text: slice.to_string() };
-            match citation::rewrite_page_text(slice, old_wording, new_wording, &language) {
-                None => unrecognised.push(place),
-                Some(new_text) if new_text != slice => {
-                    edits.push(RawEdit { range, text: new_text, key: c.key, place });
-                }
-                Some(_) => {}
-            }
-        }
+    let mut plans: Vec<(String, u64, Vec<RawEdit>)> = Vec::new();
+    for (file, text, rev) in &texts {
+        let (edits, bad) = plan_file(manifest, file, text, &labels, old_wording, new_wording, &language);
+        unrecognised.extend(bad);
         if !edits.is_empty() {
-            by_file.push((file.clone(), edits));
+            plans.push((file.clone(), *rev, edits));
         }
     }
 
+    // The corrected MLA file lives in the project; remember its previous state
+    // so a later failure puts it back too.
+    let style_file_backup: Option<(std::path::PathBuf, Option<Vec<u8>>)> = if let ConfigValue::Path(p) = &new_value
+        && p == MLA_PATH
+    {
+        let dest = root.join(MLA_PATH);
+        let previous = std::fs::read(&dest).ok();
+        if previous.as_deref() != Some(MLA_CSL.as_bytes()) {
+            tw_core::fsutil::write_atomic(&dest, MLA_CSL.as_bytes())?;
+        }
+        Some((dest, previous))
+    } else {
+        None
+    };
+
+    let mut originals: Vec<(String, String)> = Vec::new();
     let mut spots: Vec<UndoSpot> = Vec::new();
-    for (file, edits) in &by_file {
-        let before = texts.iter().find(|(f, _)| f == file).map(|(_, t)| t.as_str()).unwrap_or("");
-        let mut delta: isize = 0;
-        for edit in edits {
-            let start_after = (edit.range.start as isize + delta) as usize;
-            let old_text = before.get(edit.range.clone()).unwrap_or("").to_string();
-            spots.push(UndoSpot {
-                file: file.clone(),
-                old_text,
-                new_text: edit.text.clone(),
-                key: edit.key.clone(),
-                start_after,
-                place: edit.place.clone(),
-            });
-            delta += edit.text.len() as isize - (edit.range.end - edit.range.start) as isize;
+    for (file, rev, mut edits) in plans {
+        let mut applied = false;
+        let mut last_err: Option<AppError> = None;
+        let mut current_rev = rev;
+        for attempt in 0..5 {
+            let (before, current_text) = if attempt == 0 {
+                match texts.iter().find(|(f, _, _)| f == &file) {
+                    Some((_, t, _)) => (t.clone(), t.clone()),
+                    None => continue,
+                }
+            } else {
+                match session.text_opt_with_rev(&file).await {
+                    Some((t, r)) => {
+                        current_rev = r;
+                        let (fresh, _) = plan_file(manifest, &file, &t, &labels, old_wording, new_wording, &language);
+                        edits = fresh;
+                        (t.clone(), t)
+                    }
+                    None => {
+                        last_err = Some(AppError::not_found("File not found").with_detail(file.clone()));
+                        break;
+                    }
+                }
+            };
+            if edits.is_empty() {
+                applied = true;
+                break;
+            }
+            let byte_edits: Vec<ByteEdit> =
+                edits.iter().map(|e| ByteEdit { range: e.range.clone(), text: e.text.clone() }).collect();
+            match session.apply_edits_at(&file, current_rev, byte_edits, EditOrigin::FrontMatter).await {
+                Ok(_) => {
+                    originals.push((file.clone(), before.clone()));
+                    spots.extend(spots_for(&file, &before, &edits));
+                    let _ = current_text;
+                    applied = true;
+                    break;
+                }
+                Err(e) if e.kind == tw_core::ErrorKind::Conflict && attempt < 4 => {
+                    last_err = Some(e);
+                }
+                Err(e) => {
+                    last_err = Some(e);
+                    break;
+                }
+            }
         }
-        let byte_edits: Vec<ByteEdit> =
-            edits.iter().map(|e| ByteEdit { range: e.range.clone(), text: e.text.clone() }).collect();
-        session.apply_edits(file, byte_edits, EditOrigin::FrontMatter).await?;
+        if !applied {
+            rollback_files(session, &originals, style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref())))
+                .await;
+            return Err(last_err.unwrap_or_else(|| AppError::conflict("The document kept changing")));
+        }
     }
 
-    // Change the style in template.typ (one AST-precise config edit).
-    let schema: Vec<String> = template.map(|t| t.config_keys()).unwrap_or_default();
-    let schema_refs: Vec<&str> = schema.iter().map(String::as_str).collect();
-    let cfg_edits = templates::config::set_value(&template_text, "citation-style", &new_value, &schema_refs)
-        .map_err(|e| AppError::invalid(format!("template.typ can't be updated: {}", e.message)))?;
-    if !cfg_edits.is_empty() {
-        session
-            .apply_edits(
-                "template.typ",
-                cfg_edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
-                EditOrigin::FrontMatter,
-            )
-            .await?;
+    // Change the style in template.typ last; retry on a concurrent edit.
+    let mut template_rev = template_rev;
+    let mut cfg_byte_edits = cfg_byte_edits;
+    let mut config_applied = false;
+    let mut last_err: Option<AppError> = None;
+    for attempt in 0..5 {
+        if cfg_byte_edits.is_empty() {
+            config_applied = true;
+            break;
+        }
+        match session
+            .apply_edits_at("template.typ", template_rev, cfg_byte_edits.clone(), EditOrigin::FrontMatter)
+            .await
+        {
+            Ok(_) => {
+                config_applied = true;
+                break;
+            }
+            Err(e) if e.kind == tw_core::ErrorKind::Conflict && attempt < 4 => {
+                let (text, rev) = session.text("template.typ").await?;
+                template_rev = rev;
+                match templates::config::set_value(&text, "citation-style", &new_value, &schema_refs) {
+                    Ok(edits) => {
+                        cfg_byte_edits = edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect();
+                    }
+                    Err(err) => {
+                        last_err = Some(AppError::invalid(format!("template.typ can't be updated: {}", err.message)));
+                        break;
+                    }
+                }
+            }
+            Err(e) => {
+                last_err = Some(e);
+                break;
+            }
+        }
     }
+    if !config_applied {
+        rollback_files(session, &originals, style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref()))).await;
+        return Err(last_err.unwrap_or_else(|| AppError::conflict("template.typ can't be updated")));
+    }
+
     let adjusted = spots.len() as u32;
     unrecognised.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    let ctx = crate::services::library_index::Ctx::from_state(state);
-    crate::services::library_index::refresh_cites(&ctx, project_id, root, true).await;
+    notify_citations(state, project_id, root).await;
     Ok(Applied {
         change: StyleChange { old_style: old_id, new_style: new_id, adjusted, unrecognised, undo_token: token },
         record: UndoRecord {
@@ -440,6 +665,44 @@ async fn apply_typst(
             spots,
         },
     })
+}
+
+/// Restore files a failed transaction already changed to their exact old text.
+async fn rollback_files(
+    session: &WriteSession,
+    originals: &[(String, String)],
+    style_file: Option<(&Path, Option<&[u8]>)>,
+) {
+    for (file, original) in originals.iter().rev() {
+        for _ in 0..3 {
+            let Some((current, rev)) = session.text_opt_with_rev(file).await else { break };
+            if &current == original {
+                break;
+            }
+            let edit = ByteEdit { range: 0..current.len(), text: original.clone() };
+            if session.apply_edits_at(file, rev, vec![edit], EditOrigin::FrontMatter).await.is_ok() {
+                break;
+            }
+        }
+    }
+    if let Some((path, previous)) = style_file {
+        match previous {
+            Some(bytes) => {
+                let _ = tw_core::fsutil::write_atomic(path, bytes);
+            }
+            None => {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+async fn notify_citations(state: &AppState, project_id: ProjectId, root: &Path) {
+    let ctx = crate::services::library_index::Ctx::from_state(state);
+    crate::services::library_index::refresh_cites(&ctx, project_id, root, false).await;
+    // Refresh the Citations view even when the citation chips did not change
+    // (a LaTeX style change edits no chapters; its formatted entry still changes).
+    ctx.emit(project_id, LibraryChangeKind::Citations, Vec::new());
 }
 
 fn line_at(text: &str, byte: usize) -> u32 {
@@ -478,14 +741,65 @@ fn ordered_doc_files(root: &Path, manifest: &Manifest) -> Vec<String> {
 
 // ── LaTeX ────────────────────────────────────────────────────────────────────
 
-/// Seam for slice `latex`: install `style.biblatex.package` here (with the
-/// existing progress line) before any edit; offline keeps the document unchanged.
+/// Install the style's TeX package before any edit, with the existing progress
+/// line. Offline or failed → plain error; the document stays unchanged.
 async fn ensure_latex_style_ready(
-    _state: &AppState,
-    _project: ProjectId,
-    _style: &citation::CitationStyle,
+    state: &AppState,
+    project_id: ProjectId,
+    style: &citation::CitationStyle,
 ) -> AppResult<()> {
-    Ok(())
+    let Some(biblatex) = &style.biblatex else { return Ok(()) };
+    let Some(package) = &biblatex.package else { return Ok(()) };
+    let session = state.write.get(state, project_id)?;
+    let manifest = read_manifest(session.root())?;
+    let settings = state.settings();
+    let dist = crate::services::latex::resolve_distribution(
+        state.components.components_dir(),
+        &manifest.engine.version,
+        settings.latex.use_system.as_deref(),
+    )
+    .ok_or_else(|| {
+        AppError::invalid(format!(
+            "{} needs the TeX package {package}, but LaTeX is not installed. Install LaTeX first.",
+            style.name
+        ))
+    })?;
+
+    if latex_host::dist::package_installed(&dist, package).await {
+        return Ok(());
+    }
+
+    let notifier = state.notifier();
+    let progress = |done: bool| {
+        notifier.write_event(WriteEvent::PackageProgress(crate::commands::engine::PackageProgressEvent {
+            project_id: project_id.to_string(),
+            spec: package.clone(),
+            downloaded: u64::from(done),
+            total: done.then_some(1),
+            done,
+        }));
+    };
+    progress(false);
+    let result = if matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX)) {
+        Err("offline".to_string())
+    } else {
+        latex_host::dist::tlmgr_install(&dist, std::slice::from_ref(package)).await.map_err(|e| e.to_string())
+    };
+    progress(true);
+    result.map_err(|detail| {
+        let message = if dist.kind == latex_host::dist::DistKind::System {
+            format!(
+                "{} needs the TeX package {package}. Install it in your own TeX installation (tlmgr install {package}).",
+                style.name
+            )
+        } else {
+            format!(
+                "{} needs the TeX package {package}. Connect to the internet and try again.",
+                style.name
+            )
+        };
+        AppError::network(message).with_detail(detail)
+    })
 }
 
 async fn apply_latex(
@@ -519,8 +833,38 @@ async fn apply_latex(
             (old_id, ConfigUndo::LatexPreamble { file: main_path, old: old_raw, new: biblatex.style.clone() })
         };
 
-    write_config(session, &config, true).await?;
+    let plan = config_plan(session, &config, true).await?;
+    if !plan.edits.is_empty() {
+        let mut applied = false;
+        let mut last = None;
+        for attempt in 0..5 {
+            let plan_now = if attempt == 0 { plan.clone() } else { config_plan(session, &config, true).await? };
+            if plan_now.edits.is_empty() {
+                applied = true;
+                break;
+            }
+            match session
+                .apply_edits_at(&plan_now.file, plan_now.rev, plan_now.edits.clone(), EditOrigin::FrontMatter)
+                .await
+            {
+                Ok(_) => {
+                    applied = true;
+                    break;
+                }
+                Err(e) if e.kind == tw_core::ErrorKind::Conflict => last = Some(e),
+                Err(e) => return Err(e),
+            }
+            if attempt == 4 {
+                return Err(last.unwrap_or_else(|| AppError::conflict("The document kept changing")));
+            }
+        }
+        if !applied {
+            return Err(last.unwrap_or_else(|| AppError::conflict("The document kept changing")));
+        }
+    }
 
+    let root = session.root().to_path_buf();
+    notify_citations(state, project_id, &root).await;
     Ok(Applied {
         change: StyleChange {
             old_style: old_id,
@@ -563,54 +907,42 @@ async fn config_matches(session: &WriteSession, config: &ConfigUndo) -> AppResul
     }
 }
 
-async fn write_config(session: &WriteSession, config: &ConfigUndo, forward: bool) -> AppResult<()> {
+/// Compute the config file and its edits without writing anything.
+async fn config_plan(session: &WriteSession, config: &ConfigUndo, forward: bool) -> AppResult<PlannedConfig> {
     match config {
         ConfigUndo::Typst { file, old, new, schema } => {
+            let (text, rev) = session.text(file).await?;
             let value = if forward { new } else { old };
-            let text = session.text(file).await?.0;
             let refs: Vec<&str> = schema.iter().map(String::as_str).collect();
             let edits = templates::config::set_value(&text, "citation-style", value, &refs)
                 .map_err(|e| AppError::invalid(format!("template.typ can't be updated: {}", e.message)))?;
-            if !edits.is_empty() {
-                session
-                    .apply_edits(
-                        file,
-                        edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
-                        EditOrigin::FrontMatter,
-                    )
-                    .await?;
-            }
+            Ok(PlannedConfig {
+                file: file.clone(),
+                rev,
+                edits: edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
+            })
         }
         ConfigUndo::LatexSettings { file, old, new } => {
+            let (text, rev) = session.text(file).await?;
             let value = if forward { new } else { old };
-            let text = session.text(file).await?.0;
             let edits = latex_config::set_text(&text, LatexTarget::Key("citation-style"), value);
-            if !edits.is_empty() {
-                session
-                    .apply_edits(
-                        file,
-                        edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
-                        EditOrigin::FrontMatter,
-                    )
-                    .await?;
-            }
+            Ok(PlannedConfig {
+                file: file.clone(),
+                rev,
+                edits: edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
+            })
         }
         ConfigUndo::LatexPreamble { file, old, new } => {
+            let (text, rev) = session.text(file).await?;
             let value = if forward { new } else { old };
-            let text = session.text(file).await?.0;
             let edits = latex_tools::preamble::set_citation_style(&text, value).map_err(AppError::invalid)?;
-            if !edits.is_empty() {
-                session
-                    .apply_edits(
-                        file,
-                        edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
-                        EditOrigin::FrontMatter,
-                    )
-                    .await?;
-            }
+            Ok(PlannedConfig {
+                file: file.clone(),
+                rev,
+                edits: edits.into_iter().map(|e| ByteEdit { range: e.range, text: e.text }).collect(),
+            })
         }
     }
-    Ok(())
 }
 
 fn clone_config(c: &ConfigUndo) -> ConfigUndo {

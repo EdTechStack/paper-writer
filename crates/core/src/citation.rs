@@ -331,11 +331,12 @@ pub fn field_hint(field: &str) -> Option<&'static str> {
         "bwl",
         "economics",
         "volkswirtschaftslehre",
-        "vWL",
+        "vwl",
     ];
     const COMPUTER: &[&str] = &[
         "computer science",
         "informatik",
+        "wirtschaftsinformatik",
         "engineering",
         "ingenieurwesen",
         "ingenieurwissenschaften",
@@ -489,6 +490,8 @@ mod tests {
         assert_eq!(field_hint("Psychologie"), Some("apa"));
         assert_eq!(field_hint("Education"), Some("apa"));
         assert_eq!(field_hint("Business Administration"), Some("apa"));
+        assert_eq!(field_hint("VWL"), Some("apa"));
+        assert_eq!(field_hint("Wirtschaftsinformatik"), Some("ieee"));
         assert_eq!(field_hint("English Literature"), Some("mla"));
         assert_eq!(field_hint("Literaturwissenschaft"), Some("mla"));
         assert_eq!(field_hint("History"), Some("chicago-notes"));
