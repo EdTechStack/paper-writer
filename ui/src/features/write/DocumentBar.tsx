@@ -5,7 +5,7 @@
  * 3 · Retrieval Strategies", or "refs.bib") with the unsaved dot. Right: ONE
  * round 28 px "+" button ("Add") that opens the chapter / figure / block menu.
  */
-import { Show } from "solid-js";
+import { onMount, Show } from "solid-js";
 import { ChevronLeftSmall, ChevronRightSmall } from "~/design/icons";
 import { SHORTCUTS } from "~/shell/actions";
 import { sidebarCollapsed } from "~/shell/ui";
@@ -26,6 +26,8 @@ export type DocumentBarProps = {
   onForward: () => void;
   /** Opens the Add menu from the + button (the button is the popover anchor). */
   onAdd: (anchor: HTMLElement) => void;
+  /** The + button mounted; lets deep links and Insert Block… anchor the menu before a click. */
+  onAddReady?: (anchor: HTMLElement) => void;
   /** The Add menu is open (pressed look on the + button). */
   addOpen?: boolean;
   readOnly?: boolean;
@@ -33,6 +35,9 @@ export type DocumentBarProps = {
 
 export function DocumentBar(props: DocumentBarProps) {
   let addButton!: HTMLButtonElement;
+  onMount(() => {
+    if (addButton) props.onAddReady?.(addButton);
+  });
   return (
     <div class={s.bar} role="toolbar" aria-label={t("write.docBar.label")}>
       <Show when={sidebarCollapsed()}>

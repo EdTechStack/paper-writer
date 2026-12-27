@@ -288,7 +288,7 @@ export function BlockMenu(props: BlockMenuProps) {
   const runImport = async () => {
     if (importing()) return;
     setImporting(true);
-    let paths: string[] = [];
+    let paths: string[];
     try {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const picked = await open({
@@ -362,7 +362,12 @@ export function BlockMenu(props: BlockMenuProps) {
         label={t("blocks.menu.add")}
         class={s.popover}
       >
-        <div class={s.menu} data-block-menu>
+        <div
+          class={s.menu}
+          data-block-menu
+          tabIndex={-1}
+          data-autofocus={props.focusSearch ? undefined : ""}
+        >
           <button type="button" class={s.menuRow} onClick={newChapter}>
             <ChapterIcon />
             <span class={s.rowLabel}>{props.newChapterLabel}</span>
@@ -558,7 +563,10 @@ export function BlockMenu(props: BlockMenuProps) {
 
       <MenuPopover
         open={!!rowMenu()}
-        onClose={() => setRowMenu(null)}
+        onClose={() => {
+          setRowMenu(null);
+          props.anchor?.focus({ preventScroll: true });
+        }}
         anchor={rowMenu()?.rect}
         placement="bottom-start"
         offset={4}

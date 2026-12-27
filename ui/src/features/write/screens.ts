@@ -8,9 +8,11 @@
 import { completionProviders, previewNav } from "./seams";
 import { writeSession } from "./session";
 import { manuscriptApi, whenManuscript, type ManuscriptApi } from "./manuscriptApi";
+import { insertBlockIntoView } from "~/features/blocks/insert";
 import { openAppMenu } from "~/shell/AppMenu";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { now } from "~/shell/stores";
+import { call, commands } from "~/ipc/client";
 import { hideWriteStates, showWriteStates } from "./StatesBoard";
 
 const CHAPTER = "chapters/03-retrieval.typ";
@@ -31,6 +33,44 @@ function latexProject(ctx: ScreenContext) {
     ctx.projects.find((p) => p.engine === "latex" && p.kind === "seminar-report") ??
     ctx.projects.find((p) => p.engine === "latex")
   );
+}
+
+/** One-page certificate project (seeded only for 19C / 19A-none). */
+function certificateProject(ctx: ScreenContext) {
+  return ctx.projects.find((p) => p.title === "Experience Certificate");
+}
+
+/** Open a file of a project like the design and wait for the editor + first compile. */
+async function prepareProject(api: ManuscriptApi, pid: string, file: string, waitCompile = true): Promise<ManuscriptApi> {
+  const session = writeSession(pid);
+  api.setPane("preview");
+  api.open(session.info()?.main ?? file);
+  api.open(file);
+  api.markEdited(file, now().getTime());
+  await until(() => api.openFile() === file && api.fileLoaded(file) && !!api.view(), 8000);
+  await sleep(100);
+  if (waitCompile) await until(() => !!session.compile(), 8000);
+  return api;
+}
+
+/** Open the Add menu from the + button and wait until its DOM is there. */
+async function openAddMenuForScreen(api: ManuscriptApi, focusSearch = false) {
+  api.openAddMenu(focusSearch);
+  await until(() => !!document.querySelector("[data-block-menu]"), 3000);
+  await sleep(150);
+}
+
+/** Wait for the block list to arrive and focus a row (shows the hover state + "…"). */
+async function focusBlockRow(name: string) {
+  await until(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-block-row]")];
+    return rows.some((r) => r.textContent?.includes(name));
+  }, 3000);
+  const row = [...document.querySelectorAll<HTMLElement>("[data-block-row]")].find((r) =>
+    r.textContent?.includes(name),
+  );
+  row?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  await sleep(100);
 }
 
 const latexRoute = (ctx: ScreenContext) => ({
@@ -294,6 +334,120 @@ export function registerWriteScreens() {
       v.focus();
       v.dispatch({ selection: { anchor: line.from + 4, head: line.from + 30 }, scrollIntoView: true });
       await sleep(100);
+    },
+  });
+
+  // ── Issue 12: block menu and filling in a block (19A, 19C) ────────────────
+  const openBlocks = async (ctx: ScreenContext) => {
+    const api = await prepare(ctx);
+    if (!api) return null;
+    const v = api.view();
+    if (v && v.state.doc.lines >= 25) {
+      api.reveal({ path: CHAPTER, offset: v.state.doc.line(25).from, center: false });
+      await sleep(80);
+    }
+    await openAddMenuForScreen(api);
+    return api;
+  };
+
+  registerScreen("19A", {
+    description: "Manuscript: one + button opens the Add menu with the blocks (Experience certificate hovered)",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (api) await focusBlockRow("Experience certificate");
+    },
+  });
+  registerScreen("19A-empty", {
+    description: "Manuscript: Add menu with no blocks yet (explains blocks with one example)",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(() => !!document.querySelector("[data-block-menu]")?.textContent?.includes("Write it once"), 3000);
+      await sleep(100);
+    },
+  });
+  registerScreen("19A-none", {
+    description: "Manuscript: blank Typst document, no file open — New Section, figure and blocks greyed",
+    route: (ctx) => ({
+      kind: "project" as const,
+      projectId: certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo",
+      view: "manuscript" as const,
+    }),
+    setup: async (ctx) => {
+      const cert = certificateProject(ctx);
+      if (!cert) return;
+      const api = await whenManuscript(cert.id);
+      if (!api) return;
+      await prepareProject(api, cert.id, "start.typ", true);
+      api.closeFile();
+      await until(() => api.openFile() === null, 3000);
+      await sleep(100);
+      await openAddMenuForScreen(api);
+      await until(() => !!document.querySelector("[data-block-row]"), 3000);
+      await sleep(150);
+    },
+  });
+  registerScreen("19A-damaged", {
+    description: "Manuscript: Add menu with a damaged block file and one made with a newer version",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(() => !!document.querySelector("[data-block-menu]")?.textContent?.includes("cover-letter-opening"), 3000);
+      await sleep(100);
+    },
+  });
+  registerScreen("19A-latex", {
+    description: "Manuscript: Add menu in a Typst project with three LaTeX blocks not shown",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(
+        () => !!document.querySelector("[data-block-menu]")?.textContent?.includes("LaTeX blocks are not shown"),
+        3000,
+      );
+      await sleep(100);
+    },
+  });
+  registerScreen("19C", {
+    description: "Manuscript: a certificate block was just inserted into a blank Typst page; Name field selected",
+    route: (ctx) => ({
+      kind: "project" as const,
+      projectId: certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo",
+      view: "manuscript" as const,
+    }),
+    setup: async (ctx) => {
+      const cert = certificateProject(ctx);
+      if (!cert) return;
+      const api = await whenManuscript(cert.id);
+      if (!api) return;
+      await prepareProject(api, cert.id, "start.typ", true);
+      const v = api.view();
+      if (!v || v.state.doc.lines < 7) return;
+      const beforeRev = writeSession(cert.id).compile()?.rev ?? 0;
+      v.focus();
+      v.dispatch({ selection: { anchor: v.state.doc.line(7).from }, scrollIntoView: true });
+      await sleep(80);
+      const listed = await call(commands.blocksList());
+      const entry = listed.ok
+        ? listed.data.find((e) => e.kind === "block" && e.block.name === "Experience certificate")
+        : undefined;
+      if (!entry || entry.kind !== "block") return;
+      const res = await insertBlockIntoView(v, cert.id, "start.typ", entry.block.id);
+      if (!res.ok) {
+        console.error("[19C] insert block:", res.message);
+        return;
+      }
+      await sleep(500);
+      await until(() => {
+        const s = writeSession(cert.id);
+        const c = s.compile();
+        return s.status() !== "compiling" && (c?.rev ?? 0) > beforeRev && !!c?.ok;
+      }, 10000);
+      await sleep(400);
     },
   });
 }

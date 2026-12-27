@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BlockPart } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type { EditorContext } from "../../write/seams";
-import { buildInsertion, insertParts, ownLinesPadding } from "../insert";
+import { buildInsertion, insertBlockIntoView, insertParts, ownLinesPadding } from "../insert";
 import { blockFieldsExtension, endFieldSession, fieldSessionField, fieldStatus, stepField } from "../insertFields";
 
 // jsdom has no Range layout; CodeMirror measures text after a frame.
@@ -205,6 +205,43 @@ describe("inserting into CodeMirror", () => {
     // Service period is still an empty marker in the text: the Rust rule reports it.
     await new Promise((r) => setTimeout(r, 20));
     expect(fieldStatus().empty).toBe(1);
+  });
+
+  it("walks fields with real Tab, Shift-Tab and Escape keys", () => {
+    const parts: BlockPart[] = [field("Name", null, "⟦Name⟧"), text(" as "), field("Role", null, "⟦Role⟧")];
+    const view = makeView("");
+    views.push(view);
+    insertParts(view, parts, "inline");
+    const press = (key: string, shiftKey = false) =>
+      view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+    press("Tab");
+    expect(selectedTexts(view)).toEqual(["⟦Role⟧"]);
+    press("Tab", true);
+    expect(selectedTexts(view)).toEqual(["⟦Name⟧"]);
+    press("Escape");
+    expect(view.state.field(fieldSessionField)).toBeNull();
+  });
+
+  it("blocks_render drives insertBlockIntoView: parts go in at the cursor", async () => {
+    let got: unknown;
+    mockCommands({
+      blocks_render: (args) => {
+        got = args;
+        return {
+          placement: "own-lines",
+          parts: [text("A ⟦Name⟧ B")],
+          text: "A ⟦Name⟧ B",
+        };
+      },
+      blocks_text_markers: () => [],
+    });
+    const view = makeView("Intro.\n", 7);
+    document.body.append(view.dom);
+    views.push(view);
+    const res = await insertBlockIntoView(view, "p1", "main.typ", "b1");
+    expect(res).toEqual({ ok: true });
+    expect(got).toEqual({ request: { block_id: "b1", project_id: "p1", file: "main.typ", cursor: 7 } });
+    expect(docText(view)).toBe("Intro.\n\nA ⟦Name⟧ B");
   });
 
   it("marks empty ⟦Name⟧ with the Rust placeholders rule and keeps amber after reload", async () => {

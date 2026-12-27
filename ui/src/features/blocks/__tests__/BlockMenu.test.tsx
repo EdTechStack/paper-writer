@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Block, BlockEntry } from "~/ipc/client";
@@ -6,6 +7,8 @@ import { clearMocks, mockCommands } from "~/ipc/mock";
 import { toast } from "~/components/Toast";
 import { BlockMenu, type BlockMenuProps } from "../BlockMenu";
 import { setBlocksForTests } from "../store";
+
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: vi.fn() }));
 
 function block(over: Partial<Block> & Pick<Block, "id" | "name">): Block {
   return {
@@ -257,6 +260,22 @@ describe("BlockMenu", () => {
     expect(item.actions?.[0]?.label).toBe("Undo");
     item.actions![0]!.onClick();
     await waitFor(() => expect(undo).toHaveBeenCalledWith({ token: "tok" }));
+  });
+
+  it("Import… sends picked files to blocks_import and shows the damaged-file toast", async () => {
+    vi.mocked(openDialog).mockResolvedValue(["/tmp/broken.toml"]);
+    let got: unknown;
+    mockCommands({
+      blocks_list: () => DEMO_ENTRIES,
+      blocks_import: (args) => {
+        got = args;
+        return [{ source: "/tmp/broken.toml", outcome: { kind: "damaged", reason: "bad toml" } }];
+      },
+    });
+    render(() => <BlockMenu {...props()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Import…" }));
+    await waitFor(() => expect(got).toEqual({ paths: ["/tmp/broken.toml"] }));
+    await waitFor(() => expect(toast.list().some((t) => t.title === "Couldn’t import that file")).toBe(true));
   });
 
   it("opens 200 blocks within 100 ms and only the list scrolls", async () => {

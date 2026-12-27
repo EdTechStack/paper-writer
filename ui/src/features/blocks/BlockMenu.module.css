@@ -7,6 +7,12 @@
   flex-direction: column;
   min-width: 0;
   color: var(--c-text);
+  outline: none;
+}
+.menu:focus,
+.menu:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* Create rows + actions: 28 high, radius 7, padding-inline 10, 13/16. */
@@ -179,9 +185,9 @@
 .row:has(.more) .rowMain {
   padding-right: 0;
 }
+/* Focus shows the same accent-soft row + "…" as hover (visible focus, no extra ring). */
 .rowMain:focus-visible {
   outline: none;
-  box-shadow: var(--sh-focus);
 }
 .rowMain:disabled {
   cursor: default;

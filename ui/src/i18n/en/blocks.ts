@@ -34,7 +34,7 @@ export const blocks = {
   "blocks.menu.edit": "Edit…",
   "blocks.menu.duplicate": "Duplicate",
   "blocks.menu.delete": "Delete",
-  "blocks.menu.deleted": "Block moved to the Trash",
+  "blocks.menu.deleted": { mac: "Block moved to the Trash", windows: "Block moved to the Recycle Bin", linux: "Block moved to the Trash" },
   "blocks.menu.undo": "Undo",
   "blocks.menu.revealFailed": "Couldn’t show the block file",
   "blocks.menu.deleteFailed": "Couldn’t delete the block",

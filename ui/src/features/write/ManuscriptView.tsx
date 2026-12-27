@@ -616,6 +616,9 @@ function Manuscript(props: { projectId: string }) {
       setUi("history", emptyHistory());
       setHasSelection(false);
     },
+    openAddMenu: (focusSearch) => {
+      if (addAnchor()) setAddMenu({ focusSearch });
+    },
   });
   onCleanup(() => setManuscriptApi(null));
 
@@ -666,6 +669,7 @@ function Manuscript(props: { projectId: string }) {
               setAddAnchor(anchor);
               setAddMenu({ focusSearch: false });
             }}
+            onAddReady={setAddAnchor}
             addOpen={!!addMenu()}
             readOnly={readOnly()}
           />
