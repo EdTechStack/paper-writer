@@ -31,7 +31,7 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 | native | 1 | 1542 | `ses_d490c4d2affe605zAvXCSpOE6Y` | running (2026-12-27) |
 | settings-core | 1 | 1543 | `ses_d490c35c0ffeFVKToGH0kpxshV` | merged (2026-12-27) |
 | feature-keys | 2 | 1544 | | waiting |
-| settings-ui | 2 | 1545 | | waiting |
+| settings-ui | 2 | 1545 | `ses_d476b7ec1ffe5QA3WCO3rP6ds4` | running (2026-12-27) |
 | keyboard-ui | 2 | 1546 | | waiting |
 | finish | 3 | 1547 | | waiting |
 
