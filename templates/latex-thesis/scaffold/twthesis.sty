@@ -36,8 +36,9 @@
 
 \makeatletter
 % ── Language ───────────────────────────────────────────────────────────────
-\newcommand{\twlang}[2]{%
-  \ifdefstring{\tw@lang}{ngerman}{#2}{#1}}
+\DeclareRobustCommand{\twlang}[2]{%
+  \edef\tw@curlang{\languagename}%
+  \ifdefstring{\tw@curlang}{ngerman}{#2}{#1}}
 
 % ── Title page fields and zref positions ───────────────────────────────────
 \newcommand{\twfield}[2]{\zsavepos{tw-field:#1}#2}

@@ -360,3 +360,66 @@ fn every_latex_style_compiles_with_a_page_citation_in_english_and_german() {
         }
     }
 }
+
+
+/// `	wlang` follows the current language (not only the main one), so an
+/// other-language abstract keeps its own caption while the declaration and
+/// main captions stay in the main language. "English & German" stays English
+/// in the LaTeX thesis (single abstract in the main language).
+#[test]
+fn language_labels_stay_in_their_language() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping language label test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let compile_case = |language: Language, chapter_extra: &str, expected: &[&str], absent: &[&str]| {
+        let scaffold =
+            scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        let chapter = tmp.path().join("chapters/01-introduction.tex");
+        let mut text = std::fs::read_to_string(&chapter).unwrap();
+        text.push_str(chapter_extra);
+        std::fs::write(&chapter, text).unwrap();
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+            .unwrap_or_else(|e| panic!("{language:?}: {e}"));
+        let joined = pdf::PdfEngine::global()
+            .full_text(&tmp.path().join("main.pdf"))
+            .expect("read PDF text")
+            .join("\n");
+        for want in expected {
+            assert!(joined.contains(want), "{language:?}: missing {want:?} in:\n{joined}");
+        }
+        for unwanted in absent {
+            assert!(!joined.contains(unwanted), "{language:?}: unexpected {unwanted:?} in:\n{joined}");
+        }
+    };
+    let english_figure = "\n\\begin{figure}[h]\\caption{English figure}\\end{figure}\n";
+    compile_case(
+        Language::En,
+        english_figure,
+        &["Abstract", "Figure", "Declaration of academic integrity", "February 14, 2027"],
+        &["Zusammenfassung", "Abbildung", "Erklärung zur akademischen Integrität", "14. Februar"],
+    );
+    compile_case(
+        Language::De,
+        "\n\\begin{figure}[h]\\caption{Deutsche Abbildung}\\end{figure}\n",
+        &["Zusammenfassung", "Abbildung", "Erklärung zur akademischen Integrität", "14. Februar 2027"],
+        &["Abstract", "English figure", "Declaration of academic integrity", "February 14"],
+    );
+    compile_case(
+        Language::EnDe,
+        english_figure,
+        &["Abstract", "Figure", "Declaration of academic integrity"],
+        &["Zusammenfassung", "Abbildung"],
+    );
+    // A German abstract in an English thesis: its heading and caption are German,
+    // the English caption after it and the declaration stay English.
+    let other_language = "\n\\begin{otherlanguage}{ngerman}\n\\section*{\\twlang{Abstract}{Zusammenfassung}}\n\\begin{figure}[h]\\caption{Deutsche Abbildung}\\end{figure}\n\\end{otherlanguage}\n\\begin{figure}[h]\\caption{English figure}\\end{figure}\n";
+    compile_case(
+        Language::En,
+        other_language,
+        &["Zusammenfassung", "Abbildung", "English figure", "Figure", "Declaration of academic integrity"],
+        &["Erklärung zur akademischen Integrität"],
+    );
+}
