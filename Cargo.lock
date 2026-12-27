@@ -9709,6 +9709,7 @@ dependencies = [
  "hayagriva",
  "hex",
  "icns",
+ "pdf",
  "png 0.18.1",
  "resvg",
  "serde",
