@@ -5,7 +5,7 @@ Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 
 ## Phase
 Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). `insert`, `pages`, `styles`, `create` are merged and tested together. Running: `latex`, `fonts`,
-`pages` round 2 (automatic numbers), `picker`, `paste`. Then `flow`.
+`picker`, `paste`. Then `flow`.
 Pull request for step 1: the owner said no to opening it with their login. Branch `11/insert` is pushed; ask again only at the end.
 
 ## Owner decisions
@@ -21,7 +21,7 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 |---|---|---|---|---|---|---|
 | insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | merged | 4fd4f73 |
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | merged, review fixes go to `latex` | 05c6232 |
-| pages | 1 | 11/pages | 1522 | ses_d4bf309a3ffe40WCYofbRViGhF | merged; round 2 (automatic numbers) running | 956af4d |
+| pages | 1 | 11/pages | 1522 | ses_d4bf309a3ffe40WCYofbRViGhF | merged with round 2 (automatic numbers) | 65103e5 |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
 | latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | running | |
 | fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | running | |
@@ -44,3 +44,4 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
   (`cp -Rc rabat/target`). In the lead: touch the sources after a merge before trusting a result.
 - Typst itself prints some reference lists wrongly (same in 0.9.0): theses without the university, APA and Chicago repeat the book title of a
   chapter, Chicago and MLA call a conference paper with a volume a special issue, "(2021,)" in APA for a source with only a year on the web.
+- Worktrees of merged slices (`insert`, `styles`, `create`, `pages`) are removed; their reports are in `.context/11/`. Watch the disk: stop below 45 GB.
