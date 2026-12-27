@@ -42,11 +42,11 @@ only what is left.
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | W1 | How is it installed? | **Without the store.** The app brings the extension along and guides the user: switch on Chrome's "Developer mode", drag the folder in. | Free and without waiting for Google. The price: about a minute instead of two clicks, Developer mode must stay on, and managed computers may forbid it. The store can be added later without changing the extension (§5). |
-| W2 | What does a click do? | **Save at once**, then show the result with Undo. | "Very easy to use". Alternative: show first, then a Save button: one click more for every paper. |
+| W2 | What does a click do? | **Save at once**, then show the result with Undo. While the panel stays open it follows the page by itself, but only shows what it found: saving takes the icon or "Save this paper". | Confirmed 2026-12-27. |
 | W3 | Which project? | **The one opened last in the app**, always visible in the panel and changeable there. | Papers belong to a project; there is no shared library. Alternative: ask every time. |
-| W4 | Which permissions? | **Only the page you click on.** If a publisher keeps its PDFs on another address, the panel asks once for that address. | "Read all your data on all websites" is a scary message. Downside: one extra click at some publishers. |
+| W4 | Which permissions? | **All websites**, read only while the panel is open. | Owner, 2026-12-27: needed so that the panel follows by itself. Replaces "only the page you click on" and the question about other addresses. |
 | W5 | Where does the BibTeX come from? | **DOI or arXiv id → our own lookup.** Then the page's own data, then the PDF. BibTeX that the user pastes is taken as it is. | BibTeX from publishers is often incomplete or badly written. The result is always an entry in `refs.bib`. |
-| W6 | Which browsers? | **Chrome and Edge are tested and promised** (owner, 2026-12-26). Other Chrome-based ones (Brave, Arc, Vivaldi, Opera, Chromium) are not promised. | Firefox and Safari need their own packages: later. |
+| W6 | Which browsers? | **Chrome and Edge are tested and promised. Search (macOS) is tested and must work.** Other Chrome-based ones are not promised. **Safari: not now** (needs a paid Apple Developer account). | Owner, 2026-12-27. |
 | W7 | App is closed | **Saved anyway**, added when the app opens next. The panel says so and offers "Open Paper Writer". | Nothing is lost. Alternative: always start the app, which interrupts reading. |
 
 **Why not simpler without the store?** On Windows and Mac, Chrome accepts extensions from outside only from its own store or as an
@@ -222,7 +222,7 @@ Finder. Dragging would be impossible.
 - [ ] Works on macOS, Windows and Linux with Chrome and Edge, after an app update and after moving the app.
 
 ## Non-goals
-Firefox and Safari, phones, saving whole web pages, many papers at once from a search result, reading or marking in the browser,
+Firefox, Safari (later, with an Apple Developer account), phones, saving whole web pages, many papers at once from a search result, reading or marking in the browser,
 citing into Google Docs, getting around paywalls, choosing collections or tags in the panel.
 
 ## Risks

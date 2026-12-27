@@ -19,4 +19,5 @@ Tests: `.context/14/spike/scenario.mjs follow|join` (Chrome), `search_probe.py <
 - Not confirmed yet: W5 (our own lookup before the publisher's BibTeX).
 - 2026-12-27: the panel follows the page by itself. An opened PDF joins its paper by itself. It must also run in Search. The owner wants a
   Safari version.
-- Open: access to all sites (needed for following), what "save" means when following, Apple Developer account for Safari.
+- 2026-12-27: access to all websites: yes. Safari: not now. BibTeX: our own lookup first, pasted BibTeX as it is. B2 and B3 are not part of
+  this issue: another chat does them, take them in from `main`.
