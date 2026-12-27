@@ -17,9 +17,20 @@ describe("CodeMirror stock keys", () => {
       "Mod-y",
       "Shift-Mod-k",
     ]);
-    expect(editorKeys(input, false).map((b) => b.key)).toEqual(["Cmd-Alt-[", "Alt-ArrowUp", "Mod-y", "Shift-Mod-k", "Ctrl-Shift-z"]);
+    expect(editorKeys(input, false).map((b) => b.key)).toEqual([
+      "Mod-[",
+      "Mod-]",
+      "Cmd-Alt-[",
+      "Alt-ArrowUp",
+      "Mod-y",
+      "Shift-Mod-k",
+      "Ctrl-Shift-z",
+    ]);
     const untouched = stock(["Mod-b", "Shift-Mod-k"]);
     expect(editorKeys(untouched)).toBe(untouched);
-    expect(editorKeys(stock(["Mod-["]), false)).toEqual([{ key: "Ctrl-Shift-z", run: expect.any(Function), preventDefault: true }]);
+    // Off the Mac Ctrl+[ / Ctrl+] keep changing the indent.
+    expect(editorKeys(stock(["Mod-[", "Mod-]"]), false).map((b) => b.key)).toEqual(["Mod-[", "Mod-]", "Ctrl-Shift-z"]);
+    // On the Mac ⌘[ / ⌘] are Back/Forward, not indent.
+    expect(editorKeys(stock(["Mod-[", "Mod-]"]))).toEqual([]);
   });
 });

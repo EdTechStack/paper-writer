@@ -244,6 +244,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "cm.copy-line-down", label: t("shell.command.copyLineDown"), short: "Copy down", group: "writing", place: "editor", defaults: both(["alt+shift+down"]), locked: true },
   { id: "cm.add-cursor-above", label: t("shell.command.addCursorAbove"), short: "Cursor up", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+up"]), locked: true },
   { id: "cm.add-cursor-below", label: t("shell.command.addCursorBelow"), short: "Cursor down", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+down"]), locked: true },
+  { id: "cm.indent-less", label: t("shell.command.indentLess"), short: "Outdent", group: "writing", place: "editor", defaults: pcDefaults(["mod+["]), locked: true },
+  { id: "cm.indent-more", label: t("shell.command.indentMore"), short: "Indent", group: "writing", place: "editor", defaults: pcDefaults(["mod+]"]), locked: true },
   { id: "cm.select-line", label: t("shell.command.selectLine"), short: "Select line", group: "writing", place: "editor", defaults: on(["ctrl+l"], ["alt+l"]), locked: true },
   { id: "cm.indent-selection", label: t("shell.command.indentSelection"), short: "Indent", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+\\"]), locked: true },
   { id: "cm.delete-line", label: t("shell.command.deleteLine"), short: "Delete line", group: "writing", place: "editor", defaults: both(["mod+shift+k"]), locked: true },
