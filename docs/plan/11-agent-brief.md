@@ -26,8 +26,9 @@ These win over older text in the issue file and in the design section below.
 - **New Project has seven steps**: the template gets its own page that works for many templates (18I); fonts, size and parts are the next
   page (18M). Fonts: the typical ones, any installed font, a font file. Size: any value. "How do you cite?" is the picker itself.
 - "Where is it kept?": without "Your supervisor sees it only if you invite them"; each explanation on one line.
-- Orchestrator's choice, told to the owner: a font that isn't bundled is copied into the project (`fonts/`), so that export, other computers
-  and co-authors get the same document.
+- A font that isn't bundled is copied into the project (`fonts/`), so that export, other computers and co-authors get the same document.
+- **Boards approved (2026-12-27).** LaTeX does not offer Harvard. One click on a style changes it at once, with Undo.
+- No pull request for step 1 by the orchestrator: the owner said no. Don't use the owner's saved GitHub login.
 
 ## Shared rules
 - **Ownership across issues: overview §13.2 binds you.** Settings panes, `keyboardMap.ts`, `actions.ts`, `menu.rs` belong to Issue 13
