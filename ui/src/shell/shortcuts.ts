@@ -278,6 +278,16 @@ function snapshotChanges(): Record<string, string[]> {
   return out;
 }
 
+/** Put back only the ids a failed save touched; changes made in between stay. */
+function rollbackIds(ids: readonly string[], before: Record<string, string[]>) {
+  const now = snapshotChanges();
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(before, id)) now[id] = [...before[id]!];
+    else delete now[id];
+  }
+  replace(compute(now));
+}
+
 /** Apply the user's whole change map (from Bootstrap or `settings://shortcuts`). */
 export function applyShortcuts(changes: Record<string, readonly string[]>) {
   replace(compute(changes));
@@ -335,7 +345,7 @@ export async function setShortcut(id: string, keys: string | readonly string[]):
   }
   replace(compute(after));
   const r = await safeCall(() => commands.shortcutsSet(payload));
-  if (!r.ok) replace(compute(before));
+  if (!r.ok) rollbackIds(Object.keys(payload), before);
   return r;
 }
 
@@ -346,7 +356,7 @@ export async function resetShortcut(id: string): Promise<Result<Record<string, s
   delete after[id];
   replace(compute(after));
   const r = await safeCall(() => commands.shortcutsSet({ [id]: null }));
-  if (!r.ok) replace(compute(before));
+  if (!r.ok) rollbackIds([id], before);
   return r;
 }
 
@@ -357,7 +367,7 @@ export async function resetAllShortcuts(): Promise<Result<Record<string, string[
   for (const id of Object.keys(before)) clear[id] = null;
   replace(compute({}));
   const r = await safeCall(() => commands.shortcutsSet(clear));
-  if (!r.ok) replace(compute(before));
+  if (!r.ok) rollbackIds(Object.keys(clear), before);
   return r;
 }
 

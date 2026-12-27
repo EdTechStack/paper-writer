@@ -138,6 +138,49 @@ describe("shortcuts store", () => {
     expect(matchCommand(eventFor("shift+mod+e"), "everywhere")).toBe("export.pdf");
   });
 
+  it("rolls back only the ids of the failed call, keeping a change made in between", async () => {
+    let rejectFirst: ((e: unknown) => void) | undefined;
+    let n = 0;
+    install({
+      shortcuts_set: () => {
+        n++;
+        if (n === 1) return new Promise((_, reject) => { rejectFirst = reject; });
+        return {};
+      },
+    });
+    const p1 = setShortcut("export.pdf", "mod+e");
+    const p2 = setShortcut("version.save", "mod+alt+s");
+    await p2;
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘S");
+    rejectFirst!({ kind: "Internal", message: "no disk", detail: null });
+    expect((await p1).ok).toBe(false);
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘S");
+    expect(changedShortcuts()).toEqual({ "version.save": ["mod+alt+s"] });
+  });
+
+  it("reset all failure puts back only the ids of that call", async () => {
+    await setShortcut("version.save", "mod+alt+s");
+    let rejectCall: ((e: unknown) => void) | undefined;
+    let n = 0;
+    install({
+      shortcuts_set: () => {
+        n++;
+        if (n === 1) return new Promise((_, reject) => { rejectCall = reject; });
+        return {};
+      },
+    });
+    const p1 = resetAllShortcuts();
+    const p2 = setShortcut("export.pdf", "mod+e");
+    await p2;
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    rejectCall!({ kind: "Internal", message: "no disk", detail: null });
+    expect((await p1).ok).toBe(false);
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘S");
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    expect(changedShortcuts()).toEqual({ "version.save": ["mod+alt+s"], "export.pdf": ["mod+e"] });
+  });
+
   it("wins for the user's choice and marks a displaced standard key", async () => {
     // Assign ⌘B (editor.bold) to editor.italic: the user's choice wins.
     await setShortcut("editor.italic", "mod+b");
