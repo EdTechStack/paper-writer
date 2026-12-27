@@ -184,13 +184,8 @@ fn one_plainnat_style(bin: &Path) -> Result<Examples> {
     let single_text = between(page(0), "XXSINGLEXX", "XXENDXX").context("plainnat single")?;
     let multi_text = between(page(1), "XXMULTIXX", "XXENDXX").context("plainnat multi")?;
     let quote_text = between(page(2), "XXQUOTEXX", "XXENDXX").context("plainnat quote")?;
-    let ref_text = |pdf: &Path| -> Result<String> {
-        let pages = page_lines(pdf)?;
-        let all = pages.first().map(|p| p.join(" ")).unwrap_or_default();
-        Ok(clean(&all))
-    };
-    let khan_ref = ref_text(&khan_pdf)?;
-    let aber_ref = ref_text(&aber_pdf)?;
+    let khan_ref = styled_whole_pdf(&khan_pdf)?;
+    let aber_ref = styled_whole_pdf(&aber_pdf)?;
     let single = citation_parts(&single_text, &["Khan"], "2018", "4", tw_core::citation::CitationKind::AuthorDate);
     let multi = citation_parts(&multi_text, &["Abernathy"], "2020", "450", tw_core::citation::CitationKind::AuthorDate);
     let prefix = format!("“{QUOTE}” ");
@@ -198,7 +193,9 @@ fn one_plainnat_style(bin: &Path) -> Result<Examples> {
     let mut quote = vec![ExamplePart { text: prefix, part: None, italic: None, sup: None }];
     quote.extend(citation_parts(rest, &["Khan"], "2018", "4", tw_core::citation::CitationKind::AuthorDate));
     let khan_parts = reference_parts(&khan_ref, "On Office Letters", "2018");
+    check_italics_from_pdf("khan reference", &khan_parts, &khan_ref)?;
     let aber_parts = reference_parts(&aber_ref, "Paper trails in the modern office", "2020");
+    check_italics_from_pdf("abernathy reference", &aber_parts, &aber_ref)?;
     let list = khan_parts.clone();
     let (aber_label, aber_body) = split_label_parts(aber_parts);
     let (khan_label, khan_body) = split_label_parts(khan_parts);
@@ -260,15 +257,207 @@ fn clean(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string()
 }
 
+/// One character with the font style PDFium reported for it.
+#[derive(Clone, Debug, Default)]
+struct StyledText {
+    text: String,
+    italic: Vec<bool>,
+}
+
+impl StyledText {
+    fn from_runs(runs: &[pdf::layout::StyleRun]) -> Self {
+        let mut text = String::new();
+        let mut italic = Vec::new();
+        for run in runs {
+            for c in run.text.chars() {
+                text.push(c);
+                italic.push(run.italic);
+            }
+        }
+        Self { text, italic }
+    }
+
+    fn normalize(&self) -> Self {
+        let mut text = String::new();
+        let mut italic = Vec::new();
+        let mut space = false;
+        for (c, it) in self.text.chars().zip(self.italic.iter().copied()) {
+            if c.is_whitespace() {
+                if !text.is_empty() && !space {
+                    text.push(' ');
+                    italic.push(it);
+                    space = true;
+                }
+            } else {
+                text.push(c);
+                italic.push(it);
+                space = false;
+            }
+        }
+        Self { text, italic }
+    }
+
+    fn char_at_byte(&self, byte: usize) -> usize {
+        self.text[..byte].chars().count()
+    }
+
+    fn slice_bytes(&self, start: usize, end: usize) -> Self {
+        let a = self.char_at_byte(start);
+        let b = self.char_at_byte(end);
+        let chars: Vec<char> = self.text.chars().collect();
+        let text: String = chars[a..b].iter().collect();
+        let italic = self.italic[a..b].to_vec();
+        Self { text, italic }
+    }
+}
+
+type StyledPage = Vec<Vec<pdf::layout::StyleRun>>;
+
+fn styled_pages(pdf: &Path) -> Result<Vec<StyledPage>> {
+    let info = pdf::PdfEngine::global().info(pdf)?;
+    let mut pages = Vec::new();
+    for index in 0..info.page_count {
+        pages.push(pdf::PdfEngine::global().styled_lines(pdf, index)?);
+    }
+    Ok(pages)
+}
+
+fn flatten_styled(lines: &[Vec<pdf::layout::StyleRun>]) -> StyledText {
+    let mut runs: Vec<pdf::layout::StyleRun> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            runs.push(pdf::layout::StyleRun { text: " ".into(), italic: false });
+        }
+        runs.extend(line.iter().cloned());
+    }
+    StyledText::from_runs(&runs).normalize()
+}
+
+fn styled_between(page: &[Vec<pdf::layout::StyleRun>], start: &str, end: &str) -> Option<StyledText> {
+    let all = flatten_styled(page);
+    let a = all.text.find(start)? + start.len();
+    let b = all.text[a..].find(end)? + a;
+    Some(all.slice_bytes(a, b).normalize())
+}
+
+fn styled_footnote_line(page: &[Vec<pdf::layout::StyleRun>], needle: &str) -> Option<StyledText> {
+    page.iter()
+        .map(|line| StyledText::from_runs(line).normalize())
+        .find(|line| !line.text.contains("XX") && line.text.contains(needle))
+}
+
+fn styled_whole_pdf(pdf: &Path) -> Result<StyledText> {
+    let pages = styled_pages(pdf)?;
+    let mut lines = Vec::new();
+    for page in &pages {
+        lines.extend(page.iter().cloned());
+    }
+    Ok(flatten_styled(&lines))
+}
+
+fn push_styled(
+    out: &mut Vec<ExamplePart>,
+    styled: &StyledText,
+    start: usize,
+    end: usize,
+    part: Option<&str>,
+    sup: Option<bool>,
+) {
+    if start >= end {
+        return;
+    }
+    let sub = styled.slice_bytes(start, end);
+    let mut buf = String::new();
+    let mut current: Option<bool> = None;
+    let flush = |out: &mut Vec<ExamplePart>, buf: &mut String, italic: Option<bool>| {
+        if !buf.is_empty() {
+            let style = italic.filter(|it| *it).map(|_| true);
+            push_part(out, buf, part, style, sup);
+            buf.clear();
+        }
+    };
+    for (c, it) in sub.text.chars().zip(sub.italic.iter().copied()) {
+        if current != Some(it) {
+            flush(out, &mut buf, current);
+            current = Some(it);
+        }
+        buf.push(c);
+    }
+    flush(out, &mut buf, current);
+}
+
+/// Move a full stop after a final initial into the `who` part (`Lind, J` + `.` -> `Lind, J.`).
+fn absorb_initial_period(parts: &mut Vec<ExamplePart>) {
+    let mut i = 0;
+    while i + 1 < parts.len() {
+        if parts[i].part.as_deref() == Some("who") {
+            let ends_initial = parts[i]
+                .text
+                .rsplit_once(", ")
+                .is_some_and(|(_, last)| last.chars().count() == 1 && last.chars().all(|c| c.is_ascii_uppercase()));
+            if ends_initial && parts[i + 1].text.starts_with('.') {
+                parts[i].text.push('.');
+                parts[i + 1].text.remove(0);
+                if parts[i + 1].text.is_empty() {
+                    parts.remove(i + 1);
+                }
+            }
+        }
+        i += 1;
+    }
+}
+
+/// The italic flag of every letter/digit must come from the PDF font, not from
+/// a title list; punctuation between italic words may be joined into the phrase.
+fn check_italics_from_pdf(what: &str, parts: &[ExamplePart], styled: &StyledText) -> Result<()> {
+    let from_parts: Vec<(char, bool)> = parts
+        .iter()
+        .flat_map(|p| p.text.chars().filter(|c| c.is_alphanumeric()).map(move |c| (c, p.italic == Some(true))))
+        .collect();
+    let from_pdf: Vec<(char, bool)> =
+        styled.text.chars().zip(styled.italic.iter().copied()).filter(|(c, _)| c.is_alphanumeric()).collect();
+    if from_parts != from_pdf {
+        bail!("{what}: italic markup does not match the PDF font data");
+    }
+    Ok(())
+}
+
+/// Finish a styled run list: absorb an initial's full stop, join punctuation
+/// between two italic runs (APA's journal name, comma, volume), mark titles and
+/// merge equal neighbours.
+fn finalize_styled_parts(mut parts: Vec<ExamplePart>, mark_titles: bool) -> Vec<ExamplePart> {
+    absorb_initial_period(&mut parts);
+    for i in 1..parts.len().saturating_sub(1) {
+        let between_italic = parts[i - 1].italic == Some(true)
+            && parts[i + 1].italic == Some(true)
+            && parts[i].italic != Some(true)
+            && parts[i].part.is_none()
+            && parts[i].sup.is_none()
+            && !parts[i].text.is_empty()
+            && parts[i].text.chars().all(|c| !c.is_alphanumeric());
+        if between_italic {
+            parts[i].italic = Some(true);
+        }
+    }
+    if mark_titles {
+        for part in &mut parts {
+            if part.part.is_none() && part.italic == Some(true) {
+                part.part = Some("title".into());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for part in parts {
+        push_part(&mut out, &part.text, part.part.as_deref(), part.italic, part.sup);
+    }
+    out
+}
+
 fn between(lines: &[String], start: &str, end: &str) -> Option<String> {
     let all = lines.join(" ");
     let a = all.find(start)? + start.len();
     let b = all[a..].find(end)? + a;
     Some(clean(&all[a..b]))
-}
-
-fn footnote_line(lines: &[String], needle: &str) -> Option<String> {
-    lines.iter().map(|l| clean(l)).find(|l| !l.contains("XX") && l.contains(needle))
 }
 
 fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::CitationKind) -> Result<Examples> {
@@ -289,14 +478,14 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
         r"\documentclass{{article}}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{{geometry}}\pagestyle{{empty}}{bib}\addbibresource{{refs.bib}}\begin{{document}}"
     );
     let reset1 = if notes { r"\setcounter{footnote}{1}" } else { "" };
-    let reset0 = if notes { r"\setcounter{footnote}{0}" } else { "" };
+    let reset2 = if notes { r"\setcounter{footnote}{2}" } else { "" };
     let main = format!(
         r#"{preamble}
 \noindent XXSINGLEXX{cite}[4]{{khan2018}}XXENDXX
 \newpage
 {reset1}\noindent XXMULTIXX{cite}[450]{{abernathy2020}}XXENDXX
 \newpage
-{reset0}\noindent XXQUOTEXX“{QUOTE}” {cite}[4]{{khan2018}}XXENDXX
+{reset2}\noindent XXQUOTEXX“{QUOTE}” {cite}[4]{{khan2018}}XXENDXX
 \newpage
 \begin{{refsection}}\nocite{{khan2018}}\noindent XXREFKXX\printbibliography[heading=none]XXENDXX\end{{refsection}}
 \newpage
@@ -309,24 +498,31 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
     run_tool(bin, dir.path(), "biber", &["main"])?;
     run_tool(bin, dir.path(), "lualatex", &["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])?;
     run_tool(bin, dir.path(), "lualatex", &["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])?;
-    let pages = page_lines(&dir.path().join("main.pdf"))?;
+    let pdf_path = dir.path().join("main.pdf");
+    let pages = page_lines(&pdf_path)?;
+    let styled = styled_pages(&pdf_path)?;
     let page = |i: usize| -> &[String] { pages.get(i).map(Vec::as_slice).unwrap_or(&[]) };
+    let spage = |i: usize| -> &[Vec<pdf::layout::StyleRun>] { styled.get(i).map(Vec::as_slice).unwrap_or(&[]) };
 
     let single_text = between(page(0), "XXSINGLEXX", "XXENDXX").context("single citation marker")?;
     let multi_text = between(page(1), "XXMULTIXX", "XXENDXX").context("multi citation marker")?;
     let quote_text = between(page(2), "XXQUOTEXX", "XXENDXX").context("quote citation marker")?;
-    let khan_ref = between(page(3), "XXREFKXX", "XXENDXX").context("khan reference marker")?;
-    let aber_ref = between(page(4), "XXREFAXX", "XXENDXX").context("abernathy reference marker")?;
+    let khan_ref = styled_between(spage(3), "XXREFKXX", "XXENDXX").context("khan reference marker")?;
+    let aber_ref = styled_between(spage(4), "XXREFAXX", "XXENDXX").context("abernathy reference marker")?;
 
     let single = if notes {
-        let line = footnote_line(page(0), "Khan").context("single footnote")?;
-        notes_citation_parts(&line)
+        let line = styled_footnote_line(spage(0), "Khan").context("single footnote")?;
+        let parts = notes_citation_parts(&line);
+        check_italics_from_pdf("single footnote", &parts, &line)?;
+        parts
     } else {
         citation_parts(&single_text, &["Khan"], "2018", "4", kind)
     };
     let multi = if notes {
-        let line = footnote_line(page(1), "Abernathy").context("multi footnote")?;
-        notes_citation_parts(&line)
+        let line = styled_footnote_line(spage(1), "Abernathy").context("multi footnote")?;
+        let parts = notes_citation_parts(&line);
+        check_italics_from_pdf("multi footnote", &parts, &line)?;
+        parts
     } else {
         citation_parts(&multi_text, &["Abernathy"], "2020", "450", kind)
     };
@@ -347,7 +543,9 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
         parts
     };
     let khan_parts = reference_parts(&khan_ref, "On Office Letters", "2018");
+    check_italics_from_pdf("khan reference", &khan_parts, &khan_ref)?;
     let aber_parts = reference_parts(&aber_ref, "Paper trails in the modern office", "2020");
+    check_italics_from_pdf("abernathy reference", &aber_parts, &aber_ref)?;
     let list = khan_parts.clone();
     let (khan_label, khan_body) = split_label_parts(khan_parts);
     let (aber_label, aber_body) = split_label_parts(aber_parts);
@@ -364,8 +562,10 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
     };
     let mut footnotes = Vec::new();
     if notes {
-        let third_line = footnote_line(page(2), "Khan").context("third footnote")?;
-        footnotes = vec![single.clone(), multi.clone(), notes_citation_parts(&third_line)];
+        let third_line = styled_footnote_line(spage(2), "Khan").context("third footnote")?;
+        let third = notes_citation_parts(&third_line);
+        check_italics_from_pdf("third footnote", &third, &third_line)?;
+        footnotes = vec![single.clone(), multi.clone(), third];
     }
     let (row, page) = sample_page(&single, &multi, references, footnotes, notes);
     Ok(Examples { single, multi, quote, list, row, page })
@@ -454,6 +654,23 @@ fn page_span(text: &str, page: &str) -> Option<(usize, usize)> {
     None
 }
 
+fn mark_page_token(parts: &mut Vec<ExamplePart>, page: &str) {
+    let token = format!("p. {page}");
+    let mut out = Vec::new();
+    for part in parts.drain(..) {
+        if part.part.is_none()
+            && let Some(at) = part.text.find(&token)
+        {
+            push_part(&mut out, &part.text[..at], None, part.italic, part.sup);
+            push_part(&mut out, &part.text[at..at + token.len()], Some("page"), part.italic, part.sup);
+            push_part(&mut out, &part.text[at + token.len()..], None, part.italic, part.sup);
+        } else {
+            out.push(part);
+        }
+    }
+    *parts = out;
+}
+
 fn citation_parts(
     text: &str,
     families: &[&str],
@@ -464,7 +681,14 @@ fn citation_parts(
     use tw_core::citation::CitationKind::*;
     let mut out = Vec::new();
     if matches!(kind, Numeric) && text.trim_start().starts_with('[') {
-        push_part(&mut out, text, Some("page"), None, None);
+        let token = format!("p. {page}");
+        if let Some(at) = text.find(&token) {
+            push_part(&mut out, &text[..at], None, None, None);
+            push_part(&mut out, &text[at..at + token.len()], Some("page"), None, None);
+            push_part(&mut out, &text[at + token.len()..], None, None, None);
+        } else {
+            push_part(&mut out, text, None, None, None);
+        }
         return out;
     }
     let page_range = page_span(text, page);
@@ -494,111 +718,86 @@ fn citation_parts(
     out
 }
 
-fn notes_citation_parts(line: &str) -> Vec<ExamplePart> {
+fn notes_citation_parts(styled: &StyledText) -> Vec<ExamplePart> {
     let mut out = Vec::new();
-    let line = clean(line);
-    let digits = line.chars().take_while(char::is_ascii_digit).count();
-    let body_start = if digits > 0 {
-        push_part(&mut out, &line[..digits], None, None, Some(true));
+    let line = styled.normalize();
+    let text = &line.text;
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    let digits_end: usize = text.chars().take(digits).map(char::len_utf8).sum();
+    let mut body_start = if digits > 0 {
+        push_part(&mut out, &text[..digits_end], None, None, Some(true));
         push_part(&mut out, " ", None, None, None);
-        digits
+        digits_end
     } else {
         0
     };
-    let body = line[body_start..].trim_start_matches(['.', ' ', '\u{a0}']);
+    while let Some(c) = text[body_start..].chars().next() {
+        if c.is_whitespace() || c == '.' {
+            body_start += c.len_utf8();
+        } else {
+            break;
+        }
+    }
+    let body = &text[body_start..];
     let who_end = body.find(", ").unwrap_or(body.len());
-    let who = &body[..who_end];
-    push_part(&mut out, who, Some("who"), None, None);
-    let rest = &body[who_end..];
-    push_tagged_tail(&mut out, rest);
-    out
+    let who_end = body_start + who_end;
+    push_styled(&mut out, &line, body_start, who_end, Some("who"), None);
+    push_tagged_tail(&mut out, &line, who_end);
+    finalize_styled_parts(out, false)
 }
 
-struct Mark<'a> {
-    start: usize,
-    end: usize,
-    part: Option<&'a str>,
-    italic: Option<bool>,
-    sup: Option<bool>,
+fn push_tagged_tail(out: &mut Vec<ExamplePart>, styled: &StyledText, start: usize) {
+    let rest = styled.slice_bytes(start, styled.text.len());
+    let year_at = ["2018", "2020"].iter().filter_map(|y| rest.text.find(y)).min();
+    if let Some(at) = year_at {
+        let year = &rest.text[at..at + 4];
+        push_styled(out, styled, start, start + at, None, None);
+        push_styled(out, styled, start + at, start + at + year.len(), Some("year"), None);
+        push_styled(out, styled, start + at + year.len(), styled.text.len(), Some("page"), None);
+    } else {
+        push_styled(out, styled, start, styled.text.len(), None, None);
+    }
 }
 
-fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str) {
-    let italic = ["On Office Letters", "Paper Trails in the Modern Office", "Paper trails in the modern office"];
-    let mut marks: Vec<Mark> = Vec::new();
-    for title in italic {
-        if let Some(at) = rest.find(title) {
-            marks.push(Mark { start: at, end: at + title.len(), part: None, italic: Some(true), sup: None });
-            break;
-        }
-    }
-    for year in ["2018", "2020"] {
-        if let Some(at) = rest.find(year) {
-            marks.push(Mark { start: at, end: at + year.len(), part: Some("year"), italic: None, sup: None });
-            break;
-        }
-    }
-    // The part after the year includes the punctuation Chicago puts after it (as Typst does).
-    if let Some(y_end) = marks.iter().find(|m| m.part == Some("year")).map(|m| m.end) {
-        marks.push(Mark { start: y_end, end: rest.len(), part: Some("page"), italic: None, sup: None });
-    }
-    marks.sort_by_key(|m| m.start);
-    let mut pos = 0;
-    for mark in marks {
-        if mark.start < pos {
-            continue;
-        }
-        push_part(out, &rest[pos..mark.start], None, None, None);
-        push_part(out, &rest[mark.start..mark.end], mark.part, mark.italic, mark.sup);
-        pos = mark.end;
-    }
-    push_part(out, &rest[pos..], None, None, None);
-}
-
-/// One reference entry's parts with who/year/title marked; a leading `[1]` stays unmarked for `split_label_parts`.
-fn reference_parts(text: &str, title: &str, year: &str) -> Vec<ExamplePart> {
+/// One reference entry's parts with who/year marked and italics read from the PDF;
+/// a leading `[1]`/`[AFL20]` stays unmarked for `split_label_parts`.
+fn reference_parts(styled: &StyledText, title: &str, year: &str) -> Vec<ExamplePart> {
+    let line = styled.normalize();
+    let text = &line.text;
     let mut out = Vec::new();
-    let mut text = text.trim().to_string();
+    let mut body_start = 0;
     if text.starts_with('[')
-        && let Some(end) = text.find("] ")
+        && let Some(close) = text.find(']')
+        && text[close + 1..].starts_with(' ')
     {
-        push_part(&mut out, &text[..=end], None, None, None);
-        text = text[end + 1..].to_string();
+        push_styled(&mut out, &line, 0, close + 1, None, None);
+        body_start = close + 1;
     }
-    let title_at = find_ci(&text, title);
-    let year_at = text.find(year);
+    let title_at = find_ci(&text[body_start..], title).map(|at| body_start + at);
+    let year_at = text[body_start..].find(year).map(|at| body_start + at);
     let first_field = match (title_at, year_at) {
         (Some(t), Some(y)) => t.min(y),
         (Some(t), None) => t,
         (None, Some(y)) => y,
         (None, None) => text.len(),
     };
-    let head = &text[..first_field];
+    let head = &text[body_start..first_field];
     let who = head.trim_end_matches([' ', ',', '.', '(', '“', '”', '"', ';', ':']);
     if !who.is_empty() {
-        push_part(&mut out, who, Some("who"), None, None);
-        push_part(&mut out, &head[who.len()..], None, None, None);
+        let who_end = body_start + who.len();
+        push_styled(&mut out, &line, body_start, who_end, Some("who"), None);
+        push_styled(&mut out, &line, who_end, first_field, None, None);
     } else {
-        push_part(&mut out, head, None, None, None);
+        push_styled(&mut out, &line, body_start, first_field, None, None);
     }
-    let mut marks: Vec<(usize, usize, Option<&str>, Option<bool>)> = Vec::new();
-    if let Some(at) = title_at {
-        marks.push((at, at + title.len(), Some("title"), Some(true)));
-    }
-    if let Some(at) = year_at {
-        marks.push((at, at + year.len(), Some("year"), None));
-    }
-    marks.sort_by_key(|m| m.0);
     let mut cursor = first_field;
-    for (start, end, part, italic) in marks {
-        if start < cursor {
-            continue;
-        }
-        push_part(&mut out, &text[cursor..start], None, None, None);
-        push_part(&mut out, &text[start..end], part, italic, None);
-        cursor = end;
+    if let Some(y) = year_at.filter(|y| *y >= first_field) {
+        push_styled(&mut out, &line, cursor, y, None, None);
+        push_styled(&mut out, &line, y, y + year.len(), Some("year"), None);
+        cursor = y + year.len();
     }
-    push_part(&mut out, &text[cursor..], None, None, None);
-    out
+    push_styled(&mut out, &line, cursor, text.len(), None, None);
+    finalize_styled_parts(out, true)
 }
 
 fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
@@ -624,12 +823,17 @@ fn typst_examples(root: &Path) -> Result<BTreeMap<String, Examples>> {
                 None => bail!("unknown citation style {typst_name}"),
             }
         };
-        out.insert(style.id.clone(), one_style(&library, &independent, style.id == "chicago-notes")?);
+        out.insert(style.id.clone(), one_style(&library, &independent, style.id == "chicago-notes", style.kind)?);
     }
     Ok(out)
 }
 
-fn one_style(library: &Library, style: &IndependentStyle, notes: bool) -> Result<Examples> {
+fn one_style(
+    library: &Library,
+    style: &IndependentStyle,
+    notes: bool,
+    kind: tw_core::citation::CitationKind,
+) -> Result<Examples> {
     let locale_files = locales();
     let locale = LocaleCode("en".into());
     let khan = library.get("khan2018").context("khan2018 source")?;
@@ -695,9 +899,17 @@ fn one_style(library: &Library, style: &IndependentStyle, notes: bool) -> Result
     };
 
     let mut single = citation_parts(0)?;
-    tag_page(&mut single, "4");
+    if kind == tw_core::citation::CitationKind::Numeric {
+        mark_page_token(&mut single, "4");
+    } else {
+        tag_page(&mut single, "4");
+    }
     let mut multi = citation_parts(1)?;
-    tag_page(&mut multi, "450");
+    if kind == tw_core::citation::CitationKind::Numeric {
+        mark_page_token(&mut multi, "450");
+    } else {
+        tag_page(&mut multi, "450");
+    }
 
     // Quote: the sentence of §7 followed by the in-text citation. For note
     // styles the in-text form is just the footnote mark.
@@ -771,6 +983,7 @@ fn item_parts(item: &hayagriva::BibliographyItem) -> Vec<ExamplePart> {
             p.part = Some("title".into());
         }
     }
+    absorb_initial_period(&mut parts);
     parts
 }
 
@@ -780,7 +993,7 @@ fn split_label_parts(parts: Vec<ExamplePart>) -> (Option<String>, Vec<ExamplePar
     let Some(rest) = text.strip_prefix('[') else { return (None, parts) };
     let Some(pos) = rest.find(']') else { return (None, parts) };
     let inside = &rest[..pos];
-    if inside.is_empty() || !inside.chars().all(|c| c.is_ascii_digit()) {
+    if inside.is_empty() || inside.chars().any(char::is_whitespace) {
         return (None, parts);
     }
     let cut = pos + 2;
@@ -941,6 +1154,9 @@ mod tests {
             };
             parts.iter().map(|p| p.text.as_str()).collect()
         };
+        let italic_runs = |parts: &[ExamplePart]| -> Vec<String> {
+            parts.iter().filter(|p| p.italic == Some(true)).map(|p| p.text.clone()).collect::<Vec<_>>()
+        };
         assert_eq!(text("apa", "single"), "(Khan, 2018, p. 4)");
         assert_eq!(text("ieee", "single"), "[1, p. 4]");
         assert_eq!(text("ieee", "multi"), "[2, p. 450]");
@@ -953,6 +1169,8 @@ mod tests {
         assert!(text("ieee", "list").starts_with("[1] R. Khan"));
         assert!(text("apa", "list").contains("On office letters"));
         // Every LaTeX style has its own sample page, never only a Typst example.
+        // Italics come from the PDF font data: the article title upright, the
+        // journal/volume or book title italic; never a guess from a title list.
         for (id, ex) in latex {
             assert!(!ex.row.is_empty(), "{id}: row example missing");
             assert!(!ex.single.is_empty(), "{id}: single citation missing");
@@ -965,7 +1183,74 @@ mod tests {
             } else {
                 assert!(ex.page.footnotes.is_empty(), "{id}: unexpected footnotes");
             }
+            let refs_italic =
+                ex.page.references.iter().flat_map(|r| italic_runs(&r.parts)).collect::<Vec<_>>().join(" | ");
+            assert!(!refs_italic.is_empty(), "{id}: references have no italic run");
+            assert!(
+                !refs_italic.to_lowercase().contains("paper trails"),
+                "{id}: article title must be upright: {refs_italic}"
+            );
+            assert!(
+                refs_italic.to_lowercase().contains("on office letters"),
+                "{id}: book title must be italic: {refs_italic}"
+            );
+            if !ex.page.footnotes.is_empty() {
+                let fn_italic = ex.page.footnotes.iter().flat_map(|f| italic_runs(f)).collect::<Vec<_>>().join(" | ");
+                assert!(!fn_italic.is_empty(), "{id}: footnotes have no italic run");
+                assert!(
+                    !fn_italic.to_lowercase().contains("paper trails"),
+                    "{id}: article title in footnotes must be upright: {fn_italic}"
+                );
+            }
         }
+        // APA: journal name + volume is one italic phrase including the comma;
+        // the book title is sentence case.
+        assert_eq!(italic_runs(&latex["apa"].page.references[0].parts), ["Journal of Work History, 12"]);
+        assert_eq!(italic_runs(&latex["apa"].page.references[1].parts), ["On office letters"]);
+        // Note numbering continues across the sample page's three footnotes.
+        let note_marks: Vec<String> =
+            latex["chicago-notes"].page.footnotes.iter().map(|f| f.first().unwrap().text.clone()).collect();
+        assert_eq!(note_marks, ["1", "2", "3"]);
+        // Labels (numeric and alphabetic) live in `label`, not in the parts.
+        assert_eq!(
+            latex["alphabetic"].page.references.iter().filter_map(|r| r.label.clone()).collect::<Vec<_>>(),
+            ["[AFL20]", "[Kha18]"]
+        );
+        assert_eq!(latex["ieee"].page.references[0].label.as_deref(), Some("[1]"));
+        assert_eq!(latex["numeric"].page.references[1].label.as_deref(), Some("[2]"));
+        // Numeric styles mark only the page token, not the label prefix.
+        assert_eq!(
+            latex["ieee"]
+                .single
+                .iter()
+                .filter(|p| p.part.as_deref() == Some("page"))
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>(),
+            ["p. 4"]
+        );
+        assert_eq!(
+            latex["numeric"]
+                .multi
+                .iter()
+                .filter(|p| p.part.as_deref() == Some("page"))
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>(),
+            ["p. 450"]
+        );
+        assert_eq!(
+            engines.typst["ieee"]
+                .single
+                .iter()
+                .filter(|p| p.part.as_deref() == Some("page"))
+                .map(|p| p.text.as_str())
+                .collect::<Vec<_>>(),
+            ["p. 4"]
+        );
+        // The initial's full stop belongs to `who` in both engines.
+        assert_eq!(latex["apa"].page.references[0].parts[0].text, "Abernathy, M., Ferraro, D., & Lind, J.");
+        assert_eq!(engines.typst["apa"].page.references[0].parts[0].text, "Abernathy, M., Ferraro, D., & Lind, J.");
+        assert_eq!(latex["apa"].page.references[1].parts[0].text, "Khan, R.");
+        assert_eq!(engines.typst["apa"].page.references[1].parts[0].text, "Khan, R.");
     }
 
     #[test]
