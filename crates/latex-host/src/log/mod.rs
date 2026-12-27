@@ -263,7 +263,85 @@ pub fn parse(log: &str) -> ParsedLog {
         }
     }
     finish(&mut pending, &mut out, &mut seen);
+    merge_missing_letters(&mut out);
     out
+}
+
+/// Merge every "Missing character" line and pdfLaTeX "Unicode character … not
+/// set up" error into one warning (Issue 12 §4), like the Typst engine does.
+fn merge_missing_letters(out: &mut ParsedLog) {
+    let mut count: u32 = 0;
+    let mut letters: Vec<char> = Vec::new();
+    let mut first: Option<(Option<String>, Option<u32>)> = None;
+    let mut pdftex = false;
+    let mut detail = Vec::new();
+    let mut kept = Vec::with_capacity(out.diagnostics.len());
+    for d in out.diagnostics.drain(..) {
+        if let Some((c, is_pdftex)) = missing_letter_in(&d.message) {
+            // Spaces, control characters and joiners are not letters.
+            if c.is_whitespace() || c.is_control() || is_joiner(c) {
+                continue;
+            }
+            pdftex |= is_pdftex;
+            count += 1;
+            if letters.len() < 11 && !letters.contains(&c) {
+                letters.push(c);
+            }
+            if first.is_none() {
+                first = Some((d.file.clone(), d.line));
+            }
+            if detail.len() < 4 && !detail.contains(&d.message) {
+                detail.push(d.message.clone());
+            }
+            continue;
+        }
+        kept.push(d);
+    }
+    out.diagnostics = kept;
+    if count > 0 {
+        let more = letters.len() > 10;
+        let list: String = letters.iter().take(10).collect();
+        let list = if more { format!("{list}…") } else { list };
+        let word = if count == 1 { "letter" } else { "letters" };
+        let prefix = if pdftex { "Missing letters (pdfLaTeX)" } else { "Missing letters" };
+        let (file, line) = first.unwrap_or((None, None));
+        out.diagnostics.push(LogDiagnostic {
+            severity: Severity::Warning,
+            file,
+            line,
+            message: format!("{prefix}: {count} {word} ({list})"),
+            detail,
+            layout: false,
+        });
+    }
+    // A pdfLaTeX "Unicode character not set up" error becomes this warning; it
+    // is fatal only when another real error remains.
+    out.fatal = out.errors() > 0;
+}
+
+/// The missing letter in a LuaTeX `Missing character: There is no 王 in font …`
+/// line or a pdfLaTeX `Unicode character 王 (U+738B) not set up …` error.
+/// Returns `(letter, is_pdftex)`.
+fn missing_letter_in(message: &str) -> Option<(char, bool)> {
+    if message.starts_with("Missing character:") {
+        let rest = message.strip_prefix("Missing character: There is no ")?;
+        let end = rest.find(" in font").unwrap_or(rest.len());
+        let text = rest[..end].trim();
+        let c = text.chars().next()?;
+        return Some((c, false));
+    }
+    if message.contains("not set up for use with LaTeX") && message.contains("Unicode character") {
+        let at = message.find("Unicode character ")? + "Unicode character ".len();
+        let rest = &message[at..];
+        let end = rest.find(" (U+").unwrap_or(rest.len());
+        let c = rest[..end].trim().chars().next()?;
+        return Some((c, true));
+    }
+    None
+}
+
+fn is_joiner(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}')
 }
 
 fn finish(pending: &mut Option<Pending>, out: &mut ParsedLog, seen: &mut Vec<(Option<String>, Option<u32>, String)>) {
@@ -678,6 +756,36 @@ mod tests {
     fn epstopdf_shell_escape_notice_is_not_a_warning() {
         let p = parse("Package epstopdf Warning: Shell escape feature is not enabled.\n");
         assert!(p.diagnostics.is_empty(), "{:?}", p.diagnostics);
+    }
+
+    #[test]
+    fn missing_characters_merge_into_one_warning() {
+        let log = "Missing character: There is no 王 (U+738B) in font Libertinus Serif!\n\
+                   Missing character: There is no 王 in font Libertinus Serif!\n\
+                   Missing character: There is no 小 in font Libertinus Serif!\n\
+                   Missing character: There is no 　 in font Libertinus Serif!\n";
+        let p = parse(log);
+        assert!(!p.fatal);
+        let missing: Vec<_> = p.diagnostics.iter().filter(|d| d.message.starts_with("Missing letters")).collect();
+        assert_eq!(missing.len(), 1, "{:?}", p.diagnostics);
+        let d = missing[0];
+        assert_eq!(d.severity, Severity::Warning);
+        assert_eq!(d.message, "Missing letters: 3 letters (王小)");
+        assert_eq!(d.detail.len(), 3, "the distinct raw lines stay in Details");
+    }
+
+    #[test]
+    fn pdflatex_unicode_character_error_becomes_a_missing_letters_warning() {
+        let log =
+            "./main.tex:12: Package inputenc Error: Unicode character 王 (U+738B) not set up for use with LaTeX.\n";
+        let p = parse(log);
+        assert!(!p.fatal, "the inputenc error is a warning, not a dead build");
+        assert_eq!(p.errors(), 0);
+        let d = &p.diagnostics[0];
+        assert_eq!(d.severity, Severity::Warning);
+        assert_eq!(d.message, "Missing letters (pdfLaTeX): 1 letter (王)");
+        assert_eq!(d.file.as_deref(), Some("main.tex"));
+        assert_eq!(d.line, Some(12));
     }
 
     #[test]

@@ -171,6 +171,17 @@ pub enum DiagKind {
     UnknownFont {
         family: String,
     },
+    /// Letters no installed font can print (Issue 12 §4).
+    MissingLetters {
+        count: u32,
+        letters: String,
+        /// Typst: Settings › Editor › `use_system_fonts` is already on.
+        system_fonts: bool,
+        /// LaTeX: the project uses pdfLaTeX (offer Switch to LuaLaTeX).
+        pdftex: bool,
+        /// The project compiles with LaTeX (not Typst).
+        latex: bool,
+    },
     UnknownVariable {
         name: String,
     },
@@ -217,6 +228,18 @@ fn backticked(msg: &str) -> Option<&str> {
 
 fn trim_label(s: &str) -> String {
     s.trim_start_matches('<').trim_end_matches('>').to_string()
+}
+
+/// `3 letters (王小明)` → `(3, "王小明")`.
+fn parse_missing_letters(rest: &str) -> Option<(u32, String)> {
+    let (count, tail) = rest.trim().split_once(' ')?;
+    let count: u32 = count.parse().ok()?;
+    let open = tail.find('(')?;
+    let close = tail.rfind(')')?;
+    if close <= open {
+        return None;
+    }
+    Some((count, tail[open + 1..close].to_string()))
 }
 
 /// Make an absolute path in a message project-relative.
@@ -301,6 +324,23 @@ pub fn humanize(
             Some("Typst falls back to another font. Pick an installed font."),
             UnknownFont { family },
         );
+    }
+    if let Some(rest) = m.strip_prefix("Missing letters: ")
+        && let Some((count, letters)) = parse_missing_letters(rest)
+    {
+        let word = if count == 1 { "letter" } else { "letters" };
+        let system_fonts = hints.iter().any(|h| h == "System fonts are on.");
+        let title = if system_fonts {
+            format!("{count} {word} can't be printed: {letters}")
+        } else {
+            format!("{count} {word} can't be printed with the installed fonts")
+        };
+        let body = system_fonts.then(|| "No font on this computer has them. Install a font that has them.".to_string());
+        return Humanized {
+            title,
+            body,
+            kind: MissingLetters { count, letters, system_fonts, pdftex: false, latex: false },
+        };
     }
     if m == "unclosed delimiter" {
         return h("Missing closing bracket", Some("A (, [ or { is opened here but never closed."), Other);
@@ -466,6 +506,22 @@ fn command(msg: &str) -> Option<&str> {
 pub fn humanize_latex(message: &str, _hints: &[String], project_root: Option<&std::path::Path>) -> Humanized {
     use DiagKind::*;
     let m = message.trim();
+
+    if let Some(rest) = m.strip_prefix("Missing letters") {
+        let pdftex = rest.starts_with(" (pdfLaTeX)");
+        let rest = rest.strip_prefix(" (pdfLaTeX)").unwrap_or(rest);
+        let rest = rest.trim_start_matches(':').trim();
+        if let Some((count, letters)) = parse_missing_letters(rest) {
+            let word = if count == 1 { "letter" } else { "letters" };
+            let title = format!("{count} {word} can't be printed: {letters}");
+            let body = if pdftex {
+                "pdfLaTeX can't print these letters. LuaLaTeX can use more fonts."
+            } else {
+                "No font on this computer has them. Choose or install a font that has them."
+            };
+            return h(title, Some(body), MissingLetters { count, letters, system_fonts: false, pdftex, latex: true });
+        }
+    }
 
     if let Some(rest) = m.strip_prefix("Undefined control sequence") {
         let command = rest.split_once(':').map(|(_, c)| c.trim()).or_else(|| command(m)).unwrap_or("");
@@ -738,6 +794,10 @@ pub struct FixOutput {
     /// Accent-mono suggestion after the body ("@corrigan2024segmentlevel").
     pub suggestion: Option<String>,
     pub fixes: Vec<QuickFix>,
+    /// Small meta line in the problem list ("王小明 · line 9", "Line 10").
+    pub meta: Option<String>,
+    /// Quiet note under the action in the problem list.
+    pub note: Option<String>,
 }
 
 pub trait QuickFixProvider: Send + Sync {
@@ -751,6 +811,7 @@ pub fn providers() -> Vec<Box<dyn QuickFixProvider>> {
         Box::new(LabelFix),
         Box::new(UnknownCommandFix),
         Box::new(FontFix),
+        Box::new(MissingLettersFix),
         Box::new(CaseFix),
         Box::new(MissingFileFix),
     ]
@@ -875,8 +936,12 @@ impl QuickFixProvider for UnknownCommandFix {
     fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
         let DiagKind::UnknownCommand { command } = t.kind else { return None };
         let near = latex_host::log::nearest_command(command)?;
-        let mut out =
-            FixOutput { body: Some("Did you mean".into()), suggestion: Some(format!("\\{near}")), fixes: Vec::new() };
+        let mut out = FixOutput {
+            body: Some("Did you mean".into()),
+            suggestion: Some(format!("\\{near}")),
+            fixes: Vec::new(),
+            ..Default::default()
+        };
         if let (Some(path), Some(text)) = (t.path, t.text)
             && let Some(edit) = replace_in_span(path, text, &t.range, &format!("\\{command}"), &format!("\\{near}"))
         {
@@ -910,6 +975,45 @@ impl QuickFixProvider for FontFix {
         if let Some(first) = picks.first() {
             out.body = Some("Installed fonts include".into());
             out.suggestion = Some((*first).to_string());
+        }
+        Some(out)
+    }
+}
+
+/// Missing letters (Issue 12 §4): "Use System Fonts" when system fonts are off,
+/// "Switch to LuaLaTeX" for pdfLaTeX, and the letters + line for the problem list.
+pub struct MissingLettersFix;
+
+impl QuickFixProvider for MissingLettersFix {
+    fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::MissingLetters { letters, system_fonts, pdftex, latex, .. } = t.kind else { return None };
+        let line = t.text.map(|text| {
+            let at = t.range.start.min(text.len());
+            text[..at].matches('\n').count() as u32 + 1
+        });
+        let mut out = FixOutput::default();
+        if *latex {
+            out.meta = line.map(|l| format!("Line {l}"));
+            if *pdftex {
+                out.fixes.push(QuickFix {
+                    title: "Switch to LuaLaTeX".into(),
+                    edits: Vec::new(),
+                    action: Some(FixAction::SwitchToLuaLatex),
+                });
+            }
+        } else if *system_fonts {
+            out.meta = line.map(|l| format!("Line {l}"));
+        } else {
+            out.meta = Some(match line {
+                Some(l) => format!("{letters} · line {l}"),
+                None => letters.clone(),
+            });
+            out.note = Some("The document may look different on another computer.".into());
+            out.fixes.push(QuickFix {
+                title: "Use System Fonts".into(),
+                edits: Vec::new(),
+                action: Some(FixAction::UseSystemFonts),
+            });
         }
         Some(out)
     }
@@ -953,6 +1057,7 @@ impl QuickFixProvider for CaseFix {
             body: Some("The file exists with a different capitalization.".into()),
             suggestion: None,
             fixes: vec![QuickFix { title: "Fix capitalization".into(), edits: vec![edit], action: None }],
+            ..Default::default()
         })
     }
 }
@@ -1016,7 +1121,7 @@ impl QuickFixProvider for MissingFileFix {
             edits: vec![],
             action: Some(FixAction::ChooseFile { path: path.clone() }),
         });
-        Some(FixOutput { body: None, suggestion: None, fixes })
+        Some(FixOutput { body: None, suggestion: None, fixes, ..Default::default() })
     }
 }
 
@@ -1249,6 +1354,63 @@ mod tests {
         assert!(matches!(&package.kind, DiagKind::MissingPackage { file } if file == "siunitx.sty"));
         let env = tex("Environment tabel undefined.");
         assert!(matches!(&env.kind, DiagKind::EnvironmentNotFound { name } if name == "tabel"));
+    }
+
+    #[test]
+    fn missing_letters_speak_plain_words_and_offer_the_fix() {
+        let msg = "Missing letters: 3 letters (王小明)";
+        let off = humanize(msg, &["System fonts are off.".into()], None, &|_| false);
+        assert_eq!(off.title, "3 letters can't be printed with the installed fonts");
+        assert_eq!(off.body, None);
+        let text = "= Certificate\n\nThis is to certify that 王小明 served.\n";
+        let at = text.find('王').unwrap();
+        let yes = quick_fixes(
+            &FixTarget { kind: &off.kind, path: Some("main.typ"), text: Some(text), range: at..at + 3 },
+            &FixContext::default(),
+        );
+        assert_eq!(yes.meta.as_deref(), Some("王小明 · line 3"));
+        assert_eq!(yes.note.as_deref(), Some("The document may look different on another computer."));
+        assert_eq!(yes.fixes[0].title, "Use System Fonts");
+        assert!(yes.fixes[0].edits.is_empty());
+        assert_eq!(yes.fixes[0].action, Some(FixAction::UseSystemFonts));
+
+        let on = humanize(msg, &["System fonts are on.".into()], None, &|_| false);
+        assert_eq!(on.title, "3 letters can't be printed: 王小明");
+        assert_eq!(on.body.as_deref(), Some("No font on this computer has them. Install a font that has them."));
+        let no = quick_fixes(
+            &FixTarget { kind: &on.kind, path: Some("main.typ"), text: Some(text), range: at..at + 3 },
+            &FixContext::default(),
+        );
+        assert!(no.fixes.is_empty(), "no button when system fonts are already on");
+        assert_eq!(no.meta.as_deref(), Some("Line 3"));
+    }
+
+    #[test]
+    fn missing_letters_latex_offers_lualatex_for_pdflatex() {
+        let pdf = tex("Missing letters (pdfLaTeX): 3 letters (王小明)");
+        assert_eq!(pdf.title, "3 letters can't be printed: 王小明");
+        assert_eq!(pdf.body.as_deref(), Some("pdfLaTeX can't print these letters. LuaLaTeX can use more fonts."));
+        let text = "\\begin{document}\n王小明\n\\end{document}\n";
+        let at = text.find('王').unwrap();
+        let out = quick_fixes(
+            &FixTarget { kind: &pdf.kind, path: Some("main.tex"), text: Some(text), range: at..at + 9 },
+            &FixContext::default(),
+        );
+        assert_eq!(out.meta.as_deref(), Some("Line 2"));
+        assert_eq!(out.fixes[0].title, "Switch to LuaLaTeX");
+        assert_eq!(out.fixes[0].action, Some(FixAction::SwitchToLuaLatex));
+
+        let lua = tex("Missing letters: 3 letters (王小明)");
+        assert_eq!(lua.title, "3 letters can't be printed: 王小明");
+        assert_eq!(
+            lua.body.as_deref(),
+            Some("No font on this computer has them. Choose or install a font that has them.")
+        );
+        let out = quick_fixes(
+            &FixTarget { kind: &lua.kind, path: Some("main.tex"), text: Some(text), range: 0..0 },
+            &FixContext::default(),
+        );
+        assert!(out.fixes.is_empty(), "LuaLaTeX says to choose or install a font");
     }
 
     #[test]

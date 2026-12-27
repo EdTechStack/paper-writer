@@ -947,8 +947,8 @@ impl WriteSession {
                 line,
                 col,
                 fixes: fix.fixes,
-                meta: None,
-                note: None,
+                meta: fix.meta,
+                note: fix.note,
             });
         }
         if diagnostics::has_project_warning_providers() {
