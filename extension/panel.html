@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paper Writer</title>
+    <style>
+      body {
+        font: 14px system-ui, sans-serif;
+        margin: 16px;
+        color: #1d1d1f;
+        min-width: 280px;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      p {
+        margin: 4px 0;
+        color: #6e6e73;
+      }
+      #drop {
+        margin-top: 16px;
+        border: 1.5px dashed #b0b0b5;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+      }
+      #drop.over {
+        border-color: #0a7cff;
+        background: #eef5ff;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 8px;
+        font: 12px ui-monospace, monospace;
+        border-radius: 8px;
+      }
+      button {
+        font: inherit;
+        padding: 6px 14px;
+        border-radius: 8px;
+        margin-top: 10px;
+      }
+      #save {
+        background: #0a7cff;
+        color: #fff;
+        border: 0;
+      }
+      #save:disabled {
+        background: #e5f5ea;
+        color: #1a7f37;
+      }
+      #state-json {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font: 11px ui-monospace, monospace;
+        color: #6e6e73;
+        margin-top: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Page is still loading</h1>
+    <p id="meta"></p>
+    <p id="entry"></p>
+    <p id="pdf"></p>
+    <p id="status"></p>
+    <p id="app">connecting</p>
+    <p id="field-error"></p>
+    <select id="project" aria-label="Project"></select>
+    <div>
+      <button id="save" type="button" hidden>Save this paper</button>
+      <button id="retry" type="button" hidden>Try again</button>
+      <button id="undo" type="button" hidden>Undo</button>
+      <button id="show" type="button" hidden>Show in Paper Writer</button>
+    </div>
+    <div id="drop">
+      Drop the PDF here
+      <textarea id="bib" rows="4" placeholder="Paste BibTeX, a DOI or a title"></textarea>
+      <button id="paste" type="button">Paste</button>
+    </div>
+    <pre id="state-json"></pre>
+    <script type="module" src="./src/panel/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "paper-writer-extension",
+  "private": true,
+  "version": "0.10.0",
+  "description": "Paper Writer browser extension",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build.mjs && vitest run",
+    "lint": "eslint .",
+    "e2e": "node e2e/run.mjs",
+    "format": "prettier --write \"src/**/*.ts\" \"e2e/*.mjs\" \"scripts/*.mjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "jsdom": "^26.0.0",
+    "prettier": "^3.9.10",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.3.7",
+    "vitest": "^5.1.0"
+  }
+}
