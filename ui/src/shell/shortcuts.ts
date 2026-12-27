@@ -22,7 +22,14 @@ import {
 } from "./keyboardMap";
 import { normalizeKeyText, parseKeyText, writeKeyText } from "./keyText";
 
-type Effective = { keys: readonly string[]; outside?: readonly string[]; displaced: boolean };
+type ParsedCombo = NonNullable<ReturnType<typeof parseKeyText>>;
+type Effective = {
+  keys: readonly string[];
+  outside?: readonly string[];
+  combos: readonly ParsedCombo[];
+  outsideCombos: readonly ParsedCombo[];
+  displaced: boolean;
+};
 type EffectiveAll = Record<string, Effective>;
 
 const platformKey: Platform = platform;
@@ -56,6 +63,19 @@ function normalizeKeys(texts: readonly string[]): string[] {
     if (n && !out.includes(n)) out.push(n);
   }
   return out;
+}
+
+function parseKeys(texts: readonly string[]): ParsedCombo[] {
+  const out: ParsedCombo[] = [];
+  for (const text of texts) {
+    const combo = parseKeyText(text);
+    if (combo) out.push(combo);
+  }
+  return out;
+}
+
+function withCombos(keys: readonly string[], outside: readonly string[] = [], displaced = false): Effective {
+  return { keys, outside, combos: parseKeys(keys), outsideCombos: parseKeys(outside), displaced };
 }
 
 function labelOfKeys(keys: readonly string[]): string {
@@ -98,7 +118,7 @@ function compute(rawChanges: Record<string, readonly string[]>): {
       kept.push(key);
       claimed.push({ id: cmd.id, place: cmd.place, key });
     }
-    effective[cmd.id] = { keys: kept, displaced: wanted.length > 0 && kept.length === 0 };
+    effective[cmd.id] = withCombos(kept, [], wanted.length > 0 && kept.length === 0);
   }
   // Standard keys that the user already gave to another command are displaced.
   for (const cmd of CHANGEABLE) {
@@ -123,7 +143,7 @@ function compute(rawChanges: Record<string, readonly string[]>): {
       keptOut.push(key);
     }
     for (const key of [...kept, ...keptOut]) claimed.push({ id: cmd.id, place: cmd.place, key });
-    effective[cmd.id] = { keys: kept, outside: keptOut, displaced: dropped && kept.length + keptOut.length === 0 };
+    effective[cmd.id] = withCombos(kept, keptOut, dropped && kept.length + keptOut.length === 0);
   }
 
   const labels: Record<string, string> = {};
@@ -737,14 +757,12 @@ export function matchCommand(e: KeyLike, place: CommandPlace): Command["id"] | u
     if (!runsAt(cmd.place, place)) continue;
     const eff = effectiveNow[cmd.id];
     if (!eff || eff.displaced) continue;
-    for (const text of eff.keys) {
-      const combo = parseKeyText(text);
-      if (combo && comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
+    for (const combo of eff.combos) {
+      if (comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
     }
-    if (eff.outside?.length && !isTextTarget(e.target)) {
-      for (const text of eff.outside) {
-        const combo = parseKeyText(text);
-        if (combo && comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
+    if (eff.outsideCombos.length && !isTextTarget(e.target)) {
+      for (const combo of eff.outsideCombos) {
+        if (comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
       }
     }
   }
