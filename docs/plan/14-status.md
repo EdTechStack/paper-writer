@@ -5,15 +5,15 @@ Throwaway test code: `.context/14/spike` (automated), `.context/14/try` (for the
 
 ## Phase
 Gate 1 passed (owner "go", 2026-12-27). Boards 21A to 21H are drawn and shown to the owner; gate 2 (approval) is open. Wave 1 runs at the same time (owner agreed).
-Contract: `6df32f3`. `connect` starts when one of the other three is done (the Mac is short of memory). Boards: node ids in the brief.
+Contract: `6df32f3`. All four of wave 1 were started. Boards: node ids in the brief.
 Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slice). The owner has not reported on version 2 of the test extension yet.
 
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
 | helper | 1 | 1550 | running, `ses_d476fb5d3ffe38v8t6yw1uCQXj` | `14/helper` |
 | intake | 1 | 1551 | running, `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
-| connect | 1 | 1552 | worktree ready, not started | `14/connect` |
-| reader | 1 | 1553 | running, `ses_d476fd1d9ffeKQs8AooNNU3pfZ` | `14/reader` |
+| connect | 1 | 1552 | running, `ses_d474b6714ffenFmsn7nE4fEOTr` | `14/connect` |
+| reader | 1 | 1553 | review round 1 (`prompts/reader-fix1.md`), `ses_d476fd1d9ffeKQs8AooNNU3pfZ` | `14/reader` |
 | panel | 2 | 1554 | waits for gate 2 | |
 | app-ui | 2 | 1555 | waits for gate 2 | |
 | packing | 2 | 1556 | waits for wave 1 | |
