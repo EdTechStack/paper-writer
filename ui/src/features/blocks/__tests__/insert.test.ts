@@ -160,6 +160,22 @@ describe("inserting into CodeMirror", () => {
     expect(plain.state.selection.main.head).toBe(6);
   });
 
+  it("an emptied field stays in the walk, and neighbouring fields don't grow into each other", () => {
+    const view = makeView("");
+    views.push(view);
+    insertParts(view, [field("First", null, "⟦First⟧"), field("Last", null, "⟦Last⟧")], "inline");
+    // Backspace over the selected field, then typing.
+    view.dispatch({ ...view.state.replaceSelection(""), userEvent: "delete.backward" });
+    expect(view.state.field(fieldSessionField)).not.toBeNull();
+    view.dispatch(view.state.replaceSelection("Anna"));
+    expect(stepField(view, 1)).toBe(true);
+    expect(selectedTexts(view)).toEqual(["⟦Last⟧"]);
+    view.dispatch(view.state.replaceSelection(" Weber"));
+    expect(docText(view)).toBe("Anna Weber");
+    expect(stepField(view, -1)).toBe(true);
+    expect(selectedTexts(view)).toEqual(["Anna"]);
+  });
+
   it("one undo removes the whole block, also after Tab was used", () => {
     const parts: BlockPart[] = [field("Name", null, "⟦Name⟧"), text(" served as "), field("Role", null, "⟦Role⟧")];
     const view = makeView("Intro.\n\n");
