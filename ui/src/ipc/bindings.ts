@@ -1867,6 +1867,10 @@ export type GeneralSettings = {
 	safe_graphics_user_set?: boolean,
 	/**  Why Paper Writer turned safe graphics on by itself. */
 	safe_graphics_auto?: SafeGraphicsAuto | null,
+	/**  Settings › New projects › Writing engine (default for new projects). */
+	new_project_engine?: EngineKind,
+	/**  Settings › New projects › Back up to GitHub by default. */
+	new_project_backup?: boolean,
 };
 
 export type GithubAccount = {

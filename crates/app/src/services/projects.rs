@@ -10,8 +10,8 @@ use tw_core::{
     AppError, AppResult, ErrorKind, ProjectId, fsutil,
     project::{
         Chapter, CreateProjectParams, DEFAULT_TYPST_VERSION, EngineKind, EngineSpec, Language, MANIFEST_FILE, Manifest,
-        Outline, Project, ProjectFiles, ProjectFilter, ProjectKind, ProjectList, ProjectSort, ProjectStatus,
-        ProjectSummary, TemplateRef, VcsConfig,
+        ManifestChange, Outline, Project, ProjectFiles, ProjectFilter, ProjectKind, ProjectList, ProjectSort,
+        ProjectStatus, ProjectSummary, TemplateRef, VcsConfig, WritingConfig,
     },
 };
 
@@ -57,6 +57,7 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
     let store = state.store.clone();
     let now = state.now();
     let p2 = params.clone();
+    let writing = writing_for_new_project(params.language, &state.settings().editor.spell_languages);
     let (summary, root) = blocking(move || {
         // The template decides main file and `[engine.latex]` (compiler, bibliography tool).
         let scaffold = scaffold_project(&req)?;
@@ -68,7 +69,7 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
             main: scaffold.main,
             latex: scaffold.latex,
         };
-        let project = Project::create(&p2, files, &parent, Utc::now())?;
+        let project = Project::create_with_writing(&p2, files, &parent, Utc::now(), writing)?;
         // Version history is on from the first keystroke, GitHub or not.
         vcs::init(&project.root, &author)?;
         let summary = store.reindex_and_upsert(&project.root)?;
@@ -270,13 +271,14 @@ pub async fn set_status(state: &AppState, id: ProjectId, status: ProjectStatus) 
     let rec = state.store.require_project(id)?;
     let store = state.store.clone();
     blocking(move || {
-        if let Ok(mut project) = Project::open(&rec.path) {
-            project.manifest.status = status;
-            project.save_manifest()?;
+        if Project::open(&rec.path).is_ok() {
+            // Keep comments and unknown keys; only the status changes.
+            tw_core::project::edit_manifest(&rec.path, &ManifestChange::Status(status))?;
         }
         store.set_project_status(id, status)
     })
     .await?;
+    state.vcs.note_paths(id, &[MANIFEST_FILE.to_string()]);
     state.projects_changed();
     Ok(())
 }
@@ -335,6 +337,19 @@ pub async fn import_folder(state: &AppState, path: PathBuf) -> AppResult<Project
     .await?;
     state.projects_changed();
     Ok(summary)
+}
+
+/// Spell-check languages a new project starts with (Issue 13 §4):
+/// German → German only; English + German → both; English → the general setting
+/// when it already includes English, else an explicit English override.
+pub(crate) fn writing_for_new_project(language: Language, general: &[String]) -> WritingConfig {
+    let languages = match language {
+        Language::De => Some(vec!["de_DE".to_string()]),
+        Language::EnDe => Some(vec!["en_US".to_string(), "de_DE".to_string()]),
+        Language::En if general.iter().any(|l| l == "en_US") => None,
+        Language::En => Some(vec!["en_US".to_string()]),
+    };
+    WritingConfig { spell_languages: languages, ..Default::default() }
 }
 
 fn manifest_for_folder(path: &Path, now: chrono::DateTime<Utc>) -> AppResult<Manifest> {
@@ -398,6 +413,7 @@ fn manifest_for_folder(path: &Path, now: chrono::DateTime<Utc>) -> AppResult<Man
         outline: Outline { chapters },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: Vec::new(),
         extra: Default::default(),
     })

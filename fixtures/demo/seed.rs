@@ -33,7 +33,7 @@ use tw_core::{
     profile::{Degree, Profile, WritingLanguage},
     project::{
         BibTool, Chapter, EngineKind, EngineSpec, Language, LatexCompiler, LatexSpec, MANIFEST_FILE, Manifest, Outline,
-        ProjectKind, ProjectStatus, TemplateRef, VcsConfig, fs::write_gitignore,
+        ProjectKind, ProjectStatus, TemplateRef, VcsConfig, WritingConfig, fs::write_gitignore,
     },
     settings::Settings,
 };
@@ -703,6 +703,12 @@ fn write_project(root: &Path, p: &DemoProject) -> AppResult<Option<DemoLibrary>>
         outline: Outline { chapters },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        // Issue 13 §4 board 20J: one demo project has German spell check as its own setting.
+        writing: if p.id == "01JC8ZK6Q3MZ2T5YH0A1B2C3D5" {
+            WritingConfig { spell_languages: Some(vec!["de_DE".into()]), ..Default::default() }
+        } else {
+            Default::default()
+        },
         collections: library.as_ref().map(|l| l.collections.clone()).unwrap_or_default(),
         extra: Default::default(),
     };
@@ -1030,6 +1036,11 @@ mod tests {
         assert_eq!((keys.len() as u32, notes as u32), (ALL_PAPERS, ALL_NOTES));
         let m = Manifest::parse(&std::fs::read_to_string(root.join("thesis.toml")).unwrap()).unwrap();
         assert_eq!(m.collections.len(), 4);
+        // Board 20J: one demo project (the Exposé "Adaptive Retrieval") has German spell check as its own setting.
+        let expose = report.projects.iter().find(|(_, r)| r.ends_with("expose-adaptive-retrieval")).unwrap();
+        let expose_m = Manifest::parse(&std::fs::read_to_string(expose.1.join("thesis.toml")).unwrap()).unwrap();
+        assert_eq!(expose_m.writing.spell_languages, Some(vec!["de_DE".to_string()]));
+        assert_eq!(m.writing.spell_languages, None);
         let seminar = report.projects.iter().find(|(_, r)| r.ends_with(SEMINAR_PAPER_FOLDER)).unwrap();
         // App-made LaTeX project: `[engine.latex]` makes it editable once the
         // write-latex slice lands; on this branch LaTeX still opens read-only.
@@ -1091,6 +1102,14 @@ mod tests {
         let m = Manifest::parse(MASTERS_THESIS_FILES[0].1).unwrap();
         assert_eq!(m.id.to_string(), MASTERS_THESIS_ID);
         assert_eq!(m.outline.chapters.len(), 6);
+        // Issue 13 §4 board 20I: every Project page field has a value on the demo thesis.
+        assert_eq!(m.kind, ProjectKind::MastersThesis);
+        assert_eq!(m.field.as_deref(), Some("Informatics"));
+        assert!(m.due.is_some());
+        assert_eq!(m.page_limit, Some(80));
+        assert_eq!(m.status, ProjectStatus::Writing);
+        assert_eq!(m.writing.spell_languages, None, "the main thesis follows the general spell languages");
+        assert_eq!(m.export.project_default(), None, "default export is same as all projects (20J)");
     }
 
     #[test]

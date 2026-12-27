@@ -183,7 +183,7 @@ function ProfileSection() {
         key="email"
         type="email"
         title={t("shell.settings.account.email")}
-        subtitle="Optional. Only sent to Unpaywall to find open-access PDFs."
+        subtitle="Optional. Printed on title pages. Open-access lookups use the Unpaywall email under Library & PDFs."
         placeholder={t("shell.settings.account.emailPlaceholder")}
       />
     </SSection>

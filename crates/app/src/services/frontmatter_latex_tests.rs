@@ -89,6 +89,7 @@ fn project(template: &str, variant: Option<&str>, kind: ProjectKind) -> Demo {
         },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: Vec::new(),
         extra: Default::default(),
     };
