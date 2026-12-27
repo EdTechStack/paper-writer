@@ -155,7 +155,7 @@ fn one_plainnat_style(bin: &Path) -> Result<Examples> {
         std::fs::copy(dir.path().join("main.pdf"), pdf_pages)?;
         Ok(())
     };
-    let preamble = r"\documentclass{article}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{geometry}\pagestyle{empty}\usepackage{natbib}\renewcommand{\refname}{}";
+    let preamble = r"\documentclass{article}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{geometry}\pagestyle{empty}\usepackage[round]{natbib}\renewcommand{\refname}{}";
     let cites = format!(
         r#"{preamble}\begin{{document}}
 \noindent XXSINGLEXX\citep[p. 4]{{khan2018}}XXENDXX

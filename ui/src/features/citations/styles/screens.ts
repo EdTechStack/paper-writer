@@ -74,8 +74,13 @@ registerScreen("18C", {
   setup: async (ctx) => {
     const pid = await projectFor(ctx, "acl-paper", "Conference Paper: Adaptive Retrieval", "paper", "latex");
     if (!pid) return;
-    await openDocumentSettings(pid);
+    router.reset({ kind: "project", projectId: pid, view: "frontmatter" });
     openCitationStyleSheet({ kind: "document", projectId: pid });
-    await sheetReady("plainnat");
+    await until(
+      () =>
+        !!document.querySelector("[data-field=title]") &&
+        !!document.querySelector("[role=radiogroup] [role=radio]") &&
+        !!document.querySelector('[data-style-page="plainnat"]'),
+    );
   },
 });

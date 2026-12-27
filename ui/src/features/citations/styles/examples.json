@@ -3015,7 +3015,7 @@
     "plainnat": {
       "single": [
         {
-          "text": "["
+          "text": "("
         },
         {
           "text": "Khan",
@@ -3029,13 +3029,13 @@
           "part": "year"
         },
         {
-          "text": ", p. 4]",
+          "text": ", p. 4)",
           "part": "page"
         }
       ],
       "multi": [
         {
-          "text": "["
+          "text": "("
         },
         {
           "text": "Abernathy et al.",
@@ -3049,7 +3049,7 @@
           "part": "year"
         },
         {
-          "text": ", p. 450]",
+          "text": ", p. 450)",
           "part": "page"
         }
       ],
@@ -3058,7 +3058,7 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "["
+          "text": "("
         },
         {
           "text": "Khan",
@@ -3072,7 +3072,7 @@
           "part": "year"
         },
         {
-          "text": ", p. 4]",
+          "text": ", p. 4)",
           "part": "page"
         }
       ],
@@ -3102,7 +3102,7 @@
       ],
       "row": [
         {
-          "text": "["
+          "text": "("
         },
         {
           "text": "Khan",
@@ -3116,7 +3116,7 @@
           "part": "year"
         },
         {
-          "text": ", p. 4]",
+          "text": ", p. 4)",
           "part": "page"
         }
       ],
@@ -3126,7 +3126,7 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "["
+            "text": "("
           },
           {
             "text": "Khan",
@@ -3140,7 +3140,7 @@
             "part": "year"
           },
           {
-            "text": ", p. 4]",
+            "text": ", p. 4)",
             "part": "page"
           },
           {
@@ -3152,7 +3152,7 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "["
+            "text": "("
           },
           {
             "text": "Abernathy et al.",
@@ -3166,7 +3166,7 @@
             "part": "year"
           },
           {
-            "text": ", p. 450]",
+            "text": ", p. 450)",
             "part": "page"
           },
           {
@@ -3178,7 +3178,7 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "["
+            "text": "("
           },
           {
             "text": "Khan",
@@ -3192,7 +3192,7 @@
             "part": "year"
           },
           {
-            "text": ", p. 4]",
+            "text": ", p. 4)",
             "part": "page"
           },
           {
