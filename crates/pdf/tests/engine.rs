@@ -287,3 +287,15 @@ fn extract_pages_keeps_the_selected_page() {
     let text = e.full_text(&out).unwrap().join("\n");
     assert!(text.contains("Methods"), "{text}");
 }
+
+#[test]
+fn italic_words_keep_the_space_before_them() {
+    let Some(e) = engine() else { return };
+    let text = e.full_text(&fixture("italic.pdf")).unwrap();
+    assert_eq!(text.len(), 1);
+    assert!(
+        text[0].contains("Roman words before Journal of Work History and after."),
+        "italic f overhang lost the space: {:?}",
+        text[0]
+    );
+}

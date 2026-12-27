@@ -90,6 +90,7 @@ pub fn layout(page: u32, w: f32, h: f32, glyphs: &[Glyph]) -> PageText {
     let mut side = String::new();
     let mut cur = LineBuilder::default();
     let mut word: Option<Word> = None;
+    let mut generated_space = false;
 
     fn end_word(cur: &mut LineBuilder, word: &mut Option<Word>) {
         if let Some(w) = word.take()
@@ -127,9 +128,13 @@ pub fn layout(page: u32, w: f32, h: f32, glyphs: &[Glyph]) -> PageText {
             continue;
         }
         if g.c.is_whitespace() || g.c == '\u{00A0}' {
-            // A generated space only counts when there is a visible gap (decided below).
+            // A generated space only counts when there is a gap between the letters
+            // (a smaller one than kerning; italic overhang can shrink it a lot).
             if !g.generated {
                 end_word(&mut cur, &mut word);
+                generated_space = false;
+            } else {
+                generated_space = true;
             }
             continue;
         }
@@ -148,11 +153,18 @@ pub fn layout(page: u32, w: f32, h: f32, glyphs: &[Glyph]) -> PageText {
             let back = g.x0 < cur.last_x1 - 2.0 * g.size.max(cur.last_size).max(1.0);
             if overlap < 0.3 * min_h || back {
                 end_line(&mut cur, &mut word, &mut lines);
-            } else if g.x0 - cur.last_x1 > 0.15 * g.size.max(1.0) {
-                // A visible gap without an explicit space.
-                end_word(&mut cur, &mut word);
+            } else {
+                let gap = g.x0 - cur.last_x1;
+                let size = g.size.max(cur.last_size).max(1.0);
+                let limit = if generated_space { 0.01 } else { 0.15 } * size;
+                if gap > limit {
+                    // A visible gap between the letters: a real space, or an italic
+                    // overhang after a PDFium-generated space that is still positive.
+                    end_word(&mut cur, &mut word);
+                }
             }
         }
+        generated_space = false;
         if cur.is_empty() {
             cur.y0 = g.y0;
             cur.y1 = g.y1;

@@ -147,18 +147,11 @@
 .styleRow .eyebrow {
   flex: 1;
 }
-.styleName {
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: var(--w-medium);
-  color: var(--c-text-2);
-  white-space: nowrap;
-}
 .formatted {
   display: flex;
   flex-shrink: 0;
   gap: 10px;
-  margin-top: -8px;
+  margin-top: -24px;
   padding-block: 18px;
   font-family: var(--f-serif);
   font-size: 15px;

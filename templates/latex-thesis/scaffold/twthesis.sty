@@ -15,20 +15,30 @@
 \RequirePackage{microtype}
 \RequirePackage{zref-savepos}
 \edef\tw@citestyle{\twget{citation-style}}
-\edef\tw@biboptions{style=\tw@citestyle,backend=biber,sorting=nyt}
-\expandafter\RequirePackage\expandafter[\tw@biboptions]{biblatex}
-% biblatex-chicago does not define \autocite; use its footnote or inline cite.
-\ifcsname autocite\endcsname\else
-  \ifdefstring{\tw@citestyle}{chicago-notes}{\let\autocite\footcite}{\let\autocite\parencite}%
-\fi
+% biblatex-chicago loads through its own package and options; numeric styles
+% list the bibliography in citation order.
+\ifdefstring{\tw@citestyle}{chicago-authordate}{%
+  \RequirePackage[backend=biber,authordate]{biblatex-chicago}%
+}{%
+  \ifdefstring{\tw@citestyle}{chicago-notes}{%
+    \RequirePackage[backend=biber,notes]{biblatex-chicago}%
+  }{%
+    \def\tw@sorting{nyt}%
+    \ifdefstring{\tw@citestyle}{numeric}{\def\tw@sorting{none}}{}%
+    \ifdefstring{\tw@citestyle}{ieee}{\def\tw@sorting{none}}{}%
+    \edef\tw@biboptions{style=\tw@citestyle,backend=biber,sorting=\tw@sorting}%
+    \expandafter\RequirePackage\expandafter[\tw@biboptions]{biblatex}%
+  }%
+}
 \RequirePackage[hidelinks]{hyperref}
 
 \addbibresource{refs.bib}
 
 \makeatletter
 % ── Language ───────────────────────────────────────────────────────────────
-\newcommand{\twlang}[2]{%
-  \ifdefstring{\tw@lang}{ngerman}{#2}{#1}}
+\DeclareRobustCommand{\twlang}[2]{%
+  \edef\tw@curlang{\languagename}%
+  \ifdefstring{\tw@curlang}{ngerman}{#2}{#1}}
 
 % ── Title page fields and zref positions ───────────────────────────────────
 \newcommand{\twfield}[2]{\zsavepos{tw-field:#1}#2}

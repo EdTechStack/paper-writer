@@ -54,7 +54,7 @@
 07A	Notes	JRC-0	JRD-0
 07B	Notes — Search results	QBY-0	QNT-0
 07S	States — Notes, highlights & citations	1I2M-0	1I2N-0
-08A	Citations	JXT-0	JXU-0
+08A	Citations	2623-0	2624-0
 08B	Citations — Edit Entry sheet	10P5-0	10P6-0
 08C	Citations — Select mode	158Q-0	158R-0
 09A	Export	K6A-0	K6B-0
@@ -86,3 +86,6 @@ ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 17C	Linux — Safe graphics	a34YN	a34YO
 17C-changed	Linux — Safe graphics — Switched on	a34YN	a34YO
 17C-auto	Linux — Safe graphics — Turned on by app	a34YN	a34YO
+18A	Citation style — Picker	a36OF	a36QF
+18B	Citation style — LaTeX	a36OG	a383T
+18C	Citation style — Set by the template	a36OH	a38V7

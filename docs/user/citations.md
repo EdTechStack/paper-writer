@@ -29,7 +29,22 @@ New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernath
 
 Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
 
-You can change the default pattern in **Settings › Citations**. There you can also choose the **Default citation style** for new projects — **Template default** keeps the style your template sets (for example IEEE in Plain Report or author–year in LaTeX Thesis). Once a project exists, its style lives in **Document Settings**.
+You can change the default pattern in **Settings › Citations**. There you can also choose the **Citation style for new projects** — **Template default** keeps the style your template sets (for example IEEE in Plain Report or author–year in LaTeX Thesis). Once a project exists, its style lives in **Document Settings**.
+
+## Choose the citation style
+
+One document has one citation style. Open **Document Settings** and click the **Citations** row. The sheet shows the styles your engine can print beside a full sample page: a short citation, one with several authors, a long quote and the list at the end. Point at a style, or move with the arrow keys, to see its page. Click a style or press **↩** to use it at once.
+
+- The footer says what changes before you choose. The list is laid out in the new style, and recognised page texts (`p. 4`, `pp. 4–5`, `S. 4`, `4`, `4–5`) are rewritten when the style writes pages differently. A small package is installed first for LaTeX styles that need one.
+- The heading **Names in the text**, **Numbers** and **Footnotes** groups the styles. The coloured words **Who**, **Year** and **Page** have their own underline too, so the parts are readable without colour.
+- **Undo** in the toast restores the previous style and every page number it changed. Text typed after the change is never overwritten; places that could not be restored are listed and open at their line in the editor.
+- Pages left as they were are listed from the toast. Each one opens its line.
+- Typst projects can add your university's `.csl` file with **Add your university's style file**. The file is checked first; a bad or dependent file changes nothing and says why. A good file is copied into `styles/` and selected.
+- When a publisher template sets the style (ACL, IEEE Conference), the same sheet is read-only and says so.
+- LaTeX projects offer only styles LaTeX can print (no Harvard). If a package cannot be installed offline, the style stays unchanged and the sheet says why; **Try Again** runs the same choice.
+- The same picker is used for **New Project** and for the default style in **Settings › Citations** (first row **Template default**).
+
+The Citations inspector shows entries in the document's style. It has no style control of its own; change the style in **Document Settings**.
 
 ## refs.bib stays in sync
 
@@ -52,7 +67,7 @@ Open **Citations** in the sidebar. The header shows how many references are cite
 | **Not in library** | The key exists only in `refs.bib` | **Add** copies it into the library |
 | **Duplicate** | Two entries share a DOI | **Merge** keeps one paper |
 
-Select a reference to open the inspector. It shows the formatted entry in **IEEE** and **APA** styles, where the paper is used in your chapters and notes, and the raw **BibTeX** block with **Copy**. Use **Open Paper** to jump to the PDF or **Edit Entry** to change the fields in a form. Conference and journal entries validate the fields you change.
+Select a reference to open the inspector. It shows the formatted entry in the document's style, where the paper is used in your chapters and notes, and the raw **BibTeX** block with **Copy**. Use **Open Paper** to jump to the PDF or **Edit Entry** to change the fields in a form. Conference and journal entries validate the fields you change.
 
 ## Where the data lives
 

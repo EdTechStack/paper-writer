@@ -10,7 +10,26 @@
 //! package is installed before any edit; offline or a failed install leaves the
 //! document unchanged.
 
+/// Stable `AppError.detail` codes for the picker. The UI chooses its words by
+/// these codes, never by the English message.
+pub mod code {
+    pub const NOT_STYLE: &str = "csl:not-style";
+    pub const DEPENDENT: &str = "csl:dependent";
+    pub const NO_LAYOUT: &str = "csl:no-layout";
+    pub const TOO_BIG: &str = "csl:too-big";
+    pub const BAD_NAME: &str = "csl:bad-name";
+    pub const EXISTS: &str = "csl:exists";
+    pub const UNREADABLE: &str = "csl:unreadable";
+    pub const NOT_CSL_FILE: &str = "csl:not-csl-file";
+    pub const TYPST_ONLY: &str = "csl:typst-only";
+    pub const OFFLINE: &str = "csl:offline";
+    pub const OWN_TEX: &str = "csl:own-tex";
+    pub const INSTALL_FAILED: &str = "csl:install-failed";
+}
+
 use std::collections::{HashMap, HashSet};
+
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -19,6 +38,17 @@ use templates::latex_config::{self, LatexTarget};
 use templates::package::TemplateManifest;
 use templates::{MLA_CSL, MLA_PATH};
 use tw_core::citation::{self, StyleChange, StyleFile, StylePlace, StyleUndo};
+
+const TWTHESIS_FILE: &str = "twthesis.sty";
+/// `twthesis.sty` files we shipped before Issue 11 (0.9.0/0.10.0 and the early
+/// LaTeX style slice). A project with exactly one of these gets the current copy
+/// on its next style change, with Undo.
+const SHIPPED_TWTHESIS_HASHES: [&str; 4] = [
+    "56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead",
+    "80c1ece0ff82be98dbc3d9276250b37615c2e446a2b9072e5c2660891c2543c4",
+    "fbf31c5462025ac5fa9b52ac93b237cf513ef4df8e696d9b20cc1f9a12254752",
+    "d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb",
+];
 use tw_core::project::{EngineKind, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
 
@@ -59,10 +89,18 @@ enum ConfigUndo {
     LatexPreamble { file: String, old: String, new: String },
 }
 
+#[derive(Clone)]
+struct FileUndo {
+    file: String,
+    old: String,
+    new: String,
+}
+
 struct UndoRecord {
     project: ProjectId,
     config: ConfigUndo,
     spots: Vec<UndoSpot>,
+    style_file: Option<FileUndo>,
 }
 
 /// Outcome of setting the document style plus the config undo record.
@@ -93,7 +131,7 @@ pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> 
 /// Undo a style change on the current text: restores style and every page text
 /// that still matches; never overwrites text typed after the change.
 pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) -> AppResult<StyleUndo> {
-    let record: Option<(ConfigUndo, Vec<UndoSpot>)> = {
+    let record: Option<(ConfigUndo, Vec<UndoSpot>, Option<FileUndo>)> = {
         let guard = state.style.undo.lock().expect("style undo lock");
         guard.get(token).filter(|r| r.project == project_id).map(|r| {
             let spots = r
@@ -108,10 +146,11 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
                     place: s.place.clone(),
                 })
                 .collect::<Vec<UndoSpot>>();
-            (clone_config(&r.config), spots)
+            (clone_config(&r.config), spots, r.style_file.clone())
         })
     };
-    let (config, spots) = record.ok_or_else(|| AppError::not_found("This change can no longer be undone"))?;
+    let (config, spots, style_file) =
+        record.ok_or_else(|| AppError::not_found("This change can no longer be undone"))?;
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
 
@@ -122,6 +161,28 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
 
     // Compute the config edit first: if it can't be written, nothing is touched.
     let mut cfg_plan = config_plan(&session, &config, false).await?;
+    let style_restore: Option<(PlannedConfig, String)> = match &style_file {
+        Some(u) => {
+            let Some((current, rev)) = session.text_opt_with_rev(&u.file).await else {
+                return Err(AppError::conflict("twthesis.sty was removed after this edit"));
+            };
+            if current == u.old {
+                None
+            } else if current == u.new {
+                Some((
+                    PlannedConfig {
+                        file: u.file.clone(),
+                        rev,
+                        edits: vec![ByteEdit { range: 0..current.len(), text: u.old.clone() }],
+                    },
+                    current,
+                ))
+            } else {
+                return Err(AppError::conflict("twthesis.sty changed after this edit"));
+            }
+        }
+        None => None,
+    };
 
     let mut failed: Vec<StylePlace> = Vec::new();
     let mut restored = 0u32;
@@ -197,6 +258,51 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
         }
     }
 
+    // Put the shipped template style file back too (same transaction).
+    let mut style_restored_from: Option<(String, String)> = None;
+    if let Some((plan, original_new)) = style_restore {
+        let old = style_file.as_ref().map(|u| u.old.clone()).unwrap_or_default();
+        if !plan.edits.is_empty() {
+            let mut applied = false;
+            let mut last = None;
+            for attempt in 0..5 {
+                let Some((current, rev)) = session.text_opt_with_rev(&plan.file).await else {
+                    rollback_files(&session, &originals, None).await;
+                    return Err(AppError::conflict("twthesis.sty was removed during undo"));
+                };
+                if current == old {
+                    applied = true;
+                    break;
+                }
+                if current != original_new {
+                    rollback_files(&session, &originals, None).await;
+                    return Err(AppError::conflict("twthesis.sty changed during undo"));
+                }
+                let edit = ByteEdit { range: 0..current.len(), text: old.clone() };
+                match session.apply_edits_at(&plan.file, rev, vec![edit], EditOrigin::FrontMatter).await {
+                    Ok(_) => {
+                        applied = true;
+                        style_restored_from = Some((plan.file.clone(), original_new.clone()));
+                        break;
+                    }
+                    Err(e) if e.kind == tw_core::ErrorKind::Conflict => last = Some(e),
+                    Err(e) => {
+                        rollback_files(&session, &originals, None).await;
+                        return Err(e);
+                    }
+                }
+                if attempt == 4 {
+                    break;
+                }
+            }
+            if !applied {
+                rollback_files(&session, &originals, None).await;
+                return Err(last.unwrap_or_else(|| AppError::conflict("twthesis.sty changed during undo")));
+            }
+            session.save(Some(&plan.file)).await?;
+        }
+    }
+
     // Restore the style itself last; retry if the config changed meanwhile.
     let mut config_applied = false;
     let mut last_err: Option<AppError> = None;
@@ -230,6 +336,10 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
     }
     if !config_applied {
         rollback_files(&session, &originals, None).await;
+        if let Some((file, current)) = &style_restored_from {
+            rollback_files(&session, &[(file.clone(), current.clone())], None).await;
+            session.save(Some(file.as_str())).await.ok();
+        }
         return Err(last_err.unwrap_or_else(|| AppError::conflict("template.typ can't be updated")));
     }
 
@@ -248,35 +358,43 @@ pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str)
     let session = state.write.get(state, project_id)?;
     let manifest = read_manifest(session.root())?;
     if manifest.engine.kind != EngineKind::Typst {
-        return Err(AppError::invalid("Own CSL style files work in Typst projects only"));
+        return Err(AppError::invalid("Own CSL style files work in Typst projects only").with_detail(code::TYPST_ONLY));
     }
     let source = Path::new(path);
-    let meta = std::fs::metadata(source).map_err(|_| AppError::not_found("The style file was not found"))?;
+    let meta = std::fs::metadata(source)
+        .map_err(|_| AppError::not_found("The style file was not found").with_detail(code::UNREADABLE))?;
     if !meta.is_file() {
-        return Err(AppError::invalid("Choose a CSL style file"));
+        return Err(AppError::invalid("Choose a CSL style file").with_detail(code::NOT_CSL_FILE));
     }
     if meta.len() as usize > MAX_CSL_BYTES {
-        return Err(AppError::invalid("The style file is larger than 1 MB"));
+        return Err(AppError::invalid("The style file is larger than 1 MB").with_detail(code::TOO_BIG));
     }
     if source.extension().and_then(|e| e.to_str()).is_none_or(|e| !e.eq_ignore_ascii_case("csl")) {
-        return Err(AppError::invalid("Choose a .csl style file"));
+        return Err(AppError::invalid("Choose a .csl style file").with_detail(code::NOT_CSL_FILE));
     }
     let original_stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("").trim();
     if original_stem.is_empty() {
-        return Err(AppError::invalid("Choose a CSL style file"));
+        return Err(AppError::invalid("Choose a CSL style file").with_detail(code::NOT_CSL_FILE));
     }
-    let bytes = std::fs::read(source).map_err(|_| AppError::invalid("The style file could not be read"))?;
-    let text = String::from_utf8(bytes.clone()).map_err(|_| AppError::invalid("This file is not a CSL style"))?;
+    let bytes = std::fs::read(source)
+        .map_err(|_| AppError::invalid("The style file could not be read").with_detail(code::UNREADABLE))?;
+    let text = String::from_utf8(bytes.clone())
+        .map_err(|_| AppError::invalid("This file is not a CSL style").with_detail(code::NOT_STYLE))?;
     validate_csl(&text)?;
 
     let mut stem = tw_core::names::safe_stem(original_stem);
+    if stem.is_empty() {
+        return Err(
+            AppError::invalid("The file name can only use letters, digits and - or _").with_detail(code::BAD_NAME)
+        );
+    }
     if is_builtin_style_stem(&stem) {
         stem = format!("{stem}-own");
     }
     let rel = format!("styles/{stem}.csl");
     let dest = session.root().join(&rel);
     if dest.exists() && std::fs::read(&dest).ok().as_deref() != Some(bytes.as_slice()) {
-        return Err(AppError::invalid("A style with this name already exists").with_detail(rel));
+        return Err(AppError::invalid("A style with this name already exists").with_detail(code::EXISTS));
     }
     tw_core::fsutil::write_atomic(&dest, &bytes)?;
     let shown = csl_title(&text).unwrap_or_else(|| original_stem.to_string());
@@ -299,12 +417,14 @@ pub fn csl_title(text: &str) -> Option<String> {
 
 /// Validate CSL text: parseable, an independent style, with a citation layout.
 pub fn validate_csl(text: &str) -> AppResult<()> {
-    let style = citationberg::Style::from_xml(text).map_err(|_| AppError::invalid("This file is not a CSL style"))?;
+    let style = citationberg::Style::from_xml(text)
+        .map_err(|_| AppError::invalid("This file is not a CSL style").with_detail(code::NOT_STYLE))?;
     let citationberg::Style::Independent(style) = style else {
-        return Err(AppError::invalid("This is a dependent CSL style. Choose an independent style file"));
+        return Err(AppError::invalid("This is a dependent CSL style. Choose an independent style file")
+            .with_detail(code::DEPENDENT));
     };
     if style.citation.layout.elements.is_empty() {
-        return Err(AppError::invalid("This CSL style has no citation layout"));
+        return Err(AppError::invalid("This CSL style has no citation layout").with_detail(code::NO_LAYOUT));
     }
     Ok(())
 }
@@ -359,7 +479,11 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
         None => biblatex_id(&raw),
     };
     let engine_style = citation::style_by_id(&id).and_then(|st| st.typst_name).unwrap_or_else(|| id.clone());
-    let name = own_or_builtin_name(session.root(), &id);
+    let name = template
+        .as_ref()
+        .and_then(|t| t.fixed_citation_style_name())
+        .map(str::to_string)
+        .unwrap_or_else(|| own_or_builtin_name(session.root(), &id));
     Ok(DocumentStyle { id, name, engine_style, set_by_template })
 }
 
@@ -375,19 +499,7 @@ pub async fn picker(state: &AppState, project_id: ProjectId) -> AppResult<citati
             .map(|(m, _)| m);
     let style = document_style(state, project_id).await?;
     let set_by_template = template.as_ref().is_some_and(|t| t.fixed_citation_style().is_some());
-    let fallback_kind = || {
-        template
-            .as_ref()
-            .and_then(|t| t.fixed_citation_style())
-            .map(|fixed| {
-                if fixed == "plainnat" {
-                    citation::CitationKind::AuthorDate
-                } else {
-                    citation::CitationKind::AuthorDate
-                }
-            })
-            .unwrap_or(citation::CitationKind::AuthorDate)
-    };
+    let fallback_kind = || citation::CitationKind::AuthorDate;
     let mut styles: Vec<citation::PickerStyle> = Vec::new();
     let mut own_files: Vec<StyleFile> = Vec::new();
     if manifest.engine.kind == EngineKind::Typst {
@@ -788,6 +900,7 @@ async fn apply_typst(
             project: project_id,
             config: ConfigUndo::Typst { file: "template.typ".into(), old: old_value, new: new_value, schema },
             spots,
+            style_file: None,
         },
     })
 }
@@ -877,6 +990,64 @@ async fn ensure_latex_style_ready(
     crate::services::latex::ensure_package(state, project_id, package).await
 }
 
+fn twthesis_bytes() -> &'static [u8] {
+    templates::embedded::get("latex-thesis/scaffold/twthesis.sty").unwrap_or_default()
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+fn validate_changed_style_file(text: &str, style: &citation::CitationStyle) -> AppResult<()> {
+    if style.id.starts_with("chicago") && !text.contains("biblatex-chicago") {
+        return Err(AppError::invalid(format!(
+            "{} needs a newer twthesis.sty; this project's copy was changed. Restore twthesis.sty from the template first.",
+            style.name
+        )));
+    }
+    if matches!(style.id.as_str(), "numeric" | "ieee")
+        && !(text.contains("sorting=none") || text.contains("sorting=\\tw@sorting"))
+    {
+        return Err(AppError::invalid(format!(
+            "{} would be sorted wrongly with this project's changed twthesis.sty. Restore twthesis.sty from the template first.",
+            style.name
+        )));
+    }
+    if text.contains("\\edef\\tw@curlang{\\languagename}") && !text.contains("\\DeclareRobustCommand{\\twlang}") {
+        return Err(AppError::invalid(format!(
+            "{} needs a newer twthesis.sty; this project's copy was changed and crashes with a bibliography. Restore twthesis.sty from the template first.",
+            style.name
+        )));
+    }
+    Ok(())
+}
+
+/// If the project carries a shipped `twthesis.sty` that is not current yet, plan
+/// its update. A changed (unknown) file is never touched: styles that need newer
+/// loading are refused with a plain reason.
+async fn style_file_update(
+    session: &WriteSession,
+    style: &citation::CitationStyle,
+) -> AppResult<Option<(PlannedConfig, FileUndo)>> {
+    let Some((text, rev)) = session.text_opt_with_rev(TWTHESIS_FILE).await else { return Ok(None) };
+    let current = twthesis_bytes();
+    let current_text = std::str::from_utf8(current).unwrap_or_default();
+    if text == current_text {
+        return Ok(None);
+    }
+    if SHIPPED_TWTHESIS_HASHES.contains(&sha256_hex(text.as_bytes()).as_str()) {
+        let plan = PlannedConfig {
+            file: TWTHESIS_FILE.into(),
+            rev,
+            edits: vec![ByteEdit { range: 0..text.len(), text: current_text.to_string() }],
+        };
+        let undo = FileUndo { file: TWTHESIS_FILE.into(), old: text, new: current_text.to_string() };
+        return Ok(Some((plan, undo)));
+    }
+    validate_changed_style_file(&text, style)?;
+    Ok(None)
+}
+
 async fn apply_latex(
     state: &AppState,
     project_id: ProjectId,
@@ -890,7 +1061,6 @@ async fn apply_latex(
         .ok_or_else(|| AppError::invalid("Unknown citation style").with_detail(style.to_string()))?;
     let biblatex =
         known.biblatex.clone().ok_or_else(|| AppError::invalid(format!("{} is not available in LaTeX", known.name)))?;
-    ensure_latex_style_ready(state, project_id, &known).await?;
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
     let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
@@ -909,6 +1079,58 @@ async fn apply_latex(
         };
 
     let plan = config_plan(session, &config, true).await?;
+    let style_update = style_file_update(session, &known).await?;
+    ensure_latex_style_ready(state, project_id, &known).await?;
+
+    let mut style_orig: Vec<(String, String)> = Vec::new();
+    let mut style_undo: Option<FileUndo> = None;
+    if let Some((mut style_plan, mut undo)) = style_update {
+        let mut applied = false;
+        let mut last = None;
+        for attempt in 0..5 {
+            if style_plan.edits.is_empty() {
+                applied = true;
+                break;
+            }
+            match session
+                .apply_edits_at(&style_plan.file, style_plan.rev, style_plan.edits.clone(), EditOrigin::FrontMatter)
+                .await
+            {
+                Ok(_) => {
+                    applied = true;
+                    break;
+                }
+                Err(e) if e.kind == tw_core::ErrorKind::Conflict => last = Some(e),
+                Err(e) => return Err(e),
+            }
+            if attempt < 4 {
+                match style_file_update(session, &known).await? {
+                    Some((next, next_undo)) => {
+                        style_plan = next;
+                        undo = next_undo;
+                    }
+                    None => {
+                        applied = true;
+                        undo = FileUndo { file: TWTHESIS_FILE.into(), old: undo.old.clone(), new: undo.old.clone() };
+                        break;
+                    }
+                }
+            }
+        }
+        if !applied {
+            return Err(last.unwrap_or_else(|| AppError::conflict("twthesis.sty changed during the style change")));
+        }
+        if undo.old != undo.new {
+            style_orig.push((TWTHESIS_FILE.into(), undo.old.clone()));
+            style_undo = Some(undo);
+            if let Err(e) = session.save(Some(TWTHESIS_FILE)).await {
+                rollback_files(session, &style_orig, None).await;
+                session.save(Some(TWTHESIS_FILE)).await.ok();
+                return Err(e);
+            }
+        }
+    }
+
     if !plan.edits.is_empty() {
         let mut applied = false;
         let mut last = None;
@@ -927,13 +1149,23 @@ async fn apply_latex(
                     break;
                 }
                 Err(e) if e.kind == tw_core::ErrorKind::Conflict => last = Some(e),
-                Err(e) => return Err(e),
+                Err(e) => {
+                    rollback_files(session, &style_orig, None).await;
+                    if !style_orig.is_empty() {
+                        session.save(Some(TWTHESIS_FILE)).await.ok();
+                    }
+                    return Err(e);
+                }
             }
             if attempt == 4 {
+                rollback_files(session, &style_orig, None).await;
+                session.save(Some(TWTHESIS_FILE)).await.ok();
                 return Err(last.unwrap_or_else(|| AppError::conflict("The document kept changing")));
             }
         }
         if !applied {
+            rollback_files(session, &style_orig, None).await;
+            session.save(Some(TWTHESIS_FILE)).await.ok();
             return Err(last.unwrap_or_else(|| AppError::conflict("The document kept changing")));
         }
     }
@@ -948,7 +1180,7 @@ async fn apply_latex(
             unrecognised: Vec::new(),
             undo_token: token,
         },
-        record: UndoRecord { project: project_id, config, spots: Vec::new() },
+        record: UndoRecord { project: project_id, config, spots: Vec::new(), style_file: style_undo },
     })
 }
 

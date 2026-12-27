@@ -215,18 +215,19 @@ async fn own_csl_file_is_checked_then_usable() {
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
         .collect();
-    let cases: Vec<(&str, String)> = vec![
-        ("not-csl.csl", "<not-a-style/>".into()),
-        ("broken.csl", "<style".into()),
-        ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into()),
-        ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into()),
-        ("big.csl", " ".repeat(MAX_CSL_BYTES + 10)),
+    let cases: Vec<(&str, String, &str)> = vec![
+        ("not-csl.csl", "<not-a-style/>".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("broken.csl", "<style".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into(), crate::services::citation_style::code::DEPENDENT),
+        ("big.csl", " ".repeat(MAX_CSL_BYTES + 10), crate::services::citation_style::code::TOO_BIG),
     ];
-    for (name, body) in cases {
+    for (name, body, want_code) in cases {
         let path = tmp.path().join(name);
         std::fs::write(&path, body).unwrap();
         let err = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap_err();
         assert!(!err.message.is_empty(), "{name}");
+        assert_eq!(err.detail.as_deref(), Some(want_code), "{name}");
     }
     let after_tpl = read(&d.thesis_root, "template.typ");
     assert_eq!(before_tpl, after_tpl);
@@ -377,6 +378,7 @@ async fn latex_style_failed_install_leaves_document_unchanged() {
     let before = session.text("main.tex").await.unwrap().0;
     let err = set_style(&d.state, id, "apa").await.unwrap_err();
     assert!(err.message.contains("biblatex-apa"), "plain reason names the package: {}", err.message);
+    assert_eq!(err.detail.as_deref(), Some(crate::services::citation_style::code::OWN_TEX));
     assert_eq!(session.text("main.tex").await.unwrap().0, before);
 }
 
@@ -422,4 +424,129 @@ async fn picker_lists_latex_styles_in_the_same_shape() {
     assert!(!p.set_by_template);
     assert_eq!(p.styles.iter().filter(|s| s.current).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["numeric"]);
     assert!(p.own_files.is_empty());
+}
+
+const OLD_TWTHESIS: &str = include_str!("../../tests/fixtures/twthesis-0.10.0.sty");
+
+async fn latex_thesis_project(
+    lang: tw_core::project::Language,
+) -> (tempfile::TempDir, crate::state::AppState, ProjectId, std::path::PathBuf) {
+    use templates::{ScaffoldRequest, scaffold_project};
+    use tw_core::Paths;
+    use tw_core::project::{CreateProjectParams, EngineKind, ProjectFiles, ProjectKind};
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = Paths::under(tmp.path());
+    paths.ensure().unwrap();
+    let store = store::Store::open(&paths.db()).unwrap();
+    let state = crate::state::AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+    let params = CreateProjectParams {
+        title: "Old thesis".into(),
+        kind: ProjectKind::MastersThesis,
+        engine: EngineKind::Latex,
+        template_id: "latex-thesis".into(),
+        template_variant: Some("master".into()),
+        field: None,
+        due: None,
+        language: lang,
+        location: None,
+        github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
+    };
+    let scaffold = scaffold_project(&ScaffoldRequest {
+        params: params.clone(),
+        profile: state.profile(),
+        components_dir: state.paths.components.clone(),
+        citation_style: None,
+    })
+    .unwrap();
+    let files = ProjectFiles {
+        files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
+        chapters: scaffold.chapters,
+        template_version: scaffold.template_version,
+        engine_version: scaffold.engine_version,
+        main: scaffold.main,
+        latex: scaffold.latex,
+    };
+    let project =
+        tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
+    let root = project.root.clone();
+    std::fs::write(root.join("twthesis.sty"), OLD_TWTHESIS).unwrap();
+    let summary = state.store.reindex_and_upsert(&root).unwrap();
+    (tmp, state, summary.id, root)
+}
+
+#[tokio::test]
+async fn shipped_old_style_file_is_updated_and_undo_restores_it() {
+    let (_tmp, state, id, root) = latex_thesis_project(tw_core::project::Language::En).await;
+    let before = std::fs::read_to_string(root.join("twthesis.sty")).unwrap();
+    assert_eq!(before, OLD_TWTHESIS);
+    let change = set_style(&state, id, "chicago-notes").await.unwrap();
+    let after = std::fs::read_to_string(root.join("twthesis.sty")).unwrap();
+    assert_eq!(after, std::str::from_utf8(twthesis_bytes()).unwrap());
+    assert!(after.contains("biblatex-chicago"));
+    undo_style(&state, id, &change.undo_token).await.unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("twthesis.sty")).unwrap(), before);
+}
+
+#[tokio::test]
+async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
+    use templates::{ScaffoldRequest, scaffold_project};
+    use tw_core::project::{CreateProjectParams, EngineKind, ProjectFiles, ProjectKind};
+    let (_tmp, state) = {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = crate::state::AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+        (tmp, state)
+    };
+    let params = CreateProjectParams {
+        title: "Changed thesis".into(),
+        kind: ProjectKind::MastersThesis,
+        engine: EngineKind::Latex,
+        template_id: "latex-thesis".into(),
+        template_variant: Some("master".into()),
+        field: None,
+        due: None,
+        language: tw_core::project::Language::En,
+        location: None,
+        github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
+    };
+    let scaffold = scaffold_project(&ScaffoldRequest {
+        params: params.clone(),
+        profile: state.profile(),
+        components_dir: state.paths.components.clone(),
+        citation_style: None,
+    })
+    .unwrap();
+    let files = ProjectFiles {
+        files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
+        chapters: scaffold.chapters,
+        template_version: scaffold.template_version,
+        engine_version: scaffold.engine_version,
+        main: scaffold.main,
+        latex: scaffold.latex,
+    };
+    let project =
+        tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
+    let root = project.root.clone();
+    let modified = format!("{OLD_TWTHESIS}\n% the student changed this\n");
+    std::fs::write(root.join("twthesis.sty"), &modified).unwrap();
+    let summary = state.store.reindex_and_upsert(&root).unwrap();
+    let settings_before = std::fs::read_to_string(root.join("settings.tex")).unwrap();
+    let err = set_style(&state, summary.id, "chicago-notes").await.unwrap_err();
+    assert!(err.message.contains("twthesis.sty"), "{}", err.message);
+    assert_eq!(std::fs::read_to_string(root.join("twthesis.sty")).unwrap(), modified);
+    assert_eq!(std::fs::read_to_string(root.join("settings.tex")).unwrap(), settings_before);
 }

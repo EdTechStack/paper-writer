@@ -251,6 +251,9 @@ pub struct Typography {
     /// cannot be changed in Document Settings, Citations or New Project.
     #[serde(default)]
     pub fixed_citation_style: Option<String>,
+    /// Plain display name for a template-set style (`ACL`).
+    #[serde(default)]
+    pub fixed_citation_style_name: Option<String>,
     #[serde(default)]
     pub fonts_required: Vec<String>,
 }
@@ -339,6 +342,11 @@ impl TemplateManifest {
     /// one source for Citations, Document Settings and New Project.
     pub fn fixed_citation_style(&self) -> Option<&str> {
         self.typography.as_ref().and_then(|t| t.fixed_citation_style.as_deref()).filter(|s| !s.is_empty())
+    }
+
+    /// Plain display name of a template-set style (`ACL`), when it differs from the raw style id.
+    pub fn fixed_citation_style_name(&self) -> Option<&str> {
+        self.typography.as_ref().and_then(|t| t.fixed_citation_style_name.as_deref()).filter(|s| !s.is_empty())
     }
 
     /// `[latex]` settings (defaults when a LaTeX template omits the table).

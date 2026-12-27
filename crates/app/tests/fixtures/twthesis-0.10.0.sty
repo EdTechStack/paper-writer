@@ -1,0 +1,123 @@
+% Paper Writer's LaTeX thesis look (scrreprt). MIT.
+% Document parts and title-page fields come from settings.tex (`\twset`).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{twthesis}[2026/12/05 Paper Writer LaTeX thesis]
+
+\RequirePackage{etoolbox}
+\RequirePackage{fontspec}
+\edef\tw@lang{\twget{lang}}
+\edef\tw@babeloptions{english,ngerman,main=\tw@lang}
+\expandafter\RequirePackage\expandafter[\tw@babeloptions]{babel}
+\RequirePackage{csquotes}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage{booktabs}
+\RequirePackage{microtype}
+\RequirePackage{zref-savepos}
+\edef\tw@citestyle{\twget{citation-style}}
+\edef\tw@biboptions{style=\tw@citestyle,backend=biber,sorting=nyt}
+\expandafter\RequirePackage\expandafter[\tw@biboptions]{biblatex}
+\RequirePackage[hidelinks]{hyperref}
+
+\addbibresource{refs.bib}
+
+\makeatletter
+% ── Language ───────────────────────────────────────────────────────────────
+\newcommand{\twlang}[2]{%
+  \edef\tw@curlang{\languagename}%
+  \ifdefstring{\tw@curlang}{ngerman}{#2}{#1}}
+
+% ── Title page fields and zref positions ───────────────────────────────────
+\newcommand{\twfield}[2]{\zsavepos{tw-field:#1}#2}
+\newcommand{\twifvalue}[2]{%
+  \edef\tw@v{\csname tw@#1\endcsname}%
+  \ifdefempty{\tw@v}{}{#2}}
+
+\newcommand{\twmonth}[1]{%
+  \ifcase#1\or\twlang{January}{Januar}\or\twlang{February}{Februar}%
+  \or\twlang{March}{M\"arz}\or\twlang{April}{April}\or\twlang{May}{Mai}%
+  \or\twlang{June}{Juni}\or\twlang{July}{Juli}\or\twlang{August}{August}%
+  \or\twlang{September}{September}\or\twlang{October}{Oktober}%
+  \or\twlang{November}{November}\or\twlang{December}{Dezember}\fi}
+\def\twdate@#1-#2-#3\@nil{\twlang{\twmonth{#2} #3, #1}{#3. \twmonth{#2} #1}}
+\newcommand{\twdate}[1]{\edef\tw@d{#1}\ifdefempty{\tw@d}{}{\expandafter\twdate@\tw@d\@nil}}
+
+\newcommand{\twtitlepage}{%
+  \edef\tw@doclang{\twget{lang}}%
+  \expandafter\selectlanguage\expandafter{\tw@doclang}%
+  \begin{titlepage}
+    \centering
+    \thispagestyle{empty}
+    \vspace*{1.2cm}
+    \twifvalue{logo}{\includegraphics[height=2.4cm]{\twget{logo}}\par\vspace{1.4cm}}
+    {\scshape\large \twfield{university}{\twget{university}}\par}
+    \vspace{2.2cm}
+    {\LARGE\bfseries \twfield{title}{\twget{title}}\par}
+    \vspace{0.6cm}
+    {\large \twfield{subtitle}{\twget{subtitle}}\par}
+    \vfill
+    {\large\twfield{author}{\twget{author}}\par}
+    \vspace{0.3cm}
+    {\normalsize\twfield{date}{\twdate{\twget{date}}}\par}
+    \vspace{1.4cm}
+    {\small \twlang{A thesis submitted in partial fulfilment of the requirements for the degree of}{Eine Arbeit zur Erlangung des Grades}\par
+    \twfield{degree}{\twget{degree}}\par}
+    \vspace{0.8cm}
+    \twifvalue{first-assessor}{{\small\twlang{First assessor}{Erstgutachter}: \twfield{first-assessor}{\twget{first-assessor}}}\par}
+    \twifvalue{second-assessor}{{\small\twlang{Second assessor}{Zweitgutachter}: \twfield{second-assessor}{\twget{second-assessor}}}\par}
+    \twifvalue{supervisor}{{\small\twlang{Supervisor}{Betreuer}: \twfield{supervisor}{\twget{supervisor}}}\par}
+  \end{titlepage}}
+
+% ── Document parts, driven by `parts-before` / `parts-after` ───────────────
+\newcommand{\twifon}[2]{%
+  \edef\tw@on{\csname tw@#1\endcsname}%
+  \ifdefstring{\tw@on}{true}{#2}{}}
+\newcommand{\twpart}[1]{\ifcsname tw@part@#1\endcsname\csname tw@part@#1\endcsname\fi}
+\newcommand{\twparts}[1]{%
+  \edef\tw@list{\csname tw@parts-#1\endcsname}%
+  \expandafter\@for\expandafter\tw@item\expandafter:=\tw@list\do{%
+    \expandafter\twpart\expandafter{\tw@item}}}
+
+\@namedef{tw@part@abstract}{%
+  \twifon{part-abstract}{%
+    \chapter*{\twlang{Abstract}{Zusammenfassung}}\zsavepos{tw-part:abstract}%
+    \input{abstract.tex}}}
+\@namedef{tw@part@toc}{%
+  \twifon{part-toc}{%
+    \edef\tw@depth{\csname tw@toc-depth\endcsname}%
+    \ifdefempty{\tw@depth}{}{\setcounter{tocdepth}{\tw@depth}}%
+    \tableofcontents\zsavepos{tw-part:toc}}}
+\@namedef{tw@part@list-of-figures}{%
+  \twifon{part-list-of-figures}{\listoffigures\zsavepos{tw-part:list-of-figures}}}
+\@namedef{tw@part@list-of-tables}{%
+  \twifon{part-list-of-tables}{\listoftables\zsavepos{tw-part:list-of-tables}}}
+\@namedef{tw@part@acknowledgements}{%
+  \twifon{part-acknowledgements}{%
+    \chapter*{\twlang{Acknowledgements}{Danksagung}}\zsavepos{tw-part:acknowledgements}%
+    \input{acknowledgements.tex}}}
+\@namedef{tw@part@bibliography}{%
+  \twifon{part-bibliography}{%
+    \printbibliography[heading=bibintoc,title={\twlang{Bibliography}{Literaturverzeichnis}}]%
+    \zsavepos{tw-part:bibliography}}}
+\@namedef{tw@part@appendix}{%
+  \twifon{part-appendix}{%
+    \appendix\zsavepos{tw-part:appendix}\input{appendix.tex}}}
+\@namedef{tw@part@declaration}{%
+  \twifon{part-declaration}{%
+    \chapter*{\twlang{Declaration of academic integrity}{Erklärung zur akademischen Integrität}}%
+    \zsavepos{tw-part:declaration}\input{declaration.tex}}}
+
+\newcommand{\twfrontmatter}{%
+  \twparts{before}%
+  \clearpage
+  \zsavepos{tw-front-matter-end}}
+\newcommand{\twbackmatter}{%
+  \clearpage
+  \zsavepos{tw-back-matter-start}%
+  \twparts{after}}
+
+% ── Typography ─────────────────────────────────────────────────────────────
+\AtBeginDocument{%
+  \edef\tw@bodyfont{\twget{body-font}}%
+  \ifdefempty{\tw@bodyfont}{}{\expandafter\setmainfont\expandafter{\tw@bodyfont}}}
+\makeatother

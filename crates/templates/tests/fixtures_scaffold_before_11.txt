@@ -167,7 +167,7 @@ CASE latex-thesis Some("master") Latex MastersThesis En main=main.tex tver=1.0.0
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 6235e879cd1a6df17a57af32d9ac96b2fefe030f117910e417bb4323cad7f456
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("master") Latex MastersThesis De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-methods.tex", "Methoden"), ("chapters/03-conclusion.tex", "Fazit")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -180,7 +180,7 @@ CASE latex-thesis Some("master") Latex MastersThesis De main=main.tex tver=1.0.0
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 75deb1b5e0a41589f3d518237758ca36bd97a37edad55097b0ed37df75b4b8e7
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("master") Latex MastersThesis EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -193,7 +193,7 @@ CASE latex-thesis Some("master") Latex MastersThesis EnDe main=main.tex tver=1.0
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 6235e879cd1a6df17a57af32d9ac96b2fefe030f117910e417bb4323cad7f456
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("bachelor") Latex BachelorsThesis En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -206,7 +206,7 @@ CASE latex-thesis Some("bachelor") Latex BachelorsThesis En main=main.tex tver=1
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 47d5e9952cf5dc8874f8ec0f3c71febf588f0258033c9a4da90ab465cde9159d
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("bachelor") Latex BachelorsThesis De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-methods.tex", "Methoden"), ("chapters/03-conclusion.tex", "Fazit")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -219,7 +219,7 @@ CASE latex-thesis Some("bachelor") Latex BachelorsThesis De main=main.tex tver=1
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 5847a51994d080eda36e483db66357d066ac3e0a721abbe18219f184bad090d0
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("bachelor") Latex BachelorsThesis EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-methods.tex", "Methods"), ("chapters/03-conclusion.tex", "Conclusion")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -232,7 +232,7 @@ CASE latex-thesis Some("bachelor") Latex BachelorsThesis EnDe main=main.tex tver
   main.tex aa4321ba9093fb0fe6fb5ef06147150117ca2464992055ab8452a998e757fa78
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 47d5e9952cf5dc8874f8ec0f3c71febf588f0258033c9a4da90ab465cde9159d
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("expose") Latex Expose En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Approach"), ("chapters/03-timeline.tex", "Timeline")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -245,7 +245,7 @@ CASE latex-thesis Some("expose") Latex Expose En main=main.tex tver=1.0.0 ever=t
   main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 558de3a86d3b42cd8f0dc7d4691e7e16f0b85cf01e712e692811ba08617673b9
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("expose") Latex Expose De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Vorgehen"), ("chapters/03-timeline.tex", "Zeitplan")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -258,7 +258,7 @@ CASE latex-thesis Some("expose") Latex Expose De main=main.tex tver=1.0.0 ever=t
   main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 3a75ddc349cae896ac6ba6fddc45e1ed8e643c2cecfafbe9cc5ddea79acf6212
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE latex-thesis Some("expose") Latex Expose EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Lualatex, bibliography: Biber, shell_escape: false }) chapters=[("chapters/01-motivation.tex", "Motivation"), ("chapters/02-approach.tex", "Approach"), ("chapters/03-timeline.tex", "Timeline")]
   abstract.tex 88aa4f5008f7973a9f7027d0b495162c41f86f2fcce53565c36171c64ca844e8
   acknowledgements.tex ddacfdc42690067ccaa3505d1ba700ec60fc9d726e9f4da0b0023531ae90dc43
@@ -271,7 +271,7 @@ CASE latex-thesis Some("expose") Latex Expose EnDe main=main.tex tver=1.0.0 ever
   main.tex 9fad459a56b42a18e2cd49e6c318ff199b00f429ef0c7eb8b7ae286d833a3ca6
   refs.bib 441a7ca84599577875824880363c9c13bf57cf4e337c199e512f4a598b459b88
   settings.tex 558de3a86d3b42cd8f0dc7d4691e7e16f0b85cf01e712e692811ba08617673b9
-  twthesis.sty 56f87982f9537309620da9c0d4c615c21043e1a30ee6233bfcd192d51c361ead
+  twthesis.sty d6b6dfe0acea4928733dd4de8f47b534250a00d7acd1ecc1d44f2b8971cbdcdb
 CASE acl-paper None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-related-work.tex", "Related Work"), ("chapters/03-conclusion.tex", "Conclusion")]
   chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
   chapters/02-related-work.tex aed5ad91ef8ce3df87da5fb1255e46d804ba2fecc74e8cd702d06cbddaba6869

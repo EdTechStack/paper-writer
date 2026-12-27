@@ -191,7 +191,6 @@ function Bibliography(props: { detail: CitationDetail | null; row: CitationRow }
     <>
       <div class={s.styleRow}>
         <div class={s.eyebrow}>{t("research.inYourBibliography")}</div>
-        <span class={s.styleName}>{props.detail?.style_name ?? ""}</span>
       </div>
       <div class={s.formatted}>
         <Show when={parts()} fallback={<div class={s.formattedPending}>{t("research.formatting")}</div>}>

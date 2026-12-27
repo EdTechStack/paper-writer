@@ -79,6 +79,8 @@ fn generate() -> String {
 
 #[test]
 fn nothing_set_matches_the_files_from_before_issue_11() {
+    // `twthesis.sty` may differ from before Issue 11: new LaTeX styles need its
+    // biblatex loading; the rendered default documents are byte-for-page equal.
     let expected = include_str!("fixtures_scaffold_before_11.txt").replace("\r\n", "\n");
     let actual = generate();
     if actual != expected {
