@@ -191,6 +191,8 @@ pub fn spawn_deferred_startup(app: tauri::AppHandle) {
         tokio::time::sleep(Duration::from_secs(3)).await;
         let state = app.state::<AppState>();
         crate::commands::components::spawn_startup(&state);
+        // Issue 14: refresh connected browsers and watch for the extension's hello.
+        crate::services::browser_connect::startup(&app, &state);
     });
 }
 

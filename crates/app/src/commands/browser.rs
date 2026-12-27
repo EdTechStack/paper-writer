@@ -6,6 +6,7 @@ use tauri::State;
 use tauri_specta::Event;
 use tw_core::{AppError, AppResult};
 
+use crate::services::browser_connect as svc;
 use crate::state::AppState;
 
 /// A browser was connected, removed, or its extension said hello.
@@ -22,47 +23,99 @@ pub struct BrowserShowPaper {
     pub citekey: Option<String>,
 }
 
-fn not_yet<T>() -> AppResult<T> {
-    Err(AppError::internal("Not available yet"))
+fn changed(app: &tauri::AppHandle, state: &AppState) {
+    let list = svc::connections(app, state);
+    crate::probe::event("browser://changed");
+    if let Err(e) = BrowserChanged(list).emit(app) {
+        tracing::warn!("emit browser://changed failed: {e}");
+    }
 }
 
 /// Installed browsers and whether they are connected.
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_connections(_state: State<'_, AppState>) -> AppResult<BrowserConnections> {
-    not_yet()
+pub async fn browser_connections(app: tauri::AppHandle, state: State<'_, AppState>) -> AppResult<BrowserConnections> {
+    Ok(svc::connections(&app, &state))
 }
 
 /// Write the browser's registration and the extension folder (nothing is written before this).
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_connect(_state: State<'_, AppState>, _browser: BrowserId) -> AppResult<BrowserConnection> {
-    not_yet()
+pub async fn browser_connect(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    browser: BrowserId,
+) -> AppResult<BrowserConnection> {
+    let connection = svc::connect(&app, &state, browser)?;
+    changed(&app, &state);
+    Ok(connection)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_disconnect(_state: State<'_, AppState>, _browser: BrowserId) -> AppResult<BrowserConnection> {
-    not_yet()
+pub async fn browser_disconnect(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    browser: BrowserId,
+) -> AppResult<BrowserConnection> {
+    let connection = svc::disconnect(&app, &state, browser)?;
+    changed(&app, &state);
+    Ok(connection)
 }
 
 /// Step 1: copy the address of the extensions page (browsers don't let other apps open it).
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_copy_address(_state: State<'_, AppState>, _browser: BrowserId) -> AppResult<()> {
-    not_yet()
+pub async fn browser_copy_address(
+    app: tauri::AppHandle,
+    _state: State<'_, AppState>,
+    browser: BrowserId,
+) -> AppResult<()> {
+    let address = svc::address(browser)?;
+    copy_to_clipboard(&app, &address)
+}
+
+/// Same clipboard path as the GitHub device-code copy (`commands/github.rs`).
+fn copy_to_clipboard(app: &tauri::AppHandle, text: &str) -> AppResult<()> {
+    #[cfg(target_os = "linux")]
+    {
+        use tauri_plugin_clipboard_manager::ClipboardExt;
+        app.clipboard()
+            .write_text(text)
+            .map_err(|e| AppError::internal("Couldn’t copy to the clipboard").with_detail(e.to_string()))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+        let fail = || AppError::internal("Couldn’t copy to the clipboard");
+        let program = if cfg!(target_os = "macos") {
+            std::path::PathBuf::from("/usr/bin/pbcopy")
+        } else {
+            let system = std::env::var_os("SystemRoot").ok_or_else(|| fail().with_detail("SystemRoot is not set"))?;
+            std::path::PathBuf::from(system).join("System32").join("clip.exe")
+        };
+        let mut cmd = Command::new(program);
+        tw_core::process::isolate(&mut cmd);
+        let mut child = cmd.stdin(Stdio::piped()).spawn().map_err(|e| fail().with_detail(e.to_string()))?;
+        let wrote = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(text.as_bytes()).is_ok());
+        let status = child.wait().map_err(|e| fail().with_detail(e.to_string()))?;
+        if wrote && status.success() { Ok(()) } else { Err(fail()) }
+    }
 }
 
 /// Step 3: show the extension folder, selected, in the file manager.
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_show_folder(_state: State<'_, AppState>, _browser: BrowserId) -> AppResult<()> {
-    not_yet()
+pub async fn browser_show_folder(state: State<'_, AppState>, browser: BrowserId) -> AppResult<()> {
+    let folder = svc::folder(&state, browser)?;
+    crate::services::files::reveal_item(&folder)
 }
 
 /// "Try it with this paper": open an arXiv page in that browser.
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_try(_state: State<'_, AppState>, _browser: BrowserId) -> AppResult<()> {
-    not_yet()
+pub async fn browser_try(state: State<'_, AppState>, browser: BrowserId) -> AppResult<()> {
+    svc::try_page(&state, browser)
 }
