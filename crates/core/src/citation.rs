@@ -408,7 +408,7 @@ pub fn styles() -> Vec<CitationStyle> {
     use CitationKind::*;
     use PageWording::*;
     vec![
-        style("apa", "APA 7", Some("apa"), Some(("apa", Some("biblatex-apa"))), AuthorDate, Labelled),
+        style("apa", "APA 7th", Some("apa"), Some(("apa", Some("biblatex-apa"))), AuthorDate, Labelled),
         style("ieee", "IEEE", Some("ieee"), Some(("ieee", Some("biblatex-ieee"))), Numeric, Labelled),
         style(
             "chicago-author-date",
@@ -427,7 +427,7 @@ pub fn styles() -> Vec<CitationStyle> {
             Notes,
             Bare,
         ),
-        style("mla", "MLA 9", Some("mla"), Some(("mla", Some("biblatex-mla"))), AuthorPage, Bare),
+        style("mla", "MLA 9th", Some("mla"), Some(("mla", Some("biblatex-mla"))), AuthorPage, Bare),
         style("authoryear", "Author and year", None, Some(("authoryear", None)), AuthorDate, Bare),
         style("numeric", "Numbers", None, Some(("numeric", None)), Numeric, Bare),
         style("alphabetic", "Letters and year", None, Some(("alphabetic", None)), Label, Bare),
@@ -476,7 +476,7 @@ mod tests {
             ]
         );
         assert_eq!(all.iter().find(|s| s.id == "ieee").unwrap().name, "IEEE");
-        assert_eq!(all.iter().find(|s| s.id == "mla").unwrap().name, "MLA 9");
+        assert_eq!(all.iter().find(|s| s.id == "mla").unwrap().name, "MLA 9th");
         assert_eq!(all.iter().find(|s| s.id == "numeric").unwrap().name, "Numbers");
         assert_eq!(style_by_id("apa").unwrap().biblatex.unwrap().package.as_deref(), Some("biblatex-apa"));
         assert_eq!(style_by_id("chicago-author-date").unwrap().biblatex.unwrap().style, "chicago-authordate");
@@ -514,7 +514,7 @@ mod tests {
     fn config_path_style_ids_and_names() {
         assert_eq!(style_id_from_path("styles/mla.csl"), "mla");
         assert_eq!(style_id_from_path("styles/uni-bonn.csl"), "styles/uni-bonn.csl");
-        assert_eq!(style_name("mla"), "MLA 9");
+        assert_eq!(style_name("mla"), "MLA 9th");
         assert_eq!(style_name("styles/uni-bonn.csl"), "uni-bonn");
         assert_eq!(style_name("weird-id"), "weird-id");
     }

@@ -17,8 +17,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -37,8 +43,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -60,17 +72,23 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
         {
-          "text": "Khan, R",
+          "text": "Khan, R.",
           "part": "who"
         },
         {
-          "text": ". ("
+          "text": " ("
         },
         {
           "text": "2018",
@@ -104,8 +122,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -128,8 +152,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -154,8 +184,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -180,8 +216,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -191,11 +233,11 @@
           {
             "parts": [
               {
-                "text": "Abernathy, M., Ferraro, D., & Lind, J",
+                "text": "Abernathy, M., Ferraro, D., & Lind, J.",
                 "part": "who"
               },
               {
-                "text": ". ("
+                "text": " ("
               },
               {
                 "text": "2020",
@@ -225,11 +267,11 @@
           {
             "parts": [
               {
-                "text": "Khan, R",
+                "text": "Khan, R.",
                 "part": "who"
               },
               {
-                "text": ". ("
+                "text": " ("
               },
               {
                 "text": "2018",
@@ -268,8 +310,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -288,8 +336,14 @@
           "part": "year"
         },
         {
-          "text": ", 450)",
+          "text": ", "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -311,8 +365,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -355,8 +415,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -379,8 +445,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -405,8 +477,14 @@
             "part": "year"
           },
           {
-            "text": ", 450)",
+            "text": ", "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -431,8 +509,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -522,8 +606,14 @@
           "part": "year"
         },
         {
-          "text": "), 4.",
+          "text": "), "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "multi": [
@@ -553,8 +643,14 @@
           "part": "year"
         },
         {
-          "text": "): 450.",
+          "text": "): "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "quote": [
@@ -785,8 +881,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -805,8 +907,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -828,8 +936,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -872,8 +986,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -896,8 +1016,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -922,8 +1048,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -948,8 +1080,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1014,14 +1152,26 @@
     "ieee": {
       "single": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "multi": [
         {
-          "text": "[2, p. 450]",
+          "text": "[2, "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "quote": [
@@ -1029,8 +1179,14 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "list": [
@@ -1065,8 +1221,14 @@
       ],
       "row": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "page": {
@@ -1075,8 +1237,14 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1087,8 +1255,14 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "[2, p. 450]",
+            "text": "[2, "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1099,8 +1273,14 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": ""
@@ -1180,8 +1360,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1193,8 +1379,14 @@
           "part": "who"
         },
         {
-          "text": " 450)",
+          "text": " "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1209,8 +1401,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -1246,8 +1444,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1263,8 +1467,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1282,8 +1492,14 @@
             "part": "who"
           },
           {
-            "text": " 450)",
+            "text": " "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1301,8 +1517,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1369,12 +1591,26 @@
     "alphabetic": {
       "single": [
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "multi": [
         {
-          "text": "[AFL20, p. 450]"
+          "text": "[AFL20, "
+        },
+        {
+          "text": "p. 450",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "quote": [
@@ -1382,7 +1618,14 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "list": [
@@ -1409,12 +1652,19 @@
           "part": "year"
         },
         {
-          "text": "."
+          "text": ". "
         }
       ],
       "row": [
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "page": {
@@ -1423,7 +1673,14 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "[Kha18, p. 4]"
+            "text": "[Kha18, "
+          },
+          {
+            "text": "p. 4",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1434,7 +1691,14 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "[AFL20, p. 450]"
+            "text": "[AFL20, "
+          },
+          {
+            "text": "p. 450",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1445,7 +1709,14 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "[Kha18, p. 4]"
+            "text": "[Kha18, "
+          },
+          {
+            "text": "p. 4",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": ""
@@ -1453,41 +1724,37 @@
         ],
         "references": [
           {
+            "label": "[AFL20]",
             "parts": [
               {
-                "text": "[AFL20]"
-              },
-              {
-                "text": " M. Abernathy, D. Ferraro, and J. Lind",
+                "text": "M. Abernathy, D. Ferraro, and J. Lind",
                 "part": "who"
               },
               {
-                "text": ". “"
+                "text": ". “Paper trails in the modern office”. In: "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": "”. In: Journal of Work History 12.3 ("
+                "text": " 12.3 ("
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": "), pp. 441–462."
+                "text": "), pp. 441–462. "
               }
             ]
           },
           {
+            "label": "[Kha18]",
             "parts": [
               {
-                "text": "[Kha18]"
-              },
-              {
-                "text": " Rahim Khan",
+                "text": "Rahim Khan",
                 "part": "who"
               },
               {
@@ -1506,7 +1773,7 @@
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           }
@@ -1530,8 +1797,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1550,8 +1823,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1573,17 +1852,23 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
         {
-          "text": "Khan, R",
+          "text": "Khan, R.",
           "part": "who"
         },
         {
-          "text": ". ("
+          "text": " ("
         },
         {
           "text": "2018",
@@ -1598,7 +1883,7 @@
           "italic": true
         },
         {
-          "text": ". UPL."
+          "text": ". UPL. "
         }
       ],
       "row": [
@@ -1617,8 +1902,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1641,8 +1932,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1667,8 +1964,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1693,8 +1996,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1704,37 +2013,37 @@
           {
             "parts": [
               {
-                "text": "Abernathy, M., Ferraro, D., & Lind, J",
+                "text": "Abernathy, M., Ferraro, D., & Lind, J.",
                 "part": "who"
               },
               {
-                "text": ". ("
+                "text": " ("
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": "). "
+                "text": "). Paper trails in the modern office. "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History, 12",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ". Journal of Work History, 12(3), 441–462."
+                "text": "(3), 441–462. "
               }
             ]
           },
           {
             "parts": [
               {
-                "text": "Khan, R",
+                "text": "Khan, R.",
                 "part": "who"
               },
               {
-                "text": ". ("
+                "text": " ("
               },
               {
                 "text": "2018",
@@ -1749,7 +2058,7 @@
                 "italic": true
               },
               {
-                "text": ". UPL."
+                "text": ". UPL. "
               }
             ]
           }
@@ -1773,8 +2082,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1793,8 +2108,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1816,8 +2137,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -1841,7 +2168,7 @@
           "italic": true
         },
         {
-          "text": ". Dhaka: UPL."
+          "text": ". Dhaka: UPL. "
         }
       ],
       "row": [
@@ -1860,8 +2187,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1884,8 +2217,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1910,8 +2249,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1936,8 +2281,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1958,15 +2309,15 @@
                 "part": "year"
               },
               {
-                "text": "). “"
+                "text": "). “Paper trails in the modern office”. In: "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": "”. In: Journal of Work History 12.3, pp. 441–462."
+                "text": " 12.3, pp. 441–462. "
               }
             ]
           },
@@ -1992,7 +2343,7 @@
                 "italic": true
               },
               {
-                "text": ". Dhaka: UPL."
+                "text": ". Dhaka: UPL. "
               }
             ]
           }
@@ -2016,8 +2367,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -2036,8 +2393,14 @@
           "part": "year"
         },
         {
-          "text": ", 450)",
+          "text": ", "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -2059,8 +2422,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -2079,12 +2448,12 @@
           "text": ". "
         },
         {
-          "text": "On Office Letters",
+          "text": "On Office Letters.",
           "part": "title",
           "italic": true
         },
         {
-          "text": ". Dhaka: UPL."
+          "text": " Dhaka: UPL. "
         }
       ],
       "row": [
@@ -2103,8 +2472,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -2127,8 +2502,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2153,8 +2534,14 @@
             "part": "year"
           },
           {
-            "text": ", 450)",
+            "text": ", "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2179,8 +2566,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -2201,15 +2594,15 @@
                 "part": "year"
               },
               {
-                "text": ". “"
+                "text": ". “Paper trails in the modern office.” "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ".” Journal of Work History 12 (3): 441–462."
+                "text": " 12 (3): 441–462. "
               }
             ]
           },
@@ -2230,12 +2623,12 @@
                 "text": ". "
               },
               {
-                "text": "On Office Letters",
+                "text": "On Office Letters.",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ". Dhaka: UPL."
+                "text": " Dhaka: UPL. "
               }
             ]
           }
@@ -2270,8 +2663,14 @@
           "part": "year"
         },
         {
-          "text": "), 4.",
+          "text": "), "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "multi": [
@@ -2287,22 +2686,28 @@
           "part": "who"
         },
         {
-          "text": ", D. Ferraro, and J. Lind, “"
+          "text": ", D. Ferraro, and J. Lind, “Paper trails in the modern office,” "
         },
         {
-          "text": "Paper trails in the modern office",
+          "text": "Journal of Work History",
           "italic": true
         },
         {
-          "text": ",” Journal of Work History 12, no. 3 ("
+          "text": " 12, no. 3 ("
         },
         {
           "text": "2020",
           "part": "year"
         },
         {
-          "text": "): 450.",
+          "text": "): "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "quote": [
@@ -2310,7 +2715,7 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "1",
+          "text": "3",
           "sup": true
         }
       ],
@@ -2335,7 +2740,7 @@
           "part": "year"
         },
         {
-          "text": "."
+          "text": ". "
         }
       ],
       "row": [
@@ -2383,22 +2788,22 @@
                 "part": "who"
               },
               {
-                "text": ". “"
+                "text": ". “Paper trails in the modern office.” "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ".” Journal of Work History 12, no. 3 ("
+                "text": " 12, no. 3 ("
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": "): 441–462."
+                "text": "): 441–462. "
               }
             ]
           },
@@ -2424,7 +2829,7 @@
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           }
@@ -2457,8 +2862,14 @@
               "part": "year"
             },
             {
-              "text": "), 4.",
+              "text": "), "
+            },
+            {
+              "text": "4",
               "part": "page"
+            },
+            {
+              "text": "."
             }
           ],
           [
@@ -2474,27 +2885,33 @@
               "part": "who"
             },
             {
-              "text": ", D. Ferraro, and J. Lind, “"
+              "text": ", D. Ferraro, and J. Lind, “Paper trails in the modern office,” "
             },
             {
-              "text": "Paper trails in the modern office",
+              "text": "Journal of Work History",
               "italic": true
             },
             {
-              "text": ",” Journal of Work History 12, no. 3 ("
+              "text": " 12, no. 3 ("
             },
             {
               "text": "2020",
               "part": "year"
             },
             {
-              "text": "): 450.",
+              "text": "): "
+            },
+            {
+              "text": "450",
               "part": "page"
+            },
+            {
+              "text": "."
             }
           ],
           [
             {
-              "text": "1",
+              "text": "3",
               "sup": true
             },
             {
@@ -2521,14 +2938,26 @@
     "ieee": {
       "single": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "multi": [
         {
-          "text": "[2, p. 450]",
+          "text": "[2, "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "quote": [
@@ -2536,8 +2965,14 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "list": [
@@ -2564,13 +2999,19 @@
           "part": "year"
         },
         {
-          "text": "."
+          "text": ". "
         }
       ],
       "row": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "page": {
@@ -2579,8 +3020,14 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -2591,8 +3038,14 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "[2, p. 450]",
+            "text": "[2, "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -2603,8 +3056,14 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": ""
@@ -2634,7 +3093,7 @@
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           },
@@ -2646,22 +3105,22 @@
                 "part": "who"
               },
               {
-                "text": ", “"
+                "text": ", “Paper trails in the modern office,” "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ",” Journal of Work History, vol. 12, no. 3, pp. 441–462, "
+                "text": ", vol. 12, no. 3, pp. 441–462, "
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           }
@@ -2678,8 +3137,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -2691,8 +3156,14 @@
           "part": "who"
         },
         {
-          "text": " 450)",
+          "text": " "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -2707,8 +3178,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -2732,7 +3209,7 @@
           "part": "year"
         },
         {
-          "text": "."
+          "text": ". "
         }
       ],
       "row": [
@@ -2744,8 +3221,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -2761,8 +3244,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2780,8 +3269,14 @@
             "part": "who"
           },
           {
-            "text": " 450)",
+            "text": " "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2799,8 +3294,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -2814,22 +3315,22 @@
                 "part": "who"
               },
               {
-                "text": ". “"
+                "text": ". “Paper trails in the modern office”. "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": "”. Journal of Work History, vol. 12, no. 3, "
+                "text": ", vol. 12, no. 3, "
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": ", pp. 441–62."
+                "text": ", pp. 441–62. "
               }
             ]
           },
@@ -2855,7 +3356,7 @@
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           }
@@ -2865,14 +3366,26 @@
     "numeric": {
       "single": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "multi": [
         {
-          "text": "[2, p. 450]",
+          "text": "[2, "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "quote": [
@@ -2880,8 +3393,14 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "list": [
@@ -2908,13 +3427,19 @@
           "part": "year"
         },
         {
-          "text": "."
+          "text": ". "
         }
       ],
       "row": [
         {
-          "text": "[1, p. 4]",
+          "text": "[1, "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "page": {
@@ -2923,8 +3448,14 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -2935,8 +3466,14 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "[2, p. 450]",
+            "text": "[2, "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -2947,8 +3484,14 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "[1, p. 4]",
+            "text": "[1, "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": ""
@@ -2978,7 +3521,7 @@
                 "part": "year"
               },
               {
-                "text": "."
+                "text": ". "
               }
             ]
           },
@@ -2990,22 +3533,22 @@
                 "part": "who"
               },
               {
-                "text": ". “"
+                "text": ". “Paper trails in the modern office”. In: "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": "”. In: Journal of Work History 12.3 ("
+                "text": " 12.3 ("
               },
               {
                 "text": "2020",
                 "part": "year"
               },
               {
-                "text": "), pp. 441–462."
+                "text": "), pp. 441–462. "
               }
             ]
           }
@@ -3029,8 +3572,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -3049,8 +3598,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -3072,8 +3627,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -3116,8 +3677,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -3140,8 +3707,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -3166,8 +3739,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -3192,8 +3771,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -3207,15 +3792,15 @@
                 "part": "who"
               },
               {
-                "text": ". "
+                "text": ". Paper trails in the modern office. "
               },
               {
-                "text": "Paper trails in the modern office",
+                "text": "Journal of Work History",
                 "part": "title",
                 "italic": true
               },
               {
-                "text": ". Journal of Work History, 12(3):441–462, "
+                "text": ", 12(3):441–462, "
               },
               {
                 "text": "2020",
