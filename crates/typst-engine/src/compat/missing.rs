@@ -107,10 +107,10 @@ impl MissingCache {
         }
         self.misses += 1;
         let extracted = Arc::new(extract(doc, page)?);
-        if self.entries.len() >= CACHE_SIZE {
-            if let Some(oldest) = (0..self.entries.len()).min_by_key(|&i| self.entries[i].2) {
-                self.entries.swap_remove(oldest);
-            }
+        if self.entries.len() >= CACHE_SIZE
+            && let Some(oldest) = (0..self.entries.len()).min_by_key(|&i| self.entries[i].2)
+        {
+            self.entries.swap_remove(oldest);
         }
         self.entries.push((hash, extracted.clone(), tick));
         Some(extracted)

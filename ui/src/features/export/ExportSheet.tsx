@@ -291,11 +291,14 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
           <div class={s.missingNote}>
             <span class={s.missingDot} />
             <span>
-              {m().count === 1 ? "1 letter" : `${m().count} letters`} will print as empty boxes: {m().letters}.
+              {t(m().count === 1 ? "export.missingLettersOne" : "export.missingLettersMany", {
+                count: m().count,
+                letters: m().letters,
+              })}
               <Show when={m().fix}>
                 {" "}
                 <button type="button" class={s.missingLink} onClick={() => void useSystemFonts()}>
-                  Use System Fonts
+                  {t("export.useSystemFonts")}
                 </button>
               </Show>
             </span>
