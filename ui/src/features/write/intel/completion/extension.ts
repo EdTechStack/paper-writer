@@ -27,6 +27,7 @@ import {
   type CompletionRow,
   type EditorContext,
 } from "../../seams";
+import { LIBRARY_GROUP } from "./libraryProvider";
 import { resolveCompletion } from "./registry";
 import { groupLabel, isLineRow, renderFooter, renderGroupHeader, renderRow } from "./render";
 import { completionTheme } from "./theme";
@@ -151,7 +152,9 @@ export function applyAlternative(view: EditorView, key: "alt" | "mod" | "shift")
   if (completionStatus(view.state) !== "active") return false;
   const c = selectedCompletion(view.state) as TwCompletion | null;
   const text = c?.row?.alternatives?.[key];
-  if (!c || text === undefined) return false;
+  if (!c) return false;
+  // Plain BibTeX has no prose command: ⇧↩ does nothing, not a newline.
+  if (text === undefined) return key === "shift";
   const head = view.state.selection.main.head;
   closeCompletion(view);
   if (c.meta.provider.onAlternative?.(key, c.row, { view, from: c.meta.from, to: head })) return true;
@@ -190,7 +193,10 @@ export function syncFooter(view: EditorView) {
   if (!dom) return;
   const c = selectedCompletion(view.state) as TwCompletion | null;
   const g = c?.meta.group;
-  const source = g ? `${groupLabel(g.label)} · ${g.shown} of ${g.total}` : c?.meta.source;
+  // The library picker shows its four (or three) key hints on one line, centered
+  // (03I, Issue 11): no group count beside them.
+  const libraryHints = g?.label === LIBRARY_GROUP && !!c?.meta.hints;
+  const source = libraryHints ? undefined : g ? `${groupLabel(g.label)} · ${g.shown} of ${g.total}` : c?.meta.source;
   const hints = c?.meta.hints;
   const existing = dom.querySelector<HTMLElement>(":scope > .tw-c-footer");
   if (!source && !hints) {
@@ -201,6 +207,7 @@ export function syncFooter(view: EditorView) {
   if (existing?.dataset.key === key) return;
   const footer = renderFooter(source, hints);
   footer.dataset.key = key;
+  footer.classList.toggle("tw-c-footer-center", !source);
   if (existing) existing.replaceWith(footer);
   else dom.append(footer);
 }

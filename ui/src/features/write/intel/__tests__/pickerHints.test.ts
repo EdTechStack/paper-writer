@@ -92,4 +92,27 @@ describe("@ picker hints and ⇧↩ (03I, Issue 11 §6)", () => {
     off();
     view.destroy();
   });
+
+  it("⇧↩ does nothing on a row without the prose command (plain BibTeX)", async () => {
+    const { registerCompletionProvider } = await import("../../seams");
+    const provider: CompletionProvider = {
+      id: "shift-plain-test",
+      priority: 99,
+      trigger: /@[\w]*$/,
+      complete: async () => ({ from: 4, rows: [{ title: "Khan", apply: "@khan2018" }] }),
+    };
+    const off = registerCompletionProvider(provider);
+    const editorCtx: EditorContext = { projectId: "p", path: () => "chapters/03.tex", view: () => undefined, rev: () => 0 };
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({ doc: "see @kha", selection: { anchor: 8 }, extensions: [completionExtension(editorCtx)] }),
+    });
+    startCompletion(view);
+    for (let i = 0; i < 50 && completionStatus(view.state) !== "active"; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(completionStatus(view.state)).toBe("active");
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true }));
+    expect(view.state.doc.toString()).toBe("see @kha");
+    off();
+    view.destroy();
+  });
 });

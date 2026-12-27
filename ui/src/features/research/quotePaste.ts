@@ -102,6 +102,18 @@ export async function replaceInsertedQuote(
   inserted: string,
   replacement: string,
 ): Promise<boolean> {
+  const open = peekDoc(projectId, path);
+  // The open editor has the freshest text (including typing not flushed yet).
+  if (open?.view) {
+    const doc = open.view.state.doc.toString();
+    const from = findInsertedRange(doc, inserted, near);
+    if (from < 0) return false;
+    open.view.dispatch({
+      changes: { from, to: from + inserted.length, insert: replacement },
+      userEvent: "input.paste",
+    });
+    return true;
+  }
   const text = await currentDocText(projectId, path);
   if (text === null) return false;
   const from = findInsertedRange(text, inserted, near);
