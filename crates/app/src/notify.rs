@@ -3,7 +3,9 @@
 use tauri::{AppHandle, Runtime};
 use tauri_specta::Event;
 
-use crate::events::{ComponentsChanged, FsChanged, ProjectsChanged, ResearchEvent, VcsStatus, WriteEvent};
+use crate::events::{
+    BlocksChanged, ComponentsChanged, FsChanged, ProjectsChanged, ResearchEvent, VcsStatus, WriteEvent,
+};
 use crate::state::Notifier;
 
 pub struct TauriNotifier<R: Runtime>(pub AppHandle<R>);
@@ -64,6 +66,12 @@ impl<R: Runtime> Notifier for TauriNotifier<R> {
         crate::probe::event("vcs://history");
         if let Err(e) = event.emit(&self.0) {
             tracing::warn!("emit vcs://history failed: {e}");
+        }
+    }
+    fn blocks_changed(&self) {
+        crate::probe::event("blocks://changed");
+        if let Err(e) = BlocksChanged.emit(&self.0) {
+            tracing::warn!("emit blocks://changed failed: {e}");
         }
     }
     fn research_event(&self, event: ResearchEvent) {

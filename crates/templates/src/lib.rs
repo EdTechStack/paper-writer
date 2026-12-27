@@ -1,6 +1,7 @@
 //! Template package format (Issue 1 §6.1), registry, university matching and
 //! project scaffolding.
 
+pub mod blocks;
 pub mod config;
 pub mod embedded;
 pub mod import;

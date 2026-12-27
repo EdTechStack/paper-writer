@@ -13,9 +13,11 @@ use std::ops::Range;
 use typst_syntax::{LinkedNode, SyntaxKind, ast};
 
 pub mod diffmark;
+mod placeholders;
 pub mod summarize;
 mod text;
 
+pub use placeholders::{FIELD_NAME_MAX, Placeholder, placeholders};
 pub use text::{escape_markup, escape_string, plain_text};
 
 /// Replace `range` (bytes, original text) with `text`.

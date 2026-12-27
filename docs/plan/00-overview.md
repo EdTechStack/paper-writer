@@ -285,6 +285,8 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 │   ├── dicts/<lang>/<lang>.{aff,dic}  # spellbook dictionaries (`dict:<lang>`, packed by components/lib/pack-dicts.sh)
 │   ├── packages/              # Typst Universe package cache (@preview/*), managed by engine
 │   └── cache/font-index.json  # engine's font face index (path+size+mtime keyed), safe to delete
+├── blocks/                    # reusable blocks (Issue 12): readable, copyable user data
+│   └── <slug>.toml            # one file per block; format below
 └── cache/                     # thumbnails, pdf tiles (LRU, max 1 GB), safe to delete
 ~/Library/Logs/Paper Writer/  # rolling logs (7 days)
 Keychain (through /usr/bin/security, so ad-hoc updates never prompt): service "Paper Writer GitHub", account "github:<login>",
@@ -301,6 +303,39 @@ On Linux the same files live under the XDG folders (each overridable, relative v
 Default projects folder is `~/Thesis`. Secrets go to the Secret Service (GNOME Keyring or KWallet ≥ 6); without one
 the sign-in is session-only (never a plain file) and the quiet notice says so. `crates/core/src/paths.rs` owns these
 places; no other crate builds platform paths.
+
+**Reusable blocks (`<data>/blocks/<slug>.toml`, Issue 12; `crates/templates/src/blocks/`).** One small TOML file per
+block, owned by no project and independent of every inserted copy. The file name is a portable slug of the block name
+(`tw_core::names`); files are written atomically (`tw_core::fsutil`), never through a path stored inside a block.
+
+```toml
+schema = 1
+id = "01JC8ZK6Q3MZ2T5YH0A1B2C3D6"  # ULID
+name = "Experience certificate"
+syntax = "plain"                    # plain | typst | latex
+language = "en"                     # free BCP 47 tag (de-AT is fine)
+created = 2026-11-04T16:20:00Z
+updated = 2026-11-05T13:36:00Z
+text = '''
+This is to certify that ⟦Name⟧ served as ⟦Designation⟧ at our school from ⟦Service period⟧.'''
+
+[[fields]]                          # optional; one per ⟦…⟧ field used in the text
+name = "Name"                       # no default: inserts the visible ⟦Name⟧ marker
+[[fields]]
+name = "Designation"
+default = "Assistant Teacher"       # "Start with this text"
+[[fields]]
+name = "Service period"
+```
+
+- `plain` text is stored unescaped (what the reader sees) and escaped on render for Typst or LaTeX; `typst` and `latex`
+  text is source for its own engine only. `⟦Name⟧` is a field only outside math, code, raw and verbatim text.
+- `schema` above 1 means "made with a newer version": the file is listed and left alone. Unreadable, too large (over
+  1 MB), linked or duplicate-id files are listed as damaged; they are never overwritten or deleted. The folder holds
+  200 files without trouble; listing is a single read of the folder.
+- Deleting a block moves its file to the Trash; Undo writes the same bytes back under the same file name. Import copies
+  good files, copies newer-schema files untouched and refuses damaged ones. Blocks are not in a project's git backup;
+  "Show in Finder" and Import are the way to move them. Rejected field markers: `${…}`, `<<…>>`, `{{…}}`, `[[…]]`.
 
 ### 5.2 Project folder (a git repository; default parent `~/Thesis/`)
 
