@@ -1,0 +1,276 @@
+//! The handover folder between the helper and the app, all under `<data>/browser/`:
+//!
+//! - `staging/<ulid>/`   a request being written (or left over from a crash)
+//! - `inbox/<ulid>/`     `request.json` and, for a save with a PDF, `paper.pdf`
+//! - `results/<item>.json` the last [`ItemState`], written by the app
+//! - `state.json`        projects for the panel, written by the app
+//! - `seen/<browser>.json` the extension's last hello, written by the helper
+//! - `app.lock`          locked while the app runs
+
+use std::fs::{File, TryLockError};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use chrono::{DateTime, Utc};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use tw_core::fsutil;
+
+use crate::protocol::{BrowserId, ItemState, PanelProject, SaveRequest};
+
+const RESULTS_KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
+const STAGING_KEPT: Duration = Duration::from_secs(24 * 3600);
+
+/// What the helper asks the app to do.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum InboxRequest {
+    Save(Box<SaveRequest>),
+    Undo { item: String },
+    Move { item: String, project: String },
+    Show { item: Option<String> },
+}
+
+/// `state.json`: what the panel may know without the app.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AppFacts {
+    pub projects: Vec<PanelProject>,
+    /// The project opened last.
+    pub project: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Seen {
+    pub browser: BrowserId,
+    pub extension_version: String,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Waiting {
+    /// ULID: sorting by it gives the order of arrival.
+    pub id: String,
+    pub request: InboxRequest,
+    pub pdf: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Inbox {
+    root: PathBuf,
+}
+
+/// Held by the app as long as it runs; the system releases it, however the app ends.
+#[derive(Debug)]
+pub struct Running {
+    _lock: File,
+}
+
+fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
+fn write<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    fsutil::write_atomic(path, &serde_json::to_vec_pretty(value)?)
+}
+
+/// Item and request names become file names: only ULIDs are accepted.
+pub fn is_item_id(id: &str) -> bool {
+    id.len() == 26 && ulid::Ulid::from_string(id).is_ok()
+}
+
+fn checked(id: &str) -> io::Result<&str> {
+    if is_item_id(id) { Ok(id) } else { Err(io::Error::new(io::ErrorKind::InvalidInput, "not an item id")) }
+}
+
+impl Inbox {
+    /// `data` is the app's data folder ([`tw_core::Paths`]).
+    pub fn new(data: &Path) -> Self {
+        Inbox { root: data.join("browser") }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// The folder the app watches.
+    pub fn folder(&self) -> PathBuf {
+        self.root.join("inbox")
+    }
+
+    pub fn seen_folder(&self) -> PathBuf {
+        self.root.join("seen")
+    }
+
+    // ── Helper ──
+
+    /// A new folder in `staging` for a request; the PDF's pieces are written into it as `paper.pdf`.
+    pub fn stage(&self) -> io::Result<PathBuf> {
+        let dir = self.root.join("staging").join(ulid::Ulid::new().to_string());
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
+    /// Hand over a staged folder (`None`: a request without a PDF). It appears in the inbox at once and whole.
+    pub fn submit(&self, request: &InboxRequest, staged: Option<PathBuf>) -> io::Result<String> {
+        let dir = match staged {
+            Some(d) => d,
+            None => self.stage()?,
+        };
+        write(&dir.join("request.json"), request)?;
+        std::fs::create_dir_all(self.folder())?;
+        let id = ulid::Ulid::new().to_string();
+        fsutil::rename(&dir, self.folder().join(&id))?;
+        Ok(id)
+    }
+
+    pub fn result(&self, item: &str) -> Option<ItemState> {
+        read(&self.root.join("results").join(format!("{}.json", checked(item).ok()?)))
+    }
+
+    pub fn facts(&self) -> AppFacts {
+        read(&self.root.join("state.json")).unwrap_or_default()
+    }
+
+    pub fn write_seen(&self, seen: &Seen) -> io::Result<()> {
+        let name = serde_json::to_value(seen.browser)?.as_str().unwrap_or("other").to_string();
+        write(&self.seen_folder().join(format!("{name}.json")), seen)
+    }
+
+    pub fn app_running(&self) -> bool {
+        match File::open(self.root.join("app.lock")) {
+            Ok(f) => matches!(f.try_lock_shared(), Err(TryLockError::WouldBlock)),
+            Err(_) => false,
+        }
+    }
+
+    // ── App ──
+
+    pub fn hold(&self) -> io::Result<Running> {
+        std::fs::create_dir_all(&self.root)?;
+        let lock = File::options().create(true).truncate(false).write(true).open(self.root.join("app.lock"))?;
+        lock.lock()?;
+        Ok(Running { _lock: lock })
+    }
+
+    /// Requests in the order they arrived. Unreadable ones are removed.
+    pub fn waiting(&self) -> Vec<Waiting> {
+        let mut out: Vec<Waiting> = Vec::new();
+        for e in std::fs::read_dir(self.folder()).into_iter().flatten().flatten() {
+            let (dir, id) = (e.path(), e.file_name().to_string_lossy().into_owned());
+            match read::<InboxRequest>(&dir.join("request.json")).filter(|_| is_item_id(&id)) {
+                Some(request) => {
+                    let pdf = Some(dir.join("paper.pdf")).filter(|p| p.is_file());
+                    out.push(Waiting { id, request, pdf });
+                }
+                None => {
+                    tracing::warn!(request = %id, "unreadable request from the browser removed");
+                    let _ = if dir.is_dir() { fsutil::remove_dir_all(&dir) } else { std::fs::remove_file(&dir) };
+                }
+            }
+        }
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out
+    }
+
+    /// Write the item's state. Call it before [`Inbox::finish`]: a crash in between repeats the request.
+    pub fn write_result(&self, state: &ItemState) -> io::Result<()> {
+        write(&self.root.join("results").join(format!("{}.json", checked(&state.item)?)), state)
+    }
+
+    pub fn finish(&self, request_id: &str) -> io::Result<()> {
+        fsutil::remove_dir_all(self.folder().join(checked(request_id)?))
+    }
+
+    pub fn write_facts(&self, facts: &AppFacts) -> io::Result<()> {
+        write(&self.root.join("state.json"), facts)
+    }
+
+    pub fn seen(&self, browser: BrowserId) -> Option<Seen> {
+        let name = serde_json::to_value(browser).ok()?.as_str()?.to_string();
+        read(&self.seen_folder().join(format!("{name}.json")))
+    }
+
+    /// Old results and what a crash left in `staging`.
+    pub fn clean(&self, now: SystemTime) {
+        for (folder, kept) in [("results", RESULTS_KEPT), ("staging", STAGING_KEPT)] {
+            for e in std::fs::read_dir(self.root.join(folder)).into_iter().flatten().flatten() {
+                let old = e
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > kept));
+                if old {
+                    let p = e.path();
+                    let _ = if p.is_dir() { fsutil::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Phase;
+
+    #[test]
+    fn a_request_arrives_whole_and_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = ulid::Ulid::new().to_string();
+        let staged = inbox.stage().unwrap();
+        std::fs::write(staged.join("paper.pdf"), b"%PDF-").unwrap();
+        assert!(inbox.waiting().is_empty(), "nothing is visible before submit");
+        let save =
+            SaveRequest { item: item.clone(), project: None, page: None, pasted: Some("10.1/x".into()), pdf: None };
+        inbox.submit(&InboxRequest::Save(Box::new(save.clone())), Some(staged)).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+        inbox.submit(&InboxRequest::Undo { item: item.clone() }, None).unwrap();
+
+        let waiting = inbox.waiting();
+        assert_eq!(waiting.len(), 2);
+        assert_eq!(waiting[0].request, InboxRequest::Save(Box::new(save)));
+        assert!(waiting[0].pdf.is_some() && waiting[1].pdf.is_none());
+
+        inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
+        inbox.finish(&waiting[0].id).unwrap();
+        assert_eq!(inbox.result(&item).unwrap().phase, Phase::Done);
+        assert_eq!(inbox.waiting().len(), 1);
+    }
+
+    #[test]
+    fn names_from_outside_never_become_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        assert!(inbox.write_result(&ItemState::new("../../evil", Phase::Done)).is_err());
+        assert!(inbox.result("../state").is_none());
+        assert!(inbox.finish("..").is_err());
+    }
+
+    #[test]
+    fn the_lock_says_whether_the_app_runs() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        assert!(!inbox.app_running());
+        let held = inbox.hold().unwrap();
+        assert!(inbox.app_running());
+        drop(held);
+        assert!(!inbox.app_running());
+    }
+
+    #[test]
+    fn old_leftovers_go_new_ones_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = ulid::Ulid::new().to_string();
+        inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
+        let staged = inbox.stage().unwrap();
+        inbox.clean(SystemTime::now() + Duration::from_secs(2 * 24 * 3600));
+        assert!(!staged.exists() && inbox.result(&item).is_some());
+        inbox.clean(SystemTime::now() + Duration::from_secs(8 * 24 * 3600));
+        assert!(inbox.result(&item).is_none());
+    }
+}

@@ -89,6 +89,21 @@ General: calm, native macOS feel, the app's tokens, plain words, no technical te
 7. **21G Library — Two small links.** The empty library and the Add Paper sheet's footer, each with one quiet link "Save from your browser".
 8. **21H Extension icon.** From the app icon `@_`: 128, 48, 32, 16 px, on light and dark browser toolbars; 16 px must be readable.
 
+**Boards made 2026-12-27, waiting for the owner (gate 2).** Row at y 24600, page "Full Design". PNGs: `/Users/juliusluckefahr/conductor/workspaces/paper-writer/bangalore/.context/14/design/<code>.png`,
+side frames `-states`, `-left`, `-right`, `-sheet`; small icons `ext-16/32/48/128.svg`.
+| Code | Title | Node | Slice |
+|---|---|---|---|
+| 21A | Browser — Saved | a3XUJ | panel |
+| 21B | Browser — Panel states | a3XXO | panel |
+| 21C | Settings — Save papers from your browser | a3YGF | app-ui |
+| 21D | Set up Chrome (and Edge) | a3Z0K | app-ui |
+| 21E | Set up Search | a3ZOB | app-ui |
+| 21F | Onboarding — Bring your papers | a40BN | app-ui |
+| 21G | Library — Two small links | a40ER | app-ui |
+| 21H | Extension icon | a40TP | panel |
+
+Words on Windows and Linux: "on this computer"; "Show in Finder" as elsewhere in the app. Keyboard focus rings are not drawn: use the app's.
+
 ## Slices
 | Slice | Wave | Owns |
 |---|---|---|

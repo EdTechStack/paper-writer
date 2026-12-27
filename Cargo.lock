@@ -89,6 +89,7 @@ dependencies = [
  "base64 0.22.1",
  "biblatex",
  "block2",
+ "browser",
  "cairo-rs",
  "chrono",
  "components",
@@ -122,6 +123,7 @@ dependencies = [
  "sha2 0.10.9",
  "similar",
  "specta",
+ "specta-serde",
  "specta-typescript",
  "spell",
  "store",
@@ -602,6 +604,22 @@ checksum = "97d9071e5b45944c5a9c06baf13a7a65ffa2c88c204015967852c90869692c05"
 dependencies = [
  "alloc-no-stdlib",
  "alloc-stdlib",
+]
+
+[[package]]
+name = "browser"
+version = "0.10.0"
+dependencies = [
+ "chrono",
+ "dunce",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "specta",
+ "tempfile",
+ "tracing",
+ "tw-core",
+ "ulid",
 ]
 
 [[package]]

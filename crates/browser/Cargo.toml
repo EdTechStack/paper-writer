@@ -1,0 +1,21 @@
+[package]
+name = "browser"
+description = "Papers from the browser: messages, helper, handover folder, browser registration (Issue 14)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tw-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+chrono.workspace = true
+dunce.workspace = true
+sha2.workspace = true
+ulid.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

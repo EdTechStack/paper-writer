@@ -39,6 +39,7 @@ dunce.workspace = true
 sha2.workspace = true
 hex.workspace = true
 tw-core.workspace = true
+browser.workspace = true
 components.workspace = true
 engine-host.workspace = true
 latex-host.workspace = true
@@ -63,6 +64,7 @@ tracing-subscriber.workspace = true
 tracing-appender.workspace = true
 specta.workspace = true
 specta-typescript.workspace = true
+specta-serde = "=0.0.13"
 tauri = { workspace = true, features = ["macos-private-api"] }
 tauri-specta.workspace = true
 tauri-plugin-opener = "2.7"
