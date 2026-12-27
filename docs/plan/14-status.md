@@ -11,7 +11,7 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
 | helper | 1 | 1550 | **merged** (reviewed twice, `ses_d476fb5d3ffe38v8t6yw1uCQXj`) | `14/helper` |
-| intake | 1 | 1551 | running, `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
+| intake | 1 | 1551 | review round 1 (`prompts/intake-fix1.md`), `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
 | connect | 1 | 1552 | running, `ses_d474b6714ffenFmsn7nE4fEOTr` | `14/connect` |
 | reader | 1 | 1553 | review round 2 (`prompts/reader-fix2.md`), `ses_d476fd1d9ffeKQs8AooNNU3pfZ` | `14/reader` |
 | panel | 2 | 1554 | waits for gate 2 | |
