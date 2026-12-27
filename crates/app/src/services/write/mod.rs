@@ -674,7 +674,7 @@ impl WriteSession {
                 let open = engine_host::open_for_project(
                     &self.root,
                     self.components.components_dir(),
-                    self.components.font_dirs(),
+                    crate::services::fonts::project_font_dirs(&self.components, &self.root),
                     system_fonts,
                     engine_host::default_inputs(),
                 )?;
@@ -704,7 +704,7 @@ impl WriteSession {
                 let mut config =
                     latex_host::LatexConfig::new(dist, spec, self.components.components_dir().to_path_buf());
                 config.auto_install = settings.auto_install;
-                config.font_dirs = self.components.font_dirs();
+                config.font_dirs = crate::services::fonts::project_font_dirs(&self.components, &self.root);
                 config.install_mode = *self.latex_install_mode.lock().expect("latex install mode lock");
                 let host = Arc::new(latex_host::LatexHost::new(config));
                 host.start_idle_monitor();

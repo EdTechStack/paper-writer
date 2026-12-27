@@ -10,6 +10,7 @@ pub mod diff;
 pub mod engine;
 pub mod export;
 pub mod files;
+pub mod fonts;
 pub mod frontmatter;
 pub mod github;
 pub mod history;

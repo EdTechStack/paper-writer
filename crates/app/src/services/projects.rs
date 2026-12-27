@@ -58,8 +58,13 @@ pub fn default_engine(state: &AppState) -> EngineKind {
 }
 
 /// `projects_create` (00C → Create).
-pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<ProjectSummary> {
+pub async fn create(state: &AppState, mut params: CreateProjectParams) -> AppResult<ProjectSummary> {
     let parent = parent_dir(state, params.location.as_deref());
+    let manifest = templates::registry::manifest(&state.paths.components, &params.template_id).map(|(m, _)| m);
+    let font = match &manifest {
+        Some(manifest) => crate::services::fonts::plan_for_create(&state.components, manifest, &mut params)?,
+        None => None,
+    };
     let req = ScaffoldRequest {
         params: params.clone(),
         profile: state.profile(),
@@ -72,7 +77,10 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
     let p2 = params.clone();
     let (summary, root) = blocking(move || {
         // The template decides main file and `[engine.latex]` (compiler, bibliography tool).
-        let scaffold = scaffold_project(&req)?;
+        let mut scaffold = scaffold_project(&req)?;
+        if let (Some(plan), Some(manifest)) = (&font, &manifest) {
+            crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, manifest);
+        }
         let files = ProjectFiles {
             files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
             chapters: scaffold.chapters,

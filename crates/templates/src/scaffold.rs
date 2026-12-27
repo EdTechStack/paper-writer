@@ -27,6 +27,31 @@ use crate::{MUENSTER_ID, embedded};
 pub const DEFAULT_TYPST_VERSION: &str = "0.15.1";
 /// TeX Live year pinned for new LaTeX projects.
 pub const DEFAULT_TEX_VERSION: &str = "tex-2026";
+/// Body text sizes: 6 to 24 pt in steps of 0.5 (Issue 11 §8 fonts).
+pub const MIN_BODY_SIZE: f64 = 6.0;
+pub const MAX_BODY_SIZE: f64 = 24.0;
+pub const BODY_SIZE_STEP: f64 = 0.5;
+
+/// Every body size the app accepts (in ascending order).
+pub fn body_sizes() -> Vec<f64> {
+    let mut out = Vec::new();
+    let mut n = (MIN_BODY_SIZE / BODY_SIZE_STEP) as u32;
+    let end = (MAX_BODY_SIZE / BODY_SIZE_STEP) as u32;
+    while n <= end {
+        out.push(n as f64 * BODY_SIZE_STEP);
+        n += 1;
+    }
+    out
+}
+
+/// Refuse sizes outside 6–24 pt or between the half-point steps.
+pub fn validate_body_size(size: f64) -> AppResult<()> {
+    let half = size * 2.0;
+    if !size.is_finite() || !(MIN_BODY_SIZE..=MAX_BODY_SIZE).contains(&size) || (half - half.round()).abs() > 0.0001 {
+        return Err(AppError::invalid("Body size must be between 6 and 24 pt, in steps of 0.5"));
+    }
+    Ok(())
+}
 
 /// Everything needed to materialize a new project's files from a template.
 #[derive(Debug, Clone)]
@@ -228,9 +253,7 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
 
     let body_size = match p.body_size {
         Some(size) => {
-            if !size.is_finite() || !(6.0..=24.0).contains(&size) {
-                return Err(AppError::invalid("Body size must be between 6 and 24 pt"));
-            }
+            validate_body_size(size)?;
             if ty.body_size.is_empty() {
                 return Err(AppError::invalid(format!("{} doesn't support choosing a body size", manifest.name)));
             }
