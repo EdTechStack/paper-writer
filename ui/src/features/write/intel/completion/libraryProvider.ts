@@ -27,7 +27,13 @@ export const LIBRARY_PROVIDER_ID = "library";
 export const LIBRARY_PRIORITY = 10;
 export const LIBRARY_GROUP = "From your Library";
 // Key names are longer than glyphs, so the PC line drops a word to fit the popup.
-export const LIBRARY_HINTS = `${KEY_LABELS.enter} cite · ${KEY_LABELS.altEnter} ${isMac ? "with page" : "page"} · ${KEY_LABELS.modEnter} quote`;
+export const LIBRARY_HINTS = t("write.cite.hintsProse", {
+  enter: KEY_LABELS.enter,
+  pageCite: KEY_LABELS.altEnter,
+  page: isMac ? "with page" : "page",
+  quote: KEY_LABELS.modEnter,
+  sentence: KEY_LABELS.shiftEnter,
+});
 
 const LIMIT_EMPTY = 3;
 const LIMIT_TYPED = 5;
@@ -81,6 +87,7 @@ export function libraryRow(c: CiteCandidate, context: CiteContext = DEFAULT_CONT
     alternatives: {
       alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }),
       mod: `@${c.citekey}`,
+      shift: citationText({ context, keys: [c.citekey], form: "prose" }),
     },
     group: LIBRARY_GROUP,
   };
