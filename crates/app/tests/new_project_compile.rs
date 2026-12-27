@@ -89,6 +89,7 @@ fn create_project(
         params: p.clone(),
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
+        citation_style: None,
     })
     .unwrap_or_else(|e| panic!("{template} {kind:?}: scaffold failed: {e}"));
     let files = ProjectFiles {

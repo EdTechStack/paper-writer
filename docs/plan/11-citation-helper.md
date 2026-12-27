@@ -71,6 +71,10 @@ for any other field.
 
 ---
 
+**Changed at gate 2 (2026-12-27), these win over the text below:** the picker shows name and one grey example beside a full-height page; no
+style button in Citations; printed pages are found automatically and never typed; New Project has seven steps (template alone, then fonts,
+size and parts); own fonts and sizes. Details: `11-agent-brief.md`.
+
 ## 1. Step 1: Repair what is there (can ship alone)
 - [ ] **One function decides what gets inserted.** `cite`, `quote`, the ⌘↩ picker, drag from Highlights and paste all
       go through it. Input: engine, bibliography package, style, document language, keys, printed pages, text. Pure and

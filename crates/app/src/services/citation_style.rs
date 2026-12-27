@@ -16,6 +16,7 @@ use std::sync::Mutex;
 use templates::config::{ConfigDoc, ConfigValue};
 use templates::latex_config::{self, LatexTarget};
 use templates::package::TemplateManifest;
+use templates::{MLA_CSL, MLA_PATH};
 use tw_core::citation::{self, StyleChange, StyleFile, StylePlace, StyleUndo};
 use tw_core::project::{EngineKind, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
@@ -24,12 +25,6 @@ use crate::services::frontmatter::{read_manifest, template_manifest};
 use crate::services::write::{ByteEdit, EditOrigin, WriteSession};
 use crate::state::AppState;
 
-/// Our corrected MLA file, copied to `styles/mla.csl` when MLA is chosen.
-/// Source: citation-style-language/styles (CC BY-SA 3.0, authors in the file),
-/// with the citation layout fixed to print `(Khan 4)`, not `(Khan, 4)`.
-pub const MLA_CSL: &str = include_str!("../../resources/mla.csl");
-/// Project-relative path of the corrected MLA style.
-pub const MLA_PATH: &str = "styles/mla.csl";
 /// Largest own CSL file accepted (1 MiB).
 pub const MAX_CSL_BYTES: usize = 1024 * 1024;
 

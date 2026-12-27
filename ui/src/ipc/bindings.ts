@@ -3177,7 +3177,10 @@ export type PreviewWindowState = {
 export type PrintedPageSource = "manual" | "label" | "entry" | "pdf";
 
 export type PrintedPages = {
-	/**  One printed label per PDF page; empty = no printed page (web page, no PDF). */
+	/**
+	 *  One label per PDF page; `""` = no printed number on that page (cover sheet,
+	 *  word label). Empty Vec = no printed pages at all (web page, no PDF).
+	 */
 	labels: string[],
 	/**  Which rule produced the labels; `None` when there are no labels. */
 	source: PrintedPageSource | null,

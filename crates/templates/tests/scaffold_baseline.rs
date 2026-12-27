@@ -59,6 +59,7 @@ fn generate() -> String {
                     ..Default::default()
                 },
                 components_dir: PathBuf::from("/nonexistent-components"),
+                citation_style: None,
             };
             let s = scaffold_project(&req).unwrap();
             let mut files = s.files.clone();

@@ -4,8 +4,9 @@ Lead branch: `rabat/orchestrate-issue-11` (workspace `rabat`). Brief: `docs/plan
 Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26). Wave 0 (`insert`) and wave 1 (`styles`, `pages`, `create`, all without new screens) are running.
-Designs are drawn and checked; gate 2 (owner approval) is open.
+Gate 1 passed (2026-12-26). `insert`, `pages`, `styles`, `create` are merged. Gate 2: the owner asked for changes (2026-12-27); the design agent works
+on them. Meanwhile `latex`, `fonts` and `pages` (automatic numbers) run, none of them needs a new screen.
+Pull request for step 1: branch `11/insert` is pushed, but the `gh` token may not open pull requests. Waits for the owner.
 
 ## Owner decisions
 - 2026-12-26 (gate 1): all five steps in this run; step 1 as its own early pull request; page texts are rewritten when the style changes;
@@ -13,14 +14,17 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 - 2026-12-26: push and open the pull request for step 1 when it is reviewed and green; the owner merges. Ask before anything later.
 - 2026-12-26: the owner makes disk space. Never delete other workspaces' `target` folders.
 
+- 2026-12-27 (gate 2): see "Owner decisions (gate 2)" in the brief.
+
 ## Slices
 | Slice | Wave | Branch | Port | Session | State | Last sha |
 |---|---|---|---|---|---|---|
-| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | fixes in and reviewed, full checks running | 4fd4f73 |
-| styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | running | |
-| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | merged | 956af4d |
-| create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | running | |
-| latex | 2 | 11/latex | 1514 | | waits for styles | |
+| insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | merged | 4fd4f73 |
+| styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | merged, review fixes go to `latex` | 05c6232 |
+| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | merged; round 2 (automatic numbers) running | 956af4d |
+| create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
+| latex | 2 | 11/latex | 1514 | | running | |
+| fonts | 2 | 11/fonts | 1518 | | running | |
 | paste | 2 | 11/paste | 1515 | | waits for pages, gate 2 | |
 | picker | 2 | 11/picker | 1516 | | waits for styles, gate 2 | |
 | flow | 3 | 11/flow | 1517 | | waits for create, picker, gate 2 | |
@@ -34,3 +38,9 @@ Designs are drawn and checked; gate 2 (owner approval) is open.
 - `insert` review 2026-12-26: 9 fixes sent (`run/msg-insert.md`), worst: APA default broke new LaTeX theses.
 - Boards (page "Full Design", y 20880): 18A a36OF, 18B a36OG, 18C a36OH, 18D a36OI, 18E a36OJ, 18F a36OK, 18G a36OL, 18H a36OM, 18I a36ON,
   18J a36OO, 18K a36OP, 18L a36OQ; changed in place: 08A 2623-0, 03I 1ZRC-0.
+- Review of `styles` and `create` (2026-12-27): `create` would have dropped the bibliography of BibTeX documents that use `\include` (fixed in the lead);
+  new MLA projects used Typst's own MLA style (fixed in the lead); style change is not atomic (goes to `latex`).
+- **Shared `CARGO_TARGET_DIR` mixes the crates of different worktrees** (same names, older files count as fresh). Every slice now has its own copy
+  (`cp -Rc rabat/target`). In the lead: touch the sources after a merge before trusting a result.
+- Typst itself prints some reference lists wrongly (same in 0.9.0): theses without the university, APA and Chicago repeat the book title of a
+  chapter, Chicago and MLA call a conference paper with a volume a special issue, "(2021,)" in APA for a source with only a year on the web.

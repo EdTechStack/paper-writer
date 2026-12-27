@@ -201,6 +201,12 @@ mod tests {
             language: Language::En,
             location: Some(out.clone()),
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         };
         let s = crate::services::projects::create(&d.state, params("Default style")).await.unwrap();
         let t = std::fs::read_to_string(std::path::Path::new(&s.path).join("template.typ")).unwrap();

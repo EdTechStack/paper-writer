@@ -6,7 +6,7 @@ use std::path::Path;
 
 use engine_host::{EngineConfig, EngineHost, OpenProject, Request, Response};
 
-use super::MLA_CSL;
+use templates::MLA_CSL;
 
 fn engine() -> Option<EngineHost> {
     let bin = std::env::var_os("TW_ENGINE_BIN")?;
@@ -183,7 +183,7 @@ async fn mla_template_typ_reads_the_project_style_file() {
 async fn published_examples_match_where_they_agree() {
     let Some(host) = engine() else { return };
     // One matching published-style example per style (complete lists are in
-    // the report; the chapter container and 3/21-author cases differ).
+    // the report; Typst repeats the book title of a chapter in some styles).
     let cases: [(&str, &str, &str); 6] = [
         ("apa", "\"apa\"", "One, A. (2020). A one-author article. Journal of Tests, 1(2), 1–10."),
         (
@@ -228,5 +228,29 @@ async fn published_examples_match_where_they_agree() {
         let expected_flat: String = expected.chars().filter(|c| !c.is_whitespace()).collect();
         assert!(flat.contains(&expected_flat), "{id}: published example differs:\n{text}");
     }
+    host.shutdown().await;
+}
+
+/// `SOURCES` shares one author and year, so styles shorten names to tell them apart.
+/// Different sources show the real rule: APA writes up to 20 authors out.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apa_writes_out_every_author_of_unrelated_sources() {
+    let Some(host) = engine() else { return };
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("refs.bib"),
+        r#"
+@article{khan, author={Khan, Rahim}, title={Letters and order}, journal={Journal of Work}, volume={3}, number={1}, pages={1--10}, year={2018}}
+@article{abernathy, author={Abernathy, Mia and Ferraro, Dan and Lind, Jo}, title={Paper trails}, journal={Journal of Work}, volume={12}, number={3}, pages={441--462}, year={2020}}
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("main.typ"),
+        "#set page(width: 30cm, height: 20cm)\n#set bibliography(style: \"apa\")\n@khan @abernathy\n#bibliography(\"refs.bib\")\n",
+    )
+    .unwrap();
+    let flat = compile_text(&host, dir.path()).await.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains("Abernathy, M., Ferraro, D., & Lind, J. (2020). Paper trails."), "{flat}");
     host.shutdown().await;
 }

@@ -14,6 +14,21 @@ printed page, correct for Typst and LaTeX. A new project is set up in six calm s
 - GitHub: the orchestrator may push and open the pull request for step 1; the owner merges it. Everything later: ask first.
   Workers push only their own `11/<slice>` branch. No tags, releases, issues, labels or settings.
 
+## Owner decisions (gate 2, 2026-12-27)
+These win over older text in the issue file and in the design section below.
+- **Style picker**: half list, half page. A row is only the style's name and one grey example. The page is full height: short text at the
+  top that shows a citation, a long quote and so on by describing itself, much empty space, the references at the bottom.
+- Typst and LaTeX look **the same**. Only "Add your university's style file" is Typst only. When the template sets the style, the same view is
+  shown with every option greyed out.
+- **08A has no style button.** One document has one style; it is changed in Document Settings (and as a default in Settings).
+- **Printed pages are found automatically.** Nobody types a page number: PDF label, then the number printed on the page, then the entry's
+  range, then the PDF page. No board 18E, no "Set printed page", no manual field.
+- **New Project has seven steps**: the template gets its own page that works for many templates (18I); fonts, size and parts are the next
+  page (18M). Fonts: the typical ones, any installed font, a font file. Size: any value. "How do you cite?" is the picker itself.
+- "Where is it kept?": without "Your supervisor sees it only if you invite them"; each explanation on one line.
+- Orchestrator's choice, told to the owner: a font that isn't bundled is copied into the project (`fonts/`), so that export, other computers
+  and co-authors get the same document.
+
 ## Shared rules
 - **Ownership across issues: overview §13.2 binds you.** Settings panes, `keyboardMap.ts`, `actions.ts`, `menu.rs` belong to Issue 13
   (we change one settings row); paper import belongs to Issue 14; completion with Tab stops and the document bar to Issue 12.
@@ -124,10 +139,16 @@ Worktrees `.context/tmp/11-<slice>`, branches `11/<slice>`.
 - **Owns:** `crates/latex-host`, `crates/latex-tools`, `templates/{latex-thesis,acl-paper,ieee-conference}`, LaTeX part of `citations_set_style`.
 - **Tests:** each style compiles in LaTeX Thesis (real TeX) with a page citation in en and de; failed install leaves the document unchanged.
 
+### fonts (wave 2, no new screens)
+- **Outcome:** `fonts_list`, chosen fonts travel with the project, one source for a project's font folders, sizes in half points; Typst and LaTeX.
+- **Owns:** `services/fonts.rs` (new), font folders in `services/{export,diff,write,thumbnails,template_preview,new_project_preview}`, font part of
+  `frontmatter.rs` and `scaffold.rs`. The style part of these files belongs to `latex`.
+- **Tests:** a font that exists only in the project is embedded by preview, export and comparison, in Typst and LuaLaTeX.
+
 ### paste (wave 2, after pages and gate 2)
 - **Outcome:** §4 and §6: ⌘C in the reader, ⌘V in text and notes (also the Notes window), ⇧⌘V plain, ⇧↩ in the `@` picker.
 - **Owns:** reader copy handler, new `ui/src/features/research/copiedQuote.ts`, editor paste extension, notes paste, picker hints.
-- **Boards:** 18D, 18E (with `pages`), 03I.
+- **Boards:** 18D, 03I.
 - **Tests:** paste only when the clipboard text matches; one undo step; plain in code, math, comments, cite commands, preamble; other project;
   quotes inside quotes; plain text for other apps.
 
@@ -141,10 +162,10 @@ Worktrees `.context/tmp/11-<slice>`, branches `11/<slice>`.
 - **Outcome:** §8 screens as route `new-project`. The stage moves out of onboarding once and both use it. The old sheet, 00C and 00C-tex go.
 - **Owns:** `ui/src/features/projects/newProject/**`, `NewProjectSheet.tsx` (removed), `features/onboarding/{StepLayout,Onboarding}.tsx`,
   callers of `openNewProject`.
-- **Boards:** 18F to 18L.
+- **Boards:** 18F to 18M.
 - **Tests:** ⌘↩ from every step; all six steps by keyboard; changed answers keep fitting later ones; prefill from gallery and onboarding;
   answers survive closing; offline.
 
 ## Waves
-0: insert (+ design). 1: styles, pages, create. 2: latex, paste, picker. 3: flow. Then review, `CHANGELOG.md`, `ROADMAP.md`, overview.
+0: insert (+ design). 1: styles, pages, create. 2: latex, fonts, pages (automatic numbers), then paste and picker after the design. 3: flow. Then review, `CHANGELOG.md`, `ROADMAP.md`, overview.
 Acceptance: the list in the issue file. The try-out with three students is the owner's, before the release.

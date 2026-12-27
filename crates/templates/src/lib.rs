@@ -20,6 +20,13 @@ pub use registry::{default_template, latex_default_template, list, preview_bytes
 pub use scaffold::{Scaffold, ScaffoldFile, ScaffoldRequest, scaffold_project, thumbnail_path};
 pub use university::match_university;
 
+/// Our corrected MLA file, copied to [`MLA_PATH`] in projects that use MLA.
+/// Source: citation-style-language/styles (CC BY-SA 3.0, authors in the file),
+/// with the citation layout fixed to print `(Khan 4)`, not `(Khan, 4)`.
+pub const MLA_CSL: &str = include_str!("../resources/mla.csl");
+/// Project-relative path of the corrected MLA style.
+pub const MLA_PATH: &str = "styles/mla.csl";
+
 /// The default university template (unofficial, University of Münster).
 pub const MUENSTER_ID: &str = "uni-ms-thesis";
 /// Built-in template embedded in the app (offline fallback).

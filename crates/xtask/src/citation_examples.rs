@@ -85,7 +85,7 @@ fn typst_examples(root: &Path) -> Result<BTreeMap<String, Examples>> {
     for style in tw_core::citation::styles() {
         let Some(typst_name) = style.typst_name.as_deref() else { continue };
         let independent: IndependentStyle = if style.id == "mla" {
-            let text = std::fs::read_to_string(root.join("crates/app/resources/mla.csl"))?;
+            let text = std::fs::read_to_string(root.join("crates/templates/resources/mla.csl"))?;
             IndependentStyle::from_xml(&text).map_err(|e| anyhow::anyhow!("mla.csl: {e}"))?
         } else {
             match ArchivedStyle::by_name(typst_name).map(ArchivedStyle::get) {

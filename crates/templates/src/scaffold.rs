@@ -135,6 +135,7 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
         generic_config(req, &manifest, lang, has_abstract)
     };
     apply_typst_options(&mut config, &manifest, &opts, lang, &mut files, &source);
+    use_project_style_file(&mut config, &mut files);
     if manifest.has_part_sides() {
         // Document parts in the template's default reading order, right after `front-matter`.
         let layout = crate::parts::normalize(&manifest, &[], &[]);
@@ -323,6 +324,14 @@ fn typst_array(items: &[String]) -> String {
 fn set_front_matter(config: &mut [(String, Value)], key: &str, value: Value) {
     if let Some((_, Value::Dict(fm))) = config.iter_mut().find(|(k, _)| k == "front-matter") {
         set(fm, key, value);
+    }
+}
+
+/// Typst's own MLA style prints a comma before the page: MLA projects carry our corrected file.
+fn use_project_style_file(config: &mut [(String, Value)], files: &mut Vec<ScaffoldFile>) {
+    if config.iter().any(|(k, v)| k == "citation-style" && matches!(v, Value::Str(id) if id == "mla")) {
+        set(config, "citation-style", Value::Code(format!("path({})", typst_string(crate::MLA_PATH))));
+        files.push(ScaffoldFile { path: crate::MLA_PATH.into(), contents: crate::MLA_CSL.as_bytes().to_vec() });
     }
 }
 
@@ -1176,6 +1185,10 @@ mod tests {
         r.citation_style = Some("authoryear".into());
         let s = scaffold_project(&r).unwrap();
         assert!(file(&s, "template.typ").contains("  citation-style: \"ieee\",\n"), "Typst cannot do authoryear");
+        r.citation_style = Some("mla".into());
+        let s = scaffold_project(&r).unwrap();
+        assert!(file(&s, "template.typ").contains("  citation-style: path(\"styles/mla.csl\"),\n"));
+        assert_eq!(file(&s, "styles/mla.csl"), crate::MLA_CSL);
         r.citation_style = Some("nope".into());
         let s = scaffold_project(&r).unwrap();
         assert!(file(&s, "template.typ").contains("  citation-style: \"ieee\",\n"));

@@ -377,7 +377,7 @@ impl Runner {
         let bib_program = match self.spec.bibliography {
             BibTool::Biber if bcf.exists() => Some("biber"),
             // No citations → no .bbl: an empty thebibliography errors in IEEEtran.
-            BibTool::Bibtex if aux.contains("\\bibdata") && aux.contains("\\citation") => Some("bibtex"),
+            BibTool::Bibtex if aux.contains("\\bibdata") && cites_something(&self.output_dir, &aux) => Some("bibtex"),
             _ => None,
         };
         let mut ran = false;
@@ -581,9 +581,29 @@ pub fn keep(d: &log::LogDiagnostic, layout_warnings: bool) -> bool {
     !d.layout || layout_warnings
 }
 
+/// Whether the `.aux` or one it includes (`\\include` writes one per chapter) holds a citation.
+fn cites_something(output_dir: &Path, aux: &str) -> bool {
+    aux.contains("\\citation")
+        || aux.lines().filter_map(|l| l.trim().strip_prefix("\\@input{")?.strip_suffix('}')).any(|chapter| {
+            std::fs::read_to_string(output_dir.join(chapter)).is_ok_and(|text| text.contains("\\citation"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn citations_in_included_chapters_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let aux = "\\relax\n\\@input{chapters/01.aux}\n\\bibdata{refs}\n";
+        std::fs::create_dir_all(dir.path().join("chapters")).unwrap();
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\relax\n").unwrap();
+        assert!(!cites_something(dir.path(), aux));
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\citation{khan}\n").unwrap();
+        assert!(cites_something(dir.path(), aux));
+        assert!(cites_something(dir.path(), "\\citation{khan}\n"));
+    }
 
     #[test]
     fn line_span_is_the_reported_line() {

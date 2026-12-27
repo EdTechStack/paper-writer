@@ -137,6 +137,7 @@ struct Ctx {
     font_dirs: Vec<PathBuf>,
     system_fonts: bool,
     profile: Profile,
+    default_style: Option<String>,
 }
 
 impl Ctx {
@@ -146,6 +147,7 @@ impl Ctx {
             font_dirs: state.components.font_dirs(),
             system_fonts: state.settings().editor.use_system_fonts,
             profile: state.profile(),
+            default_style: state.settings().citations.default_style,
         }
     }
 }
@@ -174,6 +176,7 @@ impl PreviewState {
             params: params.clone(),
             profile: ctx.profile.clone(),
             components_dir: ctx.components_dir.clone(),
+            citation_style: ctx.default_style.clone(),
         };
         let scaffold = crate::services::blocking(move || templates::scaffold_project(&req)).await?;
         let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id)
@@ -211,7 +214,7 @@ impl PreviewState {
         bin: PathBuf,
     ) -> AppResult<NewProjectPreview> {
         let scratch = Scratch::create(&self.cache_dir, self.next_id.fetch_add(1, Ordering::SeqCst))?;
-        apply_sample_text(&mut scaffold, params, manifest);
+        apply_sample_text(&mut scaffold, params);
         for file in &scaffold.files {
             let path = scratch.path.join(&file.path);
             if let Some(parent) = path.parent() {
@@ -342,16 +345,28 @@ fn data_url(png: Vec<u8>) -> String {
     format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
+/// The citation style the scaffold wrote into `template.typ` (choice, Settings or template default).
+fn scaffold_style(scaffold: &Scaffold) -> String {
+    use templates::config::{ConfigValue, parse_config};
+    let doc = scaffold
+        .files
+        .iter()
+        .find(|f| f.path == Path::new("template.typ"))
+        .and_then(|f| parse_config(&String::from_utf8_lossy(&f.contents)).ok());
+    match doc.as_ref().and_then(|d| d.get("citation-style")).map(|e| &e.value) {
+        Some(ConfigValue::Str(id)) => id.clone(),
+        Some(ConfigValue::Path(path)) => tw_core::citation::style_id_from_path(path),
+        _ => "ieee".into(),
+    }
+}
+
 /// Fills the scaffold with the Rust sample text and the selected citation style's page wording.
-fn apply_sample_text(scaffold: &mut Scaffold, params: &CreateProjectParams, manifest: &templates::TemplateManifest) {
+fn apply_sample_text(scaffold: &mut Scaffold, params: &CreateProjectParams) {
     let lang = match params.language {
         tw_core::project::Language::De => "de",
         _ => "en",
     };
-    let style = params.citation_style.as_deref().unwrap_or_else(|| {
-        manifest.typography.as_ref().and_then(|t| t.citation_styles.first()).map(String::as_str).unwrap_or("ieee")
-    });
-    let page = match tw_core::citation::page_wording(style) {
+    let page = match tw_core::citation::page_wording(&scaffold_style(scaffold)) {
         tw_core::citation::PageWording::Bare => "4".to_string(),
         tw_core::citation::PageWording::Labelled if lang == "de" => "S. 4".to_string(),
         tw_core::citation::PageWording::Labelled => "p. 4".to_string(),
