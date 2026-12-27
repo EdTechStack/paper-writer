@@ -9,7 +9,7 @@
  * asking the engine again.
  */
 import { call, commands, type CompletionDto, type CompletionList } from "~/ipc/client";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { hasPlaceholders, toCmSnippet } from "./snippet";
 

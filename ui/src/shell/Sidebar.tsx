@@ -212,7 +212,7 @@ export function Sidebar(props: { /** Over the reader, whose toolbar has the app 
           ref={(el) => onCleanup(bindPress(el))}
           type="button"
           class={s.toggle}
-          aria-label={t("shell.sidebar.hide", { sidebar: SHORTCUTS["view.toggle-sidebar"]! })}
+          aria-label={SHORTCUTS["view.toggle-sidebar"] ? t("shell.sidebar.hide", { sidebar: SHORTCUTS["view.toggle-sidebar"] ?? "" }) : t("shell.sidebar.hideTitle")}
           title={t("shell.sidebar.hideTitle")}
           onClick={toggleSidebar}
         >
@@ -356,7 +356,7 @@ export function Sidebar(props: { /** Over the reader, whose toolbar has the app 
           <IconButton
             variant="plain"
             class={s.gear}
-            label={t("shell.sidebar.settings", { settings: SHORTCUTS["settings.open"]! })}
+            label={SHORTCUTS["settings.open"] ? t("shell.sidebar.settings", { settings: SHORTCUTS["settings.open"] ?? "" }) : t("shell.sidebar.settingsPlain")}
             icon={<Gear size={17} />}
             onClick={() => (settings.isOpen() ? settings.close() : dispatch("settings.open"))}
           />

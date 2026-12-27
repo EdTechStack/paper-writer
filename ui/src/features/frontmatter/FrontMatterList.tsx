@@ -13,8 +13,10 @@ import {
 } from "~/design/motion";
 import type { FrontMatterRow } from "~/ipc/client";
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { FormContext } from "./context";
+
+const moveKeys = () => [KEY_LABELS.moveUp, KEY_LABELS.moveDown].filter(Boolean).join(" / ");
 import { Grip, InfoSmall } from "./icons";
 import {
   AFTER_EYEBROW,
@@ -335,7 +337,7 @@ export function FrontMatterList(props: { ctx: FormContext }) {
             type="button"
             data-grip
             class={s.grip}
-            aria-label={`Move ${p.row().label} (${KEY_LABELS.moveUp} / ${KEY_LABELS.moveDown})`}
+            aria-label={moveKeys() ? `Move ${p.row().label} (${moveKeys()})` : `Move ${p.row().label}`}
             disabled={frozen()}
             onKeyDown={(e) => keyboardMove(e, p.key)}
           >

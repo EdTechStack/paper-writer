@@ -35,10 +35,14 @@ describe("today's keyboard map (frozen before Issue 13)", () => {
       vi.resetModules();
       vi.stubEnv("VITE_TW_PLATFORM", platform);
       try {
-        const map = await import("../keyboardMap");
+        const map = await import("../shortcuts");
         const today = fixture[platform]!;
-        expect({ ...map.SHORTCUTS }).toEqual(today.shortcuts);
-        expect({ ...map.KEY_LABELS }).toEqual(today.keyLabels);
+        for (const [id, label] of Object.entries(today.shortcuts)) {
+          expect(map.SHORTCUTS[id], `${platform} SHORTCUTS[${id}]`).toBe(label);
+        }
+        for (const [name, label] of Object.entries(today.keyLabels)) {
+          expect((map.KEY_LABELS as Record<string, string>)[name], `${platform} KEY_LABELS.${name}`).toBe(label);
+        }
         for (const raw of today.events) {
           const { expect: want, target, getModifierState, ...rest } = raw;
           const altGraph = !!(getModifierState as { altGraph?: boolean } | undefined)?.altGraph;

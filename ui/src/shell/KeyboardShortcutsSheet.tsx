@@ -12,7 +12,7 @@ import { Sheet } from "~/components/Sheet";
 import { t } from "~/i18n";
 import { KeyText } from "~/components/Kbd";
 import { isMac } from "~/lib/platform";
-import { filterShortcutColumns, SHORTCUTS } from "./keyboardMap";
+import { SHORTCUTS, filterShortcutColumns } from "./shortcuts";
 import s from "./KeyboardShortcutsSheet.module.css";
 
 const [open, setOpen] = createSignal(false);
@@ -29,6 +29,10 @@ export function closeShortcuts() {
 
 export function ShortcutsSheet() {
   const columns = () => filterShortcutColumns(query());
+  const placeholder = () => {
+    const quickOpen = SHORTCUTS["go.quick-open"];
+    return quickOpen ? t("shell.shortcuts.search", { quickOpen }) : t("shell.shortcuts.searchPlain");
+  };
   return (
     <Sheet
       open={open()}
@@ -49,7 +53,7 @@ export function ShortcutsSheet() {
           <SearchField
             variant="sheet"
             class={s.search}
-            placeholder={t("shell.shortcuts.search", { quickOpen: SHORTCUTS["go.quick-open"]! })}
+            placeholder={placeholder()}
             value={query()}
             onInput={(v) => setQuery(v)}
             inputRef={(el) => queueMicrotask(() => el.focus())}

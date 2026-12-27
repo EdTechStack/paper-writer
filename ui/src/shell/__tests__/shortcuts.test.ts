@@ -193,8 +193,7 @@ describe("usedBy", () => {
     expect(usedBy("mod+k", "everywhere")?.id).toBe("search.palette");
     expect(usedBy("mod+k", "reader")?.id).toBe("search.palette");
     expect(usedBy("mod+b", "editor")?.id).toBe("editor.bold");
-    expect(usedBy("mod+b", "notes")?.id).toBe("notes.bold");
-    expect(usedBy("mod+b", "notes", "notes.bold")).toBeUndefined();
+    expect(usedBy("mod+b", "notes")).toBeUndefined();
     expect(usedBy("g", "reader")?.id).toBe("reader.go-to-page");
     expect(usedBy("g", "history")).toBeUndefined();
     expect(usedBy("mod+e", "everywhere")).toBeUndefined();
@@ -213,7 +212,7 @@ describe("checkKeys", () => {
   it("refuses a plain letter for a text command, but allows it outside text and allows F1–F12", () => {
     expect(checkKeys("export.pdf", "e")).toMatchObject({ ok: false, reason: "plain-letter" });
     expect(checkKeys("editor.bold", "b")).toMatchObject({ ok: false, reason: "plain-letter" });
-    expect(checkKeys("notes.italic", "shift+i")).toMatchObject({ ok: false, reason: "plain-letter" });
+    expect(checkKeys("notes.italic", "shift+i")).toMatchObject({ ok: false, reason: "unknown-command" });
     expect(checkKeys("reader.note", "n")).toMatchObject({ ok: true });
     expect(checkKeys("history.next-change", "j")).toMatchObject({ ok: true });
     for (let i = 1; i <= 12; i++) {
@@ -224,7 +223,6 @@ describe("checkKeys", () => {
 
   it("refuses Alt+key alone in the Mac editor", () => {
     expect(checkKeys("editor.bold", "alt+e")).toMatchObject({ ok: false, reason: "alt-editor" });
-    expect(checkKeys("notes.bold", "alt+e")).toMatchObject({ ok: false, reason: "alt-editor" });
     expect(checkKeys("reader.note", "alt+e")).toMatchObject({ ok: true });
     expect(checkKeys("editor.bold", "mod+alt+e")).toMatchObject({ ok: true });
   });

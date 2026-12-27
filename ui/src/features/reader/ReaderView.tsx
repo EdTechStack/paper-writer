@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 /**
  * The reader (02A Paper / 02B Highlights / 02C zoomed): full window (no app
  * sidebar), a 64 px toolbar with the paper title (popup + "‹ 1 of N ›" when
@@ -365,8 +365,8 @@ function PaperColumn(props: {
           onOut: () => props.state.setZoom((z) => stepZoom(z, -1)),
           onIn: () => props.state.setZoom((z) => stepZoom(z, 1)),
           onSet: (p) => props.state.setZoom(clampZoom(p / 100)),
-          outLabel: t("research.zoomOut2", { zoomOut: KEY_LABELS.zoomOut }),
-          inLabel: t("research.zoomIn2", { zoomIn: KEY_LABELS.zoomIn }),
+          outLabel: KEY_LABELS.zoomOut ? t("research.zoomOut2", { zoomOut: KEY_LABELS.zoomOut }) : t("research.zoomOut"),
+          inLabel: KEY_LABELS.zoomIn ? t("research.zoomIn2", { zoomIn: KEY_LABELS.zoomIn }) : t("research.zoomIn"),
         }}
       />
       <Show when={!props.doc.has_text}>

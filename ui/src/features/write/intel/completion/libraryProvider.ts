@@ -17,7 +17,7 @@ import { call, commands, events, inTauri, type CiteCandidate } from "~/ipc/clien
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
 import { isMac } from "~/lib/platform";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { rankMatches } from "./fuzzy";
 import { citeQuery, REFS_TRIGGER } from "./refsProvider";

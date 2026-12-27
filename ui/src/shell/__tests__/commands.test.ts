@@ -52,13 +52,13 @@ describe("COMMANDS", () => {
     expect(COMMANDS.some((c) => c.locked && c.id.startsWith("key."))).toBe(true);
   });
 
-  it("keeps editor and notes apart, while everywhere meets both", () => {
-    const editor = COMMAND_BY_ID.get("editor.bold")!;
-    const notes = COMMAND_BY_ID.get("notes.bold")!;
-    const palette = COMMAND_BY_ID.get("search.palette")!;
-    expect(meets(editor.place, notes.place)).toBe(false);
-    expect(meets(editor.place, palette.place)).toBe(true);
-    expect(meets(notes.place, palette.place)).toBe(true);
+  it("keeps editor and notes apart, while everywhere meets both", async () => {
+    const { placesMeet } = await import("../shortcuts");
+    expect(placesMeet("editor", "notes")).toBe(false);
+    expect(placesMeet("editor", "everywhere")).toBe(true);
+    expect(placesMeet("notes", "everywhere")).toBe(true);
+    expect(placesMeet("editor", "editor")).toBe(true);
+    expect(placesMeet("reader", "history")).toBe(false);
   });
 
   it("gives every changeable command valid key text and no two meeting defaults", async () => {

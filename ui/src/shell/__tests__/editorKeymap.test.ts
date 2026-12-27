@@ -29,16 +29,12 @@ describe("editor keys", () => {
     const editor = editorKeyBindings("editor", {
       "editor.bold": handler,
       "editor.italic": handler,
-      "notes.bold": handler,
       "search.palette": handler,
     });
     expect(editor.map((b) => b.key).sort()).toEqual(["Mod-b", "Mod-i", "Mod-k"]);
-    const notes = editorKeyBindings("notes", { "editor.bold": handler, "notes.bold": handler, "notes.italic": handler });
-    expect(notes.map((b) => b.key).sort()).toEqual(["Mod-b", "Mod-i"]);
-    // The same key can mean editor bold and notes bold.
-    expect(editorKeyBindings("editor", { "editor.bold": handler })[0]!.key).toBe("Mod-b");
-    expect(editorKeyBindings("notes", { "notes.bold": handler })[0]!.key).toBe("Mod-b");
-    expect(editorKeyBindings("editor", { "notes.bold": handler })).toEqual([]);
+    // editor and notes never meet: editor commands do not appear in the notes keymap.
+    expect(editorKeyBindings("notes", { "editor.bold": handler })).toEqual([]);
+    expect(editorKeyBindings("editor", { "reader.note": handler })).toEqual([]);
   });
 
   it("follows shortcut changes in a compartment without losing undo history", async () => {

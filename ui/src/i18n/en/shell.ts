@@ -40,6 +40,7 @@ export const shell = {
   "shell.sidebar.show": "Show sidebar ({sidebar})",
   "shell.sidebar.showTitle": "Show sidebar",
   "shell.sidebar.settings": "Settings ({settings})",
+  "shell.sidebar.settingsPlain": "Settings",
   "shell.sidebar.newCollection": "New collection",
 
   // ── Toolbar ──────────────────────────────────────────────────────────────
@@ -94,6 +95,7 @@ export const shell = {
   "shell.shortcuts.eyebrow": "Help",
   "shell.shortcuts.title": "Keyboard Shortcuts",
   "shell.shortcuts.search": "Search shortcuts, e.g. “cite” or “{quickOpen}”",
+  "shell.shortcuts.searchPlain": "Search shortcuts, e.g. “cite”",
   "shell.shortcuts.empty": "No shortcut for “{query}”",
   "shell.shortcuts.results": { one: "{count} shortcut", other: "{count} shortcuts" },
   "shell.shortcuts.hint": {
@@ -150,8 +152,6 @@ export const shell = {
   "shell.command.previousChange": "Previous change",
   "shell.command.bold": "Bold",
   "shell.command.italic": "Italic",
-  "shell.command.boldInNotes": "Bold in notes",
-  "shell.command.italicInNotes": "Italic in notes",
   "shell.command.heading1": "Heading 1",
   "shell.command.heading2": "Heading 2",
   "shell.command.heading3": "Heading 3",
@@ -217,6 +217,11 @@ export const shell = {
   "shell.command.unfoldAll": "Unfold all",
   "shell.command.wordLeft": "Word left",
   "shell.command.wordRight": "Word right",
+
+  "shell.settings.export.presetSubtitle": "What {shortcut} exports when the project has no default of its own.",
+  "shell.settings.export.presetSubtitlePlain": "What Export PDF exports when the project has no default of its own.",
+  "shell.onboarding.versionControl.history": "Everything you write, note and highlight is kept in history on its own. Press {save} to mark a milestone, like “Sent to supervisor”. Choose where your history lives.",
+  "shell.onboarding.versionControl.historyPlain": "Everything you write, note and highlight is kept in history on its own. Save a milestone when something matters, like “Sent to supervisor”. Choose where your history lives.",
 
   // ── Projects home (00B–00M) ──────────────────────────────────────────────
   "shell.projects.folderMissing": "Folder not found",

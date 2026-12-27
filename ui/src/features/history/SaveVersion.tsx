@@ -7,7 +7,7 @@ import { createEffect, createSignal, on, Show } from "solid-js";
 import { Button, Popover, Spinner, TextField } from "~/components";
 import { MilestoneFlag } from "~/design/icons";
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { MilestonePreview } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
 import { api } from "./api";

@@ -80,137 +80,8 @@ export type Combo = {
   outsideText?: boolean;
 };
 
-type Binding = readonly [Combo, ActionId];
 
-/** Letters match by character with their physical code as fallback (⌥⌘K reports ˚ on some layouts). */
-const letter = (ch: string, extra: Partial<Combo> = {}): Combo => ({
-  key: ch,
-  code: `Key${ch.toUpperCase()}`,
-  ...extra,
-});
-
-// Order matters for display: the first binding of an action is the primary one.
-
-/** The same keys everywhere: ⌘X on the Mac is Ctrl+X on Windows and Linux. */
-const COMMON: readonly Binding[] = [
-  [letter("p"), "go.quick-open"],
-  [{ key: "," }, "settings.open"],
-  [letter("n", { shift: true }), "project.new"],
-  [letter("a", { shift: true }), "library.add-paper"],
-  [letter("o"), "project.open"],
-  [letter("s"), "version.save"],
-  [letter("e", { shift: true }), "export.pdf"],
-  [letter("k"), "search.palette"],
-  [letter("f"), "search.contextual"],
-  [{ code: "Digit1" }, "go.library"],
-  [{ code: "Digit2" }, "go.reading"],
-  [{ code: "Digit3" }, "go.notes"],
-  [{ code: "Digit4" }, "go.manuscript"],
-  [{ code: "Digit5" }, "go.frontmatter"],
-  [{ code: "Digit6" }, "go.citations"],
-  [{ code: "Digit7" }, "go.history"],
-  [{ code: "Digit8" }, "go.export"],
-  [letter("p", { shift: true }), "go.all-projects"],
-  [letter("w"), "window.close"],
-  // Zoom by character: + = − _ 0 on every layout (US ⌘+ = ⇧⌘=, QWERTZ ⌘+ = ⌘+).
-  [{ key: "+" }, "view.zoom-in"],
-  [{ key: "=" }, "view.zoom-in"],
-  [{ code: "NumpadAdd" }, "view.zoom-in"],
-  [{ key: "-" }, "view.zoom-out"],
-  [{ key: "_" }, "view.zoom-out"],
-  [{ code: "NumpadSubtract" }, "view.zoom-out"],
-  [{ code: "Digit0" }, "view.zoom-reset"],
-];
-
-const MAC: readonly Binding[] = [
-  // File history (Issue 2b §B4): ⌃⌘← / ⌃⌘→ everywhere, ⌘← / ⌘→ outside text.
-  [{ code: "ArrowLeft", ctrl: true }, "go.file-back"],
-  [{ code: "ArrowRight", ctrl: true }, "go.file-forward"],
-  [{ code: "ArrowLeft", ctrl: false, outsideText: true }, "go.file-back"],
-  [{ code: "ArrowRight", ctrl: false, outsideText: true }, "go.file-forward"],
-  // ⌃⌥⌘P is the dev Perf HUD, so the preview window is exactly ⌥⌘P.
-  [letter("p", { alt: true, ctrl: false }), "view.preview-window"],
-  [letter("n", { alt: true }), "note.new"],
-  [letter("s", { alt: true }), "view.toggle-sidebar"],
-  [letter("i", { alt: true }), "view.toggle-inspector"],
-  // ⌘[ / ⌘] by character: on QWERTZ they are ⌥⌘5 / ⌥⌘6 (the produced characters).
-  [{ key: "[" }, "nav.back"],
-  [{ key: "]" }, "nav.forward"],
-  // ⌥⌘K is Help › Keyboard Shortcuts (owner 2026-11-25); ⌘/ keeps "comment line" in the editor.
-  [letter("k", { alt: true }), "help.shortcuts"],
-];
-
-/**
- * Windows and Linux: ⌥⌘X is Alt+X, never Ctrl+Alt+X, because Ctrl+Alt is AltGr
- * (how German keyboards type `@ { } [ ] \ | ~ €`).
- */
-const PC: readonly Binding[] = [
-  [{ code: "ArrowLeft", alt: true, shift: true, bare: true }, "go.file-back"],
-  [{ code: "ArrowRight", alt: true, shift: true, bare: true }, "go.file-forward"],
-  [letter("p", { alt: true, bare: true }), "view.preview-window"],
-  [letter("n", { alt: true, bare: true }), "note.new"],
-  [letter("s", { alt: true, bare: true }), "view.toggle-sidebar"],
-  [letter("i", { alt: true, bare: true }), "view.toggle-inspector"],
-  [{ code: "ArrowLeft", alt: true, bare: true }, "nav.back"],
-  [{ code: "ArrowRight", alt: true, bare: true }, "nav.forward"],
-  [letter("k", { alt: true, bare: true }), "help.shortcuts"],
-  [{ code: "F11", bare: true }, "view.fullscreen"],
-];
-
-export const KEYMAP: readonly Binding[] = [...(isMac ? MAC : PC), ...COMMON];
-
-/** Focus is in something that edits text (inputs, CodeMirror, contenteditable). */
-export function isTextTarget(target: EventTarget | null | undefined): boolean {
-  const el = target as Element | null | undefined;
-  if (!el || typeof el.closest !== "function") return false;
-  return !!el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .cm-editor');
-}
-
-type KeyLike = Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey"> & {
-  target?: EventTarget | null;
-  /** The produced character (layout-dependent). */
-  key?: string;
-  getModifierState?: (key: string) => boolean;
-};
-
-/** The produced character, lower-cased; named keys (arrows) have no character. */
-function producedChar(e: KeyLike): string | undefined {
-  return e.key && e.key.length === 1 ? e.key.toLowerCase() : undefined;
-}
-
-function modifiersMatch(c: Combo, e: KeyLike): boolean {
-  if (isMac) return e.metaKey === !c.bare && (c.ctrl === undefined || c.ctrl === e.ctrlKey);
-  return !e.metaKey && e.ctrlKey === !c.bare;
-}
-
-function comboMatches(c: Combo, e: KeyLike, char: string | undefined): boolean {
-  if (!modifiersMatch(c, e)) return false;
-  const charHit = c.key !== undefined && char === c.key;
-  const codeHit = c.code !== undefined && c.code === e.code;
-  if (!charHit && !codeHit) return false;
-  // Character shortcuts ignore Shift/Option: they only produce the character on
-  // this layout (US ⌘+ = ⇧⌘=, QWERTZ ⌘+ = ⌘+; QWERTZ ⌘[ = ⌥⌘5). Bindings with a
-  // physical code pin the modifiers, so ⌘K and ⌥⌘K cannot shadow each other.
-  if (charHit && c.code === undefined) return true;
-  return !!c.shift === e.shiftKey && !!c.alt === e.altKey;
-}
-
-/** AltGr types a character; Windows may report it as Ctrl+Alt. Never a shortcut. */
-function isAltGr(e: KeyLike): boolean {
-  return !isMac && ((e.ctrlKey && e.altKey) || !!e.getModifierState?.("AltGraph"));
-}
-
-/** The action a keydown triggers, if any. */
-export function matchShortcut(e: KeyLike): ActionId | undefined {
-  if (isAltGr(e)) return undefined;
-  const char = producedChar(e);
-  for (const [c, id] of KEYMAP) {
-    if (!comboMatches(c, e, char)) continue;
-    if (c.outsideText && isTextTarget(e.target)) continue;
-    return id;
-  }
-  return undefined;
-}
+export type ShortcutGroup = "general" | "navigation" | "writing" | "research" | "history";
 
 // ── Commands (Issue 13) ──────────────────────────────────────────────────────
 /** Where a command works. Two commands meet when their places are equal or one is `everywhere`; `editor` and `notes` never meet. */
@@ -303,8 +174,6 @@ export const COMMANDS: readonly Command[] = [
   { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), short: "Quick fix", group: "writing", place: "editor", defaults: both(["mod+."]) },
   { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), short: "Spelling", group: "writing", place: "editor", defaults: both(["mod+;"]) },
   { id: "editor.definition", label: t("shell.shortcuts.row.definition"), short: "Def.", group: "writing", place: "editor", defaults: both(["f12"]) },
-  { id: "notes.bold", label: t("shell.command.boldInNotes"), short: "Bold", group: "writing", place: "notes", defaults: both(["mod+b"]) },
-  { id: "notes.italic", label: t("shell.command.italicInNotes"), short: "Italic", group: "writing", place: "notes", defaults: both(["mod+i"]) },
 
   // ── Research ───────────────────────────────────────────────────────────────
   { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), short: "Add paper", group: "research", place: "everywhere", defaults: both(["mod+shift+a"]) },
@@ -404,6 +273,13 @@ export const COMMANDS: readonly Command[] = [
 export type CommandId = string;
 export const COMMAND_BY_ID: ReadonlyMap<string, Command> = new Map<string, Command>(COMMANDS.map((c) => [c.id, c as Command] as const));
 
+/** Focus is in something that edits text (inputs, CodeMirror, contenteditable). */
+export function isTextTarget(target: EventTarget | null | undefined): boolean {
+  const el = target as Element | null | undefined;
+  if (!el || typeof el.closest !== "function") return false;
+  return !!el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .cm-editor');
+}
+
 // ── Display ──────────────────────────────────────────────────────────────────
 /** Keys without a character of their own, and the zoom aliases (⌘= reads as ⌘+). */
 const KEY_NAME: Record<string, string> = {
@@ -436,234 +312,17 @@ export function comboLabel(c: Combo): string {
 }
 
 /** Display string per action (primary binding first, alternatives after " / "). */
-export const SHORTCUTS: Partial<Record<ActionId, string>> = (() => {
-  const out: Partial<Record<ActionId, string>> = {};
-  for (const [c, id] of KEYMAP) {
-    const label = comboLabel(c);
-    if (!out[id]) out[id] = label;
-    else if (!out[id]!.split(" / ").includes(label)) out[id] = `${out[id]} / ${label}`;
-  }
-  return out;
-})();
 
 /** Platform labels used by the reactive KEY_LABELS in shortcuts.ts. */
 export const MOD_LABEL = isMac ? "⌘" : "Ctrl";
 export const ALT_LABEL = isMac ? "⌥" : "Alt";
 export const TRASH_LABEL = isMac ? "⌘⌫" : "Delete";
 
-/** Shortcuts a feature owns (editor, reader, sheets), written like the bound ones. */
-export const KEY_LABELS = {
-  mod: isMac ? "⌘" : "Ctrl",
-  alt: isMac ? "⌥" : "Alt",
-  enter: comboLabel({ key: "Enter", bare: true }),
-  shiftEnter: comboLabel({ key: "Enter", shift: true, bare: true }),
-  altEnter: comboLabel({ key: "Enter", alt: true, bare: true }),
-  modEnter: comboLabel({ key: "Enter" }),
-  tab: comboLabel({ key: "Tab", bare: true }),
-  delete: comboLabel({ key: "Backspace", bare: true }),
-  /** Finder's ⌘⌫, Explorer's Delete. */
-  trash: isMac ? "⌘⌫" : "Delete",
-  nextPaper: comboLabel({ key: "Tab", ctrl: true, bare: true }),
-  prevPaper: comboLabel({ key: "Tab", ctrl: true, shift: true, bare: true }),
-  zoomIn: comboLabel({ key: "+" }),
-  zoomOut: comboLabel({ key: "-" }),
-  cut: comboLabel({ key: "x" }),
-  copy: comboLabel({ key: "c" }),
-  paste: comboLabel({ key: "v" }),
-  selectAll: comboLabel({ key: "a" }),
-  undo: comboLabel({ key: "z" }),
-  redo: isMac ? comboLabel({ key: "z", shift: true }) : comboLabel({ key: "y" }),
-  bold: comboLabel({ key: "b" }),
-  italic: comboLabel({ key: "i" }),
-  figure: comboLabel({ key: "g", shift: true }),
-  comment: comboLabel({ key: "/" }),
-  quickFix: comboLabel({ key: "." }),
-  spelling: comboLabel({ key: ";" }),
-  headingFirst: comboLabel({ key: "1", alt: true, bare: !isMac }),
-  headingLast: comboLabel({ key: "4", alt: true, bare: !isMac }),
-  moveUp: comboLabel({ code: "ArrowUp", alt: true, bare: true }),
-  moveDown: comboLabel({ code: "ArrowDown", alt: true, bare: true }),
-} as const;
-
 /** The primary modifier as `aria-keyshortcuts` spells it. */
 export const ARIA_MOD = isMac ? "Meta" : "Control";
 
 /** CodeMirror binding of a heading level: ⌥⌘1–4 on the Mac, Alt+1–4 elsewhere. */
 export const headingKey = (level: number) => (isMac ? `Mod-Alt-${level}` : `Alt-${level}`);
-
-// ── Sheet rows (12A) ─────────────────────────────────────────────────────────
-export type ShortcutGroup = "general" | "navigation" | "writing" | "research" | "history";
-
-/** One row of the sheet. `actions` borrow their keys from the binding map; `keys` are
- *  shortcuts owned by a feature (editor, reader) that the shell does not dispatch. */
-export type SheetRow = {
-  id: string;
-  label: string;
-  actions?: ActionId[];
-  keys?: string[];
-  /** Show the first and last key of a range with a dash between (`⌘1 – ⌘8`). */
-  range?: boolean;
-};
-
-export type SheetGroup = { group: ShortcutGroup; title: string; rows: SheetRow[] };
-
-/** Rows the Mac sheet does not list (artboard 16D). */
-const pcOnly = (row: SheetRow): SheetRow[] => (isMac ? [] : [row]);
-
-/** Two columns, top to bottom (artboard 12A). */
-function sheetColumns(): ReadonlyArray<ReadonlyArray<SheetGroup>> {
-  return [
-    [
-      {
-        group: "general",
-        title: t("shell.shortcuts.group.general"),
-        rows: [
-          { id: "search.palette", label: t("shell.shortcuts.row.searchEverything"), actions: ["search.palette"] },
-          { id: "search.contextual", label: t("shell.shortcuts.row.find"), actions: ["search.contextual"] },
-          { id: "project.new", label: t("shell.shortcuts.row.newProject"), actions: ["project.new"] },
-          { id: "project.open", label: t("shell.shortcuts.row.open"), actions: ["project.open"] },
-          { id: "settings.open", label: t("shell.shortcuts.row.settings"), actions: ["settings.open"] },
-          { id: "help.shortcuts", label: t("shell.shortcuts.row.shortcuts"), actions: ["help.shortcuts"] },
-          { id: "window.close", label: t("shell.shortcuts.row.close"), actions: ["window.close"] },
-        ],
-      },
-      {
-        group: "navigation",
-        title: t("shell.shortcuts.group.navigation"),
-        rows: [
-          { id: "nav.back-forward", label: t("shell.shortcuts.row.backForward"), actions: ["nav.back", "nav.forward"] },
-          { id: "go.areas", label: t("shell.shortcuts.row.goToArea"),
-            actions: ["go.library", "go.reading", "go.notes", "go.manuscript", "go.frontmatter", "go.citations", "go.history", "go.export"],
-            range: true },
-          { id: "go.all-projects", label: t("shell.shortcuts.row.allProjects"), actions: ["go.all-projects"] },
-          { id: "go.quick-open", label: t("shell.shortcuts.row.quickOpen"), actions: ["go.quick-open"] },
-          {
-            id: "go.file-step",
-            label: t("shell.shortcuts.row.fileStep"),
-            actions: ["go.file-back", "go.file-forward"],
-          },
-          { id: "view.toggle-sidebar", label: t("shell.shortcuts.row.sidebar"), actions: ["view.toggle-sidebar"] },
-          { id: "view.toggle-inspector", label: t("shell.shortcuts.row.inspector"), actions: ["view.toggle-inspector"] },
-          { id: "view.preview-window", label: t("shell.shortcuts.row.previewWindow"), actions: ["view.preview-window"] },
-          ...pcOnly({ id: "view.fullscreen", label: t("shell.shortcuts.row.fullScreen"), actions: ["view.fullscreen"] }),
-        ],
-      },
-      {
-        group: "history",
-        title: t("shell.shortcuts.group.history"),
-        rows: [
-          { id: "version.save", label: t("shell.shortcuts.row.saveMilestone"), actions: ["version.save"] },
-          { id: "history.change-step", label: t("shell.shortcuts.row.changeStep"), keys: ["J", "K"] },
-        ],
-      },
-    ],
-    [
-      {
-        group: "writing",
-        title: t("shell.shortcuts.group.writing"),
-        rows: [
-          ...pcOnly({ id: "editor.undo-redo", label: t("shell.shortcuts.row.undoRedo"), keys: [KEY_LABELS.undo, KEY_LABELS.redo] }),
-          { id: "editor.bold-italic", label: t("shell.shortcuts.row.boldItalic"), keys: [KEY_LABELS.bold, KEY_LABELS.italic] },
-          {
-            id: "editor.heading",
-            label: t("shell.shortcuts.row.heading"),
-            keys: [KEY_LABELS.headingFirst, "–", KEY_LABELS.headingLast],
-          },
-          { id: "editor.figure", label: t("shell.shortcuts.row.figure"), keys: [KEY_LABELS.figure] },
-          { id: "editor.comment", label: t("shell.shortcuts.row.comment"), keys: [KEY_LABELS.comment] },
-          { id: "editor.cite", label: t("shell.shortcuts.row.cite"), keys: ["@"] },
-          { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), keys: [KEY_LABELS.quickFix] },
-          { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), keys: [KEY_LABELS.spelling] },
-          { id: "editor.definition", label: t("shell.shortcuts.row.definition"), keys: ["F12"] },
-          { id: "export.pdf", label: t("shell.shortcuts.row.exportPdf"), actions: ["export.pdf"] },
-        ],
-      },
-      {
-        group: "research",
-        title: t("shell.shortcuts.group.research"),
-        rows: [
-          { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), actions: ["library.add-paper"] },
-          { id: "note.new", label: t("shell.shortcuts.row.newNote"), actions: ["note.new"] },
-          { id: "reader.quick-look", label: t("shell.shortcuts.row.quickLook"), keys: isMac ? [KEY_LABELS.enter, "Space"] : [KEY_LABELS.enter] },
-          {
-            id: "view.zoom",
-            label: t("shell.shortcuts.row.zoom"),
-            actions: ["view.zoom-in", "view.zoom-out", "view.zoom-reset"],
-          },
-          {
-            id: "reader.paper-step",
-            label: t("shell.shortcuts.row.paperStep"),
-            keys: [KEY_LABELS.nextPaper, KEY_LABELS.prevPaper],
-          },
-          { id: "reader.go-to-page", label: t("shell.shortcuts.row.goToPage"), keys: ["G"] },
-          { id: "reader.highlight-color", label: t("shell.shortcuts.row.highlightColor"), keys: ["1", "–", "4"] },
-          { id: "reader.note-quote", label: t("shell.shortcuts.row.noteQuote"), keys: ["N", "Q"] },
-          {
-            id: "reading.queue-move",
-            label: t("shell.shortcuts.row.queueMove"),
-            keys: [KEY_LABELS.moveUp, KEY_LABELS.moveDown],
-          },
-        ],
-      },
-    ],
-  ];
-}
-
-const SHEET = sheetColumns();
-
-/** Key caps of a row: bound keys come from the map, so they cannot drift. */
-function rowKeys(row: SheetRow): string[] {
-  if (row.keys) return row.keys;
-  const keys = (row.actions ?? []).flatMap((id) => (SHORTCUTS[id] ? [SHORTCUTS[id]!.split(" / ")[0]!] : []));
-  if (row.range && keys.length > 1) return [keys[0]!, "–", keys[keys.length - 1]!];
-  return keys;
-}
-
-export type ShortcutRow = { id: string; label: string; keys: string[]; actions?: ActionId[] };
-
-/** The sheet's two columns, grouped and in reading order. */
-export function shortcutColumns(): Array<Array<{ group: ShortcutGroup; title: string; rows: ShortcutRow[] }>> {
-  return SHEET.map((column) =>
-    column.map((group) => ({
-      group: group.group,
-      title: group.title,
-      rows: group.rows.map((row) => ({
-        id: row.id,
-        label: row.label,
-        keys: rowKeys(row),
-        ...(row.actions ? { actions: row.actions } : {}),
-      })),
-    })),
-  );
-}
-
-/** Flat reading order (tests, the palette's "Keyboard Shortcuts" action). */
-export function shortcutGroups() {
-  return shortcutColumns().flat();
-}
-
-/** Filter rows for the sheet's search field (label or key sequence); empty groups drop out. */
-export function filterShortcutColumns(query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return shortcutColumns();
-  return shortcutColumns()
-    .map((column) =>
-      column
-        .map((group) => ({
-          ...group,
-          rows: group.rows.filter(
-            (r) => r.label.toLowerCase().includes(q) || r.keys.join(" ").toLowerCase().includes(q),
-          ),
-        }))
-        .filter((group) => group.rows.length > 0),
-    )
-    .filter((column) => column.length > 0);
-}
-
-/** Rows as one list (search results, tests). */
-export function filterShortcutGroups(query: string) {
-  return filterShortcutColumns(query).flatMap((column) => column.flatMap((group) => group.rows));
-}
 
 const ACTION_LABEL: Record<string, string> = {
   "settings.open": t("shell.action.settings"),
