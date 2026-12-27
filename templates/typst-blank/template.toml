@@ -1,0 +1,52 @@
+# Built-in template (Issue 12 §4 "Blank Typst"). Embedded in the app binary
+# and materialized into `<components>/templates/typst-blank/<version>/`.
+# A plain one-page document: no title page, no table of contents, no chapters.
+schema = 1
+id = "typst-blank"
+version = "1.0.0"
+name = "Blank Typst"
+engine = "typst"
+min_typst = "0.13.1"
+unofficial = false
+builtin = true
+universities = []
+kinds = ["phd-dissertation", "paper", "seminar-report", "masters-thesis", "bachelors-thesis", "expose"]
+badge = "Built-in"
+# Top headings are sections (`==`), not chapters: the document bar says
+# "New section" and the outline numbers sections.
+top_heading_level = 2
+
+[[fields]]
+key = "title"
+label = "Title"
+type = "text"
+multiline = true
+icon = "title"
+
+[[fields]]
+key = "author"
+label = "Author"
+type = "text"
+icon = "person"
+from_profile = "name"
+
+[[fields]]
+key = "submission"
+label = "Date"
+type = "date"
+icon = "calendar"
+
+[typography]
+body_font = ["Libertinus Serif", "New Computer Modern"]
+body_size = [10, 11, 12]
+citation_styles = ["ieee", "apa", "chicago-author-date"]
+fonts_required = ["Libertinus Serif"]
+
+[rules]
+
+[scaffold]
+files = ["refs.bib", "figures/.gitkeep"]
+
+[[scaffold.chapters]]
+file = "start.typ"
+title = { en = "Document", de = "Dokument" }

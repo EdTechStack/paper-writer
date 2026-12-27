@@ -7,7 +7,9 @@ use tw_core::project::ProjectKind;
 
 use crate::model::TemplateInfo;
 use crate::package::TemplateManifest;
-use crate::{LATEX_BLANK_ID, LATEX_TEMPLATE_IDS, LATEX_THESIS_ID, MUENSTER_ID, PLAIN_REPORT_ID, embedded};
+use crate::{
+    LATEX_BLANK_ID, LATEX_TEMPLATE_IDS, LATEX_THESIS_ID, MUENSTER_ID, PLAIN_REPORT_ID, TYPST_BLANK_ID, embedded,
+};
 
 /// `<components>/templates/<id>/<version>/`
 pub fn template_dir(components_dir: &Path, id: &str, version: &str) -> PathBuf {
@@ -60,7 +62,7 @@ pub fn manifest(components_dir: &Path, id: &str) -> Option<(TemplateManifest, Op
 
 /// Ids of every template we know (first-party Typst + LaTeX + installed packages).
 pub fn known_template_ids(components_dir: &Path) -> Vec<String> {
-    let mut ids = vec![MUENSTER_ID.to_string(), PLAIN_REPORT_ID.to_string()];
+    let mut ids = vec![MUENSTER_ID.to_string(), PLAIN_REPORT_ID.to_string(), TYPST_BLANK_ID.to_string()];
     ids.extend(LATEX_TEMPLATE_IDS.iter().map(|id| id.to_string()));
     for e in std::fs::read_dir(components_dir.join("templates")).into_iter().flatten().flatten() {
         let id = e.file_name().to_string_lossy().to_string();
@@ -167,6 +169,7 @@ mod tests {
                 "Uni Münster: Bachelor's Thesis",
                 "Uni Münster: Exposé",
                 "Plain Report",
+                "Blank Typst",
                 "LaTeX Thesis: Master's Thesis",
                 "LaTeX Thesis: Bachelor's Thesis",
                 "LaTeX Thesis: Exposé",
@@ -178,7 +181,9 @@ mod tests {
         assert_eq!(list[0].badge.as_deref(), Some("Default"));
         assert!(list[0].unofficial && !list[1].installed && list[0].download_size == 2048);
         assert!(list[3].installed && list[3].badge.as_deref() == Some("Built-in"));
-        assert!(list[4..].iter().all(|t| t.engine == EngineKind::Latex && !t.coming_soon));
+        assert!(list[4].installed && list[4].badge.as_deref() == Some("Built-in"));
+        assert!(list[4].engine == EngineKind::Typst && list[4].kinds.len() == 6);
+        assert!(list[5..].iter().all(|t| t.engine == EngineKind::Latex && !t.coming_soon));
         assert!(list.iter().find(|t| t.id == "acl-paper").unwrap().badge_mono);
         assert_eq!(
             list.iter().find(|t| t.id == "acl-paper").unwrap().badge.as_deref(),
@@ -198,6 +203,8 @@ mod tests {
             assert!(!entries.is_empty(), "{id} missing");
             assert!(entries.iter().all(|x| x.preview_url.is_some() && x.installed), "{id}: {entries:?}");
         }
+        let blank = list.iter().find(|x| x.id == TYPST_BLANK_ID).unwrap();
+        assert!(blank.preview_url.is_some() && blank.installed, "{blank:?}");
     }
 
     #[test]

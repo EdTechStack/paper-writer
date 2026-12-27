@@ -21,7 +21,7 @@ use tw_core::{AppError, AppResult, product};
 
 use crate::package::{ChapterSpec, Field, FieldTarget, LatexTemplate, ScaffoldSpec, TemplateManifest};
 use crate::registry::template_dir;
-use crate::{LATEX_TEMPLATE_IDS, MUENSTER_ID, PLAIN_REPORT_ID};
+use crate::{LATEX_TEMPLATE_IDS, MUENSTER_ID, PLAIN_REPORT_ID, TYPST_BLANK_ID};
 
 /// Version given to imported templates (re-importing replaces it).
 pub const IMPORTED_VERSION: &str = "1.0.0";
@@ -411,7 +411,7 @@ fn unpack_zip(path: &Path, dest: &Path) -> AppResult<()> {
 /// A ready-made package (has `template.toml`): validate and copy.
 fn import_package(components_dir: &Path, source: &Path) -> AppResult<Imported> {
     let manifest = TemplateManifest::parse(&std::fs::read_to_string(source.join("template.toml"))?)?;
-    if manifest.id == MUENSTER_ID || manifest.id == PLAIN_REPORT_ID {
+    if manifest.id == MUENSTER_ID || manifest.id == PLAIN_REPORT_ID || manifest.id == TYPST_BLANK_ID {
         return Err(AppError::conflict(format!("“{}” is a built-in template id", manifest.id)));
     }
     let lib = std::fs::read_to_string(source.join("lib.typ"))
@@ -665,7 +665,7 @@ fn slugify(s: &str) -> String {
 
 /// Imported ids never shadow first-party templates.
 fn unique_id(slug: &str) -> String {
-    if slug == MUENSTER_ID || slug == PLAIN_REPORT_ID || LATEX_TEMPLATE_IDS.contains(&slug) {
+    if slug == MUENSTER_ID || slug == PLAIN_REPORT_ID || slug == TYPST_BLANK_ID || LATEX_TEMPLATE_IDS.contains(&slug) {
         format!("{slug}-imported")
     } else {
         slug.to_string()

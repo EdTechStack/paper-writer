@@ -46,6 +46,10 @@ pub struct TemplateManifest {
     /// Kinds for templates without variants.
     #[serde(default)]
     pub kinds: Vec<ProjectKind>,
+    /// Typst templates: level of the top heading (`1` = chapter, default;
+    /// `2` = section, e.g. one-page documents).
+    #[serde(default)]
+    pub top_heading_level: Option<u8>,
     #[serde(default)]
     pub badge: Option<String>,
     /// Render the badge in mono (LaTeX class names: `acl.sty`, `IEEEtran`).

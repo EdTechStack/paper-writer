@@ -49,6 +49,7 @@ export function galleryOrder(list: readonly TemplateInfo[]): TemplateInfo[] {
 
 /** Card meta copy: descriptive for the LaTeX gallery (00D-tex), kind-based for Typst. */
 export function templateMeta(t: TemplateInfo): string {
+  if (t.id === "typst-blank") return "Typst · One page, start from scratch";
   if (t.engine === "latex") {
     if (t.badge === "Imported") return `Thesis · from your ${computer}`;
     if (t.id === "latex-thesis") return "Bachelor, master or exposé";

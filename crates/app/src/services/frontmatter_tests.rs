@@ -418,9 +418,16 @@ async fn switch_template_maps_fields_by_key() {
     let names: Vec<_> = opts.iter().map(|o| o.name.as_str()).collect();
     assert_eq!(
         names,
-        ["Uni Münster: Master's Thesis", "Uni Münster: Bachelor's Thesis", "Uni Münster: Exposé", "Plain Report"]
+        [
+            "Uni Münster: Master's Thesis",
+            "Uni Münster: Bachelor's Thesis",
+            "Uni Münster: Exposé",
+            "Plain Report",
+            "Blank Typst"
+        ]
     );
     assert!(opts[0].current && opts[0].unofficial && !opts[3].current);
+    assert_eq!((opts[4].id.as_str(), opts[4].name.as_str()), ("typst-blank", "Blank Typst"));
 
     let dry = switch_template(&d.state, d.thesis, "plain-report", None, false).await.unwrap();
     assert!(!dry.applied);
