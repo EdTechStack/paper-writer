@@ -15,11 +15,13 @@ import type {
   BlockSaveOutcome,
   BlockSaveRequest,
   BlockSyntax,
+  ProjectSummary,
 } from "~/ipc/client";
 import { setManuscriptApi } from "~/features/write/manuscriptApi";
+import { setProjectsForTests } from "~/shell/stores";
 import { seedBlockSheet, BlockSheetHost, needsLine } from "./BlockSheet";
 import { openBlockSheet, type BlockSheetRequest } from "./seams";
-import { renameMarkers, replaceMarkerOccurrence, wrapSelection } from "./fields";
+import { renameMarkers, replaceMarkerOccurrence, serializeEditor, wrapSelection } from "./fields";
 import "~/features/blocks/BlockSheetScreens";
 import { screenCodes } from "~/shell/screens";
 
@@ -124,6 +126,7 @@ afterEach(() => {
   cleanup();
   seedBlockSheet(null);
   setManuscriptApi(null);
+  setProjectsForTests([], null);
   toast.clear();
   clearMocks();
   vi.restoreAllMocks();
@@ -157,6 +160,33 @@ function selectWords(box: HTMLElement, needle: string) {
     return;
   }
   throw new Error(`text not found in the text box: ${needle}`);
+}
+
+/** Type literal text at the caret, the way a browser's typing does. */
+function typeAtCaret(box: HTMLElement, text: string) {
+  const sel = window.getSelection()!;
+  let range = sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+  if (!range || !box.contains(range.startContainer)) {
+    range = document.createRange();
+    range.selectNodeContents(box);
+    range.collapse(false);
+  }
+  range.deleteContents();
+  const node = document.createTextNode(text);
+  range.insertNode(node);
+  range.setStartAfter(node);
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+  fireEvent.input(box);
+}
+
+function pasteInto(box: HTMLElement, text: string) {
+  const event = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(event, "clipboardData", {
+    value: { getData: (type: string) => (type === "text/plain" ? text : "") },
+  });
+  box.dispatchEvent(event);
 }
 
 async function makeField(name: string, opts: { startOn?: boolean; startingText?: string } = {}) {
@@ -343,7 +373,7 @@ describe("19B Save as Block sheet", () => {
     expect(screen.getByText("Documents that use it don’t change.")).toBeInTheDocument();
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Experience certificate");
     const box = await screen.findByRole("textbox", { name: "Block text. You can change the words." });
-    expect(box).toHaveAttribute("contenteditable", "true");
+    expect(box).toHaveAttribute("contenteditable", "plaintext-only");
     await waitFor(() => expect(screen.getAllByRole("button", { name: /Field / })).toHaveLength(3));
     // Edit a literal text node the way typing does.
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -519,6 +549,137 @@ describe("19B Save as Block sheet", () => {
     expect(screen.getByText("“Assistant Teacher” is filled in for you.")).toBeInTheDocument();
   });
 
+  it("edit mode: Enter, type and paste then making a field rebuilds the box once with the right text", async () => {
+    await openSheet({
+      mode: "edit",
+      block: makeBlock({ name: "Note", text: "Alpha", fields: [] }),
+      file: "note.toml",
+    });
+    const box = await screen.findByRole("textbox", { name: "Block text. You can change the words." });
+    expect(box).toHaveAttribute("contenteditable", "plaintext-only");
+    fireEvent.keyDown(box, { key: "Enter" });
+    typeAtCaret(box, "Beta ");
+    pasteInto(box, "Gamma");
+    expect(serializeEditor(box)).toBe("Alpha\nBeta Gamma");
+    selectWords(box, "Gamma");
+    const make = await screen.findByRole("button", { name: "Make This a Field" });
+    await waitFor(() => expect(make).toBeEnabled());
+    fireEvent.click(make);
+    fireEvent.input(await screen.findByLabelText("Field name"), { target: { value: "Word" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make Field" }));
+    const chip = await screen.findByRole("button", { name: /Field Word/ });
+    expect(chip).toBeInTheDocument();
+    expect(box.textContent).toBe("Alpha\nBeta Word");
+    expect(serializeEditor(box)).toBe("Alpha\nBeta ⟦Word⟧");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveCalls).toHaveLength(1));
+    expect(saveCalls[0]!.draft.text).toBe("Alpha\nBeta ⟦Word⟧");
+  });
+
+  it("edit mode: deleting a chip with Backspace then making another field does not throw and keeps the text right", async () => {
+    await openSheet({ mode: "edit", block: makeBlock(), file: "experience-certificate.toml" });
+    const box = await screen.findByRole("textbox", { name: "Block text. You can change the words." });
+    const chip = await screen.findByRole("button", { name: /Field Designation/ });
+    chip.remove();
+    fireEvent.input(box);
+    expect(screen.queryByRole("button", { name: /Field Designation/ })).toBeNull();
+    expect(serializeEditor(box)).not.toContain("Designation");
+    selectWords(box, "school");
+    const make = await screen.findByRole("button", { name: "Make This a Field" });
+    await waitFor(() => expect(make).toBeEnabled());
+    fireEvent.click(make);
+    fireEvent.input(await screen.findByLabelText("Field name"), { target: { value: "Place" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make Field" }));
+    const place = await screen.findByRole("button", { name: /Field Place/ });
+    expect(place).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Field Designation/ })).toBeNull();
+    expect(box.textContent).toContain("at our Place from");
+    expect(box.textContent?.match(/Place/g)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveCalls).toHaveLength(1));
+    expect(saveCalls[0]!.draft.text).toContain("⟦Place⟧");
+    expect(saveCalls[0]!.draft.text).not.toContain("⟦Designation⟧");
+  });
+
+  it("new block mode rebuilds the read-only box after stray input or composition end", async () => {
+    await openSheet(newReq({ text: "Hello world." }));
+    const box = await screen.findByRole("textbox", { name: "Block text" });
+    expect(box.textContent).toBe("Hello world.");
+    box.firstChild!.textContent = "Hallo world.";
+    fireEvent.input(box);
+    expect(box.textContent).toBe("Hello world.");
+    box.firstChild!.textContent = "Héllo world.";
+    fireEvent.compositionEnd(box);
+    expect(box.textContent).toBe("Hello world.");
+  });
+
+  it("⌘↩ with the field popover open makes the field instead of saving the block", async () => {
+    await openSheet(newReq());
+    const box = await screen.findByRole("textbox", { name: "Block text" });
+    selectWords(box, "Anna Weber");
+    const make = await screen.findByRole("button", { name: "Make This a Field" });
+    await waitFor(() => expect(make).toBeEnabled());
+    fireEvent.click(make);
+    const fieldName = await screen.findByLabelText("Field name");
+    fireEvent.input(fieldName, { target: { value: "Name" } });
+    fireEvent.keyDown(fieldName, { key: "Enter", metaKey: true });
+    expect(await screen.findByRole("button", { name: /Field Name/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Field name")).toBeNull();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
+    expect(saveCalls).toHaveLength(0);
+  });
+
+  it("cut state shows the selected text (not the extended range) in one line with an ellipsis when long", async () => {
+    const selected = "participants were #emph[recruited from";
+    const cutCheck = makeCheck({ complete: false, text: "participants were #emph[recruited from the whole pool]", range: { from: 0, to: 51 } });
+    await openSheet({
+      mode: "new",
+      check: cutCheck,
+      projectId: "p1",
+      file: "main.typ",
+      language: "en",
+      selectedText: selected,
+    });
+    const preview = document.querySelector("[data-cut-text]") as HTMLElement;
+    expect(preview.textContent).toBe(selected);
+
+    cleanup();
+    seedBlockSheet(null);
+    openSheet({
+      mode: "new",
+      check: cutCheck,
+      projectId: "p1",
+      file: "main.typ",
+      language: "en",
+      selectedText: `  ${"long selection ".repeat(8)}\nnext line  `,
+    });
+    const longPreview = await waitFor(() => document.querySelector("[data-cut-text]") as HTMLElement);
+    expect(longPreview.textContent).not.toContain("\n");
+    expect(longPreview.textContent?.endsWith("…")).toBe(true);
+  });
+
+  it("language: en+de shows English and German and a new block is saved with the valid tag en", async () => {
+    await openSheet(newReq({}, "en+de"));
+    expect(await screen.findByText("Plain text · English and German")).toBeInTheDocument();
+    expect(screen.queryByText(/en\+de/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveCalls).toHaveLength(1));
+    expect(saveCalls[0]!.draft.language).toBe("en");
+  });
+
+  it("language: an en+de project shows English and German even when the request passes the short tag en", async () => {
+    setProjectsForTests(
+      [{ id: "p1", language: "en+de", title: "Mixed project" } as unknown as ProjectSummary],
+      null,
+    );
+    await openSheet(newReq({}, "en"));
+    expect(await screen.findByText("Plain text · English and German")).toBeInTheDocument();
+    expect(screen.queryByText(/en\+de/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saveCalls).toHaveLength(1));
+    expect(saveCalls[0]!.draft.language).toBe("en");
+  });
+
   it("registers the 19B deep links", () => {
     const codes = new Set(screenCodes());
     for (const code of ["19B", "19B-field", "19B-exists", "19B-cut", "19B-edit"]) {
@@ -547,6 +708,24 @@ describe("quiet line and field text helpers", () => {
     expect(needsLine({ citations: [], images: [], labels: [], commands: [] })).toBe(
       "Needs nothing else from this project.",
     );
+  });
+
+  it("serializeEditor adds no extra line for browser BR or DIV nodes", () => {
+    const root = document.createElement("div");
+    root.innerHTML = "foo<div><br></div>";
+    expect(serializeEditor(root)).toBe("foo\n");
+    root.innerHTML = "foo<div>bar</div><div><br></div>";
+    expect(serializeEditor(root)).toBe("foo\nbar\n");
+    root.innerHTML = "foo<div>bar</div><div>baz</div>";
+    expect(serializeEditor(root)).toBe("foo\nbar\nbaz");
+    root.innerHTML = "foo<br>bar";
+    expect(serializeEditor(root)).toBe("foo\nbar");
+    root.innerHTML = "<div><br></div>Xfoo";
+    expect(serializeEditor(root)).toBe("\nXfoo");
+    root.innerHTML = "foo<div><br></div><div><br></div>";
+    expect(serializeEditor(root)).toBe("foo\n\n");
+    root.innerHTML = "<br>";
+    expect(serializeEditor(root)).toBe("");
   });
 
   it("text helpers keep special characters and rename every marker occurrence", () => {

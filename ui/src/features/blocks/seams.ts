@@ -21,8 +21,14 @@ export type BlockSheetRequest =
       projectId: string;
       /** Project-relative path of the open document. */
       file: string;
-      /** The project's writing language (`en`, `de`, …). */
+      /** The project's writing language (`en`, `de`, `en+de`, …). */
       language: string;
+      /**
+       * What the writer had selected in the editor before `blocks_check`
+       * extended it to a complete range (optional: older callers omit it and
+       * the sheet reads the editor selection, then falls back to `check.text`).
+       */
+      selectedText?: string;
     }
   | {
       mode: "edit";

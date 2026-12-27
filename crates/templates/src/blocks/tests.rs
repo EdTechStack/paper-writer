@@ -721,5 +721,3 @@ fn markers_utf16_gives_the_rust_field_rule_with_utf16_ranges() {
     let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["Name", "Service period"]);
 }
-=======
->>>>>>> basseterre/issue-12-orchestration

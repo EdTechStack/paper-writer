@@ -3,7 +3,7 @@
  *   19B         Save as Block, the seeded certificate block with its fields
  *   19B-field   the words "Assistant Teacher" selected → Name the field
  *   19B-exists  the name is already used → Cancel / Replace / Keep Both
- *   19B-cut     a selection in chapter 3 cuts #figure( in half → Extend Selection
+ *   19B-cut     a selection in chapter 3 cuts a citation in half → Extend Selection
  *   19B-edit    Edit Block for the seeded "Author bio" block
  *
  * Content comes from the seeded demo blocks (`fixtures/demo/blocks.rs`) and
@@ -137,7 +137,7 @@ export function registerBlockSheetScreens() {
   });
 
   registerScreen("19B-cut", {
-    description: "Save as Block: selection cuts #figure( in half → Extend Selection",
+    description: "Save as Block: selection cuts a citation in half → Extend Selection",
     route,
     setup: async (ctx) => {
       const pid = ctx.mainProject?.id;
@@ -153,8 +153,15 @@ export function registerBlockSheetScreens() {
       if (!view) return;
       const doc = view.state.doc.toString();
       const candidates: Array<[number, number]> = [];
+      // A short readable piece of source that cuts a command or bracket.
+      const whileAt = doc.indexOf("While Lattice");
+      const citeAt = doc.indexOf("@abernathy2020selecting", whileAt >= 0 ? whileAt : 0);
+      if (citeAt >= 0) {
+        candidates.push([Math.max(0, citeAt - 13), citeAt + 20]);
+      }
       const figure = doc.indexOf("#figure(");
       if (figure >= 0) {
+        candidates.push([figure, Math.min(doc.length, figure + 38)]);
         candidates.push([figure + 2, figure + 6]);
         candidates.push([figure + 1, figure + 4]);
       }
@@ -172,6 +179,7 @@ export function registerBlockSheetScreens() {
           projectId: pid,
           file,
           language: bootstrap()?.profile.writing_language === "german" ? "de" : "en",
+          selectedText: doc.slice(from, to),
         });
         return;
       }
