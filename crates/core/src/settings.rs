@@ -619,15 +619,9 @@ where
         dropped.push(format!("{name}: expected a table, got {}", value.type_str()));
         return T::default();
     };
-    let Ok(toml::Value::Table(default_fields)) = toml::Value::try_from(T::default()) else {
-        return T::default();
-    };
     let mut accepted = toml::Table::new();
     for (field, raw_value) in raw {
-        if !default_fields.contains_key(field) {
-            continue;
-        }
-        let mut candidate = default_fields.clone();
+        let mut candidate = toml::Table::new();
         candidate.insert(field.clone(), raw_value.clone());
         match candidate.try_into::<T>() {
             Ok(_) => {
@@ -815,6 +809,56 @@ open_after_export = true
         assert_eq!(dropped.len(), 2, "{dropped:?}");
         assert!(dropped.iter().any(|d| d.contains("general.open_last_project_on_launch")));
         assert!(dropped.iter().any(|d| d.contains("editor.font_size")));
+    }
+
+    #[test]
+    fn every_option_field_is_kept_beside_a_bad_value() {
+        let mut s = Settings::default();
+        s.general.default_project_location = Some(PathBuf::from("/tmp/projects"));
+        s.general.last_update_check = Some("2026-12-27T10:00:00+00:00".into());
+        s.general.safe_graphics_auto = Some(SafeGraphicsAuto::Known);
+        s.export.folder = Some(PathBuf::from("/tmp/exports"));
+        s.export.default_preset = Some("review".into());
+        s.library.unpaywall_email = Some("a@b.c".into());
+        s.latex.use_system = Some(PathBuf::from("/opt/tex"));
+        s.onboarding.step = Some("engine".into());
+        s.onboarding.engine = Some("typst".into());
+        s.onboarding.backup_choice = Some("local".into());
+        s.onboarding.pending_repo = Some(PendingRepo {
+            owner: "o".into(),
+            name: "n".into(),
+            private: true,
+            clone_url: "https://example.test/o/n".into(),
+            auto_backup: true,
+        });
+        s.onboarding.library_import =
+            Some(StagedLibraryImport { source: "zotero".into(), path: PathBuf::from("/tmp/zotero"), items: 42 });
+        s.editor.wrap_lines = false;
+        let mut table: toml::Table = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
+        table
+            .get_mut("editor")
+            .unwrap()
+            .as_table_mut()
+            .unwrap()
+            .insert("font_size".into(), toml::Value::String("huge".into()));
+        let text = toml::to_string(&table).unwrap();
+        let (back, dropped) = parse_tolerant(&text);
+        assert_eq!(dropped.len(), 1, "{dropped:?}");
+        assert!(dropped[0].contains("editor.font_size"));
+        assert_eq!(back.general.default_project_location, s.general.default_project_location);
+        assert_eq!(back.general.last_update_check, s.general.last_update_check);
+        assert_eq!(back.general.safe_graphics_auto, s.general.safe_graphics_auto);
+        assert_eq!(back.export.folder, s.export.folder);
+        assert_eq!(back.export.default_preset, s.export.default_preset);
+        assert_eq!(back.library.unpaywall_email, s.library.unpaywall_email);
+        assert_eq!(back.latex.use_system, s.latex.use_system);
+        assert_eq!(back.onboarding.step, s.onboarding.step);
+        assert_eq!(back.onboarding.engine, s.onboarding.engine);
+        assert_eq!(back.onboarding.backup_choice, s.onboarding.backup_choice);
+        assert_eq!(back.onboarding.pending_repo, s.onboarding.pending_repo);
+        assert_eq!(back.onboarding.library_import, s.onboarding.library_import);
+        assert!(!back.editor.wrap_lines);
+        assert_eq!(back.editor.font_size, 13);
     }
 
     #[test]
