@@ -102,9 +102,9 @@ impl ImportState {
     }
 }
 
-/// Everything background work needs (cloneable into tasks).
+/// Everything background work needs (cloneable into tasks). Also used by browser intake.
 #[derive(Clone)]
-struct Env {
+pub(crate) struct Env {
     ctx: Ctx,
     import: Arc<ImportState>,
     settings: Settings,
@@ -117,7 +117,7 @@ struct Env {
 }
 
 impl Env {
-    fn of(state: &AppState) -> Env {
+    pub(crate) fn of(state: &AppState) -> Env {
         Env {
             ctx: Ctx::from_state(state),
             import: state.import.clone(),
@@ -151,11 +151,11 @@ impl Env {
         r
     }
 
-    fn pipeline(&self, root: &Path) -> Pipeline {
+    pub(crate) fn pipeline(&self, root: &Path) -> Pipeline {
         Pipeline { root: root.to_path_buf(), resolver: Arc::new(self.resolver()), tmp_dir: self.cache.join("import") }
     }
 
-    fn options(&self) -> ItemOptions {
+    pub(crate) fn options(&self) -> ItemOptions {
         ItemOptions {
             pattern: self.settings.citations.citekey_pattern.clone(),
             fetch_open_access: self.settings.library.fetch_open_access,
@@ -702,37 +702,25 @@ fn attach_pdf_later(env: &Env, project: ProjectId, root: PathBuf, citekey: Strin
                 let (r, k, f) = (root.clone(), citekey.clone(), file.clone());
                 let res = blocking(move || {
                     let svc = LibraryService::new(&r);
-                    let sha = svc.store_pdf(&f)?;
-                    let pages = pdf::PdfEngine::global().info(&svc.pdf_path(&sha)).map(|i| i.page_count).unwrap_or(0);
-                    svc.update(&k, |paper| {
-                        if !paper.attachments.iter().any(|a| a.sha == sha) {
-                            let primary = paper.attachments.is_empty();
-                            paper.attachments.push(library::model::Attachment {
-                                sha,
-                                pages,
-                                primary,
-                                source_url: Some(url.clone()),
-                                file_name: Some(library::service::file_name_of(&f)),
-                                ..Default::default()
-                            });
-                        }
-                        Ok(())
-                    })
+                    let display = Some(library::service::file_name_of(&f));
+                    svc.add_pdf_to_paper(&k, &f, Some(url.clone()), display)
                 })
                 .await;
                 let _ = std::fs::remove_file(&file);
                 match res {
-                    Ok(_) => {
-                        crate::services::library::changed(
-                            &env.ctx,
-                            project,
-                            &root,
-                            Kind::Updated,
-                            vec![citekey],
-                            false,
-                        )
-                        .await;
-                        spawn_fulltext(&env.ctx, project, root.clone());
+                    Ok(join) => {
+                        if matches!(join, library::service::PdfJoin::Added { .. }) {
+                            crate::services::library::changed(
+                                &env.ctx,
+                                project,
+                                &root,
+                                Kind::Updated,
+                                vec![citekey],
+                                false,
+                            )
+                            .await;
+                            spawn_fulltext(&env.ctx, project, root.clone());
+                        }
                         done.state = PendingState::Done;
                         done.message = None;
                     }

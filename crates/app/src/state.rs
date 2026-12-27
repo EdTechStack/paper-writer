@@ -90,6 +90,8 @@ pub struct AppState {
     pub vcs: Arc<crate::services::vcs::VcsState>,
     /// Issue 7: in-app updates (state machine, scheduler, demo states).
     pub updater: Arc<crate::services::updater::UpdaterService>,
+    /// Issue 14: papers handed over by the browser helper.
+    pub browser_inbox: Arc<crate::services::browser_inbox::BrowserInbox>,
     notifier: OnceLock<Arc<dyn Notifier>>,
 }
 
@@ -151,6 +153,7 @@ impl AppState {
             diff: Arc::default(),
             vcs,
             updater,
+            browser_inbox: Arc::default(),
             notifier: OnceLock::new(),
         })
     }

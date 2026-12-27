@@ -84,7 +84,7 @@ pub struct Pipeline {
     pub tmp_dir: PathBuf,
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> AppResult<T> + Send + 'static) -> AppResult<T> {
+pub(super) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> AppResult<T> + Send + 'static) -> AppResult<T> {
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|e| AppError::internal("Background task failed").with_detail(e.to_string()))?
@@ -123,7 +123,7 @@ pub fn paper_from_meta(meta: &Meta, now: DateTime<Utc>) -> PaperFile {
 }
 
 /// "Abernathy, Dario; Ferraro, Sven" / "Dario Abernathy and Sven Ferraro" / "A, B, C".
-fn authors_from_meta(s: &str) -> Vec<Author> {
+pub(super) fn authors_from_meta(s: &str) -> Vec<Author> {
     let s = s.trim();
     if s.is_empty() {
         return Vec::new();
