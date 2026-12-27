@@ -246,14 +246,7 @@ fn page_lines(pdf: &Path) -> Result<Vec<Vec<String>>> {
 }
 
 fn clean(text: &str) -> String {
-    let mut out = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    // PDFium glues an italic word to the roman word before it at a font change.
-    for (from, to) in
-        [("ofWork", "of Work"), ("ofHistory", "of History"), ("trailsinthe", "trails in the"), ("Onthe", "On the")]
-    {
-        out = out.replace(from, to);
-    }
-    out.trim().to_string()
+    text.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string()
 }
 
 fn between(lines: &[String], start: &str, end: &str) -> Option<String> {
