@@ -9,6 +9,8 @@ export const newProject = {
   "newProject.progress": "New project steps",
   "newProject.sampleNote": "Sample text, not yours.",
   "newProject.suggested": "Suggested from your profile. Sample text, not yours.",
+  "newProject.answers.label": "Your answers",
+  "newProject.answers.click": "Click an answer to change it.",
   "newProject.fromPrefill": "From {source}: kind, {engine} and template are set, so you start here.",
   "newProject.changed": "changed",
   "newProject.setByTemplate": "set by the template",

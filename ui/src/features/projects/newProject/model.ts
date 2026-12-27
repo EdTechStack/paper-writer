@@ -43,6 +43,16 @@ export type PartKey = (typeof ALL_PARTS)[number];
 export const STEPS = ["kind", "about", "engine", "template", "fonts", "cite", "where"] as const;
 export type StepId = (typeof STEPS)[number];
 
+export const STEP_TITLE_KEY = {
+  kind: "newProject.step.kind.title",
+  about: "newProject.step.about.title",
+  engine: "newProject.step.engine.title",
+  template: "newProject.step.template.title",
+  fonts: "newProject.step.fonts.title",
+  cite: "newProject.step.cite.title",
+  where: "newProject.step.where.title",
+} as const;
+
 export type FixedStyle = { id: string; name: string; kind: CitationKind };
 
 export type TemplateMeta = {
