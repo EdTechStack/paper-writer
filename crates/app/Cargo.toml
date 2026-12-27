@@ -86,6 +86,9 @@ zstd.workspace = true
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 tempfile.workspace = true
 semver = "1"
+# Font list + validation (same crates the Typst engine uses through typst-kit).
+fontdb = "0.23"
+ttf-parser = "0.25"
 
 [dev-dependencies]
 tempfile.workspace = true
@@ -96,6 +99,7 @@ rusqlite.workspace = true
 # Updater endpoint test: a mock Tauri app + a real minisign key pair.
 tauri = { workspace = true, features = ["test"] }
 minisign = "0.7"
+flate2.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Same versions Tauri/wry already link (no duplicate objc runtimes). Used for the

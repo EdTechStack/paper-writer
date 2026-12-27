@@ -68,6 +68,7 @@ pub async fn render(state: &AppState, imported: &templates::Imported) -> AppResu
         }
         std::fs::write(path, &file.contents)?;
     }
+    let font_dirs = crate::services::fonts::project_font_dirs(&state.components, &root);
     let runner = latex_host::build::Runner::new(
         dist,
         root,
@@ -80,7 +81,7 @@ pub async fn render(state: &AppState, imported: &templates::Imported) -> AppResu
         Arc::new(Mutex::new(None)),
         Arc::new(AtomicBool::new(false)),
         Duration::from_secs(120),
-        state.components.font_dirs(),
+        font_dirs,
     );
     let outcome = match runner.run(latex_host::build::Mode::Full).await {
         Ok(outcome) if outcome.parsed.fatal || outcome.pdf.is_none() => return Ok(None),

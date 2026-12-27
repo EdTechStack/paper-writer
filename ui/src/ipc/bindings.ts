@@ -148,6 +148,8 @@ export const commands = {
 	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
 	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
+	/**  Font families for New Project (`template_id`) or Document Settings (`project_id`). */
+	fontsList: (projectId: string | null, templateId: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId })),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -1852,6 +1854,42 @@ export type FixAction =
 { kind: "create-file"; path: string };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
+
+/**  One font family in `fonts_list`. */
+export type FontFamilyInfo = {
+	name: string,
+	/**  In the template's `[typography] body_font` list. */
+	typical: boolean,
+	/**  Shipped with the installed `fonts-thesis` package. */
+	bundled: boolean,
+	/**  Stored in the project's `fonts/` folder. */
+	in_project: boolean,
+	/**  Found in this computer's font folders. */
+	installed: boolean,
+	files: FontFiles,
+};
+
+/**
+ *  File names of one family's four usual faces (the files in `fonts/` when the
+ *  font lives in the project, else the font folder / system file name).
+ */
+export type FontFiles = {
+	regular: string | null,
+	bold: string | null,
+	italic: string | null,
+	bold_italic: string | null,
+};
+
+/**  `fonts_list`: families, the fixed-font reason (if any) and sizes allowed. */
+export type FontsList = {
+	families: FontFamilyInfo[],
+	/**  Template's usual families in template order. */
+	typical: string[],
+	/**  `Some` when the template cannot use a chosen font (pdfLaTeX or fixed font). */
+	fixed: string | null,
+	/**  Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class). */
+	sizes: (number | null)[],
+};
 
 export type FormField = {
 	/**  Key in `config` (`title`, `first-assessor`). */

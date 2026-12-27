@@ -101,6 +101,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::new_project::new_project_default_engine,
             commands::new_project::new_project_preview,
             commands::new_project::new_project_preview_close,
+            commands::fonts::fonts_list,
             commands::components::components_status,
             commands::components::components_plan,
             commands::components::components_install,
