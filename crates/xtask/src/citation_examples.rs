@@ -80,6 +80,7 @@ pub fn generate(root: &Path) -> Result<String> {
 }
 
 /// Typst-only JSON (no TeX needed; used by tests that do not run TeX).
+#[cfg(test)]
 fn generate_typst_only(root: &Path) -> Result<String> {
     let engines = Engines { typst: typst_examples(root)?, latex: BTreeMap::new() };
     let mut out = serde_json::to_string_pretty(&engines)?;
@@ -109,7 +110,7 @@ fn latex_examples(bin: &Path) -> Result<BTreeMap<String, Examples>> {
     let mut out = BTreeMap::new();
     for style in tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()) {
         let biblatex = style.biblatex.as_ref().context("biblatex style")?;
-        let examples = one_latex_style(bin, &style.id, &biblatex.style, style.kind)?;
+        let examples = one_latex_style(bin, &biblatex.style, style.kind)?;
         out.insert(style.id, examples);
     }
     Ok(out)
@@ -126,7 +127,11 @@ fn run_tool(bin: &Path, dir: &Path, program: &str, args: &[&str]) -> Result<()> 
         .status()
         .with_context(|| format!("start {program}"))?;
     if !status.success() && program != "biber" {
-        bail!("{program} failed in {}", dir.display());
+        let log = std::fs::read_to_string(dir.join("main.log")).unwrap_or_default();
+        let tail: Vec<&str> = log.lines().rev().take(25).collect();
+        let mut tail = tail.into_iter().rev().collect::<Vec<_>>();
+        tail.reverse();
+        bail!("{program} failed in {}:\n{}", dir.display(), tail.join("\n"));
     }
     Ok(())
 }
@@ -149,12 +154,9 @@ fn page_lines(pdf: &Path) -> Result<Vec<Vec<String>>> {
 fn clean(text: &str) -> String {
     let mut out = text.split_whitespace().collect::<Vec<_>>().join(" ");
     // PDFium glues an italic word to the roman word before it at a font change.
-    for (from, to) in [
-        ("ofWork", "of Work"),
-        ("ofHistory", "of History"),
-        ("trailsinthe", "trails in the"),
-        ("Onthe", "On the"),
-    ] {
+    for (from, to) in
+        [("ofWork", "of Work"), ("ofHistory", "of History"), ("trailsinthe", "trails in the"), ("Onthe", "On the")]
+    {
         out = out.replace(from, to);
     }
     out.trim().to_string()
@@ -168,25 +170,25 @@ fn between(lines: &[String], start: &str, end: &str) -> Option<String> {
 }
 
 fn footnote_line(lines: &[String], needle: &str) -> Option<String> {
-    lines
-        .iter()
-        .map(|l| clean(l))
-        .find(|l| !l.contains("XX") && l.contains(needle))
+    lines.iter().map(|l| clean(l)).find(|l| !l.contains("XX") && l.contains(needle))
 }
 
-fn one_latex_style(
-    bin: &Path,
-    id: &str,
-    biblatex: &str,
-    kind: tw_core::citation::CitationKind,
-) -> Result<Examples> {
+fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::CitationKind) -> Result<Examples> {
     use tw_core::citation::CitationKind::*;
     let notes = kind == Notes;
     let dir = tempfile::tempdir()?;
     std::fs::write(dir.path().join("refs.bib"), SOURCES)?;
-    let cite = if notes { r"\footcite" } else { r"\autocite" };
+    let cite = r"\autocite";
+    let bib = if biblatex == "chicago-authordate" {
+        r"\usepackage[backend=biber,authordate]{biblatex-chicago}".to_string()
+    } else if biblatex == "chicago-notes" {
+        r"\usepackage[backend=biber,notes]{biblatex-chicago}".to_string()
+    } else {
+        let sorting = if matches!(biblatex, "ieee" | "numeric") { "none" } else { "nyt" };
+        format!(r"\usepackage[backend=biber,style={biblatex},sorting={sorting}]{{biblatex}}")
+    };
     let preamble = format!(
-        r"\documentclass{{article}}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{{geometry}}\pagestyle{{empty}}\usepackage[backend=biber,style={biblatex},sorting=nyt]{{biblatex}}\addbibresource{{refs.bib}}\begin{{document}}"
+        r"\documentclass{{article}}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{{geometry}}\pagestyle{{empty}}{bib}\addbibresource{{refs.bib}}\begin{{document}}"
     );
     let reset1 = if notes { r"\setcounter{footnote}{1}" } else { "" };
     let reset0 = if notes { r"\setcounter{footnote}{0}" } else { "" };
@@ -213,10 +215,12 @@ fn one_latex_style(
     let single_text = between(page(0), "XXSINGLEXX", "XXENDXX").context("single citation marker")?;
     let multi_text = between(page(1), "XXMULTIXX", "XXENDXX").context("multi citation marker")?;
     let quote_text = between(page(2), "XXQUOTEXX", "XXENDXX").context("quote citation marker")?;
-    let list_text = between(page(3), "XXLISTXX", "\0").or_else(|| {
-        let all = page(3).join(" ");
-        all.split_once("XXLISTXX").map(|(_, rest)| clean(rest))
-    }).context("list marker")?;
+    let list_text = between(page(3), "XXLISTXX", "\0")
+        .or_else(|| {
+            let all = page(3).join(" ");
+            all.split_once("XXLISTXX").map(|(_, rest)| clean(rest))
+        })
+        .context("list marker")?;
 
     let single = if notes {
         let line = footnote_line(page(0), "Khan").context("single footnote")?;
@@ -296,7 +300,13 @@ fn page_span(text: &str, page: &str) -> Option<(usize, usize)> {
     None
 }
 
-fn citation_parts(text: &str, families: &[&str], year: &str, page: &str, kind: tw_core::citation::CitationKind) -> Vec<ExamplePart> {
+fn citation_parts(
+    text: &str,
+    families: &[&str],
+    year: &str,
+    page: &str,
+    kind: tw_core::citation::CitationKind,
+) -> Vec<ExamplePart> {
     use tw_core::citation::CitationKind::*;
     let mut out = Vec::new();
     if matches!(kind, Numeric) && text.trim_start().starts_with('[') {
@@ -334,12 +344,15 @@ fn notes_citation_parts(line: &str, family: &str) -> Vec<ExamplePart> {
     let mut out = Vec::new();
     let line = clean(line);
     let digits = line.chars().take_while(char::is_ascii_digit).count();
-    if digits > 0 {
+    let (body_start, mark) = if digits > 0 {
         push_part(&mut out, &line[..digits], None, None, Some(true));
-        push_part(&mut out, &line[digits..digits + 1.min(line.len() - digits)], None, None, None);
-    }
-    let body_start = (digits + usize::from(line[digits..].starts_with(' '))).min(line.len());
-    let body = &line[body_start..];
+        push_part(&mut out, " ", None, None, None);
+        (digits, &line[..digits])
+    } else {
+        (0, "")
+    };
+    let _ = mark;
+    let body = line[body_start..].trim_start_matches(['.', ' ', '\u{a0}']);
     let who_end = body.find(", ").or_else(|| body.find("，“")).unwrap_or(body.len());
     let who = &body[..who_end];
     push_part(&mut out, who, Some("who"), None, None);
@@ -348,36 +361,42 @@ fn notes_citation_parts(line: &str, family: &str) -> Vec<ExamplePart> {
     out
 }
 
-fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str, family: &str) {
-    let _ = family;
+struct Mark<'a> {
+    start: usize,
+    end: usize,
+    part: Option<&'a str>,
+    italic: Option<bool>,
+    sup: Option<bool>,
+}
+
+fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str, _family: &str) {
     let italic = ["On Office Letters", "Paper Trails in the Modern Office", "Paper trails in the modern office"];
-    let mut marks: Vec<(usize, usize, Option<&str>, Option<bool>, Option<bool>)> = Vec::new();
+    let mut marks: Vec<Mark> = Vec::new();
     for title in italic {
         if let Some(at) = rest.find(title) {
-            marks.push((at, at + title.len(), None, Some(true), None));
+            marks.push(Mark { start: at, end: at + title.len(), part: None, italic: Some(true), sup: None });
             break;
         }
     }
     for year in ["2018", "2020"] {
         if let Some(at) = rest.find(year) {
-            marks.push((at, at + year.len(), Some("year"), None, None));
+            marks.push(Mark { start: at, end: at + year.len(), part: Some("year"), italic: None, sup: None });
             break;
         }
     }
     // The part after the year includes the punctuation Chicago puts after it (as Typst does).
-    if let Some((y_at, y_end, _, _, _)) = marks.iter().find(|m| m.2 == Some("year")).copied() {
-        marks.push((y_end, rest.len(), Some("page"), None, None));
-        let _ = y_at;
+    if let Some(y_end) = marks.iter().find(|m| m.part == Some("year")).map(|m| m.end) {
+        marks.push(Mark { start: y_end, end: rest.len(), part: Some("page"), italic: None, sup: None });
     }
-    marks.sort_by_key(|m| m.0);
+    marks.sort_by_key(|m| m.start);
     let mut pos = 0;
-    for (start, end, part, italic, sup) in marks {
-        if start < pos {
+    for mark in marks {
+        if mark.start < pos {
             continue;
         }
-        push_part(out, &rest[pos..start], None, None, None);
-        push_part(out, &rest[start..end], part, italic, sup);
-        pos = end;
+        push_part(out, &rest[pos..mark.start], None, None, None);
+        push_part(out, &rest[mark.start..mark.end], mark.part, mark.italic, mark.sup);
+        pos = mark.end;
     }
     push_part(out, &rest[pos..], None, None, None);
 }
@@ -393,18 +412,23 @@ fn list_parts(text: &str) -> Vec<ExamplePart> {
         text = text[end + 1..].to_string();
     }
     let title = "On Office Letters";
-    let title_at = text.find(title);
+    let title_at = find_ci(&text, title);
     let year_at = text.find("2018");
-    let before_title = title_at.or(year_at).unwrap_or(text.len());
-    let head = &text[..before_title];
+    let first_field = match (title_at, year_at) {
+        (Some(t), Some(y)) => t.min(y),
+        (Some(t), None) => t,
+        (None, Some(y)) => y,
+        (None, None) => text.len(),
+    };
+    let head = &text[..first_field];
     if let Some(dot) = head.find(". ") {
         push_part(&mut out, &text[..dot], Some("who"), None, None);
-        push_part(&mut out, &text[dot..dot + 1], None, None, None);
+        push_part(&mut out, &text[dot..first_field], None, None, None);
     } else if let Some(comma) = head.find(", ") {
         push_part(&mut out, &text[..comma], Some("who"), None, None);
-        push_part(&mut out, &text[comma..comma + 1], None, None, None);
+        push_part(&mut out, &text[comma..first_field], None, None, None);
     } else {
-        push_part(&mut out, &text[..before_title], None, None, None);
+        push_part(&mut out, head, None, None, None);
     }
     let mut marks: Vec<(usize, usize, Option<&str>, Option<bool>)> = Vec::new();
     if let Some(at) = title_at {
@@ -414,7 +438,7 @@ fn list_parts(text: &str) -> Vec<ExamplePart> {
         marks.push((at, at + 4, Some("year"), None));
     }
     marks.sort_by_key(|m| m.0);
-    let mut cursor = before_title;
+    let mut cursor = first_field;
     for (start, end, part, italic) in marks {
         if start < cursor {
             continue;
@@ -425,6 +449,12 @@ fn list_parts(text: &str) -> Vec<ExamplePart> {
     }
     push_part(&mut out, &text[cursor..], None, None, None);
     out
+}
+
+fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
+    let lower = haystack.to_lowercase();
+    let n = needle.to_lowercase();
+    lower.find(&n)
 }
 
 fn typst_examples(root: &Path) -> Result<BTreeMap<String, Examples>> {
@@ -656,6 +686,33 @@ mod tests {
         let generated = generate(&root()).unwrap();
         let on_disk = std::fs::read_to_string(root().join(EXAMPLES_PATH)).unwrap_or_default();
         assert_eq!(on_disk, generated, "run `cargo xtask citation-examples`");
+        let engines: Engines = serde_json::from_str(&generated).unwrap();
+        let latex = &engines.latex;
+        assert_eq!(
+            latex.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["alphabetic", "apa", "authoryear", "chicago-author-date", "chicago-notes", "ieee", "mla", "numeric"]
+        );
+        let text = |style: &str, key: &str| -> String {
+            let parts = match key {
+                "single" => &latex[style].single,
+                "multi" => &latex[style].multi,
+                "quote" => &latex[style].quote,
+                "list" => &latex[style].list,
+                _ => panic!("unknown example {key}"),
+            };
+            parts.iter().map(|p| p.text.as_str()).collect()
+        };
+        assert_eq!(text("apa", "single"), "(Khan, 2018, p. 4)");
+        assert_eq!(text("ieee", "single"), "[1, p. 4]");
+        assert_eq!(text("ieee", "multi"), "[2, p. 450]");
+        assert_eq!(text("chicago-author-date", "single"), "(Khan 2018, 4)");
+        assert_eq!(text("mla", "single"), "(Khan 4)");
+        assert_eq!(text("authoryear", "single"), "(Khan 2018, p. 4)");
+        assert_eq!(text("numeric", "multi"), "[2, p. 450]");
+        assert!(text("alphabetic", "single").starts_with("[Kha18"));
+        assert!(text("chicago-notes", "single").starts_with("1 Rahim Khan, "), "{}", text("chicago-notes", "single"));
+        assert!(text("ieee", "list").starts_with("[1] R. Khan"));
+        assert!(text("apa", "list").contains("On office letters"));
     }
 
     #[test]

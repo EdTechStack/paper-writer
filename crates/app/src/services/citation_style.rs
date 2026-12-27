@@ -359,7 +359,11 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
         None => biblatex_id(&raw),
     };
     let engine_style = citation::style_by_id(&id).and_then(|st| st.typst_name).unwrap_or_else(|| id.clone());
-    let name = own_or_builtin_name(session.root(), &id);
+    let name = template
+        .as_ref()
+        .and_then(|t| t.fixed_citation_style_name())
+        .map(str::to_string)
+        .unwrap_or_else(|| own_or_builtin_name(session.root(), &id));
     Ok(DocumentStyle { id, name, engine_style, set_by_template })
 }
 
@@ -375,19 +379,7 @@ pub async fn picker(state: &AppState, project_id: ProjectId) -> AppResult<citati
             .map(|(m, _)| m);
     let style = document_style(state, project_id).await?;
     let set_by_template = template.as_ref().is_some_and(|t| t.fixed_citation_style().is_some());
-    let fallback_kind = || {
-        template
-            .as_ref()
-            .and_then(|t| t.fixed_citation_style())
-            .map(|fixed| {
-                if fixed == "plainnat" {
-                    citation::CitationKind::AuthorDate
-                } else {
-                    citation::CitationKind::AuthorDate
-                }
-            })
-            .unwrap_or(citation::CitationKind::AuthorDate)
-    };
+    let fallback_kind = || citation::CitationKind::AuthorDate;
     let mut styles: Vec<citation::PickerStyle> = Vec::new();
     let mut own_files: Vec<StyleFile> = Vec::new();
     if manifest.engine.kind == EngineKind::Typst {

@@ -44,6 +44,7 @@ target = { command = "date" }
 
 [typography]
 fixed_citation_style = "plainnat"
+fixed_citation_style_name = "ACL"
 
 [scaffold]
 files = ["twacl.sty", "refs.bib", "figures/.gitkeep"]

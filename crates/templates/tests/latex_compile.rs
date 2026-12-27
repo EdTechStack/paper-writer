@@ -296,3 +296,67 @@ fn generated_chapter_files_use_the_class_heading() {
     let section = acl.files.iter().find(|f| f.path == Path::new("chapters/01-introduction.tex")).unwrap();
     assert!(std::str::from_utf8(&section.contents).unwrap().starts_with("\\section{Introduction}"));
 }
+
+/// Issue 11 §2/§7: every LaTeX citation style compiles in the LaTeX Thesis with
+/// a page citation in English and German.
+#[test]
+fn every_latex_style_compiles_with_a_page_citation_in_english_and_german() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX style compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let expected_en: &[(&str, &str)] = &[
+        ("apa", "(Khan, 2018, p. 4)"),
+        ("ieee", "[1, p. 4]"),
+        ("chicago-author-date", "(Khan 2018, 4)"),
+        ("chicago-notes", "Rahim Khan"),
+        ("mla", "(Khan 4)"),
+        ("authoryear", "(Khan 2018, p. 4)"),
+        ("numeric", "[1, p. 4]"),
+        ("alphabetic", "[Kha18, p. 4]"),
+    ];
+    for (style, expected) in expected_en {
+        for language in [Language::En, Language::De] {
+            let mut r = request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language);
+            r.params.citation_style = Some((*style).into());
+            let scaffold = scaffold_project(&r).unwrap();
+            let tmp = tempfile::tempdir().unwrap();
+            write(&scaffold, tmp.path());
+            std::fs::write(
+                tmp.path().join("refs.bib"),
+                "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  address = {Dhaka},\n  year = {2018},\n}\n",
+            )
+            .unwrap();
+            let chapter = tmp.path().join("chapters/01-introduction.tex");
+            let mut text = std::fs::read_to_string(&chapter).unwrap();
+            text.push_str("\nA page citation \\autocite[4]{khan2018}.\n");
+            std::fs::write(&chapter, text).unwrap();
+            compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+                .unwrap_or_else(|e| panic!("{style} {language:?}: {e}"));
+            let log = std::fs::read_to_string(tmp.path().join("main.log")).unwrap_or_default();
+            assert!(
+                !log.contains("Undefined control sequence"),
+                "{style} {language:?}: undefined command\n{}",
+                tail(&tmp.path().join("main.log"))
+            );
+            assert!(
+                !log.contains("Package biblatex Error"),
+                "{style} {language:?}: biblatex error\n{}",
+                tail(&tmp.path().join("main.log"))
+            );
+            let pdf = tmp.path().join("main.pdf");
+            let pages = pdf::PdfEngine::global().full_text(&pdf).expect("read PDF text");
+            let joined = pages.join("\n");
+            let flat: String = joined.chars().filter(|c| !c.is_whitespace()).collect();
+            let expected_flat: String = expected.chars().filter(|c| !c.is_whitespace()).collect();
+            if language == Language::En {
+                assert!(flat.contains(&expected_flat), "{style} en: expected {expected:?} in:\n{joined}");
+            } else {
+                assert!(
+                    joined.contains("Khan") && joined.contains('4'),
+                    "{style} de: page citation missing in:\n{joined}"
+                );
+            }
+        }
+    }
+}

@@ -1194,7 +1194,7 @@ mod tests {
         let c = scaffold_project(&r).unwrap();
         assert_eq!(scaffold_hash(&a), 12069280384884877403);
         assert_eq!(scaffold_hash(&b), 1365352378629888595);
-        assert_eq!(scaffold_hash(&c), 9762634312493524663);
+        assert_eq!(scaffold_hash(&c), 9791928105944920093);
     }
 
     #[test]

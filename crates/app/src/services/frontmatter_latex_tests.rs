@@ -535,6 +535,7 @@ async fn publisher_templates_lock_their_citation_style() {
         let style = crate::services::citation_style::document_style(&d.state, d.id).await.unwrap();
         assert!(style.set_by_template, "{template}");
         assert_eq!(style.id, fixed, "{template}");
+        assert_eq!(style.name, if template == "acl-paper" { "ACL" } else { "IEEE" }, "{template}");
         let before = read(&d.root, "main.tex");
         let err = crate::services::citation_style::set_style(&d.state, d.id, "apa").await.unwrap_err();
         assert!(err.message.contains("sets the citation style"), "{}", err.message);
@@ -542,6 +543,9 @@ async fn publisher_templates_lock_their_citation_style() {
         let picker = crate::services::citation_style::picker(&d.state, d.id).await.unwrap();
         assert!(picker.set_by_template, "{template}");
         assert_eq!(picker.current, fixed, "{template}");
+        let current = picker.styles.iter().find(|s| s.current).unwrap();
+        assert_eq!(current.name, if template == "acl-paper" { "ACL" } else { "IEEE" }, "{template}");
+        assert_ne!(current.name, "plainnat", "{template}");
         assert!(picker.styles.iter().all(|s| s.set_by_template), "{template}");
         assert_eq!(picker.styles.iter().filter(|s| s.current).count(), 1, "{template}");
         assert!(picker.own_files.is_empty(), "{template}");
