@@ -38,9 +38,11 @@ place, `ui/src/shell/keyText.ts`; Rust stores it as text and turns it into an ac
 | `menu_set_shortcuts(items: { id, keys: string \| null }[])` | Mac menu (rebuilt, see below); an unreadable text is an error, never dropped; no-op elsewhere | native |
 | `keyboard_layout() -> KeyboardLayout { source, shape: "ansi" \| "iso" \| "jis", keys: { code, label, shifted }[] }` | the real layout; `source: "fallback"` = US labels | native |
 | `project_settings_get(project_id) -> ProjectSettings` | kind, field, due, page limit, status, folder, engine, overrides | settings-core |
-| `project_settings_update(project_id, patch) -> ProjectSettings` | writes `thesis.toml`; an override set to `null` = use the general setting | settings-core |
+| `project_settings_update(project_id, change) -> ProjectSettings` | one change (`{ setting: "due", value: "2027-03-15" }`) in `thesis.toml`; an override with `value: null` = use the general setting | settings-core |
 
-`settings_update` never touches `[shortcuts]`: a settings page with an old copy must not undo a changed key.
+`Bootstrap.shortcuts` holds the same changes for the first paint (native). `Settings.shortcuts` is the raw `[shortcuts]` table, so all places that write
+`settings.toml` keep it; it is not in the UI type. `settings_update` always keeps the stored table: a settings page with an old copy must not undo a
+changed key.
 Project overrides in `thesis.toml`: `[writing] spell_languages = ["de_DE"]`; the default export stays the existing `default = true` in
 `[[export.presets]]`. "Use general setting" clears the mark and keeps the user's own presets.
 
@@ -64,6 +66,27 @@ capture-phase listener that calls `preventDefault` the page saw all 160, and the
 One design agent, in this order, in one new row at **y 23360**, starting at x 0. Issues 11 (y 20880) and 12 (y 22120) add rows at the same
 time: check that yours is free. Codes `20A` to `20M` are reserved for this issue. Duplicate the closest board, same 1520×930 frame. Side frames
 beside a board hold states and exact values.
+
+**Approved by the owner 2026-12-27** (gate 2). File `01M6KMWEXRH83MJCS6E719RBDK`, page `p-C-0`, row at y 23360. Pictures:
+`.context/13/design/<code>.png` and side frames `<code>-notes.png` in the lead worktree `/Users/juliusluckefahr/conductor/workspaces/paper-writer/tel-aviv`.
+| Code | Board | Code | Board |
+|---|---|---|---|
+| 20A | a3BEM | 20H | a3HB7 |
+| 20B | a3CGS | 20I | a3HTD |
+| 20C | a3DA5 | 20J | a3IDL |
+| 20D | a3E36 | 20K | a3IVF |
+| 20E | a3EWR | 20L | a3J9Y |
+| 20F | a3FVN | 20M | a3JPS |
+| 20G | a3GKF | | |
+
+"Writing language" moves from Account to "New projects" (owner). It stays in `profile.toml`.
+
+**Values (keyboard).** Outline of a used key 1.5 px inset: General `#2F6BEB`, Navigation `#2E8A7A`, Writing `#B04A9B`, Research `#F08C00`, History
+`#2BAE4F` (make tokens, reuse existing ones where they are equal). Radius 6, gap 6. Free key: `0 0 0 .5px #00000029, 0 1px 0 #0000001F`. Fixed key: fill
+`#ECEDF0`, letter `#8E8E93`, name `#77777C`, no shadow, no lock. Name 10/12 px, weight 590, `#6E6E73` (long names 9 to 9.5). Letter 12.5 px (11.5 for longer
+labels), weight 510, used `#1D1D1F`, free `#3A3A3C`. Key width: 1u = (keyboard width + 6) / 14.5 - 6; wider keys = units x (1u + 6) - 6.
+Panel on this page: 1300x882 in the 1520x930 window, sidebar 220, side padding 44, keyboard 976 wide, key height 48, F row 28. In a 1100 px window: panel
+1060x680, sidebar with icons only (56), padding 28, keyboard 932, key height 40, F row 24. Switch below a window width of about 1240 px.
 
 **Owner round 1 (2026-12-27)** is in the issue file ("Gate 2, first round") and applies to every board.
 
@@ -90,8 +113,7 @@ effect (F6), the PC menu bar follows.
 
 ### native (wave 1)
 Outcome: §2, the Mac menu (F2), the ⌘K list (F3), `keyboard_layout()` on three systems, a settings file with one bad value keeps all others (F7).
-- Owns: `crates/app/src/{menu,keyboard_layout,devinput}.rs`, `commands/{shortcuts,keyboard}.rs`, the shortcut part of `core/settings.rs` and
-  `state.rs`, `crates/search/src/providers.rs`.
+- Owns: `crates/app/src/{menu,keyboard_layout,devinput,state}.rs`, `commands/{shortcuts,settings,app}.rs`, the shortcut part of `core/settings.rs`, `crates/search/src/providers.rs`.
 - `devinput::key` learns modifiers and goes through `NSApplication::sendEvent`, so tests reach the menu like a real key.
 - Tests: bad and unknown entries stay in the file and change nothing else; layouts ABC-QWERTZ, US, French AZERTY on the Mac; accelerator parser.
 

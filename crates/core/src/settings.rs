@@ -16,6 +16,11 @@ pub struct Settings {
     /// Settings › LaTeX (Issue 6 §3.1).
     pub latex: LatexSettings,
     pub onboarding: OnboardingState,
+    /// `[shortcuts]`: the user's own keys, only what differs from the standard (Issue 13 §2).
+    /// Raw TOML, so an entry this version can't read stays in the file. The UI never gets or
+    /// sends it with the settings: `shortcuts_get` / `shortcuts_set` own it.
+    #[specta(skip)]
+    pub shortcuts: toml::Table,
     /// `RUST_LOG`-style filter (e.g. `info,engine_host=debug`). Debugging aid.
     pub log_filter: String,
 }
@@ -30,6 +35,7 @@ impl Default for Settings {
             library: LibrarySettings::default(),
             latex: LatexSettings::default(),
             onboarding: OnboardingState::default(),
+            shortcuts: toml::Table::new(),
             log_filter: "info".into(),
         }
     }

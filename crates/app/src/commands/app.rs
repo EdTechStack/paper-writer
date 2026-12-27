@@ -18,6 +18,8 @@ const CACHE_FILE: &str = "bootstrap.json";
 pub struct Bootstrap {
     pub profile: Profile,
     pub settings: Settings,
+    /// The user's own shortcuts, so the first paint already shows the right keys.
+    pub shortcuts: crate::commands::shortcuts::ShortcutChanges,
     pub recent_project: Option<ProjectSummary>,
     pub components: components::ComponentsOverview,
     pub github: Option<github::GithubAccount>,
@@ -82,6 +84,8 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
     let out = Ok(Bootstrap {
         profile: state.profile(),
         settings: state.settings(),
+        // LATER(issue-13): slice `native` fills this from `[shortcuts]`.
+        shortcuts: Default::default(),
         recent_project: state.store.recent_project()?,
         components: crate::commands::components::overview(&state),
         github: state.github.account(),

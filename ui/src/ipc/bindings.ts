@@ -127,6 +127,22 @@ export const commands = {
 	settingsUpdate: (settings: Settings) => typedError<Settings, AppError>(__TAURI_INVOKE("settings_update", { settings })),
 	profileGet: () => typedError<Profile, AppError>(__TAURI_INVOKE("profile_get")),
 	profileUpdate: (profile: Profile) => typedError<Profile, AppError>(__TAURI_INVOKE("profile_update", { profile })),
+	/**  What the user changed. Entries that can't be read are left out (they stay in the file). */
+	shortcutsGet: () => typedError<{ [key in string]: string[] }, AppError>(__TAURI_INVOKE("shortcuts_get")),
+	/**
+	 *  Change some commands: `None` = back to standard, `[]` = no shortcut. Returns all changes and
+	 *  emits [`ShortcutsChanged`].
+	 */
+	shortcutsSet: (changes: { [key in string]: string[] | null }) => typedError<{ [key in string]: string[] }, AppError>(__TAURI_INVOKE("shortcuts_set", { changes })),
+	/**
+	 *  The keys the Mac menu bar shows and answers to. A text that can't be read is an error, never
+	 *  dropped. Without a menu bar (Windows, Linux) this does nothing.
+	 */
+	menuSetShortcuts: (items: MenuShortcut[]) => typedError<null, AppError>(__TAURI_INVOKE("menu_set_shortcuts", { items })),
+	keyboardLayout: () => typedError<KeyboardLayout, AppError>(__TAURI_INVOKE("keyboard_layout")),
+	projectSettingsGet: (projectId: string) => typedError<ProjectSettings, AppError>(__TAURI_INVOKE("project_settings_get", { projectId })),
+	/**  Write one setting to the project's `thesis.toml`; returns the settings as they are now. */
+	projectSettingsUpdate: (projectId: string, change: ProjectSettingChange) => typedError<ProjectSettings, AppError>(__TAURI_INVOKE("project_settings_update", { projectId, change })),
 	projectsList: (filter: ProjectFilter, sort: ProjectSort) => typedError<ProjectList, AppError>(__TAURI_INVOKE("projects_list", { filter, sort })),
 	/**  00C Create: scaffold → folder → registry → git (→ GitHub repo + background push). */
 	projectsCreate: (params: CreateProjectParams) => typedError<ProjectSummary, AppError>(__TAURI_INVOKE("projects_create", { params })),
@@ -586,6 +602,7 @@ export const events = {
 	notesChanged: makeEvent<NotesChanged, NotesChanged>("notes://changed"),
 	outlineChanged: makeEvent<OutlineChanged, OutlineChanged>("outline://changed"),
 	projectsChanged: makeEvent<ProjectsChanged, ProjectsChanged>("projects://changed"),
+	settingsShortcuts: makeEvent<ShortcutsChanged, ShortcutsChanged>("settings://shortcuts"),
 	updaterChanged: makeEvent<UpdaterChanged, UpdaterChanged>("updater://changed"),
 	vcsBackup: makeEvent<BackupStatusEvent, BackupStatusEvent>("vcs://backup"),
 	vcsHistory: makeEvent<HistoryChanged, HistoryChanged>("vcs://history"),
@@ -783,6 +800,8 @@ export type BibTool = "biber" | "bibtex" | "none";
 export type Bootstrap = {
 	profile: Profile,
 	settings: Settings,
+	/**  The user's own shortcuts, so the first paint already shows the right keys. */
+	shortcuts: { [key in string]: string[] },
 	recent_project: ProjectSummary | null,
 	components: ComponentsOverview,
 	github: GithubAccount | null,
@@ -2111,6 +2130,14 @@ export type Jump =
 /**  UTF-16 offset in a project file (package files are not jumped to). */
 { kind: "source"; path: string; offset: number; line: number; col: number } | { kind: "url"; url: string } | { kind: "position"; page: number; x_pt: number | null; y_pt: number | null };
 
+export type KeyboardLayout = {
+	source: LayoutSource,
+	shape: KeyboardShape,
+	keys: LayoutKey[],
+};
+
+export type KeyboardShape = "ansi" | "iso" | "jis";
+
 /**  Is the sign-in saved, and if not, why? */
 export type KeyringAccess = 
 /**  Saved, or nothing known that stands in the way. */
@@ -2205,6 +2232,24 @@ export type LatexStatus = {
 	/**  Titles of projects pinned to the managed TeX (Remove is refused while non-empty). */
 	pinned_by: string[],
 };
+
+/**  One key that types a sign. */
+export type LayoutKey = {
+	/**  Physical key as `KeyboardEvent.code` names it (`KeyZ`, `BracketLeft`). */
+	code: string,
+	/**  What it types alone (`y` on a German keyboard for `KeyZ`). */
+	label: string,
+	/**  What it types with Shift. */
+	shifted: string,
+};
+
+export type LayoutSource = 
+/**  Asked from the system. */
+"system" | 
+/**  The system can't say (some Wayland or remote setups): US labels. */
+"fallback" | 
+/**  `--screen`: always the same German keyboard, so pictures are equal on every computer. */
+"fixed";
 
 export type LibraryChangeKind = 
 /**  New papers (rows get the "NEW" badge + accent flash). */
@@ -2348,6 +2393,12 @@ export type MarkerDto = {
 /**  A native menu item or global shortcut was triggered; the UI dispatches the same action. */
 export type MenuAction = {
 	id: string,
+};
+
+/**  One item of the Mac menu bar; `keys: None` = no shortcut. */
+export type MenuShortcut = {
+	id: string,
+	keys: string | null,
 };
 
 export type MetadataSource = "arxiv" | "crossref" | "semantic-scholar" | "pdf" | "bibtex" | "zotero";
@@ -3078,6 +3129,22 @@ export type ProjectList = {
 	counts: ProjectCounts,
 };
 
+/**  One changed setting; for the two overrides `None` = use the general setting again. */
+export type ProjectSettingChange = { setting: "kind"; value: ProjectKind } | { setting: "field"; value?: string | null } | { setting: "due"; value?: string | null } | { setting: "page_limit"; value?: number | null } | { setting: "status"; value: ProjectStatus } | { setting: "spell_languages"; value?: string[] | null } | { setting: "default_preset"; value?: string | null };
+
+export type ProjectSettings = {
+	kind: ProjectKind,
+	field: string | null,
+	due: string | null,
+	page_limit: number | null,
+	status: ProjectStatus,
+	folder: string,
+	/**  Spell-check languages only for this project; `None` = same as all projects. */
+	spell_languages: string[] | null,
+	/**  Default export only for this project (preset id); `None` = same as all projects. */
+	default_preset: string | null,
+};
+
 export type ProjectSort = "recent" | "due-date" | "alphabetical";
 
 export type ProjectStatus = "writing" | "submitted" | "archived";
@@ -3502,6 +3569,11 @@ export type Severity =
 "warning" | 
 /**  Red dot. */
 "error";
+
+/**  The user's shortcuts changed; every window follows at once. */
+export type ShortcutsChanged = {
+	shortcuts: { [key in string]: string[] },
+};
 
 /**  05A Source compare pane (CodeMirror merge view, unified + word-level). */
 export type SourceDiffDto = {

@@ -51,6 +51,7 @@ function setup(create: () => RepoSetup, waitResult: () => Promise<RepoInfo>) {
     app_version: "0.1.0",
     platform: "macos",
     default_folder: "~/Thesis",
+    shortcuts: {},
   };
   let stored = settings;
   mockCommands({

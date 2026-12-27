@@ -9,6 +9,7 @@ pub mod devinput;
 pub mod edit_keys;
 pub mod events;
 pub mod graphics;
+pub mod keyboard_layout;
 pub mod logging;
 pub mod menu;
 pub mod migrate_legacy;
@@ -87,6 +88,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::settings::settings_update,
             commands::settings::profile_get,
             commands::settings::profile_update,
+            commands::shortcuts::shortcuts_get,
+            commands::shortcuts::shortcuts_set,
+            commands::shortcuts::menu_set_shortcuts,
+            keyboard_layout::keyboard_layout,
+            commands::project_settings::project_settings_get,
+            commands::project_settings::project_settings_update,
             commands::projects::projects_list,
             commands::projects::projects_create,
             commands::projects::projects_open,
@@ -304,6 +311,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ProjectsChanged,
             commands::updater::UpdaterChanged,
             events::MenuAction,
+            commands::shortcuts::ShortcutsChanged,
             events::CaptionEvent,
             caption::CaptionLayout,
             caption::CompositedChanged,

@@ -4,7 +4,8 @@ Lead branch: `tel-aviv/issue-13-orchestration` (workspace `tel-aviv`). Brief: `1
 Designs: `tel-aviv/.context/13/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Now: boards 20A–20M (gate 2).
+Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Gate 2 passed (2026-12-27): the owner approved 20A–20M; Navigation keys are teal, "Writing language" moves to New projects.
+`main` with 0.10.0 is merged in, the contract is committed. Wave 1 is running.
 
 ## Baseline
 `.context/13/baseline`: 136 of 138 screens of `main`. `03E-tex` and `03M` timed out while the Mac was busy: take them again before the review.
@@ -16,12 +17,14 @@ The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 ## Design agent
 | Agent id | State |
 |---|---|
-| a79097b33db368d96 | 20A–20M shown to the owner; first owner round drawn and shown again (2026-12-27); waits for approval |
+| a79097b33db368d96 | 20A–20M shown to the owner; approved (2026-12-27), last touches done |
 
 **Follow the rule, not the board:** ↩ is a fixed key (20A side frame shows it as used); section dots stand on the text's left edge (20A has one
 2 px off); the computer's name comes from `~/lib/platform`, not from 20E. Old pictures: `.context/13/design/round1`.
 
 ## Slices
+Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never the global ones.
+
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
 | map | 1 | 1541 | | waiting |
