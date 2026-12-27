@@ -29,8 +29,15 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 |---|---|---|---|---|
 | map | 1 | 1541 | `ses_d490c6039ffeIgj4iCBDPBgso9` | first review sent back (13 points, `prompts/map-fix1.md`) |
 | native | 1 | 1542 | `ses_d490c4d2affe605zAvXCSpOE6Y` | running (2026-12-27) |
-| settings-core | 1 | 1543 | `ses_d490c35c0ffeFVKToGH0kpxshV` | running (2026-12-27) |
+| settings-core | 1 | 1543 | `ses_d490c35c0ffeFVKToGH0kpxshV` | merged (2026-12-27) |
 | feature-keys | 2 | 1544 | | waiting |
 | settings-ui | 2 | 1545 | | waiting |
 | keyboard-ui | 2 | 1546 | | waiting |
 | finish | 3 | 1547 | | waiting |
+
+## Notes for later slices
+- `settings-ui`: New Project ignores `GeneralSettings.new_project_engine` and `new_project_backup` today (`NewProjectSheet` has them fixed); the page
+  "New projects" needs them wired, in agreement with Issue 11. `spell_status_for(project_id)` exists as a service, without a command.
+- `native` at the merge: an id the menu lacks, or a key the menu can't show (⌘Ü), must not stop the other menu keys; its test that reads the UI
+  map must read `COMMANDS`.
+- `feature-keys`: ⌘B and the like in notes follow the `editor.*` commands.
