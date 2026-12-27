@@ -303,7 +303,7 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         front_matter
     };
 
-    let typography = if foreign {
+    let mut typography = if foreign {
         let compiler = latex_compiler(ctx);
         let engine_fonts = if compiler == tw_core::project::LatexCompiler::Pdflatex {
             Vec::new()
@@ -319,6 +319,10 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
     } else {
         latex_typography(t, &files.settings_doc)
     };
+    if let Some(fixed) = t.fixed_citation_style() {
+        typography.citation_style = fixed.to_string();
+        typography.set_by_template = true;
+    }
     let spec = ctx.project.engine.latex.unwrap_or_else(|| {
         let l = t.latex();
         tw_core::project::LatexSpec {
@@ -437,7 +441,8 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         font_options.insert(0, body_font.clone());
     }
     let size_options = vec![10.0, 11.0, 12.0];
-    let mut styles: Vec<String> = preamble::CITATION_STYLES.iter().map(|s| s.to_string()).collect();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -449,8 +454,9 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 
@@ -480,9 +486,10 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         .or_else(|| ty.body_font.first().cloned())
         .unwrap_or_else(|| "Latin Modern Roman".into());
     let body_size = doc.int("body-size").unwrap_or_else(|| ty.body_size.first().copied().unwrap_or(11) as i64) as f64;
-    let citation_style = doc
-        .text("citation-style")
+    let fixed = t.fixed_citation_style();
+    let citation_style = fixed
         .map(str::to_string)
+        .or_else(|| doc.text("citation-style").map(str::to_string))
         .or_else(|| ty.citation_styles.first().cloned())
         .unwrap_or_else(|| "authoryear".into());
     let mut font_options = ty.body_font.clone();
@@ -497,7 +504,8 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options.push(body_size);
         size_options.sort_by(f64::total_cmp);
     }
-    let mut styles = ty.citation_styles.clone();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -509,8 +517,9 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
+        set_by_template: fixed.is_some(),
     }
 }
 
@@ -873,6 +882,13 @@ fn language_name(code: &str) -> String {
     }
 }
 
+fn latex_style_label(id: &str) -> String {
+    if tw_core::citation::style_by_id(id).is_some() {
+        return tw_core::citation::style_name(id);
+    }
+    citation_style_label(id)
+}
+
 /// Citation style labels for the select (Issue 3 adds more CSL styles).
 pub fn citation_style_label(id: &str) -> String {
     match id {
@@ -943,6 +959,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
             .iter()
             .map(|id| CitationStyleOption { id: id.clone(), label: tw_core::citation::style_name(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 

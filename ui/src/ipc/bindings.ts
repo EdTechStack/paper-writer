@@ -312,6 +312,11 @@ export const commands = {
 	latexRemove: () => typedError<LatexStatus, AppError>(__TAURI_INVOKE("latex_remove")),
 	/**  "Show build log": reveal `<project>/.thesis/build/last.log` in Finder. */
 	latexRevealLog: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_reveal_log", { projectId })),
+	/**
+	 *  Install one TeX package for a project (diagnostic quick fix for a missing
+	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
+	 */
+	latexInstallPackage: (projectId: string, package: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, package })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */
@@ -448,6 +453,8 @@ export const commands = {
 	libraryRebuildIndex: (projectId: string | null) => typedError<number, AppError>(__TAURI_INVOKE("library_rebuild_index", { projectId })),
 	/**  The one list of citation styles (Issue 11). */
 	citationsStyles: () => typedError<CitationStyle[], AppError>(__TAURI_INVOKE("citations_styles")),
+	/**  Everything the style picker needs for this document (same shape for Typst and LaTeX). */
+	citationsPicker: (projectId: string) => typedError<StylePicker, AppError>(__TAURI_INVOKE("citations_picker", { projectId })),
 	/**
 	 *  What an insertion into `path` needs: syntax, bibliography package, csquotes,
 	 *  style, page wording and main language, from the live document text.
@@ -1849,7 +1856,9 @@ export type FixAction =
 /**  Missing file: let the user pick an existing file to reference instead. */
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
-{ kind: "create-file"; path: string };
+{ kind: "create-file"; path: string } | 
+/**  Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again. */
+{ kind: "install-package"; package: string };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
 
@@ -3155,6 +3164,20 @@ export type PerfStats = {
 	engine_running: boolean,
 };
 
+/**  One row of the style picker for a project. */
+export type PickerStyle = {
+	/**  Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …). */
+	id: string,
+	/**  Name shown in the picker (CSL title for own files). */
+	name: string,
+	/**  How the style cites in the text. */
+	kind: CitationKind,
+	/**  Is this the document's current style? */
+	current: boolean,
+	/**  The template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
+};
+
 /**
  *  `window://preview`: the project's preview window opened or closed (main window
  *  switches its right pane default to Folder while it is open).
@@ -3721,6 +3744,19 @@ export type StyleFile = {
 	path: string,
 };
 
+/**
+ *  What the style picker needs for a document: the styles this document can
+ *  use in display order, plus own CSL files (Typst only). Same shape for both engines.
+ */
+export type StylePicker = {
+	styles: PickerStyle[],
+	own_files: StyleFile[],
+	/**  Current style id. */
+	current: string,
+	/**  The template locks the citation style. */
+	set_by_template: boolean,
+};
+
 /**  A page text that could not be rewritten (or restored), for the toast detail list. */
 export type StylePlace = {
 	/**  Project-relative file (`chapters/03-retrieval.typ`). */
@@ -3908,6 +3944,8 @@ export type Typography = {
 	font_options: string[],
 	size_options: (number | null)[],
 	citation_styles: CitationStyleOption[],
+	/**  Publisher template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
 };
 
 export type UniversityMatch = {

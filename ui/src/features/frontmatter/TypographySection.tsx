@@ -23,7 +23,16 @@ export function TypographySection(props: { ctx: FormContext }) {
   };
   const citationRow = () => {
     const id = typo().citation_style;
-    const name = styleTable().find((x) => x.id === id)?.name ?? citationLabel(typo());
+    const locked = typo().set_by_template;
+    const templateId = props.ctx.store.form()!.template.id;
+    const fallback = citationLabel(typo());
+    const name = locked
+      ? templateId === "acl-paper"
+        ? "ACL"
+        : templateId === "ieee-conference"
+          ? "IEEE"
+          : fallback
+      : (styleTable().find((x) => x.id === id)?.name ?? fallback);
     const ex = examplesFor(engine(), id);
     return { id, name, example: exampleText(ex?.row ?? ex?.single ?? []) };
   };
@@ -67,6 +76,7 @@ export function TypographySection(props: { ctx: FormContext }) {
           label={t("frontmatter.citations")}
           name={citationRow().name}
           example={citationRow().example}
+          locked={typo().set_by_template}
           disabled={frozen()}
           onClick={() => openCitationStyleSheet({ kind: "document", projectId: props.ctx.projectId })}
         />
