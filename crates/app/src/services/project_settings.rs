@@ -12,7 +12,7 @@ use crate::services::blocking;
 use crate::services::write::spell;
 use crate::state::AppState;
 
-/// Field of study length limit: the same 200 characters New Project allows.
+/// Field of study length limit (New Project itself has none).
 pub const MAX_FIELD_CHARS: usize = 200;
 pub const MIN_PAGE_LIMIT: u32 = 1;
 pub const MAX_PAGE_LIMIT: u32 = 9999;
