@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_PDF_BYTES, type PanelPdf } from "./pdf";
 import type { ItemState, SaveRequest } from "./protocol";
 import { createSession, type Session } from "./session";
+import { HelperError } from "./client";
 import {
   FakeChrome,
   FakeHelper,
@@ -1338,5 +1339,169 @@ describe("session: refresh", () => {
     await session.whenIdle();
     expect(helper.refreshCalls).toBe(1);
     expect(session.state.app).toBe("running");
+  });
+});
+
+describe("session: a click on a loading page", () => {
+  it("keeps the click and saves when the page completes", async () => {
+    const url = "https://slow.example.org/paper";
+    const tab: FakeTab = {
+      id: 1,
+      windowId: 1,
+      active: true,
+      url,
+      title: "Slow",
+      status: "loading",
+      page: undefined,
+    };
+    const { chrome, helper, session } = makeEnv({ tabs: [tab] });
+    await boot(session);
+    expect(session.state.view.kind).toBe("loading");
+
+    await clickTab(chrome, session, 1);
+    expect(session.state.view.kind).toBe("loading");
+    expect(helper.saves).toHaveLength(0);
+
+    const page = pageData(url, { title: "Slow paper", authors: ["A. Author"], doi: null, arxiv: null, pdf: null });
+    await chrome.updateTab(1, { status: "complete", page, title: "Slow paper" }, { status: "complete" });
+    await tick(session);
+    const view = savedView(session.state);
+    expect(view.paper.title).toBe("Slow paper");
+    expect(helper.saves).toHaveLength(1);
+    expect(helper.saves[0]?.request.page?.title).toBe("Slow paper");
+  });
+
+  it("uses the click on the late retry when page data comes after complete", async () => {
+    const url = "https://slow.example.org/late";
+    const tab: FakeTab = {
+      id: 1,
+      windowId: 1,
+      active: true,
+      url,
+      title: "Slow",
+      status: "loading",
+      page: undefined,
+    };
+    const { chrome, helper, session } = makeEnv({ tabs: [tab] });
+    await boot(session);
+    await clickTab(chrome, session, 1);
+
+    await chrome.updateTab(1, { status: "complete", page: undefined, title: "Slow" }, { status: "complete" });
+    await tick(session, 250);
+    expect(session.state.view.kind).toBe("none");
+    expect(helper.saves).toHaveLength(0);
+
+    (chrome.tabsMap.get(1) as FakeTab).page = pageData(url, {
+      title: "Late paper",
+      authors: ["A. Author"],
+      doi: null,
+      arxiv: null,
+      pdf: null,
+    });
+    await tick(session, 1000);
+    expect(savedView(session.state).paper.title).toBe("Late paper");
+    expect(helper.saves).toHaveLength(1);
+  });
+
+  it("forgets the click when the late retry finds no paper", async () => {
+    const url = "https://slow.example.org/empty";
+    const tab: FakeTab = {
+      id: 1,
+      windowId: 1,
+      active: true,
+      url,
+      title: "Slow",
+      status: "loading",
+      page: undefined,
+    };
+    const { chrome, helper, session } = makeEnv({ tabs: [tab] });
+    await boot(session);
+    await clickTab(chrome, session, 1);
+    await chrome.updateTab(1, { status: "complete", page: undefined, title: "Slow" }, { status: "complete" });
+    await tick(session, 250);
+    await tick(session, 1000);
+    expect(session.state.view.kind).toBe("none");
+
+    (chrome.tabsMap.get(1) as FakeTab).page = pageData(url, {
+      title: "Too late",
+      authors: ["A. Author"],
+      doi: null,
+      arxiv: null,
+      pdf: null,
+    });
+    await chrome.updateTab(1, {}, { status: "complete" });
+    await tick(session);
+    expect(foundView(session.state).paper.title).toBe("Too late");
+    expect(helper.saves).toHaveLength(0);
+  });
+
+  it("forgets the click when another tab is shown", async () => {
+    const urlA = "https://slow.example.org/a";
+    const urlB = "https://example.org/b";
+    const tabA: FakeTab = {
+      id: 1,
+      windowId: 1,
+      active: true,
+      url: urlA,
+      title: "Slow",
+      status: "loading",
+      page: undefined,
+    };
+    const tabB = articleTab(2, urlB, { title: "Paper B", doi: null, arxiv: null, pdf: null }, false);
+    const { chrome, helper, session } = makeEnv({ tabs: [tabA, tabB] });
+    await boot(session);
+    await clickTab(chrome, session, 1);
+
+    await chrome.activate(2);
+    await tick(session);
+    expect(foundView(session.state).paper.title).toBe("Paper B");
+
+    const pageA = pageData(urlA, { title: "Paper A", authors: ["A. Author"], doi: null, arxiv: null, pdf: null });
+    await chrome.updateTab(1, { status: "complete", page: pageA, title: "Paper A" }, { status: "complete" });
+    await chrome.activate(1);
+    await tick(session);
+    expect(foundView(session.state).paper.title).toBe("Paper A");
+    expect(helper.saves).toHaveLength(0);
+  });
+
+  it("forgets the click after 60 seconds", async () => {
+    const url = "https://slow.example.org/old";
+    const tab: FakeTab = {
+      id: 1,
+      windowId: 1,
+      active: true,
+      url,
+      title: "Slow",
+      status: "loading",
+      page: undefined,
+    };
+    const { chrome, helper, session } = makeEnv({ tabs: [tab] });
+    await boot(session);
+    await clickTab(chrome, session, 1);
+    clock += 60_001;
+    const page = pageData(url, { title: "Expired", authors: ["A. Author"], doi: null, arxiv: null, pdf: null });
+    await chrome.updateTab(1, { status: "complete", page, title: "Expired" }, { status: "complete" });
+    await tick(session);
+    expect(foundView(session.state).paper.title).toBe("Expired");
+    expect(helper.saves).toHaveLength(0);
+  });
+
+  it("still saves at once when clicking a complete page", async () => {
+    const { helper, session } = makeEnv();
+    await boot(session);
+    session.save();
+    await session.whenIdle();
+    expect(helper.saves).toHaveLength(1);
+    expect(savedView(session.state).item.outcome).toBe("added");
+  });
+});
+
+describe("session: wrong-version error from hello", () => {
+  it("stays at wrong-version when the helper answers with error wrong-version", async () => {
+    const helper = new FakeHelper();
+    helper.helloError = new HelperError("wrong-version", "Restart your browser to finish the update.");
+    const { session } = makeEnv({ helper });
+    await boot(session);
+    expect(session.state.app).toBe("wrong-version");
   });
 });

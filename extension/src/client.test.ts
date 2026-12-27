@@ -227,6 +227,53 @@ describe("HelperClient hello", () => {
     expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("3");
   });
 
+  it("reloads once per own extension version when hello answers error wrong-version", async () => {
+    const storage = memoryStorage();
+    const errorPort = (): FakePort => {
+      const port = new FakePort();
+      port.onPost = (request, p) => {
+        if (request.body.type === "hello") {
+          p.reply(request, {
+            type: "error",
+            code: "wrong-version",
+            message: "Restart your browser to finish the update.",
+          });
+        }
+      };
+      return port;
+    };
+
+    const reload1 = vi.fn();
+    const c1 = makeClient(errorPort, {
+      storageLocal: storage,
+      reload: reload1,
+      extensionVersion: "0.10.0",
+    });
+    await expect(c1.hello()).rejects.toMatchObject({ code: "wrong-version" });
+    expect(reload1).toHaveBeenCalledTimes(1);
+    expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("0.10.0");
+
+    const reload2 = vi.fn();
+    const c2 = makeClient(errorPort, {
+      storageLocal: storage,
+      reload: reload2,
+      extensionVersion: "0.10.0",
+    });
+    await expect(c2.hello()).rejects.toMatchObject({ code: "wrong-version" });
+    expect(reload2).not.toHaveBeenCalled();
+    expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("0.10.0");
+
+    const reload3 = vi.fn();
+    const c3 = makeClient(errorPort, {
+      storageLocal: storage,
+      reload: reload3,
+      extensionVersion: "0.11.0",
+    });
+    await expect(c3.hello()).rejects.toMatchObject({ code: "wrong-version" });
+    expect(reload3).toHaveBeenCalledTimes(1);
+    expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("0.11.0");
+  });
+
   it("refresh asks a new hello on the open port", async () => {
     const port = new FakePort();
     autoHello(port);

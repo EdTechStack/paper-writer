@@ -110,6 +110,18 @@ function makeServer(version) {
   };
   return createServer((request, response) => {
     const url = new URL(request.url ?? "/", BASE);
+    if (url.pathname === "/slow.html") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      response.write(
+        `<!doctype html><html><head><meta charset="utf-8"><title>Slow Page Paper</title></head><body><p>Loading slowly...</p>`,
+      );
+      setTimeout(() => {
+        response.end(
+          `<meta name="citation_title" content="Slow Page Paper"><meta name="citation_author" content="Slow, Author"><meta name="citation_publication_date" content="2024"><meta name="citation_doi" content="10.5555/slow.page"></head><body></body></html>`,
+        );
+      }, 3500);
+      return;
+    }
     if (url.pathname === "/version.json") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ version }));
@@ -553,6 +565,22 @@ async function main() {
       "drop save posted",
     );
     logStep("dropped PDF saves");
+
+    // Slow page: click the icon while the page is still loading; it saves on complete.
+    await mainChrome.cdp("Page.navigate", { url: `${BASE}/slow.html` }, mainChrome.tabSession);
+    await sleep(120);
+    await mainChrome.triggerAction();
+    const slowSaved = await mainChrome.waitPanel(
+      (state) => state.view.kind === "saved" && state.view.paper.title === "Slow Page Paper",
+      "slow page click saved after load",
+      15000,
+    );
+    assert(slowSaved.view.kind === "saved", "slow page should be saved");
+    await mainChrome.waitLog(
+      (entries) => entries.some((entry) => entry.type === "save" && entry.page?.title === "Slow Page Paper"),
+      "slow page save posted",
+    );
+    logStep("click while slow page loads saves after complete");
 
     await mainChrome.close();
 

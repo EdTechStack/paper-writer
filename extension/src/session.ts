@@ -160,6 +160,8 @@ function clickKey(click: ClickInfo): string {
   return `${click.windowId}:${click.tabId}:${click.at}`;
 }
 
+const PENDING_SAVE_MS = 60_000;
+
 function plainError(error: unknown): string {
   if (isNotFound(error)) return "Paper Writer is not there. Open Paper Writer once, then try again.";
   if (isWrongVersion(error)) return "Restart your browser to finish the update.";
@@ -195,6 +197,7 @@ class SessionImpl implements Session {
   private lookTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly retried = new Set<string>();
   private readonly consumedClicks = new Set<string>();
+  private pendingSave: { tabId: number; at: number } | null = null;
   private ownWindowId: number | null = null;
   private windowIdPromise: Promise<number | null> | null = null;
   private storageLoaded: Promise<void>;
@@ -425,7 +428,12 @@ class SessionImpl implements Session {
 
   private registerListeners(): void {
     const api = this.api;
-    api.tabs.onActivated.addListener(() => this.scheduleLook());
+    api.tabs.onActivated.addListener((info) => {
+      if (this.pendingSave && info.tabId !== this.pendingSave.tabId) {
+        if (this.ownWindowId === null || info.windowId === this.ownWindowId) this.pendingSave = null;
+      }
+      this.scheduleLook();
+    });
     api.tabs.onUpdated.addListener((_tabId, change, tab) => {
       if (!tab?.active) return;
       if (change.status !== undefined || change.url !== undefined || change.title !== undefined) {
@@ -496,8 +504,8 @@ class SessionImpl implements Session {
     }, ms);
   }
 
-  private runLook(tabId?: number, save = false, ifActive = false): Promise<void> {
-    return this.launch(() => this.doLook(tabId, save, ifActive));
+  private runLook(tabId?: number, save = false, ifActive = false, lateRetry = false): Promise<void> {
+    return this.launch(() => this.doLook(tabId, save, ifActive, lateRetry));
   }
 
   private async refreshHello(): Promise<void> {
@@ -727,7 +735,12 @@ class SessionImpl implements Session {
     };
   }
 
-  private async doLook(tabId?: number, save = false, ifActive = false): Promise<void> {
+  private async doLook(
+    tabId?: number,
+    save = false,
+    ifActive = false,
+    lateRetry = false,
+  ): Promise<void> {
     const my = ++this.turn;
     let tab: Tab | undefined;
     try {
@@ -742,6 +755,7 @@ class SessionImpl implements Session {
     }
     if (my !== this.turn) return;
     if (!tab || typeof tab.id !== "number") {
+      this.pendingSave = null;
       this.mode = "none";
       this.currentKey = null;
       this.currentJoined = false;
@@ -753,16 +767,21 @@ class SessionImpl implements Session {
       return;
     }
 
+    const now = this.now();
+    if (this.pendingSave && this.pendingSave.tabId !== tab.id) this.pendingSave = null;
+    if (this.pendingSave && now - this.pendingSave.at > PENDING_SAVE_MS) this.pendingSave = null;
+
     const tabUrl = tab.url ?? "";
     const pdfHint = looksLikePdfUrl(tabUrl);
-    if (tab.status && tab.status !== "complete" && !pdfHint) {
+    const complete = !tab.status || tab.status === "complete";
+    if (!complete && !pdfHint) {
+      if (save) this.pendingSave = { tabId: tab.id, at: now };
       this.mode = "loading";
       this.currentKey = null;
       this.currentJoined = false;
       this.publish();
       return;
     }
-
     let page: PageData | null = null;
     if (!(pdfHint && tab.status !== "complete")) {
       try {
@@ -779,6 +798,12 @@ class SessionImpl implements Session {
       return;
     }
 
+    const pendingMatches =
+      !!this.pendingSave &&
+      this.pendingSave.tabId === tab.id &&
+      complete &&
+      this.now() - this.pendingSave.at <= PENDING_SAVE_MS;
+    const effectiveSave = save || pendingMatches;
     const url = page?.href || tab.url || "";
     const pdfTab = page?.type === "application/pdf" || (!page && looksLikePdfUrl(tab.url ?? url));
     const attemptKey = `${tab.id}:${url}`;
@@ -844,7 +869,12 @@ class SessionImpl implements Session {
       }
       this.publish();
       const auto = this.currentJoined && this.shouldAutoAddPdf(paper);
-      if (save || auto) this.triggerSaveAction(paper);
+      if (effectiveSave) {
+        this.pendingSave = null;
+        this.triggerSaveAction(paper);
+      } else if (auto) {
+        this.triggerSaveAction(paper);
+      }
       return;
     }
 
@@ -862,7 +892,10 @@ class SessionImpl implements Session {
       this.mode = "page";
       this.currentJoined = false;
       this.publish();
-      if (save) this.triggerSaveAction(paper);
+      if (effectiveSave) {
+        this.pendingSave = null;
+        this.triggerSaveAction(paper);
+      }
       return;
     }
 
@@ -874,12 +907,16 @@ class SessionImpl implements Session {
     this.mode = "none";
     this.publish();
 
-    if (/^https?:/i.test(tabUrl) && !this.retried.has(attemptKey)) {
+    const scheduleRetry = /^https?:/i.test(tabUrl) && !this.retried.has(attemptKey);
+    if (this.pendingSave && this.pendingSave.tabId === tab.id && (lateRetry || !scheduleRetry)) {
+      this.pendingSave = null;
+    }
+    if (scheduleRetry) {
       this.retried.add(attemptKey);
       const retryTab = tab.id;
       setTimeout(() => {
         if (this.disposed) return;
-        if (this.currentKey === null) void this.runLook(retryTab, false, true);
+        if (this.currentKey === null) void this.runLook(retryTab, false, true, true);
       }, this.lateRetryMs);
     }
   }

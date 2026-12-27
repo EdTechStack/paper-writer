@@ -235,6 +235,7 @@ export class HelperClient implements Helper {
       let attempts = 0;
       let timer: ReturnType<typeof setTimeout> | undefined;
       let finished = false;
+      let wrongVersionPending = false;
       const finish = (error: Error | null, hello?: HelloInfo): void => {
         if (finished) return;
         finished = true;
@@ -253,6 +254,19 @@ export class HelperClient implements Helper {
       this.pending.set(seq, {
         onBody: (body) => {
           if (body.type === "error") {
+            if (body.code === "wrong-version") {
+              if (wrongVersionPending) return false;
+              wrongVersionPending = true;
+              if (timer !== undefined) {
+                clearTimeout(timer);
+                timer = undefined;
+              }
+              void this.handleWrongVersionError().finally(() => {
+                wrongVersionPending = false;
+                finish(new HelperError(body.code, body.message));
+              });
+              return false;
+            }
             finish(new HelperError(body.code, body.message));
             return false;
           }
@@ -273,7 +287,7 @@ export class HelperClient implements Helper {
       const limit = this.helloAttempts;
       const retryMs = this.helloRetryMs;
       function wait(): void {
-        if (finished) return;
+        if (finished || wrongVersionPending) return;
         if (attempts >= limit) {
           finish(new HelperError("not-found", "The helper does not answer"));
           return;
@@ -281,7 +295,7 @@ export class HelperClient implements Helper {
         timer = setTimeout(send, retryMs);
       }
       function send(): void {
-        if (finished) return;
+        if (finished || wrongVersionPending) return;
         attempts++;
         try {
           port.postMessage(request);
@@ -316,6 +330,18 @@ export class HelperClient implements Helper {
       }
     } catch {
       // If the version cannot be remembered, do not risk a reload loop.
+    }
+  }
+
+  /** The helper answered hello with error `wrong-version`: reload once per own extension version. */
+  private async handleWrongVersionError(): Promise<void> {
+    try {
+      const stored = await this.storageLocal.get(PROTOCOL_RELOAD_KEY);
+      if (stored[PROTOCOL_RELOAD_KEY] === this.extensionVersion) return;
+      await this.storageLocal.set({ [PROTOCOL_RELOAD_KEY]: this.extensionVersion });
+      this.reload();
+    } catch {
+      // If it cannot be remembered, do not risk a reload loop.
     }
   }
 
