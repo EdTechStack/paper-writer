@@ -2578,6 +2578,8 @@ export type NewProjectPreview = {
 	pages: NewProjectPreviewPage[],
 	/**  Why the picture is ready-made (LaTeX, engine not installed, …). */
 	reason?: string | null,
+	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
 };
 
 /**  One page picture of the preview. `image` is a PNG data URL. */
@@ -3982,6 +3984,8 @@ export type Typography = {
 	citation_styles: CitationStyleOption[],
 	/**  Publisher template sets the style (ACL, IEEE); the row is read-only. */
 	set_by_template: boolean,
+	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
 };
 
 export type UniversityMatch = {

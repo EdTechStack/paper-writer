@@ -11,14 +11,15 @@
 //! - [`project_font_dirs`] is the one place that answers "which font folders
 //!   does this project compile with" (bundled + project `fonts/`).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::UNIX_EPOCH;
 
 use components::ComponentsManager;
 use fontdb::{Database, Source, Stretch, Style as DbStyle};
-use ttf_parser::{Face, Permissions, Style as TtfStyle};
+use ttf_parser::{Face, Permissions, PlatformId, Style as TtfStyle};
 use tw_core::project::{CreateProjectParams, LatexCompiler, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
 
@@ -44,6 +45,27 @@ pub fn project_font_dirs(components: &ComponentsManager, project_root: &Path) ->
 /// True when `size` is 6–24 pt on a half-point step.
 pub fn valid_body_size(size: f64) -> bool {
     templates::validate_body_size(size).is_ok()
+}
+
+/// Missing usual faces (`bold`, `italic`, `bold italic`) of a family that lives
+/// in the project (or bundled) fonts. Unknown / typical families report none.
+pub fn missing_faces_for(components: &ComponentsManager, project_root: &Path, family: &str) -> Vec<String> {
+    let family = family.trim();
+    if family.is_empty() {
+        return Vec::new();
+    }
+    let lookup = |map: &BTreeMap<String, FamilyRecord>| {
+        map.get_key_value(family)
+            .or_else(|| map.iter().find(|(name, _)| name.eq_ignore_ascii_case(family)))
+            .map(|(_, record)| missing_labels(&files_of(record)))
+    };
+    if let Some(missing) = lookup(&families_cached(&[project_root.join("fonts")])) {
+        return missing;
+    }
+    if let Some(missing) = lookup(&families_cached(&components.font_dirs())) {
+        return missing;
+    }
+    Vec::new()
 }
 
 // ── Font records ─────────────────────────────────────────────────────────────
@@ -149,6 +171,63 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<FaceRecord> {
     scan_db(&db)
 }
 
+type FolderState = Vec<(PathBuf, u64, u128)>;
+type FolderMap = Arc<BTreeMap<String, FamilyRecord>>;
+
+static FOLDER_CACHE: OnceLock<Mutex<HashMap<FolderState, FolderMap>>> = OnceLock::new();
+
+/// Font files in `dirs` with their size and modified time: the cache key for
+/// "the folder state changed". Reads names only, never parses a font.
+fn folder_state(dirs: &[PathBuf]) -> FolderState {
+    fn walk(dir: &Path, depth: usize, out: &mut Vec<(PathBuf, u64, u128)>) {
+        if depth > 8 {
+            return;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                walk(&path, depth + 1, out);
+            } else if kind.is_file() && is_font_file(&path) {
+                let Ok(meta) = entry.metadata() else { continue };
+                let mtime =
+                    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+                out.push((path, meta.len(), mtime));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for dir in dirs {
+        walk(dir, 0, &mut out);
+    }
+    out.sort();
+    out
+}
+
+fn is_font_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "ttf" | "otf" | "ttc" | "otc"))
+}
+
+/// Families of a folder set, scanned once per folder state (bundled fonts and
+/// project fonts stay cached until a file appears, disappears or changes).
+fn families_cached(dirs: &[PathBuf]) -> FolderMap {
+    let key = folder_state(dirs);
+    let cache = FOLDER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(found) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return found.clone();
+    }
+    let families = Arc::new(families_from_records(scan_dirs(dirs)));
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() > 16 {
+        guard.clear();
+    }
+    guard.insert(key, families.clone());
+    families
+}
+
 fn scan_db(db: &Database) -> Vec<FaceRecord> {
     let mut out = Vec::new();
     for face in db.faces() {
@@ -156,27 +235,22 @@ fn scan_db(db: &Database) -> Vec<FaceRecord> {
             Source::File(path) | Source::SharedFile(path, _) => path.clone(),
             Source::Binary(_) => continue,
         };
-        let Some((family, _)) = face.families.first() else { continue };
-        let Some(Some((restricted, text))) = db.with_face_data(face.id, |data, index| {
+        let Some(Some((family, restricted, text, variable))) = db.with_face_data(face.id, |data, index| {
             let parsed = Face::parse(data, index).ok()?;
+            let family = typst_family_name(&parsed)?;
             let restricted = parsed.tables().os2.is_some_and(|os2| os2.permissions() == Some(Permissions::Restricted));
             let text = parsed.glyph_index('A').is_some()
                 && parsed.glyph_index('a').is_some()
                 && parsed.glyph_index('0').is_some();
-            Some((restricted, text))
+            Some((family, restricted, text, parsed.is_variable()))
         }) else {
             continue;
         };
-        if restricted || !text || excluded_family(family) {
+        // A variable font has no working bold/italic in LuaLaTeX; leave it out.
+        if restricted || !text || variable || excluded_family(&family) {
             continue;
         }
-        out.push(FaceRecord {
-            family: family.clone(),
-            style: face.style,
-            weight: face.weight.0,
-            stretch: face.stretch,
-            path,
-        });
+        out.push(FaceRecord { family, style: face.style, weight: face.weight.0, stretch: face.stretch, path });
     }
     out
 }
@@ -286,8 +360,9 @@ pub async fn list(
             }
             templates::registry::manifest(components.components_dir(), &id).map(|(m, _)| m)
         });
-        let bundled = families_from_records(scan_dirs(&components.font_dirs()));
-        let project = root.as_ref().map(|r| families_from_records(scan_dirs(&[r.join("fonts")]))).unwrap_or_default();
+        let bundled = families_cached(&components.font_dirs());
+        let project =
+            root.as_ref().map(|r| families_cached(&[r.join("fonts")])).unwrap_or_else(|| Arc::new(BTreeMap::new()));
         let typical =
             manifest.as_ref().and_then(|m| m.typography.as_ref()).map(|t| t.body_font.clone()).unwrap_or_default();
         let pdflatex = is_pdflatex(manifest.as_ref(), project_manifest.as_ref());
@@ -390,6 +465,8 @@ pub struct FontPlan {
     pub faces: FontFiles,
     /// New files to write under `fonts/` (`file name`, bytes).
     files: Vec<(String, Vec<u8>)>,
+    /// Faces this family does not have: `bold`, `italic`, `bold italic`.
+    pub missing_faces: Vec<String>,
 }
 
 impl FontPlan {
@@ -400,6 +477,37 @@ impl FontPlan {
     pub fn has_new_files(&self) -> bool {
         !self.files.is_empty()
     }
+}
+
+fn missing_labels(faces: &FontFiles) -> Vec<String> {
+    if faces.regular.is_none() && faces.bold.is_none() && faces.italic.is_none() && faces.bold_italic.is_none() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    if faces.bold.is_none() {
+        out.push("bold".into());
+    }
+    if faces.italic.is_none() {
+        out.push("italic".into());
+    }
+    if faces.bold_italic.is_none() {
+        out.push("bold italic".into());
+    }
+    out
+}
+
+fn make_plan(family: String, faces: FontFiles, files: Vec<(String, Vec<u8>)>) -> FontPlan {
+    let missing_faces = missing_labels(&faces);
+    FontPlan { family, faces, files, missing_faces }
+}
+
+/// A template's usual font: no folder, component or system font scan.
+fn typical_plan(typical: &[String], raw: &str) -> Option<FontPlan> {
+    let raw = raw.trim();
+    typical
+        .iter()
+        .find(|t| t.eq_ignore_ascii_case(raw))
+        .map(|name| make_plan(name.clone(), FontFiles::default(), Vec::new()))
 }
 
 /// Resolve a body font for a new project (before its folder exists). Mutates
@@ -414,7 +522,11 @@ pub fn plan_for_create(
         return Ok(None);
     }
     let Some(ty) = manifest.typography.as_ref().filter(|t| !t.body_font.is_empty()) else { return Ok(None) };
-    let plan = plan_body_font(&components.font_dirs(), None, &ty.body_font, raw, &system_scan().families)?;
+    if let Some(plan) = typical_plan(&ty.body_font, raw) {
+        params.body_font = Some(plan.family.clone());
+        return Ok(Some(plan));
+    }
+    let plan = plan_body_font(&components.font_dirs(), None, &ty.body_font, raw, || &system_scan().families)?;
     params.body_font = Some(plan.family.clone());
     Ok(Some(plan))
 }
@@ -427,15 +539,18 @@ pub fn plan_for_project(
     raw: &str,
 ) -> AppResult<FontPlan> {
     let typical = manifest.typography.as_ref().map(|t| t.body_font.as_slice()).unwrap_or(&[]);
-    plan_body_font(&components.font_dirs(), Some(project_root), typical, raw, &system_scan().families)
+    if let Some(plan) = typical_plan(typical, raw) {
+        return Ok(plan);
+    }
+    plan_body_font(&components.font_dirs(), Some(project_root), typical, raw, || &system_scan().families)
 }
 
-fn plan_body_font(
+fn plan_body_font<'a>(
     bundled_dirs: &[PathBuf],
     project_root: Option<&Path>,
     typical: &[String],
     raw: &str,
-    installed: &BTreeMap<String, FamilyRecord>,
+    installed: impl FnOnce() -> &'a BTreeMap<String, FamilyRecord>,
 ) -> AppResult<FontPlan> {
     let raw = raw.trim();
     if raw.is_empty() {
@@ -456,8 +571,12 @@ fn plan_body_font(
         return plan_from_file(project_root, path, ext.as_deref().unwrap_or("ttf"));
     }
 
-    let project = project_root.map(|r| families_from_records(scan_dirs(&[r.join("fonts")]))).unwrap_or_default();
-    let bundled = families_from_records(scan_dirs(bundled_dirs));
+    // A template's usual font answers at once: no folder or system scan. It is
+    // provided by the template's font package even before that package is installed.
+    if let Some(name) = typical.iter().find(|t| t.eq_ignore_ascii_case(raw)) {
+        return Ok(make_plan(name.clone(), FontFiles::default(), Vec::new()));
+    }
+
     let find = |map: &BTreeMap<String, FamilyRecord>| -> Option<(String, FamilyRecord)> {
         if let Some((name, rec)) = map.get_key_value(raw) {
             return Some((name.clone(), rec.clone()));
@@ -465,19 +584,20 @@ fn plan_body_font(
         map.iter().find(|(name, _)| name.eq_ignore_ascii_case(raw)).map(|(name, rec)| (name.clone(), rec.clone()))
     };
 
-    if let Some((name, record)) = find(&project) {
-        return Ok(FontPlan { family: name, faces: files_of(&record), files: Vec::new() });
+    if let Some(root) = project_root {
+        let project = families_cached(&[root.join("fonts")]);
+        if let Some((name, record)) = find(&project) {
+            return Ok(make_plan(name, files_of(&record), Vec::new()));
+        }
     }
+    let bundled = families_cached(bundled_dirs);
     if let Some((name, _)) = find(&bundled) {
-        return Ok(FontPlan { family: name, faces: FontFiles::default(), files: Vec::new() });
+        return Ok(make_plan(name, FontFiles::default(), Vec::new()));
     }
+    // System fonts are only touched when the name is not typical, bundled or in the project.
+    let installed = installed();
     if let Some((name, record)) = find(installed) {
         return plan_from_installed(project_root, &name, &record);
-    }
-    // A template's usual font is provided by the template's font package even
-    // before that package is installed in this components folder.
-    if let Some(name) = typical.iter().find(|t| t.eq_ignore_ascii_case(raw)) {
-        return Ok(FontPlan { family: name.clone(), faces: FontFiles::default(), files: Vec::new() });
     }
     Err(AppError::invalid(format!("Font {raw} isn't installed. Choose a font from the list or a font file."))
         .with_detail(raw))
@@ -517,7 +637,25 @@ fn plan_from_installed(project_root: Option<&Path>, family: &str, record: &Famil
     if faces.regular.is_none() {
         return Err(AppError::invalid(format!("{family} has no regular font face")));
     }
-    Ok(FontPlan { family: family.to_string(), faces, files })
+    Ok(make_plan(family.to_string(), faces, files))
+}
+
+fn role_of_face(f: &ParsedFace, role: FontRole) -> bool {
+    match role {
+        FontRole::Regular => f.style == DbStyle::Normal && (300..=500).contains(&f.weight),
+        FontRole::Bold => f.style == DbStyle::Normal && (600..=1000).contains(&f.weight),
+        FontRole::Italic => f.style != DbStyle::Normal && (300..=500).contains(&f.weight),
+        FontRole::BoldItalic => f.style != DbStyle::Normal && (600..=1000).contains(&f.weight),
+    }
+}
+
+fn face_for(role: FontRole, faces: &FontFiles) -> Option<&String> {
+    match role {
+        FontRole::Regular => faces.regular.as_ref(),
+        FontRole::Bold => faces.bold.as_ref(),
+        FontRole::Italic => faces.italic.as_ref(),
+        FontRole::BoldItalic => faces.bold_italic.as_ref(),
+    }
 }
 
 fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppResult<FontPlan> {
@@ -534,10 +672,16 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppRes
     if parsed.is_empty() {
         return Err(AppError::invalid("This file is not a font"));
     }
+    if parsed.iter().any(|f| f.variable) {
+        return Err(AppError::invalid(
+            "This is a variable font. Bold and italic don't work in LaTeX; choose a static font file.",
+        ));
+    }
     if parsed.iter().any(|f| f.restricted) {
         return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF"));
     }
-    let valid: Vec<&ParsedFace> = parsed.iter().filter(|f| f.family.is_some() && !f.restricted && f.text).collect();
+    let valid: Vec<&ParsedFace> =
+        parsed.iter().filter(|f| f.family.is_some() && !f.restricted && !f.variable && f.text).collect();
     if valid.is_empty() {
         if parsed.iter().any(|f| f.family.is_none()) {
             return Err(AppError::invalid("This font has no readable family name"));
@@ -552,43 +696,78 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppRes
         .copied()
         .expect("valid not empty");
     let family = chosen.family.clone().expect("valid has family");
-    let mut faces = FontFiles::default();
-    let mut primary: Option<FontRole> = None;
-    for role in FontRole::ALL {
-        let style_ok = |f: &&ParsedFace| match role {
-            FontRole::Regular => f.style == DbStyle::Normal && (300..=500).contains(&f.weight),
-            FontRole::Bold => f.style == DbStyle::Normal && (600..=1000).contains(&f.weight),
-            FontRole::Italic => f.style != DbStyle::Normal && (300..=500).contains(&f.weight),
-            FontRole::BoldItalic => f.style != DbStyle::Normal && (600..=1000).contains(&f.weight),
-        };
-        if primary.is_none()
-            && valid.iter().copied().filter(|f| f.family.as_deref() == Some(family.as_str())).any(|f| style_ok(&f))
-        {
-            primary = Some(role);
-        }
+    let same_family =
+        |f: &&ParsedFace| f.family.as_deref() == Some(family.as_str()) && !f.restricted && !f.variable && f.text;
+    let mut picked_roles = [false; 4];
+    for (i, role) in FontRole::ALL.into_iter().enumerate() {
+        picked_roles[i] = valid.iter().copied().filter(same_family).any(|f| role_of_face(f, role));
     }
-    let primary = primary.unwrap_or(FontRole::Regular);
+    let primary = FontRole::ALL
+        .into_iter()
+        .zip(picked_roles)
+        .find_map(|(role, present)| present.then_some(role))
+        .unwrap_or(FontRole::Regular);
     let dir = project_root.map(|r| r.join("fonts"));
     let mut reserved = HashSet::new();
+    let mut by_path: BTreeMap<PathBuf, String> = BTreeMap::new();
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut faces = FontFiles::default();
     let stem = format!("{}-{}", safe_stem(&family), primary.suffix());
     let target = allocate_name(dir.as_deref(), &stem, ext, &bytes, &mut reserved);
-    // One file holds every face of the family (a `.ttc` stays one file).
-    for role in FontRole::ALL {
-        let style_ok = |f: &&ParsedFace| match role {
-            FontRole::Regular => f.style == DbStyle::Normal && (300..=500).contains(&f.weight),
-            FontRole::Bold => f.style == DbStyle::Normal && (600..=1000).contains(&f.weight),
-            FontRole::Italic => f.style != DbStyle::Normal && (300..=500).contains(&f.weight),
-            FontRole::BoldItalic => f.style != DbStyle::Normal && (600..=1000).contains(&f.weight),
-        };
-        if valid.iter().copied().filter(|f| f.family.as_deref() == Some(family.as_str())).any(|f| style_ok(&f)) {
+    by_path.insert(path.to_path_buf(), target.clone());
+    files.push((target.clone(), bytes));
+    // One picked file holds every face before the siblings are added (a `.ttc` stays one file).
+    for (i, role) in FontRole::ALL.into_iter().enumerate() {
+        if picked_roles[i] {
             set_face(&mut faces, role, target.clone());
+        }
+    }
+    // Same folder: other usual faces of the same family (static, embeddable,
+    // text, readable, under the size limit) join the project too.
+    let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
+    let siblings = families_cached(&[folder]);
+    let record = siblings
+        .get(&family)
+        .or_else(|| siblings.iter().find(|(n, _)| n.eq_ignore_ascii_case(&family)).map(|(_, r)| r));
+    if let Some(record) = record {
+        for role in FontRole::ALL {
+            if face_for(role, &faces).is_some() {
+                continue;
+            }
+            let Some(face) = record.face(role) else { continue };
+            if let Some(name) = by_path.get(&face.path) {
+                set_face(&mut faces, role, name.clone());
+                continue;
+            }
+            let Ok(meta) = std::fs::metadata(&face.path) else { continue };
+            if meta.len() > MAX_FONT_BYTES {
+                continue;
+            }
+            let Ok(sibling_bytes) = std::fs::read(&face.path) else { continue };
+            if check_size_and_embed(&sibling_bytes).is_err() {
+                continue;
+            }
+            let sext = face
+                .path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase())
+                .unwrap_or_else(|| "ttf".into());
+            if !matches!(sext.as_str(), "ttf" | "otf" | "ttc" | "otc") {
+                continue;
+            }
+            let stem = format!("{}-{}", safe_stem(&family), role.suffix());
+            let target = allocate_name(dir.as_deref(), &stem, &sext, &sibling_bytes, &mut reserved);
+            by_path.insert(face.path.clone(), target.clone());
+            files.push((target.clone(), sibling_bytes));
+            set_face(&mut faces, role, target);
         }
     }
     // A picked file is the body face even when it is a single italic/bold face.
     if faces.regular.is_none() {
         faces.regular = Some(target.clone());
     }
-    Ok(FontPlan { family, faces, files: vec![(target, bytes)] })
+    Ok(make_plan(family, faces, files))
 }
 
 fn check_size_and_embed(bytes: &[u8]) -> AppResult<()> {
@@ -598,6 +777,11 @@ fn check_size_and_embed(bytes: &[u8]) -> AppResult<()> {
     let parsed = parse_font_bytes(bytes);
     if parsed.is_empty() {
         return Err(AppError::invalid("This file is not a font"));
+    }
+    if parsed.iter().any(|f| f.variable) {
+        return Err(AppError::invalid(
+            "This is a variable font. Bold and italic don't work in LaTeX; choose a static font file.",
+        ));
     }
     if parsed.iter().any(|f| f.restricted) {
         return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF"));
@@ -801,6 +985,7 @@ struct ParsedFace {
     weight: u16,
     restricted: bool,
     text: bool,
+    variable: bool,
 }
 
 fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
@@ -816,38 +1001,229 @@ fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
             TtfStyle::Italic => DbStyle::Italic,
             TtfStyle::Oblique => DbStyle::Oblique,
         };
-        out.push(ParsedFace { family: family_name(&face), style, weight: face.weight().to_number(), restricted, text });
+        out.push(ParsedFace {
+            family: typst_family_name(&face),
+            style,
+            weight: face.weight().to_number(),
+            restricted,
+            text,
+            variable: face.is_variable(),
+        });
     }
     out
 }
 
-fn family_name(face: &Face) -> Option<String> {
-    let mut typographic: Option<String> = None;
-    let mut legacy: Option<String> = None;
-    for name in face.names() {
-        if !name.is_unicode() {
-            continue;
+// Typst 0.15.1's own family naming (text/font/info.rs + exceptions.rs): it uses
+// name id 1 with style suffixes trimmed, plus a small PostScript-name exception
+// list. A config name must be the name Typst knows, or Typst falls back silently.
+fn typst_find_name(face: &Face, wanted: u16) -> Option<String> {
+    face.names().into_iter().find_map(|entry| {
+        if entry.name_id != wanted {
+            return None;
         }
-        let english = name.language() == ttf_parser::Language::English_UnitedStates;
-        let Some(value) = name.to_string().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
-            continue;
-        };
-        match name.name_id {
-            16 if english => return Some(value),
-            16 => typographic.get_or_insert(value),
-            1 if english => legacy.get_or_insert(value),
-            1 => legacy.get_or_insert(value),
-            _ => continue,
-        };
-    }
-    typographic.or(legacy)
+        if let Some(text) = entry.to_string() {
+            return Some(text);
+        }
+        if entry.platform_id == PlatformId::Macintosh && entry.encoding_id == 0 {
+            return Some(decode_mac_roman(entry.name));
+        }
+        None
+    })
 }
+
+fn decode_mac_roman(coded: &[u8]) -> String {
+    #[rustfmt::skip]
+    const TABLE: [char; 128] = [
+        'Ä', 'Å', 'Ç', 'É', 'Ñ', 'Ö', 'Ü', 'á', 'à', 'â', 'ä', 'ã', 'å', 'ç', 'é', 'è',
+        'ê', 'ë', 'í', 'ì', 'î', 'ï', 'ñ', 'ó', 'ò', 'ô', 'ö', 'õ', 'ú', 'ù', 'û', 'ü',
+        '†', '°', '¢', '£', '§', '•', '¶', 'ß', '®', '©', '™', '´', '¨', '≠', 'Æ', 'Ø',
+        '∞', '±', '≤', '≥', '¥', 'µ', '∂', '∑', '∏', 'π', '∫', 'ª', 'º', 'Ω', 'æ', 'ø',
+        '¿', '¡', '¬', '√', 'ƒ', '≈', '∆', '«', '»', '…', '\u{a0}', 'À', 'Ã', 'Õ', 'Œ', 'œ',
+        '–', '—', '“', '”', '‘', '’', '÷', '◊', 'ÿ', 'Ÿ', '⁄', '€', '‹', '›', 'ﬁ', 'ﬂ',
+        '‡', '·', '‚', '„', '‰', 'Â', 'Ê', 'Á', 'Ë', 'È', 'Í', 'Î', 'Ï', 'Ì', 'Ó', 'Ô',
+        '\u{f8ff}', 'Ò', 'Ú', 'Û', 'Ù', 'ı', 'ˆ', '˜', '¯', '˘', '˙', '˚', '¸', '˝', '˛', 'ˇ',
+    ];
+    coded.iter().map(|&code| if code < 128 { code as char } else { TABLE[(code - 128) as usize] }).collect()
+}
+
+/// Typst's family name for a face (also used for picked files).
+fn typst_family_name(face: &Face) -> Option<String> {
+    let postscript = typst_find_name(face, ttf_parser::name_id::POST_SCRIPT_NAME);
+    if let Some(ps) = postscript.as_deref()
+        && let Some((_, family)) = TYPST_FAMILY_OVERRIDES.iter().find(|(key, _)| *key == ps)
+    {
+        return Some((*family).to_string());
+    }
+    let family = typst_find_name(face, ttf_parser::name_id::FAMILY)?;
+    Some(typographic_family(&family).to_string())
+}
+
+/// Trim style naming from a family name and fix bad names (copied from Typst).
+fn typographic_family(mut family: &str) -> &str {
+    const SEPARATORS: [char; 3] = [' ', '-', '_'];
+    const MODIFIERS: &[&str] = &["extra", "ext", "ex", "x", "semi", "sem", "sm", "demi", "dem", "ultra"];
+    #[rustfmt::skip]
+    const SUFFIXES: &[&str] = &[
+        "normal", "italic", "oblique", "slanted",
+        "thin", "th", "hairline", "light", "lt", "regular", "medium", "med",
+        "md", "bold", "bd", "demi", "extb", "black", "blk", "bk", "heavy",
+        "narrow", "condensed", "cond", "cn", "cd", "compressed", "expanded", "exp",
+        "vf", "var", "variable",
+    ];
+    family = family.trim().trim_start_matches('.');
+    let lower = family.to_ascii_lowercase();
+    let mut len = usize::MAX;
+    let mut trimmed = lower.as_str();
+    while trimmed.len() < len {
+        len = trimmed.len();
+        let mut t = trimmed;
+        let mut shortened = false;
+        while let Some(s) = SUFFIXES.iter().find_map(|s| t.strip_suffix(s)) {
+            shortened = true;
+            t = s;
+        }
+        if !shortened {
+            break;
+        }
+        if let Some(s) = t.strip_suffix(SEPARATORS) {
+            trimmed = s;
+            t = s;
+        }
+        if let Some(t) = MODIFIERS.iter().find_map(|s| t.strip_suffix(s))
+            && let Some(stripped) = t.strip_suffix(SEPARATORS)
+        {
+            trimmed = stripped;
+        }
+    }
+    family = &family[..len];
+    family
+}
+
+/// Typst's PostScript-name family overrides (family overrides only).
+const TYPST_FAMILY_OVERRIDES: &[(&str, &str)] = &[
+    ("ArchivoNarrow-Regular", "Archivo Narrow"),
+    ("ArchivoNarrow-Italic", "Archivo Narrow"),
+    ("ArchivoNarrow-Bold", "Archivo Narrow"),
+    ("ArchivoNarrow-BoldItalic", "Archivo Narrow"),
+    ("NotoNaskhArabicUISemi-Bold", "Noto Naskh Arabic UI"),
+    ("NotoSansSoraSompengSemi-Bold", "Noto Sans Sora Sompeng"),
+    ("NotoSans-DisplayBlackItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedBlackItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedBold", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedExtraBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedExtraLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedMediumItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedSemiBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayCondensedThinItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedBlackItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedBold", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedExtraBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedExtraLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedMediumItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedSemiBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraCondensedThinItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayExtraLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayMediumItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedBlackItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedBold", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedExtraBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedExtraLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedLightItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedMediumItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedSemiBoldItalic", "Noto Sans Display"),
+    ("NotoSans-DisplaySemiCondensedThinItalic", "Noto Sans Display"),
+    ("NotoSans-DisplayThinItalic", "Noto Sans Display"),
+    ("NotoSerif-DisplayCondensedBold", "Noto Serif Display"),
+    ("NotoSerif-DisplayExtraCondensedBold", "Noto Serif Display"),
+    ("NotoSerif-DisplaySemiCondensedBold", "Noto Serif Display"),
+    ("NewCM08-Book", "New Computer Modern 08"),
+    ("NewCM08-BookItalic", "New Computer Modern 08"),
+    ("NewCM08-Italic", "New Computer Modern 08"),
+    ("NewCM08-Regular", "New Computer Modern 08"),
+    ("NewCM10-Bold", "New Computer Modern"),
+    ("NewCM10-BoldItalic", "New Computer Modern"),
+    ("NewCM10-Book", "New Computer Modern"),
+    ("NewCM10-BookItalic", "New Computer Modern"),
+    ("NewCM10-Italic", "New Computer Modern"),
+    ("NewCM10-Regular", "New Computer Modern"),
+    ("NewCMMath-Bold", "New Computer Modern Math"),
+    ("NewCMMath-Book", "New Computer Modern Math"),
+    ("NewCMMath-Regular", "New Computer Modern Math"),
+    ("NewCMMono10-Bold", "New Computer Modern Mono"),
+    ("NewCMMono10-BoldOblique", "New Computer Modern Mono"),
+    ("NewCMMono10-Book", "New Computer Modern Mono"),
+    ("NewCMMono10-BookItalic", "New Computer Modern Mono"),
+    ("NewCMMono10-Italic", "New Computer Modern Mono"),
+    ("NewCMMono10-Regular", "New Computer Modern Mono"),
+    ("NewCMSans08-Book", "New Computer Modern Sans 08"),
+    ("NewCMSans08-BookOblique", "New Computer Modern Sans 08"),
+    ("NewCMSans08-Oblique", "New Computer Modern Sans 08"),
+    ("NewCMSans08-Regular", "New Computer Modern Sans 08"),
+    ("NewCMSans10-Bold", "New Computer Modern Sans"),
+    ("NewCMSans10-BoldOblique", "New Computer Modern Sans"),
+    ("NewCMSans10-Book", "New Computer Modern Sans"),
+    ("NewCMSans10-BookOblique", "New Computer Modern Sans"),
+    ("NewCMSans10-Oblique", "New Computer Modern Sans"),
+    ("NewCMSans10-Regular", "New Computer Modern Sans"),
+    ("NewCMSansMath-Regular", "New Computer Modern Sans Math"),
+    ("NewCMUncial08-Bold", "New Computer Modern Uncial 08"),
+    ("NewCMUncial08-Book", "New Computer Modern Uncial 08"),
+    ("NewCMUncial08-Regular", "New Computer Modern Uncial 08"),
+    ("NewCMUncial10-Bold", "New Computer Modern Uncial"),
+    ("NewCMUncial10-Book", "New Computer Modern Uncial"),
+    ("NewCMUncial10-Regular", "New Computer Modern Uncial"),
+    ("LMMono8-Regular", "Latin Modern Mono 8"),
+    ("LMMono9-Regular", "Latin Modern Mono 9"),
+    ("LMMono12-Regular", "Latin Modern Mono 12"),
+    ("LMRoman5-Regular", "Latin Modern Roman 5"),
+    ("LMRoman6-Regular", "Latin Modern Roman 6"),
+    ("LMRoman7-Regular", "Latin Modern Roman 7"),
+    ("LMRoman8-Regular", "Latin Modern Roman 8"),
+    ("LMRoman9-Regular", "Latin Modern Roman 9"),
+    ("LMRoman12-Regular", "Latin Modern Roman 12"),
+    ("LMRoman17-Regular", "Latin Modern Roman 17"),
+    ("LMRoman7-Italic", "Latin Modern Roman 7"),
+    ("LMRoman8-Italic", "Latin Modern Roman 8"),
+    ("LMRoman9-Italic", "Latin Modern Roman 9"),
+    ("LMRoman12-Italic", "Latin Modern Roman 12"),
+    ("LMRoman5-Bold", "Latin Modern Roman 5"),
+    ("LMRoman6-Bold", "Latin Modern Roman 6"),
+    ("LMRoman7-Bold", "Latin Modern Roman 7"),
+    ("LMRoman8-Bold", "Latin Modern Roman 8"),
+    ("LMRoman9-Bold", "Latin Modern Roman 9"),
+    ("LMRoman12-Bold", "Latin Modern Roman 12"),
+    ("LMRomanSlant8-Regular", "Latin Modern Roman 8"),
+    ("LMRomanSlant9-Regular", "Latin Modern Roman 9"),
+    ("LMRomanSlant12-Regular", "Latin Modern Roman 12"),
+    ("LMRomanSlant17-Regular", "Latin Modern Roman 17"),
+    ("LMSans8-Regular", "Latin Modern Sans 8"),
+    ("LMSans9-Regular", "Latin Modern Sans 9"),
+    ("LMSans12-Regular", "Latin Modern Sans 12"),
+    ("LMSans17-Regular", "Latin Modern Sans 17"),
+    ("LMSans8-Oblique", "Latin Modern Sans 8"),
+    ("LMSans9-Oblique", "Latin Modern Sans 9"),
+    ("LMSans12-Oblique", "Latin Modern Sans 12"),
+    ("LMSans17-Oblique", "Latin Modern Sans 17"),
+    ("SimSun-ExtB", "SimSun-ExtB"),
+];
 
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
     use std::time::Instant;
     use tw_core::ErrorKind;
 
@@ -859,8 +1235,9 @@ mod tests {
         fixture_dir().join(name)
     }
 
-    fn empty() -> BTreeMap<String, FamilyRecord> {
-        BTreeMap::new()
+    fn empty() -> &'static BTreeMap<String, FamilyRecord> {
+        static EMPTY: OnceLock<BTreeMap<String, FamilyRecord>> = OnceLock::new();
+        EMPTY.get_or_init(BTreeMap::new)
     }
 
     #[test]
@@ -868,8 +1245,8 @@ mod tests {
         let bundled = families_from_records(scan_dirs(&[fixture_dir()]));
         let list = build_list(
             &bundled,
-            &empty(),
-            &empty(),
+            empty(),
+            empty(),
             &["TW Test Serif".into(), "Not Installed Typical".into()],
             None,
             templates::body_sizes(),
@@ -884,6 +1261,7 @@ mod tests {
         assert!(list.families.iter().all(|f| f.name != "TW Bold Only"));
         assert!(list.families.iter().all(|f| f.name != "TW Test Icons"));
         assert!(list.families.iter().all(|f| f.name != "TW Restricted Test"));
+        assert!(list.families.iter().all(|f| f.name != "TW Test Variable"));
         let typical = list.families.iter().find(|f| f.name == "Not Installed Typical").unwrap();
         assert!(typical.typical && !typical.bundled && !typical.installed && typical.files.regular.is_none());
         assert_eq!(list.sizes.first(), Some(&6.0));
@@ -892,8 +1270,7 @@ mod tests {
 
         // No font folders at all: the list still answers with the template's usual families.
         assert!(families_from_records(scan_dirs(&[PathBuf::from("/no/such/font-folder")])).is_empty());
-        let bare =
-            build_list(&empty(), &empty(), &empty(), &["Libertinus Serif".into()], None, templates::body_sizes());
+        let bare = build_list(empty(), empty(), empty(), &["Libertinus Serif".into()], None, templates::body_sizes());
         assert_eq!(bare.families.len(), 1);
         assert!(bare.families[0].typical && bare.families[0].files.regular.is_none());
     }
@@ -915,7 +1292,7 @@ mod tests {
     #[test]
     fn project_fonts_are_marked_and_take_file_priority() {
         let project = families_from_records(scan_dirs(&[fixture_dir()]));
-        let list = build_list(&empty(), &project, &project, &[], None, templates::body_sizes());
+        let list = build_list(empty(), &project, &project, &[], None, templates::body_sizes());
         let f = list.families.iter().find(|f| f.name == "TW Test Serif").unwrap();
         assert!(f.in_project && f.installed && !f.bundled && !f.typical);
     }
@@ -925,7 +1302,7 @@ mod tests {
         let records = families_from_records(scan_dirs(&[fixture_dir()]));
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", || &records).unwrap();
         assert_eq!(plan.family, "TW Test Serif");
         assert_eq!(plan.files.len(), 4);
         assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -942,7 +1319,7 @@ mod tests {
             assert!(root.join("fonts").join(name).is_file(), "{name}");
         }
         // Same family again: already in the project, no new files.
-        let again = plan_body_font(&[], Some(root), &[], "tw test serif", &records).unwrap();
+        let again = plan_body_font(&[], Some(root), &[], "tw test serif", || &records).unwrap();
         assert_eq!(again.family, "TW Test Serif");
         assert!(!again.has_new_files());
         assert_eq!(again.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -953,7 +1330,7 @@ mod tests {
         let records = families_from_records(scan_dirs(&[fixture_dir()]));
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Collection", &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Collection", || &records).unwrap();
         assert_eq!(plan.files.len(), 1);
         assert!(plan.files[0].0.ends_with(".ttc"), "{:?}", plan.files[0].0);
         assert_eq!(plan.faces.regular.as_deref(), plan.faces.bold.as_deref());
@@ -965,20 +1342,27 @@ mod tests {
     fn picked_font_file_copies_and_uses_its_family() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let plan = plan_body_font(&[], Some(root), &[], fixture("TWTestSerif-Italic.ttf").to_str().unwrap(), &empty())
-            .unwrap();
+        let plan =
+            plan_body_font(&[], Some(root), &[], fixture("TWTestSerif-Italic.ttf").to_str().unwrap(), || empty())
+                .unwrap();
         assert_eq!(plan.family, "TW Test Serif");
-        assert_eq!(plan.files.len(), 1);
-        assert!(plan.files[0].0.starts_with("TW-Test-Serif-"));
+        // The same folder has the other usual faces: they come along too.
+        assert_eq!(plan.files.len(), 4, "{:?}", plan.files);
+        assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
+        assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Serif-Bold.ttf"));
+        assert_eq!(plan.faces.italic.as_deref(), Some("TW-Test-Serif-Italic.ttf"));
+        assert_eq!(plan.faces.bold_italic.as_deref(), Some("TW-Test-Serif-BoldItalic.ttf"));
+        assert!(plan.missing_faces.is_empty(), "{:?}", plan.missing_faces);
         apply_to_project(root, &plan).unwrap();
-        assert!(root.join("fonts").join(&plan.files[0].0).is_file());
+        assert!(root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+        assert!(root.join("fonts/TW-Test-Serif-Bold.ttf").is_file());
     }
 
     #[test]
     fn picked_ttc_copies_one_file() {
         let tmp = tempfile::tempdir().unwrap();
         let plan =
-            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestCollection.ttc").to_str().unwrap(), &empty())
+            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestCollection.ttc").to_str().unwrap(), || empty())
                 .unwrap();
         assert_eq!(plan.family, "TW Test Collection");
         assert_eq!(plan.files.len(), 1);
@@ -993,24 +1377,25 @@ mod tests {
         let before = std::fs::read_dir(root).unwrap().count();
 
         let bad =
-            plan_body_font(&[], Some(root), &[], fixture("not-a-font.ttf").to_str().unwrap(), &empty()).unwrap_err();
+            plan_body_font(&[], Some(root), &[], fixture("not-a-font.ttf").to_str().unwrap(), || empty()).unwrap_err();
         assert_eq!(bad.kind, ErrorKind::Invalid);
         assert!(bad.message.contains("not a font"), "{}", bad.message);
         assert!(!root.join("fonts").exists());
 
         let restricted =
-            plan_body_font(&[], Some(root), &[], fixture("TWRestricted-Regular.ttf").to_str().unwrap(), &empty())
+            plan_body_font(&[], Some(root), &[], fixture("TWRestricted-Regular.ttf").to_str().unwrap(), || empty())
                 .unwrap_err();
         assert!(restricted.message.contains("licence doesn't allow embedding"), "{}", restricted.message);
         assert!(!root.join("fonts").exists());
 
-        let icon = plan_body_font(&[], Some(root), &[], fixture("TWTestIcons-Regular.ttf").to_str().unwrap(), &empty());
+        let icon =
+            plan_body_font(&[], Some(root), &[], fixture("TWTestIcons-Regular.ttf").to_str().unwrap(), || empty());
         assert!(icon.is_ok(), "name filter is for lists; a real text face is still usable");
 
         let big = root.join("huge.ttf");
         let file = std::fs::File::create(&big).unwrap();
         file.set_len(MAX_FONT_BYTES + 1).unwrap();
-        let err = plan_body_font(&[], Some(root), &[], big.to_str().unwrap(), &empty()).unwrap_err();
+        let err = plan_body_font(&[], Some(root), &[], big.to_str().unwrap(), || empty()).unwrap_err();
         assert!(err.message.contains("under 20 MB"), "{}", err.message);
         std::fs::remove_file(&big).unwrap();
         assert_eq!(std::fs::read_dir(root).unwrap().count(), before);
@@ -1023,7 +1408,7 @@ mod tests {
         let root = tmp.path();
         std::fs::create_dir_all(root.join("fonts")).unwrap();
         std::fs::write(root.join("fonts/TW-Test-Serif-Regular.ttf"), b"someone else's regular").unwrap();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", || &records).unwrap();
         let name = plan.faces.regular.as_deref().unwrap();
         assert_eq!(name, "TW-Test-Serif-Regular-2.ttf");
         apply_to_project(root, &plan).unwrap();
@@ -1040,10 +1425,10 @@ mod tests {
 
     #[test]
     fn typical_family_needs_no_copy_before_packages_install() {
-        let plan = plan_body_font(&[], None, &["Libertinus Serif".into()], "Libertinus Serif", &empty()).unwrap();
+        let plan = plan_body_font(&[], None, &["Libertinus Serif".into()], "Libertinus Serif", || empty()).unwrap();
         assert_eq!(plan.family, "Libertinus Serif");
         assert!(!plan.has_new_files());
-        let err = plan_body_font(&[], None, &[], "No Such Font", &empty()).unwrap_err();
+        let err = plan_body_font(&[], None, &[], "No Such Font", || empty()).unwrap_err();
         assert!(err.message.contains("isn't installed"), "{}", err.message);
     }
 
@@ -1076,6 +1461,150 @@ mod tests {
         assert!(!valid_body_size(5.5) && !valid_body_size(24.5) && !valid_body_size(11.25));
     }
 
+    #[test]
+    fn names_are_the_ones_typst_knows_not_fontdb_names() {
+        let families = families_from_records(scan_dirs(&[fixture_dir()]));
+        // Typst trims "ExtraBold" from name id 1; fontdb would have kept it.
+        assert!(families.contains_key("TW Test Fancy"), "{:?}", families.keys().collect::<Vec<_>>());
+        assert!(!families.contains_key("TW Test Fancy ExtraBold"));
+        let tmp = tempfile::tempdir().unwrap();
+        let plan =
+            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestFancy-Regular.ttf").to_str().unwrap(), || {
+                empty()
+            })
+            .unwrap();
+        assert_eq!(plan.family, "TW Test Fancy", "config must get the engine's name");
+        let mut p = CreateProjectParams {
+            title: "Font name".into(),
+            kind: tw_core::project::ProjectKind::Paper,
+            engine: tw_core::project::EngineKind::Typst,
+            template_id: "plain-report".into(),
+            template_variant: None,
+            field: None,
+            due: None,
+            language: tw_core::project::Language::En,
+            location: None,
+            github: None,
+            citation_style: None,
+            body_font: Some(fixture("TWTestFancy-Regular.ttf").to_string_lossy().into_owned()),
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
+        };
+        let manifest = templates::registry::manifest(Path::new("/nonexistent"), "plain-report").unwrap().0;
+        let components = ComponentsManager::new(components::ManagerConfig::from_env(tmp.path().to_path_buf()));
+        plan_for_create(&components, &manifest, &mut p).unwrap().unwrap();
+        assert_eq!(p.body_font.as_deref(), Some("TW Test Fancy"));
+    }
+
+    #[test]
+    fn variable_fonts_are_left_out_and_picked_files_refused() {
+        let bundled = families_from_records(scan_dirs(&[fixture_dir()]));
+        assert!(!bundled.contains_key("TW Test Variable"));
+        let tmp = tempfile::tempdir().unwrap();
+        let err =
+            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestVariable-Regular.ttf").to_str().unwrap(), || {
+                empty()
+            })
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Invalid);
+        assert!(err.message.contains("variable font"), "{}", err.message);
+        assert!(!tmp.path().join("fonts").exists(), "a refused file copies nothing");
+    }
+
+    #[test]
+    fn picked_file_alone_reports_missing_faces() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("pick");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::copy(fixture("TWTestSerif-Regular.ttf"), folder.join("X-Regular.ttf")).unwrap();
+        let plan = plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), || empty()).unwrap();
+        assert_eq!(plan.family, "TW Test Serif");
+        assert_eq!(plan.files.len(), 1);
+        assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
+        assert!(plan.faces.bold.is_none() && plan.faces.italic.is_none() && plan.faces.bold_italic.is_none());
+        assert_eq!(plan.missing_faces, ["bold", "italic", "bold italic"]);
+    }
+
+    #[test]
+    fn picked_file_takes_sibling_faces_from_the_same_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("pick");
+        std::fs::create_dir_all(&folder).unwrap();
+        for face in ["Regular", "Bold", "Italic", "BoldItalic"] {
+            std::fs::copy(fixture(&format!("TWTestSerif-{face}.ttf")), folder.join(format!("X-{face}.ttf"))).unwrap();
+        }
+        // A bad sibling is ignored and its face reported missing.
+        std::fs::write(folder.join("X-Extra.ttf"), b"not a font").unwrap();
+        let plan = plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), || empty()).unwrap();
+        assert_eq!(plan.files.len(), 4);
+        assert!(plan.missing_faces.is_empty(), "{:?}", plan.missing_faces);
+        assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Serif-Bold.ttf"));
+        assert_eq!(plan.faces.italic.as_deref(), Some("TW-Test-Serif-Italic.ttf"));
+        assert_eq!(plan.faces.bold_italic.as_deref(), Some("TW-Test-Serif-BoldItalic.ttf"));
+    }
+
+    #[test]
+    fn typical_bundled_and_project_fonts_never_touch_system_fonts() {
+        let records = families_from_records(scan_dirs(&[fixture_dir()]));
+        let hit = Cell::new(false);
+        let plan = plan_body_font(&[fixture_dir()], None, &["Libertinus Serif".into()], "Libertinus Serif", || {
+            hit.set(true);
+            &records
+        })
+        .unwrap();
+        assert_eq!(plan.family, "Libertinus Serif");
+        assert!(!hit.get(), "typical font must answer without a scan");
+
+        let hit = Cell::new(false);
+        let plan = plan_body_font(&[fixture_dir()], None, &[], "TW Test Serif", || {
+            hit.set(true);
+            &records
+        })
+        .unwrap();
+        assert_eq!(plan.family, "TW Test Serif");
+        assert!(!hit.get(), "bundled font must not ask the system");
+
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("fonts")).unwrap();
+        std::fs::copy(fixture("TWTestSerif-Regular.ttf"), tmp.path().join("fonts/X-Regular.ttf")).unwrap();
+        let hit = Cell::new(false);
+        let plan = plan_body_font(&[fixture_dir()], Some(tmp.path()), &[], "TW Test Serif", || {
+            hit.set(true);
+            &records
+        })
+        .unwrap();
+        assert_eq!(plan.family, "TW Test Serif");
+        assert!(!hit.get(), "a project font must not ask the system");
+
+        let hit = Cell::new(false);
+        let plan = plan_body_font(&[], None, &[], "TW Test Serif", || {
+            hit.set(true);
+            &records
+        })
+        .unwrap();
+        assert!(hit.get(), "only an installed font asks the system");
+        assert_eq!(plan.files.len(), 4);
+    }
+
+    #[test]
+    fn bundled_scan_is_cached_until_the_folder_changes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let regular = fixture("TWTestSerif-Regular.ttf");
+        std::fs::copy(regular, dir.join("TWTestSerif-Regular.ttf")).unwrap();
+        let first = families_cached(std::slice::from_ref(&dir));
+        let second = families_cached(std::slice::from_ref(&dir));
+        assert!(Arc::ptr_eq(&first, &second), "same folder state: one scan");
+        assert!(first.get("TW Test Serif").unwrap().bold.is_none());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::copy(fixture("TWTestSerif-Bold.ttf"), dir.join("TWTestSerif-Bold.ttf")).unwrap();
+        let third = families_cached(&[dir]);
+        assert!(!Arc::ptr_eq(&first, &third), "folder changed: scan again");
+        assert!(third.get("TW Test Serif").unwrap().bold.is_some());
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn fonts_list_is_cached_and_answers_typical_and_fixed() {
         let d = crate::services::frontmatter::tests::demo();
@@ -1095,6 +1624,61 @@ mod tests {
         assert!(acl.fixed.as_deref().unwrap().contains("pdfLaTeX"));
         assert_eq!(acl.sizes, [10.0, 11.0, 12.0]);
         eprintln!("fonts_list: {first_ms:.1} ms cold, {second_ms:.1} ms warm ({} families)", first.families.len());
+    }
+
+    async fn engine_font_names(font_dirs: Vec<PathBuf>, system_fonts: bool) -> Option<Vec<String>> {
+        let bin = std::env::var_os("TW_ENGINE_BIN").map(PathBuf::from).filter(|p| p.is_file())?;
+        let dir = tempfile::tempdir().ok()?;
+        std::fs::write(dir.path().join("main.typ"), "= Test\n").ok()?;
+        let host = engine_host::EngineHost::new(engine_host::EngineConfig::new(bin));
+        let open = engine_host::OpenProject {
+            root: dir.path().to_path_buf(),
+            main: "main.typ".into(),
+            font_dirs,
+            system_fonts,
+            ..Default::default()
+        };
+        host.call(engine_host::Request::Open(open)).await.ok()?;
+        let names = match host.call(engine_host::Request::ListFonts).await.ok()? {
+            engine_host::Response::Fonts(list) => list.into_iter().map(|f| f.name).collect(),
+            _ => {
+                host.shutdown().await;
+                return None;
+            }
+        };
+        host.shutdown().await;
+        Some(names)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn system_font_names_are_all_known_to_the_engine() {
+        let Some(engine) = engine_font_names(Vec::new(), true).await else {
+            eprintln!("skipped: TW_ENGINE_BIN not set");
+            return;
+        };
+        let ours = build_list(empty(), empty(), &system_scan().families, &[], None, vec![]);
+        let missing: Vec<_> =
+            ours.families.iter().filter(|f| !engine.iter().any(|n| n == &f.name)).map(|f| f.name.clone()).collect();
+        eprintln!(
+            "fonts_list names: {} ours, {} engine, {} missing from engine ({} names differed)",
+            ours.families.len(),
+            engine.len(),
+            missing.len(),
+            missing.len()
+        );
+        assert!(missing.is_empty(), "engine does not know: {missing:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn fixture_font_names_are_all_known_to_the_engine() {
+        let Some(engine) = engine_font_names(vec![fixture_dir()], false).await else {
+            eprintln!("skipped: TW_ENGINE_BIN not set");
+            return;
+        };
+        let ours = families_from_records(scan_dirs(&[fixture_dir()]));
+        let missing: Vec<_> = ours.keys().filter(|name| !engine.iter().any(|n| n == *name)).cloned().collect();
+        assert!(missing.is_empty(), "engine does not know fixture names: {missing:?}");
+        assert!(ours.contains_key("TW Test Fancy"), "{:?}", ours.keys().collect::<Vec<_>>());
     }
 
     /// First system scan vs cached scan on this computer (printed with `--nocapture`).

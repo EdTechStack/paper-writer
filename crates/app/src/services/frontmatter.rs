@@ -143,12 +143,17 @@ async fn form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         line: e.range.as_ref().map(|r| text[..r.start.min(text.len())].matches('\n').count() as u32 + 1),
     });
     let fonts = ctx.session.cached_fonts().await;
+    let mut typography = typography(&ctx.template, doc, fonts);
+    let (components, root, family) = (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone());
+    typography.missing_faces =
+        crate::services::blocking(move || Ok(crate::services::fonts::missing_faces_for(&components, &root, &family)))
+            .await?;
     Ok(FrontMatterForm {
         template: badge(ctx),
         fields: fields(&ctx.template, doc, &text),
         front_matter: rows(&ctx.template, doc, lang_of(doc, &ctx.project)),
         chapter_count: ctx.project.outline.chapters.len() as u32,
-        typography: typography(&ctx.template, doc, fonts),
+        typography,
         parse_error,
         path: TEMPLATE_FILE.into(),
         rev,
@@ -346,6 +351,10 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         template.name = format!("Own template · {class}");
         template.update_available = None;
     }
+    let (components, root, family) = (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone());
+    typography.missing_faces =
+        crate::services::blocking(move || Ok(crate::services::fonts::missing_faces_for(&components, &root, &family)))
+            .await?;
     Ok(FrontMatterForm {
         template,
         fields,
@@ -459,6 +468,7 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
             .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
         set_by_template: false,
+        missing_faces: Vec::new(),
     }
 }
 
@@ -532,6 +542,7 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
             .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
         set_by_template: fixed.is_some(),
+        missing_faces: Vec::new(),
     }
 }
 
@@ -972,6 +983,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
             .map(|id| CitationStyleOption { id: id.clone(), label: tw_core::citation::style_name(id) })
             .collect(),
         set_by_template: false,
+        missing_faces: Vec::new(),
     }
 }
 
@@ -1431,9 +1443,17 @@ pub async fn set_typography(
     if let Some(raw) = body_font.as_deref().map(str::trim).filter(|f| !f.is_empty())
         && font_editable
     {
-        let plan = crate::services::fonts::plan_for_project(&ctx.components, ctx.root(), &ctx.template, raw)?;
+        let (components, root, template, raw) =
+            (ctx.components.clone(), ctx.root().to_path_buf(), ctx.template.clone(), raw.to_string());
+        let plan = crate::services::blocking(move || {
+            let plan = crate::services::fonts::plan_for_project(&components, &root, &template, &raw)?;
+            if plan.has_new_files() {
+                crate::services::fonts::apply_to_project(&root, &plan)?;
+            }
+            Ok(plan)
+        })
+        .await?;
         if plan.has_new_files() {
-            crate::services::fonts::apply_to_project(ctx.root(), &plan)?;
             // A running engine keeps its old font list; start it again for the new files.
             ctx.session.stop_engine().await;
         }

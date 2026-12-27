@@ -502,7 +502,8 @@ async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
     assert!(settings.contains("\\twset{body-font-family}{TW Test Serif}"), "{settings}");
     assert!(settings.contains("\\twset{body-font}{}"), "{settings}");
     assert!(settings.contains("\\twset{body-font-regular}{TW-Test-Serif-Regular.ttf}"), "{settings}");
-    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/]"), "{settings}");
+    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/"), "{settings}");
+    assert!(settings.contains("BoldFont=TW-Test-Serif-Bold.ttf"), "{settings}");
     assert!(settings.contains("\\twset{body-size}{11.5}"), "{settings}");
     // Reading the form reports 11.5 (not the old 11 default).
     let again = get(&d.state, d.id).await.unwrap();

@@ -216,9 +216,11 @@ async fn lualatex_project_font_compiles_outside_the_app_and_embeds() {
     assert!(settings.contains("\\twset{body-font-family}{TW Test Serif}"), "{settings}");
     assert!(settings.contains("\\twset{body-font}{}"), "{settings}");
     assert!(settings.contains("\\twset{body-font-regular}{TW-Test-Serif-Regular.ttf}"), "{settings}");
-    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/]"), "{settings}");
+    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/"), "{settings}");
+    assert!(settings.contains("BoldFont=TW-Test-Serif-Bold.ttf"), "{settings}");
     assert!(settings.contains("\\twset{body-size}{11.5}"), "{settings}");
     assert!(root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+    assert!(root.join("fonts/TW-Test-Serif-Bold.ttf").is_file());
 
     let manifest = tw_core::project::read_manifest(&root).unwrap();
     let spec = manifest.engine.latex.unwrap();
