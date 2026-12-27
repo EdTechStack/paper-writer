@@ -197,6 +197,14 @@ export const completionTheme = EditorView.theme({
     lineHeight: "14px",
     color: "var(--c-text-4)",
   },
+  ".tw-c-footer-center": { justifyContent: "center" },
+  ".tw-c-footer-center .tw-c-hints": {
+    overflow: "visible",
+    textOverflow: "clip",
+    fontSize: "11px",
+    fontFeatureSettings: '"tnum"',
+    whiteSpace: "pre",
+  },
   // The count ("2 of 128") must stay readable; the key hints give way first.
   ".tw-c-source": { whiteSpace: "nowrap", flexShrink: "0" },
   ".tw-c-hints": {

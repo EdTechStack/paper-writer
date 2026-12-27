@@ -45,9 +45,9 @@ const LIST: HighlightDto[] = [
   { ...base, id: "c", page: 3, color: "green", text: "The Lattice-Sequence model", note: "Variant @corrigan2024segmentlevel", note_cites: ["corrigan2024segmentlevel"], section: "§2 Methods" },
 ];
 
-function fakeStore() {
+function fakeStore(items: HighlightDto[] = LIST) {
   const updates: Array<{ id: string; note?: string }> = [];
-  const [list] = createSignal(LIST);
+  const [list] = createSignal(items);
   const store = {
     projectId: "p1",
     citekey: "abernathy2020selecting",
@@ -99,7 +99,7 @@ describe("Highlights view (02B)", () => {
     expect(shown).toEqual(["a"]);
   });
 
-  it("copies the focused highlight as a quote", async () => {
+  it("copies the focused highlight as clean plain text", async () => {
     mockCommands({
       outline_get: () => OUTLINE,
       citations_context: () => ({
@@ -122,11 +122,7 @@ describe("Highlights view (02B)", () => {
     await new Promise((r) => setTimeout(r, 20));
     fireEvent.keyDown(item, { key: "c", metaKey: true });
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        expect.stringMatching(
-          /their answers still cannot be traced to a source.*@abernathy2020selecting\[p\. 4453\]/s,
-        ),
-      ),
+      expect(writeText).toHaveBeenCalledExactlyOnceWith("their answers still cannot be traced to a source"),
     );
     vi.unstubAllGlobals();
     clearMocks();
@@ -168,11 +164,30 @@ describe("Highlights view (02B)", () => {
     writeText.mockClear();
     fireEvent.keyDown(item, { key: "c", metaKey: true });
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(
-        '"their answers still cannot be traced to a source" @abernathy2020selecting[2]',
-      ),
+      expect(writeText).toHaveBeenCalledWith("their answers still cannot be traced to a source"),
     );
     setCursorSync(null);
+    vi.unstubAllGlobals();
+    clearMocks();
+  });
+
+  it("area highlight copy without a citation context writes no @key to the clipboard", async () => {
+    mockCommands({
+      outline_get: () => OUTLINE,
+      citations_context: () => {
+        throw new Error("no context");
+      },
+    });
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const area: HighlightDto = { ...base, id: "area", page: 1, color: "blue", kind: "area", text: "", rects: [{ x0: 10, y0: 10, x1: 60, y1: 60 }] };
+    render(() => <HighlightsView store={fakeStore([area]).store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.keyDown(screen.getAllByRole("article")[0]!, { key: "c", metaKey: true });
+    await waitFor(() =>
+      expect(toast.list().some((t) => t.title === "Couldn't read the citation setup")).toBe(true),
+    );
+    expect(writeText).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
     clearMocks();
   });
@@ -186,7 +201,8 @@ describe("Highlights view (02B)", () => {
     });
     render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
     await new Promise((r) => setTimeout(r, 20));
-    fireEvent.keyDown(screen.getAllByRole("article")[0]!, { key: "c", metaKey: true });
+    const setData = vi.fn();
+    fireEvent.dragStart(screen.getAllByRole("article")[0]!, { dataTransfer: { setData } });
     await waitFor(() =>
       expect(toast.list().some((t) => t.title === "Couldn't read the citation setup")).toBe(true),
     );

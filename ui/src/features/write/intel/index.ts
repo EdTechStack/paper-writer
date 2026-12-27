@@ -67,6 +67,7 @@ import { diagnosticsExtension, intelContext } from "./diagnostics/extension";
 import { definitionExtension, hoverExtension } from "./hover";
 import { installLibraryIntel } from "./library";
 import { installIntelOverlays } from "./overlays";
+import { quotePasteExtension } from "./paste";
 import { spellExtension } from "./spell/extension";
 
 const isTyp = (ctx: EditorContext) => ctx.path().endsWith(".typ");
@@ -95,6 +96,7 @@ export function installEditorIntel() {
     isProse(ctx) ? [hoverExtension(ctx), definitionExtension(ctx)] : [],
   );
   registerEditorExtension("intel.spell", (ctx) => (isTyp(ctx) ? spellExtension(ctx) : []));
+  registerEditorExtension("intel.paste", (ctx) => (isProse(ctx) ? quotePasteExtension(ctx) : []));
   installIntelOverlays();
   registerCompletionProvider(createLatexCitesProvider(installLibraryIntel()));
 }

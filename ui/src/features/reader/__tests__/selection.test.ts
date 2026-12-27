@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampDrag, hitTestWord, lineBoxes, offsetInWord, selectionPageRange } from "../selection";
+import { areaCopyKey, clampDrag, hitTestWord, lineBoxes, offsetInWord, selectionPageRange } from "../selection";
 import type { Word } from "../textLayer";
 
 const w = (text: string, x: number, y: number, width: number, line: number): Word => ({ text, x, y, w: width, h: 12, line });
@@ -11,6 +11,27 @@ const words: Word[] = [
   w("Gamma", 10, 120, 50, 1),
   w("Delta", 65, 120, 40, 1),
 ];
+
+describe("area highlight copy key (Issue 11 §4, review)", () => {
+  const key = (target: EventTarget, over: Partial<KeyboardEvent> = {}) =>
+    areaCopyKey({ metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, key: "c", target, ...over });
+
+  it("does not steal ⌘C from a text field or editor", () => {
+    const input = document.createElement("input");
+    const textarea = document.createElement("textarea");
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    const cm = document.createElement("div");
+    cm.className = "cm-editor";
+    expect(key(input)).toBe(false);
+    expect(key(textarea)).toBe(false);
+    expect(key(editable)).toBe(false);
+    expect(key(cm)).toBe(false);
+    expect(key(document.createElement("div"))).toBe(true);
+    expect(key(document.createElement("div"), { shiftKey: true })).toBe(false);
+    expect(key(document.createElement("div"), { key: "v" })).toBe(false);
+  });
+});
 
 describe("reader drag hit test (4b #5)", () => {
   it("maps a point inside a word to its character offset", () => {

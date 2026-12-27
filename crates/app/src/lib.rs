@@ -336,6 +336,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::export::ExportFinished,
             commands::files::PreviewWindowEvent,
             commands::files::CursorSyncEvent,
+            commands::files::QuoteCopiedEvent,
             commands::files::RevealSourceEvent,
             // Issue 3
             events::LibraryChanged,

@@ -8,6 +8,14 @@
 import { completionProviders, previewNav } from "./seams";
 import { writeSession } from "./session";
 import { manuscriptApi, whenManuscript, type ManuscriptApi } from "./manuscriptApi";
+import { toast } from "~/components";
+import { t } from "~/i18n";
+import { call, commands } from "~/ipc/client";
+import { loadCitationContext } from "~/features/research/actions";
+import { projectTitle, quoteToastTitle, rememberCopiedQuote, resolveCopiedQuote, shortAuthorYear } from "~/features/research/copiedQuote";
+import { citationText, normalizeQuote } from "~/features/research/format";
+import { saveQuoteHighlight } from "~/features/research/quotePaste";
+import { pasteAsPlainText } from "./intel/paste";
 import { openAppMenu } from "~/shell/AppMenu";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { now } from "~/shell/stores";
@@ -159,6 +167,80 @@ async function lastGoodBuild(api: ManuscriptApi, pid: string) {
   }, 8000);
 }
 
+/** 18D: copy a real highlight of the demo paper (printed label p. 6794) and paste it before the TODO. */
+async function quotePasted18D(ctx: ScreenContext) {
+  const pid = ctx.mainProject?.id;
+  const api = await prepare(ctx);
+  if (!api || !pid) return;
+  const view = api.view();
+  if (!view) return;
+  const key = "brattle2024input";
+  const [hl, detail] = await Promise.all([
+    call(commands.highlightsList(pid, key)),
+    call(commands.libraryPaper(pid, key)),
+  ]);
+  if (!hl.ok || !detail.ok) return;
+  const h =
+    hl.data.find((x) => x.kind !== "area" && x.page === 3 && x.text.includes("Fewer, better-ranked")) ??
+    hl.data.find((x) => x.kind !== "area" && x.page === 3) ??
+    hl.data.find((x) => x.kind !== "area");
+  if (!h) return;
+  const p = detail.data;
+  const clean = normalizeQuote(h.text);
+  const source = await resolveCopiedQuote(
+    rememberCopiedQuote({
+      projectId: pid,
+      citekey: key,
+      text: clean,
+      clipboard: clean,
+      page: h.page,
+      lastPage: h.page,
+      rects: h.rects,
+      section: h.section,
+      prefix: "",
+      suffix: "",
+      color: h.color,
+      highlightId: h.id,
+      area: false,
+      paperTitle: p.row.title,
+      paperShort: shortAuthorYear(p.authors, p.row.authors_short, p.row.year),
+      sourceProjectTitle: projectTitle(pid),
+    }),
+  );
+  if (!source) return;
+  const context = await loadCitationContext(pid, CHAPTER);
+  if (!context) return;
+  const text = citationText({ context, keys: [key], pages: source.pages, quote: source.text, form: "normal" });
+  const doc = view.state.doc;
+  const lineNo = Math.min(26, doc.lines);
+  const from = doc.line(lineNo).from;
+  const beforeRev = writeSession(pid).compile()?.rev ?? 0;
+  view.dispatch({
+    changes: { from, to: from, insert: `${text}\n\n` },
+    selection: { anchor: from + text.length },
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  view.focus();
+  await sleep(120);
+  await until(() => {
+    const c = writeSession(pid).compile();
+    return !!c && c.ok && c.rev > beforeRev;
+  }, 12000);
+  const saved = await saveQuoteHighlight(pid, source, CHAPTER, text, lineNo);
+  toast.show({
+    title: quoteToastTitle(source, context),
+    meta: saved ? t("research.quote.highlightSaved") : undefined,
+    actions: [
+      {
+        label: t("research.quote.pastePlain"),
+        onClick: () => void pasteAsPlainText(source, pid, CHAPTER, from, text),
+      },
+    ],
+  });
+  await sleep(300);
+}
+
 export function registerWriteScreens() {
   // 09S: the six write/export states on one board (design harness only).
   registerScreen("09S", {
@@ -186,14 +268,20 @@ export function registerWriteScreens() {
       openAppMenu("file");
     },
   });
-  // Issue 3: the same state shows "From your Library" above "References" (03I).
+  // Issue 3: the same state shows "From your Library" above "References" (03I);
+  // Issue 11: four key hints on one line, ⇧↩ cites inside the sentence.
   registerScreen("03I", {
-    description: "Manuscript: cite from your Library (@asa → library group above References)",
+    description: "Manuscript: cite from your Library (@asa → library group above References, four key hints)",
     route,
     setup: async (ctx) => {
       const api = await prepare(ctx);
       if (api) await cursorOnLine24(api, { complete: true, error: false });
     },
+  });
+  registerScreen("18D", {
+    description: "Manuscript: quote pasted from the reader with its citation and the 'Paste as plain text' toast",
+    route,
+    setup: quotePasted18D,
   });
   registerScreen("03E", {
     description: "Manuscript: compile error (run with --scenario compile-error)",

@@ -21,6 +21,10 @@ const AT_OR_COMMAND = /(?:^|[^\w@])@[\w:.-]*$|\\(?:[A-Za-z]*cite[A-Za-z]*\*?)(?:
 
 const LIMIT = 5;
 
+/** Footnotes: plain BibTeX has no command for a name in the sentence (Issue 11 §6). */
+const hasProseForm = (context: CiteContext) =>
+  context.bib_package === "biblatex" || context.bib_package === "natbib";
+
 function row(c: CiteCandidate, context: CiteContext, inside: boolean): CompletionRow {
   if (inside) {
     return {
@@ -29,17 +33,44 @@ function row(c: CiteCandidate, context: CiteContext, inside: boolean): Completio
       subtitle: c.citekey,
       thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
       apply: c.citekey,
+      hints: t("write.cite.hints", {
+        enter: KEY_LABELS.enter,
+        pageCite: KEY_LABELS.altEnter,
+        quote: KEY_LABELS.modEnter,
+      }),
       group: LIBRARY_GROUP,
     };
   }
   const cite = citationText({ context, keys: [c.citekey] });
+  const prose = hasProseForm(context);
+  const page = t("write.cite.hintPage");
+  const hints = prose
+    ? t("write.cite.hintsProse", {
+        enter: KEY_LABELS.enter,
+        pageCite: KEY_LABELS.altEnter,
+        page,
+        quote: KEY_LABELS.modEnter,
+        sentence: KEY_LABELS.shiftEnter,
+      })
+    : t("write.cite.hintsPlain", {
+        enter: KEY_LABELS.enter,
+        pageCite: KEY_LABELS.altEnter,
+        page,
+        quote: KEY_LABELS.modEnter,
+      });
+  const alternatives: NonNullable<CompletionRow["alternatives"]> = {
+    alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }),
+    mod: cite,
+  };
+  if (prose) alternatives.shift = citationText({ context, keys: [c.citekey], form: "prose" });
   return {
     title: c.title || c.citekey,
     meta: candidateMeta(c),
     subtitle: `@${c.citekey}`,
     thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
     apply: cite,
-    alternatives: { alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }), mod: cite },
+    alternatives,
+    hints,
     group: LIBRARY_GROUP,
   };
 }

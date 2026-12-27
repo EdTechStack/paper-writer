@@ -34,7 +34,7 @@
 03F	Write — Folder	WVD-0	WVE-0
 03G	Write — Selecting in the preview	XBI-0	XBJ-0
 03H	Write — Paper pane	ZXI-0	ZXJ-0
-03I	Write — Cite from your Library	10CR-0	10CS-0
+03I	Write — Cite from your Library	1ZRC-0	1ZRD-0
 03J	Write — Note opened in the pane	148R-0	148S-0
 03K	Write — Paper pane: choose paper	14LG-0	14LH-0
 03L	Write — Repair banner	1GYK-0	1GYL-0
@@ -89,3 +89,4 @@ ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 18A	Citation style — Picker	a36OF	a36QF
 18B	Citation style — LaTeX	a36OG	a383T
 18C	Citation style — Set by the template	a36OH	a38V7
+18D	Write — Quote pasted	a36OI	a39TQ

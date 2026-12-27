@@ -99,6 +99,41 @@ fn folds_headings_and_blocks() {
 }
 
 #[test]
+fn prose_at_follows_the_real_syntax() {
+    // Is the caret at `|` prose? (`|` is removed first.)
+    let at = |doc: &str| {
+        let pos = doc.find('|').expect("marker");
+        let text = format!("{}{}", &doc[..pos], &doc[pos + 1..]);
+        Tree::new(&text).prose_at(pos)
+    };
+    // Markup prose, including straight quotes (SmartQuote, not a string literal).
+    assert!(at("Khan writes |here."));
+    assert!(at("\"A quote\" |here"));
+    assert!(at("\\$ and \\# and \\` |here"));
+    assert!(at("https://example.org |here"));
+    assert!(at("Khan @khan2018 |here"));
+    assert!(at("#footnote[note |text]"));
+    assert!(at("#strong[bold |text]"));
+    // Code, math, comments, raw, cites, labels, headings.
+    assert!(!at("#figure(table(columns: 3, |[Model]))"));
+    assert!(!at("math $x |+ y$ here"));
+    assert!(!at("text // comment |here\ntext"));
+    assert!(!at("text /* block |comment */ text"));
+    assert!(!at("use `let |x = 1` here"));
+    assert!(!at("```typ\nlet |x = 1\n```"));
+    assert!(!at("See @khan|2018 here"));
+    assert!(!at("See @khan2018[|p. 4] here"));
+    assert!(!at("See #cite(<khan|2018>) here"));
+    assert!(!at("= My |Heading"));
+    // Multi-line code and named-argument content blocks (title fields / captions).
+    assert!(!at("#show: template.with(\n  |title: [x],\n)"));
+    assert!(!at("#show: template.with(\n  title: [|x],\n)"));
+    assert!(!at("#set page(\n  |paper: \"a4\",\n)"));
+    assert!(!at("#let config = (\n  title: |\"x\",\n)"));
+    assert!(!at("#import \"template.typ\": |*"));
+}
+
+#[test]
 fn outline_json() {
     let t = Tree::new("= A \"q\" <a>\n== B\n");
     assert_eq!(

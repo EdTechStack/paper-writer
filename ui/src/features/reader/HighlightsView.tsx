@@ -16,7 +16,8 @@ import {
   loadCitationContext,
   pdfPage,
 } from "~/features/research/actions";
-import { citationText, pagesFromLabels } from "~/features/research/format";
+import { projectTitle, rememberCopiedQuote, shortAuthorYear } from "~/features/research/copiedQuote";
+import { citationText, normalizeQuote, pagesFromLabels } from "~/features/research/format";
 import { settingsDoc } from "~/features/settings/store";
 import { cursorSync, editorNav } from "~/features/write/seams";
 import { isMac, primaryKey } from "~/lib/platform";
@@ -97,6 +98,48 @@ export function HighlightsView(props: HighlightsViewProps) {
       quote: h.kind === "area" ? null : h.text,
       form: "normal",
     });
+  };
+  /** ⌘C on a highlight: clean text (or the citation for an area), source in memory. */
+  const copyHighlight = async (h: HighlightDto): Promise<boolean> => {
+    const area = h.kind === "area";
+    const pages = printed() ? pagesFromLabels(printed()!, h.page) : pdfPage(h.page);
+    let clipboard: string;
+    if (area) {
+      const context = currentContext();
+      if (!context) {
+        citationContextMissingToast();
+        return false;
+      }
+      clipboard = citationText({ context, keys: [h.citekey], pages, quote: null, form: "normal" });
+    } else {
+      clipboard = normalizeQuote(h.text);
+    }
+    try {
+      await navigator.clipboard.writeText(clipboard);
+    } catch {
+      return false;
+    }
+    const d = props.detail;
+    rememberCopiedQuote({
+      projectId: pid(),
+      citekey: h.citekey,
+      text: area ? "" : clipboard,
+      clipboard,
+      page: h.page,
+      lastPage: h.page,
+      rects: h.rects,
+      section: h.section,
+      prefix: "",
+      suffix: "",
+      color: h.color,
+      highlightId: h.id,
+      area,
+      paperTitle: d.row.title,
+      paperShort: shortAuthorYear(d.authors, d.row.authors_short, d.row.year),
+      sourceProjectTitle: projectTitle(pid()),
+    });
+    toast.show({ title: t("highlights.copied"), tone: "success" });
+    return true;
   };
   if (inTauri) {
     const mine = (projectId: string) => projectId === props.store.projectId;
@@ -217,6 +260,7 @@ export function HighlightsView(props: HighlightsViewProps) {
                       onCancel={() => setEditing(null)}
                       onShow={() => props.onShowInPaper(h)}
                       quote={() => quoteOf(h)}
+                      onCopy={() => copyHighlight(h)}
                     />
                   )}
                 </For>
@@ -239,6 +283,7 @@ function Item(props: {
   onCancel: () => void;
   onShow: () => void;
   quote: () => string | null;
+  onCopy: () => Promise<boolean>;
 }) {
   const used = () => usedInLabel(props.h.used_in);
   const edited = () => editedLabel(props.h, now());
@@ -264,12 +309,7 @@ function Item(props: {
         if (e.key === "Enter") props.onShow();
         else if (primaryKey(e) && e.key.toLowerCase() === "c" && !getSelection()?.toString()) {
           e.preventDefault();
-          const text = props.quote();
-          if (!text) {
-            citationContextMissingToast();
-            return;
-          }
-          void navigator.clipboard.writeText(text).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
+          void props.onCopy();
         }
       }}
     >

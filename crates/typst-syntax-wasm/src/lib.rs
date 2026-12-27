@@ -10,7 +10,7 @@
 
 use std::ops::Range;
 
-use typst_syntax::{LinkedNode, Source, SyntaxKind, Tag};
+use typst_syntax::{LinkedNode, Side, Source, SyntaxKind, Tag};
 
 #[cfg(target_arch = "wasm32")]
 mod bindings;
@@ -68,6 +68,101 @@ impl Tree {
     pub fn byte_to_utf16(&self, byte: usize) -> usize {
         let lines = self.source.lines();
         lines.byte_to_utf16(self.clamp(byte)).unwrap_or_else(|| lines.len_utf16())
+    }
+
+    /// True when a caret at `byte` sits in prose (Issue 11 §4): markup text
+    /// that is not code, raw, math, a comment, string, heading, label, ref or
+    /// the value of a named argument (`title: […]`). A content block of a
+    /// function call (`#footnote[…]`) is prose.
+    pub fn prose_at(&self, byte: usize) -> bool {
+        let root = LinkedNode::new(self.source.root());
+        let byte = byte.min(self.len());
+        // The leaf just before the caret; at the very start the root is markup.
+        let Some(mut node) = (if byte == 0 { None } else { root.leaf_at(byte, Side::Before) }) else {
+            return true;
+        };
+        let mut in_content = false;
+        loop {
+            let kind = node.kind();
+            if matches!(
+                kind,
+                SyntaxKind::LineComment
+                    | SyntaxKind::BlockComment
+                    | SyntaxKind::Raw
+                    | SyntaxKind::Equation
+                    | SyntaxKind::Math
+                    | SyntaxKind::MathText
+                    | SyntaxKind::MathIdent
+                    | SyntaxKind::MathFieldAccess
+                    | SyntaxKind::MathShorthand
+                    | SyntaxKind::MathAlignPoint
+                    | SyntaxKind::MathCall
+                    | SyntaxKind::MathArgs
+                    | SyntaxKind::MathDelimited
+                    | SyntaxKind::MathAttach
+                    | SyntaxKind::MathPrimes
+                    | SyntaxKind::MathFrac
+                    | SyntaxKind::MathRoot
+                    | SyntaxKind::Str
+                    | SyntaxKind::Label
+                    | SyntaxKind::Ref
+                    | SyntaxKind::RefMarker
+                    | SyntaxKind::Heading
+                    | SyntaxKind::HeadingMarker
+                    | SyntaxKind::Named
+            ) {
+                return false;
+            }
+            if kind == SyntaxKind::ContentBlock {
+                in_content = true;
+            } else if !in_content
+                && matches!(
+                    kind,
+                    SyntaxKind::CodeBlock
+                        | SyntaxKind::FuncCall
+                        | SyntaxKind::Args
+                        | SyntaxKind::Spread
+                        | SyntaxKind::Closure
+                        | SyntaxKind::Params
+                        | SyntaxKind::LetBinding
+                        | SyntaxKind::SetRule
+                        | SyntaxKind::ShowRule
+                        | SyntaxKind::Contextual
+                        | SyntaxKind::Conditional
+                        | SyntaxKind::WhileLoop
+                        | SyntaxKind::ForLoop
+                        | SyntaxKind::ModuleImport
+                        | SyntaxKind::ImportItems
+                        | SyntaxKind::ImportItemPath
+                        | SyntaxKind::RenamedImportItem
+                        | SyntaxKind::ModuleInclude
+                        | SyntaxKind::LoopBreak
+                        | SyntaxKind::LoopContinue
+                        | SyntaxKind::FuncReturn
+                        | SyntaxKind::Ident
+                        | SyntaxKind::Bool
+                        | SyntaxKind::Int
+                        | SyntaxKind::Float
+                        | SyntaxKind::Numeric
+                        | SyntaxKind::Parenthesized
+                        | SyntaxKind::Array
+                        | SyntaxKind::Dict
+                        | SyntaxKind::Keyed
+                        | SyntaxKind::Unary
+                        | SyntaxKind::Binary
+                        | SyntaxKind::FieldAccess
+                        | SyntaxKind::Hash
+                        | SyntaxKind::Code
+                )
+            {
+                return false;
+            }
+            match node.parent() {
+                Some(p) => node = p.clone(),
+                None => break,
+            }
+        }
+        true
     }
 
     /// `[start, end, tag]*` (bytes) for every highlighted node intersecting

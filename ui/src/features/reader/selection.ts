@@ -7,7 +7,16 @@
  * word in reading order on the nearest line (Preview.app behaviour) and never let a
  * downward drag end before its anchor.
  */
+import { isTextTarget } from "~/shell/actions";
 import type { Word } from "./textLayer";
+
+/** ⌘C / Ctrl+C on a selected area highlight, unless typing in a text field. */
+export function areaCopyKey(
+  e: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "key" | "target">,
+): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "c") return false;
+  return !isTextTarget(e.target as EventTarget | null);
+}
 
 export type SelectionPageRange = {
   /** First PDF page (0-based) of the selection. */
