@@ -1486,6 +1486,32 @@ describe("session: a click on a loading page", () => {
     expect(helper.saves).toHaveLength(0);
   });
 
+  it("saves when a title change overtakes the look of the click", async () => {
+    const url = "https://example.org/busy";
+    const tab = articleTab(1, url, { title: "Busy paper" }, true);
+    const { chrome, helper, session } = makeEnv({ tabs: [tab] });
+    await boot(session);
+    const gate = deferred<void>();
+    const run = chrome.api.scripting.executeScript;
+    let held = false;
+    chrome.api.scripting.executeScript = async (injection) => {
+      if (!held) {
+        held = true;
+        await gate.promise;
+      }
+      return run(injection);
+    };
+    await chrome.api.storage.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
+    await settle();
+    expect(held).toBe(true);
+    await chrome.updateTab(1, { title: "Busy paper!" }, { title: "Busy paper!" });
+    await vi.advanceTimersByTimeAsync(200);
+    gate.resolve();
+    await tick(session);
+    expect(helper.saves).toHaveLength(1);
+    expect(savedView(session.state).paper.title).toBe("Busy paper");
+  });
+
   it("still saves at once when clicking a complete page", async () => {
     const { helper, session } = makeEnv();
     await boot(session);

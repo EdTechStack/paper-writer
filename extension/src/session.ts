@@ -742,6 +742,8 @@ class SessionImpl implements Session {
     lateRetry = false,
   ): Promise<void> {
     const my = ++this.turn;
+    // Kept until it is used: another look can overtake this one.
+    if (save && tabId != null) this.pendingSave = { tabId, at: this.now() };
     let tab: Tab | undefined;
     try {
       if (tabId != null) {
@@ -775,7 +777,6 @@ class SessionImpl implements Session {
     const pdfHint = looksLikePdfUrl(tabUrl);
     const complete = !tab.status || tab.status === "complete";
     if (!complete && !pdfHint) {
-      if (save) this.pendingSave = { tabId: tab.id, at: now };
       this.mode = "loading";
       this.currentKey = null;
       this.currentJoined = false;
