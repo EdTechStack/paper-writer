@@ -81,12 +81,11 @@ export function ReadingView(props: { route: Route }) {
   });
   onMount(() => markMounted("reading"));
 
-  const moveSelected = (delta: 1 | -1): boolean => {
+  const moveSelected = (delta: 1 | -1, rowKey: string | null): boolean => {
     const q = queue();
     if (!q) return false;
     const rows = showAll() ? q.up_next : q.up_next.slice(0, UP_NEXT_PREVIEW);
-    const focused = document.activeElement?.closest?.("[data-next-key]")?.getAttribute("data-next-key") ?? null;
-    const key = focused ?? selected();
+    const key = rowKey ?? selected();
     const from = rows.findIndex((r) => r.paper.citekey === key);
     if (from < 0) return false;
     const to = from + delta;
@@ -99,11 +98,13 @@ export function ReadingView(props: { route: Route }) {
     const onKey = (e: KeyboardEvent) => {
       if (blockedTarget(e.target)) return;
       const id = matchCommand(e, "reader");
-      if (id === "reading.move-up") {
-        if (moveSelected(-1)) e.preventDefault();
-      } else if (id === "reading.move-down") {
-        if (moveSelected(1)) e.preventDefault();
-      }
+      if (id !== "reading.move-up" && id !== "reading.move-down") return;
+      const target = e.target as Element | null;
+      const rowKey =
+        target?.closest?.("[data-next-key]")?.getAttribute("data-next-key") ??
+        document.activeElement?.closest?.("[data-next-key]")?.getAttribute("data-next-key") ??
+        null;
+      if (moveSelected(id === "reading.move-up" ? -1 : 1, rowKey)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     onCleanup(() => window.removeEventListener("keydown", onKey));
