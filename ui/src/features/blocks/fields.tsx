@@ -4,8 +4,12 @@
  * The text is one string; fields are `⟦Name⟧` in it, found only by the Rust
  * rule (`blocks_text_markers`). The UI never scans or shows the markers: it
  * renders literal words and the markers Rust returns as chips.
+ *
+ * The box is built by hand with `replaceChildren` (never Solid-managed): the
+ * browser inserts text nodes, `<div>`s and `<br>`s while typing, so Solid must
+ * not keep a node list of its own for the box.
  */
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, type JSX } from "solid-js";
+import { createEffect, on, onCleanup, onMount, type JSX } from "solid-js";
 import { t } from "~/i18n";
 import type { BlockMarker, BlockSyntax } from "~/ipc/client";
 import s from "./fields.module.css";
@@ -23,6 +27,7 @@ export type RenderPart =
   | { kind: "field"; name: string; from: number; to: number };
 
 const marker = (name: string) => `⟦${name}⟧`;
+const CARET = "\u200B";
 
 /** Length of one field marker in UTF-16 code units. */
 export function markerLength(name: string): number {
@@ -82,13 +87,21 @@ export function renameMarkers(text: string, markers: readonly BlockMarker[], old
   return next;
 }
 
+// ── DOM <-> source text ─────────────────────────────────────────────────────
+
+const isCaret = (el: Element) => (el as HTMLElement).dataset.caret !== undefined;
+const isBr = (el: Element) => el.tagName === "BR";
+const isBlock = (el: Element) => el.tagName === "DIV" || el.tagName === "P" || el.tagName === "LI";
+const isChip = (el: Element) => (el as HTMLElement).dataset.markerName !== undefined;
+
 /** Length of the source text a DOM node stands for (chip = its marker). */
 function sourceLength(node: Node): number {
   if (node.nodeType === Node.TEXT_NODE) return (node as Text).data.length;
   if (node.nodeType !== Node.ELEMENT_NODE) return 0;
   const el = node as HTMLElement;
-  if (el.dataset.markerName !== undefined) return markerLength(el.dataset.markerName);
-  if (el.tagName === "BR") return 1;
+  if (isCaret(el)) return 0;
+  if (isChip(el)) return markerLength(el.dataset.markerName!);
+  if (isBr(el)) return 1;
   let n = 0;
   for (const c of el.childNodes) n += sourceLength(c);
   return n;
@@ -111,11 +124,12 @@ export function lengthBefore(root: HTMLElement, target: Node): number | null {
     }
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const el = n as HTMLElement;
-    if (el.dataset.markerName !== undefined) {
-      acc += markerLength(el.dataset.markerName);
+    if (isCaret(el)) return;
+    if (isChip(el)) {
+      acc += markerLength(el.dataset.markerName!);
       return;
     }
-    if (el.tagName === "BR") {
+    if (isBr(el)) {
       acc += 1;
       return;
     }
@@ -156,33 +170,172 @@ export function pointOffset(root: HTMLElement, node: Node, offset: number): numb
   return null;
 }
 
-/** Current source text of an editor DOM (chips become their markers). */
-export function serializeEditor(root: HTMLElement): string {
-  let out = "";
-  const walk = (node: Node) => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      out += (node as Text).data;
+/** Lines of a block element; a single placeholder `<br>` is one empty line. */
+function blockLines(block: Element): string[] {
+  const kids = Array.from(block.childNodes).filter(
+    (n) => !(n.nodeType === Node.TEXT_NODE && (n as Text).data === "") && !(n.nodeType === Node.ELEMENT_NODE && isCaret(n as Element)),
+  );
+  if (kids.length === 0) return [""];
+  if (kids.length === 1 && kids[0]!.nodeType === Node.ELEMENT_NODE && isBr(kids[0] as Element)) return [""];
+  const lines = containerLines(block);
+  return lines.length ? lines : [""];
+}
+
+function containerLines(container: Node): string[] {
+  const lines: string[] = [];
+  let current = "";
+  let lastWasBreak = false;
+  let any = false;
+
+  const visit = (n: Node) => {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const text = (n as Text).data;
+      if (text) {
+        current += text;
+        lastWasBreak = false;
+        any = true;
+      }
       return;
     }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const el = node as HTMLElement;
-    if (el.dataset.markerName !== undefined) {
-      out += marker(el.dataset.markerName);
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const el = n as HTMLElement;
+    if (isCaret(el)) return;
+    if (isChip(el)) {
+      current += marker(el.dataset.markerName!);
+      lastWasBreak = false;
+      any = true;
       return;
     }
-    if (el.tagName === "BR") {
-      out += "\n";
+    if (isBr(el)) {
+      lines.push(current);
+      current = "";
+      lastWasBreak = true;
+      any = true;
       return;
     }
-    if (el.tagName === "DIV" || el.tagName === "P") {
-      if (out.length > 0 && !out.endsWith("\n")) out += "\n";
-      for (const c of el.childNodes) walk(c);
+    if (isBlock(el)) {
+      if (current.length > 0) {
+        lines.push(current);
+        current = "";
+      }
+      lines.push(...blockLines(el));
+      lastWasBreak = false;
+      any = true;
       return;
     }
-    for (const c of el.childNodes) walk(c);
+    for (const c of el.childNodes) visit(c);
   };
-  for (const c of root.childNodes) walk(c);
-  return out;
+
+  for (const c of container.childNodes) visit(c);
+  if (current.length > 0) lines.push(current);
+  else if (lastWasBreak) lines.push("");
+  return any ? lines : [];
+}
+
+/**
+ * Current source text of an editor DOM (chips become their markers). Browser
+ * `<div>` lines and `<br>` breaks become single newlines; a placeholder `<br>`
+ * adds no extra line.
+ */
+export function serializeEditor(root: HTMLElement): string {
+  const kids = Array.from(root.childNodes).filter(
+    (n) => !(n.nodeType === Node.ELEMENT_NODE && isCaret(n as Element)),
+  );
+  if (kids.length === 0) return "";
+  if (kids.length === 1 && kids[0]!.nodeType === Node.ELEMENT_NODE && isBr(kids[0] as Element)) return "";
+  return containerLines(root).join("\n");
+}
+
+// ── Editor DOM built by hand ────────────────────────────────────────────────
+
+type BuildHandlers = {
+  onChipClick: (at: TextSelection & { name: string }) => void;
+};
+
+function buildEditor(
+  editor: HTMLDivElement,
+  text: string,
+  markers: readonly BlockMarker[],
+  highlight: TextSelection | null,
+  handlers: BuildHandlers,
+) {
+  const nodes: Node[] = [];
+  for (const part of renderParts(text, markers, highlight)) {
+    if (part.kind === "text") {
+      nodes.push(document.createTextNode(part.text));
+    } else if (part.kind === "mark") {
+      const mark = document.createElement("mark");
+      mark.className = s.selected ?? "";
+      mark.textContent = part.text;
+      nodes.push(mark);
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = s.chip ?? "";
+      btn.contentEditable = "false";
+      btn.dataset.markerName = part.name;
+      btn.setAttribute("aria-label", t("blocks.field.chipLabel", { name: part.name }));
+      btn.textContent = part.name;
+      const at = { from: part.from, to: part.to };
+      const open = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const before = lengthBefore(editor, btn);
+        const from = before ?? at.from;
+        handlers.onChipClick({ name: part.name, from, to: from + markerLength(part.name) });
+      };
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", open);
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") open(e);
+      });
+      nodes.push(btn);
+    }
+  }
+  editor.replaceChildren(...nodes);
+}
+
+/** True when some piece of source text or chip follows `node` inside `root`. */
+function hasContentAfter(root: HTMLElement, node: Node): boolean {
+  let after = false;
+  let found = false;
+  const walk = (n: Node) => {
+    if (found) return;
+    if (after) {
+      if (n.nodeType === Node.TEXT_NODE && (n as Text).data.length > 0) {
+        found = true;
+        return;
+      }
+      if (n.nodeType === Node.ELEMENT_NODE) {
+        const el = n as HTMLElement;
+        if (isCaret(el)) return;
+        if (isChip(el)) {
+          found = true;
+          return;
+        }
+        for (const c of el.childNodes) {
+          walk(c);
+          if (found) return;
+        }
+      }
+      return;
+    }
+    if (n === node) {
+      after = true;
+      return;
+    }
+    if (n.nodeType === Node.ELEMENT_NODE && !isCaret(n as Element)) {
+      for (const c of n.childNodes) {
+        walk(c);
+        if (found) return;
+      }
+    }
+  };
+  for (const c of root.childNodes) {
+    walk(c);
+    if (found) return true;
+  }
+  return found;
 }
 
 export type TextAreaProps = {
@@ -191,7 +344,7 @@ export type TextAreaProps = {
   syntax: BlockSyntax;
   /** Edit mode: the typist can change literal words. New mode: read-only text. */
   editable: boolean;
-  /** Increment to re-render the DOM from `text` + `markers` (not on typing). */
+  /** Increment to re-render the DOM from `text` + `markers`. */
   revision: number;
   highlight?: TextSelection | null;
   ariaLabel: string;
@@ -202,42 +355,72 @@ export type TextAreaProps = {
 };
 
 /**
- * Text box with chips. Typing stays inside one DOM (no re-render per key);
- * field actions bump `revision` so chips come back from Rust's markers.
+ * Text box with chips. The box content is built imperatively on mount and on
+ * every `revision`; while typing, the browser's own undoable edits stay.
  */
 export function TextArea(props: TextAreaProps): JSX.Element {
   let editor: HTMLDivElement | undefined;
-  const initial = { text: props.text, markers: props.markers, highlight: props.highlight ?? null };
-  const [view, setView] = createSignal(initial);
-  // `props.revision` is owned by the sheet: 0 on mount, +1 after field actions.
+
+  const rebuild = () => {
+    if (!editor) return;
+    buildEditor(editor, props.text, props.markers, props.highlight ?? null, { onChipClick: props.onChipClick });
+  };
+
+  // Rebuild on every field action or external text change (not while typing).
   createEffect(
     on(
       () => props.revision,
-      () => setView({ text: props.text, markers: props.markers, highlight: props.highlight ?? null }),
+      () => rebuild(),
       { defer: true },
     ),
   );
-  const parts = createMemo(() => renderParts(view().text, view().markers, view().highlight));
 
   const syncText = () => {
-    if (!editor || !props.editable) return;
+    if (!editor) return;
+    if (!props.editable) {
+      // Read-only: dead keys and IME composition can sneak past `beforeinput`
+      // in WebKit; put the text back.
+      rebuild();
+      return;
+    }
     props.onTextChange(serializeEditor(editor));
   };
 
-  const insertPlainText = (text: string) => {
+  const insertAtSelection = (text: string) => {
     if (!editor || !props.editable) return;
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return;
     const range = sel.getRangeAt(0);
     if (!editor.contains(range.commonAncestorContainer)) return;
-    range.deleteContents();
-    const node = document.createTextNode(text);
-    range.insertNode(node);
-    range.setStartAfter(node);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    syncText();
+    let handled = false;
+    if (typeof document.execCommand === "function") {
+      try {
+        handled = document.execCommand("insertText", false, text);
+      } catch {
+        handled = false;
+      }
+    }
+    if (!handled) {
+      range.deleteContents();
+      const node = document.createTextNode(text);
+      range.insertNode(node);
+      let next: Node = node;
+      if (text.endsWith("\n") && !hasContentAfter(editor, node)) {
+        // A newline at the very end needs a line box for the caret (the browser
+        // paths add a <div>/<br> themselves); the placeholder is not saved.
+        const span = document.createElement("span");
+        span.dataset.caret = "true";
+        span.textContent = CARET;
+        node.parentNode?.insertBefore(span, node.nextSibling);
+        next = span;
+      }
+      if (next === node) range.setStartAfter(node);
+      else range.setStartAfter(next);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    props.onTextChange(serializeEditor(editor));
   };
 
   const reportSelection = () => {
@@ -261,64 +444,62 @@ export function TextArea(props: TextAreaProps): JSX.Element {
     props.onSelectionChange(b > a ? { from: a, to: b } : null);
   };
 
+  const placeCaretAtEnd = (el: HTMLDivElement) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  };
+
   onMount(() => {
+    rebuild();
     document.addEventListener("selectionchange", reportSelection);
     onCleanup(() => document.removeEventListener("selectionchange", reportSelection));
     if (props.editable && editor) {
       editor.focus();
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      range.collapse(false);
-      const sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
+      placeCaretAtEnd(editor);
+      // The sheet's focus trap runs in a microtask after ours; keep the caret
+      // at the end of the editable text instead of the start.
+      queueMicrotask(() => {
+        if (props.editable && editor && document.activeElement === editor) placeCaretAtEnd(editor);
+      });
     }
   });
 
   const onBeforeInput = (e: InputEvent) => {
-    if (!props.editable) {
-      e.preventDefault();
-      return;
-    }
-    if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") {
-      e.preventDefault();
-      insertPlainText("\n");
-    } else if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") {
-      e.preventDefault();
-      insertPlainText(e.dataTransfer?.getData("text/plain") ?? e.data ?? "");
-    }
+    if (!props.editable) e.preventDefault();
   };
 
   const onPaste = (e: ClipboardEvent) => {
     e.preventDefault();
-    if (props.editable) insertPlainText(e.clipboardData?.getData("text/plain") ?? "");
+    if (!props.editable) return;
+    const text = e.clipboardData?.getData("text/plain") ?? "";
+    if (text) insertAtSelection(text);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (!props.editable) return;
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing) {
       e.preventDefault();
       e.stopPropagation();
-      insertPlainText("\n");
+      insertAtSelection("\n");
     }
   };
 
-  const openChip = (e: MouseEvent | KeyboardEvent, name: string, fallback: TextSelection) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const target = e.currentTarget as HTMLElement;
-    const before = editor ? lengthBefore(editor, target) : null;
-    const from = before ?? fallback.from;
-    props.onChipClick({ name, from, to: from + markerLength(name) });
+  const onCompositionEnd = () => {
+    if (!props.editable) rebuild();
+    else syncText();
   };
 
   return (
     <div
       ref={editor}
       class={`${s.box} ${props.editable ? s.editable : ""} ${props.syntax === "plain" ? "" : s.mono}`}
-      contentEditable={true}
+      contentEditable={props.editable ? "plaintext-only" : true}
       role="textbox"
       aria-multiline="true"
       aria-readonly={props.ariaReadonly ?? !props.editable}
@@ -332,30 +513,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
       onKeyDown={onKeyDown}
       onKeyUp={reportSelection}
       onMouseUp={reportSelection}
-    >
-      <For each={parts()}>
-        {(part) => {
-          if (part.kind === "text") return part.text;
-          if (part.kind === "mark") return <mark class={s.selected}>{part.text}</mark>;
-          const at = { from: part.from, to: part.to };
-          return (
-            <button
-              type="button"
-              class={s.chip}
-              contentEditable={false}
-              data-marker-name={part.name}
-              aria-label={t("blocks.field.chipLabel", { name: part.name })}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => openChip(e, part.name, at)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") openChip(e, part.name, at);
-              }}
-            >
-              {part.name}
-            </button>
-          );
-        }}
-      </For>
-    </div>
+      onCompositionEnd={onCompositionEnd}
+    />
   );
 }

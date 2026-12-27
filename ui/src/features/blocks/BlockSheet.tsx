@@ -26,6 +26,7 @@ import {
 import { manuscriptApi } from "~/features/write/manuscriptApi";
 import { registerOverlay } from "~/shell/slots";
 import { useScreenReady } from "~/shell/screens";
+import { projectById } from "~/shell/stores";
 import {
   renameMarkers,
   replaceMarkerOccurrence,
@@ -138,6 +139,23 @@ function BlockSheetBody(props: BodyProps): JSX.Element {
   return <MainBody req={props.req} onClose={props.onClose} registerConfirm={props.registerConfirm} />;
 }
 
+/** Maximum characters of the cut-selection preview (one line, with "…"). */
+export const CUT_PREVIEW_MAX = 48;
+
+/** What the writer selected, on one line; too long is cut with "…" at the end. */
+export function cutPreview(text: string, max = CUT_PREVIEW_MAX): string {
+  const one = text.replace(/\s+/g, " ").trim();
+  const chars = Array.from(one);
+  if (chars.length <= max) return one;
+  return `${chars.slice(0, max).join("").trimEnd()}…`;
+}
+
+/** Short language tag a new block is saved with (a project can be `en+de`). */
+export function blockLanguage(raw: string): string {
+  const first = raw.trim().split("+")[0]?.trim();
+  return first || "en";
+}
+
 // ── Selection cuts a command / bracket / environment in half ─────────────────
 
 function CutBody(props: {
@@ -184,10 +202,23 @@ function CutBody(props: {
   onCleanup(() => props.registerConfirm(undefined));
   useScreenReady(() => true);
 
+  const shownText = () => {
+    const explicit = props.req.selectedText;
+    if (explicit && explicit.trim()) return cutPreview(explicit);
+    const api = manuscriptApi();
+    const view = api && api.projectId === props.req.projectId ? api.view() : undefined;
+    const main = view?.state?.selection?.main;
+    if (view?.state && main && main.from !== main.to) {
+      const text = view.state.sliceDoc(main.from, main.to);
+      if (text.trim()) return cutPreview(text);
+    }
+    return cutPreview(props.req.check.text);
+  };
+
   return (
     <div class={s.cutBody}>
       <div class={s.cutText} data-cut-text>
-        {props.req.check.text}
+        {shownText()}
       </div>
       <div class={s.cutWarn}>
         <span class={s.dot} aria-hidden="true" />
@@ -225,7 +256,8 @@ function MainBody(props: {
   const check: BlockCheck | null = newReq?.check ?? null;
   const block: Block | null = editBlock;
   const syntax: BlockSyntax = block ? block.syntax : check!.syntax;
-  const language = block ? block.language : newReq!.language;
+  // A project can be `en+de`; show both languages, save a valid short tag.
+  const language = () => (block ? block.language : (projectById(newReq!.projectId)?.language ?? newReq!.language));
 
   const init = untrack(() => {
     const sd = seed();
@@ -287,6 +319,11 @@ function MainBody(props: {
       setRevision((v) => v + 1);
     });
     props.registerConfirm(() => {
+      if (applying()) return;
+      if (popover()) {
+        void applyPopover();
+        return;
+      }
       if (!clash() && !saving()) void save();
     });
     if (!popover()) {
@@ -533,7 +570,7 @@ function MainBody(props: {
     const draft = {
       name: trimmed,
       syntax,
-      language,
+      language: block ? block.language : blockLanguage(language()),
       text: text(),
       fields: fields().map((f) => ({ name: f.name, default: fieldDefault(f) })),
     };
@@ -575,9 +612,20 @@ function MainBody(props: {
   };
 
   const languageLabel = (tag: string) => {
-    const low = tag.toLowerCase();
-    if (low === "en" || low.startsWith("en-")) return t("blocks.language.en");
-    if (low === "de" || low.startsWith("de-")) return t("blocks.language.de");
+    const parts = tag
+      .trim()
+      .toLowerCase()
+      .split("+")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length > 1) {
+      const hasEn = parts.some((p) => p === "en" || p.startsWith("en-") || p.startsWith("en_"));
+      const hasDe = parts.some((p) => p === "de" || p.startsWith("de-") || p.startsWith("de_"));
+      if (hasEn && hasDe) return t("blocks.language.enDe");
+    }
+    const low = tag.trim().toLowerCase();
+    if (low === "en" || low.startsWith("en-") || low.startsWith("en_")) return t("blocks.language.en");
+    if (low === "de" || low.startsWith("de-") || low.startsWith("de_")) return t("blocks.language.de");
     return tag;
   };
 
@@ -629,7 +677,7 @@ function MainBody(props: {
       <div class={s.textField}>
         <div class={s.textHead}>
           <span class={s.label}>{t("blocks.sheet.text")}</span>
-          <span class={s.kind}>{t("blocks.sheet.kind", { syntax: syntaxLabel(), language: languageLabel(language) })}</span>
+          <span class={s.kind}>{t("blocks.sheet.kind", { syntax: syntaxLabel(), language: languageLabel(language()) })}</span>
         </div>
         <Show when={ready()} fallback={<div class={s.textLoading} aria-hidden="true" />}>
           <TextArea

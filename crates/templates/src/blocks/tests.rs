@@ -693,7 +693,6 @@ fn git_status_of_a_project_is_unchanged_after_editing_and_deleting_a_block() {
     std::fs::remove_file(dir.join(&removed.file)).unwrap();
     assert_eq!(git(&["status", "--porcelain"]), before, "deleting a block must not touch the project");
 }
-
 #[test]
 fn markers_utf16_gives_the_rust_field_rule_with_utf16_ranges() {
     // 😀 is two UTF-16 code units. Math, code and raw text never hold fields.

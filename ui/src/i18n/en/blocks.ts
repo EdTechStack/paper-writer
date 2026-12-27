@@ -26,6 +26,7 @@ export const blocks = {
 
   "blocks.language.en": "English",
   "blocks.language.de": "German",
+  "blocks.language.enDe": "English and German",
 
   "blocks.needs.citations": {
     one: "Cites 1 paper. They must be in the other project’s library too.",
