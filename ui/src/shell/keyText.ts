@@ -237,8 +237,8 @@ export function keyTextOf(e: KeyEventLike): string | null {
     if (!hasShift && (!hasAlt || !isMac)) return tokens(digit, hasAlt, false);
     if (/^[0-9]$/.test(e.key)) return tokens(e.key);
     if (printableAsciiSign(e.key)) return tokens(e.key, false, false);
-    // A changed sign with ⌥ on the Mac (™, …) has no letter to fall back to.
-    return null;
+    // ⌥ changed the sign on the Mac (⌥⌘1 reports ¡): the digit is the physical key.
+    return tokens(digit);
   }
 
   if (/^[a-zA-Z]$/.test(e.key)) return letter(e.key.toLowerCase());

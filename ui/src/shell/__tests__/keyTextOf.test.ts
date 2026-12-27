@@ -111,6 +111,13 @@ describe("keyTextOf", () => {
     expect(keyText.keyTextOf(ev("KeyE", "у", { metaKey: true }))).toBe("mod+e");
   });
 
+  it("Mac: ⌥⌘ + digit stays the digit although ⌥ changes the sign", async () => {
+    const { keyText, shortcuts } = await load("mac");
+    const e = { key: "¡", code: "Digit1", metaKey: true, ctrlKey: false, altKey: true, shiftKey: false };
+    expect(keyText.keyTextOf(e)).toBe("mod+alt+1");
+    expect(shortcuts.matchCommand(e as KeyboardEvent, "editor")).toBe("editor.heading-1");
+  });
+
   it("Windows: AltGr is null; Ctrl is mod", async () => {
     const { keyText } = await load("windows");
     const ev = (code: string, key: string, mods: Partial<KeyboardEvent> = {}) =>
