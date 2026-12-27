@@ -705,13 +705,28 @@ fn project_relative(root: &Path, file: &str) -> String {
     file.trim_start_matches("./").replace('\\', "/")
 }
 
+/// The first run of `letters` in `text` at or after byte `from`.
+fn first_run(text: &str, from: usize, letters: &str) -> Option<(usize, usize)> {
+    let rest = text.get(from..)?;
+    let start = rest.find(|c| letters.contains(c))?;
+    let len = rest[start..].find(|c| !letters.contains(c)).unwrap_or(rest.len() - start);
+    Some((from + start, from + start + len))
+}
+
 fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
     if let Some(file) = &d.file {
         let file = project_relative(root, file);
         if let Some(text) = overlays.get(&file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(&file)).ok()) {
-            let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
-            let line = d.line.unwrap_or(0).max(1);
+            let (mut start, mut end) = build::line_span(&text, d.line.unwrap_or(0));
+            let mut line = d.line.unwrap_or(0).max(1);
+            // TeX names a line at best (LuaLaTeX not even that): find the letters.
+            if let Some(letters) = log::missing_letters(&d.message)
+                && let Some((from, to)) = first_run(&text, start as usize, letters)
+            {
+                line += text[start as usize..from].matches('\n').count() as u32;
+                (start, end) = (from as u32, to as u32);
+            }
             span = Some(SourceRange { path: file, package: None, start, end, line, col: 0 });
         }
     }
@@ -751,6 +766,26 @@ mod tests {
 
     fn spec(compiler: LatexCompiler, bibliography: BibTool, shell_escape: bool) -> LatexSpec {
         LatexSpec { compiler, bibliography, shell_escape }
+    }
+
+    #[test]
+    fn missing_letters_are_marked_where_they_stand() {
+        let text = "\\section{Name}\nFirst.\nThis is 王小明 here.\n";
+        let overlays = BTreeMap::from([("a.tex".to_string(), text.to_string())]);
+        // pdfLaTeX names the line, LuaLaTeX names none.
+        for line in [Some(3), None] {
+            let d = log::LogDiagnostic {
+                severity: engine_host::protocol::Severity::Warning,
+                file: Some("a.tex".into()),
+                line,
+                message: "Missing letters: 3 letters (王小明)".into(),
+                detail: Vec::new(),
+                layout: false,
+            };
+            let span = to_diagnostic(Path::new("/nowhere"), &overlays, &d).span.unwrap();
+            assert_eq!(&text[span.start as usize..span.end as usize], "王小明");
+            assert_eq!(span.line, 3, "{line:?}");
+        }
     }
 
     #[cfg(unix)]

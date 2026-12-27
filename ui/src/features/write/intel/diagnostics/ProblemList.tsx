@@ -73,6 +73,8 @@ export function ProblemList(props: ProblemListProps) {
               tabIndex={d.path ? 0 : undefined}
               onClick={() => d.path && jump(d)}
               onKeyDown={(e) => {
+                // Keys on a button inside the row belong to the button.
+                if (e.target !== e.currentTarget) return;
                 if (d.path && (e.key === "Enter" || e.key === " ")) {
                   e.preventDefault();
                   jump(d);

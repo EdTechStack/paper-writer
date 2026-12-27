@@ -84,7 +84,7 @@ fn reports_one_warning_with_count_letters_and_first_place() {
         assert_eq!(span.path, "main.typ");
         assert_eq!(span.line, 6);
         let text = std::fs::read_to_string(dir.path().join("main.typ")).unwrap();
-        assert_eq!(&text[span.start as usize..span.end as usize], "王");
+        assert_eq!(&text[span.start as usize..span.end as usize], "王小明", "the whole name is marked");
     });
 }
 

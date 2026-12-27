@@ -165,12 +165,20 @@ fn scan_text(text: &TextItem, out: &mut PageMissing) {
                 out.letters.push(c);
             }
             let place = Place { span: g.span.0, offset: u32::from(g.span.1) + i as u32, len: c.len_utf8() as u32 };
-            if out.first.is_none() {
-                out.first = Some(place);
-            }
-            if project && out.first_project.is_none() {
-                out.first_project = Some(place);
+            mark(&mut out.first, place);
+            if project {
+                mark(&mut out.first_project, place);
             }
         }
+    }
+}
+
+/// Keep the first place and let it grow over the letters that follow it
+/// directly, so a whole name is marked and not only its first letter.
+fn mark(first: &mut Option<Place>, place: Place) {
+    match first {
+        None => *first = Some(place),
+        Some(run) if run.span == place.span && run.offset + run.len == place.offset => run.len += place.len,
+        Some(_) => {}
     }
 }

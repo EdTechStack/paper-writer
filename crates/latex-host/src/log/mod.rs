@@ -327,6 +327,11 @@ fn missing_letter_in(message: &str) -> Option<(char, bool)> {
         let rest = message.strip_prefix("Missing character: There is no ")?;
         let end = rest.find(" in font").unwrap_or(rest.len());
         let text = rest[..end].trim();
+        // TikZ sets stray characters in `nullfont`, and pdfTeX writes bytes as
+        // `^^e4`: neither names a letter of the document.
+        if text.starts_with("^^") || rest[end..].contains("font nullfont") {
+            return None;
+        }
         let c = text.chars().next()?;
         return Some((c, false));
     }
@@ -342,6 +347,15 @@ fn missing_letter_in(message: &str) -> Option<(char, bool)> {
         return Some((c, true));
     }
     None
+}
+
+/// The letters listed in a merged "Missing letters: 3 letters (王小明)" warning.
+pub fn missing_letters(message: &str) -> Option<&str> {
+    if !message.starts_with("Missing letters") {
+        return None;
+    }
+    let (_, list) = message.strip_suffix(')')?.rsplit_once(" (")?;
+    Some(list.trim_end_matches('…'))
 }
 
 fn is_joiner(c: char) -> bool {
@@ -776,6 +790,15 @@ mod tests {
         assert_eq!(d.severity, Severity::Warning);
         assert_eq!(d.message, "Missing letters: 3 letters (王小)");
         assert_eq!(d.detail.len(), 3, "the distinct raw lines stay in Details");
+    }
+
+    #[test]
+    fn nullfont_and_byte_notation_are_not_missing_letters() {
+        let p = parse(
+            "Missing character: There is no ; in font nullfont!\nMissing character: There is no ^^e4 in font cmr10!\n",
+        );
+        assert!(p.diagnostics.iter().all(|d| !d.message.starts_with("Missing letters")), "{:?}", p.diagnostics);
+        assert_eq!(p.diagnostics.len(), 2);
     }
 
     #[test]
