@@ -38,3 +38,9 @@ Run from the local copy `.context/12/skill` (rules without push): `.context/12/s
 
 2026-12-27: the Mac's battery ran empty and it restarted at 12:18; all three workers stopped. Resumed at 18:08 in the same sessions.
 After a restart: `ps aux | grep 'opencode run'`, then `launch.sh .context/12/run <slice> <session> .context/12/skill/continue.md`.
+
+## Found, not from this issue
+Two tests fail the same way on `main` (`6b5c899`) when `TW_ENGINE_BIN` and `TW_COMPONENTS_MANIFEST` are set (without them they are skipped):
+- `reexports_a_missing_milestone_pdf_from_its_version`: demo version v22 cites `ballard2020twotower`, which its document does not have.
+- `export_pdf_pdfa_and_zip_end_to_end`: the file is called `Thesis.pdf`, expected `Thesis_v24.pdf`. Not clear yet: demo data or a real fault.
+`main` for comparison: worktree `.context/tmp/12-base-main`.
