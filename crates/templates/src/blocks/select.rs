@@ -98,26 +98,6 @@ fn utf16_offset(doc: &str, byte: usize) -> u32 {
     doc[..at].encode_utf16().count() as u32
 }
 
-fn extend_by_atoms(mut start: usize, mut end: usize, atoms: &[Range<usize>]) -> Range<usize> {
-    loop {
-        let mut changed = false;
-        for atom in atoms {
-            if atom.start < end && atom.end > start && (atom.start < start || atom.end > end) {
-                if atom.start < start {
-                    start = atom.start;
-                }
-                if atom.end > end {
-                    end = atom.end;
-                }
-                changed = true;
-            }
-        }
-        if !changed {
-            return start..end;
-        }
-    }
-}
-
 /// Smallest complete range around `start..end` for the source language.
 pub fn complete_range(lang: Lang, doc: &str, start: usize, end: usize) -> Range<usize> {
     let start = start.min(doc.len());
@@ -131,12 +111,111 @@ pub fn complete_range(lang: Lang, doc: &str, start: usize, end: usize) -> Range<
     }
 }
 
-fn typst_atom(kind: SyntaxKind) -> bool {
+#[derive(Debug, Clone)]
+struct Region {
+    range: Range<usize>,
+    /// Markup/content body (a selection inside it is complete on its own).
+    /// Structural nodes like `#call(...)` are only boundaries.
+    content: bool,
+}
+
+#[derive(Debug, Clone)]
+struct Barrier {
+    /// Syntax that must not be cut (string, math, raw, command name, …).
+    hard: Range<usize>,
+    /// Smallest complete syntax unit to expand to when it is cut.
+    expand: Range<usize>,
+}
+
+/// A part without a closing delimiter (`= `, `- `, a `#` head): touching its
+/// marker extends to the whole part unless the whole part is already selected.
+#[derive(Debug, Clone)]
+struct MarkerBarrier {
+    marker: Range<usize>,
+    outer: Range<usize>,
+}
+
+/// Content bodies include both ends (selecting the whole body text is inside
+/// it); structural regions only contain positions strictly between their edges.
+fn position_in_region(pos: usize, region: &Region) -> bool {
+    if region.content {
+        region.range.start <= pos && pos <= region.range.end
+    } else {
+        region.range.start < pos && pos < region.range.end
+    }
+}
+
+/// Deepest region containing `pos` (root when none).
+fn region_at(pos: usize, regions: &[Region], doc_len: usize) -> Option<usize> {
+    regions
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| !(r.range.start == 0 && r.range.end >= doc_len))
+        .filter(|(_, r)| position_in_region(pos, r))
+        .min_by_key(|(_, r)| r.range.len())
+        .map(|(i, _)| i)
+}
+
+/// Grow a selection only where it crosses the edge of a part or cuts a hard
+/// syntax atom. Text inside one markup region stays as selected.
+fn resolve_selection(
+    mut start: usize,
+    mut end: usize,
+    barriers: &[Barrier],
+    markers: &[MarkerBarrier],
+    regions: &[Region],
+    doc_len: usize,
+) -> Range<usize> {
+    for _ in 0..64 {
+        let before = (start, end);
+        for b in barriers {
+            if b.hard.start < end && b.hard.end > start && !(start <= b.hard.start && end >= b.hard.end) {
+                start = start.min(b.expand.start);
+                end = end.max(b.expand.end);
+            }
+        }
+        for m in markers {
+            if m.marker.start < end && m.marker.end > start && !(start <= m.outer.start && end >= m.outer.end) {
+                start = start.min(m.outer.start);
+                end = end.max(m.outer.end);
+            }
+        }
+        for r in regions {
+            if r.range.start == 0 && r.range.end >= doc_len {
+                continue;
+            }
+            let start_inside = position_in_region(start, r);
+            let end_inside = position_in_region(end, r);
+            if start_inside && !end_inside {
+                start = start.min(r.range.start);
+            }
+            if end_inside && !start_inside {
+                end = end.max(r.range.end);
+            }
+        }
+        let start_region = region_at(start, regions, doc_len);
+        let end_region = region_at(end, regions, doc_len);
+        if start_region == end_region
+            && let Some(i) = start_region
+            && !regions[i].content
+        {
+            let r = &regions[i].range;
+            if start > r.start || end < r.end {
+                start = start.min(r.start);
+                end = end.max(r.end);
+            }
+        }
+        if (start, end) == before {
+            break;
+        }
+    }
+    start..end
+}
+
+fn typst_text_region(kind: SyntaxKind) -> bool {
     matches!(
         kind,
-        SyntaxKind::FuncCall
-            | SyntaxKind::Equation
-            | SyntaxKind::Raw
+        SyntaxKind::ContentBlock
             | SyntaxKind::Strong
             | SyntaxKind::Emph
             | SyntaxKind::Heading
@@ -144,62 +223,93 @@ fn typst_atom(kind: SyntaxKind) -> bool {
             | SyntaxKind::EnumItem
             | SyntaxKind::TermItem
             | SyntaxKind::Link
-            | SyntaxKind::Ref
-            | SyntaxKind::Label
-            | SyntaxKind::Code
+    )
+}
+
+fn typst_range_with_hash(node: &LinkedNode) -> Range<usize> {
+    let mut range = node.range();
+    if node.prev_sibling_kind() == Some(SyntaxKind::Hash)
+        && let Some(hash) = node.prev_sibling()
+    {
+        range.start = hash.range().start;
+    }
+    range
+}
+
+/// The smallest markup child or code unit around `node`.
+fn typst_top_unit(node: &LinkedNode) -> Range<usize> {
+    let mut cur = node.clone();
+    while let Some(parent) = cur.parent() {
+        if parent.kind() == SyntaxKind::Markup {
+            break;
+        }
+        cur = parent.clone();
+    }
+    typst_range_with_hash(&cur)
+}
+
+fn collect_typst_regions(
+    node: &LinkedNode,
+    regions: &mut Vec<Region>,
+    barriers: &mut Vec<Barrier>,
+    markers: &mut Vec<MarkerBarrier>,
+) {
+    let kind = node.kind();
+    let extended = typst_range_with_hash(node);
+    if kind == SyntaxKind::FuncCall {
+        regions.push(Region { range: extended.clone(), content: false });
+        if let Some(callee) = node.children().find(|c| c.kind() == SyntaxKind::Ident) {
+            barriers.push(Barrier { hard: typst_range_with_hash(&callee), expand: extended.clone() });
+        }
+    } else if typst_text_region(kind) {
+        let paired = matches!(kind, SyntaxKind::Strong | SyntaxKind::Emph | SyntaxKind::ContentBlock);
+        let body = node.children().find(|c| c.kind() == SyntaxKind::Markup && c.range().start < c.range().end);
+        if let Some(body) = body {
+            let body_range = body.range();
+            if paired {
+                // `*bold*`, `_emph_`, `[content]`: delimiters on both sides.
+                regions.push(Region { range: extended.clone(), content: false });
+            } else {
+                // `= Heading`, `- item`: only the opening marker is structural.
+                let outer = node.range();
+                if outer.start < body_range.start {
+                    markers.push(MarkerBarrier { marker: outer.start..body_range.start, outer });
+                }
+            }
+            regions.push(Region { range: body_range, content: true });
+        }
+    }
+    if matches!(
+        kind,
+        SyntaxKind::Equation
+            | SyntaxKind::Raw
             | SyntaxKind::CodeBlock
-            | SyntaxKind::ContentBlock
-            | SyntaxKind::ModuleImport
-            | SyntaxKind::ModuleInclude
-            | SyntaxKind::SetRule
-            | SyntaxKind::ShowRule
-            | SyntaxKind::Conditional
-            | SyntaxKind::ForLoop
-            | SyntaxKind::WhileLoop
-            | SyntaxKind::Contextual
-            | SyntaxKind::LetBinding
-            | SyntaxKind::Destructuring
-            | SyntaxKind::DestructAssignment
-            | SyntaxKind::Parenthesized
-            | SyntaxKind::Array
-            | SyntaxKind::Dict
-            | SyntaxKind::Args
-            | SyntaxKind::Ident
             | SyntaxKind::Str
             | SyntaxKind::Int
             | SyntaxKind::Float
             | SyntaxKind::Bool
             | SyntaxKind::None
             | SyntaxKind::Auto
-    )
-}
-
-fn collect_typst_atoms(node: &LinkedNode, out: &mut Vec<Range<usize>>) {
-    let kind = node.kind();
-    if typst_atom(kind) {
-        let mut range = node.range();
-        // `#emph[x]` is a Hash sibling plus the expression: the command includes `#`.
-        if node.prev_sibling_kind() == Some(SyntaxKind::Hash)
-            && let Some(hash) = node.prev_sibling()
-        {
-            range.start = hash.range().start;
-        }
-        out.push(range);
+            | SyntaxKind::Ident
+    ) {
+        barriers.push(Barrier { hard: node.range(), expand: typst_top_unit(node) });
     }
     if matches!(kind, SyntaxKind::Equation | SyntaxKind::Raw | SyntaxKind::CodeBlock) {
         return;
     }
     for child in node.children() {
-        collect_typst_atoms(&child, out);
+        collect_typst_regions(&child, regions, barriers, markers);
     }
 }
 
 fn typst_complete_range(doc: &str, start: usize, end: usize) -> Range<usize> {
     let root = typst_syntax::parse(doc);
-    let mut atoms = Vec::new();
-    collect_typst_atoms(&LinkedNode::new(&root), &mut atoms);
-    let range = extend_by_atoms(start, end, &atoms);
-    // If the selected source still has syntax errors, fall back to its paragraph.
+    let mut regions = Vec::new();
+    let mut barriers = Vec::new();
+    let mut markers = Vec::new();
+    collect_typst_regions(&LinkedNode::new(&root), &mut regions, &mut barriers, &mut markers);
+    let range = resolve_selection(start, end, &barriers, &markers, &regions, doc.len());
+    // A remaining syntax error (e.g. a broken source) grows to the paragraph.
     let slice = &doc[range.clone()];
     let (errors, _) = typst_syntax::parse(slice).errors_and_warnings();
     if errors.is_empty() { range } else { paragraph_range(doc, range.start, range.end) }
@@ -327,22 +437,32 @@ fn latex_command_atom(text: &str, tokens: &[Token], matches: &[Option<usize>], i
     (end, j)
 }
 
-struct EnvPair {
-    begin_start: usize,
-    begin_end: usize,
-    end_start: usize,
-    end_end: usize,
-    whole: Range<usize>,
+fn latex_command_barrier_end(text: &str, tokens: &[Token], matches: &[Option<usize>], i: usize) -> usize {
+    let mut j = i + 1;
+    let mut end = tokens[i].range.end;
+    // Optional star directly after the word (`\section*{…}`).
+    if tokens.get(j).is_some_and(|t| t.kind == TokenKind::Text && &text[t.range.clone()] == "*") {
+        end = tokens[j].range.end;
+        j += 1;
+    }
+    let mut k = j;
+    while k < tokens.len() && matches!(tokens[k].kind, TokenKind::Whitespace | TokenKind::Comment) {
+        k += 1;
+    }
+    if tokens.get(k).is_some_and(|t| matches!(t.kind, TokenKind::GroupOpen | TokenKind::BracketOpen))
+        && matches.get(k).and_then(|m| *m).is_some()
+    {
+        end = tokens[k].range.end;
+    }
+    end
 }
 
-fn latex_analysis(text: &str) -> (Vec<Range<usize>>, Vec<EnvPair>) {
+fn latex_analysis(text: &str) -> (Vec<Region>, Vec<Barrier>) {
     let tokens = latex_tools::tokenize(text);
     let matches = tokens_matching(&tokens);
-    let mut atoms: Vec<Range<usize>> = Vec::new();
-    let mut pairs: Vec<EnvPair> = Vec::new();
-    let mut stack: Vec<(String, usize, usize)> = Vec::new();
-    // Open math delimiters: `$…$`, `$$…$$`, `\(…\)`, `\[…\]`.
-    let mut math_atoms: Vec<usize> = Vec::new();
+    let mut regions: Vec<Region> = Vec::new();
+    let mut barriers: Vec<Barrier> = Vec::new();
+    let mut env_stack: Vec<(String, usize, usize)> = Vec::new();
     let mut inline_open: Option<usize> = None;
     let mut display_open: Option<usize> = None;
     let mut paren_open: Vec<usize> = Vec::new();
@@ -353,12 +473,21 @@ fn latex_analysis(text: &str) -> (Vec<Range<usize>>, Vec<EnvPair>) {
         match tok.kind {
             TokenKind::GroupOpen | TokenKind::BracketOpen => {
                 if let Some(close) = matches[i] {
-                    atoms.push(tok.range.start..tokens[close].range.end);
+                    let outer = tok.range.start..tokens[close].range.end;
+                    regions.push(Region { range: outer, content: false });
+                    let inner = tok.range.end..tokens[close].range.start;
+                    if inner.start < inner.end {
+                        regions.push(Region { range: inner, content: true });
+                    }
                 }
                 i += 1;
             }
             TokenKind::Verbatim => {
-                atoms.push(tok.range.clone());
+                barriers.push(Barrier { hard: tok.range.clone(), expand: tok.range.clone() });
+                i += 1;
+            }
+            TokenKind::ControlSymbol => {
+                barriers.push(Barrier { hard: tok.range.clone(), expand: tok.range.clone() });
                 i += 1;
             }
             TokenKind::ControlWord => {
@@ -366,45 +495,49 @@ fn latex_analysis(text: &str) -> (Vec<Range<usize>>, Vec<EnvPair>) {
                 if matches!(name.as_str(), "begin" | "end")
                     && let Some((env, close)) = latex_env_name(text, &tokens, &matches, i)
                 {
-                    let end = tokens[close].range.end;
-                    atoms.push(tok.range.start..end);
+                    let atom = tok.range.start..tokens[close].range.end;
+                    regions.push(Region { range: atom.clone(), content: false });
+                    barriers.push(Barrier { hard: atom.clone(), expand: atom.clone() });
                     if name == "begin" {
-                        stack.push((env, tok.range.start, end));
-                    } else if let Some(pos) = stack.iter().rposition(|(e, _, _)| e == &env) {
-                        let (env, begin_start, begin_end) = stack.remove(pos);
-                        let math = latex_math_env(&env);
-                        let whole = begin_start..end;
-                        pairs.push(EnvPair {
-                            begin_start,
-                            begin_end,
-                            end_start: tok.range.start,
-                            end_end: end,
-                            whole: whole.clone(),
-                        });
-                        if math {
-                            atoms.push(whole);
+                        env_stack.push((env, tok.range.start, atom.end));
+                    } else if let Some(pos) = env_stack.iter().rposition(|(e, _, _)| e == &env) {
+                        let (env, begin_start, begin_end) = env_stack.remove(pos);
+                        let whole = begin_start..atom.end;
+                        regions.push(Region { range: whole.clone(), content: false });
+                        let body = begin_end..tok.range.start;
+                        if body.start < body.end {
+                            regions.push(Region { range: body, content: true });
+                        }
+                        if latex_math_env(&env) {
+                            barriers.push(Barrier { hard: whole.clone(), expand: whole });
                         }
                     }
                     i = close + 1;
                     continue;
                 }
-                let (end, next) = latex_command_atom(text, &tokens, &matches, i);
-                atoms.push(tok.range.start..end);
-                i = next;
+                let (atom_end, _next) = latex_command_atom(text, &tokens, &matches, i);
+                let atom = tok.range.start..atom_end;
+                regions.push(Region { range: atom.clone(), content: false });
+                let barrier_end = latex_command_barrier_end(text, &tokens, &matches, i);
+                barriers.push(Barrier { hard: tok.range.start..barrier_end, expand: atom });
+                // Keep scanning inside the arguments so nested groups and commands get their regions.
+                i += 1;
             }
             TokenKind::MathShift => {
                 let raw = text.get(tok.range.clone()).unwrap_or("");
                 match raw {
                     "$" => {
                         if let Some(start) = inline_open.take() {
-                            atoms.push(start..tok.range.end);
+                            let range = start..tok.range.end;
+                            barriers.push(Barrier { hard: range.clone(), expand: range });
                         } else {
                             inline_open = Some(tok.range.start);
                         }
                     }
                     "$$" => {
                         if let Some(start) = display_open.take() {
-                            atoms.push(start..tok.range.end);
+                            let range = start..tok.range.end;
+                            barriers.push(Barrier { hard: range.clone(), expand: range });
                         } else {
                             display_open = Some(tok.range.start);
                         }
@@ -412,13 +545,15 @@ fn latex_analysis(text: &str) -> (Vec<Range<usize>>, Vec<EnvPair>) {
                     "\\(" => paren_open.push(tok.range.start),
                     "\\)" => {
                         if let Some(start) = paren_open.pop() {
-                            atoms.push(start..tok.range.end);
+                            let range = start..tok.range.end;
+                            barriers.push(Barrier { hard: range.clone(), expand: range });
                         }
                     }
                     "\\[" => bracket_open.push(tok.range.start),
                     "\\]" => {
                         if let Some(start) = bracket_open.pop() {
-                            atoms.push(start..tok.range.end);
+                            let range = start..tok.range.end;
+                            barriers.push(Barrier { hard: range.clone(), expand: range });
                         }
                     }
                     _ => {}
@@ -428,53 +563,24 @@ fn latex_analysis(text: &str) -> (Vec<Range<usize>>, Vec<EnvPair>) {
             _ => i += 1,
         }
     }
-    // An unclosed math shift runs to the end of the text.
-    math_atoms.extend(inline_open);
-    math_atoms.extend(display_open);
-    math_atoms.extend(paren_open);
-    math_atoms.extend(bracket_open);
-    for start in math_atoms {
-        atoms.push(start..text.len());
+    // Unclosed math runs to the end of the text and is expanded as one atom.
+    for start in inline_open.into_iter().chain(display_open).chain(paren_open).chain(bracket_open) {
+        let range = start..text.len();
+        barriers.push(Barrier { hard: range.clone(), expand: range });
     }
-    (atoms, pairs)
+    (regions, barriers)
 }
 
 fn latex_complete_range(doc: &str, start: usize, end: usize) -> Range<usize> {
-    let (atoms, pairs) = latex_analysis(doc);
-    let mut s = start;
-    let mut e = end;
-    for _ in 0..8 {
-        let atom_range = extend_by_atoms(s, e, &atoms);
-        let (mut ns, mut ne) = (atom_range.start, atom_range.end);
-        for p in &pairs {
-            let intersects = p.whole.start < ne && p.whole.end > ns;
-            if !intersects {
-                continue;
-            }
-            let contains_whole = ns <= p.whole.start && ne >= p.whole.end;
-            if contains_whole {
-                continue;
-            }
-            let has_begin = ns <= p.begin_start && ne >= p.begin_end;
-            let has_end = ns <= p.end_start && ne >= p.end_end;
-            if has_begin && !has_end {
-                ne = ne.max(p.whole.end);
-            } else if has_end && !has_begin {
-                ns = ns.min(p.whole.start);
-            }
-        }
-        if ns == s && ne == e {
-            break;
-        }
-        s = ns;
-        e = ne;
-    }
-    extend_by_atoms(s, e, &atoms)
+    let (regions, barriers) = latex_analysis(doc);
+    let range = resolve_selection(start, end, &barriers, &[], &regions, doc.len());
+    if validate_latex_block(&doc[range.clone()]).is_ok() { range } else { paragraph_range(doc, range.start, range.end) }
 }
 
-/// Check a selection in `doc` (bytes). Returns UTF-16 range, completeness,
+/// Check a selection in `doc` (bytes). `language` is the project's language
+/// tag (`en`, `de`, …) for quote forms. Returns UTF-16 range, completeness,
 /// syntax, canonical block text, suggested name, needs and fields.
-pub fn check_bytes(lang: Lang, doc: &str, from: usize, to: usize) -> AppResult<BlockCheck> {
+pub fn check_bytes(lang: Lang, language: &str, doc: &str, from: usize, to: usize) -> AppResult<BlockCheck> {
     if from > to || to > doc.len() || !doc.is_char_boundary(from) || !doc.is_char_boundary(to) {
         return Err(AppError::invalid("The selection is outside the document."));
     }
@@ -492,7 +598,7 @@ pub fn check_bytes(lang: Lang, doc: &str, from: usize, to: usize) -> AppResult<B
     }
     let complete = final_range == original;
     let selected = &doc[final_range.clone()];
-    let (syntax, text) = match source_plain(lang, selected) {
+    let (syntax, text) = match source_plain(lang, language, selected) {
         Some(visible) if is_plain_text(&visible) => (BlockSyntax::Plain, visible.trim().to_string()),
         _ => {
             let syntax = match lang {
@@ -522,11 +628,132 @@ fn collapse_ws(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// True when `text`, stored unescaped and escaped on render, prints the same in
-/// Typst and LaTeX: plain words, smart quotes, dashes, accents and symbols like
-/// `50 % of #1, a_b & $5`. ASCII `"` and a backtick mean different things in the
-/// two engines and ASCII `--`/`---`/`''`/```` `` ```` become ligatures in LaTeX,
-/// so those are not plain.
+#[derive(Debug, Clone, Copy)]
+struct QuoteStyle {
+    open_double: char,
+    close_double: char,
+    open_single: char,
+    close_single: char,
+    apostrophe: char,
+}
+
+impl QuoteStyle {
+    fn for_language(language: &str) -> Self {
+        let tag = language.trim().to_ascii_lowercase();
+        let german = tag == "de" || tag.starts_with("de-") || tag.starts_with("de_");
+        if german {
+            Self { open_double: '„', close_double: '“', open_single: '‚', close_single: '‘', apostrophe: '’' }
+        } else {
+            Self { open_double: '“', close_double: '”', open_single: '‘', close_single: '’', apostrophe: '’' }
+        }
+    }
+}
+
+fn quote_opens(prev: Option<char>) -> bool {
+    prev.is_none_or(|c| c.is_whitespace() || matches!(c, '(' | '[' | '{' | '⟨' | '«' | '„' | '“' | '‘' | '‚'))
+}
+
+fn push_straight_double(out: &mut String, style: QuoteStyle) {
+    if quote_opens(out.chars().next_back()) {
+        out.push(style.open_double);
+    } else {
+        out.push(style.close_double);
+    }
+}
+
+fn push_straight_single(out: &mut String, style: QuoteStyle, single_open: &mut bool) {
+    let prev = out.chars().next_back();
+    if prev.is_some_and(char::is_alphanumeric) {
+        // Apostrophe inside or after a word, unless it closes a single quote.
+        if *single_open {
+            out.push(style.close_single);
+            *single_open = false;
+        } else {
+            out.push(style.apostrophe);
+        }
+    } else if quote_opens(prev) {
+        out.push(style.open_single);
+        *single_open = true;
+    } else {
+        out.push(style.close_single);
+        *single_open = false;
+    }
+}
+
+/// Normalize plain prose to what the reader sees: straight quotes become curly
+/// quotes in the text's language, `--`/`---` become dashes, `...` an ellipsis,
+/// `~` a no-break space, and TeX's `` ` ``/`''`/`\ldots`/`\dots` their glyphs.
+/// Already typographic text is left unchanged.
+pub fn normalize_plain_text(text: &str, language: &str) -> String {
+    let style = QuoteStyle::for_language(language);
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let s = normalized.as_str();
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut i = 0usize;
+    let mut single_open = false;
+    while i < s.len() {
+        let rest = &s[i..];
+        let c = rest.chars().next().expect("i is a char boundary");
+        if rest.starts_with("\\ldots") || rest.starts_with("\\dots") {
+            let word = if rest.starts_with("\\ldots") { "\\ldots" } else { "\\dots" };
+            let after = &rest[word.len()..];
+            if after.chars().next().is_none_or(|n| !n.is_alphabetic()) {
+                out.push('…');
+                i += word.len();
+                if s[i..].starts_with("{}") {
+                    i += 2;
+                }
+                continue;
+            }
+        }
+        if rest.starts_with("---") {
+            out.push('—');
+            i += 3;
+        } else if rest.starts_with("--") {
+            out.push('–');
+            i += 2;
+        } else if rest.starts_with("...") {
+            out.push('…');
+            i += 3;
+        } else if rest.starts_with("``") {
+            out.push(style.open_double);
+            i += 2;
+        } else if rest.starts_with("''") {
+            out.push(style.close_double);
+            i += 2;
+        } else {
+            match c {
+                '`' => {
+                    out.push(style.open_single);
+                    single_open = true;
+                    i += 1;
+                }
+                '\'' => {
+                    push_straight_single(&mut out, style, &mut single_open);
+                    i += 1;
+                }
+                '"' => {
+                    push_straight_double(&mut out, style);
+                    i += 1;
+                }
+                '~' => {
+                    out.push('\u{a0}');
+                    i += 1;
+                }
+                _ => {
+                    out.push(c);
+                    i += c.len_utf8();
+                }
+            }
+        }
+    }
+    out
+}
+
+/// True when already-typographic `text`, stored unescaped and escaped on
+/// render, prints the same in Typst and LaTeX: plain words, curly quotes,
+/// dashes, ellipsis, accents and symbols like `50 % of #1, a_b & $5`. Straight
+/// ASCII quotes and shorthands go through [`normalize_plain_text`] first.
 pub fn is_plain_text(text: &str) -> bool {
     if text.trim().is_empty() {
         return false;
@@ -540,7 +767,7 @@ pub fn is_plain_text(text: &str) -> bool {
     }
     let want = collapse_ws(&normalized);
     // Typst: escape, parse and read back. Only literal text may be left.
-    let escaped = typst_tools::escape_markup(&normalized);
+    let escaped = typst_tools::escape_markup_blocks(&normalized);
     let root = typst_syntax::parse(&escaped);
     if !typst_plain_tree(&LinkedNode::new(&root)) {
         return false;
@@ -566,34 +793,82 @@ fn typst_plain_tree(node: &LinkedNode) -> bool {
     }
 }
 
-/// If the selection source is only literal text (escapes allowed), return what
-/// the reader sees. Otherwise `None` (it has markup for its own language).
-fn source_plain(lang: Lang, selected: &str) -> Option<String> {
+/// If the selection source is only literal prose (escapes, smart quotes and
+/// shorthands allowed), return what the reader sees. Otherwise `None` (it has
+/// markup for its own language). `language` chooses German quote forms.
+fn source_plain(lang: Lang, language: &str, selected: &str) -> Option<String> {
     match lang {
-        Lang::Typst => typst_source_plain(selected),
-        Lang::Latex => latex_source_plain(selected),
+        Lang::Typst => typst_source_plain(selected, language),
+        Lang::Latex => latex_source_plain(selected, language),
     }
 }
 
-fn typst_source_plain(selected: &str) -> Option<String> {
+struct PlainDecoder {
+    out: String,
+    style: QuoteStyle,
+    single_open: bool,
+}
+
+impl PlainDecoder {
+    fn new(language: &str) -> Self {
+        Self { out: String::new(), style: QuoteStyle::for_language(language), single_open: false }
+    }
+
+    fn double(&mut self) {
+        push_straight_double(&mut self.out, self.style);
+    }
+
+    fn single(&mut self) {
+        push_straight_single(&mut self.out, self.style, &mut self.single_open);
+    }
+}
+
+fn typst_source_plain(selected: &str, language: &str) -> Option<String> {
     let root = typst_syntax::parse(selected);
-    let mut out = String::new();
-    if !typst_source_plain_node(&LinkedNode::new(&root), &mut out) {
+    let mut dec = PlainDecoder::new(language);
+    if !typst_source_plain_node(&LinkedNode::new(&root), &mut dec) {
         return None;
     }
-    Some(out)
+    Some(dec.out)
 }
 
-fn typst_source_plain_node(node: &LinkedNode, out: &mut String) -> bool {
+fn typst_source_plain_node(node: &LinkedNode, dec: &mut PlainDecoder) -> bool {
     match node.kind() {
-        SyntaxKind::Markup => node.children().all(|c| typst_source_plain_node(&c, out)),
+        SyntaxKind::Markup => node.children().all(|c| typst_source_plain_node(&c, dec)),
         SyntaxKind::Text | SyntaxKind::Space | SyntaxKind::Parbreak => {
-            out.push_str(node.leaf_text());
+            dec.out.push_str(node.leaf_text());
             true
         }
         SyntaxKind::Escape => {
             if let Some(e) = node.cast::<ast::Escape>() {
-                out.push(e.get());
+                dec.out.push(e.get());
+                true
+            } else {
+                false
+            }
+        }
+        SyntaxKind::SmartQuote => {
+            let quote = node.leaf_text().chars().next();
+            match quote {
+                Some('\'') => {
+                    dec.single();
+                    true
+                }
+                Some('"') => {
+                    dec.double();
+                    true
+                }
+                _ => false,
+            }
+        }
+        SyntaxKind::Shorthand => {
+            if let Some(s) = node.cast::<ast::Shorthand>() {
+                let c = s.get();
+                // A soft hyphen is not visible text in LaTeX and Typst alike; keep it a Typst block.
+                if c == '\u{ad}' {
+                    return false;
+                }
+                dec.out.push(c);
                 true
             } else {
                 false
@@ -603,20 +878,69 @@ fn typst_source_plain_node(node: &LinkedNode, out: &mut String) -> bool {
     }
 }
 
-fn latex_source_plain(selected: &str) -> Option<String> {
+/// TeX text ligatures inside one `Text` token.
+fn push_latex_text(raw: &str, dec: &mut PlainDecoder) {
+    let mut i = 0usize;
+    while i < raw.len() {
+        let rest = &raw[i..];
+        let c = rest.chars().next().expect("char boundary");
+        if rest.starts_with("---") {
+            dec.out.push('—');
+            i += 3;
+        } else if rest.starts_with("--") {
+            dec.out.push('–');
+            i += 2;
+        } else if rest.starts_with("...") {
+            dec.out.push('…');
+            i += 3;
+        } else if rest.starts_with("``") {
+            dec.out.push(dec.style.open_double);
+            i += 2;
+        } else if rest.starts_with("''") {
+            dec.out.push(dec.style.close_double);
+            i += 2;
+        } else {
+            match c {
+                '~' => {
+                    dec.out.push('\u{a0}');
+                    i += 1;
+                }
+                '`' => {
+                    dec.out.push(dec.style.open_single);
+                    dec.single_open = true;
+                    i += 1;
+                }
+                '\'' => {
+                    dec.single();
+                    i += 1;
+                }
+                '"' => {
+                    dec.double();
+                    i += 1;
+                }
+                _ => {
+                    dec.out.push(c);
+                    i += c.len_utf8();
+                }
+            }
+        }
+    }
+}
+
+fn latex_source_plain(selected: &str, language: &str) -> Option<String> {
     let tokens = latex_tools::tokenize(selected);
-    let mut out = String::new();
+    let mut dec = PlainDecoder::new(language);
     let mut i = 0usize;
     while i < tokens.len() {
         let tok = &tokens[i];
         match tok.kind {
-            TokenKind::Text => out.push_str(&selected[tok.range.clone()]),
-            TokenKind::Whitespace => out.push_str(&selected[tok.range.clone()]),
+            TokenKind::Text => push_latex_text(&selected[tok.range.clone()], &mut dec),
+            TokenKind::Whitespace => dec.out.push_str(&selected[tok.range.clone()]),
             TokenKind::ControlSymbol => {
                 let raw = &selected[tok.range.clone()];
                 match raw {
-                    "\\&" | "\\%" | "\\$" | "\\#" | "\\_" | "\\{" | "\\}" => out.push(raw.as_bytes()[1] as char),
-                    "\\ " => out.push(' '),
+                    "\\&" | "\\%" | "\\$" | "\\#" | "\\_" | "\\{" | "\\}" => dec.out.push(raw.as_bytes()[1] as char),
+                    "\\ " => dec.out.push(' '),
                     _ => return None,
                 }
             }
@@ -627,10 +951,17 @@ fn latex_source_plain(selected: &str) -> Option<String> {
                     "textbackslash" => '\\',
                     "textasciitilde" => '~',
                     "textasciicircum" => '^',
+                    "ldots" | "dots" | "textellipsis" => '…',
+                    "textendash" => '–',
+                    "textemdash" => '—',
+                    "textquoteleft" => dec.style.open_single,
+                    "textquoteright" => dec.style.close_single,
+                    "textquotedblleft" => dec.style.open_double,
+                    "textquotedblright" => dec.style.close_double,
                     _ => return None,
                 };
-                out.push(decoded);
-                // Skip the empty group `{}` that escape_text writes after these.
+                dec.out.push(decoded);
+                // Skip the empty group `{}` that TeX commands often carry (`\ldots{}`).
                 if tokens.get(i + 1).is_some_and(|t| t.kind == TokenKind::GroupOpen)
                     && tokens.get(i + 2).is_some_and(|t| t.kind == TokenKind::GroupClose)
                 {
@@ -641,7 +972,7 @@ fn latex_source_plain(selected: &str) -> Option<String> {
         }
         i += 1;
     }
-    Some(out)
+    Some(dec.out)
 }
 
 // ── Validation for saving ───────────────────────────────────────────────────
@@ -756,140 +1087,137 @@ pub fn needs(lang: Lang, syntax: BlockSyntax, text: &str) -> BlockNeeds {
     }
 }
 
-#[allow(unreachable_patterns)]
+const TYPST_BUILTINS: &[&str] = &[
+    "abs",
+    "align",
+    "array",
+    "assert",
+    "auto",
+    "bibliography",
+    "block",
+    "bool",
+    "box",
+    "calc",
+    "ceil",
+    "circle",
+    "cite",
+    "clamp",
+    "cmyk",
+    "colbreak",
+    "color",
+    "columns",
+    "context",
+    "counter",
+    "csv",
+    "datetime",
+    "dict",
+    "dir",
+    "document",
+    "ellipse",
+    "emoji",
+    "emph",
+    "enum",
+    "eval",
+    "even",
+    "figure",
+    "float",
+    "floor",
+    "footnote",
+    "for",
+    "fract",
+    "gradient",
+    "grid",
+    "h",
+    "heading",
+    "hide",
+    "highlight",
+    "if",
+    "image",
+    "import",
+    "include",
+    "int",
+    "json",
+    "label",
+    "layout",
+    "line",
+    "linebreak",
+    "link",
+    "list",
+    "locate",
+    "lorem",
+    "lower",
+    "luma",
+    "math",
+    "max",
+    "measure",
+    "metadata",
+    "min",
+    "move",
+    "none",
+    "numbering",
+    "odd",
+    "oklab",
+    "oklch",
+    "outline",
+    "pad",
+    "page",
+    "pagebreak",
+    "panic",
+    "par",
+    "parbreak",
+    "path",
+    "pattern",
+    "place",
+    "polygon",
+    "pow",
+    "query",
+    "quote",
+    "raw",
+    "read",
+    "rect",
+    "ref",
+    "regex",
+    "repeat",
+    "repr",
+    "rgb",
+    "rotate",
+    "round",
+    "scale",
+    "selector",
+    "set",
+    "show",
+    "sign",
+    "smallcaps",
+    "sqrt",
+    "stack",
+    "state",
+    "str",
+    "strike",
+    "stroke",
+    "strong",
+    "sub",
+    "super",
+    "sym",
+    "syntax",
+    "sys",
+    "table",
+    "terms",
+    "text",
+    "tiling",
+    "title",
+    "toml",
+    "trunc",
+    "type",
+    "underline",
+    "upper",
+    "v",
+    "while",
+    "xml",
+    "yaml",
+];
+
 fn typst_builtin(name: &str) -> bool {
-    matches!(
-        name,
-        "align"
-            | "array"
-            | "assert"
-            | "auto"
-            | "bibliography"
-            | "block"
-            | "bool"
-            | "box"
-            | "calc"
-            | "circle"
-            | "cite"
-            | "colbreak"
-            | "columns"
-            | "context"
-            | "counter"
-            | "csv"
-            | "datetime"
-            | "dict"
-            | "document"
-            | "ellipse"
-            | "emph"
-            | "enum"
-            | "eval"
-            | "figure"
-            | "float"
-            | "footnote"
-            | "for"
-            | "grid"
-            | "h"
-            | "heading"
-            | "hide"
-            | "highlight"
-            | "if"
-            | "image"
-            | "import"
-            | "include"
-            | "int"
-            | "json"
-            | "label"
-            | "layout"
-            | "line"
-            | "linebreak"
-            | "link"
-            | "list"
-            | "locate"
-            | "lorem"
-            | "luma"
-            | "math"
-            | "measure"
-            | "metadata"
-            | "move"
-            | "none"
-            | "numbering"
-            | "outline"
-            | "pad"
-            | "page"
-            | "pagebreak"
-            | "panic"
-            | "par"
-            | "parbreak"
-            | "path"
-            | "place"
-            | "polygon"
-            | "query"
-            | "quote"
-            | "raw"
-            | "read"
-            | "rect"
-            | "ref"
-            | "regex"
-            | "repeat"
-            | "repr"
-            | "rgb"
-            | "rotate"
-            | "scale"
-            | "selector"
-            | "set"
-            | "show"
-            | "smallcaps"
-            | "stack"
-            | "state"
-            | "strike"
-            | "str"
-            | "strong"
-            | "sub"
-            | "super"
-            | "sym"
-            | "sys"
-            | "table"
-            | "terms"
-            | "text"
-            | "title"
-            | "toml"
-            | "type"
-            | "underline"
-            | "upper"
-            | "v"
-            | "while"
-            | "xml"
-            | "yaml"
-            | "cmyk"
-            | "color"
-            | "oklab"
-            | "oklch"
-            | "gradient"
-            | "pattern"
-            | "stroke"
-            | "tiling"
-            | "lorem"
-            | "emoji"
-            | "dir"
-            | "h"
-            | "v"
-            | "lower"
-            | "abs"
-            | "min"
-            | "max"
-            | "pow"
-            | "sqrt"
-            | "floor"
-            | "ceil"
-            | "round"
-            | "clamp"
-            | "fract"
-            | "trunc"
-            | "even"
-            | "odd"
-            | "sign"
-            | "syntax"
-    )
+    TYPST_BUILTINS.contains(&name)
 }
 
 fn typst_needs(text: &str) -> BlockNeeds {
@@ -970,434 +1298,413 @@ fn collect_typst_needs(node: &LinkedNode, needs: &mut BlockNeeds) {
     }
 }
 
-#[allow(unreachable_patterns)]
+const LATEX_BUILTINS: &[&str] = &[
+    "Alph",
+    "AtBeginDocument",
+    "AtEndDocument",
+    "Autocite",
+    "Big",
+    "Bigg",
+    "Biggl",
+    "Biggr",
+    "Bigl",
+    "Bigr",
+    "Citeauthor",
+    "Citep",
+    "Citet",
+    "Citeyear",
+    "ClassError",
+    "ClassWarning",
+    "Cref",
+    "DeclareMathOperator",
+    "DeclareOption",
+    "DeclareRobustCommand",
+    "Delta",
+    "ExecuteOptions",
+    "Gamma",
+    "Im",
+    "LaTeX",
+    "LaTeXe",
+    "Lambda",
+    "Leftarrow",
+    "Leftrightarrow",
+    "LoadClass",
+    "NeedsTeXFormat",
+    "Omega",
+    "PackageError",
+    "PackageWarning",
+    "Parencite",
+    "PassOptionsToClass",
+    "PassOptionsToPackage",
+    "Phi",
+    "Pi",
+    "ProcessOptions",
+    "ProvidesPackage",
+    "Psi",
+    "Re",
+    "RequirePackage",
+    "Rightarrow",
+    "Roman",
+    "Sigma",
+    "TeX",
+    "Textcite",
+    "Theta",
+    "Upsilon",
+    "Vert",
+    "Xi",
+    "addbibresource",
+    "addchap",
+    "addcontentsline",
+    "addglobalbib",
+    "addpart",
+    "addsec",
+    "addsectionbib",
+    "addtocounter",
+    "addtolength",
+    "aleph",
+    "allowbreak",
+    "alph",
+    "alpha",
+    "and",
+    "appendix",
+    "approx",
+    "arabic",
+    "ast",
+    "author",
+    "autocite",
+    "autoref",
+    "bar",
+    "baselineskip",
+    "because",
+    "begin",
+    "beta",
+    "beth",
+    "bibdata",
+    "bibitem",
+    "bibliography",
+    "bibliographystyle",
+    "bibstyle",
+    "big",
+    "bigg",
+    "biggl",
+    "biggr",
+    "bigl",
+    "bigr",
+    "bigskip",
+    "boldsymbol",
+    "break",
+    "bullet",
+    "cap",
+    "caption",
+    "captionof",
+    "cdot",
+    "cdots",
+    "centering",
+    "centerline",
+    "chapter",
+    "chi",
+    "circ",
+    "cite",
+    "citep",
+    "citestyle",
+    "citet",
+    "clearpage",
+    "coloneqq",
+    "color",
+    "colorbox",
+    "columnwidth",
+    "cos",
+    "cref",
+    "csname",
+    "cup",
+    "date",
+    "ddot",
+    "ddots",
+    "def",
+    "delta",
+    "det",
+    "dfrac",
+    "dim",
+    "div",
+    "documentclass",
+    "dot",
+    "dots",
+    "ell",
+    "emph",
+    "emptyset",
+    "end",
+    "endcsname",
+    "enquote",
+    "ensuremath",
+    "epsilon",
+    "eqref",
+    "equiv",
+    "eta",
+    "exists",
+    "exp",
+    "expandafter",
+    "fbox",
+    "fcolorbox",
+    "fnsymbol",
+    "footcite",
+    "footnote",
+    "footnotetext",
+    "forall",
+    "foreignlanguage",
+    "frac",
+    "framebox",
+    "frenchspacing",
+    "fussy",
+    "gamma",
+    "ge",
+    "geometry",
+    "geq",
+    "hat",
+    "hbar",
+    "hfill",
+    "hphantom",
+    "href",
+    "hrule",
+    "hskip",
+    "hspace",
+    "hyperref",
+    "ignorespaces",
+    "imath",
+    "in",
+    "include",
+    "includegraphics",
+    "includeonly",
+    "indent",
+    "inf",
+    "infty",
+    "input",
+    "int",
+    "intertext",
+    "iota",
+    "item",
+    "jmath",
+    "kappa",
+    "ker",
+    "kern",
+    "label",
+    "lambda",
+    "land",
+    "langle",
+    "lceil",
+    "ldots",
+    "le",
+    "left",
+    "leftarrow",
+    "leftline",
+    "leftrightarrow",
+    "leq",
+    "let",
+    "lfloor",
+    "lim",
+    "line",
+    "linebreak",
+    "linewidth",
+    "listoffigures",
+    "listoftables",
+    "llap",
+    "ln",
+    "log",
+    "lor",
+    "lower",
+    "makeatletter",
+    "makeatother",
+    "makebox",
+    "maketitle",
+    "mapsto",
+    "marginpar",
+    "markboth",
+    "markright",
+    "mathbb",
+    "mathbf",
+    "mathcal",
+    "mathfrak",
+    "mathit",
+    "mathrm",
+    "mathsf",
+    "mathstrut",
+    "mathtt",
+    "max",
+    "mbox",
+    "medskip",
+    "mid",
+    "min",
+    "minisec",
+    "mp",
+    "mu",
+    "nabla",
+    "ne",
+    "neg",
+    "neq",
+    "newblock",
+    "newcommand",
+    "newenvironment",
+    "newgeometry",
+    "newline",
+    "newpage",
+    "nexists",
+    "nobreak",
+    "nocite",
+    "noindent",
+    "notin",
+    "nu",
+    "oint",
+    "omega",
+    "operatorname",
+    "oplus",
+    "otimes",
+    "overline",
+    "overset",
+    "pagebreak",
+    "pagenumbering",
+    "pageref",
+    "pagestyle",
+    "par",
+    "paragraph",
+    "parbox",
+    "parencite",
+    "parindent",
+    "parskip",
+    "part",
+    "partial",
+    "penalty",
+    "phantom",
+    "phantomsection",
+    "phi",
+    "pi",
+    "pm",
+    "prime",
+    "printbibliography",
+    "prod",
+    "propto",
+    "protect",
+    "providecommand",
+    "psi",
+    "qquad",
+    "quad",
+    "raggedleft",
+    "raggedright",
+    "raise",
+    "raisebox",
+    "rangle",
+    "rceil",
+    "ref",
+    "refstepcounter",
+    "relax",
+    "renewcommand",
+    "renewenvironment",
+    "resizebox",
+    "rfloor",
+    "rho",
+    "right",
+    "rightarrow",
+    "rightline",
+    "rlap",
+    "roman",
+    "rotatebox",
+    "rule",
+    "scalebox",
+    "section",
+    "selectlanguage",
+    "setcounter",
+    "setlength",
+    "setmainfont",
+    "setminus",
+    "setmonofont",
+    "setsansfont",
+    "shortstack",
+    "sigma",
+    "sim",
+    "simeq",
+    "sin",
+    "sloppy",
+    "smallskip",
+    "smash",
+    "sout",
+    "sqrt",
+    "stackrel",
+    "star",
+    "stepcounter",
+    "strut",
+    "subparagraph",
+    "subsection",
+    "subset",
+    "subseteq",
+    "subsubsection",
+    "subtitle",
+    "sum",
+    "sup",
+    "supset",
+    "supseteq",
+    "tableofcontents",
+    "tan",
+    "tau",
+    "texorpdfstring",
+    "text",
+    "textbf",
+    "textcite",
+    "textcolor",
+    "textheight",
+    "textit",
+    "textmd",
+    "textnormal",
+    "textrm",
+    "textsc",
+    "textsf",
+    "textsl",
+    "textsubscript",
+    "textsuperscript",
+    "texttt",
+    "textup",
+    "textwidth",
+    "tfrac",
+    "thanks",
+    "the",
+    "therefore",
+    "theta",
+    "thispagestyle",
+    "tilde",
+    "times",
+    "title",
+    "to",
+    "today",
+    "triangleq",
+    "typeout",
+    "uline",
+    "underline",
+    "underset",
+    "unskip",
+    "upsilon",
+    "url",
+    "usepackage",
+    "value",
+    "varepsilon",
+    "varnothing",
+    "varphi",
+    "varpi",
+    "varrho",
+    "varsigma",
+    "vartheta",
+    "vdots",
+    "vec",
+    "vert",
+    "vfill",
+    "vphantom",
+    "vrule",
+    "vskip",
+    "vspace",
+    "widehat",
+    "widetilde",
+    "xi",
+    "zeta",
+];
+
 fn latex_builtin(name: &str) -> bool {
-    matches!(
-        name,
-        "begin"
-            | "end"
-            | "item"
-            | "label"
-            | "ref"
-            | "eqref"
-            | "pageref"
-            | "autoref"
-            | "cref"
-            | "Cref"
-            | "cite"
-            | "citep"
-            | "citet"
-            | "autocite"
-            | "textcite"
-            | "parencite"
-            | "footcite"
-            | "nocite"
-            | "emph"
-            | "textbf"
-            | "textit"
-            | "textsl"
-            | "textsc"
-            | "texttt"
-            | "textrm"
-            | "textsf"
-            | "textup"
-            | "textmd"
-            | "textnormal"
-            | "text"
-            | "underline"
-            | "uline"
-            | "sout"
-            | "enquote"
-            | "footnote"
-            | "footnotetext"
-            | "caption"
-            | "title"
-            | "author"
-            | "date"
-            | "subtitle"
-            | "thanks"
-            | "marginpar"
-            | "mbox"
-            | "fbox"
-            | "makebox"
-            | "framebox"
-            | "parbox"
-            | "raisebox"
-            | "centerline"
-            | "leftline"
-            | "rightline"
-            | "phantom"
-            | "hphantom"
-            | "vphantom"
-            | "shortstack"
-            | "ensuremath"
-            | "intertext"
-            | "chapter"
-            | "section"
-            | "subsection"
-            | "subsubsection"
-            | "paragraph"
-            | "subparagraph"
-            | "part"
-            | "addchap"
-            | "addsec"
-            | "addpart"
-            | "minisec"
-            | "captionof"
-            | "href"
-            | "url"
-            | "textcolor"
-            | "color"
-            | "colorbox"
-            | "fcolorbox"
-            | "rotatebox"
-            | "scalebox"
-            | "resizebox"
-            | "foreignlanguage"
-            | "includegraphics"
-            | "centering"
-            | "raggedright"
-            | "raggedleft"
-            | "noindent"
-            | "indent"
-            | "par"
-            | "newline"
-            | "linebreak"
-            | "newpage"
-            | "clearpage"
-            | "pagebreak"
-            | "vspace"
-            | "hspace"
-            | "vfill"
-            | "hfill"
-            | "smallskip"
-            | "medskip"
-            | "bigskip"
-            | "quad"
-            | "qquad"
-            | "ldots"
-            | "dots"
-            | "cdots"
-            | "vdots"
-            | "ddots"
-            | "LaTeX"
-            | "TeX"
-            | "LaTeXe"
-            | "today"
-            | "maketitle"
-            | "tableofcontents"
-            | "listoffigures"
-            | "listoftables"
-            | "appendix"
-            | "and"
-            | "newblock"
-            | "bibitem"
-            | "bibliography"
-            | "bibliographystyle"
-            | "printbibliography"
-            | "addbibresource"
-            | "usepackage"
-            | "documentclass"
-            | "newcommand"
-            | "renewcommand"
-            | "providecommand"
-            | "def"
-            | "let"
-            | "usepackage"
-            | "hrule"
-            | "vrule"
-            | "rule"
-            | "raise"
-            | "lower"
-            | "kern"
-            | "hskip"
-            | "vskip"
-            | "relax"
-            | "protect"
-            | "ignorespaces"
-            | "unskip"
-            | "line"
-            | "break"
-            | "nobreak"
-            | "allowbreak"
-            | "penalty"
-            | "strut"
-            | "mathstrut"
-            | "phantom"
-            | "smash"
-            | "rlap"
-            | "llap"
-            | "mp"
-            | "the"
-            | "expandafter"
-            | "csname"
-            | "endcsname"
-            | "makeatletter"
-            | "makeatother"
-            | "AtBeginDocument"
-            | "DeclareRobustCommand"
-            | "DeclareMathOperator"
-            | "selectlanguage"
-            | "foreignlanguage"
-            | "setlength"
-            | "addtolength"
-            | "setcounter"
-            | "addtocounter"
-            | "stepcounter"
-            | "refstepcounter"
-            | "value"
-            | "arabic"
-            | "roman"
-            | "Roman"
-            | "alph"
-            | "Alph"
-            | "fnsymbol"
-            | "quad"
-            | "textwidth"
-            | "linewidth"
-            | "columnwidth"
-            | "textheight"
-            | "baselineskip"
-            | "parindent"
-            | "parskip"
-            | "frenchspacing"
-            | "sloppy"
-            | "fussy"
-            | "texorpdfstring"
-            | "hyperref"
-            | "phantomsection"
-            | "addcontentsline"
-            | "markboth"
-            | "markright"
-            | "thispagestyle"
-            | "pagestyle"
-            | "pagenumbering"
-            | "setmainfont"
-            | "setsansfont"
-            | "setmonofont"
-            | "newgeometry"
-            | "geometry"
-            | "usepackage"
-            | "RequirePackage"
-            | "ProvidesPackage"
-            | "NeedsTeXFormat"
-            | "LoadClass"
-            | "documentclass"
-            | "PassOptionsToPackage"
-            | "PassOptionsToClass"
-            | "newcommand"
-            | "renewcommand"
-            | "newenvironment"
-            | "renewenvironment"
-            | "providecommand"
-            | "DeclareOption"
-            | "ProcessOptions"
-            | "ExecuteOptions"
-            | "AtEndDocument"
-            | "AtBeginDocument"
-            | "PackageWarning"
-            | "ClassWarning"
-            | "PackageError"
-            | "ClassError"
-            | "typeout"
-            | "input"
-            | "include"
-            | "includeonly"
-            | "bibdata"
-            | "bibstyle"
-            | "citestyle"
-            | "printbibliography"
-            | "addglobalbib"
-            | "addsectionbib"
-            | "autocite"
-            | "Autocite"
-            | "Textcite"
-            | "Parencite"
-            | "Citet"
-            | "Citep"
-            | "Citeauthor"
-            | "Citeyear"
-            | "textsc"
-            | "textsuperscript"
-            | "textsubscript"
-            | "ensuremath"
-            | "overset"
-            | "underset"
-            | "stackrel"
-            | "frac"
-            | "dfrac"
-            | "tfrac"
-            | "sqrt"
-            | "sum"
-            | "prod"
-            | "int"
-            | "oint"
-            | "lim"
-            | "log"
-            | "ln"
-            | "exp"
-            | "sin"
-            | "cos"
-            | "tan"
-            | "min"
-            | "max"
-            | "sup"
-            | "inf"
-            | "det"
-            | "dim"
-            | "ker"
-            | "left"
-            | "right"
-            | "big"
-            | "Big"
-            | "bigg"
-            | "Bigg"
-            | "bigl"
-            | "bigr"
-            | "Bigl"
-            | "Bigr"
-            | "biggl"
-            | "biggr"
-            | "Biggl"
-            | "Biggr"
-            | "hat"
-            | "bar"
-            | "vec"
-            | "tilde"
-            | "dot"
-            | "ddot"
-            | "overline"
-            | "widehat"
-            | "widetilde"
-            | "mathrm"
-            | "mathbf"
-            | "mathit"
-            | "mathsf"
-            | "mathtt"
-            | "mathbb"
-            | "mathcal"
-            | "mathfrak"
-            | "boldsymbol"
-            | "operatorname"
-            | "text"
-            | "textrm"
-            | "textbf"
-            | "textit"
-            | "alpha"
-            | "beta"
-            | "gamma"
-            | "delta"
-            | "epsilon"
-            | "varepsilon"
-            | "zeta"
-            | "eta"
-            | "theta"
-            | "vartheta"
-            | "iota"
-            | "kappa"
-            | "lambda"
-            | "mu"
-            | "nu"
-            | "xi"
-            | "pi"
-            | "varpi"
-            | "rho"
-            | "varrho"
-            | "sigma"
-            | "varsigma"
-            | "tau"
-            | "upsilon"
-            | "phi"
-            | "varphi"
-            | "chi"
-            | "psi"
-            | "omega"
-            | "Gamma"
-            | "Delta"
-            | "Theta"
-            | "Lambda"
-            | "Xi"
-            | "Pi"
-            | "Sigma"
-            | "Upsilon"
-            | "Phi"
-            | "Psi"
-            | "Omega"
-            | "cdot"
-            | "times"
-            | "div"
-            | "pm"
-            | "mp"
-            | "le"
-            | "leq"
-            | "ge"
-            | "geq"
-            | "ne"
-            | "neq"
-            | "approx"
-            | "equiv"
-            | "sim"
-            | "simeq"
-            | "propto"
-            | "in"
-            | "notin"
-            | "subset"
-            | "subseteq"
-            | "supset"
-            | "supseteq"
-            | "cup"
-            | "cap"
-            | "forall"
-            | "exists"
-            | "nexists"
-            | "partial"
-            | "nabla"
-            | "infty"
-            | "to"
-            | "rightarrow"
-            | "leftarrow"
-            | "Rightarrow"
-            | "Leftarrow"
-            | "leftrightarrow"
-            | "Leftrightarrow"
-            | "mapsto"
-            | "langle"
-            | "rangle"
-            | "lfloor"
-            | "rfloor"
-            | "lceil"
-            | "rceil"
-            | "mid"
-            | "vert"
-            | "Vert"
-            | "setminus"
-            | "emptyset"
-            | "varnothing"
-            | "neg"
-            | "land"
-            | "lor"
-            | "oplus"
-            | "otimes"
-            | "star"
-            | "ast"
-            | "circ"
-            | "bullet"
-            | "prime"
-            | "ell"
-            | "hbar"
-            | "imath"
-            | "jmath"
-            | "Re"
-            | "Im"
-            | "aleph"
-            | "beth"
-            | "therefore"
-            | "because"
-            | "triangleq"
-            | "coloneqq"
-            | "overset"
-            | "underset"
-    )
+    LATEX_BUILTINS.contains(&name)
 }
 
 fn latex_needs(text: &str, _lang: Lang) -> BlockNeeds {

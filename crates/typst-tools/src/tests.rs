@@ -286,3 +286,15 @@ fn rename_citations_is_ast_aware() {
     assert_eq!(out, "A #cite(<x:>).");
     assert!(rename_citations(src, "old", "old").is_empty());
 }
+
+#[test]
+fn escape_markup_keeps_fragment_spaces_and_inline_rules() {
+    // Fragments (heading rename, outline, diffmark) keep leading/trailing spaces.
+    assert_eq!(escape_markup("  *a* b  "), "  \\*a\\* b  ");
+    assert_eq!(escape_markup("a\nb"), "a b");
+    assert_eq!(escape_markup("- not a line start in a fragment"), "- not a line start in a fragment");
+    // The block rule preserves paragraphs and escapes line starts.
+    assert_eq!(escape_markup_blocks("  a  "), "a");
+    assert_eq!(escape_markup_blocks("- a\n\n= b\n\n1. c"), "\\- a\n\n\\= b\n\n1\\. c");
+    assert_eq!(escape_markup_blocks("a\nb"), "a b");
+}

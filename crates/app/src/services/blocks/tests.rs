@@ -12,6 +12,14 @@ use crate::state::Notifier;
 use templates::blocks::{BlockDraft, BlockEntry, BlockPlacement, BlockSaveOutcome, BlockSaveRequest, BlockSyntax};
 use tw_core::Paths;
 
+#[test]
+fn project_languages_map_to_tags_for_quote_forms() {
+    use tw_core::project::Language;
+    assert_eq!(language_tag(Language::En), "en");
+    assert_eq!(language_tag(Language::De), "de");
+    assert_eq!(language_tag(Language::EnDe), "en+de");
+}
+
 #[derive(Default)]
 struct Events(AtomicUsize);
 

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use tw_core::names;
 use tw_core::{AppError, AppResult};
 
-use super::select::{is_plain_text, validate_latex_block, validate_typst_block};
+use super::select::{is_plain_text, normalize_plain_text, validate_latex_block, validate_typst_block};
 use super::{
     Block, BlockClash, BlockDraft, BlockEntry, BlockField, BlockImportItem, BlockImportOutcome, BlockSaveOutcome,
     BlockSaveRequest, BlockSyntax, MAX_FILE_BYTES, SCHEMA,
@@ -374,7 +374,7 @@ fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
     if !valid_language(&language) {
         return Err(AppError::invalid("Choose a language for the block.").with_detail(language));
     }
-    let text = draft.text.replace("\r\n", "\n").replace('\r', "\n").trim().to_string();
+    let mut text = draft.text.replace("\r\n", "\n").replace('\r', "\n").trim().to_string();
     if text.is_empty() {
         return Err(AppError::invalid("The block has no text."));
     }
@@ -384,6 +384,9 @@ fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
     let syntax = draft.syntax;
     match syntax {
         BlockSyntax::Plain => {
+            // Typed straight quotes and shorthands are normal prose: store what
+            // the reader sees, in the block's language.
+            text = normalize_plain_text(&text, &language).trim().to_string();
             if !is_plain_text(&text) {
                 return Err(AppError::invalid(
                     "This text uses markup. Save it for its own language instead of as plain text.",
@@ -401,7 +404,10 @@ fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
             return Err(AppError::invalid(format!("That isn't a valid field name: {:?}.", f.name)));
         };
         let default = f.default.as_ref().and_then(|d| {
-            let d = d.trim().to_string();
+            let mut d = d.trim().to_string();
+            if syntax == BlockSyntax::Plain {
+                d = normalize_plain_text(&d, &language);
+            }
             (!d.is_empty()).then_some(d)
         });
         defaults.entry(field_name).or_insert(default);
@@ -426,7 +432,21 @@ fn create_block(draft: &Normalized, id: String, created: DateTime<Utc>, updated:
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static FAIL_NEXT_WRITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn fail_next_write() {
+    FAIL_NEXT_WRITE.with(|f| f.set(true));
+}
+
 fn write_block(dir: &Path, file: &str, block: &Block) -> AppResult<()> {
+    #[cfg(test)]
+    if FAIL_NEXT_WRITE.with(|f| f.replace(false)) {
+        return Err(AppError::new(tw_core::ErrorKind::Io, "Simulated write failure"));
+    }
     let path = block_path(dir, file)?;
     tw_core::fsutil::write_atomic(&path, to_toml(block).as_bytes())?;
     Ok(())
@@ -457,6 +477,7 @@ pub fn save(dir: &Path, request: BlockSaveRequest, now: DateTime<Utc>) -> AppRes
             .find(|(_, b)| b.id != edit_id && same_name(&b.name, &draft.name))
             .map(|(f, b)| (f.clone(), b.clone()));
         let mut name = draft.name.clone();
+        let mut replace_other = None;
         if let Some((other_file, other_block)) = &other {
             match request.on_clash {
                 None => {
@@ -466,7 +487,8 @@ pub fn save(dir: &Path, request: BlockSaveRequest, now: DateTime<Utc>) -> AppRes
                     name = unique_name(&draft.name, &blocks, Some(edit_id));
                 }
                 Some(BlockClash::Replace) => {
-                    remove_regular_block_file(dir, other_file)?;
+                    // Write the edited block first; the other file goes only after that succeeded.
+                    replace_other = Some(other_file.clone());
                 }
             }
         }
@@ -483,6 +505,9 @@ pub fn save(dir: &Path, request: BlockSaveRequest, now: DateTime<Utc>) -> AppRes
             updated: now,
         };
         write_block(dir, &file, &block)?;
+        if let Some(other_file) = replace_other {
+            remove_regular_block_file(dir, &other_file)?;
+        }
         return Ok(BlockSaveOutcome::Saved { block, file });
     }
 
@@ -774,6 +799,26 @@ mod tests {
         assert_eq!(won.name, "Beta");
         assert!(find(&dir, &b.id).is_none());
         assert!(!dir.join(&b_file).exists());
+    }
+
+    #[test]
+    fn failed_write_during_replace_leaves_both_blocks() {
+        let (_t, dir) = tmp();
+        let (a, a_file) = saved(save(&dir, req(draft("Alpha", BlockSyntax::Plain, "A.")), now()).unwrap());
+        let (_b, b_file) = saved(save(&dir, req(draft("Beta", BlockSyntax::Plain, "B.")), now()).unwrap());
+        let a_before = read_file(&dir, &a_file);
+        let b_before = read_file(&dir, &b_file);
+        let edit = BlockSaveRequest {
+            draft: draft("Beta", BlockSyntax::Plain, "A2."),
+            id: Some(a.id.clone()),
+            on_clash: Some(BlockClash::Replace),
+        };
+        fail_next_write();
+        assert!(save(&dir, edit, now()).is_err(), "simulated write failure");
+        assert_eq!(read_file(&dir, &a_file), a_before, "edited block is unchanged");
+        assert_eq!(read_file(&dir, &b_file), b_before, "other block was not removed before the write");
+        assert!(find(&dir, &a.id).is_some());
+        assert_eq!(list(&dir).iter().filter(|e| matches!(e, BlockEntry::Block { .. })).count(), 2);
     }
 
     #[test]

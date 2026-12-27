@@ -329,7 +329,9 @@ name = "Service period"
 ```
 
 - `plain` text is stored unescaped (what the reader sees) and escaped on render for Typst or LaTeX; `typst` and `latex`
-  text is source for its own engine only. `⟦Name⟧` is a field only outside math, code, raw and verbatim text.
+  text is source for its own engine only. `⟦Name⟧` is a field only outside math, code, raw and verbatim text. Straight
+  quotes and shorthands (`--`, `---`, `...`, `~`; TeX's `` ` ``, `''`, `\ldots`, `\dots`) are normalized to the
+  reader-visible typographic glyphs in the block's language when checking and saving, so normal prose becomes plain.
 - `schema` above 1 means "made with a newer version": the file is listed and left alone. Unreadable, too large (over
   1 MB), linked or duplicate-id files are listed as damaged; they are never overwritten or deleted. The folder holds
   200 files without trouble; listing is a single read of the folder.

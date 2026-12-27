@@ -11,6 +11,8 @@ All notable changes to Paper Writer are documented here. The format follows
 - Reusable blocks: save a paragraph once and insert it into any project, with
   fields to fill in later.
 - **Blank Typst** template: start a one-page Typst document without a title page or table of contents.
+- Letters that no installed font can print are reported in Typst and LaTeX, with **Use System Fonts**
+  (or **Switch to LuaLaTeX** for pdfLaTeX) and a quiet note in the export sheet.
 
 ## [0.10.0] - 2026-12-27
 

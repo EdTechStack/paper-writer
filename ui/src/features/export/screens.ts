@@ -8,6 +8,7 @@ import { registerScreen, useScreenReady, type ScreenContext } from "~/shell/scre
 import { openExportSheet } from "./ExportSheet";
 import { pickPreset, presetFileName, presetOptions, DEFAULT_PATTERN } from "./model";
 import { holdFreshForScreens, loadOverview, runningCount, startExport } from "./store";
+import { writeSession } from "~/features/write/session";
 
 const project = (ctx: ScreenContext) => ctx.mainProject?.id ?? "demo";
 const seminar = (ctx: ScreenContext) =>
@@ -56,6 +57,23 @@ registerScreen("06A-tex-xelatex", {
   setup: async (ctx) => {
     const id = seminar(ctx);
     if (id) await openExportSheet(id);
+  },
+});
+
+/** Issue 12 letters, 19E side frame: quiet missing-letter note inside the sheet. */
+registerScreen("19E-letters", {
+  description: "Export sheet with missing letters (run with --scenario missing-letters)",
+  route: (ctx) => ({ kind: "project", projectId: project(ctx), view: "manuscript" }),
+  setup: async (ctx) => {
+    const id = project(ctx);
+    const start = performance.now();
+    while (
+      !writeSession(id).diagnostics().some((d) => d.message.startsWith("Missing letters")) &&
+      performance.now() - start < 15000
+    ) {
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    await openExportSheet(id);
   },
 });
 
