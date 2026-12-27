@@ -37,6 +37,16 @@ report.
 - Running untrusted LaTeX or Typst code with access to the user's account.
 - A link, import or preview that executes code.
 
+## Browser helper
+
+The browser extension talks to Paper Writer only through the browser's native
+messaging: the helper is the app's own binary in a second role. It accepts only
+the extension's ids, reads length-prefixed JSON with limits on message size, text
+length and PDF size (200 MB), checks that a PDF starts with `%PDF-`, and writes
+only under the app's `browser` data folder. It opens no port, no database and no
+window. The app does not trust those files either: the project must exist, names
+are never paths, and imports use the same checks as Add Paper.
+
 ## What we do
 
 We aim to acknowledge a report within a few days, agree on a fix timeline, and

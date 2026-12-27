@@ -4,25 +4,29 @@ Lead branch: `bangalore/issue-14-orchestration` (workspace `bangalore`). Plan: `
 Throwaway test code: `.context/14/spike` (automated), `.context/14/try` (for the owner; `start.command` opens a separate Chrome).
 
 ## Phase
-Gate 1 passed (owner "go", 2026-12-27). Design agent draws 21A to 21H (gate 2 open). Wave 1 runs at the same time (owner agreed).
+Gate 1 passed (owner "go", 2026-12-27). Boards 21A to 21H are drawn and shown to the owner; gate 2 (approval) is open. Wave 1 runs at the same time (owner agreed).
+Contract: `6df32f3`. All four of wave 1 were started. Boards: node ids in the brief.
 Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slice). The owner has not reported on version 2 of the test extension yet.
 
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
-| helper | 1 | 1550 | starting | `14/helper` |
-| intake | 1 | 1551 | starting | `14/intake` |
-| connect | 1 | 1552 | starting | `14/connect` |
-| reader | 1 | 1553 | starting | `14/reader` |
+| helper | 1 | 1550 | **merged** (reviewed twice, `ses_d476fb5d3ffe38v8t6yw1uCQXj`) | `14/helper` |
+| intake | 1 | 1551 | review round 2 (`prompts/intake-fix2.md`), `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
+| connect | 1 | 1552 | review round 1 (`prompts/connect-fix1.md`), `ses_d474b6714ffenFmsn7nE4fEOTr` | `14/connect` |
+| reader | 1 | 1553 | **merged** (reviewed three times, `ses_d476fd1d9ffeKQs8AooNNU3pfZ`) | `14/reader` |
 | panel | 2 | 1554 | waits for gate 2 | |
 | app-ui | 2 | 1555 | waits for gate 2 | |
 | packing | 2 | 1556 | waits for wave 1 | |
+
+GitHub is not reachable from this Mac since 18:00 (`Could not resolve hostname github.com`): nothing is pushed.
+Check at the end: helper `hello` under 300 ms in a release build; Windows: does "Show in Paper Writer" bring the window to the front?
 
 Outside the repo, delete after the test: `~/Paper Writer Test/`, `~/Library/Application Support/Chromium/NativeMessagingHosts/com.paperwriter.test.json`.
 Tests: `.context/14/spike/scenario.mjs follow|join` (Chrome), `search_probe.py <Search checkout>` (Search, hidden copy). Safari project: `.context/14/safari`.
 
 ## Owner decisions (2026-12-26)
 - Setup test: only the owner tries the rough version before design. More people test before the release.
-- Browsers: Chrome and Edge only.
+- Browsers: Chrome and Edge promised (Search must work too, see 2026-12-27).
 - B2 (PDF for a known paper is thrown away) and B3 (LaTeX projects missing in Add Paper): fixed by another chat. Wait for that merge
   and build on it. On 2026-12-26 both were still in `main` and no pull request was open.
 - App closed: keep the paper, add it at the next start (W7).

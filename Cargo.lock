@@ -610,6 +610,7 @@ dependencies = [
 name = "browser"
 version = "0.10.0"
 dependencies = [
+ "base64 0.22.1",
  "chrono",
  "dunce",
  "serde",

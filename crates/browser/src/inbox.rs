@@ -32,6 +32,17 @@ pub enum InboxRequest {
     Show { item: Option<String> },
 }
 
+impl InboxRequest {
+    /// The paper this request is about, when it has one.
+    pub fn item(&self) -> Option<&str> {
+        match self {
+            InboxRequest::Save(save) => Some(&save.item),
+            InboxRequest::Undo { item } | InboxRequest::Move { item, .. } => Some(item),
+            InboxRequest::Show { item } => item.as_deref(),
+        }
+    }
+}
+
 /// `state.json`: what the panel may know without the app.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AppFacts {
@@ -120,15 +131,66 @@ impl Inbox {
             Some(d) => d,
             None => self.stage()?,
         };
-        write(&dir.join("request.json"), request)?;
-        std::fs::create_dir_all(self.folder())?;
-        let id = ulid::Ulid::new().to_string();
-        fsutil::rename(&dir, self.folder().join(&id))?;
-        Ok(id)
+        let result = (|| {
+            write(&dir.join("request.json"), request)?;
+            std::fs::create_dir_all(self.folder())?;
+            let id = ulid::Ulid::new().to_string();
+            fsutil::rename(&dir, self.folder().join(&id))?;
+            Ok(id)
+        })();
+        if result.is_err() {
+            let _ = fsutil::remove_dir_all(&dir);
+        }
+        result
     }
 
     pub fn result(&self, item: &str) -> Option<ItemState> {
-        read(&self.root.join("results").join(format!("{}.json", checked(item).ok()?)))
+        read(&self.result_path(item)?)
+    }
+
+    /// The raw result file, to tell an old result from a new one.
+    pub fn result_bytes(&self, item: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.result_path(item)?).ok()
+    }
+
+    pub fn result_modified(&self, item: &str) -> Option<SystemTime> {
+        std::fs::metadata(self.result_path(item)?).ok()?.modified().ok()
+    }
+
+    fn result_path(&self, item: &str) -> Option<PathBuf> {
+        Some(self.root.join("results").join(format!("{}.json", checked(item).ok()?)))
+    }
+
+    /// Is this request still waiting in the inbox?
+    pub fn has_request(&self, request_id: &str) -> bool {
+        is_item_id(request_id) && self.folder().join(request_id).is_dir()
+    }
+
+    /// The newest request in the inbox for this paper, with its arrival time.
+    pub fn newest_request_for(&self, item: &str) -> Option<(InboxRequest, SystemTime)> {
+        let mut newest: Option<(SystemTime, InboxRequest)> = None;
+        for e in std::fs::read_dir(self.folder()).into_iter().flatten().flatten() {
+            let id = e.file_name().to_string_lossy().into_owned();
+            if !is_item_id(&id) {
+                continue;
+            }
+            let path = e.path();
+            let request_path = path.join("request.json");
+            let Some(request) = read::<InboxRequest>(&request_path) else { continue };
+            if request.item() != Some(item) {
+                continue;
+            }
+            let Ok(time) = std::fs::metadata(&request_path)
+                .and_then(|m| m.modified())
+                .or_else(|_| std::fs::metadata(&path).and_then(|m| m.modified()))
+            else {
+                continue;
+            };
+            if newest.as_ref().is_none_or(|(newest_time, _)| time > *newest_time) {
+                newest = Some((time, request));
+            }
+        }
+        newest.map(|(time, request)| (request, time))
     }
 
     pub fn facts(&self) -> AppFacts {

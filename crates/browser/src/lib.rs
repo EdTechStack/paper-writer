@@ -5,6 +5,7 @@
 
 pub mod browsers;
 pub mod connect;
+pub mod host;
 pub mod ids;
 pub mod inbox;
 pub mod protocol;
