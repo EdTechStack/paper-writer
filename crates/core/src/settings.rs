@@ -469,8 +469,7 @@ pub fn parse_key_text(text: &str) -> Result<KeyChord, String> {
     }
     let mut mods = KeyMods::default();
     let mut order = 0u8;
-    loop {
-        let Some((head, tail)) = rest.split_once('+') else { break };
+    while let Some((head, tail)) = rest.split_once('+') {
         let rank = match head {
             "mod" => 1,
             "ctrl" => 2,

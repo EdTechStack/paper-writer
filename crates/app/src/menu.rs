@@ -473,12 +473,11 @@ mod tests {
         } else if let Some(pos) = combo.find("key: \"") {
             let rest = &combo[pos + "key: \"".len()..];
             rest.chars().next()?.to_string()
-        } else if let Some(pos) = combo.find("code: \"") {
+        } else {
+            let pos = combo.find("code: \"")?;
             let rest = &combo[pos + "code: \"".len()..];
             let code: String = rest.chars().take_while(|c| *c != '"').collect();
             code_key_text(&code)?
-        } else {
-            return None;
         };
         Some(format!("{}+{}", mods.join("+"), key))
     }
