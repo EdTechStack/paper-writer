@@ -665,7 +665,7 @@ fn system_layout() -> KeyboardLayout {
 
     unsafe {
         let hkl = GetKeyboardLayout(0);
-        let langid = (hkl as usize & 0xFFFF) as u16;
+        let langid = (hkl.0 as usize & 0xFFFF) as u16;
         let shape = shape_from_langid(langid);
         let mut translated = Vec::new();
         for code in key_codes(KeyboardShape::Iso) {
@@ -699,7 +699,7 @@ unsafe fn translate_windows(
     }
     let mut buf = [0u16; 8];
     // 0x4: do not change the dead-key state of the system.
-    let len = ToUnicodeEx(vk, scan, &state, &mut buf, 0x4, Some(hkl));
+    let len = unsafe { ToUnicodeEx(vk, scan, &state, &mut buf, 0x4, Some(hkl)) };
     if len <= 0 {
         return String::new();
     }
@@ -713,14 +713,14 @@ fn linux_translate(keymap: &gtk::gdk::Keymap, hw: u32, shift: bool) -> String {
     let Some((keyval, _, _, _)) = keymap.translate_keyboard_state(hw, state, 0) else {
         return String::new();
     };
-    let key = gtk::gdk::Key::from(keyval);
+    let key = gtk::gdk::keys::Key::from(keyval);
     if let Some(ch) = key.to_unicode() {
         return ch.to_string();
     }
-    if let Some(name) = key.name() {
-        if let Some(sign) = dead_key_sign(name.as_str()) {
-            return sign.to_string();
-        }
+    if let Some(name) = key.name()
+        && let Some(sign) = dead_key_sign(name.as_str())
+    {
+        return sign.to_string();
     }
     String::new()
 }

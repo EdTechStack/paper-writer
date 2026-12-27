@@ -6,6 +6,7 @@
 //! physical key (`1`, `left`, `f12`, `space`, `numpadadd`).
 
 use std::collections::BTreeMap;
+#[cfg(target_os = "macos")]
 use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
