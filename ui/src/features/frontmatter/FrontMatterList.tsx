@@ -13,10 +13,8 @@ import {
 } from "~/design/motion";
 import type { FrontMatterRow } from "~/ipc/client";
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/shortcuts";
+import { comboLabel } from "~/shell/keyboardMap";
 import type { FormContext } from "./context";
-
-const moveKeys = () => [KEY_LABELS.moveUp, KEY_LABELS.moveDown].filter(Boolean).join(" / ");
 import { Grip, InfoSmall } from "./icons";
 import {
   AFTER_EYEBROW,
@@ -37,6 +35,9 @@ import {
   type PartTarget,
 } from "./model";
 import s from "./FrontMatterList.module.css";
+
+/** Fixed keys of this list (the reading queue has its own, changeable ones). */
+const MOVE_KEYS = ["ArrowUp", "ArrowDown"].map((code) => comboLabel({ code, alt: true, bare: true })).join(" / ");
 
 /** Pointer travel before a press on a row becomes a drag (px). */
 const DRAG_SLOP = 3;
@@ -337,7 +338,7 @@ export function FrontMatterList(props: { ctx: FormContext }) {
             type="button"
             data-grip
             class={s.grip}
-            aria-label={moveKeys() ? `Move ${p.row().label} (${moveKeys()})` : `Move ${p.row().label}`}
+            aria-label={`Move ${p.row().label} (${MOVE_KEYS})`}
             disabled={frozen()}
             onKeyDown={(e) => keyboardMove(e, p.key)}
           >

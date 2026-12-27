@@ -27,7 +27,7 @@ describe("CodeMirror stock keys", () => {
       "Ctrl-Shift-z",
     ]);
     const untouched = stock(["Shift-Mod-k"]);
-    expect(editorKeys(untouched)).toBe(untouched);
+    expect(editorKeys(untouched)).toEqual(untouched);
     // Changeable app commands own their standard keys (from COMMANDS, not a hand list).
     expect(editorKeys(stock(["Mod-b", "Mod-i", "Mod-/", "Shift-Mod-g"])).map((b) => b.key)).toEqual([]);
     // Off the Mac Ctrl+[ / Ctrl+] keep changing the indent.

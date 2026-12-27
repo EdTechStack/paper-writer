@@ -46,7 +46,7 @@ export function bindingText(spec: string, mac: boolean, shifted = false): string
     shift = true;
     key = key.toLowerCase();
   }
-  const name = KEY_NAME[key] ?? (/^F([1-9]|1[0-2])$/.test(key) ? key.toLowerCase() : key.length === 1 ? key.toLowerCase() : key.toLowerCase());
+  const name = KEY_NAME[key] ?? key.toLowerCase();
   const tokens: string[] = [];
   if (mod) tokens.push("mod");
   if (ctrl) tokens.push("ctrl");
@@ -80,42 +80,19 @@ function changeableKeys(mac: boolean): Set<string> {
  */
 export function editorKeys(stock: readonly KeyBinding[], mac = isMac): readonly KeyBinding[] {
   const owned = changeableKeys(mac);
-  const backForward = (b: KeyBinding) => b.key === "Mod-[" || b.key === "Mod-]";
+  const isOwned = (spec: string, shifted = false) => {
+    const text = bindingText(spec, mac, shifted);
+    return text !== null && owned.has(text);
+  };
   const kept: KeyBinding[] = [];
-  let changed = false;
   for (const b of stock) {
-    if (mac && backForward(b)) {
-      changed = true;
-      continue;
-    }
     const spec = mac ? (b.mac ?? b.key) : b.key;
-    if (!spec) {
-      kept.push(b);
-      continue;
-    }
-    if (!mac && /^(Ctrl-Alt-|Mod-Alt-|Alt-Arrow(Left|Right)$)/.test(spec)) {
-      changed = true;
-      continue;
-    }
-    const base = bindingText(spec, mac);
-    if (base && owned.has(base)) {
-      changed = true;
-      continue;
-    }
-    if (b.shift) {
-      const withShift = bindingText(spec, mac, true);
-      if (withShift && owned.has(withShift)) {
-        changed = true;
-        kept.push({ ...b, shift: undefined });
-        continue;
-      }
-    }
-    kept.push(b);
+    if (!spec) kept.push(b);
+    else if (!mac && /^(Ctrl|Mod)-Alt-/.test(spec)) continue; // AltGr
+    else if (isOwned(spec)) continue;
+    else if (b.shift && isOwned(spec, true)) kept.push({ ...b, shift: undefined });
+    else kept.push(b);
   }
-  if (!mac) {
-    const result = [...kept, { key: "Ctrl-Shift-z", run: redo, preventDefault: true }];
-    return changed || kept.length !== stock.length ? result : result;
-  }
-  if (!changed) return stock;
+  if (!mac) kept.push({ key: "Ctrl-Shift-z", run: redo, preventDefault: true });
   return kept;
 }
