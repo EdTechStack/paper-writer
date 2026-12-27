@@ -14,7 +14,16 @@ import { createPresence } from "~/components";
 import type { AnimationPlaybackControls } from "motion";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
-import { normalizeQuote } from "~/features/research";
+import {
+  citationPages,
+  citationText,
+  citeTarget,
+  loadCitationContext,
+  normalizeQuote,
+  projectTitle,
+  rememberCopiedQuote,
+  shortAuthorYear,
+} from "~/features/research";
 import { isTextTarget } from "~/shell/actions";
 import type { HighlightColor, HighlightDto, ReaderDoc, TextLayer } from "~/ipc/client";
 import { colorVar, highlightMeta, noteText, sectionAt } from "./format";
@@ -593,6 +602,66 @@ export function PdfView(props: PdfViewProps) {
     }
   };
 
+  /** Remember the copied selection (clean text on the clipboard; source in memory). */
+  function rememberSelection(ns: NewSelection) {
+    const detail = props.store.detail().data;
+    const layer = texts.get(ns.page);
+    const ctx = layer ? contextOf(pageText(layer), ns.text) : { prefix: "", suffix: "" };
+    const b = bounds(ns.rects);
+    return rememberCopiedQuote({
+      projectId: props.store.projectId,
+      citekey: props.doc.citekey,
+      text: ns.text,
+      clipboard: ns.text,
+      page: ns.page,
+      lastPage: ns.lastPage,
+      rects: ns.rects,
+      section: b ? sectionAt(props.doc.sections, ns.page, b.y0) : null,
+      prefix: ctx.prefix,
+      suffix: ctx.suffix,
+      color: lastColor(),
+      highlightId: null,
+      area: false,
+      paperTitle: detail?.row.title ?? props.doc.citekey,
+      paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
+      sourceProjectTitle: projectTitle(props.store.projectId),
+    });
+  }
+
+  /** ⌘C on a selected area highlight: copy its citation only. */
+  async function copyAreaHighlight(h: HighlightDto) {
+    const detail = props.store.detail().data;
+    const target = await citeTarget(props.store.projectId);
+    const context = target ? await loadCitationContext(props.store.projectId, target.path) : null;
+    const pages = await citationPages(props.store.projectId, h.citekey, h.page);
+    const text = context
+      ? citationText({ context, keys: [h.citekey], pages, quote: null })
+      : `@${h.citekey}`;
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {
+      return;
+    }
+    rememberCopiedQuote({
+      projectId: props.store.projectId,
+      citekey: props.doc.citekey,
+      text: "",
+      clipboard: text,
+      page: h.page,
+      lastPage: h.page,
+      rects: h.rects,
+      section: h.section,
+      prefix: "",
+      suffix: "",
+      color: h.color,
+      highlightId: h.id,
+      area: true,
+      paperTitle: detail?.row.title ?? props.doc.citekey,
+      paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
+      sourceProjectTitle: projectTitle(props.store.projectId),
+    });
+  }
+
   /** The selection's rects on its first page, in pt; `lastPage` remembers a two-page range. */
   function readSelection(range: Range): NewSelection | null {
     const rangePages = selectionPageRange(range);
@@ -719,6 +788,40 @@ export function PdfView(props: PdfViewProps) {
     document.addEventListener("selectionchange", onSel);
     onCleanup(() => document.removeEventListener("selectionchange", onSel));
   });
+  // ⌘C in the paper: clean plain text on the clipboard and the source in memory.
+  onMount(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (!scroller.contains(range.commonAncestorContainer)) return;
+      const ns = readSelection(range);
+      if (!ns) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", ns.text);
+      rememberSelection(ns);
+    };
+    document.addEventListener("copy", onCopy);
+    onCleanup(() => document.removeEventListener("copy", onCopy));
+  });
+
+  // ⌘C on a selected area highlight copies its citation only.
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "c") return;
+      const p = pill();
+      if (p?.kind !== "existing") return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      const h = (props.store.highlights().data ?? []).find((x) => x.id === p.id);
+      if (!h || h.kind !== "area") return;
+      e.preventDefault();
+      void copyAreaHighlight(h);
+    };
+    window.addEventListener("keydown", onKey, true);
+    onCleanup(() => window.removeEventListener("keydown", onKey, true));
+  });
+
   // Selecting a card in the margin shows its pill too.
   createEffect(
     on(st.selected, (id) => {

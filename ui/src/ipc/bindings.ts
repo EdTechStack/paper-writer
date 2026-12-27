@@ -627,6 +627,7 @@ export const events = {
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
 	writeCursor: makeEvent<CursorSyncEvent, CursorSyncEvent>("write://cursor"),
+	writeQuoteCopied: makeEvent<QuoteCopiedEvent, QuoteCopiedEvent>("write://quote-copied"),
 	writeReveal: makeEvent<RevealSourceEvent, RevealSourceEvent>("write://reveal"),
 };
 
@@ -3297,6 +3298,27 @@ export type QuickFix = {
 	edits: FileEdit[],
 	/**  Or/and a UI command. */
 	action: FixAction | null,
+};
+
+/**
+ *  `write://quote-copied`: the main window copied a quote in the reader
+ *  (Issue 11 §4). Emitted by the UI so the Notes window knows the source.
+ */
+export type QuoteCopiedEvent = {
+	project_id: string,
+	citekey: string,
+	/**  Normalized quote text; empty for an area highlight. */
+	text: string,
+	/**  Plain text put on the clipboard. */
+	clipboard: string,
+	/**  0-based PDF page. */
+	page: number,
+	last_page: number,
+	area: boolean,
+	highlight_id: string | null,
+	paper_title: string,
+	paper_short: string,
+	source_project_title: string,
 };
 
 export type QuotedHighlight = {

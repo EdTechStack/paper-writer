@@ -75,6 +75,27 @@ pub struct CursorSyncEvent {
     pub offset: u32,
 }
 
+/// `write://quote-copied`: the main window copied a quote in the reader
+/// (Issue 11 §4). Emitted by the UI so the Notes window knows the source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "write://quote-copied")]
+pub struct QuoteCopiedEvent {
+    pub project_id: String,
+    pub citekey: String,
+    /// Normalized quote text; empty for an area highlight.
+    pub text: String,
+    /// Plain text put on the clipboard.
+    pub clipboard: String,
+    /// 0-based PDF page.
+    pub page: u32,
+    pub last_page: u32,
+    pub area: bool,
+    pub highlight_id: Option<String>,
+    pub paper_title: String,
+    pub paper_short: String,
+    pub source_project_title: String,
+}
+
 /// `write://reveal`: open a source location in the main window (click-to-source in
 /// the preview window; emitted by the UI). The main window comes to the front.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]

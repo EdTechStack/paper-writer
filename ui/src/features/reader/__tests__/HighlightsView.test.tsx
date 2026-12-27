@@ -99,7 +99,7 @@ describe("Highlights view (02B)", () => {
     expect(shown).toEqual(["a"]);
   });
 
-  it("copies the focused highlight as a quote", async () => {
+  it("copies the focused highlight as clean plain text", async () => {
     mockCommands({
       outline_get: () => OUTLINE,
       citations_context: () => ({
@@ -122,11 +122,7 @@ describe("Highlights view (02B)", () => {
     await new Promise((r) => setTimeout(r, 20));
     fireEvent.keyDown(item, { key: "c", metaKey: true });
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledExactlyOnceWith(
-        expect.stringMatching(
-          /their answers still cannot be traced to a source.*@abernathy2020selecting\[p\. 4453\]/s,
-        ),
-      ),
+      expect(writeText).toHaveBeenCalledExactlyOnceWith("their answers still cannot be traced to a source"),
     );
     vi.unstubAllGlobals();
     clearMocks();
@@ -168,9 +164,7 @@ describe("Highlights view (02B)", () => {
     writeText.mockClear();
     fireEvent.keyDown(item, { key: "c", metaKey: true });
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(
-        '"their answers still cannot be traced to a source" @abernathy2020selecting[2]',
-      ),
+      expect(writeText).toHaveBeenCalledWith("their answers still cannot be traced to a source"),
     );
     setCursorSync(null);
     vi.unstubAllGlobals();
@@ -186,7 +180,8 @@ describe("Highlights view (02B)", () => {
     });
     render(() => <HighlightsView store={fakeStore().store} detail={DETAIL} onShowInPaper={() => {}} onQuote={() => {}} onBack={() => {}} />);
     await new Promise((r) => setTimeout(r, 20));
-    fireEvent.keyDown(screen.getAllByRole("article")[0]!, { key: "c", metaKey: true });
+    const setData = vi.fn();
+    fireEvent.dragStart(screen.getAllByRole("article")[0]!, { dataTransfer: { setData } });
     await waitFor(() =>
       expect(toast.list().some((t) => t.title === "Couldn't read the citation setup")).toBe(true),
     );

@@ -45,6 +45,11 @@ function pageRange(pages: CitationPages): { from: string; to?: string } | null {
   return to && to !== from ? { from, to } : { from };
 }
 
+/** Page text shown in prose/toasts for `pages`, in the document's wording ("p. 4", "S. 4", "4"). */
+export function citationPageText(context: CiteContext, pages: CitationPages): string | null {
+  return pageText(context, pages);
+}
+
 function pageText(context: CiteContext, pages: CitationPages): string | null {
   const range = pageRange(pages);
   if (!range) return null;
