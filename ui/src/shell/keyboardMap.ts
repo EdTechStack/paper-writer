@@ -71,12 +71,9 @@ export type Combo = {
   alt?: boolean;
   /** Without the primary modifier (⌘ on the Mac, Ctrl elsewhere), e.g. Alt+N or F11. */
   bare?: boolean;
-  /** macOS ⌃ together with ⌘ (`true`), or explicitly without it (`false`); unset = either. */
+  /** macOS ⌃ together with ⌘ (`true`), or explicitly without it (`false`). */
   ctrl?: boolean;
-  /** Only when focus is not in a text field or the editor (⌘← / ⌘→ keep their line meaning there). */
-  outsideText?: boolean;
 };
-
 
 export type ShortcutGroup = "general" | "navigation" | "writing" | "research" | "history";
 
@@ -327,8 +324,6 @@ export function comboLabel(c: Combo): string {
   const mods = [(c.ctrl || !c.bare) && "Ctrl", c.alt && "Alt", c.shift && "Shift"].filter(Boolean);
   return [...mods, keyName(c)].join("+");
 }
-
-/** Display string per action (primary binding first, alternatives after " / "). */
 
 /** Platform labels used by the reactive KEY_LABELS in shortcuts.ts. */
 export const MOD_LABEL = isMac ? "⌘" : "Ctrl";
