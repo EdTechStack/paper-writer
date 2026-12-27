@@ -3,6 +3,7 @@
  * project switcher. Imported once at startup (`main.tsx`); everything plugs
  * into the shell through its registries.
  */
+import { lazy } from "solid-js";
 import { call, commands } from "~/ipc/client";
 import { toast } from "~/components";
 import { t } from "~/i18n";
@@ -20,6 +21,10 @@ import { ProjectContextMenu, ProjectsHome } from "./ProjectsHome";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 
 registerView("home", ProjectsHome);
+registerView(
+  "new-project",
+  lazy(() => import("./newProject/NewProjectView").then((m) => ({ default: m.NewProjectView }))),
+);
 registerOverlay("new-project", NewProjectSheet);
 registerOverlay("backup-project", BackupProjectSheetHost);
 registerOverlay("project-context-menu", ProjectContextMenu);

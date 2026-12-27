@@ -1,0 +1,132 @@
+/* Paper 18F–18K "Window": 1520×930, question left (760, pad-left 96), live page right. */
+.root {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+}
+.dragStrip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 34px;
+  z-index: 2;
+}
+.backRow {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.back {
+  position: absolute;
+  top: 48px;
+  left: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-right: 6px;
+  border-radius: var(--r-chip);
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 510;
+  pointer-events: auto;
+  transition: color var(--fade-fast);
+}
+.back:hover {
+  color: var(--c-text);
+}
+.close {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: var(--sh-control);
+  color: var(--c-text-2);
+  pointer-events: auto;
+  transition: background-color var(--fade-fast);
+}
+.close:hover {
+  background: var(--c-secondary-hover);
+}
+.close:focus-visible,
+.back:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.page {
+  display: flex;
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 0;
+  will-change: transform, opacity;
+}
+.leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.footer {
+  position: absolute;
+  bottom: 72px;
+  left: 96px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.progress {
+  position: absolute;
+  bottom: 34px;
+  left: 96px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1180px) {
+  .question {
+    width: 560px;
+    padding-left: 40px;
+  }
+  .footer,
+  .progress {
+    left: 40px;
+  }
+}
+:global([data-chrome="pc"]) .dragStrip {
+  height: var(--toolbar-h);
+}
+:global([data-chrome="pc"]) .back {
+  top: 20px;
+  left: max(20px, var(--chrome-leading));
+}
+:global([data-chrome="pc"]) .close {
+  top: 20px;
+  right: max(20px, var(--chrome-trailing));
+}
