@@ -453,31 +453,63 @@ fn mac_virtual_code(code: &str) -> Option<u16> {
     Some(vk)
 }
 
+/// PC scan code set 1 for a physical key: fixed on every layout (virtual keys move with
+/// the layout, scan codes do not).
 #[cfg(any(target_os = "windows", test))]
-fn windows_vk(code: &str) -> Option<u32> {
-    if let Some(letter) = code.strip_prefix("Key").and_then(|r| r.chars().next()) {
-        return Some(letter.to_ascii_uppercase() as u32);
-    }
-    if let Some(digit) = code.strip_prefix("Digit").and_then(|r| r.chars().next()) {
-        return Some(digit as u32);
-    }
-    let vk = match code {
-        "Backquote" => 0xC0,
-        "Minus" => 0xBD,
-        "Equal" => 0xBB,
-        "BracketLeft" => 0xDB,
-        "BracketRight" => 0xDD,
-        "Backslash" => 0xDC,
-        "Semicolon" => 0xBA,
-        "Quote" => 0xDE,
-        "IntlBackslash" => 0xE2,
-        "Comma" => 0xBC,
-        "Period" => 0xBE,
-        "Slash" => 0xBF,
-        "Space" => 0x20,
+fn windows_scan_code(code: &str) -> Option<u32> {
+    let scan = match code {
+        "Backquote" => 0x29,
+        "Digit1" => 0x02,
+        "Digit2" => 0x03,
+        "Digit3" => 0x04,
+        "Digit4" => 0x05,
+        "Digit5" => 0x06,
+        "Digit6" => 0x07,
+        "Digit7" => 0x08,
+        "Digit8" => 0x09,
+        "Digit9" => 0x0A,
+        "Digit0" => 0x0B,
+        "Minus" => 0x0C,
+        "Equal" => 0x0D,
+        "KeyQ" => 0x10,
+        "KeyW" => 0x11,
+        "KeyE" => 0x12,
+        "KeyR" => 0x13,
+        "KeyT" => 0x14,
+        "KeyY" => 0x15,
+        "KeyU" => 0x16,
+        "KeyI" => 0x17,
+        "KeyO" => 0x18,
+        "KeyP" => 0x19,
+        "BracketLeft" => 0x1A,
+        "BracketRight" => 0x1B,
+        "KeyA" => 0x1E,
+        "KeyS" => 0x1F,
+        "KeyD" => 0x20,
+        "KeyF" => 0x21,
+        "KeyG" => 0x22,
+        "KeyH" => 0x23,
+        "KeyJ" => 0x24,
+        "KeyK" => 0x25,
+        "KeyL" => 0x26,
+        "Semicolon" => 0x27,
+        "Quote" => 0x28,
+        "Backslash" => 0x2B,
+        "IntlBackslash" => 0x56,
+        "KeyZ" => 0x2C,
+        "KeyX" => 0x2D,
+        "KeyC" => 0x2E,
+        "KeyV" => 0x2F,
+        "KeyB" => 0x30,
+        "KeyN" => 0x31,
+        "KeyM" => 0x32,
+        "Comma" => 0x33,
+        "Period" => 0x34,
+        "Slash" => 0x35,
+        "Space" => 0x39,
         _ => return None,
     };
-    Some(vk)
+    Some(scan)
 }
 
 /// X11/evdev hardware keycodes (evdev + 8).
@@ -725,17 +757,18 @@ mod mac {
 }
 
 #[cfg(target_os = "windows")]
-fn system_layout() -> KeyboardLayout {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MAPVK_VK_TO_VSC, MapVirtualKeyExW};
-
+fn layout_for_hkl(hkl: windows::Win32::UI::Input::KeyboardAndMouse::HKL) -> KeyboardLayout {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{MAPVK_VSC_TO_VK_EX, MapVirtualKeyExW};
     unsafe {
-        let hkl = GetKeyboardLayout(0);
         let langid = (hkl.0 as usize & 0xFFFF) as u16;
         let shape = shape_from_langid(langid);
         let mut translated = Vec::new();
-        for code in key_codes(KeyboardShape::Iso) {
-            let Some(vk) = windows_vk(code) else { continue };
-            let scan = MapVirtualKeyExW(vk, MAPVK_VK_TO_VSC, Some(hkl));
+        for code in key_codes(shape) {
+            let Some(scan) = windows_scan_code(code) else { continue };
+            let vk = MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK_EX, Some(hkl));
+            if vk == 0 {
+                continue;
+            }
             let label = translate_windows(vk, scan, false, hkl);
             let shifted = translate_windows(vk, scan, true, hkl);
             if !label.is_empty() || !shifted.is_empty() {
@@ -751,24 +784,29 @@ fn system_layout() -> KeyboardLayout {
 }
 
 #[cfg(target_os = "windows")]
-unsafe fn translate_windows(
-    vk: u32,
-    scan: u32,
-    shift: bool,
-    hkl: windows::Win32::UI::Input::KeyboardAndMouse::HKL,
-) -> String {
+fn system_layout() -> KeyboardLayout {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+    unsafe { layout_for_hkl(GetKeyboardLayout(0)) }
+}
+
+#[cfg(target_os = "windows")]
+fn translate_windows(vk: u32, scan: u32, shift: bool, hkl: windows::Win32::UI::Input::KeyboardAndMouse::HKL) -> String {
     use windows::Win32::UI::Input::KeyboardAndMouse::ToUnicodeEx;
     let mut state = [0u8; 256];
     if shift {
         state[0x10] = 0x80; // VK_SHIFT
     }
     let mut buf = [0u16; 8];
-    // 0x4: do not change the dead-key state of the system.
+    // 0x4: do not change the dead-key state of the system. A dead key returns -1 and
+    // puts its printed sign in the buffer (´ ^): keep it.
     let len = unsafe { ToUnicodeEx(vk, scan, &state, &mut buf, 0x4, Some(hkl)) };
-    if len <= 0 {
+    if len == 0 {
         return String::new();
     }
-    let n = (len as usize).min(buf.len());
+    let n = len.unsigned_abs() as usize;
+    if n == 0 || n > buf.len() {
+        return String::new();
+    }
     String::from_utf16_lossy(&buf[..n])
 }
 
@@ -1043,12 +1081,28 @@ mod tests {
         for shape in [KeyboardShape::Ansi, KeyboardShape::Iso, KeyboardShape::Jis] {
             for code in key_codes(shape) {
                 assert!(mac_virtual_code(code).is_some(), "mac vk missing for {code}");
-                assert!(windows_vk(code).is_some(), "windows vk missing for {code}");
+                assert!(windows_scan_code(code).is_some(), "windows scan missing for {code}");
                 assert!(linux_keycode(code).is_some(), "linux keycode missing for {code}");
             }
         }
         assert!(!key_codes(KeyboardShape::Ansi).contains(&"IntlBackslash"));
         assert!(key_codes(KeyboardShape::Iso).contains(&"IntlBackslash"));
+    }
+
+    #[test]
+    fn windows_scan_codes_are_fixed_per_physical_key() {
+        assert_eq!(windows_scan_code("KeyY"), Some(0x15));
+        assert_eq!(windows_scan_code("KeyZ"), Some(0x2C));
+        assert_eq!(windows_scan_code("Backquote"), Some(0x29));
+        assert_eq!(windows_scan_code("IntlBackslash"), Some(0x56));
+        assert_eq!(windows_scan_code("BracketLeft"), Some(0x1A));
+        assert_eq!(windows_scan_code("Equal"), Some(0x0D));
+        let mut scans: Vec<u32> = key_codes(KeyboardShape::Iso).into_iter().filter_map(windows_scan_code).collect();
+        let total = scans.len();
+        scans.sort();
+        scans.dedup();
+        assert_eq!(scans.len(), total, "two physical keys share a scan code");
+        assert_eq!(total, 49, "every key of the layout list has a scan code");
     }
 
     #[test]
@@ -1070,6 +1124,19 @@ mod tests {
         assert_eq!(label(&layout, "KeyY"), Some(("z", "Z")));
         assert_eq!(label(&layout, "KeyZ"), Some(("z", "Z")), "missing key uses US label");
         assert_eq!(label(&layout, "IntlBackslash"), Some(("<", ">")), "ISO key uses US fallback");
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_german_layout_gives_the_right_labels() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{KLF_NOTELLSHELL, LoadKeyboardLayoutW};
+        use windows::core::w;
+        let hkl = unsafe { LoadKeyboardLayoutW(w!("00000407"), KLF_NOTELLSHELL) }.expect("German layout loads");
+        let layout = layout_for_hkl(hkl);
+        assert_eq!(label(&layout, "KeyY"), Some(("z", "Z")));
+        assert_eq!(label(&layout, "KeyZ"), Some(("y", "Y")));
+        assert_eq!(label(&layout, "BracketLeft"), Some(("ü", "Ü")));
+        assert_eq!(label(&layout, "Equal").map(|(a, _)| a), Some("´"));
     }
 
     #[cfg(target_os = "macos")]
