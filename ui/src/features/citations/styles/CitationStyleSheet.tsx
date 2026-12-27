@@ -146,8 +146,15 @@ export function CitationStyleSheetHost() {
       return;
     }
     projectId = r.projectId;
-    const project = projectById(r.projectId);
-    const form = await call(commands.frontmatterGet(r.projectId));
+    let project = projectById(r.projectId);
+    const [form, picker] = await Promise.all([
+      call(commands.frontmatterGet(r.projectId)),
+      call(commands.citationsPicker(r.projectId)),
+    ]);
+    if (!project) {
+      const list = await call(commands.projectsList("all", "recent"));
+      if (list.ok) project = list.data.projects.find((p) => p.id === r.projectId);
+    }
     let hintStyle: string | null = null;
     if (project?.field) {
       try {
@@ -157,20 +164,47 @@ export function CitationStyleSheetHost() {
         hintStyle = null;
       }
     }
-    const current = form.ok ? form.data.typography.citation_style : null;
-    const ownFiles: OwnStyleFile[] =
-      current && current.startsWith("styles/") && current !== "mla" && !table.some((x) => x.id === current)
+    const picked = picker.ok ? picker.data : null;
+    const templateId = project?.template_id ?? (form.ok ? form.data.template.id : null);
+    let current: string | null = picked?.current ?? (form.ok ? form.data.typography.citation_style : null);
+    if (!current || !current.length) current = null;
+    const templateLocked = picked?.set_by_template ?? (form.ok ? form.data.typography.set_by_template : false);
+    let currentStyle: Source["currentStyle"] = null;
+    if (picked && current) {
+      const row = picked.styles.find((x) => x.id === current);
+      if (row) {
+        const fixedName = templateId === "acl-paper" ? "ACL" : templateId === "ieee-conference" ? "IEEE" : row.name;
+        currentStyle = { id: row.id, name: templateLocked ? fixedName : row.name, kind: row.kind };
+      }
+    }
+    const ownFiles: OwnStyleFile[] = picked
+      ? picked.own_files.map((f) => ({
+          id: f.id,
+          name: f.name,
+          path: f.path,
+          kind: picked.styles.find((x) => x.id === f.id)?.kind,
+        }))
+      : current && current.startsWith("styles/") && current !== "mla" && !table.some((x) => x.id === current)
         ? [{ id: current, name: current.split("/").pop()?.replace(/\.csl$/i, "") ?? current, path: current }]
         : [];
+    const templateName =
+      r.templateName ??
+      (templateId === "acl-paper"
+        ? "ACL"
+        : templateId === "ieee-conference"
+          ? "IEEE Conference"
+          : form.ok
+            ? form.data.template.name
+            : null);
     setSource({
       mode: "document",
       engine: project?.engine ?? "typst",
       styles: table,
-      current: current && current.length ? current : null,
-      currentStyle: null,
+      current,
+      currentStyle,
       templateDefault: null,
-      templateName: r.templateName ?? (form.ok ? form.data.template.name : null),
-      locked: r.locked ?? false,
+      templateName,
+      locked: r.locked ?? templateLocked,
       hintStyle,
       ownFiles,
     });

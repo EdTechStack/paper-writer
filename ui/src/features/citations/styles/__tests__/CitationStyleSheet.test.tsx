@@ -47,17 +47,45 @@ const form = (style: string): FrontMatterForm =>
     fields: [],
     front_matter: [],
     chapter_count: 1,
-    typography: { body_font: "Libertinus Serif", body_size: 11, citation_style: style, font_options: [], size_options: [], citation_styles: [] },
+    typography: { body_font: "Libertinus Serif", body_size: 11, citation_style: style, font_options: [], size_options: [], citation_styles: [], set_by_template: false },
     parse_error: null,
     path: "template.typ",
     rev: 1,
     ...({} as object),
   }) as FrontMatterForm;
 
-function baseMocks(over: Record<string, (a: Record<string, unknown>) => unknown> = {}) {
+function pickerFor(
+  engine: "typst" | "latex",
+  current: string,
+  over: { locked?: boolean; extra?: { id: string; name: string; kind: "author-date" }; own?: { id: string; name: string; path: string }[] } = {},
+) {
+  const rows = STYLES.filter((s) => (engine === "latex" ? s.biblatex != null : s.typst_name != null))
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      kind: s.kind,
+      current: s.id === current,
+      set_by_template: !!over.locked,
+    }));
+  if (over.extra) rows.unshift({ ...over.extra, current: true, set_by_template: !!over.locked });
+  return {
+    styles: rows,
+    own_files: over.own ?? [],
+    current,
+    set_by_template: !!over.locked,
+  };
+}
+
+function baseMocks(
+  over: Record<string, (a: Record<string, unknown>) => unknown> = {},
+  current = "apa",
+  engine: "typst" | "latex" = "typst",
+  locked = false,
+) {
   mockCommands({
     citations_styles: () => STYLES,
-    frontmatter_get: () => form("apa"),
+    citations_picker: () => pickerFor(engine, current, { locked }),
+    frontmatter_get: () => form(current),
     citations_hint: () => "ieee",
     ...over,
   });
@@ -185,6 +213,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     const setCalls: string[] = [];
     mockCommands({
       citations_styles: () => STYLES,
+      citations_picker: () => pickerFor("typst", "apa"),
       frontmatter_get: () => form("apa"),
       citations_hint: () => "ieee",
       citations_add_style_file: () => {
@@ -210,6 +239,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     dialog.open.mockResolvedValue("/tmp/uni-bonn.csl");
     mockCommands({
       citations_styles: () => STYLES,
+      citations_picker: () => pickerFor("typst", "apa"),
       frontmatter_get: () => form("apa"),
       citations_hint: () => "ieee",
       citations_add_style_file: (a) => {
@@ -229,13 +259,18 @@ describe("CitationStyleSheet over Document Settings", () => {
   it("template-locked sheet (18C): subtitle, greyed rows, Close only", async () => {
     setProjectsForTests([project("latex", { template_id: "acl-paper" })], null);
     let setCalls = 0;
-    baseMocks({
-      frontmatter_get: () => form("acl"),
-      citations_set_style: () => {
-        setCalls += 1;
-        return change();
+    baseMocks(
+      {
+        frontmatter_get: () => form("acl"),
+        citations_set_style: () => {
+          setCalls += 1;
+          return change();
+        },
       },
-    });
+      "acl",
+      "latex",
+      true,
+    );
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1", locked: true, templateName: "ACL" });
     expect(await screen.findByText("The ACL template sets the citation style.")).toBeInTheDocument();
@@ -257,6 +292,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     baseMocks({
       frontmatter_get: () => form("authoryear"),
       citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
       citations_set_style: () => new Promise<StyleChange>((resolve) => (resolveStyle = resolve)),
       citations_undo_style: (a) => {
         undoToken = a.token as string;
@@ -280,6 +316,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     baseMocks({
       frontmatter_get: () => form("authoryear"),
       citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
       citations_set_style: () => {
         calls += 1;
         throw { kind: "Network", message: "The TeX package biblatex-apa could not be installed. Connect to the internet and try again.", detail: "offline" };

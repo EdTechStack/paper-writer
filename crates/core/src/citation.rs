@@ -362,6 +362,7 @@ pub fn field_hint(field: &str) -> Option<&'static str> {
     ];
     const COMPUTER: &[&str] = &[
         "computer science",
+        "informatics",
         "informatik",
         "wirtschaftsinformatik",
         "engineering",
@@ -521,6 +522,7 @@ mod tests {
     #[test]
     fn field_hints_cover_english_and_german_names() {
         assert_eq!(field_hint("Computer Science"), Some("ieee"));
+        assert_eq!(field_hint("Informatics"), Some("ieee"));
         assert_eq!(field_hint("Informatik"), Some("ieee"));
         assert_eq!(field_hint("Psychology"), Some("apa"));
         assert_eq!(field_hint("Psychologie"), Some("apa"));

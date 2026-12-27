@@ -316,7 +316,7 @@ export const commands = {
 	 *  Install one TeX package for a project (diagnostic quick fix for a missing
 	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
 	 */
-	latexInstallPackage: (projectId: string, package: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, package })),
+	latexInstallPackage: (projectId: string, packageName: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, packageName })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */

@@ -83,7 +83,7 @@ pub async fn latex_reveal_log(state: State<'_, AppState>, project_id: ProjectId)
 pub async fn latex_install_package(
     state: State<'_, AppState>,
     project_id: ProjectId,
-    package: String,
+    package_name: String,
 ) -> AppResult<()> {
-    svc::ensure_package(&state, project_id, &package).await
+    svc::ensure_package(&state, project_id, &package_name).await
 }
