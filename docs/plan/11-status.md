@@ -21,10 +21,10 @@ Pull request for step 1: branch `11/insert` is pushed, but the `gh` token may no
 |---|---|---|---|---|---|---|
 | insert | 0 | 11/insert | 1510 | ses_d4c056aa3ffeTvUFkvk2zXjB8o | merged | 4fd4f73 |
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | merged, review fixes go to `latex` | 05c6232 |
-| pages | 1 | 11/pages | 1512 | ses_d4bf309a3ffe40WCYofbRViGhF | merged; round 2 (automatic numbers) running | 956af4d |
+| pages | 1 | 11/pages | 1522 | ses_d4bf309a3ffe40WCYofbRViGhF | merged; round 2 (automatic numbers) running | 956af4d |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
-| latex | 2 | 11/latex | 1514 | | running | |
-| fonts | 2 | 11/fonts | 1518 | | running | |
+| latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | running | |
+| fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | running | |
 | paste | 2 | 11/paste | 1515 | | waits for pages, gate 2 | |
 | picker | 2 | 11/picker | 1516 | | waits for styles, gate 2 | |
 | flow | 3 | 11/flow | 1517 | | waits for create, picker, gate 2 | |
