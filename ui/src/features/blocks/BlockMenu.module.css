@@ -188,6 +188,7 @@
 /* Focus shows the same accent-soft row + "…" as hover (visible focus, no extra ring). */
 .rowMain:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 .rowMain:disabled {
   cursor: default;
