@@ -17,7 +17,9 @@ pub use import::{Imported, import};
 pub use model::*;
 pub use package::{FieldTarget, LatexTemplate, Placement, Side, TemplateManifest, tw_package_spec};
 pub use registry::{default_template, latex_default_template, list, preview_bytes, preview_path, template_dir};
-pub use scaffold::{Scaffold, ScaffoldFile, ScaffoldRequest, scaffold_project, thumbnail_path};
+pub use scaffold::{
+    Scaffold, ScaffoldFile, ScaffoldRequest, body_sizes, scaffold_project, thumbnail_path, validate_body_size,
+};
 pub use university::match_university;
 
 /// Our corrected MLA file, copied to [`MLA_PATH`] in projects that use MLA.

@@ -144,10 +144,7 @@ async fn reads_the_latex_thesis_form() {
     assert_eq!(f.typography.body_font, "Libertinus Serif");
     assert_eq!(f.typography.body_size, 11.0);
     assert_eq!(f.typography.citation_style, "authoryear");
-    assert_eq!(
-        f.typography.citation_styles.iter().find(|s| s.id == "authoryear").unwrap().label,
-        "Author–year (Hoffmann 2026)"
-    );
+    assert_eq!(f.typography.citation_styles.iter().find(|s| s.id == "authoryear").unwrap().label, "Author and year");
     // A value with a backslash is shown as code; no macro is invented.
     assert!(field(&f, "supervisor").value == FieldValue::None);
     let latex = f.latex.unwrap();
@@ -246,11 +243,14 @@ async fn citation_context_reads_the_latex_thesis_style_file() {
 }
 
 #[tokio::test]
-async fn document_settings_does_not_offer_new_latex_styles() {
+async fn document_settings_offers_every_latex_style_in_order() {
     let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
     let f = get(&d.state, d.id).await.unwrap();
     let ids: Vec<&str> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["authoryear", "numeric", "alphabetic"]);
+    assert_eq!(
+        ids,
+        ["apa", "ieee", "chicago-author-date", "chicago-notes", "mla", "authoryear", "numeric", "alphabetic"]
+    );
 }
 
 #[tokio::test]
@@ -478,4 +478,72 @@ async fn foreign_template_falls_back_to_blank_for_imported_folders() {
     tw_core::fsutil::write_toml_atomic(&d.root.join(MANIFEST_FILE), &manifest).unwrap();
     let f = get(&d.state, d.id).await.unwrap();
     assert_eq!(f.template.name, "Own template · article");
+}
+
+#[tokio::test]
+async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+    let f = set_typography(
+        &d.state,
+        d.id,
+        Some(fixture.to_string_lossy().into_owned()),
+        Some(11.5),
+        Some("authoryear".into()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.body_size, 11.5);
+    assert_eq!(f.typography.citation_style, "authoryear");
+    assert!(d.root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+    flush(&d).await;
+    let settings = read(&d.root, "settings.tex");
+    assert!(settings.contains("\\twset{body-font-family}{TW Test Serif}"), "{settings}");
+    assert!(settings.contains("\\twset{body-font}{}"), "{settings}");
+    assert!(settings.contains("\\twset{body-font-regular}{TW-Test-Serif-Regular.ttf}"), "{settings}");
+    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/]"), "{settings}");
+    assert!(settings.contains("\\twset{body-size}{11.5}"), "{settings}");
+    // Reading the form reports 11.5 (not the old 11 default).
+    let again = get(&d.state, d.id).await.unwrap();
+    assert_eq!(again.typography.body_size, 11.5);
+    assert_eq!(again.typography.body_font, "TW Test Serif");
+    // A bad file changes nothing.
+    let before = read(&d.root, "settings.tex");
+    let bad = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWRestricted-Regular.ttf");
+    let err = set_typography(&d.state, d.id, Some(bad.to_string_lossy().into_owned()), None, None).await.unwrap_err();
+    assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+    assert_eq!(read(&d.root, "settings.tex"), before);
+
+    // Back to a bundled/template font: the project block and face keys are gone.
+    let f = set_typography(&d.state, d.id, Some("Libertinus Serif".into()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "Libertinus Serif");
+    flush(&d).await;
+    let settings = read(&d.root, "settings.tex");
+    assert!(settings.contains("\\twset{body-font}{Libertinus Serif}"), "{settings}");
+    assert!(!settings.contains("tw-project-font-start"), "{settings}");
+    assert!(!settings.contains("\\twset{body-font-regular}{TW"), "{settings}");
+}
+
+#[tokio::test]
+async fn publisher_templates_lock_their_citation_style() {
+    for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "ieee")] {
+        let d = project(template, None, ProjectKind::Paper);
+        let f = get(&d.state, d.id).await.unwrap();
+        assert!(f.typography.set_by_template, "{template}");
+        assert_eq!(f.typography.citation_style, fixed, "{template}");
+        let style = crate::services::citation_style::document_style(&d.state, d.id).await.unwrap();
+        assert!(style.set_by_template, "{template}");
+        assert_eq!(style.id, fixed, "{template}");
+        let before = read(&d.root, "main.tex");
+        let err = crate::services::citation_style::set_style(&d.state, d.id, "apa").await.unwrap_err();
+        assert!(err.message.contains("sets the citation style"), "{}", err.message);
+        assert_eq!(read(&d.root, "main.tex"), before, "{template}");
+        let picker = crate::services::citation_style::picker(&d.state, d.id).await.unwrap();
+        assert!(picker.set_by_template, "{template}");
+        assert_eq!(picker.current, fixed, "{template}");
+        assert!(picker.styles.iter().all(|s| s.set_by_template), "{template}");
+        assert_eq!(picker.styles.iter().filter(|s| s.current).count(), 1, "{template}");
+        assert!(picker.own_files.is_empty(), "{template}");
+    }
 }

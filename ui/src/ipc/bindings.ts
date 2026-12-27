@@ -148,6 +148,8 @@ export const commands = {
 	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
 	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
+	/**  Font families for New Project (`template_id`) or Document Settings (`project_id`). */
+	fontsList: (projectId: string | null, templateId: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId })),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -312,6 +314,11 @@ export const commands = {
 	latexRemove: () => typedError<LatexStatus, AppError>(__TAURI_INVOKE("latex_remove")),
 	/**  "Show build log": reveal `<project>/.thesis/build/last.log` in Finder. */
 	latexRevealLog: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_reveal_log", { projectId })),
+	/**
+	 *  Install one TeX package for a project (diagnostic quick fix for a missing
+	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
+	 */
+	latexInstallPackage: (projectId: string, packageName: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, packageName })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */
@@ -409,8 +416,6 @@ export const commands = {
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
 	/**  §5: printed label of every PDF page and where the labels come from. */
 	libraryPrintedPages: (projectId: string, citekey: string) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_printed_pages", { projectId, citekey })),
-	/**  §5: "This page is printed as page …" (`printed = None` clears the manual value). */
-	librarySetFirstPage: (projectId: string, citekey: string, pdfPage: number, printed: string | null) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_set_first_page", { projectId, citekey, pdfPage, printed })),
 	/**  §8: download one paper's missing PDF (source_url, arXiv or open-access DOI). */
 	libraryDownloadPdf: (projectId: string, citekey: string) => typedError<PaperDetail, AppError>(__TAURI_INVOKE("library_download_pdf", { projectId, citekey })),
 	/**  §8: "Download missing PDFs (12)" — queued in the background, progress on `import://progress`. */
@@ -448,6 +453,8 @@ export const commands = {
 	libraryRebuildIndex: (projectId: string | null) => typedError<number, AppError>(__TAURI_INVOKE("library_rebuild_index", { projectId })),
 	/**  The one list of citation styles (Issue 11). */
 	citationsStyles: () => typedError<CitationStyle[], AppError>(__TAURI_INVOKE("citations_styles")),
+	/**  Everything the style picker needs for this document (same shape for Typst and LaTeX). */
+	citationsPicker: (projectId: string) => typedError<StylePicker, AppError>(__TAURI_INVOKE("citations_picker", { projectId })),
 	/**
 	 *  What an insertion into `path` needs: syntax, bibliography package, csquotes,
 	 *  style, page wording and main language, from the live document text.
@@ -1850,9 +1857,47 @@ export type FixAction =
 /**  Missing file: let the user pick an existing file to reference instead. */
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
-{ kind: "create-file"; path: string };
+{ kind: "create-file"; path: string } | 
+/**  Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again. */
+{ kind: "install-package"; package: string };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
+
+/**  One font family in `fonts_list`. */
+export type FontFamilyInfo = {
+	name: string,
+	/**  In the template's `[typography] body_font` list. */
+	typical: boolean,
+	/**  Shipped with the installed `fonts-thesis` package. */
+	bundled: boolean,
+	/**  Stored in the project's `fonts/` folder. */
+	in_project: boolean,
+	/**  Found in this computer's font folders. */
+	installed: boolean,
+	files: FontFiles,
+};
+
+/**
+ *  File names of one family's four usual faces (the files in `fonts/` when the
+ *  font lives in the project, else the font folder / system file name).
+ */
+export type FontFiles = {
+	regular: string | null,
+	bold: string | null,
+	italic: string | null,
+	bold_italic: string | null,
+};
+
+/**  `fonts_list`: families, the fixed-font reason (if any) and sizes allowed. */
+export type FontsList = {
+	families: FontFamilyInfo[],
+	/**  Template's usual families in template order. */
+	typical: string[],
+	/**  `Some` when the template cannot use a chosen font (pdfLaTeX or fixed font). */
+	fixed: string | null,
+	/**  Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class). */
+	sizes: (number | null)[],
+};
 
 export type FormField = {
 	/**  Key in `config` (`title`, `first-assessor`). */
@@ -3156,6 +3201,20 @@ export type PerfStats = {
 	engine_running: boolean,
 };
 
+/**  One row of the style picker for a project. */
+export type PickerStyle = {
+	/**  Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …). */
+	id: string,
+	/**  Name shown in the picker (CSL title for own files). */
+	name: string,
+	/**  How the style cites in the text. */
+	kind: CitationKind,
+	/**  Is this the document's current style? */
+	current: boolean,
+	/**  The template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
+};
+
 /**
  *  `window://preview`: the project's preview window opened or closed (main window
  *  switches its right pane default to Folder while it is open).
@@ -3175,7 +3234,7 @@ export type PreviewWindowState = {
 	zoom: number | null,
 };
 
-export type PrintedPageSource = "manual" | "label" | "entry" | "pdf";
+export type PrintedPageSource = "label" | "text" | "entry" | "pdf";
 
 export type PrintedPages = {
 	/**
@@ -3743,6 +3802,19 @@ export type StyleFile = {
 	path: string,
 };
 
+/**
+ *  What the style picker needs for a document: the styles this document can
+ *  use in display order, plus own CSL files (Typst only). Same shape for both engines.
+ */
+export type StylePicker = {
+	styles: PickerStyle[],
+	own_files: StyleFile[],
+	/**  Current style id. */
+	current: string,
+	/**  The template locks the citation style. */
+	set_by_template: boolean,
+};
+
 /**  A page text that could not be rewritten (or restored), for the toast detail list. */
 export type StylePlace = {
 	/**  Project-relative file (`chapters/03-retrieval.typ`). */
@@ -3930,6 +4002,8 @@ export type Typography = {
 	font_options: string[],
 	size_options: (number | null)[],
 	citation_styles: CitationStyleOption[],
+	/**  Publisher template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
 };
 
 export type UniversityMatch = {

@@ -11,6 +11,7 @@ pub mod diagnostics;
 pub mod diff;
 pub mod export;
 pub mod files;
+pub mod fonts;
 pub mod frontmatter;
 pub mod import;
 pub mod latex;

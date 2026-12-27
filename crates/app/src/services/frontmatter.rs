@@ -21,6 +21,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use components::ComponentsManager;
 use templates::config::{self, ConfigDoc, ConfigValue};
 use templates::latex_config::{self, LatexDoc, LatexEntry, LatexTarget, LatexValue};
 use templates::package::Field;
@@ -51,6 +52,7 @@ struct Ctx {
     /// Installed package dir of the pinned template version (`None` = embedded metadata only).
     template_dir: Option<PathBuf>,
     components_dir: PathBuf,
+    components: Arc<ComponentsManager>,
 }
 
 impl Ctx {
@@ -71,7 +73,7 @@ impl Ctx {
                 }
                 Err(e) => return Err(e),
             };
-        Ok(Self { session, project, template, template_dir, components_dir })
+        Ok(Self { session, project, template, template_dir, components_dir, components: state.components.clone() })
     }
 
     fn root(&self) -> &Path {
@@ -303,7 +305,7 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         front_matter
     };
 
-    let typography = if foreign {
+    let mut typography = if foreign {
         let compiler = latex_compiler(ctx);
         let engine_fonts = if compiler == tw_core::project::LatexCompiler::Pdflatex {
             Vec::new()
@@ -319,6 +321,10 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
     } else {
         latex_typography(t, &files.settings_doc)
     };
+    if let Some(fixed) = t.fixed_citation_style() {
+        typography.citation_style = fixed.to_string();
+        typography.set_by_template = true;
+    }
     let spec = ctx.project.engine.latex.unwrap_or_else(|| {
         let l = t.latex();
         tw_core::project::LatexSpec {
@@ -437,7 +443,8 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         font_options.insert(0, body_font.clone());
     }
     let size_options = vec![10.0, 11.0, 12.0];
-    let mut styles: Vec<String> = preamble::CITATION_STYLES.iter().map(|s| s.to_string()).collect();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -449,8 +456,9 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 
@@ -475,14 +483,25 @@ fn latex_layout(t: &TemplateManifest, doc: &LatexDoc) -> Layout {
 fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
     let ty = t.typography.clone().unwrap_or_default();
     let body_font = doc
-        .text("body-font")
+        .text("body-font-family")
+        .map(str::trim)
+        .filter(|f| !f.is_empty())
         .map(str::to_string)
+        .or_else(|| doc.text("body-font").map(str::trim).filter(|f| !f.is_empty()).map(str::to_string))
         .or_else(|| ty.body_font.first().cloned())
         .unwrap_or_else(|| "Latin Modern Roman".into());
-    let body_size = doc.int("body-size").unwrap_or_else(|| ty.body_size.first().copied().unwrap_or(11) as i64) as f64;
-    let citation_style = doc
-        .text("citation-style")
+    let body_size = doc
+        .get("body-size")
+        .and_then(|e| match &e.value {
+            LatexValue::Int(n) => Some(*n as f64),
+            LatexValue::Text(s) | LatexValue::Code(s) => s.trim().parse::<f64>().ok(),
+            _ => None,
+        })
+        .unwrap_or_else(|| ty.body_size.first().copied().unwrap_or(11) as f64);
+    let fixed = t.fixed_citation_style();
+    let citation_style = fixed
         .map(str::to_string)
+        .or_else(|| doc.text("citation-style").map(str::to_string))
         .or_else(|| ty.citation_styles.first().cloned())
         .unwrap_or_else(|| "authoryear".into());
     let mut font_options = ty.body_font.clone();
@@ -497,7 +516,8 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options.push(body_size);
         size_options.sort_by(f64::total_cmp);
     }
-    let mut styles = ty.citation_styles.clone();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -509,8 +529,9 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
+        set_by_template: fixed.is_some(),
     }
 }
 
@@ -873,6 +894,13 @@ fn language_name(code: &str) -> String {
     }
 }
 
+fn latex_style_label(id: &str) -> String {
+    if tw_core::citation::style_by_id(id).is_some() {
+        return tw_core::citation::style_name(id);
+    }
+    citation_style_label(id)
+}
+
 /// Citation style labels for the select (Issue 3 adds more CSL styles).
 pub fn citation_style_label(id: &str) -> String {
     match id {
@@ -943,6 +971,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
             .iter()
             .map(|id| CitationStyleOption { id: id.clone(), label: tw_core::citation::style_name(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 
@@ -1391,11 +1420,31 @@ pub async fn set_typography(
 ) -> AppResult<FrontMatterForm> {
     let style = citation_style.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let ctx = Ctx::load(state, project_id)?;
+    let font_editable = ctx.template.typography.as_ref().is_some_and(|ty| !ty.body_font.is_empty());
+    if let Some(size) = body_size {
+        templates::validate_body_size(size)?;
+    }
+    // One path for a chosen font: an installed family or a picked font file is
+    // copied into `fonts/`, and the config gets the canonical family name.
+    let mut resolved_font = body_font.clone();
+    let mut faces = None;
+    if let Some(raw) = body_font.as_deref().map(str::trim).filter(|f| !f.is_empty())
+        && font_editable
+    {
+        let plan = crate::services::fonts::plan_for_project(&ctx.components, ctx.root(), &ctx.template, raw)?;
+        if plan.has_new_files() {
+            crate::services::fonts::apply_to_project(ctx.root(), &plan)?;
+            // A running engine keeps its old font list; start it again for the new files.
+            ctx.session.stop_engine().await;
+        }
+        resolved_font = Some(plan.family);
+        faces = Some(plan.faces);
+    }
     // Font and size first (they only touch typography), then the style through
     // the one style-change command (Issue 11 §2): same page rewrite and undo.
     let has_typography = body_font.as_deref().is_some_and(|f| !f.trim().is_empty()) || body_size.is_some();
     if has_typography || style.is_none() {
-        set_typography_in(&ctx, body_font, body_size, None).await?;
+        set_typography_in(&ctx, resolved_font, body_size, None, faces.as_ref()).await?;
     }
     if let Some(style) = style {
         crate::services::citation_style::set_style(state, project_id, &style).await?;
@@ -1409,14 +1458,13 @@ async fn set_typography_in(
     body_font: Option<String>,
     body_size: Option<f64>,
     citation_style: Option<String>,
+    faces: Option<&crate::commands::fonts::FontFiles>,
 ) -> AppResult<FrontMatterForm> {
     if is_latex(ctx) {
-        return latex_set_typography(ctx, body_font, body_size, citation_style).await;
+        return latex_set_typography(ctx, body_font, body_size, citation_style, faces).await;
     }
-    if let Some(size) = body_size
-        && !(6.0..=24.0).contains(&size)
-    {
-        return Err(AppError::invalid("Body size must be between 6 and 24 pt"));
+    if let Some(size) = body_size {
+        templates::validate_body_size(size)?;
     }
     mutate(ctx, |d| {
         if let Some(font) = body_font.filter(|f| !f.trim().is_empty()) {
@@ -1439,19 +1487,19 @@ async fn latex_set_typography(
     body_font: Option<String>,
     body_size: Option<f64>,
     citation_style: Option<String>,
+    faces: Option<&crate::commands::fonts::FontFiles>,
 ) -> AppResult<FrontMatterForm> {
     let files = latex_files(ctx).await?;
     if files.settings.is_empty() {
         return foreign_set_typography(ctx, files, body_font, body_size, citation_style).await;
     }
-    if let Some(size) = body_size
-        && !(6.0..=24.0).contains(&size)
-    {
-        return Err(AppError::invalid("Body size must be between 6 and 24 pt"));
+    if let Some(size) = body_size {
+        templates::validate_body_size(size)?;
     }
     let mut text = files.settings;
-    if let Some(font) = body_font.filter(|f| !f.trim().is_empty()) {
-        text = apply_latex(&text, latex_config::set_text(&text, LatexTarget::Key("body-font"), font.trim()));
+    let font_family = body_font.as_deref().map(str::trim).filter(|f| !f.is_empty()).unwrap_or("").to_string();
+    if !font_family.is_empty() {
+        text = apply_latex(&text, latex_config::set_text(&text, LatexTarget::Key("body-font"), &font_family));
     }
     if let Some(size) = body_size {
         let value = if size.fract() == 0.0 { format!("{}", size as i64) } else { size.to_string() };
@@ -1459,6 +1507,9 @@ async fn latex_set_typography(
     }
     if let Some(style) = citation_style.filter(|s| !s.trim().is_empty()) {
         text = apply_latex(&text, latex_config::set_text(&text, LatexTarget::Key("citation-style"), style.trim()));
+    }
+    if let Some(faces) = faces {
+        text = crate::services::fonts::set_latex_font_faces(&text, &font_family, faces);
     }
     let (before, _) = ctx.session.text(&files.settings_path).await?;
     if let Some(edit) = minimal_edit(&before, &text) {

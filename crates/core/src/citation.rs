@@ -299,6 +299,33 @@ pub struct StyleUndo {
     pub failed: Vec<StylePlace>,
 }
 
+/// One row of the style picker for a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct PickerStyle {
+    /// Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …).
+    pub id: String,
+    /// Name shown in the picker (CSL title for own files).
+    pub name: String,
+    /// How the style cites in the text.
+    pub kind: CitationKind,
+    /// Is this the document's current style?
+    pub current: bool,
+    /// The template sets the style (ACL, IEEE); the row is read-only.
+    pub set_by_template: bool,
+}
+
+/// What the style picker needs for a document: the styles this document can
+/// use in display order, plus own CSL files (Typst only). Same shape for both engines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StylePicker {
+    pub styles: Vec<PickerStyle>,
+    pub own_files: Vec<StyleFile>,
+    /// Current style id.
+    pub current: String,
+    /// The template locks the citation style.
+    pub set_by_template: bool,
+}
+
 /// A style file added to the project (`styles/<name>.csl`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct StyleFile {
@@ -331,11 +358,12 @@ pub fn field_hint(field: &str) -> Option<&'static str> {
         "bwl",
         "economics",
         "volkswirtschaftslehre",
-        "vWL",
+        "vwl",
     ];
     const COMPUTER: &[&str] = &[
         "computer science",
         "informatik",
+        "wirtschaftsinformatik",
         "engineering",
         "ingenieurwesen",
         "ingenieurwissenschaften",
@@ -403,6 +431,15 @@ pub fn styles() -> Vec<CitationStyle> {
         style("numeric", "Numbers", None, Some(("numeric", None)), Numeric, Bare),
         style("alphabetic", "Letters and year", None, Some(("alphabetic", None)), Label, Bare),
     ]
+}
+
+/// TeX package that provides the biblatex style `style` (`apa` → `biblatex-apa`).
+/// `None` for the base biblatex styles or an unknown name.
+pub fn biblatex_package_for_style(style: &str) -> Option<String> {
+    styles()
+        .into_iter()
+        .find(|s| s.biblatex.as_ref().is_some_and(|b| b.style == style))
+        .and_then(|s| s.biblatex.and_then(|b| b.package))
 }
 
 /// Find a style by id.
@@ -489,6 +526,8 @@ mod tests {
         assert_eq!(field_hint("Psychologie"), Some("apa"));
         assert_eq!(field_hint("Education"), Some("apa"));
         assert_eq!(field_hint("Business Administration"), Some("apa"));
+        assert_eq!(field_hint("VWL"), Some("apa"));
+        assert_eq!(field_hint("Wirtschaftsinformatik"), Some("ieee"));
         assert_eq!(field_hint("English Literature"), Some("mla"));
         assert_eq!(field_hint("Literaturwissenschaft"), Some("mla"));
         assert_eq!(field_hint("History"), Some("chicago-notes"));

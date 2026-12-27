@@ -200,7 +200,7 @@ async fn own_csl_file_is_checked_then_usable() {
     let added = add_style_file(&d.state, d.thesis, good.to_str().unwrap()).await.unwrap();
     assert_eq!(
         (added.id.as_str(), added.name.as_str(), added.path.as_str()),
-        ("styles/uni-bonn-history.csl", "uni-bonn-history", "styles/uni-bonn-history.csl")
+        ("styles/uni-bonn-history.csl", "MLA Handbook 9th edition (in-text citations)", "styles/uni-bonn-history.csl")
     );
     assert!(d.thesis_root.join("styles/uni-bonn-history.csl").is_file());
     let change = set_style(&d.state, d.thesis, &added.id).await.unwrap();
@@ -221,7 +221,6 @@ async fn own_csl_file_is_checked_then_usable() {
         ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into()),
         ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into()),
         ("big.csl", " ".repeat(MAX_CSL_BYTES + 10)),
-        ("bad name!.csl", MLA_CSL.into()),
     ];
     for (name, body) in cases {
         let path = tmp.path().join(name);
@@ -253,4 +252,174 @@ async fn latex_style_changes_without_touching_pages() {
     let undo = undo_style(&d.state, id, &change.undo_token).await.unwrap();
     assert_eq!(undo.failed.len(), 0);
     assert_eq!(session.text("main.tex").await.unwrap().0, before_main);
+}
+
+#[tokio::test]
+async fn failed_style_write_touches_no_chapter() {
+    let d = demo();
+    seed_chapters(&d);
+    // A template that can't be updated fails after the pages would have been
+    // rewritten in the old order. Nothing may change.
+    let broken = "#let config = (\n  citation-style: \"ieee\",\n";
+    std::fs::write(d.thesis_root.join("template.typ"), broken).unwrap();
+    let before: Vec<(String, String)> = [
+        "template.typ",
+        "chapters/01-introduction.typ",
+        "chapters/02-background.typ",
+        "chapters/03-retrieval.typ",
+        "chapters/04-evaluation.typ",
+    ]
+    .iter()
+    .map(|f| (f.to_string(), read(&d.thesis_root, f)))
+    .collect();
+    let err = set_style(&d.state, d.thesis, "chicago-author-date").await.unwrap_err();
+    assert!(!err.message.is_empty());
+    for (file, old) in &before {
+        assert_eq!(&read(&d.thesis_root, file), old, "{file} changed on failure");
+    }
+}
+
+#[tokio::test]
+async fn own_style_never_takes_a_builtin_name_or_path() {
+    let d = demo();
+    let tmp = tempfile::tempdir().unwrap();
+    for (name, expected) in [
+        ("mla.csl", "styles/mla-own.csl"),
+        ("Universität Bonn 2024.csl", "styles/universitaet-bonn-2024.csl"),
+        ("Style.With Dots.csl", "styles/style-with-dots.csl"),
+    ] {
+        let path = tmp.path().join(name);
+        std::fs::write(&path, MLA_CSL).unwrap();
+        let added = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap();
+        assert_eq!(added.path, expected, "{name}");
+        assert_eq!(added.id, expected, "{name}");
+        assert_eq!(added.name, "MLA Handbook 9th edition (in-text citations)", "{name}");
+        assert!(d.thesis_root.join(expected).is_file(), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn own_style_shows_the_csl_title_in_document_style() {
+    let d = demo();
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("Universität Bonn 2024.csl");
+    std::fs::write(&path, MLA_CSL).unwrap();
+    let added = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap();
+    set_style(&d.state, d.thesis, &added.id).await.unwrap();
+    let style = document_style(&d.state, d.thesis).await.unwrap();
+    assert_eq!(style.id, "styles/universitaet-bonn-2024.csl");
+    assert_eq!(style.name, "MLA Handbook 9th edition (in-text citations)");
+}
+
+#[tokio::test]
+async fn latex_style_change_and_undo_emit_a_citations_refresh() {
+    use crate::events::{FsChanged, LibraryChangeKind, ResearchEvent, VcsStatus};
+    use crate::state::Notifier;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct Events(Arc<Mutex<Vec<ResearchEvent>>>);
+    impl Notifier for Events {
+        fn projects_changed(&self) {}
+        fn fs_changed(&self, _: FsChanged) {}
+        fn vcs_status(&self, _: VcsStatus) {}
+        fn research_event(&self, e: ResearchEvent) {
+            self.0.lock().unwrap().push(e);
+        }
+    }
+    fn citations(events: &Events) -> usize {
+        events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e, ResearchEvent::LibraryChanged(c) if c.kind == LibraryChangeKind::Citations))
+            .count()
+    }
+
+    let d = demo();
+    let events = Events::default();
+    d.state.set_notifier(Arc::new(events.clone()));
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let change = set_style(&d.state, id, "apa").await.unwrap();
+    assert_eq!(citations(&events), 1, "style change must refresh the Citations view");
+    undo_style(&d.state, id, &change.undo_token).await.unwrap();
+    assert_eq!(citations(&events), 2, "undo must refresh the Citations view");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn latex_style_failed_install_leaves_document_unchanged() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let arch = if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+        "aarch64-linux"
+    } else if cfg!(target_os = "linux") {
+        "x86_64-linux"
+    } else if cfg!(target_os = "macos") {
+        "universal-darwin"
+    } else {
+        "windows"
+    };
+    let root = tmp.path().join("tex");
+    let bin = root.join("bin").join(arch);
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("pdflatex"), b"#!/bin/sh\n").unwrap();
+    std::fs::write(root.join("release-texlive.txt"), "TeX Live version 2026\n").unwrap();
+    let tlmgr = bin.join("tlmgr");
+    std::fs::write(&tlmgr, b"#!/bin/sh\necho 'network down' >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&tlmgr, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let d = demo();
+    crate::services::latex::use_system(&d.state, Some(root.to_string_lossy().to_string())).await.unwrap();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+    let before = session.text("main.tex").await.unwrap().0;
+    let err = set_style(&d.state, id, "apa").await.unwrap_err();
+    assert!(err.message.contains("biblatex-apa"), "plain reason names the package: {}", err.message);
+    assert_eq!(session.text("main.tex").await.unwrap().0, before);
+}
+
+#[tokio::test]
+async fn picker_lists_typst_styles_and_own_files_in_order() {
+    let d = demo();
+    let p = picker(&d.state, d.thesis).await.unwrap();
+    let ids: Vec<&str> = p.styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["apa", "ieee", "chicago-author-date", "harvard-cite-them-right", "chicago-notes", "mla"]);
+    assert_eq!(p.current, "ieee");
+    assert!(!p.set_by_template);
+    assert!(p.styles.iter().all(|s| !s.set_by_template));
+    assert_eq!(p.styles.iter().filter(|s| s.current).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ieee"]);
+    assert!(p.own_files.is_empty());
+
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("Universität Bonn 2024.csl");
+    std::fs::write(&path, MLA_CSL).unwrap();
+    let added = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap();
+    set_style(&d.state, d.thesis, &added.id).await.unwrap();
+    let p = picker(&d.state, d.thesis).await.unwrap();
+    assert_eq!(p.current, "styles/universitaet-bonn-2024.csl");
+    assert_eq!(p.own_files.len(), 1);
+    assert_eq!(p.own_files[0].name, "MLA Handbook 9th edition (in-text citations)");
+    let own = p.styles.last().unwrap();
+    assert_eq!(own.id, "styles/universitaet-bonn-2024.csl");
+    assert_eq!(own.name, "MLA Handbook 9th edition (in-text citations)");
+    assert_eq!(own.kind, tw_core::citation::CitationKind::AuthorPage);
+    assert!(own.current);
+}
+
+#[tokio::test]
+async fn picker_lists_latex_styles_in_the_same_shape() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let p = picker(&d.state, id).await.unwrap();
+    let ids: Vec<&str> = p.styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["apa", "ieee", "chicago-author-date", "chicago-notes", "mla", "authoryear", "numeric", "alphabetic"]
+    );
+    assert_eq!(p.current, "numeric");
+    assert!(!p.set_by_template);
+    assert_eq!(p.styles.iter().filter(|s| s.current).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["numeric"]);
+    assert!(p.own_files.is_empty());
 }

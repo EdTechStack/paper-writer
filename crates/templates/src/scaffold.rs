@@ -27,6 +27,31 @@ use crate::{MUENSTER_ID, embedded};
 pub const DEFAULT_TYPST_VERSION: &str = "0.15.1";
 /// TeX Live year pinned for new LaTeX projects.
 pub const DEFAULT_TEX_VERSION: &str = "tex-2026";
+/// Body text sizes: 6 to 24 pt in steps of 0.5 (Issue 11 §8 fonts).
+pub const MIN_BODY_SIZE: f64 = 6.0;
+pub const MAX_BODY_SIZE: f64 = 24.0;
+pub const BODY_SIZE_STEP: f64 = 0.5;
+
+/// Every body size the app accepts (in ascending order).
+pub fn body_sizes() -> Vec<f64> {
+    let mut out = Vec::new();
+    let mut n = (MIN_BODY_SIZE / BODY_SIZE_STEP) as u32;
+    let end = (MAX_BODY_SIZE / BODY_SIZE_STEP) as u32;
+    while n <= end {
+        out.push(n as f64 * BODY_SIZE_STEP);
+        n += 1;
+    }
+    out
+}
+
+/// Refuse sizes outside 6–24 pt or between the half-point steps.
+pub fn validate_body_size(size: f64) -> AppResult<()> {
+    let half = size * 2.0;
+    if !size.is_finite() || !(MIN_BODY_SIZE..=MAX_BODY_SIZE).contains(&size) || (half - half.round()).abs() > 0.0001 {
+        return Err(AppError::invalid("Body size must be between 6 and 24 pt, in steps of 0.5"));
+    }
+    Ok(())
+}
 
 /// Everything needed to materialize a new project's files from a template.
 #[derive(Debug, Clone)]
@@ -48,19 +73,13 @@ fn requested_style<'a>(req: &'a ScaffoldRequest, manifest: &TemplateManifest, en
     }
     let style = tw_core::citation::style_by_id(id)?;
     let ty = manifest.typography.as_ref()?;
-    if ty.citation_styles.is_empty() {
+    if manifest.fixed_citation_style().is_some() || ty.citation_styles.is_empty() {
         return None;
     }
     match engine {
         EngineKind::Typst => style.typst_name.is_some().then_some(id),
-        // Until the LaTeX slice installs packages, only package-free biblatex
-        // styles the template already lists are safe for a new project.
-        EngineKind::Latex => style
-            .biblatex
-            .as_ref()
-            .is_some_and(|b| b.package.is_none())
-            .then_some(id)
-            .filter(|id| ty.citation_styles.iter().any(|s| s == id)),
+        // Any biblatex style works in LaTeX; its TeX package installs on first use.
+        EngineKind::Latex => style.biblatex.is_some().then_some(id),
     }
 }
 
@@ -189,7 +208,7 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
             if id.is_empty() {
                 return Err(AppError::invalid("Citation style can't be empty"));
             }
-            if !has_style {
+            if manifest.fixed_citation_style().is_some() || !has_style {
                 return Err(AppError::invalid(format!(
                     "{} sets its citation style; it can't be changed",
                     manifest.name
@@ -228,9 +247,7 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
 
     let body_size = match p.body_size {
         Some(size) => {
-            if !size.is_finite() || !(6.0..=24.0).contains(&size) {
-                return Err(AppError::invalid("Body size must be between 6 and 24 pt"));
-            }
+            validate_body_size(size)?;
             if ty.body_size.is_empty() {
                 return Err(AppError::invalid(format!("{} doesn't support choosing a body size", manifest.name)));
             }
@@ -569,10 +586,14 @@ fn apply_latex_defaults(
         if let Some(style) =
             requested_style(req, manifest, EngineKind::Latex).or_else(|| ty.citation_styles.first().map(String::as_str))
         {
+            // Config stores the biblatex style name (`chicago-authordate`), not the picker id.
+            let stored = tw_core::citation::style_by_id(style)
+                .and_then(|s| s.biblatex.map(|b| b.style))
+                .unwrap_or_else(|| style.to_string());
             changed_settings |= patch_latex_settings(
                 &mut settings,
                 crate::latex_config::LatexTarget::Key("citation-style"),
-                style,
+                &stored,
                 false,
             );
         }
@@ -1173,7 +1194,7 @@ mod tests {
         let c = scaffold_project(&r).unwrap();
         assert_eq!(scaffold_hash(&a), 12069280384884877403);
         assert_eq!(scaffold_hash(&b), 1365352378629888595);
-        assert_eq!(scaffold_hash(&c), 13816478150860531850);
+        assert_eq!(scaffold_hash(&c), 9762634312493524663);
     }
 
     #[test]
@@ -1201,13 +1222,22 @@ mod tests {
         l.citation_style = Some("authoryear".into());
         let s = scaffold_project(&l).unwrap();
         assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"));
+        // Any biblatex style works in LaTeX; its package is installed on first use.
+        l.citation_style = Some("apa".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{apa}"));
+        l.citation_style = Some("ieee".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{ieee}"));
+        l.citation_style = Some("mla".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{mla}"));
+        l.citation_style = Some("chicago-author-date".into());
+        let s = scaffold_project(&l).unwrap();
+        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{chicago-authordate}"));
         l.citation_style = Some("harvard-cite-them-right".into());
         let s = scaffold_project(&l).unwrap();
         assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"), "LaTeX cannot do Harvard");
-        // APA needs biblatex-apa: not written until the LaTeX slice installs packages.
-        l.citation_style = Some("apa".into());
-        let s = scaffold_project(&l).unwrap();
-        assert!(file(&s, "settings.tex").contains("\\twset{citation-style}{authoryear}"), "no biblatex-apa yet");
     }
 
     #[test]

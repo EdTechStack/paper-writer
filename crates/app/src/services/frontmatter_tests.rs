@@ -394,6 +394,37 @@ async fn typography_and_logo() {
 }
 
 #[tokio::test]
+async fn typography_copies_a_picked_font_file_and_bad_files_change_nothing() {
+    let d = demo();
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts");
+    let font = fixture.join("TWTestSerif-Regular.ttf");
+    let f =
+        set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), Some(11.5), None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.body_size, 11.5);
+    assert!(d.thesis_root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+    d.state.write.get(&d.state, d.thesis).unwrap().flush().await.unwrap();
+    let t = read(&d.thesis_root, "template.typ");
+    assert!(t.contains("body-font: \"TW Test Serif\""), "{t}");
+    assert!(t.contains("body-size: 11.5"), "{t}");
+
+    let files_before = std::fs::read_dir(d.thesis_root.join("fonts")).unwrap().count();
+    for bad in ["not-a-font.ttf", "TWRestricted-Regular.ttf"] {
+        let err =
+            set_typography(&d.state, d.thesis, Some(fixture.join(bad).to_string_lossy().into_owned()), None, None)
+                .await
+                .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Invalid, "{bad}: {err:?}");
+        assert_eq!(read(&d.thesis_root, "template.typ"), t, "{bad} changed the config");
+        let files_after = std::fs::read_dir(d.thesis_root.join("fonts")).unwrap().count();
+        assert_eq!(files_after, files_before, "{bad} added a file");
+    }
+    let err = set_typography(&d.state, d.thesis, None, Some(11.25), None).await.unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Invalid);
+    assert!(err.message.contains("0.5"), "{}", err.message);
+}
+
+#[tokio::test]
 async fn parse_errors_freeze_the_form() {
     let d = demo();
     let session = d.state.write.get(&d.state, d.thesis).unwrap();

@@ -47,9 +47,9 @@ export function TypographySection(props: { ctx: FormContext }) {
         <RowLabel icon="quote" label={t("frontmatter.citations")} />
         <RowSelect
           label={t("frontmatter.citations")}
-          value={citationLabel(typo())}
+          value={typo().set_by_template ? t("frontmatter.setByTemplate") : citationLabel(typo())}
           items={typo().citation_styles.map((c) => ({ id: c.id, label: c.label, checked: c.id === typo().citation_style }))}
-          disabled={frozen()}
+          disabled={frozen() || typo().set_by_template}
           menuWidth={260}
           onSelect={(id) => void props.ctx.store.setTypography({ citation_style: id })}
         />

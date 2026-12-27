@@ -4,7 +4,7 @@
 use library::health::CitationFix;
 use library::view::*;
 use tauri::State;
-use tw_core::citation::{CitationStyle, CiteContext, StyleChange, StyleFile, StyleUndo};
+use tw_core::citation::{CitationStyle, CiteContext, StyleChange, StyleFile, StylePicker, StyleUndo};
 use tw_core::{AppResult, ProjectId};
 
 use crate::services::citation_context as context_svc;
@@ -29,6 +29,13 @@ pub async fn citations_context(
     path: String,
 ) -> AppResult<CiteContext> {
     context_svc::context(&state, project_id, &path).await
+}
+
+/// Everything the style picker needs for this document (same shape for Typst and LaTeX).
+#[tauri::command]
+#[specta::specta]
+pub async fn citations_picker(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<StylePicker> {
+    style_svc::picker(&state, project_id).await
 }
 
 /// Change the document's citation style (Issue 11 §2), rewriting recognised
