@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
 ### Added
 
 - Paper Writer for Windows 11, on x64 and ARM64: the same app with Windows title bar, menus,

@@ -134,7 +134,7 @@ fn scratch_root(cache_dir: &Path) -> PathBuf {
 #[derive(Clone)]
 struct Ctx {
     components_dir: PathBuf,
-    font_dirs: Vec<PathBuf>,
+    components: Arc<components::ComponentsManager>,
     system_fonts: bool,
     profile: Profile,
     default_style: Option<String>,
@@ -144,7 +144,7 @@ impl Ctx {
     fn from_state(state: &AppState) -> Self {
         Self {
             components_dir: state.paths.components.clone(),
-            font_dirs: state.components.font_dirs(),
+            components: state.components.clone(),
             system_fonts: state.settings().editor.use_system_fonts,
             profile: state.profile(),
             default_style: state.settings().citations.default_style,
@@ -171,16 +171,22 @@ impl PreviewState {
         rx.await.unwrap_or_else(|_| Err(AppError::cancelled()))
     }
 
-    async fn render(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+    async fn render(self: &Arc<Self>, ctx: Ctx, mut params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+        let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id)
+            .ok_or_else(|| AppError::not_found(format!("Template {} is not installed", params.template_id)))?;
+        // The page shows a chosen installed font or font file before the project
+        // exists: the same plan puts the faces into the scratch `fonts/` folder.
+        let font = crate::services::fonts::plan_for_create(&ctx.components, &manifest, &mut params)?;
         let req = ScaffoldRequest {
             params: params.clone(),
             profile: ctx.profile.clone(),
             components_dir: ctx.components_dir.clone(),
             citation_style: ctx.default_style.clone(),
         };
-        let scaffold = crate::services::blocking(move || templates::scaffold_project(&req)).await?;
-        let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id)
-            .ok_or_else(|| AppError::not_found(format!("Template {} is not installed", params.template_id)))?;
+        let mut scaffold = crate::services::blocking(move || templates::scaffold_project(&req)).await?;
+        if let Some(plan) = &font {
+            crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, &manifest);
+        }
         let variant = selected_variant(&manifest, &params)?;
         let installed = templates::registry::latest_installed(&ctx.components_dir, &params.template_id).is_some();
         let bin = engine_host::engine_binary_path(&ctx.components_dir, &scaffold.engine_version);
@@ -226,7 +232,7 @@ impl PreviewState {
             root: scratch.path.clone(),
             main: scaffold.main.clone(),
             inputs: engine_host::default_inputs(),
-            font_dirs: ctx.font_dirs.clone(),
+            font_dirs: crate::services::fonts::project_font_dirs(&ctx.components, &scratch.path),
             system_fonts: ctx.system_fonts,
             package_cache: Some(ctx.components_dir.join("packages")),
             allow_package_downloads: false,
@@ -665,6 +671,27 @@ mod tests {
         let older = older.await.unwrap();
         assert!(matches!(&older, Err(e) if e.kind == tw_core::ErrorKind::Cancelled), "{older:?}");
         assert!(!scratch_path(&state).exists(), "aborted request leaves no scratch folder");
+        close(&state).await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn preview_shows_a_picked_font_before_the_project_exists() {
+        if !engine_ready() {
+            return;
+        }
+        let (_tmp, state) = test_state();
+        if !install(&state, &["fonts-thesis"]).await {
+            return;
+        }
+        let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+        let mut p = params("plain-report", None, ProjectKind::MastersThesis, EngineKind::Typst);
+        p.citation_style = Some("apa".into());
+        p.body_font = Some(fixture.to_string_lossy().into_owned());
+        p.body_size = Some(11.5);
+        let preview = preview(&state, p).await.unwrap();
+        assert!(preview.live && preview.sample, "{preview:?}");
+        assert!(!preview.pages.is_empty());
+        assert!(!scratch_path(&state).exists());
         close(&state).await.unwrap();
     }
 }

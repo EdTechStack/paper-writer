@@ -485,7 +485,7 @@ fn prepare(state: &AppState, project_id: ProjectId, o: ExportOptions) -> AppResu
         diff_base: o.diff_base,
         diff: state.diff.clone(),
         components_dir: state.components.components_dir().to_path_buf(),
-        font_dirs: state.components.font_dirs(),
+        font_dirs: crate::services::fonts::project_font_dirs(&state.components, &root),
         engine_version: m.engine.version.clone(),
         latex: if m.engine.kind == EngineKind::Latex { m.engine.latex } else { None },
         tex_system: state.settings().latex.use_system,
