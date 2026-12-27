@@ -689,14 +689,31 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
     engine_host::EngineEvent::PackageProgress { spec: spec.to_string(), downloaded: done, total, done: complete }
 }
 
+/// Project-relative path for a file named by the TeX log (TeX often writes an
+/// absolute path for `\include`d files; diagnostics and overlays use relative).
+fn project_relative(root: &Path, file: &str) -> String {
+    let rel = |base: &Path, p: &Path| p.strip_prefix(base).ok().map(|r| r.to_string_lossy().replace('\\', "/"));
+    let path = Path::new(file);
+    if let Some(r) = rel(root, path) {
+        return r;
+    }
+    if let (Ok(base), Ok(canon)) = (dunce::canonicalize(root), dunce::canonicalize(path))
+        && let Some(r) = rel(&base, &canon)
+    {
+        return r;
+    }
+    file.trim_start_matches("./").replace('\\', "/")
+}
+
 fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
-    if let Some(file) = &d.file
-        && let Some(text) = overlays.get(file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(file)).ok())
-    {
-        let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
-        let line = d.line.unwrap_or(0).max(1);
-        span = Some(SourceRange { path: file.clone(), package: None, start, end, line, col: 0 });
+    if let Some(file) = &d.file {
+        let file = project_relative(root, file);
+        if let Some(text) = overlays.get(&file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(&file)).ok()) {
+            let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
+            let line = d.line.unwrap_or(0).max(1);
+            span = Some(SourceRange { path: file, package: None, start, end, line, col: 0 });
+        }
     }
     Diagnostic { severity: d.severity, message: d.message.clone(), hints: d.detail.clone(), span, trace: Vec::new() }
 }

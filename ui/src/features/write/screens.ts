@@ -115,9 +115,14 @@ async function openProblemList() {
 async function revealMissingLetters(api: ManuscriptApi, pid: string, path: string) {
   const d = writeSession(pid)
     .diagnostics()
-    .find((x) => x.message.startsWith("Missing letters") && x.path === path);
+    .find((x) => x.message.startsWith("Missing letters") && (x.path === path || !!x.path?.endsWith(`/${path}`)));
   if (d) {
-    api.reveal({ path, offset: d.from, center: false });
+    let offset = d.from;
+    const view = api.view();
+    if (offset === 0 && d.line > 0 && view && d.line <= view.state.doc.lines) {
+      offset = view.state.doc.line(d.line).from;
+    }
+    api.reveal({ path, offset, center: false });
     await sleep(80);
   }
   await until(() => !!document.querySelector(".tw-diag-card"), 4000);

@@ -330,7 +330,11 @@ fn missing_letter_in(message: &str) -> Option<(char, bool)> {
         let c = text.chars().next()?;
         return Some((c, false));
     }
-    if message.contains("not set up for use with LaTeX") && message.contains("Unicode character") {
+    if message.contains("Unicode character")
+        && (message.contains("not set up for use with LaTeX")
+            || message.contains("LaTeX Error")
+            || message.contains("inputenc"))
+    {
         let at = message.find("Unicode character ")? + "Unicode character ".len();
         let rest = &message[at..];
         let end = rest.find(" (U+").unwrap_or(rest.len());
@@ -786,6 +790,15 @@ mod tests {
         assert_eq!(d.message, "Missing letters (pdfLaTeX): 1 letter (王)");
         assert_eq!(d.file.as_deref(), Some("main.tex"));
         assert_eq!(d.line, Some(12));
+
+        // Newer pdfLaTeX splits the sentence over two lines (file:line form):
+        let split = "/tmp/x/main.tex:12: LaTeX Error: Unicode character 王 (U+738B)\n               not set up for use with LaTeX.\n/demo/main.tex:12: LaTeX Error: Unicode character 小 (U+5C0F)\n               not set up for use with LaTeX.\n";
+        let p = parse(split);
+        assert!(!p.fatal, "split form is still only a warning");
+        assert_eq!(p.errors(), 0);
+        assert_eq!(p.diagnostics.len(), 1);
+        assert_eq!(p.diagnostics[0].message, "Missing letters (pdfLaTeX): 2 letters (王小)");
+        assert_eq!(p.diagnostics[0].line, Some(12));
     }
 
     #[test]
