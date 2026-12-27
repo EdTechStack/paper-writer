@@ -5,17 +5,17 @@ Run dir: `.context/12/run`. Designs: `.context/12/design`.
 
 ## Phase
 Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27, all boards; no amber on the preview page; Import card may move down).
-Building: wave 1. Nothing is pushed. v0.10.0 was tagged on 2026-12-27 before this issue: it ships in the version after, and the new
+Building: waves 1 and 2. Nothing is pushed. v0.10.0 was tagged on 2026-12-27 before this issue: it ships in the version after, and the new
 Typst engine needs a components release then.
 
 ## Slices
 | Slice | Wave | State | Branch |
 |---|---|---|---|
-| blocks-core | 1 | running | `12/blocks-core` |
+| blocks-core | 1 | merged (2637604); review fixes running | `12/blocks-core` |
 | letters | 1 | running | `12/letters` |
 | blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
-| insert | 2 | waits for blocks-core | `12/insert` |
-| save-sheet | 2 | waits for blocks-core | `12/save-sheet` |
+| insert | 2 | running | `12/insert` |
+| save-sheet | 2 | running | `12/save-sheet` |
 | unfilled | 2 | waits for blocks-core, letters | `12/unfilled` |
 
 ## Owner decisions
@@ -35,6 +35,9 @@ Run from the local copy `.context/12/skill` (rules without push): `.context/12/s
 | blocks-core | 1510 | ses_d491df2c6ffe1O4awh7IFhDrGI |
 | letters | 1511 | ses_d491def34ffe3p0Z3LPpellbXj |
 | blank-typst | 1512 | ses_d491dfff9ffebC72tFwjbc9T79 |
+| insert | 1513 | ses_d476d423dffet5DakwwEKkRQxq |
+| save-sheet | 1514 | ses_d476d42abffeRErcsaTxeoQmpS |
+| unfilled | 1515 | not started: needs letters; prompt in `.context/12/run/prompts` |
 
 2026-12-27: the Mac's battery ran empty and it restarted at 12:18; all three workers stopped. Resumed at 18:08 in the same sessions.
 After a restart: `ps aux | grep 'opencode run'`, then `launch.sh .context/12/run <slice> <session> .context/12/skill/continue.md`.
