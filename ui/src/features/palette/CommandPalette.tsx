@@ -13,7 +13,7 @@ import type { PaletteItem, PaletteSection } from "~/ipc/client";
 import type { SlotContentProps } from "~/shell/slots";
 import { t, tn } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
-import { KEY_LABELS } from "~/shell/shortcuts";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 import { Matched, paletteIcon } from "./Highlight";
 import { createPaletteSearch, currentProjectId, defaultSearch, type SearchFn } from "./search";
 import { groupItems, paletteSection, runPaletteItem, type PaletteRowProps } from "./sections";
@@ -34,6 +34,10 @@ export function DefaultRow(props: PaletteRowProps) {
   const twoLine = () => !!props.item.subtitle;
   const Icon = () => paletteIcon(props.item.icon);
   const enter = () => paletteSection(props.item.section)?.enterLabel ?? "Open";
+  const shortcut = () =>
+    props.item.id.startsWith("action:")
+      ? SHORTCUTS[props.item.id.slice("action:".length) as keyof typeof SHORTCUTS]
+      : props.item.shortcut;
   return (
     <>
       <span class={s.icon}>
@@ -50,7 +54,7 @@ export function DefaultRow(props: PaletteRowProps) {
       <span class={s.trailing}>
         <Show
           when={props.selected}
-          fallback={<Show when={props.item.shortcut}>{(k) => <span class={s.shortcut}>{k()}</span>}</Show>}
+          fallback={<Show when={shortcut()}>{(k) => <span class={s.shortcut}>{k()}</span>}</Show>}
         >
           <span class={s.enter}>{enter()} {KEY_LABELS.enter}</span>
         </Show>

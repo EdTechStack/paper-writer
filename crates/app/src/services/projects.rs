@@ -107,12 +107,10 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
 /// later projects never share it.
 fn remote_choice(state: &AppState, params: &CreateProjectParams, root: &Path) -> AppResult<RemoteChoice> {
     let requested = params.github.as_ref().and_then(|g| g.remote.clone());
-    let mut settings = state.settings();
-    let bound =
-        (settings.onboarding.pending_repo).take_if(|p| requested.as_ref().is_none_or(|url| *url == p.clone_url));
+    let bound = state.update_settings(|settings| {
+        Ok((settings.onboarding.pending_repo).take_if(|p| requested.as_ref().is_none_or(|url| *url == p.clone_url)))
+    })?;
     if let Some(pending) = bound {
-        fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-        *state.settings.write().expect("settings lock") = settings;
         return Ok(RemoteChoice::Existing { url: pending.clone_url.clone(), pending: Some(pending) });
     }
     if let Some(url) = requested {

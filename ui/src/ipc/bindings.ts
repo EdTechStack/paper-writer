@@ -2137,6 +2137,14 @@ export type Jump =
 export type KeyboardLayout = {
 	source: LayoutSource,
 	shape: KeyboardShape,
+	/**
+	 *  The printable main-block keys in keyboard reading order (row by row, no number
+	 *  block). ANSI rows: 13, 13 (Backslash last), 11, 10, then Space. ISO rows: 13, 12,
+	 *  12 (Backslash after Quote), 11 (extra key first), then Space. JIS: the keys we
+	 *  have, in the same reading order as ISO. On a Mac ISO keyboard WebKit names the
+	 *  top-left key `IntlBackslash` and the key beside Shift `Backquote`; on Windows and
+	 *  Linux it is the other way round. The fixed German layout uses the PC codes.
+	 */
 	keys: LayoutKey[],
 };
 
