@@ -311,10 +311,21 @@ pub fn plain_text(lang: Lang, text: &str) -> String {
     }
 }
 
-/// Escape user text for the language's markup.
+/// Escape user text for the language's markup. A Typst fragment keeps its
+/// spaces; several paragraphs use the block rule (line starts escaped too).
 pub fn escape_text(lang: Lang, text: &str) -> String {
     match lang {
+        Lang::Typst if text.contains(['\n', '\r']) => typst_tools::escape_markup_blocks(text),
         Lang::Typst => typst_tools::escape_markup(text),
+        Lang::Latex => latex_tools::escape_text(text),
+    }
+}
+
+/// Escape a whole plain block (paragraphs and line starts preserved), for the
+/// blocks feature.
+pub fn escape_block_text(lang: Lang, text: &str) -> String {
+    match lang {
+        Lang::Typst => typst_tools::escape_markup_blocks(text),
         Lang::Latex => latex_tools::escape_text(text),
     }
 }

@@ -30,12 +30,21 @@ fn document_lang(file: &str) -> AppResult<Lang> {
     }
 }
 
+fn language_tag(language: tw_core::project::Language) -> &'static str {
+    match language {
+        tw_core::project::Language::De => "de",
+        tw_core::project::Language::En => "en",
+        tw_core::project::Language::EnDe => "en+de",
+    }
+}
+
 pub async fn list(state: &AppState) -> AppResult<Vec<BlockEntry>> {
     Ok(templates::blocks::list(&state.paths.blocks()))
 }
 
 pub async fn check(state: &AppState, request: BlockCheckRequest) -> AppResult<BlockCheck> {
     let lang = document_lang(&request.file)?;
+    let language = language_tag(state.store.require_project(request.project_id)?.language);
     let session = state.write.get(state, request.project_id)?;
     // Open buffer, not the stale file on disk.
     let (doc, _rev) = session.text(&request.file).await?;
@@ -43,7 +52,7 @@ pub async fn check(state: &AppState, request: BlockCheckRequest) -> AppResult<Bl
         .ok_or_else(|| AppError::invalid("The selection is outside the document."))?;
     let to = str_utf16_to_byte(&doc, request.to)
         .ok_or_else(|| AppError::invalid("The selection is outside the document."))?;
-    templates::blocks::check_bytes(lang, &doc, from, to)
+    templates::blocks::check_bytes(lang, language, &doc, from, to)
 }
 
 pub async fn save(state: &AppState, request: BlockSaveRequest) -> AppResult<BlockSaveOutcome> {

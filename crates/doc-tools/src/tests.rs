@@ -181,3 +181,12 @@ fn latex_heading_rename_text_escape_prose() {
 }
 
 mod placeholders_tests;
+
+#[test]
+fn escape_text_keeps_fragments_and_uses_block_rule_for_paragraphs() {
+    assert_eq!(escape_text(Lang::Typst, " fragment "), " fragment ");
+    assert_eq!(escape_text(Lang::Typst, "- a"), "- a");
+    assert_eq!(escape_text(Lang::Typst, "- a\n\n= b"), "\\- a\n\n\\= b");
+    assert_eq!(escape_block_text(Lang::Typst, "- a"), "\\- a");
+    assert_eq!(escape_block_text(Lang::Latex, "- a"), "- a");
+}

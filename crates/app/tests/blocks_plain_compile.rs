@@ -1,42 +1,42 @@
-//! Issue 12: a plain block with symbols, smart quotes, dashes, accents and
-//! several paragraphs compiles in Typst and pdfLaTeX and prints the same words.
+//! Issue 12: a normalized plain block (symbols, straight quotes shorthands,
+//! dashes, ellipsis, no-break space, several paragraphs) compiles in Typst,
+//! pdfLaTeX and LuaLaTeX and prints the same words.
 //!
 //! Runs when `TW_ENGINE_BIN` and `TW_TEX_ROOT` point at the tools; otherwise it
 //! prints why it skipped (the normal dev env sets both).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 use doc_tools::Lang;
 use engine_host::{EngineConfig, EngineHost, ExportPdf, OpenProject, Request, Response};
-use templates::blocks::{Block, BlockField, BlockPlacement, BlockSyntax, render_block};
+use templates::blocks::{Block, BlockField, BlockPlacement, BlockSyntax, normalize_plain_text, render_block};
 
 fn now() -> chrono::DateTime<chrono::Utc> {
     "2026-12-26T10:00:00Z".parse().unwrap()
 }
 
 fn plain_block() -> Block {
+    let raw = "50 % of #1, a_b & $5\n\n\"Smart quotes\" -- like this... with a master's degree and a ~ tie.\n\n- not a list\n\n1. not an enum\n\nValue: ⟦Answer⟧ and again ⟦Answer⟧.";
     Block {
         id: "01JC8ZK6Q3MZ2T5YH0A1B2C3D6".into(),
         name: "Plain compile".into(),
         syntax: BlockSyntax::Plain,
         language: "en".into(),
-        text: "50 % of #1, a_b & $5\n\n“Smart quotes” — like this.\n\n- not a list\n\n1. not an enum\n\nValue: ⟦Answer⟧ and again ⟦Answer⟧."
-            .into(),
+        text: normalize_plain_text(raw, "en"),
         fields: vec![BlockField { name: "Answer".into(), default: Some("7 %".into()) }],
         created: now(),
         updated: now(),
     }
 }
 
-fn words(text: &str) -> Vec<String> {
-    text.split_whitespace()
-        .map(|w| w.trim_matches(|c: char| c.is_whitespace() || c == '\u{a0}').to_string())
-        .filter(|w| !w.is_empty())
-        .collect()
+/// Words as letters/digits only: PDF text extraction differs in how it maps
+/// curly quotes, dashes and ligatures to Unicode, but the words stay the same.
+fn alnum_words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect()
 }
 
-fn pdf_text(path: &Path) -> String {
+fn pdf_text(path: &std::path::Path) -> String {
     let pages = pdf::PdfEngine::global().full_text(path).expect("read PDF text");
     pages.join("\n")
 }
@@ -47,20 +47,39 @@ fn tex_bin() -> Option<PathBuf> {
         ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows", "x86_64-linux", "aarch64-linux"];
     for arch in arches {
         let dir = root.join("bin").join(arch);
-        if tw_core::process::tool(&dir, "lualatex").is_file() {
+        if tw_core::process::tool(&dir, "pdflatex").is_file() && tw_core::process::tool(&dir, "lualatex").is_file() {
             return Some(dir);
         }
     }
     None
 }
 
+fn compile_tex(bin: &std::path::Path, dir: &std::path::Path, program: &str, src: &str) {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join("main.tex"), src).unwrap();
+    let out = Command::new(tw_core::process::tool(bin, program))
+        .args(["-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "main.tex"])
+        .current_dir(dir)
+        .env("PATH", tw_core::process::search_path(bin))
+        .output()
+        .unwrap_or_else(|e| panic!("{program} did not start: {e}"));
+    assert!(
+        out.status.success(),
+        "{program} failed:\n{}\n{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
+async fn plain_block_compiles_in_typst_pdflatex_and_lualatex_with_the_same_words() {
     let Some(engine_bin) = std::env::var_os("TW_ENGINE_BIN").map(PathBuf::from).filter(|p| p.is_file()) else {
         eprintln!("skipped: TW_ENGINE_BIN not set");
         return;
     };
     let block = plain_block();
+    assert!(block.text.contains('“') && block.text.contains("master’s"), "{}", block.text);
+    assert!(block.text.contains('–') && block.text.contains('…') && block.text.contains('\u{a0}'), "{}", block.text);
     let typst = render_block(&block, Lang::Typst, "", "").unwrap();
     let latex = render_block(&block, Lang::Latex, "", "").unwrap();
     assert_eq!(typst.placement, BlockPlacement::OwnLines);
@@ -69,6 +88,7 @@ async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
     assert!(!typst.text.contains("⟦Answer⟧"));
     assert!(typst.text.contains("7 %"));
     assert!(latex.text.contains("7 \\%"));
+    let want = alnum_words(&typst.text);
 
     let tmp = tempfile::tempdir().unwrap();
 
@@ -107,39 +127,31 @@ async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
     assert!(matches!(exported, Response::Exported { .. }), "{exported:?}");
     host.shutdown().await;
 
-    // ── LaTeX (pdfLaTeX) ────────────────────────────────────────────────────
+    // ── LaTeX: pdfLaTeX and LuaLaTeX ────────────────────────────────────────
     let Some(bin) = tex_bin() else {
-        eprintln!("skipped: TW_TEX_ROOT has no pdflatex");
+        eprintln!("skipped: TW_TEX_ROOT has no pdflatex/lualatex");
         return;
     };
-    let latex_dir = tmp.path().join("latex");
-    std::fs::create_dir_all(&latex_dir).unwrap();
-    let latex_src = format!(
+    let pdflatex_dir = tmp.path().join("pdflatex");
+    let pdflatex_src = format!(
+        "\\documentclass{{article}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage[utf8]{{inputenc}}\n\\pagestyle{{empty}}\n\\begin{{document}}\n{}\n\\end{{document}}\n",
+        latex.text
+    );
+    compile_tex(&bin, &pdflatex_dir, "pdflatex", &pdflatex_src);
+    let lualatex_dir = tmp.path().join("lualatex");
+    let lualatex_src = format!(
         "\\documentclass{{article}}\n\\usepackage{{fontspec}}\n\\pagestyle{{empty}}\n\\begin{{document}}\n{}\n\\end{{document}}\n",
         latex.text
     );
-    std::fs::write(latex_dir.join("main.tex"), latex_src).unwrap();
-    let out = Command::new(tw_core::process::tool(&bin, "lualatex"))
-        .args(["-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "main.tex"])
-        .current_dir(&latex_dir)
-        .env("PATH", tw_core::process::search_path(&bin))
-        .output()
-        .expect("pdflatex starts");
-    assert!(
-        out.status.success(),
-        "pdflatex failed:\n{}\n{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let latex_pdf = latex_dir.join("main.pdf");
+    compile_tex(&bin, &lualatex_dir, "lualatex", &lualatex_src);
 
     // ── Same words ──────────────────────────────────────────────────────────
-    let typst_text = pdf_text(&typst_pdf);
-    let latex_text = pdf_text(&latex_pdf);
-    let want =
-        words("50 % of #1, a_b & $5 “Smart quotes” — like this. - not a list 1. not an enum Value: 7 % and again 7 %.");
-    let typst_words = words(&typst_text);
-    let latex_words = words(&latex_text);
-    assert_eq!(typst_words, want, "Typst PDF text: {typst_text:?}");
-    assert_eq!(latex_words, want, "LaTeX PDF text: {latex_text:?}");
+    for (name, pdf) in [
+        ("typst", &typst_pdf),
+        ("pdflatex", &pdflatex_dir.join("main.pdf")),
+        ("lualatex", &lualatex_dir.join("main.pdf")),
+    ] {
+        let text = pdf_text(pdf);
+        assert_eq!(alnum_words(&text), want, "{name} PDF text: {text:?}");
+    }
 }
