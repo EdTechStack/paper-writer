@@ -28,7 +28,7 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
 | map | 1 | 1541 | `ses_d490c6039ffeIgj4iCBDPBgso9` | first review sent back (13 points, `prompts/map-fix1.md`) |
-| native | 1 | 1542 | `ses_d490c4d2affe605zAvXCSpOE6Y` | running (2026-12-27) |
+| native | 1 | 1542 | `ses_d490c4d2affe605zAvXCSpOE6Y` | first review sent back (9 points, `prompts/native-fix1.md`) |
 | settings-core | 1 | 1543 | `ses_d490c35c0ffeFVKToGH0kpxshV` | merged (2026-12-27) |
 | feature-keys | 2 | 1544 | | waiting |
 | settings-ui | 2 | 1545 | `ses_d476b7ec1ffe5QA3WCO3rP6ds4` | running (2026-12-27) |
@@ -40,4 +40,5 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
   "New projects" needs them wired, in agreement with Issue 11. `spell_status_for(project_id)` exists as a service, without a command.
 - `native` at the merge: an id the menu lacks, or a key the menu can't show (⌘Ü), must not stop the other menu keys; its test that reads the UI
   map must read `COMMANDS`.
+- `keyboard-ui`: `keyboard_layout().keys` come in reading order, row by row (row lengths in the Rust doc comment); draw by order, not by code.
 - `feature-keys`: ⌘B and the like in notes follow the `editor.*` commands.
