@@ -19,6 +19,9 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | packing | 2 | 1556 | waits for wave 1 | |
 
 GitHub is not reachable from this Mac since 18:00 (`Could not resolve hostname github.com`): nothing is pushed.
+Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
+`ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
+the time limit of the cache, on a busy Mac). Not part of this issue: tell the owner at the end.
 Check at the end: helper `hello` under 300 ms in a release build; Windows: does "Show in Paper Writer" bring the window to the front?
 
 Outside the repo, delete after the test: `~/Paper Writer Test/`, `~/Library/Application Support/Chromium/NativeMessagingHosts/com.paperwriter.test.json`.
