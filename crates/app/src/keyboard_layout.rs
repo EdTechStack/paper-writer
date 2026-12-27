@@ -44,6 +44,12 @@ pub struct LayoutKey {
 pub struct KeyboardLayout {
     pub source: LayoutSource,
     pub shape: KeyboardShape,
+    /// The printable main-block keys in keyboard reading order (row by row, no number
+    /// block). ANSI rows: 13, 13 (Backslash last), 11, 10, then Space. ISO rows: 13, 12,
+    /// 12 (Backslash after Quote), 11 (extra key first), then Space. JIS: the keys we
+    /// have, in the same reading order as ISO. On a Mac ISO keyboard WebKit names the
+    /// top-left key `IntlBackslash` and the key beside Shift `Backquote`; on Windows and
+    /// Linux it is the other way round. The fixed German layout uses the PC codes.
     pub keys: Vec<LayoutKey>,
 }
 
@@ -100,9 +106,11 @@ const US_KEYS: &[(&str, &str, &str)] = &[
     ("Space", " ", " "),
 ];
 
-/// German QWERTZ (ABC-QWERTZ on the Mac): physical `KeyY` prints z and `KeyZ` prints y.
+/// German QWERTZ (ABC-QWERTZ on the Mac), with PC key codes: the key left of 1 is
+/// `Backquote` (`^`/`°`), the key beside Shift is `IntlBackslash` (`<`/`>`). Physical
+/// `KeyY` prints z and `KeyZ` prints y.
 const DE_KEYS: &[(&str, &str, &str)] = &[
-    ("Backquote", "<", ">"),
+    ("Backquote", "^", "°"),
     ("Digit1", "1", "!"),
     ("Digit2", "2", "\""),
     ("Digit3", "3", "§"),
@@ -139,7 +147,7 @@ const DE_KEYS: &[(&str, &str, &str)] = &[
     ("KeyL", "l", "L"),
     ("Semicolon", "ö", "Ö"),
     ("Quote", "ä", "Ä"),
-    ("IntlBackslash", "^", "°"),
+    ("IntlBackslash", "<", ">"),
     ("KeyZ", "y", "Y"),
     ("KeyX", "x", "X"),
     ("KeyC", "c", "C"),
@@ -153,7 +161,7 @@ const DE_KEYS: &[(&str, &str, &str)] = &[
     ("Space", " ", " "),
 ];
 
-/// Printable main-block key codes in reading order, without the number block.
+/// Printable main-block key codes in reading order with PC key codes (no number block).
 pub fn key_codes(shape: KeyboardShape) -> Vec<&'static str> {
     let mut codes = vec![
         "Backquote",
@@ -181,24 +189,78 @@ pub fn key_codes(shape: KeyboardShape) -> Vec<&'static str> {
         "KeyP",
         "BracketLeft",
         "BracketRight",
-        "Backslash",
-        "KeyA",
-        "KeyS",
-        "KeyD",
-        "KeyF",
-        "KeyG",
-        "KeyH",
-        "KeyJ",
-        "KeyK",
-        "KeyL",
-        "Semicolon",
-        "Quote",
     ];
-    if shape != KeyboardShape::Ansi {
-        codes.push("IntlBackslash");
+    match shape {
+        KeyboardShape::Ansi => {
+            codes.push("Backslash");
+            codes.extend([
+                "KeyA",
+                "KeyS",
+                "KeyD",
+                "KeyF",
+                "KeyG",
+                "KeyH",
+                "KeyJ",
+                "KeyK",
+                "KeyL",
+                "Semicolon",
+                "Quote",
+            ]);
+            codes.extend(["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"]);
+        }
+        KeyboardShape::Iso | KeyboardShape::Jis => {
+            codes.extend([
+                "KeyA",
+                "KeyS",
+                "KeyD",
+                "KeyF",
+                "KeyG",
+                "KeyH",
+                "KeyJ",
+                "KeyK",
+                "KeyL",
+                "Semicolon",
+                "Quote",
+                "Backslash",
+            ]);
+            codes.extend([
+                "IntlBackslash",
+                "KeyZ",
+                "KeyX",
+                "KeyC",
+                "KeyV",
+                "KeyB",
+                "KeyN",
+                "KeyM",
+                "Comma",
+                "Period",
+                "Slash",
+            ]);
+        }
     }
-    codes.extend(["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash", "Space"]);
+    codes.push("Space");
     codes
+}
+
+/// The list the system call fills: Mac ISO keyboards swap the two WebKit code names
+/// (`IntlBackslash` top-left, `Backquote` beside Shift); PC systems keep `key_codes`.
+pub fn system_key_codes_for(shape: KeyboardShape, mac: bool) -> Vec<&'static str> {
+    let codes = key_codes(shape);
+    if mac && shape == KeyboardShape::Iso {
+        return codes
+            .into_iter()
+            .map(|code| match code {
+                "Backquote" => "IntlBackslash",
+                "IntlBackslash" => "Backquote",
+                other => other,
+            })
+            .collect();
+    }
+    codes
+}
+
+fn system_key_codes(shape: KeyboardShape) -> Vec<&'static str> {
+    system_key_codes_for(shape, cfg!(target_os = "macos"))
 }
 
 fn us_label(code: &str) -> Option<(&'static str, &'static str)> {
@@ -226,7 +288,7 @@ fn assemble_layout(
     shape: KeyboardShape,
     translated: &[(String, String, String)],
 ) -> KeyboardLayout {
-    let keys = key_codes(shape)
+    let keys = system_key_codes(shape)
         .into_iter()
         .map(|code| {
             let found =
@@ -867,6 +929,86 @@ mod tests {
     }
 
     #[test]
+    fn key_rows_have_the_documented_lengths_and_order() {
+        let ansi = key_codes(KeyboardShape::Ansi);
+        assert_eq!(ansi.len(), 48);
+        assert_eq!(
+            &ansi[..13],
+            [
+                "Backquote",
+                "Digit1",
+                "Digit2",
+                "Digit3",
+                "Digit4",
+                "Digit5",
+                "Digit6",
+                "Digit7",
+                "Digit8",
+                "Digit9",
+                "Digit0",
+                "Minus",
+                "Equal"
+            ]
+        );
+        assert_eq!(
+            &ansi[13..26],
+            [
+                "KeyQ",
+                "KeyW",
+                "KeyE",
+                "KeyR",
+                "KeyT",
+                "KeyY",
+                "KeyU",
+                "KeyI",
+                "KeyO",
+                "KeyP",
+                "BracketLeft",
+                "BracketRight",
+                "Backslash"
+            ]
+        );
+        assert_eq!(
+            &ansi[26..37],
+            ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote"]
+        );
+        assert_eq!(&ansi[37..47], ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"]);
+        assert_eq!(ansi[47], "Space");
+
+        let iso = key_codes(KeyboardShape::Iso);
+        assert_eq!(iso.len(), 49);
+        assert_eq!(&iso[..13], &ansi[..13]);
+        assert_eq!(&iso[13..25], &ansi[13..25]);
+        assert_eq!(
+            &iso[25..37],
+            ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote", "Backslash"]
+        );
+        assert_eq!(
+            &iso[37..48],
+            ["IntlBackslash", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"]
+        );
+        assert_eq!(iso[48], "Space");
+
+        let mac_iso = system_key_codes_for(KeyboardShape::Iso, true);
+        assert_eq!(mac_iso.len(), 49);
+        assert_eq!(mac_iso[0], "IntlBackslash");
+        assert_eq!(&mac_iso[1..13], &iso[1..13]);
+        assert_eq!(&mac_iso[13..25], &iso[13..25]);
+        assert_eq!(&mac_iso[25..37], &iso[25..37]);
+        assert_eq!(mac_iso[37], "Backquote");
+        assert_eq!(&mac_iso[38..48], &iso[38..48]);
+        assert_eq!(mac_iso[48], "Space");
+        assert_eq!(system_key_codes_for(KeyboardShape::Iso, false), iso);
+        assert_eq!(system_key_codes_for(KeyboardShape::Ansi, true), ansi);
+
+        let jis = key_codes(KeyboardShape::Jis);
+        assert_eq!(jis.len(), 49);
+        assert_eq!(&jis[..37], &iso[..37]);
+        assert_eq!(&jis[37..48], &iso[37..48]);
+        assert_eq!(jis[48], "Space");
+    }
+
+    #[test]
     fn fixed_german_iso_layout_has_the_right_labels() {
         let layout = fixed_layout();
         assert_eq!(layout.source, LayoutSource::Fixed);
@@ -875,10 +1017,10 @@ mod tests {
         assert_eq!(label(&layout, "KeyY"), Some(("z", "Z")));
         assert_eq!(label(&layout, "BracketLeft"), Some(("ü", "Ü")));
         assert_eq!(label(&layout, "BracketRight"), Some(("+", "*")));
-        assert_eq!(label(&layout, "IntlBackslash"), Some(("^", "°")));
+        assert_eq!(label(&layout, "IntlBackslash"), Some(("<", ">")));
         assert_eq!(label(&layout, "Digit6"), Some(("6", "&")));
         assert_eq!(label(&layout, "Equal"), Some(("´", "`")));
-        assert_eq!(label(&layout, "Backquote"), Some(("<", ">")));
+        assert_eq!(label(&layout, "Backquote"), Some(("^", "°")));
         assert_eq!(label(&layout, "Space"), Some((" ", " ")));
     }
 
@@ -935,6 +1077,10 @@ mod tests {
     fn mac_layouts_by_id_have_the_right_labels_without_switching() {
         let de = mac::layout_by_id("com.apple.keylayout.ABC-QWERTZ").expect("ABC-QWERTZ installed");
         assert_eq!(de.source, LayoutSource::System);
+        assert_eq!(de.keys[0].code, "IntlBackslash", "Mac ISO top-left key code");
+        assert_eq!(de.keys[37].code, "Backquote", "Mac ISO key beside Shift");
+        assert_eq!(label(&de, "IntlBackslash"), Some(("^", "°")));
+        assert_eq!(label(&de, "Backquote"), Some(("<", ">")));
         assert_eq!(label(&de, "KeyZ"), Some(("y", "Y")));
         assert_eq!(label(&de, "KeyY"), Some(("z", "Z")));
         assert_eq!(label(&de, "BracketLeft"), Some(("ü", "Ü")));
