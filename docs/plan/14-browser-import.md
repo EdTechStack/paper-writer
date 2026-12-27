@@ -90,7 +90,26 @@ Each of these can change the plan. Write down the results here before design sta
 | Wiley | yes | no: refused, also with access to all sites |
 | Elsevier, Oxford, Springer, Nature | not tested | robot check or 503 for the automated browser: by hand (owner) |
 
-Open: Windows, Linux (AppImage, `.deb`, Snap and Flatpak browsers), Edge, a university login, the setup steps by hand.
+### Owner's try and version 2 (2026-12-27)
+The owner tried version 1 in Chrome and in **Search** (`github.com/driceroland/Search`, open source, macOS, built on Safari's engine).
+
+| Found by the owner | Answer (proven in version 2 unless it says otherwise) |
+|---|---|
+| The panel must follow the page by itself; a second click makes no sense | The panel follows tab changes and new addresses. **It only looks; a paper is saved by the icon or by "Save this paper".** Needs access to all sites (changes W4), used only while the panel is open. |
+| ScienceDirect: no PDF on the article page. With the PDF open it came, but without an entry | The page has no PDF tag. Now **an opened PDF joins the paper you just looked at**: same number in the address (PII, DOI, arXiv), or opened from that page (`openerTabId`, `referrer`). Proven with ACL, arXiv and NeurIPS; ScienceDirect by the owner. In the app the DOI in the PDF's text must agree, else it is a paper of its own. |
+| ScienceDirect's PDF | Works only when fetched inside its own tab (the panel gets a check page). So for an open PDF: its tab first, then the panel. |
+| University login, PDF dropped from Finder and from Chrome | Work (owner). |
+| Search: "Helper not found" | Search reads the helper folders of Chrome, Chromium, Edge, Brave and Arc, but not the test profile's. It also ignores `key`: **the id comes from the folder's path** (SHA-256 of the real path). The app must register that id as well. |
+| Springer | Site was down (owner). Still open. |
+
+For the build: every message has a number and the answer names it (Search returns or loses the first messages of a port; say `hello` again until it is
+answered). PDF pieces are **256 KB** (1 MB hangs in Search). The hidden folder `<data>/browser/extension/` is hard to choose in a file dialog.
+
+**Safari:** no side panel, so a popover that closes when you click elsewhere, with "Keep open in a window" for dropping. No native messaging helper: Safari
+talks to a small signed part inside the app. Without an Apple Developer account the user must switch on "Allow unsigned extensions" again
+[after every start of Safari](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension.md). A test app is built, not yet tried in Safari.
+
+Open: Windows, Linux (AppImage, `.deb`, Snap and Flatpak browsers), Edge, Safari by hand, Springer and Nature.
 
 ## 2. Step 1: The app takes papers from the browser
 **How they talk:** Chrome's *native messaging*. Chrome starts a small helper and speaks to it directly. No open port, no
