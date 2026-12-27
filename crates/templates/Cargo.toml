@@ -15,7 +15,10 @@ toml.workspace = true
 chrono.workspace = true
 tracing.workspace = true
 typst-syntax.workspace = true
+typst-tools.workspace = true
 latex-tools.workspace = true
+doc-tools.workspace = true
+ulid.workspace = true
 tempfile.workspace = true
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 

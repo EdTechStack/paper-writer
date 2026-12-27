@@ -168,6 +168,34 @@ export const commands = {
 	templatesImport: (path: string) => typedError<TemplateInfo, AppError>(__TAURI_INVOKE("templates_import", { path })),
 	/**  "Show in Finder" (00D): reveal the installed templates folder. */
 	templatesRevealFolder: () => typedError<null, AppError>(__TAURI_INVOKE("templates_reveal_folder")),
+	/**  Saved blocks plus damaged and newer-schema files, each as an entry. */
+	blocksList: () => typedError<BlockEntry[], AppError>(__TAURI_INVOKE("blocks_list")),
+	/**
+	 *  Check the selection in the open document: complete range, syntax, text,
+	 *  suggested name, needs and fields.
+	 */
+	blocksCheck: (request: BlockCheckRequest) => typedError<BlockCheck, AppError>(__TAURI_INVOKE("blocks_check", { request })),
+	/**
+	 *  Create, edit by id, replace or keep both. Returns `NameTaken` when the name
+	 *  is taken and no clash choice was given.
+	 */
+	blocksSave: (request: BlockSaveRequest) => typedError<BlockSaveOutcome, AppError>(__TAURI_INVOKE("blocks_save", { request })),
+	/**  Move a block file to the Trash. Undo with `blocks_undo_delete`. */
+	blocksDelete: (id: string) => typedError<BlockDeleted, AppError>(__TAURI_INVOKE("blocks_delete", { id })),
+	/**  Restore the file deleted with the matching token, under the same name. */
+	blocksUndoDelete: (token: string) => typedError<Block, AppError>(__TAURI_INVOKE("blocks_undo_delete", { token })),
+	/**
+	 *  Import block files from other folders: good ones are copied, damaged ones
+	 *  reported, newer ones copied untouched.
+	 */
+	blocksImport: (paths: string[]) => typedError<BlockImportItem[], AppError>(__TAURI_INVOKE("blocks_import", { paths })),
+	/**  "Show in Finder": reveal one file of the blocks folder. */
+	blocksReveal: (file: string) => typedError<null, AppError>(__TAURI_INVOKE("blocks_reveal", { file })),
+	/**
+	 *  Render a block for the open target document at the cursor: parts already
+	 *  escaped, fields with defaults, and `Inline` or `OwnLines`.
+	 */
+	blocksRender: (request: BlockRenderRequest) => typedError<BlockRender, AppError>(__TAURI_INVOKE("blocks_render", { request })),
 	/**  Current signed-in account (remembered locally; token in Keychain), if any. */
 	githubAccount: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_account")),
 	/**
@@ -570,6 +598,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	blocksChanged: makeEvent<BlocksChanged, BlocksChanged>("blocks://changed"),
 	componentsChanged: makeEvent<ComponentsChanged, ComponentsChanged>("components://changed"),
 	docExternal: makeEvent<DocExternal, DocExternal>("doc://external"),
 	docPatched: makeEvent<DocPatched, DocPatched>("doc://patched"),
@@ -778,6 +807,183 @@ export type BibEntryDto = {
 };
 
 export type BibTool = "biber" | "bibtex" | "none";
+
+/**  One saved block (the contents of `<data>/blocks/<slug>.toml`). */
+export type Block = {
+	id: string,
+	name: string,
+	syntax: BlockSyntax,
+	/**  Free BCP 47 tag (`en`, `de-AT`, …). */
+	language: string,
+	/**  The block text as the reader sees it for plain blocks; source otherwise. */
+	text: string,
+	fields?: BlockField[],
+	created: string,
+	updated: string,
+};
+
+/**
+ *  Result of `blocks_check`. When `complete` is false the selection cuts a
+ *  command, bracket or environment; `range` then is the smallest complete range
+ *  around it and all other fields describe that range.
+ */
+export type BlockCheck = {
+	complete: boolean,
+	/**  UTF-16 range to save (the selection itself when complete). */
+	range: BlockRange,
+	syntax: BlockSyntax,
+	text: string,
+	suggested_name: string,
+	needs: BlockNeeds,
+	/**  Field markers in `text`, in order, without defaults. */
+	fields: BlockField[],
+};
+
+/**  `blocks_check`: a selection in an open document. */
+export type BlockCheckRequest = {
+	project_id: string,
+	/**  Project-relative path of the open document. */
+	file: string,
+	/**  Selection start in UTF-16 code units. */
+	from: number,
+	/**  Selection end in UTF-16 code units. */
+	to: number,
+};
+
+/**  What to do when another block already has the name. */
+export type BlockClash = 
+/**  Overwrite the other block (it keeps its id and creation time). */
+"replace" | 
+/**  Save this block under a free name (`Name (2)`). */
+"keep-both";
+
+/**
+ *  Result of `blocks_delete`: the file went to the Trash and can be restored
+ *  with `blocks_undo_delete(token)`.
+ */
+export type BlockDeleted = {
+	token: string,
+	id: string,
+	name: string,
+	file: string,
+};
+
+/**  The editable contents of a block. */
+export type BlockDraft = {
+	name: string,
+	syntax: BlockSyntax,
+	language: string,
+	text: string,
+	fields?: BlockField[],
+};
+
+/**
+ *  What `blocks_list` returns: blocks and the files that can't be shown as
+ *  blocks, each as its own entry so one bad file never hides the others.
+ */
+export type BlockEntry = { kind: "block"; file: string; block: Block } | 
+/**  Unreadable, too large, a link, a duplicate id, or invalid content. */
+{ kind: "damaged"; file: string; reason: string } | 
+/**  `schema` is newer than [`SCHEMA`]; the file is left alone. */
+{ kind: "newer"; file: string; schema: number; name: string | null };
+
+/**  A field definition: its visible name and an optional starting text. */
+export type BlockField = {
+	name: string,
+	default?: string | null,
+};
+
+export type BlockImportItem = {
+	source: string,
+	outcome: BlockImportOutcome,
+};
+
+/**  Outcome of importing one file. */
+export type BlockImportOutcome = { kind: "imported"; file: string; block: Block } | 
+/**  A block with this id is already here; the existing one stays. */
+{ kind: "duplicate"; existing_file: string; existing_name: string } | 
+/**  Copied untouched and listed as `Newer`. */
+{ kind: "newer"; file: string; schema: number } | 
+/**  Not copied: the file is unreadable or not a block. */
+{ kind: "damaged"; reason: string };
+
+/**  What a block needs from the target project. */
+export type BlockNeeds = {
+	/**  Cited paper keys. */
+	citations: string[],
+	/**  Image paths. */
+	images: string[],
+	/**  Label references (`fig:x`, `tab:y`). */
+	labels: string[],
+	/**  Commands or functions the target project has to define. */
+	commands: string[],
+};
+
+/**
+ *  One ready piece of a rendered block. Literal text and `text` of a field are
+ *  already escaped for the target engine.
+ */
+export type BlockPart = { kind: "text"; text: string } | 
+/**
+ *  `name` is trimmed; `default` is the raw starting text; `text` is what to
+ *  insert (`escape(default)`, or the visible `⟦name⟧` marker without one).
+ */
+{ kind: "field"; name: string; default: string | null; text: string };
+
+/**  How a block goes into the target document. */
+export type BlockPlacement = 
+/**  A single paragraph inside the cursor's paragraph: put it at the cursor. */
+"inline" | 
+/**  Several paragraphs, a heading or other block content: blank lines around. */
+"own-lines";
+
+/**  UTF-16 range in an open document (CodeMirror units). */
+export type BlockRange = {
+	from: number,
+	to: number,
+};
+
+/**  Ready text for insertion plus where it goes. */
+export type BlockRender = {
+	placement: BlockPlacement,
+	parts: BlockPart[],
+	/**  All parts joined as literal text (`⟦Name⟧` for fields without default). */
+	text: string,
+};
+
+/**  `blocks_render`: a block and the open target document at the cursor. */
+export type BlockRenderRequest = {
+	block_id: string,
+	project_id: string,
+	/**  Project-relative path of the target document. */
+	file: string,
+	/**  Cursor in the target document, UTF-16 code units. */
+	cursor: number,
+};
+
+/**
+ *  Result of `blocks_save`. `NameTaken` is returned (not an error) when the
+ *  name is taken and `on_clash` was not given.
+ */
+export type BlockSaveOutcome = { kind: "saved"; block: Block; file: string } | { kind: "name-taken"; existing: Block; file: string };
+
+/**  `blocks_save`: create, edit by id, replace or keep both. */
+export type BlockSaveRequest = {
+	draft: BlockDraft,
+	/**  Edit this block in place. `None` creates a new block. */
+	id?: string | null,
+	/**  Required when the name is taken by another block. */
+	on_clash?: BlockClash | null,
+};
+
+/**
+ *  Language of a block's text. Plain blocks work in Typst and LaTeX; the other
+ *  two only in their own engine.
+ */
+export type BlockSyntax = "plain" | "typst" | "latex";
+
+/**  A block was saved, imported, deleted or restored; UI refetches `blocks_list`. */
+export type BlocksChanged = null;
 
 /**  Everything the first paint needs, in one call. */
 export type Bootstrap = {

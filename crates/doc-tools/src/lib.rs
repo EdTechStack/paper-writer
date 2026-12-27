@@ -319,6 +319,29 @@ pub fn escape_text(lang: Lang, text: &str) -> String {
     }
 }
 
+/// One `⟦Name⟧` field marker outside math, code, raw and verbatim text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placeholder {
+    pub name: String,
+    /// Byte range of the whole marker, brackets included.
+    pub range: Range<usize>,
+}
+
+/// Every field marker of `text` (Issue 12 §3). One implementation per engine:
+/// Typst reads its syntax tree, LaTeX tracks math/verbatim tokens.
+pub fn placeholders(lang: Lang, text: &str) -> Vec<Placeholder> {
+    match lang {
+        Lang::Typst => typst_tools::placeholders(text)
+            .into_iter()
+            .map(|p| Placeholder { name: p.name, range: p.range })
+            .collect(),
+        Lang::Latex => latex_tools::placeholders(text)
+            .into_iter()
+            .map(|p| Placeholder { name: p.name, range: p.range })
+            .collect(),
+    }
+}
+
 /// Byte ranges of checkable prose (spell check).
 pub fn prose_runs(lang: Lang, text: &str) -> Vec<Range<usize>> {
     match lang {

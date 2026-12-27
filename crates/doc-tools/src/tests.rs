@@ -179,3 +179,5 @@ fn latex_heading_rename_text_escape_prose() {
     let runs = prose_runs(Lang::Latex, LATEX);
     assert!(!runs.is_empty());
 }
+
+mod placeholders_tests;
