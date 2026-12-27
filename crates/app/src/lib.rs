@@ -1,6 +1,7 @@
 //! Paper Writer Tauri host.
 
 pub mod app_icon;
+pub mod browser_helper;
 pub mod caption;
 pub mod cli;
 pub mod commands;
