@@ -1874,6 +1874,8 @@ export type FontFamilyInfo = {
 	/**  Found in this computer's font folders. */
 	installed: boolean,
 	files: FontFiles,
+	/**  Faces this family does not have: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
 };
 
 /**

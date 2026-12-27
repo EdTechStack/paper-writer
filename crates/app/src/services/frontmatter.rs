@@ -144,10 +144,12 @@ async fn form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
     });
     let fonts = ctx.session.cached_fonts().await;
     let mut typography = typography(&ctx.template, doc, fonts);
-    let (components, root, family) = (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone());
-    typography.missing_faces =
-        crate::services::blocking(move || Ok(crate::services::fonts::missing_faces_for(&components, &root, &family)))
-            .await?;
+    let (components, root, family, engine) =
+        (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone(), ctx.project.engine.kind);
+    typography.missing_faces = crate::services::blocking(move || {
+        Ok(crate::services::fonts::missing_faces_for(&components, &root, engine, &family))
+    })
+    .await?;
     Ok(FrontMatterForm {
         template: badge(ctx),
         fields: fields(&ctx.template, doc, &text),
@@ -351,10 +353,12 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         template.name = format!("Own template · {class}");
         template.update_available = None;
     }
-    let (components, root, family) = (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone());
-    typography.missing_faces =
-        crate::services::blocking(move || Ok(crate::services::fonts::missing_faces_for(&components, &root, &family)))
-            .await?;
+    let (components, root, family, engine) =
+        (ctx.components.clone(), ctx.root().to_path_buf(), typography.body_font.clone(), ctx.project.engine.kind);
+    typography.missing_faces = crate::services::blocking(move || {
+        Ok(crate::services::fonts::missing_faces_for(&components, &root, engine, &family))
+    })
+    .await?;
     Ok(FrontMatterForm {
         template,
         fields,
@@ -1443,10 +1447,11 @@ pub async fn set_typography(
     if let Some(raw) = body_font.as_deref().map(str::trim).filter(|f| !f.is_empty())
         && font_editable
     {
+        let engine = ctx.project.engine.kind;
         let (components, root, template, raw) =
             (ctx.components.clone(), ctx.root().to_path_buf(), ctx.template.clone(), raw.to_string());
         let plan = crate::services::blocking(move || {
-            let plan = crate::services::fonts::plan_for_project(&components, &root, &template, &raw)?;
+            let plan = crate::services::fonts::plan_for_project(&components, &root, &template, engine, &raw)?;
             if plan.has_new_files() {
                 crate::services::fonts::apply_to_project(&root, &plan)?;
             }

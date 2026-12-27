@@ -256,3 +256,176 @@ async fn lualatex_project_font_compiles_outside_the_app_and_embeds() {
     let pdf = std::fs::read(outcome.pdf.expect("no PDF with OSFONTDIR")).unwrap();
     assert!(contains_font(&pdf, "TWTest"), "project font not embedded with OSFONTDIR");
 }
+
+/// Compile one Typst document with only the project's `fonts/` folder and
+/// return the preview PNG, the exported PDF bytes and the PDF's first page PNG.
+async fn typst_variant(
+    host: &EngineHost,
+    open: &engine_host::OpenProject,
+    root: &Path,
+    chapter: &str,
+    out_name: &str,
+) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let chapter_file = root.join("chapters/01-introduction.typ");
+    std::fs::write(&chapter_file, chapter).unwrap();
+    host.call(Request::Open(open.clone())).await.unwrap();
+    let pages = match host.call(Request::Compile { rev: 1 }).await.unwrap() {
+        Response::Compiled(c) => {
+            assert!(c.ok, "compile failed: {:?}", c.diagnostics);
+            c.page_count
+        }
+        other => panic!("unexpected compile: {other:?}"),
+    };
+    let info = match host.call(Request::DocumentInfo).await.unwrap() {
+        Response::DocumentInfo(info) => info,
+        other => panic!("unexpected info: {other:?}"),
+    };
+    // The chapter text is after the front matter (title page, abstract, contents).
+    let page = info.front_matter_pages.min(pages.saturating_sub(1));
+    let preview = match host.call(Request::RenderThumbnail { page, width_px: 480 }).await.unwrap() {
+        Response::Thumbnail { png, .. } => png,
+        other => panic!("unexpected thumbnail: {other:?}"),
+    };
+    let out = root.join("exports").join(out_name);
+    std::fs::create_dir_all(out.parent().unwrap()).unwrap();
+    let exported = host
+        .call(Request::ExportPdf(engine_host::ExportPdf {
+            out: out.clone(),
+            standard: None,
+            pages: None,
+            inputs: Some(default_inputs()),
+            ident: Some("variable-font".into()),
+        }))
+        .await
+        .unwrap();
+    assert!(matches!(exported, Response::Exported { .. }), "{exported:?}");
+    let pdf = std::fs::read(&out).unwrap();
+    let pdf_path = out.clone();
+    let pdf_png = tokio::task::spawn_blocking(move || {
+        pdf::PdfEngine::global().render_page(&pdf_path, page, 1.5, pdf::Priority::Normal)
+    })
+    .await
+    .unwrap()
+    .unwrap_or_else(|e| panic!("PDFium could not render {out_name}: {e}"));
+    (preview, pdf_png, pdf)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typst_variable_font_prints_bold_and_sibling_italic_in_project_only() {
+    let Some(bin) = std::env::var_os("TW_ENGINE_BIN").map(PathBuf::from).filter(|p| p.is_file()) else {
+        eprintln!("skipped: TW_ENGINE_BIN not set");
+        return;
+    };
+    if std::env::var_os("TW_COMPONENTS_MANIFEST").is_none() {
+        eprintln!("skipped: TW_COMPONENTS_MANIFEST not set");
+        return;
+    }
+    let (_tmp, state) = app_state();
+    if !install(&state, &["fonts-thesis", "styles-csl"]).await {
+        return;
+    }
+    let mut p = params("plain-report", EngineKind::Typst);
+    p.body_font = Some(fixture("TWTestMovable-Regular.ttf").to_string_lossy().into_owned());
+    let summary = app_lib::services::projects::create(&state, p).await.unwrap();
+    let root = summary.path.clone();
+    // The picked variable file brings its static italic sibling; bold comes from the wght axis.
+    assert!(root.join("fonts/TW-Test-Movable-Regular.ttf").is_file());
+    assert!(root.join("fonts/TW-Test-Movable-Italic.ttf").is_file());
+    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None).await.unwrap();
+    let family = listed.families.iter().find(|f| f.name == "TW Test Movable").expect("variable family listed");
+    assert_eq!(family.files.regular.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+    assert_eq!(family.files.bold.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+    assert_eq!(family.files.italic.as_deref(), Some("TW-Test-Movable-Italic.ttf"));
+    assert_eq!(family.missing_faces, ["bold italic"]);
+
+    // Only this project's fonts folder: no bundled fonts, no system fonts.
+    let open = engine_host::OpenProject {
+        root: root.clone(),
+        main: "main.typ".into(),
+        inputs: default_inputs(),
+        font_dirs: vec![root.join("fonts")],
+        system_fonts: false,
+        ..Default::default()
+    };
+    // plain-report is a local package, not a font.
+    let (manifest, _) = templates::registry::manifest(state.components.components_dir(), "plain-report").unwrap();
+    let mut open = open;
+    open.package_cache = Some(state.components.components_dir().join("packages"));
+    open.local_packages = vec![engine_host::protocol::LocalPackage {
+        spec: templates::tw_package_spec("plain-report", &manifest.version),
+        path: templates::template_dir(state.components.components_dir(), "plain-report", &manifest.version),
+    }];
+    open.package_namespaces = vec![engine_host::protocol::PackageNamespace {
+        namespace: "tw".into(),
+        dir: state.components.components_dir().join("templates"),
+    }];
+    let host = EngineHost::new(EngineConfig::new(bin));
+    let (regular_preview, regular_pdf_png, regular_pdf) =
+        typst_variant(&host, &open, &root, "Hello world\n", "regular.pdf").await;
+    let (bold_preview, bold_pdf_png, bold_pdf) =
+        typst_variant(&host, &open, &root, "*Hello world*\n", "bold.pdf").await;
+    let (italic_preview, italic_pdf_png, italic_pdf) =
+        typst_variant(&host, &open, &root, "_Hello world_\n", "italic.pdf").await;
+    host.shutdown().await;
+    // Same text and place: only a real weight/italic instance changes the picture.
+    assert_ne!(regular_preview, bold_preview, "preview bold looks like regular");
+    assert_ne!(regular_pdf_png, bold_pdf_png, "PDF bold looks like regular (not really bold)");
+    assert_ne!(regular_preview, italic_preview, "preview italic looks like regular");
+    assert_ne!(regular_pdf_png, italic_pdf_png, "PDF italic looks like regular");
+    assert!(contains_font(&regular_pdf, "TWTestMovable"), "variable font not embedded");
+    assert!(contains_font(&bold_pdf, "TWTestMovable"), "bold instance/font not embedded");
+    assert!(contains_font(&italic_pdf, "TWTestMovable") || contains_font(&italic_pdf, "TWTestMovable-Italic"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typst_variable_slnt_axis_really_prints_italic() {
+    let Some(bin) = std::env::var_os("TW_ENGINE_BIN").map(PathBuf::from).filter(|p| p.is_file()) else {
+        eprintln!("skipped: TW_ENGINE_BIN not set");
+        return;
+    };
+    if std::env::var_os("TW_COMPONENTS_MANIFEST").is_none() {
+        eprintln!("skipped: TW_COMPONENTS_MANIFEST not set");
+        return;
+    }
+    let (_tmp, state) = app_state();
+    if !install(&state, &["fonts-thesis", "styles-csl"]).await {
+        return;
+    }
+    let mut p = params("plain-report", EngineKind::Typst);
+    p.body_font = Some(fixture("TWTestSlant-Variable.ttf").to_string_lossy().into_owned());
+    let summary = app_lib::services::projects::create(&state, p).await.unwrap();
+    let root = summary.path.clone();
+    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None).await.unwrap();
+    let family = listed.families.iter().find(|f| f.name == "TW Test Slant").expect("slnt family listed");
+    assert_eq!(family.files.regular.as_deref(), Some("TW-Test-Slant-Regular.ttf"));
+    assert_eq!(family.files.italic.as_deref(), Some("TW-Test-Slant-Regular.ttf"), "italic from slnt axis");
+    assert!(family.files.bold.is_none());
+    assert_eq!(family.missing_faces, ["bold", "bold italic"]);
+
+    let (manifest, _) = templates::registry::manifest(state.components.components_dir(), "plain-report").unwrap();
+    let open = engine_host::OpenProject {
+        root: root.clone(),
+        main: "main.typ".into(),
+        inputs: default_inputs(),
+        font_dirs: vec![root.join("fonts")],
+        system_fonts: false,
+        package_cache: Some(state.components.components_dir().join("packages")),
+        local_packages: vec![engine_host::protocol::LocalPackage {
+            spec: templates::tw_package_spec("plain-report", &manifest.version),
+            path: templates::template_dir(state.components.components_dir(), "plain-report", &manifest.version),
+        }],
+        package_namespaces: vec![engine_host::protocol::PackageNamespace {
+            namespace: "tw".into(),
+            dir: state.components.components_dir().join("templates"),
+        }],
+        ..Default::default()
+    };
+    let host = EngineHost::new(EngineConfig::new(bin));
+    let (regular_preview, regular_pdf_png, _) =
+        typst_variant(&host, &open, &root, "Hello world\n", "slant-regular.pdf").await;
+    let (italic_preview, italic_pdf_png, _) =
+        typst_variant(&host, &open, &root, "_Hello world_\n", "slant-italic.pdf").await;
+    host.shutdown().await;
+    assert_ne!(regular_preview, italic_preview, "slnt axis italic looks like regular in preview");
+    assert_ne!(regular_pdf_png, italic_pdf_png, "slnt axis italic looks like regular in PDF");
+}

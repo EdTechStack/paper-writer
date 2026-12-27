@@ -527,6 +527,22 @@ async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
 }
 
 #[tokio::test]
+async fn latex_set_typography_refuses_variable_fonts() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let before = read(&d.root, "settings.tex");
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestMovable-Regular.ttf");
+    let err =
+        set_typography(&d.state, d.id, Some(fixture.to_string_lossy().into_owned()), None, None).await.unwrap_err();
+    assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+    assert_eq!(
+        err.message,
+        "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files."
+    );
+    assert_eq!(read(&d.root, "settings.tex"), before);
+    assert!(!d.root.join("fonts").exists());
+}
+
+#[tokio::test]
 async fn publisher_templates_lock_their_citation_style() {
     for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "ieee")] {
         let d = project(template, None, ProjectKind::Paper);

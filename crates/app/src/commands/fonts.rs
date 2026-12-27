@@ -30,6 +30,10 @@ pub struct FontFamilyInfo {
     /// Found in this computer's font folders.
     pub installed: bool,
     pub files: FontFiles,
+    /// Faces this family does not have: `bold`, `italic`, `bold italic`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub missing_faces: Vec<String>,
 }
 
 /// `fonts_list`: families, the fixed-font reason (if any) and sizes allowed.

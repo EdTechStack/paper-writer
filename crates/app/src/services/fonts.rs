@@ -20,7 +20,7 @@ use std::time::UNIX_EPOCH;
 use components::ComponentsManager;
 use fontdb::{Database, Source, Stretch, Style as DbStyle};
 use ttf_parser::{Face, Permissions, PlatformId, Style as TtfStyle};
-use tw_core::project::{CreateProjectParams, LatexCompiler, Manifest};
+use tw_core::project::{CreateProjectParams, EngineKind, LatexCompiler, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
 
 use crate::commands::fonts::{FontFamilyInfo, FontFiles, FontsList};
@@ -49,26 +49,58 @@ pub fn valid_body_size(size: f64) -> bool {
 
 /// Missing usual faces (`bold`, `italic`, `bold italic`) of a family that lives
 /// in the project (or bundled) fonts. Unknown / typical families report none.
-pub fn missing_faces_for(components: &ComponentsManager, project_root: &Path, family: &str) -> Vec<String> {
+pub fn missing_faces_for(
+    components: &ComponentsManager,
+    project_root: &Path,
+    engine: EngineKind,
+    family: &str,
+) -> Vec<String> {
     let family = family.trim();
     if family.is_empty() {
         return Vec::new();
     }
+    let allow_variable = engine != EngineKind::Latex;
     let lookup = |map: &BTreeMap<String, FamilyRecord>| {
         map.get_key_value(family)
             .or_else(|| map.iter().find(|(name, _)| name.eq_ignore_ascii_case(family)))
             .map(|(_, record)| missing_labels(&files_of(record)))
     };
-    if let Some(missing) = lookup(&families_cached(&[project_root.join("fonts")])) {
+    if let Some(missing) = lookup(&families_cached(&[project_root.join("fonts")], allow_variable)) {
         return missing;
     }
-    if let Some(missing) = lookup(&families_cached(&components.font_dirs())) {
+    if let Some(missing) = lookup(&families_cached(&components.font_dirs(), allow_variable)) {
         return missing;
     }
     Vec::new()
 }
 
 // ── Font records ─────────────────────────────────────────────────────────────
+
+#[derive(Clone, Debug, Default)]
+struct FontAxes {
+    any: bool,
+    wght: bool,
+    italic: bool,
+}
+
+impl FontAxes {
+    fn of(face: &Face) -> Self {
+        let mut axes = FontAxes::default();
+        for axis in face.variation_axes() {
+            axes.any = true;
+            match &axis.tag.to_bytes() {
+                b"wght" => axes.wght = true,
+                b"ital" | b"slnt" => axes.italic = true,
+                _ => {}
+            }
+        }
+        axes
+    }
+
+    fn variable(&self) -> bool {
+        self.any
+    }
+}
 
 #[derive(Clone, Debug)]
 struct FaceRecord {
@@ -77,6 +109,8 @@ struct FaceRecord {
     weight: u16,
     stretch: Stretch,
     path: PathBuf,
+    variable: bool,
+    axes: FontAxes,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -130,7 +164,14 @@ impl FontRole {
 
 #[derive(Default)]
 struct SystemScan {
-    families: BTreeMap<String, FamilyRecord>,
+    typst: BTreeMap<String, FamilyRecord>,
+    latex: BTreeMap<String, FamilyRecord>,
+}
+
+impl SystemScan {
+    fn families(&self, allow_variable: bool) -> &BTreeMap<String, FamilyRecord> {
+        if allow_variable { &self.typst } else { &self.latex }
+    }
 }
 
 /// System fonts, scanned once per process (fontdb: macOS / Windows / Linux font folders).
@@ -140,7 +181,8 @@ fn system_scan() -> &'static SystemScan {
         let mut db = Database::new();
         db.load_system_fonts();
         load_adobe_fonts(&mut db);
-        SystemScan { families: families_from_records(scan_db(&db)) }
+        let records = scan_db(&db);
+        SystemScan { typst: families_from_records(records.clone(), true), latex: families_from_records(records, false) }
     })
 }
 
@@ -174,7 +216,7 @@ fn scan_dirs(dirs: &[PathBuf]) -> Vec<FaceRecord> {
 type FolderState = Vec<(PathBuf, u64, u128)>;
 type FolderMap = Arc<BTreeMap<String, FamilyRecord>>;
 
-static FOLDER_CACHE: OnceLock<Mutex<HashMap<FolderState, FolderMap>>> = OnceLock::new();
+static FOLDER_CACHE: OnceLock<Mutex<HashMap<(FolderState, bool), FolderMap>>> = OnceLock::new();
 
 /// Font files in `dirs` with their size and modified time: the cache key for
 /// "the folder state changed". Reads names only, never parses a font.
@@ -213,13 +255,13 @@ fn is_font_file(path: &Path) -> bool {
 
 /// Families of a folder set, scanned once per folder state (bundled fonts and
 /// project fonts stay cached until a file appears, disappears or changes).
-fn families_cached(dirs: &[PathBuf]) -> FolderMap {
-    let key = folder_state(dirs);
+fn families_cached(dirs: &[PathBuf], allow_variable: bool) -> FolderMap {
+    let key = (folder_state(dirs), allow_variable);
     let cache = FOLDER_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(found) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return found.clone();
     }
-    let families = Arc::new(families_from_records(scan_dirs(dirs)));
+    let families = Arc::new(families_from_records(scan_dirs(dirs), allow_variable));
     let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
     if guard.len() > 16 {
         guard.clear();
@@ -235,40 +277,69 @@ fn scan_db(db: &Database) -> Vec<FaceRecord> {
             Source::File(path) | Source::SharedFile(path, _) => path.clone(),
             Source::Binary(_) => continue,
         };
-        let Some(Some((family, restricted, text, variable))) = db.with_face_data(face.id, |data, index| {
+        let Some(Some((family, restricted, text, axes))) = db.with_face_data(face.id, |data, index| {
             let parsed = Face::parse(data, index).ok()?;
             let family = typst_family_name(&parsed)?;
             let restricted = parsed.tables().os2.is_some_and(|os2| os2.permissions() == Some(Permissions::Restricted));
             let text = parsed.glyph_index('A').is_some()
                 && parsed.glyph_index('a').is_some()
                 && parsed.glyph_index('0').is_some();
-            Some((family, restricted, text, parsed.is_variable()))
+            Some((family, restricted, text, FontAxes::of(&parsed)))
         }) else {
             continue;
         };
-        // A variable font has no working bold/italic in LuaLaTeX; leave it out.
-        if restricted || !text || variable || excluded_family(&family) {
+        if restricted || !text || excluded_family(&family) {
             continue;
         }
-        out.push(FaceRecord { family, style: face.style, weight: face.weight.0, stretch: face.stretch, path });
+        out.push(FaceRecord {
+            family,
+            style: face.style,
+            weight: face.weight.0,
+            stretch: face.stretch,
+            path,
+            variable: axes.variable(),
+            axes,
+        });
     }
     out
 }
 
-fn families_from_records(records: Vec<FaceRecord>) -> BTreeMap<String, FamilyRecord> {
+fn variable_serves(face: &FaceRecord, role: FontRole) -> bool {
+    if !face.variable {
+        return false;
+    }
+    let upright = face.style == DbStyle::Normal;
+    match role {
+        FontRole::Regular => upright && face.weight <= 500,
+        FontRole::Bold => upright && (face.axes.wght || face.weight >= 600),
+        FontRole::Italic => !upright || face.axes.italic,
+        FontRole::BoldItalic => (!upright || face.axes.italic) && (face.axes.wght || face.weight >= 600),
+    }
+}
+
+fn families_from_records(records: Vec<FaceRecord>, allow_variable: bool) -> BTreeMap<String, FamilyRecord> {
     let mut grouped: BTreeMap<String, Vec<FaceRecord>> = BTreeMap::new();
     for record in records {
-        if excluded_family(&record.family) {
+        if excluded_family(&record.family) || (record.variable && !allow_variable) {
             continue;
         }
         grouped.entry(record.family.clone()).or_default().push(record);
     }
     let mut out = BTreeMap::new();
     for (name, faces) in grouped {
-        let Some(regular) = pick_face(&faces, false, 300, 500, 400) else { continue };
-        let bold = pick_face(&faces, false, 600, 1000, 700);
-        let italic = pick_face(&faces, true, 300, 500, 400);
-        let bold_italic = pick_face(&faces, true, 600, 1000, 700);
+        let pick = |role: FontRole| -> Option<FaceRecord> {
+            let static_face = match role {
+                FontRole::Regular => pick_face(&faces, false, 300, 500, 400),
+                FontRole::Bold => pick_face(&faces, false, 600, 1000, 700),
+                FontRole::Italic => pick_face(&faces, true, 300, 500, 400),
+                FontRole::BoldItalic => pick_face(&faces, true, 600, 1000, 700),
+            };
+            static_face.or_else(|| pick_variable(&faces, role))
+        };
+        let Some(regular) = pick(FontRole::Regular) else { continue };
+        let bold = pick(FontRole::Bold);
+        let italic = pick(FontRole::Italic);
+        let bold_italic = pick(FontRole::BoldItalic);
         out.insert(name, FamilyRecord { regular: Some(regular), bold, italic, bold_italic });
     }
     out
@@ -277,9 +348,24 @@ fn families_from_records(records: Vec<FaceRecord>) -> BTreeMap<String, FamilyRec
 fn pick_face(faces: &[FaceRecord], italic: bool, min: u16, max: u16, target: u16) -> Option<FaceRecord> {
     faces
         .iter()
-        .filter(|f| (f.style != DbStyle::Normal) == italic && (min..=max).contains(&f.weight))
+        .filter(|f| !f.variable && (f.style != DbStyle::Normal) == italic && (min..=max).contains(&f.weight))
         .min_by_key(|f| {
             (f.weight.abs_diff(target), u8::from(f.stretch != Stretch::Normal), f.path.to_string_lossy().into_owned())
+        })
+        .cloned()
+}
+
+fn pick_variable(faces: &[FaceRecord], role: FontRole) -> Option<FaceRecord> {
+    faces
+        .iter()
+        .filter(|f| variable_serves(f, role))
+        .min_by_key(|f| {
+            let upright = f.style == DbStyle::Normal;
+            let style_penalty = match role {
+                FontRole::Regular | FontRole::Bold => u8::from(!upright),
+                FontRole::Italic | FontRole::BoldItalic => u8::from(upright && !f.axes.italic),
+            };
+            (style_penalty, u8::from(f.stretch != Stretch::Normal), f.path.to_string_lossy().into_owned())
         })
         .cloned()
 }
@@ -360,9 +446,13 @@ pub async fn list(
             }
             templates::registry::manifest(components.components_dir(), &id).map(|(m, _)| m)
         });
-        let bundled = families_cached(&components.font_dirs());
-        let project =
-            root.as_ref().map(|r| families_cached(&[r.join("fonts")])).unwrap_or_else(|| Arc::new(BTreeMap::new()));
+        let engine = project_manifest.as_ref().map(|m| m.engine.kind).or_else(|| manifest.as_ref().map(|m| m.engine));
+        let allow_variable = engine != Some(EngineKind::Latex);
+        let bundled = families_cached(&components.font_dirs(), allow_variable);
+        let project = root
+            .as_ref()
+            .map(|r| families_cached(&[r.join("fonts")], allow_variable))
+            .unwrap_or_else(|| Arc::new(BTreeMap::new()));
         let typical =
             manifest.as_ref().and_then(|m| m.typography.as_ref()).map(|t| t.body_font.clone()).unwrap_or_default();
         let pdflatex = is_pdflatex(manifest.as_ref(), project_manifest.as_ref());
@@ -373,7 +463,7 @@ pub async fn list(
                 Some(m) => m.typography.as_ref().is_some_and(|t| !t.body_size.is_empty()),
             };
         let sizes = if variable_size { templates::body_sizes() } else { STANDARD_LATEX_SIZES.to_vec() };
-        Ok(build_list(&bundled, &project, &system_scan().families, &typical, fixed, sizes))
+        Ok(build_list(&bundled, &project, system_scan().families(allow_variable), &typical, fixed, sizes))
     })
     .await
 }
@@ -430,12 +520,14 @@ fn build_list(
         .into_iter()
         .map(|name| {
             let hard = project.get(&name).or_else(|| bundled.get(&name)).or_else(|| installed.get(&name));
+            let files = hard.map(files_of).unwrap_or_default();
             FontFamilyInfo {
                 typical: is_typical(&name),
                 bundled: bundled.contains_key(&name),
                 in_project: project.contains_key(&name),
                 installed: installed.contains_key(&name),
-                files: hard.map(files_of).unwrap_or_default(),
+                missing_faces: missing_labels(&files),
+                files,
                 name,
             }
         })
@@ -526,7 +618,10 @@ pub fn plan_for_create(
         params.body_font = Some(plan.family.clone());
         return Ok(Some(plan));
     }
-    let plan = plan_body_font(&components.font_dirs(), None, &ty.body_font, raw, || &system_scan().families)?;
+    let allow_variable = params.engine != EngineKind::Latex;
+    let plan = plan_body_font(&components.font_dirs(), None, &ty.body_font, raw, allow_variable, || {
+        system_scan().families(allow_variable)
+    })?;
     params.body_font = Some(plan.family.clone());
     Ok(Some(plan))
 }
@@ -536,13 +631,17 @@ pub fn plan_for_project(
     components: &ComponentsManager,
     project_root: &Path,
     manifest: &templates::TemplateManifest,
+    engine: EngineKind,
     raw: &str,
 ) -> AppResult<FontPlan> {
     let typical = manifest.typography.as_ref().map(|t| t.body_font.as_slice()).unwrap_or(&[]);
     if let Some(plan) = typical_plan(typical, raw) {
         return Ok(plan);
     }
-    plan_body_font(&components.font_dirs(), Some(project_root), typical, raw, || &system_scan().families)
+    let allow_variable = engine != EngineKind::Latex;
+    plan_body_font(&components.font_dirs(), Some(project_root), typical, raw, allow_variable, || {
+        system_scan().families(allow_variable)
+    })
 }
 
 fn plan_body_font<'a>(
@@ -550,6 +649,7 @@ fn plan_body_font<'a>(
     project_root: Option<&Path>,
     typical: &[String],
     raw: &str,
+    allow_variable: bool,
     installed: impl FnOnce() -> &'a BTreeMap<String, FamilyRecord>,
 ) -> AppResult<FontPlan> {
     let raw = raw.trim();
@@ -568,7 +668,7 @@ fn plan_body_font<'a>(
         if !path.is_file() {
             return Err(AppError::invalid("Font file not found").with_detail(raw));
         }
-        return plan_from_file(project_root, path, ext.as_deref().unwrap_or("ttf"));
+        return plan_from_file(project_root, path, ext.as_deref().unwrap_or("ttf"), allow_variable);
     }
 
     // A template's usual font answers at once: no folder or system scan. It is
@@ -585,25 +685,30 @@ fn plan_body_font<'a>(
     };
 
     if let Some(root) = project_root {
-        let project = families_cached(&[root.join("fonts")]);
+        let project = families_cached(&[root.join("fonts")], allow_variable);
         if let Some((name, record)) = find(&project) {
             return Ok(make_plan(name, files_of(&record), Vec::new()));
         }
     }
-    let bundled = families_cached(bundled_dirs);
+    let bundled = families_cached(bundled_dirs, allow_variable);
     if let Some((name, _)) = find(&bundled) {
         return Ok(make_plan(name, FontFiles::default(), Vec::new()));
     }
     // System fonts are only touched when the name is not typical, bundled or in the project.
     let installed = installed();
     if let Some((name, record)) = find(installed) {
-        return plan_from_installed(project_root, &name, &record);
+        return plan_from_installed(project_root, &name, &record, allow_variable);
     }
     Err(AppError::invalid(format!("Font {raw} isn't installed. Choose a font from the list or a font file."))
         .with_detail(raw))
 }
 
-fn plan_from_installed(project_root: Option<&Path>, family: &str, record: &FamilyRecord) -> AppResult<FontPlan> {
+fn plan_from_installed(
+    project_root: Option<&Path>,
+    family: &str,
+    record: &FamilyRecord,
+    allow_variable: bool,
+) -> AppResult<FontPlan> {
     let dir = project_root.map(|r| r.join("fonts"));
     let mut by_path: BTreeMap<PathBuf, String> = BTreeMap::new();
     let mut reserved: HashSet<String> = HashSet::new();
@@ -618,7 +723,7 @@ fn plan_from_installed(project_root: Option<&Path>, family: &str, record: &Famil
         let bytes = std::fs::read(&face.path).map_err(|e| {
             AppError::invalid("Could not read the font file").with_detail(format!("{}: {e}", face.path.display()))
         })?;
-        check_size_and_embed(&bytes)?;
+        check_size_and_embed(&bytes, allow_variable)?;
         let ext = face
             .path
             .extension()
@@ -640,7 +745,16 @@ fn plan_from_installed(project_root: Option<&Path>, family: &str, record: &Famil
     Ok(make_plan(family.to_string(), faces, files))
 }
 
-fn role_of_face(f: &ParsedFace, role: FontRole) -> bool {
+fn role_of_parsed(f: &ParsedFace, role: FontRole) -> bool {
+    if f.variable {
+        let upright = f.style == DbStyle::Normal;
+        return match role {
+            FontRole::Regular => upright && f.weight <= 500,
+            FontRole::Bold => upright && (f.axes.wght || f.weight >= 600),
+            FontRole::Italic => !upright || f.axes.italic,
+            FontRole::BoldItalic => (!upright || f.axes.italic) && (f.axes.wght || f.weight >= 600),
+        };
+    }
     match role {
         FontRole::Regular => f.style == DbStyle::Normal && (300..=500).contains(&f.weight),
         FontRole::Bold => f.style == DbStyle::Normal && (600..=1000).contains(&f.weight),
@@ -649,16 +763,118 @@ fn role_of_face(f: &ParsedFace, role: FontRole) -> bool {
     }
 }
 
-fn face_for(role: FontRole, faces: &FontFiles) -> Option<&String> {
-    match role {
-        FontRole::Regular => faces.regular.as_ref(),
-        FontRole::Bold => faces.bold.as_ref(),
-        FontRole::Italic => faces.italic.as_ref(),
-        FontRole::BoldItalic => faces.bold_italic.as_ref(),
+/// The start of a font file name before its style suffix: `X-Regular.ttf` →
+/// `X`. Only files with this start are read as possible sibling faces.
+fn sibling_prefix(path: &Path) -> String {
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+    let lower = stem.to_ascii_lowercase();
+    let suffixes = [
+        "bolditalic",
+        "bold-italic",
+        "bold_italic",
+        "semibold",
+        "extrabold",
+        "bold",
+        "italic",
+        "oblique",
+        "regular",
+        "medium",
+        "light",
+        "thin",
+        "black",
+        "heavy",
+        "book",
+    ];
+    for suffix in suffixes {
+        if lower.ends_with(suffix) {
+            let cut = stem.len().saturating_sub(suffix.len());
+            let before = stem[..cut].trim_end_matches(['-', '_', ' ', '.']);
+            if !before.is_empty() {
+                return before.to_string();
+            }
+        }
     }
+    stem.to_string()
 }
 
-fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppResult<FontPlan> {
+/// Only files directly in the picked file's folder whose name starts like the
+/// picked file (at most a few dozen) are parsed as possible sibling faces.
+const MAX_SIBLING_FILES: usize = 32;
+
+fn face_record(face: &ParsedFace, family: &str, path: &Path, allow_variable: bool) -> Option<FaceRecord> {
+    if face.family.as_deref() != Some(family) || face.restricted || !face.text || (face.variable && !allow_variable) {
+        return None;
+    }
+    Some(FaceRecord {
+        family: family.to_string(),
+        style: face.style,
+        weight: face.weight,
+        stretch: Stretch::Normal,
+        path: path.to_path_buf(),
+        variable: face.variable,
+        axes: face.axes.clone(),
+    })
+}
+
+fn direct_sibling_records(
+    folder: &Path,
+    picked: &Path,
+    family: &str,
+    picked_faces: &[ParsedFace],
+    allow_variable: bool,
+) -> Vec<FaceRecord> {
+    let mut records = Vec::new();
+    for face in picked_faces {
+        if let Some(record) = face_record(face, family, picked, allow_variable) {
+            records.push(record);
+        }
+    }
+    let prefix = sibling_prefix(picked);
+    let lower_prefix = prefix.to_ascii_lowercase();
+    let Ok(entries) = std::fs::read_dir(folder) else { return records };
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else { continue };
+        if !kind.is_file() {
+            continue;
+        }
+        let candidate = entry.path();
+        if candidate == picked || !is_font_file(&candidate) {
+            continue;
+        }
+        let Some(stem) = candidate.file_stem().and_then(|s| s.to_str()) else { continue };
+        let lower = stem.to_ascii_lowercase();
+        if !lower.starts_with(&lower_prefix) {
+            continue;
+        }
+        let rest = &lower[lower_prefix.len()..];
+        if !(rest.is_empty() || rest.starts_with(['-', '_', ' ', '.'])) {
+            continue;
+        }
+        candidates.push(candidate);
+    }
+    candidates.sort();
+    candidates.truncate(MAX_SIBLING_FILES);
+    for candidate in candidates {
+        let Ok(meta) = std::fs::metadata(&candidate) else { continue };
+        if meta.len() > MAX_FONT_BYTES {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&candidate) else { continue };
+        let faces = parse_font_bytes(&bytes);
+        if faces.iter().any(|f| f.restricted) || (!allow_variable && faces.iter().any(|f| f.variable)) {
+            continue;
+        }
+        for face in &faces {
+            if let Some(record) = face_record(face, family, &candidate, allow_variable) {
+                records.push(record);
+            }
+        }
+    }
+    records
+}
+
+fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_variable: bool) -> AppResult<FontPlan> {
     let meta = std::fs::metadata(path).map_err(|e| {
         AppError::invalid("Could not read the font file").with_detail(format!("{}: {e}", path.display()))
     })?;
@@ -672,16 +888,18 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppRes
     if parsed.is_empty() {
         return Err(AppError::invalid("This file is not a font"));
     }
-    if parsed.iter().any(|f| f.variable) {
+    if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
-            "This is a variable font. Bold and italic don't work in LaTeX; choose a static font file.",
+            "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
         ));
     }
     if parsed.iter().any(|f| f.restricted) {
         return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF"));
     }
-    let valid: Vec<&ParsedFace> =
-        parsed.iter().filter(|f| f.family.is_some() && !f.restricted && !f.variable && f.text).collect();
+    let valid: Vec<&ParsedFace> = parsed
+        .iter()
+        .filter(|f| f.family.is_some() && !f.restricted && (allow_variable || !f.variable) && f.text)
+        .collect();
     if valid.is_empty() {
         if parsed.iter().any(|f| f.family.is_none()) {
             return Err(AppError::invalid("This font has no readable family name"));
@@ -696,57 +914,38 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppRes
         .copied()
         .expect("valid not empty");
     let family = chosen.family.clone().expect("valid has family");
-    let same_family =
-        |f: &&ParsedFace| f.family.as_deref() == Some(family.as_str()) && !f.restricted && !f.variable && f.text;
-    let mut picked_roles = [false; 4];
-    for (i, role) in FontRole::ALL.into_iter().enumerate() {
-        picked_roles[i] = valid.iter().copied().filter(same_family).any(|f| role_of_face(f, role));
-    }
-    let primary = FontRole::ALL
-        .into_iter()
-        .zip(picked_roles)
-        .find_map(|(role, present)| present.then_some(role))
-        .unwrap_or(FontRole::Regular);
+    let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let records = direct_sibling_records(folder, path, &family, &parsed, allow_variable);
+    let families = families_from_records(records, allow_variable);
+    let record = families
+        .get(&family)
+        .or_else(|| families.iter().find(|(n, _)| n.eq_ignore_ascii_case(&family)).map(|(_, r)| r));
     let dir = project_root.map(|r| r.join("fonts"));
     let mut reserved = HashSet::new();
     let mut by_path: BTreeMap<PathBuf, String> = BTreeMap::new();
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut faces = FontFiles::default();
-    let stem = format!("{}-{}", safe_stem(&family), primary.suffix());
-    let target = allocate_name(dir.as_deref(), &stem, ext, &bytes, &mut reserved);
-    by_path.insert(path.to_path_buf(), target.clone());
-    files.push((target.clone(), bytes));
-    // One picked file holds every face before the siblings are added (a `.ttc` stays one file).
-    for (i, role) in FontRole::ALL.into_iter().enumerate() {
-        if picked_roles[i] {
-            set_face(&mut faces, role, target.clone());
-        }
-    }
-    // Same folder: other usual faces of the same family (static, embeddable,
-    // text, readable, under the size limit) join the project too.
-    let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
-    let siblings = families_cached(&[folder]);
-    let record = siblings
-        .get(&family)
-        .or_else(|| siblings.iter().find(|(n, _)| n.eq_ignore_ascii_case(&family)).map(|(_, r)| r));
+    let mut picked_target: Option<String> = None;
     if let Some(record) = record {
         for role in FontRole::ALL {
-            if face_for(role, &faces).is_some() {
-                continue;
-            }
             let Some(face) = record.face(role) else { continue };
             if let Some(name) = by_path.get(&face.path) {
                 set_face(&mut faces, role, name.clone());
                 continue;
             }
-            let Ok(meta) = std::fs::metadata(&face.path) else { continue };
-            if meta.len() > MAX_FONT_BYTES {
-                continue;
-            }
-            let Ok(sibling_bytes) = std::fs::read(&face.path) else { continue };
-            if check_size_and_embed(&sibling_bytes).is_err() {
-                continue;
-            }
+            let face_bytes = if face.path == path {
+                bytes.clone()
+            } else {
+                let Ok(meta) = std::fs::metadata(&face.path) else { continue };
+                if meta.len() > MAX_FONT_BYTES {
+                    continue;
+                }
+                let Ok(data) = std::fs::read(&face.path) else { continue };
+                if check_size_and_embed(&data, allow_variable).is_err() {
+                    continue;
+                }
+                data
+            };
             let sext = face
                 .path
                 .extension()
@@ -757,20 +956,50 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str) -> AppRes
                 continue;
             }
             let stem = format!("{}-{}", safe_stem(&family), role.suffix());
-            let target = allocate_name(dir.as_deref(), &stem, &sext, &sibling_bytes, &mut reserved);
+            let target = allocate_name(dir.as_deref(), &stem, &sext, &face_bytes, &mut reserved);
             by_path.insert(face.path.clone(), target.clone());
-            files.push((target.clone(), sibling_bytes));
+            if face.path == path {
+                picked_target = Some(target.clone());
+            }
+            files.push((target.clone(), face_bytes));
             set_face(&mut faces, role, target);
         }
     }
-    // A picked file is the body face even when it is a single italic/bold face.
     if faces.regular.is_none() {
-        faces.regular = Some(target.clone());
+        // A picked single face (e.g. Bold only) or an icon-named family: use the
+        // picked file itself as the body face and report the other faces missing.
+        let mut picked_roles = [false; 4];
+        for (i, role) in FontRole::ALL.into_iter().enumerate() {
+            picked_roles[i] = valid
+                .iter()
+                .copied()
+                .filter(|f| f.family.as_deref() == Some(family.as_str()))
+                .any(|f| role_of_parsed(f, role));
+        }
+        let primary = FontRole::ALL
+            .into_iter()
+            .zip(picked_roles)
+            .find_map(|(role, present)| present.then_some(role))
+            .unwrap_or(FontRole::Regular);
+        let stem = format!("{}-{}", safe_stem(&family), primary.suffix());
+        let target = allocate_name(dir.as_deref(), &stem, ext, &bytes, &mut reserved);
+        let target = picked_target.unwrap_or(target);
+        if !files.iter().any(|(name, _)| name == &target) {
+            files.push((target.clone(), bytes));
+        }
+        for (i, role) in FontRole::ALL.into_iter().enumerate() {
+            if picked_roles[i] {
+                set_face(&mut faces, role, target.clone());
+            }
+        }
+        if faces.regular.is_none() {
+            faces.regular = Some(target);
+        }
     }
     Ok(make_plan(family, faces, files))
 }
 
-fn check_size_and_embed(bytes: &[u8]) -> AppResult<()> {
+fn check_size_and_embed(bytes: &[u8], allow_variable: bool) -> AppResult<()> {
     if bytes.len() as u64 > MAX_FONT_BYTES {
         return Err(AppError::invalid("Font files must be under 20 MB"));
     }
@@ -778,9 +1007,9 @@ fn check_size_and_embed(bytes: &[u8]) -> AppResult<()> {
     if parsed.is_empty() {
         return Err(AppError::invalid("This file is not a font"));
     }
-    if parsed.iter().any(|f| f.variable) {
+    if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
-            "This is a variable font. Bold and italic don't work in LaTeX; choose a static font file.",
+            "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
         ));
     }
     if parsed.iter().any(|f| f.restricted) {
@@ -986,6 +1215,7 @@ struct ParsedFace {
     restricted: bool,
     text: bool,
     variable: bool,
+    axes: FontAxes,
 }
 
 fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
@@ -1001,13 +1231,15 @@ fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
             TtfStyle::Italic => DbStyle::Italic,
             TtfStyle::Oblique => DbStyle::Oblique,
         };
+        let axes = FontAxes::of(&face);
         out.push(ParsedFace {
             family: typst_family_name(&face),
             style,
             weight: face.weight().to_number(),
             restricted,
             text,
-            variable: face.is_variable(),
+            variable: axes.variable(),
+            axes,
         });
     }
     out
@@ -1242,7 +1474,7 @@ mod tests {
 
     #[test]
     fn list_without_usual_font_folders_keeps_bare_regular_and_flags() {
-        let bundled = families_from_records(scan_dirs(&[fixture_dir()]));
+        let bundled = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let list = build_list(
             &bundled,
             empty(),
@@ -1261,7 +1493,10 @@ mod tests {
         assert!(list.families.iter().all(|f| f.name != "TW Bold Only"));
         assert!(list.families.iter().all(|f| f.name != "TW Test Icons"));
         assert!(list.families.iter().all(|f| f.name != "TW Restricted Test"));
-        assert!(list.families.iter().all(|f| f.name != "TW Test Variable"));
+        let variable = list.families.iter().find(|f| f.name == "TW Test Movable").expect("variable family");
+        assert_eq!(variable.files.regular.as_deref(), Some("TWTestMovable-Regular.ttf"));
+        assert_eq!(variable.files.bold.as_deref(), Some("TWTestMovable-Regular.ttf"));
+        assert_eq!(variable.missing_faces, ["bold italic"]);
         let typical = list.families.iter().find(|f| f.name == "Not Installed Typical").unwrap();
         assert!(typical.typical && !typical.bundled && !typical.installed && typical.files.regular.is_none());
         assert_eq!(list.sizes.first(), Some(&6.0));
@@ -1269,7 +1504,7 @@ mod tests {
         assert_eq!(list.sizes.len(), 37);
 
         // No font folders at all: the list still answers with the template's usual families.
-        assert!(families_from_records(scan_dirs(&[PathBuf::from("/no/such/font-folder")])).is_empty());
+        assert!(families_from_records(scan_dirs(&[PathBuf::from("/no/such/font-folder")]), true).is_empty());
         let bare = build_list(empty(), empty(), empty(), &["Libertinus Serif".into()], None, templates::body_sizes());
         assert_eq!(bare.families.len(), 1);
         assert!(bare.families[0].typical && bare.families[0].files.regular.is_none());
@@ -1291,7 +1526,7 @@ mod tests {
 
     #[test]
     fn project_fonts_are_marked_and_take_file_priority() {
-        let project = families_from_records(scan_dirs(&[fixture_dir()]));
+        let project = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let list = build_list(empty(), &project, &project, &[], None, templates::body_sizes());
         let f = list.families.iter().find(|f| f.name == "TW Test Serif").unwrap();
         assert!(f.in_project && f.installed && !f.bundled && !f.typical);
@@ -1299,10 +1534,10 @@ mod tests {
 
     #[test]
     fn installed_family_copies_four_faces_once_and_never_overwrites() {
-        let records = families_from_records(scan_dirs(&[fixture_dir()]));
+        let records = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", || &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", true, || &records).unwrap();
         assert_eq!(plan.family, "TW Test Serif");
         assert_eq!(plan.files.len(), 4);
         assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -1319,7 +1554,7 @@ mod tests {
             assert!(root.join("fonts").join(name).is_file(), "{name}");
         }
         // Same family again: already in the project, no new files.
-        let again = plan_body_font(&[], Some(root), &[], "tw test serif", || &records).unwrap();
+        let again = plan_body_font(&[], Some(root), &[], "tw test serif", true, || &records).unwrap();
         assert_eq!(again.family, "TW Test Serif");
         assert!(!again.has_new_files());
         assert_eq!(again.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -1327,10 +1562,10 @@ mod tests {
 
     #[test]
     fn installed_ttc_stays_one_file() {
-        let records = families_from_records(scan_dirs(&[fixture_dir()]));
+        let records = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Collection", || &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Collection", true, || &records).unwrap();
         assert_eq!(plan.files.len(), 1);
         assert!(plan.files[0].0.ends_with(".ttc"), "{:?}", plan.files[0].0);
         assert_eq!(plan.faces.regular.as_deref(), plan.faces.bold.as_deref());
@@ -1343,7 +1578,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         let plan =
-            plan_body_font(&[], Some(root), &[], fixture("TWTestSerif-Italic.ttf").to_str().unwrap(), || empty())
+            plan_body_font(&[], Some(root), &[], fixture("TWTestSerif-Italic.ttf").to_str().unwrap(), true, || empty())
                 .unwrap();
         assert_eq!(plan.family, "TW Test Serif");
         // The same folder has the other usual faces: they come along too.
@@ -1362,8 +1597,10 @@ mod tests {
     fn picked_ttc_copies_one_file() {
         let tmp = tempfile::tempdir().unwrap();
         let plan =
-            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestCollection.ttc").to_str().unwrap(), || empty())
-                .unwrap();
+            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestCollection.ttc").to_str().unwrap(), true, || {
+                empty()
+            })
+            .unwrap();
         assert_eq!(plan.family, "TW Test Collection");
         assert_eq!(plan.files.len(), 1);
         assert!(plan.files[0].0.ends_with(".ttc"));
@@ -1376,26 +1613,30 @@ mod tests {
         let root = tmp.path();
         let before = std::fs::read_dir(root).unwrap().count();
 
-        let bad =
-            plan_body_font(&[], Some(root), &[], fixture("not-a-font.ttf").to_str().unwrap(), || empty()).unwrap_err();
+        let bad = plan_body_font(&[], Some(root), &[], fixture("not-a-font.ttf").to_str().unwrap(), true, || empty())
+            .unwrap_err();
         assert_eq!(bad.kind, ErrorKind::Invalid);
         assert!(bad.message.contains("not a font"), "{}", bad.message);
         assert!(!root.join("fonts").exists());
 
         let restricted =
-            plan_body_font(&[], Some(root), &[], fixture("TWRestricted-Regular.ttf").to_str().unwrap(), || empty())
-                .unwrap_err();
+            plan_body_font(&[], Some(root), &[], fixture("TWRestricted-Regular.ttf").to_str().unwrap(), true, || {
+                empty()
+            })
+            .unwrap_err();
         assert!(restricted.message.contains("licence doesn't allow embedding"), "{}", restricted.message);
         assert!(!root.join("fonts").exists());
 
         let icon =
-            plan_body_font(&[], Some(root), &[], fixture("TWTestIcons-Regular.ttf").to_str().unwrap(), || empty());
+            plan_body_font(&[], Some(root), &[], fixture("TWTestIcons-Regular.ttf").to_str().unwrap(), true, || {
+                empty()
+            });
         assert!(icon.is_ok(), "name filter is for lists; a real text face is still usable");
 
         let big = root.join("huge.ttf");
         let file = std::fs::File::create(&big).unwrap();
         file.set_len(MAX_FONT_BYTES + 1).unwrap();
-        let err = plan_body_font(&[], Some(root), &[], big.to_str().unwrap(), || empty()).unwrap_err();
+        let err = plan_body_font(&[], Some(root), &[], big.to_str().unwrap(), true, || empty()).unwrap_err();
         assert!(err.message.contains("under 20 MB"), "{}", err.message);
         std::fs::remove_file(&big).unwrap();
         assert_eq!(std::fs::read_dir(root).unwrap().count(), before);
@@ -1403,12 +1644,12 @@ mod tests {
 
     #[test]
     fn existing_different_file_gets_a_new_name() {
-        let records = families_from_records(scan_dirs(&[fixture_dir()]));
+        let records = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         std::fs::create_dir_all(root.join("fonts")).unwrap();
         std::fs::write(root.join("fonts/TW-Test-Serif-Regular.ttf"), b"someone else's regular").unwrap();
-        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", || &records).unwrap();
+        let plan = plan_body_font(&[], Some(root), &[], "TW Test Serif", true, || &records).unwrap();
         let name = plan.faces.regular.as_deref().unwrap();
         assert_eq!(name, "TW-Test-Serif-Regular-2.ttf");
         apply_to_project(root, &plan).unwrap();
@@ -1425,10 +1666,11 @@ mod tests {
 
     #[test]
     fn typical_family_needs_no_copy_before_packages_install() {
-        let plan = plan_body_font(&[], None, &["Libertinus Serif".into()], "Libertinus Serif", || empty()).unwrap();
+        let plan =
+            plan_body_font(&[], None, &["Libertinus Serif".into()], "Libertinus Serif", true, || empty()).unwrap();
         assert_eq!(plan.family, "Libertinus Serif");
         assert!(!plan.has_new_files());
-        let err = plan_body_font(&[], None, &[], "No Such Font", || empty()).unwrap_err();
+        let err = plan_body_font(&[], None, &[], "No Such Font", true, || empty()).unwrap_err();
         assert!(err.message.contains("isn't installed"), "{}", err.message);
     }
 
@@ -1463,16 +1705,20 @@ mod tests {
 
     #[test]
     fn names_are_the_ones_typst_knows_not_fontdb_names() {
-        let families = families_from_records(scan_dirs(&[fixture_dir()]));
+        let families = families_from_records(scan_dirs(&[fixture_dir()]), true);
         // Typst trims "ExtraBold" from name id 1; fontdb would have kept it.
         assert!(families.contains_key("TW Test Fancy"), "{:?}", families.keys().collect::<Vec<_>>());
         assert!(!families.contains_key("TW Test Fancy ExtraBold"));
         let tmp = tempfile::tempdir().unwrap();
-        let plan =
-            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestFancy-Regular.ttf").to_str().unwrap(), || {
-                empty()
-            })
-            .unwrap();
+        let plan = plan_body_font(
+            &[],
+            Some(tmp.path()),
+            &[],
+            fixture("TWTestFancy-Regular.ttf").to_str().unwrap(),
+            true,
+            || empty(),
+        )
+        .unwrap();
         assert_eq!(plan.family, "TW Test Fancy", "config must get the engine's name");
         let mut p = CreateProjectParams {
             title: "Font name".into(),
@@ -1499,18 +1745,69 @@ mod tests {
     }
 
     #[test]
-    fn variable_fonts_are_left_out_and_picked_files_refused() {
-        let bundled = families_from_records(scan_dirs(&[fixture_dir()]));
-        assert!(!bundled.contains_key("TW Test Variable"));
+    fn variable_fonts_are_typst_only_and_refused_for_latex() {
+        let typst = families_from_records(scan_dirs(&[fixture_dir()]), true);
+        let variable = typst.get("TW Test Movable").expect("Typst offers variable fonts");
+        assert_eq!(variable.regular.as_ref().unwrap().path, variable.bold.as_ref().unwrap().path);
+        let files = files_of(variable);
+        assert_eq!(files.regular.as_deref(), Some("TWTestMovable-Regular.ttf"));
+        assert_eq!(files.bold.as_deref(), Some("TWTestMovable-Regular.ttf"));
+        assert_eq!(files.italic.as_deref(), Some("TWTestMovable-Italic.ttf"), "italic sibling file");
+        assert!(files.bold_italic.is_none());
+        assert_eq!(missing_labels(&files), ["bold italic"]);
+
+        let slant = typst.get("TW Test Slant").expect("variable with slnt axis");
+        assert_eq!(slant.regular.as_ref().unwrap().path, slant.italic.as_ref().unwrap().path);
+        assert!(slant.bold.is_none() && slant.bold_italic.is_none());
+        assert_eq!(missing_labels(&files_of(slant)), ["bold", "bold italic"]);
+
+        let latex = families_from_records(scan_dirs(&[fixture_dir()]), false);
+        assert!(!latex.contains_key("TW Test Movable"), "LaTeX leaves variable fonts out");
+        assert!(!latex.contains_key("TW Test Slant"));
+
+        // A variable file alone (no italic sibling) reports missing italic faces.
+        let alone = tempfile::tempdir().unwrap();
+        std::fs::copy(fixture("TWTestMovable-Regular.ttf"), alone.path().join("X-Regular.ttf")).unwrap();
+        let plan =
+            plan_body_font(&[], None, &[], alone.path().join("X-Regular.ttf").to_str().unwrap(), true, || empty())
+                .unwrap();
+        assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+        assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+        assert!(plan.faces.italic.is_none());
+        assert_eq!(plan.missing_faces, ["italic", "bold italic"]);
+
         let tmp = tempfile::tempdir().unwrap();
-        let err =
-            plan_body_font(&[], Some(tmp.path()), &[], fixture("TWTestVariable-Regular.ttf").to_str().unwrap(), || {
-                empty()
-            })
-            .unwrap_err();
+        let err = plan_body_font(
+            &[],
+            Some(tmp.path()),
+            &[],
+            fixture("TWTestMovable-Regular.ttf").to_str().unwrap(),
+            false,
+            || empty(),
+        )
+        .unwrap_err();
         assert_eq!(err.kind, ErrorKind::Invalid);
-        assert!(err.message.contains("variable font"), "{}", err.message);
+        assert_eq!(
+            err.message,
+            "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files."
+        );
         assert!(!tmp.path().join("fonts").exists(), "a refused file copies nothing");
+
+        let plan = plan_body_font(
+            &[],
+            Some(tmp.path()),
+            &[],
+            fixture("TWTestMovable-Regular.ttf").to_str().unwrap(),
+            true,
+            || empty(),
+        )
+        .unwrap();
+        assert_eq!(plan.family, "TW Test Movable");
+        assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+        assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
+        assert_eq!(plan.faces.italic.as_deref(), Some("TW-Test-Movable-Italic.ttf"));
+        assert_eq!(plan.files.len(), 2);
+        assert_eq!(plan.missing_faces, ["bold italic"]);
     }
 
     #[test]
@@ -1519,7 +1816,8 @@ mod tests {
         let folder = tmp.path().join("pick");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::copy(fixture("TWTestSerif-Regular.ttf"), folder.join("X-Regular.ttf")).unwrap();
-        let plan = plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), || empty()).unwrap();
+        let plan =
+            plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), true, || empty()).unwrap();
         assert_eq!(plan.family, "TW Test Serif");
         assert_eq!(plan.files.len(), 1);
         assert_eq!(plan.faces.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -1537,7 +1835,8 @@ mod tests {
         }
         // A bad sibling is ignored and its face reported missing.
         std::fs::write(folder.join("X-Extra.ttf"), b"not a font").unwrap();
-        let plan = plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), || empty()).unwrap();
+        let plan =
+            plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), true, || empty()).unwrap();
         assert_eq!(plan.files.len(), 4);
         assert!(plan.missing_faces.is_empty(), "{:?}", plan.missing_faces);
         assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Serif-Bold.ttf"));
@@ -1546,19 +1845,43 @@ mod tests {
     }
 
     #[test]
+    fn siblings_only_look_at_direct_same_prefix_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let folder = tmp.path().join("pick");
+        std::fs::create_dir_all(folder.join("nested")).unwrap();
+        std::fs::copy(fixture("TWTestSerif-Regular.ttf"), folder.join("X-Regular.ttf")).unwrap();
+        // Same family in a subfolder: not read (no walk below the picked folder).
+        std::fs::copy(fixture("TWTestSerif-Bold.ttf"), folder.join("nested/X-Bold.ttf")).unwrap();
+        // Different file-name start: not parsed.
+        std::fs::copy(fixture("TWTestSerif-Italic.ttf"), folder.join("Other-Italic.ttf")).unwrap();
+        let plan =
+            plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), true, || empty()).unwrap();
+        assert_eq!(plan.files.len(), 1);
+        assert_eq!(plan.missing_faces, ["bold", "italic", "bold italic"]);
+        // Direct sibling with the same name start is taken.
+        std::fs::copy(fixture("TWTestSerif-Bold.ttf"), folder.join("X-Bold.ttf")).unwrap();
+        let plan =
+            plan_body_font(&[], None, &[], folder.join("X-Regular.ttf").to_str().unwrap(), true, || empty()).unwrap();
+        assert_eq!(plan.files.len(), 2);
+        assert_eq!(plan.faces.bold.as_deref(), Some("TW-Test-Serif-Bold.ttf"));
+        assert_eq!(plan.missing_faces, ["italic", "bold italic"]);
+    }
+
+    #[test]
     fn typical_bundled_and_project_fonts_never_touch_system_fonts() {
-        let records = families_from_records(scan_dirs(&[fixture_dir()]));
+        let records = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let hit = Cell::new(false);
-        let plan = plan_body_font(&[fixture_dir()], None, &["Libertinus Serif".into()], "Libertinus Serif", || {
-            hit.set(true);
-            &records
-        })
-        .unwrap();
+        let plan =
+            plan_body_font(&[fixture_dir()], None, &["Libertinus Serif".into()], "Libertinus Serif", true, || {
+                hit.set(true);
+                &records
+            })
+            .unwrap();
         assert_eq!(plan.family, "Libertinus Serif");
         assert!(!hit.get(), "typical font must answer without a scan");
 
         let hit = Cell::new(false);
-        let plan = plan_body_font(&[fixture_dir()], None, &[], "TW Test Serif", || {
+        let plan = plan_body_font(&[fixture_dir()], None, &[], "TW Test Serif", true, || {
             hit.set(true);
             &records
         })
@@ -1570,7 +1893,7 @@ mod tests {
         std::fs::create_dir_all(tmp.path().join("fonts")).unwrap();
         std::fs::copy(fixture("TWTestSerif-Regular.ttf"), tmp.path().join("fonts/X-Regular.ttf")).unwrap();
         let hit = Cell::new(false);
-        let plan = plan_body_font(&[fixture_dir()], Some(tmp.path()), &[], "TW Test Serif", || {
+        let plan = plan_body_font(&[fixture_dir()], Some(tmp.path()), &[], "TW Test Serif", true, || {
             hit.set(true);
             &records
         })
@@ -1579,7 +1902,7 @@ mod tests {
         assert!(!hit.get(), "a project font must not ask the system");
 
         let hit = Cell::new(false);
-        let plan = plan_body_font(&[], None, &[], "TW Test Serif", || {
+        let plan = plan_body_font(&[], None, &[], "TW Test Serif", true, || {
             hit.set(true);
             &records
         })
@@ -1594,13 +1917,13 @@ mod tests {
         let dir = tmp.path().to_path_buf();
         let regular = fixture("TWTestSerif-Regular.ttf");
         std::fs::copy(regular, dir.join("TWTestSerif-Regular.ttf")).unwrap();
-        let first = families_cached(std::slice::from_ref(&dir));
-        let second = families_cached(std::slice::from_ref(&dir));
+        let first = families_cached(std::slice::from_ref(&dir), true);
+        let second = families_cached(std::slice::from_ref(&dir), true);
         assert!(Arc::ptr_eq(&first, &second), "same folder state: one scan");
         assert!(first.get("TW Test Serif").unwrap().bold.is_none());
         std::thread::sleep(std::time::Duration::from_millis(20));
         std::fs::copy(fixture("TWTestSerif-Bold.ttf"), dir.join("TWTestSerif-Bold.ttf")).unwrap();
-        let third = families_cached(&[dir]);
+        let third = families_cached(&[dir], true);
         assert!(!Arc::ptr_eq(&first, &third), "folder changed: scan again");
         assert!(third.get("TW Test Serif").unwrap().bold.is_some());
     }
@@ -1656,9 +1979,13 @@ mod tests {
             eprintln!("skipped: TW_ENGINE_BIN not set");
             return;
         };
-        let ours = build_list(empty(), empty(), &system_scan().families, &[], None, vec![]);
-        let missing: Vec<_> =
-            ours.families.iter().filter(|f| !engine.iter().any(|n| n == &f.name)).map(|f| f.name.clone()).collect();
+        let ours = build_list(empty(), empty(), system_scan().families(true), &[], None, vec![]);
+        let missing: Vec<_> = ours
+            .families
+            .iter()
+            .filter(|f| !engine.iter().any(|n| n.as_str() == f.name.as_str()))
+            .map(|f| f.name.clone())
+            .collect();
         eprintln!(
             "fonts_list names: {} ours, {} engine, {} missing from engine ({} names differed)",
             ours.families.len(),
@@ -1675,7 +2002,7 @@ mod tests {
             eprintln!("skipped: TW_ENGINE_BIN not set");
             return;
         };
-        let ours = families_from_records(scan_dirs(&[fixture_dir()]));
+        let ours = families_from_records(scan_dirs(&[fixture_dir()]), true);
         let missing: Vec<_> = ours.keys().filter(|name| !engine.iter().any(|n| n == *name)).cloned().collect();
         assert!(missing.is_empty(), "engine does not know fixture names: {missing:?}");
         assert!(ours.contains_key("TW Test Fancy"), "{:?}", ours.keys().collect::<Vec<_>>());
@@ -1691,9 +2018,6 @@ mod tests {
         let scan2 = system_scan();
         let again_ms = again.elapsed().as_secs_f64() * 1000.0;
         assert!(std::ptr::eq(scan, scan2));
-        eprintln!(
-            "system font scan: {first_ms:.1} ms first ({} families), {again_ms:.3} ms cached",
-            scan.families.len()
-        );
+        eprintln!("system font scan: {first_ms:.1} ms first ({} families), {again_ms:.3} ms cached", scan.typst.len());
     }
 }
