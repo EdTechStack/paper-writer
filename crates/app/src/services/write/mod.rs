@@ -885,7 +885,7 @@ impl WriteSession {
     }
 
     async fn convert_diagnostics(self: &Arc<Self>, r: &CompileResult, seq: u64) -> Vec<DiagnosticDto> {
-        if r.diagnostics.is_empty() {
+        if r.diagnostics.is_empty() && !diagnostics::has_project_warning_providers() {
             return Vec::new();
         }
         let ctx = self.fix_context(r).await;
