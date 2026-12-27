@@ -95,7 +95,7 @@ function SettingsHost() {
           <div ref={scrim} class={s.settingsScrim} onClick={settings.close}>
             <WindowDragStrip />
           </div>
-          <div ref={panel} class={s.settingsPanel} role="dialog" aria-modal="true" aria-label={t("shell.overlay.settings")}>
+          <div ref={panel} class={`${s.settingsPanel} ${settings.arg() === "shortcuts" ? s.settingsPanelLarge : ""}`} role="dialog" aria-modal="true" aria-label={t("shell.overlay.settings")}>
             <Show
               when={settings.content()}
               fallback={

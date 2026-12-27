@@ -5,11 +5,11 @@
  */
 import { createSignal, type Component } from "solid-js";
 import type { IconComponent } from "~/design/icons";
-import { Books, ExportAlt, GearGeneral, PencilAlt, Person, QuoteAlt, Sync } from "~/design/icons";
+import { Books, ExportAlt, Focus, GearGeneral, PencilAlt, Person, QuoteAlt, Sync } from "~/design/icons";
 import { computer } from "~/lib/platform";
 import { LatexIcon } from "./panes/LatexIcon";
 
-export type PaneId = "general" | "editor" | "latex" | "citations" | "library" | "export" | "sync" | "account";
+export type PaneId = "general" | "editor" | "latex" | "citations" | "library" | "export" | "sync" | "account" | "shortcuts";
 
 export type PaneSpec = {
   id: PaneId;
@@ -29,6 +29,7 @@ export const PANE_ORDER: readonly PaneId[] = [
   "citations",
   "library",
   "export",
+  "shortcuts",
   "sync",
   "account",
 ];
@@ -81,6 +82,14 @@ const BASE: Record<PaneId, Omit<PaneSpec, "component">> = {
     group: "preferences",
     title: "Export",
     subtitle: "Defaults for PDFs you hand in or send to your supervisor.",
+  },
+  shortcuts: {
+    id: "shortcuts",
+    label: "Keyboard shortcuts",
+    icon: Focus,
+    group: "preferences",
+    title: "Keyboard shortcuts",
+    subtitle: `Applies to all projects on this ${computer}`,
   },
   sync: {
     id: "sync",

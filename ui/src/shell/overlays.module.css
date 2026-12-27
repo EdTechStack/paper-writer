@@ -30,6 +30,11 @@
   background: var(--c-bg);
   box-shadow: var(--sh-window);
 }
+/* TEMP (Issue 13 keyboard-ui): the shortcuts page is larger; settings-ui owns the real rule. */
+.settingsPanelLarge {
+  width: 1300px;
+  height: 882px;
+}
 .settingsClose {
   position: absolute;
   top: 18px;
