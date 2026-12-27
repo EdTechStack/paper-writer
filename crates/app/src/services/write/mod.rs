@@ -25,7 +25,7 @@ pub mod store;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -947,9 +947,28 @@ impl WriteSession {
                 line,
                 col,
                 fixes: fix.fixes,
+                meta: None,
+                note: None,
             });
         }
+        if diagnostics::has_project_warning_providers() {
+            let ctx = self.project_warning_context().await;
+            diagnostics::append_project_warnings(&ctx, seq, &mut out);
+        }
         out
+    }
+
+    /// Files and current text for project warning providers (slice `unfilled`).
+    async fn project_warning_context(&self) -> diagnostics::ProjectWarningContext {
+        let files = files::walk_files(&self.root);
+        let mut texts = BTreeMap::new();
+        for path in files.iter().filter(|p| doc_tools::Lang::is_prose_path(p)) {
+            if let Some(text) = self.text_opt(path).await {
+                texts.insert(path.clone(), text);
+            }
+        }
+        let latex = self.manifest().map(|m| m.engine.kind == EngineKind::Latex).unwrap_or(false);
+        diagnostics::ProjectWarningContext { root: self.root.clone(), files, texts, latex }
     }
 
     /// Bibliography keys, labels and fonts for quick fixes (only built when needed).

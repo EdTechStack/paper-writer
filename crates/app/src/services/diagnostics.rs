@@ -6,10 +6,149 @@
 //! [`FileEdit`]s through `store::str_byte_to_utf16` (the DocumentStore's
 //! conversion helpers; no other conversion code).
 
+use std::collections::BTreeMap;
 use std::ops::Range;
+use std::path::PathBuf;
+use std::sync::{OnceLock, RwLock};
 
-use crate::commands::engine::{FileEdit, FixAction, QuickFix};
+use crate::commands::engine::{DiagSeverity, DiagnosticDto, FileEdit, FixAction, QuickFix};
 use crate::services::write::store::str_byte_to_utf16;
+
+// ── Project warnings (seam for slice `unfilled`) ─────────────────────────────
+//
+// Warnings about the project that do not come from a compiler join the
+// compiler's diagnostics in one place: [`append_project_warnings`], called by
+// `WriteSession::convert_diagnostics` after the compiler diagnostics. Providers
+// are registered once (e.g. `unfilled` for empty block fields) and receive the
+// project files with their current text (open buffer or disk, so typing shows
+// up immediately). Each warning carries a byte range and becomes a warning
+// whose action "Select this range" opens the file and selects it.
+
+/// Project state shown to [`ProjectWarningProvider`]s.
+#[derive(Debug, Clone)]
+pub struct ProjectWarningContext {
+    pub root: PathBuf,
+    /// Project-relative paths of all files.
+    pub files: Vec<String>,
+    /// Current text of every prose file (open buffer or disk), by relative path.
+    pub texts: BTreeMap<String, String>,
+    /// The project compiles with LaTeX (else Typst).
+    pub latex: bool,
+}
+
+/// A warning about the project's text, not from a compiler. Byte range in `path`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectWarning {
+    /// Friendly title: "Fill in: Service period".
+    pub title: String,
+    /// Optional second line.
+    pub body: Option<String>,
+    /// Optional quiet note under the action.
+    pub note: Option<String>,
+    /// Project-relative path.
+    pub path: String,
+    /// Byte range in `path`'s current text; the action selects it.
+    pub range: Range<usize>,
+}
+
+impl ProjectWarning {
+    pub fn new(title: impl Into<String>, path: impl Into<String>, range: Range<usize>) -> Self {
+        Self { title: title.into(), body: None, note: None, path: path.into(), range }
+    }
+
+    pub fn body(mut self, body: impl Into<String>) -> Self {
+        self.body = Some(body.into());
+        self
+    }
+
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+}
+
+/// A source of project warnings (registered once at startup; e.g. empty fields).
+pub trait ProjectWarningProvider: Send + Sync {
+    fn warnings(&self, ctx: &ProjectWarningContext) -> Vec<ProjectWarning>;
+}
+
+static PROVIDERS: OnceLock<RwLock<Vec<Box<dyn ProjectWarningProvider>>>> = OnceLock::new();
+
+fn warning_providers() -> &'static RwLock<Vec<Box<dyn ProjectWarningProvider>>> {
+    PROVIDERS.get_or_init(|| RwLock::new(Vec::new()))
+}
+
+/// Register a provider for project warnings.
+pub fn register_project_warning_provider(provider: Box<dyn ProjectWarningProvider>) {
+    if let Ok(mut list) = warning_providers().write() {
+        list.push(provider);
+    }
+}
+
+/// Whether any project warning provider is registered (skips the text scan when not).
+pub fn has_project_warning_providers() -> bool {
+    warning_providers().read().map(|list| !list.is_empty()).unwrap_or(false)
+}
+
+/// Append the registered providers' warnings to `out` as typed diagnostics.
+/// `seq` is the compile sequence (stable ids); `first_id` keeps ids unique.
+pub fn append_project_warnings(ctx: &ProjectWarningContext, seq: u64, out: &mut Vec<DiagnosticDto>) {
+    let Ok(list) = warning_providers().read() else { return };
+    let refs: Vec<&dyn ProjectWarningProvider> = list.iter().map(|p| p.as_ref()).collect();
+    let first_id = out.len();
+    out.extend(project_warning_dtos(&refs, ctx, seq, first_id));
+}
+
+/// Turn providers' warnings into diagnostics (typed, with "Select this range").
+pub fn project_warning_dtos(
+    providers: &[&dyn ProjectWarningProvider],
+    ctx: &ProjectWarningContext,
+    seq: u64,
+    first_id: usize,
+) -> Vec<DiagnosticDto> {
+    let mut out = Vec::new();
+    for provider in providers {
+        for w in provider.warnings(ctx) {
+            let Some(text) = ctx.texts.get(&w.path) else { continue };
+            let start = clamp_boundary(text, w.range.start.min(text.len()));
+            let end = clamp_boundary(text, w.range.end.min(text.len()).max(start));
+            let (line, col) = crate::services::write::store::str_line_col(text, start);
+            let from = str_byte_to_utf16(text, start);
+            let to = str_byte_to_utf16(text, end);
+            let id = format!("{seq}-w{}", out.len() + first_id);
+            out.push(DiagnosticDto {
+                id,
+                severity: DiagSeverity::Warning,
+                title: w.title.clone(),
+                body: w.body.clone(),
+                suggestion: None,
+                message: w.title.clone(),
+                hints: Vec::new(),
+                path: Some(w.path.clone()),
+                from,
+                to,
+                line,
+                col,
+                fixes: vec![QuickFix {
+                    title: "Select this range".into(),
+                    edits: Vec::new(),
+                    action: Some(FixAction::SelectRange { path: w.path.clone(), from, to }),
+                }],
+                meta: Some(format!("Line {line}")),
+                note: w.note.clone(),
+            });
+        }
+    }
+    out
+}
+
+fn clamp_boundary(text: &str, mut at: usize) -> usize {
+    at = at.min(text.len());
+    while at > 0 && !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
 
 /// What a Typst message is about (drives quick fixes).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1176,5 +1315,51 @@ mod tests {
         );
         let _ = &mut c;
         assert!(out.fixes.iter().all(|f| f.title != "Fix capitalization"), "no false case fix");
+    }
+
+    /// Test provider for the project-warning seam (slice `unfilled` will replace it).
+    struct TestUnfilledProvider;
+
+    impl ProjectWarningProvider for TestUnfilledProvider {
+        fn warnings(&self, ctx: &ProjectWarningContext) -> Vec<ProjectWarning> {
+            let Some(text) = ctx.texts.get("main.typ") else { return Vec::new() };
+            text.match_indices("⟦Service period⟧")
+                .map(|(at, m)| {
+                    ProjectWarning::new("Fill in: Service period", "main.typ", at..at + m.len())
+                        .body("Nobody has typed this yet. It would be printed as it is.")
+                        .note("Used in the certificate.")
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn project_warning_provider_joins_the_list_with_select_range_action() {
+        let text = "= Certificate\n\nThis is to certify that 王小明 served from ⟦Service period⟧.\n";
+        let at = text.find("⟦Service period⟧").unwrap();
+        let mut texts = BTreeMap::new();
+        texts.insert("main.typ".to_string(), text.to_string());
+        let ctx =
+            ProjectWarningContext { root: PathBuf::from("/p"), files: vec!["main.typ".into()], texts, latex: false };
+        let providers: Vec<&dyn ProjectWarningProvider> = vec![&TestUnfilledProvider];
+        let out = project_warning_dtos(&providers, &ctx, 7, 0);
+        assert_eq!(out.len(), 1);
+        let d = &out[0];
+        assert_eq!(d.id, "7-w0");
+        assert_eq!(d.severity, DiagSeverity::Warning);
+        assert_eq!(d.title, "Fill in: Service period");
+        assert_eq!(d.body.as_deref(), Some("Nobody has typed this yet. It would be printed as it is."));
+        assert_eq!(d.note.as_deref(), Some("Used in the certificate."));
+        assert_eq!(d.path.as_deref(), Some("main.typ"));
+        assert_eq!(d.line, 3);
+        assert_eq!(d.meta.as_deref(), Some("Line 3"));
+        // UTF-16 offsets: the CJK name and the two markers are one UTF-16 unit each.
+        let from = text[..at].encode_utf16().count() as u32;
+        let to = from + "⟦Service period⟧".encode_utf16().count() as u32;
+        assert_eq!((d.from, d.to), (from, to));
+        assert_eq!(d.fixes.len(), 1);
+        assert_eq!(d.fixes[0].title, "Select this range");
+        assert!(d.fixes[0].edits.is_empty());
+        assert_eq!(d.fixes[0].action, Some(FixAction::SelectRange { path: "main.typ".into(), from, to }));
     }
 }
