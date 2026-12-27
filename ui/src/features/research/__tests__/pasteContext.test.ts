@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadSyntaxSync } from "~/features/write/syntax";
 import { latexPasteAllowed, notePasteAllowed, pasteAllowedAt, typstPasteAllowed } from "../pasteContext";
+
+beforeAll(() => {
+  loadSyntaxSync(readFileSync(resolve(import.meta.dirname, "../../write/syntax/pkg/typst_syntax_bg.wasm")));
+});
 
 /** Is the caret at `|` (removed from the doc) allowed? */
 const at = (doc: string, allowed: (text: string, offset: number) => boolean) => {
@@ -13,8 +20,14 @@ const note = (doc: string) => at(doc, notePasteAllowed);
 describe("quote paste only in prose (Issue 11 §4)", () => {
   it("allows ordinary Typst prose", () => {
     expect(typst("Khan writes |here.")).toBe(true);
+    expect(typst("Khan writes |.")).toBe(true);
+    expect(typst('"A quote" |here')).toBe(true);
     expect(typst("text @khan2018 |more")).toBe(true);
     expect(typst('#figure(table(columns: 3), caption: [Model.])\n\n|Prose')).toBe(true);
+    // Escapes, URLs and prose inside a content block (#footnote).
+    expect(typst("\\$ and \\# and \\` |here")).toBe(true);
+    expect(typst("https://example.org |here")).toBe(true);
+    expect(typst("#footnote[note |text]")).toBe(true);
   });
 
   it("keeps Typst code, math, comments, cite commands and headings plain", () => {
@@ -30,6 +43,10 @@ describe("quote paste only in prose (Issue 11 §4)", () => {
     expect(typst("See @khan2018[|p. 4] here")).toBe(false);
     expect(typst("See #cite(<khan|2018>) here")).toBe(false);
     expect(typst("= My |Heading")).toBe(false);
+    // Multi-line code and title fields (named-argument content blocks).
+    expect(typst("#show: template.with(\n  |title: [x],\n)")).toBe(false);
+    expect(typst("#show: template.with(\n  title: [|x],\n)")).toBe(false);
+    expect(typst("#set page(\n  |paper: \"a4\",\n)")).toBe(false);
   });
 
   it("keeps LaTeX code, math, comments, cite commands, preamble and title fields plain", () => {

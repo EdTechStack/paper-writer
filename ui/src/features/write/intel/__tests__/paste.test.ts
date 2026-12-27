@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { history, undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { toast } from "~/components/Toast";
 import type { CiteContext, HighlightDto } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
+import { loadSyntaxSync } from "~/features/write/syntax";
 import {
   clearCopiedQuote,
   rememberCopiedQuote,
@@ -12,6 +15,10 @@ import {
   type CopiedQuoteInput,
 } from "~/features/research/copiedQuote";
 import { pasteAsPlainText, quotePasteExtension } from "../paste";
+
+beforeAll(() => {
+  loadSyntaxSync(readFileSync(resolve(import.meta.dirname, "../../../write/syntax/pkg/typst_syntax_bg.wasm")));
+});
 
 const CTX: CiteContext = {
   syntax: "typst",
@@ -309,19 +316,65 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     rememberCopiedQuote(base());
     const view = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p2");
     paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
     expect(await until(() => document.body.textContent?.includes("This quote is from a paper in another project") ?? false)).toBe(true);
     // Nothing inserted yet.
     expect(view.state.doc.toString()).toBe("Khan writes .");
-    const add = [...document.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Add to this project’s library"),
-    )!;
+    const add = [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!;
     add.click();
     expect(await until(() => view.state.doc.toString().includes("@khan2018"))).toBe(true);
     expect(added).toBe(1);
     expect(view.state.doc.toString()).toBe(`Khan writes ${CITED}.`);
   });
 
-  it("never inserts a key that does not resolve (same project)", async () => {
+  it("card anchor follows typing while waiting; Esc inserts nothing; Paste text only inserts plain", async () => {
+    let release: (() => void) | null = null;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) =>
+        a.projectId === "p2"
+          ? new Promise((resolve) => {
+              release = () => resolve([]);
+            })
+          : [{ citekey: "khan2018" }],
+      library_add_to_project: () => 1,
+      citations_context: () => CTX,
+      highlight_create: () => highlight(),
+      highlight_update: () => highlight(),
+    });
+    rememberCopiedQuote(base());
+    const view = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p2");
+    const spy = vi.spyOn(view, "coordsAtPos");
+    paste(view, SOURCE);
+    expect(await until(() => !!release)).toBe(true);
+    view.dispatch({ changes: { from: 0, insert: "First. " } });
+    release!();
+    expect(await until(() => spy.mock.calls.length > 0)).toBe(true);
+    expect(spy).toHaveBeenCalledWith("First. Khan writes ".length);
+    await new Promise((r) => setTimeout(r, 50));
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(view.state.doc.toString()).toBe("First. Khan writes .");
+    expect(activeToasts()).toHaveLength(0);
+
+    // Paste text only inserts the clean text without any citation.
+    clearCopiedQuote();
+    toast.clear();
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) => (a.projectId === "p2" ? [] : [{ citekey: "khan2018" }]),
+    });
+    rememberCopiedQuote(base());
+    const only = editor("Khan writes ", "Khan writes ".length, "chapters/03-retrieval.typ", "p2");
+    paste(only, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("Paste text only")).at(-1)!.click();
+    expect(await until(() => only.state.doc.toString() === `Khan writes ${SOURCE}`)).toBe(true);
+  });
+
+  it("never inserts a key that does not resolve: plain text and why", async () => {
     let contexts = 0;
     mockCommands({
       library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
@@ -334,9 +387,140 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     rememberCopiedQuote(base());
     const view = editor("Khan writes .", "Khan writes ".length);
     paste(view, SOURCE);
-    expect(await until(() => activeToasts().some((t) => t.title === "This paper is not in this project’s library."))).toBe(true);
-    expect(view.state.doc.toString()).toBe("Khan writes .");
+    expect(await until(() => activeToasts().some((t) => t.title === "Pasted as plain text"))).toBe(true);
+    const t = activeToasts().find((x) => x.title === "Pasted as plain text")!;
+    expect(t.meta).toBe("This paper is not in this project’s library.");
+    expect(view.state.doc.toString()).toBe(`Khan writes ${SOURCE}.`);
     expect(contexts).toBe(0);
+  });
+
+  it("inserts plain text with the reason when adding the paper fails or context is missing", async () => {
+    const addFails = true;
+    let contextOk = true;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) => (a.projectId === "p2" ? (addFails ? [] : [{ citekey: "khan2018" }]) : [{ citekey: "khan2018" }]),
+      library_add_to_project: () => 0,
+      citations_context: () => {
+        if (!contextOk) throw new Error("no context");
+        return CTX;
+      },
+    });
+    // Adding the paper failed -> plain text + reason.
+    rememberCopiedQuote(base());
+    const target = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p2");
+    paste(target, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await until(() => document.body.textContent?.includes("Add to this project’s library") ?? false)).toBe(true);
+    [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("Add to this project’s library")).at(-1)!.click();
+    expect(await until(() => target.state.doc.toString() === `Khan writes ${SOURCE}.`)).toBe(true);
+    expect(activeToasts().some((t) => t.title === "Pasted as plain text" && t.meta === "Couldn’t add the paper to this project’s library.")).toBe(true);
+
+    // No citation context -> plain text + reason.
+    toast.clear();
+    clearCopiedQuote();
+    contextOk = false;
+    rememberCopiedQuote(base());
+    const noCtx = editor("Khan writes .", "Khan writes ".length);
+    paste(noCtx, SOURCE);
+    expect(await until(() => noCtx.state.doc.toString() === `Khan writes ${SOURCE}.`)).toBe(true);
+    expect(activeToasts().some((t) => t.title === "Pasted as plain text" && t.meta === "Couldn’t read the citation setup.")).toBe(true);
+  });
+
+  it("maps the insertion range through typing while waiting; different file inserts nothing", async () => {
+    let releaseKey: (() => void) | null = null;
+    let path = "chapters/03-retrieval.typ";
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () =>
+        new Promise((resolve) => {
+          releaseKey = () => resolve([{ citekey: "khan2018" }]);
+        }),
+      citations_context: () => CTX,
+      highlight_create: () => highlight(),
+      highlight_update: () => highlight(),
+    });
+    const ctx = { projectId: "p1", path: () => path, view: () => undefined, rev: () => 1 };
+    const view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc: "Khan writes .",
+        selection: EditorSelection.cursor("Khan writes ".length),
+        extensions: [history(), quotePasteExtension(ctx)],
+      }),
+    });
+    views.push(view);
+    rememberCopiedQuote(base());
+    paste(view, SOURCE);
+    // Typing before the paste target while pages / library / context load.
+    expect(await until(() => !!releaseKey)).toBe(true);
+    view.dispatch({ changes: { from: 0, insert: "First. " } });
+    releaseKey!();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018"))).toBe(true);
+    expect(view.state.doc.toString()).toBe(`First. Khan writes ${CITED}.`);
+
+    // Same view switched to another file while the card / library check waits.
+    clearCopiedQuote();
+    toast.clear();
+    let inTarget = false;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) =>
+        a.projectId === "p2" && !inTarget
+          ? [{ citekey: "other" }]
+          : [{ citekey: "khan2018" }],
+      library_add_to_project: () => {
+        inTarget = true;
+        return 1;
+      },
+      citations_context: () => CTX,
+      highlight_create: () => highlight(),
+      highlight_update: () => highlight(),
+    });
+    rememberCopiedQuote(base());
+    const other = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p2");
+    paste(other, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(await until(() => document.body.textContent?.includes("Add to this project’s library") ?? false)).toBe(true);
+    // Switch file in the same editor while the card was open.
+    path = "chapters/04-evaluation.typ";
+    other.setState(
+      EditorState.create({
+        doc: "Other chapter text",
+        selection: EditorSelection.cursor(0),
+        extensions: [quotePasteExtension(ctx)],
+      }),
+    );
+    [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("Add to this project’s library")).at(-1)!.click();
+    expect(await until(() => activeToasts().some((t) => t.title === "Nothing was pasted"))).toBe(true);
+    expect(other.state.doc.toString()).toBe("Other chapter text");
+  });
+
+  it("second paste of the same copy only adds the usage, no second highlight", async () => {
+    let creates = 0;
+    const updates: string[] = [];
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      citations_context: () => CTX,
+      highlight_create: () => {
+        creates++;
+        return highlight("new-hl");
+      },
+      highlight_update: (a) => {
+        updates.push(a.id as string);
+        return highlight("new-hl");
+      },
+    });
+    rememberCopiedQuote(base());
+    const one = editor("Khan writes ", "Khan writes ".length);
+    paste(one, SOURCE);
+    expect(await until(() => one.state.doc.toString().includes("@khan2018"))).toBe(true);
+    const two = editor("Again ", "Again ".length);
+    paste(two, SOURCE);
+    expect(await until(() => two.state.doc.toString().includes("@khan2018"))).toBe(true);
+    expect(creates).toBe(1);
+    expect(updates).toEqual(["new-hl", "new-hl"]);
   });
 
   it("double quotes inside an inline quote become single ones; block quotes keep them", async () => {

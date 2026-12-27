@@ -6,7 +6,6 @@
  * Math, comments and verbatim bodies never trigger it (`latex/context.ts`).
  */
 import { t } from "~/i18n";
-import { isMac } from "~/lib/platform";
 import { KEY_LABELS } from "~/shell/keyboardMap";
 import { call, commands, type CiteContext, type CiteCandidate } from "~/ipc/client";
 import { citationText, fallbackCiteContext } from "~/features/research/format";
@@ -44,7 +43,7 @@ function row(c: CiteCandidate, context: CiteContext, inside: boolean): Completio
   }
   const cite = citationText({ context, keys: [c.citekey] });
   const prose = hasProseForm(context);
-  const page = isMac ? "with page" : "page";
+  const page = t("write.cite.hintPage");
   const hints = prose
     ? t("write.cite.hintsProse", {
         enter: KEY_LABELS.enter,

@@ -10,7 +10,7 @@ import { notePasteExtension } from "../editor/paste";
 import { listenCopiedQuote } from "../NotesWindow";
 
 const SOURCE = "A letter from an office is never only a message.";
-const FORMATTED = `> “${SOURCE}”\n\n— Khan 2018, p. 4`;
+const FORMATTED = `> “${SOURCE}”\n>\n> — @khan2018, p. 4`;
 
 const base = (over: Partial<CopiedQuoteInput> = {}): CopiedQuoteInput => ({
   projectId: "p1",
@@ -89,7 +89,7 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     const view = editor("Compare with ", "Compare with ".length);
     const ev = paste(view, SOURCE);
     expect(ev.defaultPrevented).toBe(true);
-    expect(await until(() => view.state.doc.toString().includes("Khan 2018, p. 4"))).toBe(true);
+    expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
     expect(view.state.doc.toString()).toBe(`Compare with ${FORMATTED}`);
     expect(view.state.selection.main.head).toBe(`Compare with ${FORMATTED}`.length);
     const t = activeToasts().find((x) => x.title === "Quoted from Khan 2018, p. 4");
@@ -108,7 +108,7 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     rememberCopiedQuote(base());
     const view = editor("Compare with ", "Compare with ".length);
     paste(view, SOURCE);
-    expect(await until(() => view.state.doc.toString().includes("Khan 2018, p. 4"))).toBe(true);
+    expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
     // Type elsewhere after the quote.
     view.dispatch({ changes: { from: view.state.doc.length, insert: " And more." } });
     const action = activeToasts().find((x) => x.actions?.[0]?.label === "Paste as plain text")!;
@@ -145,6 +145,78 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     paste(restarted, SOURCE);
     expect(await until(() => restarted.state.doc.toString() === `Compare with ${SOURCE}`)).toBe(true);
     expect(calls).toBe(0);
+  });
+
+  it("maps the insertion through typing; a destroyed view (other note) inserts nothing", async () => {
+    let release: (() => void) | null = null;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () =>
+        new Promise((resolve) => {
+          release = () => resolve([{ citekey: "khan2018" }]);
+        }),
+    });
+    rememberCopiedQuote(base());
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    expect(await until(() => !!release)).toBe(true);
+    view.dispatch({ changes: { from: 0, insert: "First. " } });
+    release!();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(view.state.doc.toString()).toBe(`First. Compare with ${FORMATTED}`);
+
+    // Switched note while waiting: old view destroyed, nothing inserted there.
+    clearCopiedQuote();
+    toast.clear();
+    release = null;
+    rememberCopiedQuote(base());
+    const gone = editor("Old note ", "Old note ".length);
+    paste(gone, SOURCE);
+    expect(await until(() => !!release)).toBe(true);
+    gone.destroy();
+    release!();
+    expect(await until(() => activeToasts().some((t) => t.title === "Nothing was pasted"))).toBe(true);
+    expect(gone.state.doc.toString()).toBe("Old note ");
+  });
+
+  it("missing key in this project pastes plain text and says why", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [],
+    });
+    rememberCopiedQuote(base());
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    expect(await until(() => view.state.doc.toString() === `Compare with ${SOURCE}`)).toBe(true);
+    expect(activeToasts().some((t) => t.title === "Pasted as plain text" && t.meta === "This paper is not in this project’s library.")).toBe(true);
+  });
+
+  it("a paper from another project asks first and adds it to this project's library", async () => {
+    let added = 0;
+    let inTarget = false;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => (inTarget ? [{ citekey: "khan2018" }] : []),
+      library_add_to_project: (a) => {
+        expect(a.fromProject).toBe("p2");
+        expect(a.toProject).toBe("p1");
+        inTarget = true;
+        added++;
+        return 1;
+      },
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.body.textContent).toContain("This quote is from a paper in another project");
+    expect(view.state.doc.toString()).toBe("Compare with ");
+    [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!
+      .click();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(added).toBe(1);
   });
 
   it("receives the source from the main window's event in the Notes window", async () => {

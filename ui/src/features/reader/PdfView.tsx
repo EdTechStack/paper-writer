@@ -15,6 +15,7 @@ import type { AnimationPlaybackControls } from "motion";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import {
+  citationContextMissingToast,
   citationPages,
   citationText,
   citeTarget,
@@ -54,7 +55,7 @@ import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
 import { SelectionPill } from "./SelectionPill";
-import { clampDrag, hitTestWord, selectionPageRange } from "./selection";
+import { areaCopyKey, clampDrag, hitTestWord, selectionPageRange } from "./selection";
 import type { ReaderState } from "./state";
 import { lastColor, setLastColor, type PaperStore } from "./store";
 import { contextOf, pageText, wordsOf, type Word } from "./textLayer";
@@ -633,10 +634,13 @@ export function PdfView(props: PdfViewProps) {
     const detail = props.store.detail().data;
     const target = await citeTarget(props.store.projectId);
     const context = target ? await loadCitationContext(props.store.projectId, target.path) : null;
+    if (!context) {
+      // Never put an unresolved @key on the clipboard (wrong syntax in LaTeX).
+      citationContextMissingToast();
+      return;
+    }
     const pages = await citationPages(props.store.projectId, h.citekey, h.page);
-    const text = context
-      ? citationText({ context, keys: [h.citekey], pages, quote: null })
-      : `@${h.citekey}`;
+    const text = citationText({ context, keys: [h.citekey], pages, quote: null });
     try {
       await navigator.clipboard?.writeText(text);
     } catch {
@@ -808,7 +812,7 @@ export function PdfView(props: PdfViewProps) {
   // ⌘C on a selected area highlight copies its citation only.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "c") return;
+      if (!areaCopyKey(e)) return;
       const p = pill();
       if (p?.kind !== "existing") return;
       const sel = window.getSelection();

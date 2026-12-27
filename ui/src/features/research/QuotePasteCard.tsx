@@ -3,7 +3,7 @@
  * board 18D side frame). Nothing is inserted until the user chooses: add the paper
  * to this project's library (so the key resolves), paste text only, or Esc.
  */
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { Button, Popover, overlayRoot } from "~/components";
 import { t } from "~/i18n";
@@ -27,32 +27,37 @@ function choose(choice: QuoteCardChoice) {
 }
 
 function QuoteCardHost() {
+  // Keep the last card while the popover plays its exit; the `open` flag closes it.
+  const [shown, setShown] = createSignal<CardState | null>(null);
+  createEffect(() => {
+    const c = card();
+    if (c) setShown(c);
+  });
+  const data = () => card() ?? shown();
   return (
-    <Show when={card()}>
-      {(c) => (
-        <Popover
-          open={!!card()}
-          onClose={() => choose("cancel")}
-          anchor={() => c().anchor}
-          placement="bottom-start"
-          material="plain"
-          width={460}
-          label={t("research.quote.otherProjectTitle")}
-        >
-          <div class={s.card}>
-            <div class={s.title}>{t("research.quote.otherProjectTitle")}</div>
-            <div class={s.body}>{crossProjectBody(c().source)}</div>
-            <div class={s.actions}>
-              <Button variant="primary" onClick={() => choose("add")}>
-                {t("research.quote.addToLibrary")}
-              </Button>
-              <Button variant="secondary" onClick={() => choose("plain")}>
-                {t("research.quote.pasteTextOnly")}
-              </Button>
-            </div>
+    <Show when={shown()}>
+      <Popover
+        open={!!card()}
+        onClose={() => choose("cancel")}
+        anchor={() => data()?.anchor ?? null}
+        placement="bottom-start"
+        material="plain"
+        width={460}
+        label={t("research.quote.otherProjectTitle")}
+      >
+        <div class={s.card}>
+          <div class={s.title}>{t("research.quote.otherProjectTitle")}</div>
+          <div class={s.body}>{data() ? crossProjectBody(data()!.source) : ""}</div>
+          <div class={s.actions}>
+            <Button variant="primary" onClick={() => choose("add")}>
+              {t("research.quote.addToLibrary")}
+            </Button>
+            <Button variant="secondary" onClick={() => choose("plain")}>
+              {t("research.quote.pasteTextOnly")}
+            </Button>
           </div>
-        </Popover>
-      )}
+        </div>
+      </Popover>
     </Show>
   );
 }

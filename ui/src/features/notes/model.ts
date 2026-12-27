@@ -199,20 +199,39 @@ export function citedLine(text: string, key: string): number | null {
   return line;
 }
 
-/** The first blockquote of a markdown body, unwrapped (Insert quote without a stored highlight). */
-export function firstQuote(body: string): string | null {
+/** The source line inside a pasted quote block: `— @khan2018, p. 4`. */
+const QUOTE_SOURCE = /^—\s+@([A-Za-z][\w:.-]*)(?:,\s*(.+))?$/;
+
+/** Lines of the first blockquote (without the `> ` prefix). */
+function firstBlockquoteLines(body: string): string[] {
   const lines = body.split("\n");
   const start = lines.findIndex((l) => /^\s{0,3}>/.test(l));
-  if (start < 0) return null;
+  if (start < 0) return [];
   const out: string[] = [];
   for (let i = start; i < lines.length && /^\s{0,3}>/.test(lines[i]!); i++)
     out.push(lines[i]!.replace(/^\s{0,3}>\s?/, ""));
+  return out;
+}
+
+/** The first blockquote of a markdown body, unwrapped (Insert quote without a stored highlight). */
+export function firstQuote(body: string): string | null {
+  const out = firstBlockquoteLines(body).filter((l) => !QUOTE_SOURCE.test(l.trim()));
+  if (!out.length) return null;
   const text = out
     .join(" ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^[“"]|[”"]$/g, "");
   return text || null;
+}
+
+/** Cite key and printed page of a pasted quote block (`> — @key, p. 4`). */
+export function noteQuoteSource(body: string): { citekey: string; page: string | null } | null {
+  for (const line of firstBlockquoteLines(body)) {
+    const m = QUOTE_SOURCE.exec(line.trim());
+    if (m) return { citekey: m[1]!, page: m[2]?.trim() || null };
+  }
+  return null;
 }
 
 /** Project label in All Notes (00H "Master's Thesis", like the sidebar): the kind, else the title. */

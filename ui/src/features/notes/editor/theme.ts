@@ -102,6 +102,14 @@ export const noteTheme = EditorView.theme({
     backgroundRepeat: "no-repeat",
   },
   ".cm-md-quote-first": { borderTopLeftRadius: "2px" },
+  // Source line inside a pasted quote block: "@key, p. 4" blue, sans, inside the bar.
+  ".cm-md-quote-attr": {
+    fontFamily: "var(--f-ui)",
+    fontSize: "12px",
+    lineHeight: "18px",
+    fontWeight: "var(--w-medium)",
+    color: "var(--c-accent)",
+  },
   ".cm-md-attr": {
     paddingLeft: "var(--note-quote-indent, 17px)",
     paddingTop: "6px",
@@ -117,14 +125,6 @@ export const noteTheme = EditorView.theme({
     flexDirection: "column",
   },
   ".cm-md-attr-key": { color: "var(--c-accent)", fontFamily: "var(--f-code)", fontSize: "11.5px" },
-  ".cm-md-attr-line": {
-    color: "var(--c-accent)",
-    fontFamily: "var(--f-ui)",
-    fontSize: "12px",
-    lineHeight: "16px",
-    fontWeight: "var(--w-medium)",
-    paddingLeft: "var(--note-quote-indent, 17px) !important",
-  },
   ".cm-md-attr-verify": { paddingTop: "8px", paddingBottom: "4px" },
   ".cm-md-verify": {
     display: "inline-flex",

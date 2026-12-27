@@ -32,6 +32,12 @@ impl SyntaxTree {
         self.0.highlight(from, to)
     }
 
+    /// True when the byte offset sits in prose (not code, raw, math, comment, heading, ref or a named-arg block).
+    #[wasm_bindgen(js_name = proseAt)]
+    pub fn prose_at(&self, byte: usize) -> bool {
+        self.0.prose_at(byte)
+    }
+
     /// `[from, to]*` foldable ranges (heading sections and multi-line blocks).
     #[wasm_bindgen(js_name = foldRanges)]
     pub fn fold_ranges(&self) -> Vec<u32> {

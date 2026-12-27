@@ -3,6 +3,9 @@
  * key resolution, saving the highlight (C5), and the toast action that turns
  * the insertion back into plain text (also after typing elsewhere).
  */
+import type { EditorView } from "@codemirror/view";
+import { toast } from "~/components";
+import { t } from "~/i18n";
 import { call, commands } from "~/ipc/client";
 import { peekDoc } from "~/features/write/docs";
 import type { CopiedQuote } from "./copiedQuote";
@@ -19,9 +22,26 @@ export async function addPaperToProject(source: CopiedQuote, targetProjectId: st
   return r.ok;
 }
 
+/** The highlight this copy already created / copied, per target project. */
+const createdHighlights = new WeakMap<CopiedQuote, Map<string, string>>();
+
+function highlightIn(source: CopiedQuote, projectId: string): string | null {
+  const fromSource = source.projectId === projectId ? source.highlightId : null;
+  return fromSource ?? createdHighlights.get(source)?.get(projectId) ?? null;
+}
+
+function rememberHighlight(source: CopiedQuote, projectId: string, id: string): void {
+  let map = createdHighlights.get(source);
+  if (!map) {
+    map = new Map();
+    createdHighlights.set(source, map);
+  }
+  map.set(projectId, id);
+}
+
 /**
  * Save the highlight in the target project's paper and record the insertion
- * ("Used in Ch 3 · §3.1"); for an existing highlight only add the usage.
+ * ("Used in Ch 3 · §3.1"); the same copy pasted again only adds the usage.
  */
 export async function saveQuoteHighlight(
   targetProjectId: string,
@@ -30,12 +50,14 @@ export async function saveQuoteHighlight(
   inserted: string,
   line: number,
 ): Promise<boolean> {
-  if (source.highlightId && source.projectId === targetProjectId) {
+  const usedIn = { file: path, quote: { exact: inserted.slice(0, 80), prefix: "", suffix: "" }, line_hint: line };
+  const existing = highlightIn(source, targetProjectId);
+  if (existing) {
     const r = await call(
-      commands.highlightUpdate(targetProjectId, source.citekey, source.highlightId, {
+      commands.highlightUpdate(targetProjectId, source.citekey, existing, {
         color: null,
         note: null,
-        add_used_in: { file: path, quote: { exact: inserted.slice(0, 80), prefix: "", suffix: "" }, line_hint: line },
+        add_used_in: usedIn,
       }),
     );
     return r.ok;
@@ -52,11 +74,12 @@ export async function saveQuoteHighlight(
     note: null,
   }));
   if (!created.ok) return false;
+  rememberHighlight(source, targetProjectId, created.data.id);
   const upd = await call(
     commands.highlightUpdate(targetProjectId, source.citekey, created.data.id, {
       color: null,
       note: null,
-      add_used_in: { file: path, quote: { exact: inserted.slice(0, 80), prefix: "", suffix: "" }, line_hint: line },
+      add_used_in: usedIn,
     }),
   );
   return upd.ok;
@@ -122,7 +145,64 @@ export async function replaceInsertedQuote(
   return r.ok;
 }
 
-/** Fallback context for the source project's citation when only a clipboard citation is needed. */
-export function isAreaSource(source: CopiedQuote): boolean {
-  return source.area || !source.text;
+// ── Shared editor helpers (manuscript and notes) ─────────────────────────────
+
+let plainPaste = false;
+let plainTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Remember ⇧⌘V / Ctrl+Shift+V until the paste event arrives. */
+export function trackPlainPasteKey(event: KeyboardEvent): void {
+  if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "v") {
+    plainPaste = true;
+    clearTimeout(plainTimer);
+    plainTimer = setTimeout(() => (plainPaste = false), 250);
+  } else if (!event.metaKey && !event.ctrlKey) {
+    plainPaste = false;
+  }
+}
+
+/** True once for the paste event after ⇧⌘V. */
+export function consumePlainPaste(): boolean {
+  const v = plainPaste;
+  plainPaste = false;
+  return v;
+}
+
+/** Viewport anchor of a caret position (safe when layout is not measured). */
+export function anchorAt(view: EditorView, pos: number) {
+  try {
+    const c = view.coordsAtPos(pos);
+    if (c) return { x: c.left, y: c.bottom, width: 1, height: 1 };
+  } catch {
+    // Layout is not measured yet (tests / hidden editor): fall back to a safe spot.
+  }
+  return { x: 80, y: 80, width: 1, height: 1 };
+}
+
+/** Replace `from..to` with plain text as one paste transaction; cursor behind it. */
+export function insertPlainText(view: EditorView, from: number, to: number, text: string): number {
+  const at = Math.min(from, view.state.doc.length);
+  const end = Math.min(Math.max(to, at), view.state.doc.length);
+  view.dispatch({
+    changes: { from: at, to: end, insert: text },
+    selection: { anchor: at + text.length },
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  view.focus();
+  return at;
+}
+
+/** Pasting plain text because the citation cannot be built — say why. */
+export function toastPlainWithoutCitation(meta: string): void {
+  toast.show({ title: t("research.quote.plainDone"), meta, tone: "info" });
+}
+
+/** The view changed file / note while the paste was waiting: nothing was inserted. */
+export function toastPasteRangeLost(): void {
+  toast.show({
+    title: t("research.quote.docChangedTitle"),
+    meta: t("research.quote.docChangedMeta"),
+    tone: "info",
+  });
 }

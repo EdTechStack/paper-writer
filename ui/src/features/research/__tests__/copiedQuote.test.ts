@@ -95,7 +95,7 @@ describe("copied quote memory (Issue 11 §4)", () => {
   it("notes get their own quote format with paper and page", async () => {
     mockCommands({ library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }) });
     const s = await resolveCopiedQuote(rememberCopiedQuote(base()))!;
-    expect(noteQuoteMarkdown(s!)).toBe("> “A letter from an office is never only a message.”\n\n— Khan 2018, p. 4");
+    expect(noteQuoteMarkdown(s!)).toBe("> “A letter from an office is never only a message.”\n>\n> — @khan2018, p. 4");
   });
 
   it("adopts the main window's event in the Notes window", () => {

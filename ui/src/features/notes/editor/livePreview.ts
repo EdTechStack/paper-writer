@@ -227,12 +227,23 @@ function build(state: EditorState): Built {
           const last = doc.lineAt(n.to).number;
           for (let ln = first; ln <= last; ln++) {
             const l = doc.line(ln);
+            const sourceLine = /^\s{0,3}>\s*—\s+@[A-Za-z]/.test(l.text);
             const cls = ["cm-md-quote"];
+            if (sourceLine) cls.push("cm-md-quote-attr");
             if (ln === first) cls.push("cm-md-quote-first");
             if (ln === last) cls.push("cm-md-quote-last");
             const attrs =
               !firstQuoteDone && attribution ? { style: `--quote-bar: ${attribution.color}` } : undefined;
             deco.push(Decoration.line({ class: cls.join(" "), attributes: attrs }).range(l.from));
+            // The source line shows "@key, p. 4" (no em dash) inside the quote bar.
+            if (sourceLine && !isActive(l.from)) {
+              const m = /^(\s{0,3}>\s*)—\s+/.exec(l.text);
+              if (m) {
+                const from = l.from + m[1]!.length;
+                deco.push(hidden.range(from, from + 2));
+                atomic.push(hidden.range(from, from + 2));
+              }
+            }
           }
           if (!firstQuoteDone && attribution && attribution.mode !== "bar") {
             deco.push(
@@ -331,18 +342,6 @@ function build(state: EditorState): Built {
       return;
     },
   });
-
-  // Attribution line of a pasted quote ("— Khan 2018, p. 4") under its blockquote.
-  for (let ln = 2; ln <= doc.lines; ln++) {
-    const l = doc.line(ln);
-    if (!/^— /.test(l.text)) continue;
-    const prev = doc.line(ln - 1);
-    const prev2 = ln >= 3 ? doc.line(ln - 2) : null;
-    const afterQuote =
-      /^\s{0,3}>/.test(prev.text) ||
-      (prev.text.trim() === "" && !!prev2 && /^\s{0,3}>/.test(prev2.text));
-    if (afterQuote) deco.push(line("cm-md-attr-line").range(l.from));
-  }
 
   // Blank lines take the design's block spacing: 6 px under a heading (07A "Why it
   // matters for RQ2" → bullets), 11 px between two lists (bullets → checklist).

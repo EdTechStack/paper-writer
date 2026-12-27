@@ -61,7 +61,7 @@ Click into the manuscript and press **⌘V**. If the clipboard still holds that 
 
 Paste as plain text everywhere else, or always with **⇧⌘V** (**Ctrl+Shift+V**): code, math, comments, cite commands, the LaTeX preamble, title fields, search fields and other apps. A copied area highlight pastes only its citation with its page. If the paper belongs to another project, Paper Writer asks first: **Add to this project's library** adds the paper so the citation resolves, **Paste text only** inserts the sentence without a citation, and **Esc** cancels.
 
-Pasting into a note (main window or Notes window) uses the note's own quote format with the paper and page. The Notes window receives the copied source from the main window, so the same paste works there. The copied source lives in memory only; after a restart the clipboard is plain text.
+Pasting into a note (main window or Notes window) uses the note's own quote format with the paper and page. The quote block ends with the paper's cite key and page, for example `> — @khan2018, p. 4`; **Insert quote** in the note uses that key and page again and leaves the source line out of the quoted text. The Notes window receives the copied source from the main window, so the same paste works there. The copied source lives in memory only; after a restart the clipboard is plain text.
 
 ## Quote a highlight in the manuscript
 

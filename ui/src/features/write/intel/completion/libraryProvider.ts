@@ -17,7 +17,6 @@ import { call, commands, events, inTauri, type CiteCandidate, type CiteContext }
 import { citationText, fallbackCiteContext } from "~/features/research/format";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
-import { isMac } from "~/lib/platform";
 import { KEY_LABELS } from "~/shell/keyboardMap";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { rankMatches } from "./fuzzy";
@@ -30,7 +29,7 @@ export const LIBRARY_GROUP = "From your Library";
 export const LIBRARY_HINTS = t("write.cite.hintsProse", {
   enter: KEY_LABELS.enter,
   pageCite: KEY_LABELS.altEnter,
-  page: isMac ? "with page" : "page",
+  page: t("write.cite.hintPage"),
   quote: KEY_LABELS.modEnter,
   sentence: KEY_LABELS.shiftEnter,
 });

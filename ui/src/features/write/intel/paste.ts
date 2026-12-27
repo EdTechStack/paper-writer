@@ -1,8 +1,8 @@
 /**
  * Quote paste in the manuscript editor (Issue 11 §4). CodeMirror's paste event
- * is intercepted only when the clipboard still holds the clean text copied in
- * the reader and the caret is in prose; everything else stays plain text
- * (⇧⌘V, code, math, comments, cite commands, preamble, title fields, search).
+ * is intercepted when the clipboard still holds text copied in the reader:
+ * prose gets quote + citation, everything else (⇧⌘V, code, math, comments,
+ * cite commands, preamble, title fields, search) stays plain text.
  */
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -18,40 +18,28 @@ import {
   type CopiedQuote,
 } from "~/features/research/copiedQuote";
 import { citationText } from "~/features/research/format";
-import { pasteAllowedAt } from "~/features/research/pasteContext";
+import { ensureSyntaxLoaded, pasteAllowedAt } from "~/features/research/pasteContext";
+import {
+  pasteRangeExtension,
+  pasteRangeLive,
+  releasePasteRange,
+  trackPasteRange,
+  type TrackedPasteRange,
+} from "~/features/research/pasteRange";
 import {
   addPaperToProject,
+  anchorAt,
+  consumePlainPaste,
+  insertPlainText,
   keyResolves,
   replaceInsertedQuote,
   saveQuoteHighlight,
+  toastPasteRangeLost,
+  toastPlainWithoutCitation,
+  trackPlainPasteKey,
 } from "~/features/research/quotePaste";
 import { askAddToLibrary } from "~/features/research/QuotePasteCard";
 import type { EditorContext } from "../seams";
-
-let plainPaste = false;
-let plainTimer: ReturnType<typeof setTimeout> | undefined;
-
-function markPlainPaste() {
-  plainPaste = true;
-  clearTimeout(plainTimer);
-  plainTimer = setTimeout(() => (plainPaste = false), 250);
-}
-
-function takePlainPaste(): boolean {
-  const v = plainPaste;
-  plainPaste = false;
-  return v;
-}
-
-function anchorAt(view: EditorView, pos: number) {
-  try {
-    const c = view.coordsAtPos(pos);
-    if (c) return { x: c.left, y: c.bottom, width: 1, height: 1 };
-  } catch {
-    // Layout is not measured yet (tests / hidden editor): fall back to a safe spot.
-  }
-  return { x: 80, y: 80, width: 1, height: 1 };
-}
 
 /** The toast action: replace exactly what we inserted with the plain quote text. */
 export async function pasteAsPlainText(
@@ -73,107 +61,117 @@ export async function pasteAsPlainText(
   return ok;
 }
 
+const stillThere = (view: EditorView, tracked: TrackedPasteRange, ctx: EditorContext, path: string) =>
+  pasteRangeLive(view, tracked) && ctx.path() === path;
+
 async function insertManuscriptQuote(
   view: EditorView,
   ctx: EditorContext,
   source: CopiedQuote,
-  from: number,
-  to: number,
+  tracked: TrackedPasteRange,
+  path: string,
 ) {
   const targetProject = ctx.projectId;
-  const path = ctx.path();
-  let resolved = (await resolveCopiedQuote(source)) ?? source;
-  const exists = await keyResolves(targetProject, resolved.citekey);
-  if (!exists) {
-    if (resolved.projectId === targetProject) {
-      toast.show({ title: t("research.quote.notInLibrary"), tone: "error" });
-      return;
+  try {
+    let resolved = (await resolveCopiedQuote(source)) ?? source;
+    if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+    const exists = await keyResolves(targetProject, resolved.citekey);
+    if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+    let plainReason: string | null = null;
+    if (!exists) {
+      if (resolved.projectId === targetProject) {
+        plainReason = t("research.quote.notInLibrary");
+      } else {
+        const choice = await askAddToLibrary(anchorAt(view, tracked.from), resolved);
+        if (choice === "cancel") return;
+        if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+        if (choice === "plain") {
+          insertPlainText(view, tracked.from, tracked.to, plainInsertion(resolved));
+          return;
+        }
+        const added = await addPaperToProject(resolved, targetProject);
+        if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+        if (!added || !(await keyResolves(targetProject, resolved.citekey))) {
+          plainReason = t("research.quote.reasonAddFailed");
+        } else {
+          resolved = (await resolveCopiedQuote(resolved)) ?? resolved;
+        }
+      }
     }
-    const choice = await askAddToLibrary(anchorAt(view, from), resolved);
-    if (choice === "cancel") return;
-    if (choice === "plain") {
-      insertPlain(view, resolved, from, to);
-      return;
+    if (plainReason === null) {
+      const context = await loadCitationContext(targetProject, path);
+      if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+      if (!context) {
+        plainReason = t("research.quote.reasonNoContext");
+      } else {
+        const text = citationText({
+          context,
+          keys: [resolved.citekey],
+          pages: resolved.pages,
+          quote: resolved.area ? null : resolved.text,
+          form: "normal",
+        });
+        const from = tracked.from;
+        const line = view.state.doc.lineAt(Math.min(from, view.state.doc.length)).number;
+        const at = insertPlainText(view, tracked.from, tracked.to, text);
+        const saved = await saveQuoteHighlight(targetProject, resolved, path, text, line);
+        toast.show({
+          title: quoteToastTitle(resolved, context),
+          meta: saved ? t("research.quote.highlightSaved") : undefined,
+          actions: [
+            {
+              label: t("research.quote.pastePlain"),
+              onClick: () => void pasteAsPlainText(resolved, targetProject, path, at, text),
+            },
+          ],
+        });
+        return;
+      }
     }
-    const added = await addPaperToProject(resolved, targetProject);
-    if (!added || !(await keyResolves(targetProject, resolved.citekey))) {
-      toast.show({ title: t("research.quote.couldntAdd"), tone: "error" });
-      return;
-    }
-    resolved = (await resolveCopiedQuote(resolved)) ?? resolved;
+    if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+    insertPlainText(view, tracked.from, tracked.to, plainInsertion(resolved));
+    toastPlainWithoutCitation(plainReason);
+  } finally {
+    releasePasteRange(view, tracked);
   }
-  const context = await loadCitationContext(targetProject, path);
-  if (!context) {
-    toast.show({ title: t("research.quote.notInLibrary"), tone: "error" });
-    return;
-  }
-  const text = citationText({
-    context,
-    keys: [resolved.citekey],
-    pages: resolved.pages,
-    quote: resolved.area ? null : resolved.text,
-    form: "normal",
-  });
-  const at = Math.min(from, view.state.doc.length);
-  const end = Math.min(Math.max(to, at), view.state.doc.length);
-  const line = view.state.doc.lineAt(at).number;
-  view.dispatch({
-    changes: { from: at, to: end, insert: text },
-    selection: { anchor: at + text.length },
-    userEvent: "input.paste",
-    scrollIntoView: true,
-  });
-  view.focus();
-  const saved = await saveQuoteHighlight(targetProject, resolved, path, text, line);
-  toast.show({
-    title: quoteToastTitle(resolved, context),
-    meta: saved ? t("research.quote.highlightSaved") : undefined,
-    actions: [
-      {
-        label: t("research.quote.pastePlain"),
-        onClick: () => void pasteAsPlainText(resolved, targetProject, path, at, text),
-      },
-    ],
-  });
-}
-
-function insertPlain(view: EditorView, source: CopiedQuote, from: number, to: number) {
-  const at = Math.min(from, view.state.doc.length);
-  const end = Math.min(Math.max(to, at), view.state.doc.length);
-  const text = plainInsertion(source);
-  view.dispatch({
-    changes: { from: at, to: end, insert: text },
-    selection: { anchor: at + text.length },
-    userEvent: "input.paste",
-    scrollIntoView: true,
-  });
-  view.focus();
 }
 
 /** CodeMirror extension for `.typ` / `.tex` manuscript editors. */
 export function quotePasteExtension(ctx: EditorContext): Extension {
-  return EditorView.domEventHandlers({
-    keydown(event) {
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "v") {
-        markPlainPaste();
-      } else if (!event.metaKey && !event.ctrlKey) {
-        plainPaste = false;
-      }
-      return false;
-    },
-    paste(event, view) {
-      const data = event.clipboardData;
-      const text = data?.getData("text/plain") ?? "";
-      if (takePlainPaste()) return false;
-      const source = copiedQuote();
-      if (!source || !clipboardMatches(source, text)) return false;
-      const path = ctx.path();
-      if (!path.endsWith(".typ") && !path.endsWith(".tex")) return false;
-      const sel = view.state.selection.main;
-      if (!pasteAllowedAt(view.state.doc.toString(), sel.from, path)) return false;
-      event.preventDefault();
-      void insertManuscriptQuote(view, ctx, source, sel.from, sel.to);
-      return true;
-    },
-  });
+  return [
+    pasteRangeExtension(),
+    EditorView.domEventHandlers({
+      keydown(event) {
+        trackPlainPasteKey(event);
+        return false;
+      },
+      paste(event, view) {
+        const data = event.clipboardData;
+        const text = data?.getData("text/plain") ?? "";
+        if (consumePlainPaste()) return false;
+        const source = copiedQuote();
+        if (!source || !clipboardMatches(source, text)) return false;
+        const path = ctx.path();
+        if (!path.endsWith(".typ") && !path.endsWith(".tex")) return false;
+        const sel = view.state.selection.main;
+        event.preventDefault();
+        const tracked = trackPasteRange(view, sel.from, sel.to);
+        void (async () => {
+          const syntaxReady = path.endsWith(".typ") ? await ensureSyntaxLoaded() : true;
+          const allowed =
+            syntaxReady && stillThere(view, tracked, ctx, path)
+              ? pasteAllowedAt(view.state.doc.toString(), tracked.from, path)
+              : false;
+          if (!allowed) {
+            if (stillThere(view, tracked, ctx, path)) insertPlainText(view, tracked.from, tracked.to, text);
+            else toastPasteRangeLost();
+            releasePasteRange(view, tracked);
+            return;
+          }
+          await insertManuscriptQuote(view, ctx, source, tracked, path);
+        })();
+        return true;
+      },
+    }),
+  ];
 }

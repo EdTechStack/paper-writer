@@ -229,17 +229,20 @@ export function quoteToastTitle(source: CopiedQuote, context?: CiteContext | nul
     : t("research.quote.toastNoPage", { source: source.paperShort });
 }
 
-/** The note's own quote format: a Markdown quote with its paper and page below. */
+/**
+ * The note's own quote format: the quote block ends with the source key and
+ * page (`> — @khan2018, p. 4`), so "Insert quote" can cite it again.
+ */
 export function noteQuoteMarkdown(source: CopiedQuote): string {
   const page = pageLabelForSource(source);
-  const attribution = page ? `${source.paperShort}, ${page}` : source.paperShort;
-  if (source.area || !source.text) return `— ${attribution}`;
-  return `> “${source.text}”\n\n— ${attribution}`;
+  const attribution = page ? `@${source.citekey}, ${page}` : `@${source.citekey}`;
+  if (source.area || !source.text) return `> — ${attribution}`;
+  return `> “${source.text}”\n>\n> — ${attribution}`;
 }
 
 /** Plain text inserted by "Paste as plain text": the clean quote, no citation/attribution. */
 export function plainInsertion(source: CopiedQuote): string {
-  return source.text;
+  return source.text || source.clipboard;
 }
 
 /** Data for the cross-project card ("Add to this project’s library"). */
@@ -249,9 +252,4 @@ export function crossProjectBody(source: CopiedQuote): string {
     source: source.paperShort,
     project: source.sourceProjectTitle,
   });
-}
-
-/** Compare two texts after PDF normalization (also strips Windows line ends). */
-export function sameQuoteText(a: string, b: string): boolean {
-  return normalizeQuote(a) === normalizeQuote(b);
 }

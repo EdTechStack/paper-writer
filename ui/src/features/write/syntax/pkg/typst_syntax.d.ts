@@ -26,6 +26,10 @@ export class SyntaxTree {
      */
     outline(): string;
     /**
+     * True when the byte offset sits in prose (not code, raw, math, comment, heading, ref or a named-arg block).
+     */
+    proseAt(byte: number): boolean;
+    /**
      * Replace the whole text (cheap when most of it is unchanged).
      */
     replace(text: string): void;
@@ -57,6 +61,7 @@ export interface InitOutput {
     readonly syntaxtree_highlight: (a: number, b: number, c: number) => [number, number];
     readonly syntaxtree_len: (a: number) => number;
     readonly syntaxtree_outline: (a: number) => [number, number];
+    readonly syntaxtree_proseAt: (a: number, b: number) => number;
     readonly syntaxtree_replace: (a: number, b: number, c: number) => void;
     readonly syntaxtree_text: (a: number) => [number, number];
     readonly syntaxtree_utf16ToByte: (a: number, b: number) => number;
