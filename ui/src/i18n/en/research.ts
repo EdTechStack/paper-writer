@@ -123,6 +123,7 @@ export const research = {
   "research.quote.pasteTextOnly": "Paste text only",
   "research.quote.couldntAdd": "Couldn’t add the paper",
   "research.quote.notInLibrary": "This paper is not in this project’s library.",
+  "research.quote.anotherProject": "another project",
   "research.quote.areaHighlight": "Area highlight",
   "research.quote.pdfPage": "PDF page {page}",
   "research.quote.pdfPages": "PDF pages {from}–{to}",

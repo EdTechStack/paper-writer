@@ -13,13 +13,20 @@ Paper Writer keeps your citations tied to your library. Each paper has a cite ke
 In **Manuscript**, type `@` and the first letters of an author, title or key. A list of papers from your library appears.
 
 - Press **↩** to insert `@key`.
-- Press **⌥↩** to insert a page reference such as `@key[p. 4]`.
-- Press **⌘↩** to pick a highlight and insert it as a quote.
+- Press **⌥↩** to insert a page reference such as `@key[p. 4]` (on Windows and Linux `Alt+Enter`; “with page” shortens to “page”).
+- Press **⌘↩** to pick a highlight and insert it as a quote (**Ctrl+Enter** on Windows and Linux).
+- Press **⇧↩** to cite inside the sentence, for example `#cite(<key>, form: "prose")`, `\textcite{key}` with biblatex or `\citet{key}` with natbib (**Shift+Enter** on Windows and Linux). This reads as “Khan (2018)”. Plain BibTeX has no command for a name in the sentence, so there is no fourth hint and **⇧↩** does nothing.
 - With a paper highlighted in the list, **Open** shows the paper in the reader.
+
+The footer of the picker shows the key hints for the selected row, using the key names of your computer. The picker never inserts a key that does not resolve: if a copied quote is from a paper in another project's library, add it to this project first.
 
 LaTeX projects get the command your document actually uses: `\autocite{key}` with biblatex, `\citep{key}` with natbib, and `\cite{key}` with plain BibTeX. Pages are written the way the style expects: biblatex takes the bare number (it adds “p.” or “S.” itself, in the document language), while natbib and plain BibTeX take the labelled or bare page the style asks for, such as `p. 4` / `p. 4–5` in English and `S. 4` in German.
 
 The quote uses `\enquote{…}` when the document loads csquotes; otherwise it uses TeX quotes. A passage of 40 words or more becomes a block quote (`quote` environment in LaTeX, `quote` in Typst). Double quotes inside an inline quote become single ones.
+
+Typing `@` in LaTeX works the same way: the same library group and key hints appear, with the citation command of the document's bibliography package. In plain BibTeX the picker shows three hints; biblatex and natbib add **⇧↩** for a citation inside the sentence.
+
+Copying a sentence in the reader and pressing **⌘V** in the manuscript inserts a quote with its citation and printed page; see [Notes and highlights](notes-and-highlights.md#copy-a-sentence-and-paste-it-with-its-citation).
 
 The preview uses the real reference from your library, so a typo in a key shows up as an unresolved citation right away.
 

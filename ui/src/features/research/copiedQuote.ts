@@ -196,7 +196,7 @@ export function resolveCopiedQuote(source: CopiedQuote | null): Promise<CopiedQu
 /** Project title helper for the cross-project card. */
 export function projectTitle(projectId: string): string {
   const p = projectById(projectId);
-  return p?.short_title ?? p?.title ?? "another project";
+  return p?.short_title ?? p?.title ?? t("research.quote.anotherProject");
 }
 
 /** True when the clipboard still holds the clean text we copied (Windows line ends OK). */
