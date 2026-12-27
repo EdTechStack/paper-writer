@@ -92,6 +92,8 @@ pub struct AppState {
     pub vcs: Arc<crate::services::vcs::VcsState>,
     /// Issue 7: in-app updates (state machine, scheduler, demo states).
     pub updater: Arc<crate::services::updater::UpdaterService>,
+    /// Issue 11: New Project live preview (warm engine + scratch folder).
+    pub new_project_preview: Arc<crate::services::new_project_preview::PreviewState>,
     notifier: OnceLock<Arc<dyn Notifier>>,
 }
 
@@ -131,6 +133,8 @@ impl AppState {
             cli.screen.as_deref(),
             settings.general.last_update_check.clone(),
         ));
+        let new_project_preview =
+            Arc::new(crate::services::new_project_preview::PreviewState::new(paths.cache.clone()));
         Ok(Self {
             cli,
             paths,
@@ -154,6 +158,7 @@ impl AppState {
             diff: Arc::default(),
             vcs,
             updater,
+            new_project_preview,
             notifier: OnceLock::new(),
         })
     }

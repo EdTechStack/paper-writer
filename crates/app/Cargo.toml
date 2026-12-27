@@ -57,6 +57,7 @@ vcs.workspace = true
 tw-demo.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+base64 = "0.22"
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -95,7 +96,6 @@ rusqlite.workspace = true
 # Updater endpoint test: a mock Tauri app + a real minisign key pair.
 tauri = { workspace = true, features = ["test"] }
 minisign = "0.7"
-base64 = "0.22"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Same versions Tauri/wry already link (no duplicate objc runtimes). Used for the

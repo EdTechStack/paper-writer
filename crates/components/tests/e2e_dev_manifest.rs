@@ -189,6 +189,12 @@ async fn install_scaffold_compile_all_variants() {
                 language: lang,
                 location: None,
                 github: None,
+                citation_style: None,
+                body_font: None,
+                body_size: None,
+                parts: None,
+                page_limit: None,
+                abstract_languages: None,
             };
             let req = ScaffoldRequest {
                 params: params.clone(),

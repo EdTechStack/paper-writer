@@ -376,7 +376,8 @@ impl Runner {
         let bcf = self.output_dir.join(format!("{stem}.bcf"));
         let bib_program = match self.spec.bibliography {
             BibTool::Biber if bcf.exists() => Some("biber"),
-            BibTool::Bibtex if aux.contains("\\bibdata") => Some("bibtex"),
+            // No citations → no .bbl: an empty thebibliography errors in IEEEtran.
+            BibTool::Bibtex if aux.contains("\\bibdata") && aux.contains("\\citation") => Some("bibtex"),
             _ => None,
         };
         let mut ran = false;

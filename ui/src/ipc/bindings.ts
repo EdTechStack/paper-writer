@@ -140,6 +140,14 @@ export const commands = {
 	projectsRevealInFinder: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("projects_reveal_in_finder", { id })),
 	/**  Existing Typst folder → adds `thesis.toml` and registers it. */
 	projectsImportFolder: (path: string) => typedError<ProjectSummary, AppError>(__TAURI_INVOKE("projects_import_folder", { path })),
+	/**  What each project kind is, how long it usually is and what it contains. */
+	newProjectKinds: () => typedError<ProjectKindInfo[], AppError>(__TAURI_INVOKE("new_project_kinds")),
+	/**  Engine for a new project (G11): last created project, else onboarding, else Typst. */
+	newProjectDefaultEngine: () => typedError<EngineKind, AppError>(__TAURI_INVOKE("new_project_default_engine")),
+	/**  Live page preview for the choices in `params`. Newest request wins; older ones are cancelled. */
+	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
+	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
+	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -1297,6 +1305,18 @@ export type CreateProjectParams = {
 	location: string | null,
 	/**  Bind the repo prepared during onboarding 11F / create one if GitHub is connected. */
 	github: GithubBinding | null,
+	/**  Citation style id from `tw_core::citation`; `None` = template default. */
+	citation_style?: string | null,
+	/**  Body font family; only templates with `[typography]` support it. */
+	body_font?: string | null,
+	/**  Body size in pt; only templates with `[typography]` support it. */
+	body_size?: number | null,
+	/**  Switched-on document part keys (in template order); `None` = template defaults. */
+	parts?: string[] | null,
+	/**  Target page count written to `thesis.toml`. */
+	page_limit?: number | null,
+	/**  Abstract languages in page order; only templates with the abstract `languages` option support it. */
+	abstract_languages?: string[] | null,
 };
 
 /**  Cursor-sync bar geometry (pt, page-relative). */
@@ -2504,6 +2524,30 @@ export type NewNote = {
 	link: NoteLinkInput | null,
 };
 
+/**  `new_project_preview`: pages as pictures for the current choices. */
+export type NewProjectPreview = {
+	/**  `true` = compiled live with the Typst engine; `false` = ready-made template picture. */
+	live: boolean,
+	/**  The pages use sample text, not the user's text. */
+	sample: boolean,
+	pages: NewProjectPreviewPage[],
+	/**  Why the picture is ready-made (LaTeX, engine not installed, …). */
+	reason?: string | null,
+};
+
+/**  One page picture of the preview. `image` is a PNG data URL. */
+export type NewProjectPreviewPage = {
+	/**
+	 *  `title`, `contents`, `chapter`, a part key (`abstract`, `list-of-figures`, …)
+	 *  or `template` for the ready-made picture.
+	 */
+	key: string,
+	/**  Plain label ("Title page", "Contents", "First chapter", "List of figures"). */
+	label: string,
+	/**  `data:image/png;base64,…` */
+	image: string,
+};
+
 export type NoteBucket = "pinned" | "this-week" | "earlier";
 
 /**  One changed note in the 05F list and its rendered-markdown diff. */
@@ -3171,6 +3215,20 @@ export type ProjectFile = {
 export type ProjectFilter = "all" | "theses" | "papers-reports" | "archive";
 
 export type ProjectKind = "masters-thesis" | "bachelors-thesis" | "phd-dissertation" | "paper" | "seminar-report" | "expose";
+
+/**
+ *  What each project kind is, how long it usually is and what it contains
+ *  (New Project step 1). Data, never a made-up list in the UI.
+ */
+export type ProjectKindInfo = {
+	kind: ProjectKind,
+	/**  Plain name: "Master's thesis". */
+	label: string,
+	/**  Usual length: "60–100 pages". */
+	pages: string,
+	/**  What is inside: "Title page, abstract, chapters, declaration." */
+	contains: string,
+};
 
 export type ProjectList = {
 	projects: ProjectSummary[],

@@ -39,6 +39,12 @@ fn project(template: &str, variant: Option<&str>, kind: ProjectKind) -> Demo {
         language: Language::En,
         location: None,
         github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let scaffold = scaffold_project(&ScaffoldRequest {
         params: params.clone(),

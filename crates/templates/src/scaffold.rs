@@ -100,8 +100,16 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
         _ => manifest.variant_for(p.kind).map(|v| v.id.clone()),
     };
     let lang = lang_code(p.language);
+    if manifest.is_latex() != (p.engine == EngineKind::Latex) {
+        return Err(AppError::invalid(format!(
+            "{} is a {} template",
+            manifest.name,
+            if manifest.is_latex() { "LaTeX" } else { "Typst" }
+        )));
+    }
+    let opts = resolve_options(req, &manifest, lang)?;
     if manifest.is_latex() {
-        return scaffold_latex(req, &source, &manifest, variant.as_deref(), lang);
+        return scaffold_latex(req, &source, &manifest, variant.as_deref(), lang, &opts);
     }
 
     let mut files = Vec::new();
@@ -118,11 +126,15 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
         }
     }
     let has = |name: &str| files.iter().any(|f| f.path == Path::new(name));
+    let has_refs = has("refs.bib");
+    let has_abstract = has("abstract.typ");
+    let has_acknowledgements = has("acknowledgements.typ");
     let mut config = if manifest.id == MUENSTER_ID {
-        muenster_config(req, &manifest, variant.as_deref().unwrap_or("master"), lang, has("acknowledgements.typ"))
+        muenster_config(req, &manifest, variant.as_deref().unwrap_or("master"), lang, has_acknowledgements)
     } else {
-        generic_config(req, &manifest, lang, has("abstract.typ"))
+        generic_config(req, &manifest, lang, has_abstract)
     };
+    apply_typst_options(&mut config, &manifest, &opts, lang, &mut files, &source);
     if manifest.has_part_sides() {
         // Document parts in the template's default reading order, right after `front-matter`.
         let layout = crate::parts::normalize(&manifest, &[], &[]);
@@ -135,7 +147,7 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
         config.insert(at, (crate::parts::BEFORE_KEY.into(), array(&layout.before)));
     }
     let template_typ = render_template_typ(&manifest, &config);
-    let main_typ = render_main_typ(&chapters, has("refs.bib"));
+    let main_typ = render_main_typ(&chapters, has_refs);
     files.insert(0, ScaffoldFile { path: "template.typ".into(), contents: template_typ.into_bytes() });
     files.insert(0, ScaffoldFile { path: "main.typ".into(), contents: main_typ.into_bytes() });
 
@@ -149,6 +161,226 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
     })
 }
 
+// ── Create options ───────────────────────────────────────────────────────────
+
+/// Optional values from New Project, validated against the template and mapped
+/// to what the template's config actually stores (Typst key / biblatex style).
+#[derive(Debug, Clone, Default)]
+struct Options {
+    citation_style: Option<String>,
+    body_font: Option<String>,
+    body_size: Option<f64>,
+    parts: Option<Vec<String>>,
+    abstract_languages: Option<Vec<String>>,
+}
+
+fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &str) -> AppResult<Options> {
+    let p = &req.params;
+    if p.page_limit == Some(0) {
+        return Err(AppError::invalid("Page limit must be at least 1"));
+    }
+    let ty = manifest.typography.clone().unwrap_or_default();
+    let has_style = !ty.citation_styles.is_empty();
+
+    let citation_style = match p.citation_style.as_deref() {
+        Some(raw) => {
+            let id = raw.trim();
+            if id.is_empty() {
+                return Err(AppError::invalid("Citation style can't be empty"));
+            }
+            if !has_style {
+                return Err(AppError::invalid(format!(
+                    "{} sets its citation style; it can't be changed",
+                    manifest.name
+                )));
+            }
+            let style = tw_core::citation::style_by_id(id)
+                .ok_or_else(|| AppError::invalid(format!("Unknown citation style: {id}")))?;
+            if manifest.is_latex() {
+                let Some(biblatex) = style.biblatex else {
+                    return Err(AppError::invalid(format!("{} can't use {} with LaTeX", manifest.name, style.name)));
+                };
+                Some(biblatex.style)
+            } else {
+                let Some(typst) = style.typst_name else {
+                    return Err(AppError::invalid(format!("{} can't use {} with Typst", manifest.name, style.name)));
+                };
+                Some(typst)
+            }
+        }
+        None => None,
+    };
+
+    let body_font = match &p.body_font {
+        Some(raw) => {
+            let font = raw.trim();
+            if font.is_empty() {
+                return Err(AppError::invalid("Body font can't be empty"));
+            }
+            if ty.body_font.is_empty() {
+                return Err(AppError::invalid(format!("{} doesn't support choosing a body font", manifest.name)));
+            }
+            Some(font.to_string())
+        }
+        None => None,
+    };
+
+    let body_size = match p.body_size {
+        Some(size) => {
+            if !size.is_finite() || !(6.0..=24.0).contains(&size) {
+                return Err(AppError::invalid("Body size must be between 6 and 24 pt"));
+            }
+            if ty.body_size.is_empty() {
+                return Err(AppError::invalid(format!("{} doesn't support choosing a body size", manifest.name)));
+            }
+            Some(size)
+        }
+        None => None,
+    };
+
+    let parts = match &p.parts {
+        Some(requested) => {
+            let mut keys = Vec::new();
+            let has_requested = requested.iter().any(|p| !p.trim().is_empty());
+            if has_requested && manifest.front_matter.is_empty() {
+                return Err(AppError::invalid(format!("{} has no document parts", manifest.name)));
+            }
+            for raw in requested {
+                let key = raw.trim();
+                if key.is_empty() {
+                    continue;
+                }
+                let item = manifest
+                    .front_matter
+                    .iter()
+                    .find(|i| i.key == key)
+                    .ok_or_else(|| AppError::invalid(format!("{} has no document part {key}", manifest.name)))?;
+                if !keys.iter().any(|k| k == &item.key) {
+                    keys.push(item.key.clone());
+                }
+            }
+            Some(keys)
+        }
+        None => None,
+    };
+
+    let supported_languages: Vec<String> = manifest
+        .front_matter
+        .iter()
+        .find(|i| i.key == "abstract")
+        .and_then(|i| i.options.as_ref())
+        .and_then(|o| o.get("languages"))
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+
+    let abstract_languages = if let Some(requested) = &p.abstract_languages {
+        let mut unique: Vec<String> = Vec::new();
+        for raw in requested {
+            let l = raw.trim();
+            if !l.is_empty() && !unique.iter().any(|u| u == l) {
+                unique.push(l.to_string());
+            }
+        }
+        if unique.is_empty() {
+            return Err(AppError::invalid("Pick at least one abstract language"));
+        }
+        if supported_languages.is_empty() {
+            if unique.len() == 1 && unique[0] == lang {
+                None
+            } else {
+                return Err(AppError::invalid(format!("{} doesn't support abstract languages", manifest.name)));
+            }
+        } else {
+            for l in &unique {
+                if !supported_languages.contains(l) {
+                    return Err(AppError::invalid(format!("{} doesn't support abstract language {l}", manifest.name)));
+                }
+            }
+            if unique.len() == 1 && unique[0] == lang { None } else { Some(unique) }
+        }
+    } else if p.language == Language::EnDe
+        && supported_languages.iter().any(|l| l == "en")
+        && supported_languages.iter().any(|l| l == "de")
+    {
+        Some(vec!["en".into(), "de".into()])
+    } else {
+        None
+    };
+
+    Ok(Options { citation_style, body_font, body_size, parts, abstract_languages })
+}
+
+fn number_value(size: f64) -> Value {
+    if size.fract() == 0.0 { Value::Int(size as i64) } else { Value::Code(size.to_string()) }
+}
+
+fn typst_array(items: &[String]) -> String {
+    let quoted: Vec<String> = items.iter().map(|s| typst_string(s)).collect();
+    if quoted.len() == 1 { format!("({},)", quoted[0]) } else { format!("({})", quoted.join(", ")) }
+}
+
+fn set_front_matter(config: &mut [(String, Value)], key: &str, value: Value) {
+    if let Some((_, Value::Dict(fm))) = config.iter_mut().find(|(k, _)| k == "front-matter") {
+        set(fm, key, value);
+    }
+}
+
+fn apply_typst_options(
+    config: &mut Vec<(String, Value)>,
+    manifest: &TemplateManifest,
+    opts: &Options,
+    lang: &str,
+    files: &mut Vec<ScaffoldFile>,
+    source: &Source,
+) {
+    if let Some(style) = &opts.citation_style {
+        set(config, "citation-style", s(style.clone()));
+    }
+    if let Some(font) = &opts.body_font {
+        set(config, "body-font", s(font.clone()));
+    }
+    if let Some(size) = opts.body_size {
+        set(config, "body-size", number_value(size));
+    }
+    if let Some(parts) = &opts.parts {
+        for item in &manifest.front_matter {
+            let on = parts.iter().any(|k| k == &item.key);
+            set_front_matter(config, &item.key, Value::Bool(on));
+        }
+        if parts.iter().any(|k| k == "appendix") && manifest.front_matter.iter().any(|i| i.key == "appendix") {
+            let appendix = Value::Code("include \"appendix.typ\"".into());
+            if config.iter().any(|(k, _)| k == "appendix") {
+                set(config, "appendix", appendix);
+            } else {
+                let at = config.iter().position(|(k, _)| k == "front-matter").unwrap_or(config.len());
+                config.insert(at, ("appendix".into(), appendix));
+            }
+            if !files.iter().any(|f| f.path == Path::new("appendix.typ")) {
+                let heading = if lang == "de" { "Anhang" } else { "Appendix" };
+                let contents =
+                    source.scaffold_file(lang, "appendix.typ").unwrap_or_else(|| format!("= {heading}\n").into_bytes());
+                files.push(ScaffoldFile { path: "appendix.typ".into(), contents });
+            }
+        }
+    }
+    if let Some(langs) = &opts.abstract_languages {
+        let mut entries = Vec::new();
+        for l in langs {
+            let rel = if l == lang { "abstract.typ".to_string() } else { format!("abstract-{l}.typ") };
+            if !files.iter().any(|f| f.path == Path::new(&rel)) {
+                let heading = if l == "de" { "Zusammenfassung" } else { "Abstract" };
+                let contents =
+                    source.scaffold_file(l, "abstract.typ").unwrap_or_else(|| format!("== {heading}\n\n").into_bytes());
+                files.push(ScaffoldFile { path: rel.clone().into(), contents });
+            }
+            entries.push((l.clone(), Value::Code(format!("include \"{rel}\""))));
+        }
+        set(config, "abstract", Value::Dict(entries));
+        set_front_matter(config, "abstract-languages", Value::Code(typst_array(langs)));
+    }
+}
+
 // ── LaTeX ────────────────────────────────────────────────────────────────────
 
 fn scaffold_latex(
@@ -157,6 +389,7 @@ fn scaffold_latex(
     manifest: &TemplateManifest,
     variant: Option<&str>,
     lang: &str,
+    opts: &Options,
 ) -> AppResult<Scaffold> {
     let spec = manifest.latex();
     let mut files = Vec::new();
@@ -181,7 +414,7 @@ fn scaffold_latex(
         .ok_or_else(|| AppError::invalid(format!("{} has no scaffold/{}", manifest.name, spec.main)))?;
     let mut main = String::from_utf8_lossy(&main_src).to_string();
     insert_chapters(&mut main, &chapters, &spec);
-    apply_latex_defaults(req, manifest, variant, lang, &spec, &mut files, &mut main);
+    apply_latex_defaults(req, manifest, variant, lang, &spec, opts, &mut files, &mut main);
     files.retain(|f| f.path != std::path::Path::new(&spec.main));
     files.insert(0, ScaffoldFile { path: spec.main.clone().into(), contents: main.into_bytes() });
 
@@ -249,12 +482,14 @@ fn set_file_text(files: &mut [ScaffoldFile], path: &str, text: String) {
 
 /// Fill the form macros of a fresh LaTeX project (title page, parts,
 /// typography) from the create request and the profile.
+#[allow(clippy::too_many_arguments)]
 fn apply_latex_defaults(
     req: &ScaffoldRequest,
     manifest: &TemplateManifest,
     variant: Option<&str>,
     lang: &str,
     spec: &LatexTemplate,
+    opts: &Options,
     files: &mut [ScaffoldFile],
     main: &mut String,
 ) {
@@ -330,6 +565,30 @@ fn apply_latex_defaults(
                 crate::latex_config::LatexTarget::Key("citation-style"),
                 style,
                 false,
+            );
+        }
+    }
+    if let Some(style) = &opts.citation_style {
+        changed_settings |=
+            patch_latex_settings(&mut settings, crate::latex_config::LatexTarget::Key("citation-style"), style, false);
+    }
+    if let Some(font) = &opts.body_font {
+        changed_settings |=
+            patch_latex_settings(&mut settings, crate::latex_config::LatexTarget::Key("body-font"), font, false);
+    }
+    if let Some(size) = opts.body_size {
+        let value = if size.fract() == 0.0 { format!("{}", size as i64) } else { size.to_string() };
+        changed_settings |=
+            patch_latex_settings(&mut settings, crate::latex_config::LatexTarget::Key("body-size"), &value, true);
+    }
+    if let Some(parts) = &opts.parts {
+        for item in &manifest.front_matter {
+            let on = parts.iter().any(|k| k == &item.key);
+            changed_settings |= patch_latex_settings(
+                &mut settings,
+                crate::latex_config::LatexTarget::Key(&manifest.part_key(item)),
+                if on { "true" } else { "false" },
+                true,
             );
         }
     }
@@ -711,6 +970,12 @@ mod tests {
                 language,
                 location: None,
                 github: None,
+                citation_style: None,
+                body_font: None,
+                body_size: None,
+                parts: None,
+                page_limit: None,
+                abstract_languages: None,
             },
             profile: Profile {
                 name: Some("Lena Hoffmann".into()),
@@ -947,5 +1212,129 @@ mod tests {
         }
         std::fs::create_dir_all(t.path().join("typst-engine/0.99.0")).unwrap();
         assert_eq!(installed_engine_version(t.path()).as_deref(), Some("0.16.0"));
+    }
+
+    #[test]
+    fn typst_create_options_write_style_font_parts_and_languages() {
+        let mut r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En);
+        r.params.citation_style = Some("apa".into());
+        r.params.body_font = Some("Libertinus Serif".into());
+        r.params.body_size = Some(12.0);
+        r.params.parts =
+            Some(["abstract", "toc", "list-of-figures", "bibliography", "appendix"].map(String::from).to_vec());
+        r.params.abstract_languages = Some(vec!["en".into(), "de".into()]);
+        r.params.page_limit = Some(80);
+        let s = scaffold_project(&r).unwrap();
+        let t = file(&s, "template.typ");
+        assert!(t.contains("  citation-style: \"apa\",\n"));
+        assert!(t.contains("  body-font: \"Libertinus Serif\",\n"));
+        assert!(t.contains("  body-size: 12,\n"));
+        assert!(t.contains(
+            "  abstract: (\n    en: include \"abstract.typ\",\n    de: include \"abstract-de.typ\",\n  ),\n"
+        ));
+        assert!(t.contains("    abstract-languages: (\"en\", \"de\"),\n"));
+        assert!(t.contains("    list-of-figures: true,\n"));
+        assert!(t.contains("    list-of-tables: false,\n"));
+        assert!(t.contains("    declaration: false,\n"));
+        assert!(t.contains("    appendix: true,\n"));
+        assert!(t.contains("  appendix: include \"appendix.typ\",\n"));
+        assert!(file(&s, "abstract-de.typ").contains("Zusammenfassung"));
+        file(&s, "appendix.typ");
+        // Code is valid Typst and the part order still includes every part.
+        let doc = crate::config::parse_config(t).unwrap();
+        let m = crate::embedded::manifest("uni-ms-thesis").unwrap();
+        assert_eq!(crate::parts::layout(&m, Some(&doc)), crate::parts::normalize(&m, &[], &[]));
+    }
+
+    #[test]
+    fn english_and_german_is_main_english_plus_german_abstract() {
+        let r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::EnDe);
+        let s = scaffold_project(&r).unwrap();
+        let t = file(&s, "template.typ");
+        assert!(t.contains("  lang: \"en\",\n"));
+        assert!(t.contains("    abstract-languages: (\"en\", \"de\"),\n"));
+        assert!(t.contains(
+            "  abstract: (\n    en: include \"abstract.typ\",\n    de: include \"abstract-de.typ\",\n  ),\n"
+        ));
+        assert!(file(&s, "abstract.typ").contains("Abstract"));
+        assert!(file(&s, "abstract-de.typ").contains("Zusammenfassung"));
+
+        // Templates without the option keep the old EnDe = English behavior.
+        let plain_en = scaffold_project(&req(ProjectKind::Paper, "plain-report", None, Language::En)).unwrap();
+        let plain_ende = scaffold_project(&req(ProjectKind::Paper, "plain-report", None, Language::EnDe)).unwrap();
+        assert_eq!(plain_en.files, plain_ende.files);
+    }
+
+    #[test]
+    fn latex_create_options_write_style_font_size_and_parts() {
+        let mut r = req(ProjectKind::MastersThesis, "latex-thesis", Some("master"), Language::En);
+        r.params.engine = EngineKind::Latex;
+        r.params.citation_style = Some("numeric".into());
+        r.params.body_font = Some("Latin Modern Roman".into());
+        r.params.body_size = Some(12.0);
+        r.params.parts = Some(vec!["abstract".into(), "bibliography".into(), "declaration".into()]);
+        let s = scaffold_project(&r).unwrap();
+        let settings = file(&s, "settings.tex");
+        assert!(settings.contains("\\twset{body-font}{Latin Modern Roman}"));
+        assert!(settings.contains("\\twset{body-size}{12}"));
+        assert!(settings.contains("\\twset{citation-style}{numeric}"));
+        assert!(settings.contains("\\twset{part-abstract}{true}"));
+        assert!(settings.contains("\\twset{part-toc}{false}"));
+        assert!(settings.contains("\\twset{part-declaration}{true}"));
+        assert!(settings.contains("\\twset{part-appendix}{false}"));
+        // LaTeX keeps the single abstract in the main language for "English & German".
+        let ende = {
+            let mut r2 = r.clone();
+            r2.params.language = Language::EnDe;
+            scaffold_project(&r2).unwrap()
+        };
+        assert!(file(&ende, "settings.tex").contains("\\twset{lang}{english}"));
+    }
+
+    #[test]
+    fn create_options_refuse_what_the_template_cannot_do() {
+        let mut r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En);
+        r.params.citation_style = Some("nope".into());
+        assert!(scaffold_project(&r).unwrap_err().message.contains("Unknown citation style"));
+
+        let mut r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En);
+        r.params.citation_style = Some("numeric".into());
+        assert!(scaffold_project(&r).unwrap_err().message.contains("can't use Numbers with Typst"));
+
+        let mut r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En);
+        r.params.parts = Some(vec!["no-such-part".into()]);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("has no document part"));
+
+        let mut r = req(ProjectKind::MastersThesis, "uni-ms-thesis", Some("master"), Language::En);
+        r.params.body_size = Some(99.0);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("between 6 and 24"));
+
+        let mut r = req(ProjectKind::Paper, "acl-paper", None, Language::En);
+        r.params.engine = EngineKind::Latex;
+        r.params.body_font = Some("Libertinus Serif".into());
+        assert!(scaffold_project(&r).unwrap_err().message.contains("doesn't support choosing a body font"));
+
+        let mut r = req(ProjectKind::Paper, "acl-paper", None, Language::En);
+        r.params.engine = EngineKind::Latex;
+        r.params.citation_style = Some("apa".into());
+        assert!(scaffold_project(&r).unwrap_err().message.contains("can't be changed"));
+
+        let mut r = req(ProjectKind::Paper, "acl-paper", None, Language::En);
+        r.params.engine = EngineKind::Latex;
+        r.params.parts = Some(vec!["abstract".into()]);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("has no document parts"));
+
+        let mut r = req(ProjectKind::Paper, "plain-report", None, Language::En);
+        r.params.abstract_languages = Some(vec!["de".into()]);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("doesn't support abstract languages"));
+
+        let mut r = req(ProjectKind::MastersThesis, "latex-thesis", Some("master"), Language::En);
+        r.params.engine = EngineKind::Latex;
+        r.params.abstract_languages = Some(vec!["en".into(), "de".into()]);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("doesn't support abstract languages"));
+
+        let mut r = req(ProjectKind::Paper, "plain-report", None, Language::En);
+        r.params.page_limit = Some(0);
+        assert!(scaffold_project(&r).unwrap_err().message.contains("Page limit"));
     }
 }

@@ -20,6 +20,7 @@ pub mod library_citations;
 pub mod library_cites;
 pub mod library_index;
 pub mod library_pdf;
+pub mod new_project_preview;
 pub mod notes;
 pub mod overleaf;
 pub mod printed_pages;
