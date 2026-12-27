@@ -51,6 +51,7 @@ fn typst_citations_and_rename() {
     let keys: Vec<&str> = cites.iter().map(|c| c.key.as_str()).collect();
     assert_eq!(keys, ["smith2020", "jones2021"]);
     assert_eq!(cites[0].line, 4);
+    assert_eq!(cites.iter().map(|c| c.page_range.clone()).collect::<Vec<_>>(), [None, None]);
     let edits = rename_citations(Lang::Typst, TYPST, "smith2020", "smith2024");
     assert_eq!(edits.len(), 1);
     assert!(apply_edits(TYPST, &edits).contains("@smith2024"));

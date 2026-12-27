@@ -220,12 +220,7 @@ pub async fn list(
     Ok(CitationsPage { rows, counts, library_total: snap.library_total })
 }
 
-pub async fn detail(
-    state: &AppState,
-    project: ProjectId,
-    citekey: String,
-    style: CiteStyle,
-) -> AppResult<CitationDetail> {
+pub async fn detail(state: &AppState, project: ProjectId, citekey: String) -> AppResult<CitationDetail> {
     let (snap, cites) = snapshot(state, project).await?;
     let e = snap
         .entries
@@ -233,8 +228,9 @@ pub async fn detail(
         .find(|e| e.row.citekey == citekey)
         .ok_or_else(|| AppError::not_found("Reference not found").with_detail(citekey.clone()))?;
     let root = state.store.require_project(project)?.path;
+    let style = crate::services::citation_style::document_style(state, project).await?;
     let formatted =
-        if e.entry_type.is_empty() { Vec::new() } else { formatted(state, project, &root, &e, style).await };
+        if e.entry_type.is_empty() { Vec::new() } else { formatted(state, project, &root, &e, &style).await };
     let notes = state
         .store
         .library_paper_notes(project, &citekey)
@@ -249,32 +245,38 @@ pub async fn detail(
         notes,
         bibtex: e.bibtex.clone(),
         row: e.row,
+        style: style.id,
+        style_name: style.name,
     })
 }
 
 // ── Formatted entry (IN YOUR BIBLIOGRAPHY) ──────────────────────────────────
 
-async fn formatted(state: &AppState, project: ProjectId, root: &Path, e: &Entry, style: CiteStyle) -> Vec<StyledRun> {
-    let text = match engine_format(state, project, root, &e.row.citekey, style).await {
+async fn formatted(
+    state: &AppState,
+    project: ProjectId,
+    root: &Path,
+    e: &Entry,
+    style: &crate::services::citation_style::DocumentStyle,
+) -> Vec<StyledRun> {
+    let text = match engine_format(state, project, root, &e.row.citekey, &style.engine_style).await {
         Some(t) => t,
-        None => local_format(e, style),
+        None => local_format(e, &style.id),
     };
     // IEEE label = the number in the compiled bibliography (a single-entry request says [1]).
-    let text = match (style, e.row.number) {
-        (CiteStyle::Ieee, Some(n)) if text.starts_with("[1]") => format!("[{n}]{}", &text[3..]),
-        (CiteStyle::Ieee, None) if text.starts_with("[1]") => text[3..].trim_start().to_string(),
-        _ => text,
+    let text = if style.id == "ieee" {
+        match e.row.number {
+            Some(n) if text.starts_with("[1]") => format!("[{n}]{}", &text[3..]),
+            None if text.starts_with("[1]") => text[3..].trim_start().to_string(),
+            _ => text,
+        }
+    } else {
+        text
     };
     italicize(&text, &italic_candidates(e))
 }
 
-async fn engine_format(
-    state: &AppState,
-    project: ProjectId,
-    root: &Path,
-    key: &str,
-    style: CiteStyle,
-) -> Option<String> {
+async fn engine_format(state: &AppState, project: ProjectId, root: &Path, key: &str, style: &str) -> Option<String> {
     let locale = std::fs::read_to_string(root.join(MANIFEST_FILE))
         .ok()
         .and_then(|t| Manifest::parse(&t).ok())
@@ -286,11 +288,7 @@ async fn engine_format(
     let req = engine_host::protocol::FormatReferences {
         bib_paths: vec![bib::REFS_BIB.to_string()],
         keys: vec![key.to_string()],
-        style: match style {
-            CiteStyle::Ieee => "ieee",
-            CiteStyle::Apa => "apa",
-        }
-        .into(),
+        style: style.to_string(),
         locale,
     };
     match host.call(Request::FormatReferences(req)).await {
@@ -348,7 +346,8 @@ pub fn italicize(text: &str, candidates: &[String]) -> Vec<StyledRun> {
 }
 
 /// Fallback rendering in the shape of the CSL styles (no engine installed/running).
-fn local_format(e: &Entry, style: CiteStyle) -> String {
+fn local_format(e: &Entry, style: &str) -> String {
+    let ieee = style == "ieee";
     let f = |k: &str| e.fields.get(k).cloned().unwrap_or_default();
     let title = f("title");
     let venue = ["journal", "booktitle", "school", "institution", "publisher", "howpublished"]
@@ -370,46 +369,43 @@ fn local_format(e: &Entry, style: CiteStyle) -> String {
             })
             .unwrap_or_default()
     };
-    match style {
-        CiteStyle::Ieee => {
-            let names: Vec<String> =
-                e.authors.iter().map(|a| format!("{} {}", initials(a), a.family).trim().to_string()).collect();
-            let authors = match names.len() {
-                0 => String::new(),
-                1 => names[0].clone(),
-                n if n > 6 => format!("{} et al.", names[0]),
-                _ => format!("{}, and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
-            };
-            let mut s = format!("[1] {authors}, “{title},”");
-            if !venue.is_empty() {
-                s.push_str(&format!(" in {venue},"));
-            }
-            if !year.is_empty() {
-                s.push_str(&format!(" {year}"));
-            }
+    if ieee {
+        let names: Vec<String> =
+            e.authors.iter().map(|a| format!("{} {}", initials(a), a.family).trim().to_string()).collect();
+        let authors = match names.len() {
+            0 => String::new(),
+            1 => names[0].clone(),
+            n if n > 6 => format!("{} et al.", names[0]),
+            _ => format!("{}, and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+        };
+        let mut s = format!("[1] {authors}, “{title},”");
+        if !venue.is_empty() {
+            s.push_str(&format!(" in {venue},"));
+        }
+        if !year.is_empty() {
+            s.push_str(&format!(" {year}"));
+        }
+        if !pages.is_empty() {
+            s.push_str(&format!(", pp. {pages}"));
+        }
+        s.push('.');
+        s
+    } else {
+        let names: Vec<String> = e.authors.iter().map(|a| format!("{}, {}", a.family, initials(a))).collect();
+        let authors = match names.len() {
+            0 => String::new(),
+            1 => names[0].clone(),
+            _ => format!("{}, & {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+        };
+        let mut s = format!("{authors} ({}). {title}.", if year.is_empty() { "n.d." } else { &year });
+        if !venue.is_empty() {
+            s.push_str(&format!(" {venue}"));
             if !pages.is_empty() {
-                s.push_str(&format!(", pp. {pages}"));
+                s.push_str(&format!(", {pages}"));
             }
             s.push('.');
-            s
         }
-        CiteStyle::Apa => {
-            let names: Vec<String> = e.authors.iter().map(|a| format!("{}, {}", a.family, initials(a))).collect();
-            let authors = match names.len() {
-                0 => String::new(),
-                1 => names[0].clone(),
-                _ => format!("{}, & {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
-            };
-            let mut s = format!("{authors} ({}). {title}.", if year.is_empty() { "n.d." } else { &year });
-            if !venue.is_empty() {
-                s.push_str(&format!(" {venue}"));
-                if !pages.is_empty() {
-                    s.push_str(&format!(", {pages}"));
-                }
-                s.push('.');
-            }
-            s
-        }
+        s
     }
 }
 
@@ -711,9 +707,9 @@ mod tests {
             bibtex: String::new(),
             foreign: None,
         };
-        assert_eq!(local_format(&e, CiteStyle::Ieee), "[1] M. Corrigan, and S. Vogel, “Tessera,” in ICLR, 2024.");
-        assert_eq!(local_format(&e, CiteStyle::Apa), "Corrigan, M., & Vogel, S. (2024). Tessera. ICLR.");
-        let runs = italicize(&local_format(&e, CiteStyle::Apa), &italic_candidates(&e));
+        assert_eq!(local_format(&e, "ieee"), "[1] M. Corrigan, and S. Vogel, “Tessera,” in ICLR, 2024.");
+        assert_eq!(local_format(&e, "apa"), "Corrigan, M., & Vogel, S. (2024). Tessera. ICLR.");
+        let runs = italicize(&local_format(&e, "apa"), &italic_candidates(&e));
         assert!(runs.iter().any(|r| r.italic && r.text == "ICLR"));
     }
 }

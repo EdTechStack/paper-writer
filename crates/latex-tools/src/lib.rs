@@ -64,6 +64,9 @@ pub struct Citation {
     pub line: u32,
     /// Command name without backslash (`autocite`, `citep*`, `cite`).
     pub command: String,
+    /// Byte range of the page text (the postnote optional argument, trimmed);
+    /// `None` when the command has no optional argument.
+    pub page_range: Option<Range<usize>>,
 }
 
 /// `\ref`, `\eqref`, `\autoref`, `\cref`/`\Cref`, `\pageref` (one per key).

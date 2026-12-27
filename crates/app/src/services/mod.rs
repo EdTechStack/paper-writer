@@ -6,6 +6,7 @@
 pub mod adopt;
 pub mod backup;
 pub mod citation_context;
+pub mod citation_style;
 pub mod diagnostics;
 pub mod diff;
 pub mod export;

@@ -1,0 +1,489 @@
+{
+  "typst": {
+    "apa": {
+      "single": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Abernathy et al.",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2020",
+          "part": "year"
+        },
+        {
+          "text": ", p. 450)",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "Khan, R",
+          "part": "who"
+        },
+        {
+          "text": ". ("
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "). "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". UPL."
+        }
+      ]
+    },
+    "chicago-author-date": {
+      "single": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", 4)",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Abernathy et al.",
+          "part": "who"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "2020",
+          "part": "year"
+        },
+        {
+          "text": ", 450)",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", 4)",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "Khan, Rahim",
+          "part": "who"
+        },
+        {
+          "text": ". "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ". "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". UPL."
+        }
+      ]
+    },
+    "chicago-notes": {
+      "single": [
+        {
+          "text": "1",
+          "sup": true
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "Rahim Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "On Office Letters",
+          "italic": true
+        },
+        {
+          "text": " (UPL, "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "), 4.",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "2",
+          "sup": true
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "M. Abernathy et al.",
+          "part": "who"
+        },
+        {
+          "text": ", “Paper Trails in the Modern Office,” "
+        },
+        {
+          "text": "Journal of Work History",
+          "italic": true
+        },
+        {
+          "text": " 12, no. 3 ("
+        },
+        {
+          "text": "2020",
+          "part": "year"
+        },
+        {
+          "text": "): 450.",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "1",
+          "sup": true
+        }
+      ],
+      "list": [
+        {
+          "text": "Khan, Rahim",
+          "part": "who"
+        },
+        {
+          "text": ". "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". UPL, "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "."
+        }
+      ]
+    },
+    "harvard-cite-them-right": {
+      "single": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Abernathy, Ferraro and Lind",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2020",
+          "part": "year"
+        },
+        {
+          "text": ", p. 450)",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "Khan, R.",
+          "part": "who"
+        },
+        {
+          "text": " ("
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ") "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". Dhaka: UPL."
+        }
+      ]
+    },
+    "ieee": {
+      "single": [
+        {
+          "text": "[1, p. 4]",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "[2, p. 450]",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "[1, p. 4]",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "[1]"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "R. Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". Dhaka: UPL, "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "."
+        }
+      ]
+    },
+    "mla": {
+      "single": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " 4)",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Abernathy et al.",
+          "part": "who"
+        },
+        {
+          "text": " 450)",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " 4)",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "Khan, Rahim",
+          "part": "who"
+        },
+        {
+          "text": ". "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". UPL, "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "."
+        }
+      ]
+    }
+  }
+}
