@@ -1149,7 +1149,7 @@ mod tests {
     #[test]
     fn missing_biblatex_style_names_the_package_and_offers_install() {
         let hz = tex("Package biblatex Error: Style 'apa' not found.");
-        assert_eq!(hz.title, "Citation style APA 7 is not installed");
+        assert_eq!(hz.title, "Citation style APA 7th is not installed");
         assert!(hz.body.as_deref().unwrap().contains("biblatex-apa"));
         assert!(matches!(&hz.kind, DiagKind::MissingPackage { file } if file == "biblatex-apa"));
         let out = quick_fixes(

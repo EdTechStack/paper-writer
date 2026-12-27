@@ -298,4 +298,11 @@ fn italic_words_keep_the_space_before_them() {
         "italic f overhang lost the space: {:?}",
         text[0]
     );
+    let styled = e.styled_lines(&fixture("italic.pdf"), 0).unwrap();
+    let italic: Vec<String> = styled
+        .iter()
+        .flat_map(|line| line.iter().filter(|r| r.italic).map(|r| r.text.trim().to_string()))
+        .filter(|t| !t.is_empty())
+        .collect();
+    assert_eq!(italic, ["Journal of Work History"]);
 }

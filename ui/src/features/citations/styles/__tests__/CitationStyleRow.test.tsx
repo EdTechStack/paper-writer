@@ -55,7 +55,7 @@ describe("Document Settings citations row", () => {
       openSource: vi.fn(),
     } as unknown as FormContext;
     render(() => <TypographySection ctx={ctx} />);
-    const row = await screen.findByRole("button", { name: /Citations: APA 7 \(Khan, 2018, p\. 4\)/ });
+    const row = await screen.findByRole("button", { name: /Citations: APA 7th \(Khan, 2018, p\. 4\)/ });
     expect(row).toBeInTheDocument();
     fireEvent.click(row);
     await waitFor(() => expect(citationStyleSheetRequest()?.kind).toBe("document"));
@@ -114,12 +114,12 @@ describe("Document Settings citations row", () => {
         <CitationStyleSheetHost />
       </>
     ));
-    fireEvent.click(await screen.findByRole("button", { name: /Citations: APA 7/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Citations: APA 7th/ }));
     fireEvent.click(await screen.findByRole("radio", { name: /^IEEE\./ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Citations: IEEE/ })).toBeInTheDocument());
     const undo = toast.list().filter((x) => !x.leaving).at(-1)!.actions!.find((a) => a.label === "Undo");
     undo!.onClick();
-    await waitFor(() => expect(screen.getByRole("button", { name: /Citations: APA 7/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Citations: APA 7th/ })).toBeInTheDocument());
     expect(refetch.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

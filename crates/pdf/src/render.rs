@@ -109,6 +109,11 @@ fn bold_name(name: &str) -> bool {
     ["bold", "black", "heavy", "semibold", "demi", ".b", "-b", "cmbx", "medi"].iter().any(|k| n.contains(k))
 }
 
+fn italic_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["italic", "oblique", "slanted", "cmti", "cmsl"].iter().any(|k| n.contains(k))
+}
+
 /// All characters of a page laid out into words and lines.
 pub fn extract_text(page: &PdfPage, index: u32) -> AppResult<PageText> {
     let (w, h) = page_size(page);
@@ -122,7 +127,18 @@ pub fn extract_text(page: &PdfPage, index: u32) -> AppResult<PageText> {
         if c == '\r' || c == '\n' || c.is_whitespace() {
             // Spaces and line breaks belong to the run they are in (upright text or a margin stamp).
             let generated = ch.is_generated().unwrap_or(false);
-            glyphs.push(Glyph { c, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, size: 0.0, upright, bold: false, generated });
+            glyphs.push(Glyph {
+                c,
+                x0: 0.0,
+                y0: 0.0,
+                x1: 0.0,
+                y1: 0.0,
+                size: 0.0,
+                upright,
+                bold: false,
+                italic: false,
+                generated,
+            });
             continue;
         }
         // PDFium reports a line-final hyphen as U+0002.
@@ -135,9 +151,11 @@ pub fn extract_text(page: &PdfPage, index: u32) -> AppResult<PageText> {
             _ => (y1 - y0).abs().max(1.0),
         };
         let angle = ch.angle_radians().unwrap_or(0.0);
-        let bold = is_bold(&ch) || bold_name(&ch.font_name());
+        let font = ch.font_name();
+        let bold = is_bold(&ch) || bold_name(&font);
+        let italic = ch.font_is_italic() || italic_name(&font);
         upright = affine.upright(angle);
-        glyphs.push(Glyph { c, x0, y0, x1, y1, size, upright, bold, generated: false });
+        glyphs.push(Glyph { c, x0, y0, x1, y1, size, upright, bold, italic, generated: false });
     }
     Ok(layout(index, w, h, &glyphs))
 }

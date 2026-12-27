@@ -19,7 +19,7 @@ describe("CitationStylePicker", () => {
     renderPicker({ hintStyle: "ieee" });
     const group = screen.getByRole("radiogroup", { name: "Citation style" });
     expect(group).toBeInTheDocument();
-    const apa = screen.getByRole("radio", { name: /APA 7\. Name, year and page\. \(Khan, 2018, p\. 4\)/ });
+    const apa = screen.getByRole("radio", { name: /APA 7th\. Name, year and page\. \(Khan, 2018, p\. 4\)/ });
     expect(apa).toHaveAttribute("aria-checked", "true");
     const ieee = screen.getByRole("radio", { name: /IEEE\. Short numbers\..*\[1, p\. 4\].*Often used in Computer Science/ });
     expect(ieee).toHaveAttribute("aria-checked", "false");
@@ -36,7 +36,7 @@ describe("CitationStylePicker", () => {
     fireEvent.click(ieee);
     expect(onSelect).toHaveBeenCalledWith("ieee");
 
-    const apa = screen.getByRole("radio", { name: /^APA 7\./ });
+    const apa = screen.getByRole("radio", { name: /^APA 7th\./ });
     apa.focus();
     fireEvent.keyDown(apa, { key: "ArrowDown" });
     expect(document.querySelector("[data-style-page]")).toHaveAttribute("data-style-page", "harvard-cite-them-right");
@@ -47,7 +47,7 @@ describe("CitationStylePicker", () => {
 
   it("moving the mouse out while a row has keyboard focus returns the page to the focused row", () => {
     renderPicker();
-    const apa = screen.getByRole("radio", { name: /^APA 7\./ });
+    const apa = screen.getByRole("radio", { name: /^APA 7th\./ });
     const ieee = screen.getByRole("radio", { name: /^IEEE\./ });
     apa.focus();
     fireEvent.pointerEnter(ieee);
@@ -73,7 +73,7 @@ describe("CitationStylePicker", () => {
       ),
     );
     expect(screen.queryByRole("button", { name: /Add your university/ })).toBeNull();
-    expect(screen.getByRole("radio", { name: /^APA 7\./ }).getAttribute("aria-label")).toContain("Template default");
+    expect(screen.getByRole("radio", { name: /^APA 7th\./ }).getAttribute("aria-label")).toContain("Template default");
     fireEvent.click(screen.getByRole("radio", { name: /^IEEE\./ }));
     expect(onSelect).toHaveBeenCalledWith("ieee");
     expect(onAddFile).not.toHaveBeenCalled();

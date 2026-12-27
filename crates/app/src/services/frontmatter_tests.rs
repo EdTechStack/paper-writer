@@ -130,7 +130,7 @@ async fn form_reflects_the_muenster_demo() {
     assert_eq!(f.typography.body_font, "New Computer Modern");
     assert_eq!(f.typography.body_size, 11.0);
     assert_eq!(f.typography.citation_style, "ieee");
-    assert_eq!(f.typography.citation_styles[0].label, "APA 7");
+    assert_eq!(f.typography.citation_styles[0].label, "APA 7th");
     let ids: Vec<_> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
     assert_eq!(ids, ["apa", "ieee", "chicago-author-date", "harvard-cite-them-right", "chicago-notes", "mla"]);
     assert!(f.typography.font_options.contains(&"Libertinus Serif".to_string()));
