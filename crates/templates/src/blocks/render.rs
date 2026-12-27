@@ -3,8 +3,8 @@
 
 use doc_tools::Lang;
 use latex_tools::token::{TokenKind, tokenize};
-use typst_syntax::{LinkedNode, SyntaxKind, ast};
 use tw_core::{AppError, AppResult};
+use typst_syntax::{LinkedNode, SyntaxKind, ast};
 
 use super::select::markers;
 use super::{Block, BlockPart, BlockPlacement, BlockRender, BlockSyntax};
@@ -50,11 +50,7 @@ fn parts_for_markup(block: &Block, target: Lang) -> Vec<BlockPart> {
     let mut cursor = 0usize;
     for marker in found {
         push_text(&mut parts, &block.text[cursor..marker.range.start]);
-        let default = block
-            .fields
-            .iter()
-            .find(|f| f.name == marker.name)
-            .and_then(|f| f.default.as_deref());
+        let default = block.fields.iter().find(|f| f.name == marker.name).and_then(|f| f.default.as_deref());
         parts.push(field_part(&marker.name, default, target));
         cursor = marker.range.end;
     }
@@ -105,11 +101,7 @@ fn parts_for_plain(block: &Block, target: Lang) -> Vec<BlockPart> {
         let digits = &after[..end];
         let field = digits.parse::<usize>().ok().and_then(|idx| found.get(idx));
         if let Some(marker) = field {
-            let default = block
-                .fields
-                .iter()
-                .find(|f| f.name == marker.name)
-                .and_then(|f| f.default.as_deref());
+            let default = block.fields.iter().find(|f| f.name == marker.name).and_then(|f| f.default.as_deref());
             parts.push(field_part(&marker.name, default, target));
             rest = &after[end + SUFFIX.len_utf8()..];
         } else {
@@ -191,7 +183,7 @@ fn typst_node_wants_lines(node: &LinkedNode) -> bool {
         }
         SyntaxKind::FuncCall => {
             if let Some(callee) = node.children().find(|c| c.kind() == SyntaxKind::Ident)
-                && typst_call_is_block(&callee.leaf_text())
+                && typst_call_is_block(callee.leaf_text())
             {
                 return true;
             }

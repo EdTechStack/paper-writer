@@ -9,7 +9,7 @@ use std::process::Command;
 
 use doc_tools::Lang;
 use engine_host::{EngineConfig, EngineHost, ExportPdf, OpenProject, Request, Response};
-use templates::blocks::{Block, BlockField, BlockSyntax, BlockPlacement, render_block};
+use templates::blocks::{Block, BlockField, BlockPlacement, BlockSyntax, render_block};
 
 fn now() -> chrono::DateTime<chrono::Utc> {
     "2026-12-26T10:00:00Z".parse().unwrap()
@@ -30,7 +30,10 @@ fn plain_block() -> Block {
 }
 
 fn words(text: &str) -> Vec<String> {
-    text.split_whitespace().map(|w| w.trim_matches(|c: char| c.is_whitespace() || c == '\u{a0}').to_string()).filter(|w| !w.is_empty()).collect()
+    text.split_whitespace()
+        .map(|w| w.trim_matches(|c: char| c.is_whitespace() || c == '\u{a0}').to_string())
+        .filter(|w| !w.is_empty())
+        .collect()
 }
 
 fn pdf_text(path: &Path) -> String {
@@ -40,7 +43,8 @@ fn pdf_text(path: &Path) -> String {
 
 fn tex_bin() -> Option<PathBuf> {
     let root = PathBuf::from(std::env::var_os("TW_TEX_ROOT")?);
-    let arches = ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows", "x86_64-linux", "aarch64-linux"];
+    let arches =
+        ["universal-darwin", "aarch64-apple-darwin", "x86_64-apple-darwin", "windows", "x86_64-linux", "aarch64-linux"];
     for arch in arches {
         let dir = root.join("bin").join(arch);
         if tw_core::process::tool(&dir, "lualatex").is_file() {
@@ -71,10 +75,8 @@ async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
     // ── Typst ───────────────────────────────────────────────────────────────
     let typst_dir = tmp.path().join("typst");
     std::fs::create_dir_all(&typst_dir).unwrap();
-    let typst_src = format!(
-        "#set page(width: 14cm, height: auto, margin: 1.2cm)\n#set text(size: 11pt)\n\n{}\n",
-        typst.text
-    );
+    let typst_src =
+        format!("#set page(width: 14cm, height: auto, margin: 1.2cm)\n#set text(size: 11pt)\n\n{}\n", typst.text);
     std::fs::write(typst_dir.join("main.typ"), typst_src).unwrap();
     let host = EngineHost::new(EngineConfig::new(engine_bin));
     host.call(Request::Open(OpenProject {
@@ -86,7 +88,11 @@ async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
     .await
     .expect("open Typst project");
     let compiled = host.compile(1).await.expect("Typst compile").expect("compile result");
-    assert!(compiled.ok, "Typst compile failed: {:?}", compiled.diagnostics.iter().map(|d| &d.message).collect::<Vec<_>>());
+    assert!(
+        compiled.ok,
+        "Typst compile failed: {:?}",
+        compiled.diagnostics.iter().map(|d| &d.message).collect::<Vec<_>>()
+    );
     let typst_pdf = typst_dir.join("main.pdf");
     let exported = host
         .call(Request::ExportPdf(ExportPdf {
@@ -130,7 +136,8 @@ async fn plain_block_compiles_in_typst_and_latex_with_the_same_words() {
     // ── Same words ──────────────────────────────────────────────────────────
     let typst_text = pdf_text(&typst_pdf);
     let latex_text = pdf_text(&latex_pdf);
-    let want = words("50 % of #1, a_b & $5 “Smart quotes” — like this. - not a list 1. not an enum Value: 7 % and again 7 %.");
+    let want =
+        words("50 % of #1, a_b & $5 “Smart quotes” — like this. - not a list 1. not an enum Value: 7 % and again 7 %.");
     let typst_words = words(&typst_text);
     let latex_words = words(&latex_text);
     assert_eq!(typst_words, want, "Typst PDF text: {typst_text:?}");

@@ -60,7 +60,8 @@ pub fn placeholders(text: &str) -> Vec<Placeholder> {
     let mut math_envs: Vec<bool> = Vec::new();
     while i < tokens.len() {
         let tok = &tokens[i];
-        let in_math = inline_dollar || display_dollar || paren_math > 0 || bracket_math > 0 || math_envs.iter().any(|m| *m);
+        let in_math =
+            inline_dollar || display_dollar || paren_math > 0 || bracket_math > 0 || math_envs.iter().any(|m| *m);
         match tok.kind {
             TokenKind::Comment | TokenKind::Verbatim => {
                 mark(&mut blocked, &tok.range);

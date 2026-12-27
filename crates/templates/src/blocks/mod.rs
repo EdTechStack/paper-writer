@@ -18,9 +18,7 @@ pub use select::{
     Marker, check_bytes, complete_range, fields_for_markers, is_plain_text, markers, needs, validate_latex_block,
     validate_typst_block,
 };
-pub use store::{
-    RemovedBlock, block_path, find, import, list, restore_block, save, slugify, take_for_delete, to_toml,
-};
+pub use store::{RemovedBlock, block_path, find, import, list, restore_block, save, slugify, take_for_delete, to_toml};
 
 /// Current file format version. A file with a higher number is never touched.
 pub const SCHEMA: u32 = 1;
@@ -78,11 +76,21 @@ pub struct Block {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum BlockEntry {
-    Block { file: String, block: Block },
+    Block {
+        file: String,
+        block: Block,
+    },
     /// Unreadable, too large, a link, a duplicate id, or invalid content.
-    Damaged { file: String, reason: String },
+    Damaged {
+        file: String,
+        reason: String,
+    },
     /// `schema` is newer than [`SCHEMA`]; the file is left alone.
-    Newer { file: String, schema: u32, name: Option<String> },
+    Newer {
+        file: String,
+        schema: u32,
+        name: Option<String>,
+    },
 }
 
 /// UTF-16 range in an open document (CodeMirror units).
@@ -189,13 +197,24 @@ pub struct BlockDeleted {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum BlockImportOutcome {
-    Imported { file: String, block: Block },
+    Imported {
+        file: String,
+        block: Block,
+    },
     /// A block with this id is already here; the existing one stays.
-    Duplicate { existing_file: String, existing_name: String },
+    Duplicate {
+        existing_file: String,
+        existing_name: String,
+    },
     /// Copied untouched and listed as `Newer`.
-    Newer { file: String, schema: u32 },
+    Newer {
+        file: String,
+        schema: u32,
+    },
     /// Not copied: the file is unreadable or not a block.
-    Damaged { reason: String },
+    Damaged {
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -219,10 +238,16 @@ pub enum BlockPlacement {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum BlockPart {
-    Text { text: String },
+    Text {
+        text: String,
+    },
     /// `name` is trimmed; `default` is the raw starting text; `text` is what to
     /// insert (`escape(default)`, or the visible `⟦name⟧` marker without one).
-    Field { name: String, default: Option<String>, text: String },
+    Field {
+        name: String,
+        default: Option<String>,
+        text: String,
+    },
 }
 
 /// `blocks_render`: a block and the open target document at the cursor.

@@ -116,7 +116,16 @@ fn validate_raw(raw: RawBlockFile) -> Result<Block, String> {
         });
         fields.push(BlockField { name, default });
     }
-    Ok(Block { id: raw.id, name, syntax: raw.syntax, language, text, fields, created: raw.created, updated: raw.updated })
+    Ok(Block {
+        id: raw.id,
+        name,
+        syntax: raw.syntax,
+        language,
+        text,
+        fields,
+        created: raw.created,
+        updated: raw.updated,
+    })
 }
 
 fn valid_language(tag: &str) -> bool {
@@ -265,7 +274,8 @@ pub fn list(dir: &Path) -> Vec<BlockEntry> {
             continue;
         }
         if meta.len() > MAX_FILE_BYTES {
-            damaged.push(BlockEntry::Damaged { file, reason: "This file is too large to be a block (over 1 MB).".into() });
+            damaged
+                .push(BlockEntry::Damaged { file, reason: "This file is too large to be a block (over 1 MB).".into() });
             continue;
         }
         let bytes = match fs::read(&path) {
@@ -299,7 +309,11 @@ pub fn list(dir: &Path) -> Vec<BlockEntry> {
         }
     }
     blocks.sort_by(|a, b| {
-        a.1.name.to_lowercase().cmp(&b.1.name.to_lowercase()).then_with(|| a.1.id.cmp(&b.1.id)).then_with(|| a.0.cmp(&b.0))
+        a.1.name
+            .to_lowercase()
+            .cmp(&b.1.name.to_lowercase())
+            .then_with(|| a.1.id.cmp(&b.1.id))
+            .then_with(|| a.0.cmp(&b.0))
     });
     let mut out: Vec<BlockEntry> = blocks.into_iter().map(|(file, block)| BlockEntry::Block { file, block }).collect();
     out.extend(damaged);
@@ -329,9 +343,7 @@ fn same_name(a: &str, b: &str) -> bool {
 fn unique_name(base: &str, blocks: &[(String, Block)], skip_id: Option<&str>) -> String {
     for n in 2u32.. {
         let candidate = format!("{base} ({n})");
-        let taken = blocks
-            .iter()
-            .any(|(_, b)| skip_id != Some(b.id.as_str()) && same_name(&b.name, &candidate));
+        let taken = blocks.iter().any(|(_, b)| skip_id != Some(b.id.as_str()) && same_name(&b.name, &candidate));
         if !taken {
             return candidate;
         }
@@ -448,10 +460,7 @@ pub fn save(dir: &Path, request: BlockSaveRequest, now: DateTime<Utc>) -> AppRes
         if let Some((other_file, other_block)) = &other {
             match request.on_clash {
                 None => {
-                    return Ok(BlockSaveOutcome::NameTaken {
-                        existing: other_block.clone(),
-                        file: other_file.clone(),
-                    });
+                    return Ok(BlockSaveOutcome::NameTaken { existing: other_block.clone(), file: other_file.clone() });
                 }
                 Some(BlockClash::KeepBoth) => {
                     name = unique_name(&draft.name, &blocks, Some(edit_id));
@@ -543,13 +552,14 @@ pub fn take_for_delete(dir: &Path, id: &str) -> AppResult<RemovedBlock> {
 pub fn restore_block(dir: &Path, file: &str, bytes: &[u8]) -> AppResult<Block> {
     let path = block_path(dir, file)?;
     if occupied(&path) {
-        return Err(AppError::conflict("A block file with this name already exists.")
-            .with_detail(file.to_string()));
+        return Err(AppError::conflict("A block file with this name already exists.").with_detail(file.to_string()));
     }
     tw_core::fsutil::write_atomic(&path, bytes)?;
     match parse_file(bytes) {
         ParsedFile::Block(block) => Ok(block),
-        ParsedFile::Damaged(reason) => Err(AppError::internal("The restored block file could not be read.").with_detail(reason)),
+        ParsedFile::Damaged(reason) => {
+            Err(AppError::internal("The restored block file could not be read.").with_detail(reason))
+        }
         ParsedFile::Newer { .. } => Err(AppError::internal("The restored block file has a newer schema.")),
     }
 }
@@ -576,7 +586,9 @@ fn import_outcome(dir: &Path, source: &Path) -> BlockImportOutcome {
     }
     let bytes = match fs::read(source) {
         Ok(b) if b.len() as u64 <= MAX_FILE_BYTES => b,
-        Ok(_) => return BlockImportOutcome::Damaged { reason: "This file is too large to be a block (over 1 MB).".into() },
+        Ok(_) => {
+            return BlockImportOutcome::Damaged { reason: "This file is too large to be a block (over 1 MB).".into() };
+        }
         Err(e) => return BlockImportOutcome::Damaged { reason: format!("Could not read this file: {e}") },
     };
     let _ = fs::create_dir_all(dir);
@@ -680,7 +692,8 @@ mod tests {
     #[test]
     fn save_new_edit_and_name_clash() {
         let (_t, dir) = tmp();
-        let (first, first_file) = saved(save(&dir, req(draft("Author bio", BlockSyntax::Plain, "First text.")), now()).unwrap());
+        let (first, first_file) =
+            saved(save(&dir, req(draft("Author bio", BlockSyntax::Plain, "First text.")), now()).unwrap());
         assert_eq!(first_file, "author-bio.toml");
 
         // Same name without a choice → NameTaken, no new file.
@@ -739,7 +752,11 @@ mod tests {
         let (b, b_file) = saved(save(&dir, req(draft("Beta", BlockSyntax::Plain, "B.")), now()).unwrap());
 
         // Edit A to "Beta" without a choice.
-        let edit = BlockSaveRequest { draft: draft("Beta", BlockSyntax::Plain, "A2."), id: Some(a.id.clone()), on_clash: None };
+        let edit = BlockSaveRequest {
+            draft: draft("Beta", BlockSyntax::Plain, "A2."),
+            id: Some(a.id.clone()),
+            on_clash: None,
+        };
         match save(&dir, edit.clone(), now()).unwrap() {
             BlockSaveOutcome::NameTaken { existing, .. } => assert_eq!(existing.id, b.id),
             other => panic!("expected NameTaken, got {other:?}"),
@@ -797,7 +814,9 @@ mod tests {
         let entries = list(&dir);
         let blocks: Vec<_> = entries.iter().filter(|e| matches!(e, BlockEntry::Block { .. })).collect();
         assert_eq!(blocks.len(), 1);
-        assert!(entries.iter().any(|e| matches!(e, BlockEntry::Damaged { file, reason } if file == "copy.toml" && reason.contains("id"))));
+        assert!(entries.iter().any(
+            |e| matches!(e, BlockEntry::Damaged { file, reason } if file == "copy.toml" && reason.contains("id"))
+        ));
         let copy_before = read_file(&dir, "copy.toml");
 
         // Symlink to a file outside: listed as damaged and never followed.
@@ -855,9 +874,17 @@ mod tests {
         let damaged_path = other.join("damaged.toml");
         fs::write(&damaged_path, "schema = 1\nbut-not-a-block = true\n").unwrap();
         let newer_path = other.join("future.toml");
-        fs::write(&newer_path, "schema = 2\nname = \"From the future\"\nid = \"01JC8ZK6Q3MZ2T5YH0A1B2C3D9\"\n").unwrap();
+        fs::write(&newer_path, "schema = 2\nname = \"From the future\"\nid = \"01JC8ZK6Q3MZ2T5YH0A1B2C3D9\"\n")
+            .unwrap();
 
-        let items = import(&dir, &[good_path.to_string_lossy().into(), damaged_path.to_string_lossy().into(), newer_path.to_string_lossy().into()]);
+        let items = import(
+            &dir,
+            &[
+                good_path.to_string_lossy().into(),
+                damaged_path.to_string_lossy().into(),
+                newer_path.to_string_lossy().into(),
+            ],
+        );
         assert_eq!(items.len(), 3);
         match &items[0].outcome {
             BlockImportOutcome::Imported { block, file } => {
@@ -876,7 +903,11 @@ mod tests {
         assert!(!dir.join("damaged.toml").exists());
         let entries = list(&dir);
         assert_eq!(entries.iter().filter(|e| matches!(e, BlockEntry::Block { .. })).count(), 1);
-        assert!(entries.iter().any(|e| matches!(e, BlockEntry::Newer { file, schema: 2, .. } if file == "from-the-future.toml")));
+        assert!(
+            entries
+                .iter()
+                .any(|e| matches!(e, BlockEntry::Newer { file, schema: 2, .. } if file == "from-the-future.toml"))
+        );
 
         // Importing the same good file again is a duplicate, not a second copy.
         let again = import(&dir, &[good_path.to_string_lossy().into()]);

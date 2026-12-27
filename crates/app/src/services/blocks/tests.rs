@@ -1,8 +1,8 @@
 //! Service tests: checks read the open buffer, saving emits `blocks://changed`,
 //! demo blocks are listed, rendering uses the open cursor, delete + undo.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::cli::Cli;
@@ -88,7 +88,9 @@ async fn check_reads_the_open_buffer_then_save_render_delete_and_undo() {
         })
         .collect();
     assert_eq!(blocks.len(), 5, "{blocks:?}");
-    for name in ["Author bio", "Methods: participants", "Declaration of originality", "Experience certificate", "Buffer block"] {
+    for name in
+        ["Author bio", "Methods: participants", "Declaration of originality", "Experience certificate", "Buffer block"]
+    {
         assert!(blocks.contains(&name), "{blocks:?}");
     }
 
@@ -103,10 +105,13 @@ async fn check_reads_the_open_buffer_then_save_render_delete_and_undo() {
     assert_eq!(rendered.text, "Plain block from buffer.");
 
     // Delete moves the file away; undo restores the same file and content.
-    let file_name = entries.iter().find_map(|e| match e {
-        BlockEntry::Block { file, block: b } if b.id == block.id => Some(file.clone()),
-        _ => None,
-    }).unwrap();
+    let file_name = entries
+        .iter()
+        .find_map(|e| match e {
+            BlockEntry::Block { file, block: b } if b.id == block.id => Some(file.clone()),
+            _ => None,
+        })
+        .unwrap();
     let block_path = state.paths.blocks().join(&file_name);
     let before = std::fs::read(&block_path).unwrap();
     let deleted = super::delete(&state, block.id.clone()).await.unwrap();

@@ -39,8 +39,13 @@ fn collapse(s: &str) -> String {
 fn typst_only_plain_nodes(src: &str) -> bool {
     fn walk(node: &typst_syntax::LinkedNode) -> bool {
         match node.kind() {
-            SyntaxKind::Markup | SyntaxKind::Text | SyntaxKind::Space | SyntaxKind::Parbreak
-            | SyntaxKind::Linebreak | SyntaxKind::Escape | SyntaxKind::SmartQuote => node.children().all(|c| walk(&c)),
+            SyntaxKind::Markup
+            | SyntaxKind::Text
+            | SyntaxKind::Space
+            | SyntaxKind::Parbreak
+            | SyntaxKind::Linebreak
+            | SyntaxKind::Escape
+            | SyntaxKind::SmartQuote => node.children().all(|c| walk(&c)),
             _ => false,
         }
     }
@@ -268,10 +273,14 @@ fn certificate_parts_fields_defaults_and_duplicate_names() {
         ],
     );
     let r = render_block(&b, Lang::Typst, "", "").unwrap();
-    let fields: Vec<_> = r.parts.iter().filter_map(|p| match p {
-        BlockPart::Field { name, default, text } => Some((name.as_str(), default.as_deref(), text.as_str())),
-        _ => None,
-    }).collect();
+    let fields: Vec<_> = r
+        .parts
+        .iter()
+        .filter_map(|p| match p {
+            BlockPart::Field { name, default, text } => Some((name.as_str(), default.as_deref(), text.as_str())),
+            _ => None,
+        })
+        .collect();
     assert_eq!(
         fields,
         vec![
@@ -281,8 +290,14 @@ fn certificate_parts_fields_defaults_and_duplicate_names() {
             ("Name", None, "⟦Name⟧"),
         ]
     );
-    assert_eq!(r.text, "This is to certify that ⟦Name⟧ served as Assistant Teacher from ⟦Service period⟧. ⟦Name⟧ was praised.");
-    assert_eq!(fields_in_text(BlockSyntax::Plain, text).iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Name", "Designation", "Service period"]);
+    assert_eq!(
+        r.text,
+        "This is to certify that ⟦Name⟧ served as Assistant Teacher from ⟦Service period⟧. ⟦Name⟧ was praised."
+    );
+    assert_eq!(
+        fields_in_text(BlockSyntax::Plain, text).iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
+        ["Name", "Designation", "Service period"]
+    );
 }
 
 #[test]
@@ -324,7 +339,11 @@ fn typst_and_latex_blocks_keep_markup_and_escape_field_defaults() {
     assert_eq!(r.placement, BlockPlacement::OwnLines);
     assert!(render_block(&b, Lang::Latex, "", "").is_err(), "Typst block only goes into Typst");
 
-    let b = block(BlockSyntax::Latex, r"\section{Intro} \textbf{⟦Name⟧}", vec![BlockField { name: "Name".into(), default: Some("100%".into()) }]);
+    let b = block(
+        BlockSyntax::Latex,
+        r"\section{Intro} \textbf{⟦Name⟧}",
+        vec![BlockField { name: "Name".into(), default: Some("100%".into()) }],
+    );
     let r = render_block(&b, Lang::Latex, "", "").unwrap();
     assert_eq!(r.text, r"\section{Intro} \textbf{100\%}");
     assert_eq!(r.placement, BlockPlacement::OwnLines);
@@ -348,7 +367,10 @@ fn placement_is_inline_for_one_paragraph_and_own_lines_for_blocks() {
     let heading = block(BlockSyntax::Typst, "= Heading", vec![]);
     assert_eq!(render_block(&heading, Lang::Typst, "Before ", " after.").unwrap().placement, BlockPlacement::OwnLines);
     let inline_math = block(BlockSyntax::Typst, "Value $x$ here.", vec![]);
-    assert_eq!(render_block(&inline_math, Lang::Typst, "Before ", " after.").unwrap().placement, BlockPlacement::Inline);
+    assert_eq!(
+        render_block(&inline_math, Lang::Typst, "Before ", " after.").unwrap().placement,
+        BlockPlacement::Inline
+    );
     let display_math = block(BlockSyntax::Typst, "$ x = y $", vec![]);
     assert_eq!(render_block(&display_math, Lang::Typst, "", "").unwrap().placement, BlockPlacement::OwnLines);
     let list = block(BlockSyntax::Typst, "- one\n- two", vec![]);
@@ -359,7 +381,10 @@ fn placement_is_inline_for_one_paragraph_and_own_lines_for_blocks() {
     let latex_itemize = block(BlockSyntax::Latex, r"\begin{itemize}\item One\end{itemize}", vec![]);
     assert_eq!(render_block(&latex_itemize, Lang::Latex, "", "").unwrap().placement, BlockPlacement::OwnLines);
     let latex_inline = block(BlockSyntax::Latex, r"Value $x$ here.", vec![]);
-    assert_eq!(render_block(&latex_inline, Lang::Latex, "Before ", " after.").unwrap().placement, BlockPlacement::Inline);
+    assert_eq!(
+        render_block(&latex_inline, Lang::Latex, "Before ", " after.").unwrap().placement,
+        BlockPlacement::Inline
+    );
 }
 
 #[test]

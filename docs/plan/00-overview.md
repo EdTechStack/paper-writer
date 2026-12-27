@@ -318,7 +318,7 @@ created = 2026-11-04T16:20:00Z
 updated = 2026-11-05T13:36:00Z
 text = '''
 This is to certify that ⟦Name⟧ served as ⟦Designation⟧ at our school from ⟦Service period⟧.'''
- 
+
 [[fields]]                          # optional; one per ⟦…⟧ field used in the text
 name = "Name"                       # no default: inserts the visible ⟦Name⟧ marker
 [[fields]]

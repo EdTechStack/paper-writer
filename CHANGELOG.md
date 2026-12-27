@@ -6,6 +6,11 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Reusable blocks: save a paragraph once and insert it into any project, with
+  fields to fill in later.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

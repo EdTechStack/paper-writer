@@ -127,9 +127,6 @@ mod tests {
         let cert = blocks.iter().find(|b| b.name == "Experience certificate").unwrap();
         assert_eq!(cert.syntax, BlockSyntax::Plain);
         let fields: Vec<_> = cert.fields.iter().map(|f| (f.name.as_str(), f.default.as_deref())).collect();
-        assert_eq!(
-            fields,
-            vec![("Name", None), ("Designation", Some("Assistant Teacher")), ("Service period", None)]
-        );
+        assert_eq!(fields, vec![("Name", None), ("Designation", Some("Assistant Teacher")), ("Service period", None)]);
     }
 }

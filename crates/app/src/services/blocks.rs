@@ -84,9 +84,10 @@ pub async fn undo_delete(state: &AppState, token: String) -> AppResult<Block> {
 
 pub async fn import(state: &AppState, paths: Vec<String>) -> AppResult<Vec<BlockImportItem>> {
     let items = templates::blocks::import(&state.paths.blocks(), &paths);
-    if items.iter().any(|item| {
-        matches!(item.outcome, BlockImportOutcome::Imported { .. } | BlockImportOutcome::Newer { .. })
-    }) {
+    if items
+        .iter()
+        .any(|item| matches!(item.outcome, BlockImportOutcome::Imported { .. } | BlockImportOutcome::Newer { .. }))
+    {
         state.notifier().blocks_changed();
     }
     Ok(items)

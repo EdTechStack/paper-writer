@@ -331,14 +331,12 @@ pub struct Placeholder {
 /// Typst reads its syntax tree, LaTeX tracks math/verbatim tokens.
 pub fn placeholders(lang: Lang, text: &str) -> Vec<Placeholder> {
     match lang {
-        Lang::Typst => typst_tools::placeholders(text)
-            .into_iter()
-            .map(|p| Placeholder { name: p.name, range: p.range })
-            .collect(),
-        Lang::Latex => latex_tools::placeholders(text)
-            .into_iter()
-            .map(|p| Placeholder { name: p.name, range: p.range })
-            .collect(),
+        Lang::Typst => {
+            typst_tools::placeholders(text).into_iter().map(|p| Placeholder { name: p.name, range: p.range }).collect()
+        }
+        Lang::Latex => {
+            latex_tools::placeholders(text).into_iter().map(|p| Placeholder { name: p.name, range: p.range }).collect()
+        }
     }
 }
 
