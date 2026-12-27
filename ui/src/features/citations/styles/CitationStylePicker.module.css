@@ -382,8 +382,6 @@
   padding-top: 16px;
 }
 .blockQuote {
-  display: flex;
-  flex-direction: column;
   flex-shrink: 0;
   padding-inline: 28px;
   padding-top: 16px;

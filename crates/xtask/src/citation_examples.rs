@@ -155,7 +155,7 @@ fn one_plainnat_style(bin: &Path) -> Result<Examples> {
         std::fs::copy(dir.path().join("main.pdf"), pdf_pages)?;
         Ok(())
     };
-    let preamble = r"\documentclass{article}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{geometry}\pagestyle{empty}\usepackage{natbib}\renewcommand{\refname}{}";
+    let preamble = r"\documentclass{article}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{geometry}\pagestyle{empty}\usepackage[round]{natbib}\renewcommand{\refname}{}";
     let cites = format!(
         r#"{preamble}\begin{{document}}
 \noindent XXSINGLEXX\citep[p. 4]{{khan2018}}XXENDXX
@@ -351,11 +351,6 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
         vec![
             ReferenceExample { label: khan_label.or_else(|| Some("[1]".into())), parts: khan_body },
             ReferenceExample { label: Some("[2]".into()), parts: aber_body },
-        ]
-    } else if matches!(kind, Label) {
-        vec![
-            ReferenceExample { label: aber_label, parts: aber_body },
-            ReferenceExample { label: khan_label, parts: khan_body },
         ]
     } else {
         vec![
