@@ -76,17 +76,18 @@ export function FontsStep() {
   };
 
   const pickFontFile = async () => {
-    let picked: string | string[] | null = null;
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      picked = (await open({
-        multiple: false,
-        directory: false,
-        filters: [{ name: "Font", extensions: ["ttf", "otf", "ttc"] }],
-      })) as string | string[] | null;
-    } catch {
-      picked = null;
-    }
+    const picked = await (async () => {
+      try {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        return (await open({
+          multiple: false,
+          directory: false,
+          filters: [{ name: "Font", extensions: ["ttf", "otf", "ttc"] }],
+        })) as string | string[] | null;
+      } catch {
+        return null;
+      }
+    })();
     const path = Array.isArray(picked) ? picked[0] : picked;
     if (!path) return;
     if (!/\.(ttf|otf|ttc)$/i.test(path)) {
@@ -377,9 +378,9 @@ export function FontsStep() {
                   onClick={() => setSize(q)}
                 >
                   <span class={s.quickAg} style={{ "font-size": `${sampleSize(q)}px` }}>
-                    Ag
+                    {t("newProject.fonts.sizeSample")}
                   </span>
-                  <span class={s.quickLabel}>{q} pt</span>
+                  <span class={s.quickLabel}>{t("newProject.fonts.sizeValue", { size: q })}</span>
                 </button>
               );
             }}
@@ -400,7 +401,7 @@ export function FontsStep() {
                 if (e.currentTarget.value.trim() !== "") setSize(v);
               }}
             />
-            <span class={s.sizePt}>pt</span>
+            <span class={s.sizePt}>{t("newProject.fonts.pt")}</span>
           </label>
           <div class={s.stepper}>
             <button

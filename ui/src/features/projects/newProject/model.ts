@@ -362,8 +362,8 @@ export function applyPrefill(
   const a = state.answers;
   const kind = prefill.kind ?? a.kind;
   const engine = prefill.engine ?? a.engine ?? defaultEngine;
-  let answers: Answers = { ...a, kind, engine };
-  let changed: Changed = { ...state.changed };
+  const answers: Answers = { ...a, kind, engine };
+  const changed: Changed = { ...state.changed };
   const tpl = pickTemplate(ctx, kind, engine, prefill);
   if (tpl) {
     const same = tpl.id === a.templateId && (tpl.variant ?? null) === a.templateVariant && tpl.engine === a.engine;

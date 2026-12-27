@@ -31,7 +31,7 @@ versions install in place from **Settings › General**; on Linux the system ask
 
 ## 2. Start a project
 
-Click **New Project**, give it a title and pick a template. Choose **Typst** for the fastest preview, or **LaTeX** if your university requires it. You can bring an existing project in from Overleaf or a folder at any time.
+Click **New Project**, give it a title and pick a template. Choose **Typst** for the fastest preview, or **LaTeX** if your university requires it. The [seven steps](new-project.md) explain each choice beside a page that changes as you pick. You can bring an existing project in from Overleaf or a folder at any time.
 
 <div class="options">
 <div class="option option-selected">

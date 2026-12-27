@@ -1,5 +1,5 @@
 /** 18G What is it about? — working title, language, dates and page limit. */
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Checkbox, Popover } from "~/components";
 import { RestoreArrow } from "~/design/icons";
 import { t } from "~/i18n";
@@ -98,27 +98,29 @@ export function AboutStep() {
       <div class={s.langBlock}>
         <div class={`${s.label} ${s.blockLabel}`}>{t("newProject.about.mainLanguage")}</div>
         <div class={s.langRow} role="radiogroup" aria-label={t("newProject.about.mainLanguage")} onKeyDown={langKeys}>
-          {languages.map((lang) => {
-            const on = () => a().language === lang.id;
-            return (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={on()}
-                tabIndex={on() ? 0 : -1}
-                data-lang={lang.id}
-                class={s.langCard}
-                classList={{ [s.langSelected!]: on() }}
-                onClick={() => setFlowLanguage(lang.id)}
-              >
-                <span class={`${s.radio18} ${on() ? s.radioOn : ""}`} aria-hidden="true" />
-                <span class={s.langText}>
-                  <span class={s.langName}>{lang.name}</span>
-                  <span class={s.langSub}>{lang.sub}</span>
-                </span>
-              </button>
-            );
-          })}
+          <For each={languages}>
+            {(lang) => {
+              const on = () => a().language === lang.id;
+              return (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={on()}
+                  tabIndex={on() ? 0 : -1}
+                  data-lang={lang.id}
+                  class={s.langCard}
+                  classList={{ [s.langSelected!]: on() }}
+                  onClick={() => setFlowLanguage(lang.id)}
+                >
+                  <span class={`${s.radio18} ${on() ? s.radioOn : ""}`} aria-hidden="true" />
+                  <span class={s.langText}>
+                    <span class={s.langName}>{lang.name}</span>
+                    <span class={s.langSub}>{lang.sub}</span>
+                  </span>
+                </button>
+              );
+            }}
+          </For>
         </div>
       </div>
 

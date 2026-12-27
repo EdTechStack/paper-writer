@@ -21,38 +21,38 @@ function MiniCover(props: { name: string; thesis?: boolean; logo?: boolean }) {
             <Show when={props.logo}>
               <span class={s.miniLogo}>
                 <span class={s.miniLogoBar} />
-                <span class={s.miniLogoText}>Universität Münster</span>
+                <span class={s.miniLogoText}>{t("newProject.template.sample.university")}</span>
               </span>
             </Show>
             <span class={s.miniCover}>
               <Show when={props.thesis}>
-                <span class={s.miniThesis}>Master’s Thesis</span>
+                <span class={s.miniThesis}>{t("newProject.template.sample.thesis")}</span>
               </Show>
               <Show when={!props.thesis && !props.logo}>
                 <span class={s.miniRule} />
               </Show>
-              <span class={s.miniTitle}>When to Retrieve</span>
+              <span class={s.miniTitle}>{t("newProject.template.sample.title")}</span>
               <Show when={!props.thesis && !props.logo}>
                 <span class={s.miniRule} />
               </Show>
-              <span class={s.miniAuthor}>Lena Hoffmann</span>
+              <span class={s.miniAuthor}>{t("newProject.template.sample.author")}</span>
             </span>
             <span class={s.miniFoot}>
-              <span>Supervisor</span>
-              <span>Prof. Dr.</span>
+              <span>{t("newProject.template.sample.supervisor")}</span>
+              <span>{t("newProject.template.sample.prof")}</span>
             </span>
           </>
         }
       >
-        <span class={s.miniReportTitle}>When to Retrieve</span>
-        <span class={s.miniReportAuthor}>Lena Hoffmann</span>
-        <span class={s.miniHeading}>1 Introduction</span>
+        <span class={s.miniReportTitle}>{t("newProject.template.sample.title")}</span>
+        <span class={s.miniReportAuthor}>{t("newProject.template.sample.author")}</span>
+        <span class={s.miniHeading}>{t("newProject.template.sample.section1")}</span>
         <span class={s.miniLine} style={{ width: "100%" }} />
         <span class={s.miniLine} style={{ width: "92%" }} />
         <span class={s.miniLine} style={{ width: "86%" }} />
         <span class={s.miniLine} style={{ width: "96%" }} />
         <span class={s.miniLine} style={{ width: "70%" }} />
-        <span class={s.miniHeading}>2 Background</span>
+        <span class={s.miniHeading}>{t("newProject.template.sample.section2")}</span>
         <span class={s.miniLine} style={{ width: "100%" }} />
         <span class={s.miniLine} style={{ width: "88%" }} />
         <span class={s.miniLine} style={{ width: "94%" }} />

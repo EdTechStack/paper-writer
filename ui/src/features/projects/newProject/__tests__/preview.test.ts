@@ -64,7 +64,7 @@ describe("preview lifecycle", () => {
   });
 
   it("newest request wins and the old picture stays until the newest is there", async () => {
-    let resolvers: Array<(v: NewProjectPreview) => void> = [];
+    const resolvers: Array<(v: NewProjectPreview) => void> = [];
     mockCommands({
       ...baseHandlers,
       new_project_preview: () =>

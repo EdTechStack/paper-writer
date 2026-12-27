@@ -171,7 +171,7 @@ describe("New Project route", () => {
 
   it("⌘↩ from every step after the title creates, and gives the same project as clicking through", async () => {
     // click through
-    let view = await mount();
+    const view = await mount();
     pressEnter(); // about
     await screen.findByRole("heading", { name: "What is it about?" });
     fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });

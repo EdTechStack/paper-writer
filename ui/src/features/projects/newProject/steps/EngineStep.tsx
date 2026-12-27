@@ -1,4 +1,5 @@
 /** 18H How do you want to write? — Typst or LaTeX with the same sentence as source. */
+import { For } from "solid-js";
 import { Lock } from "~/design/icons";
 import { t } from "~/i18n";
 import type { EngineKind } from "~/ipc/client";
@@ -109,9 +110,7 @@ export function EngineStep() {
             </span>
             <span class={s.engineDesc}>{t("newProject.engine.typstSub")}</span>
             <span class={s.sourceBox}>
-              {TYPST_SOURCE.map((line) => (
-                <span>{line}</span>
-              ))}
+              <For each={TYPST_SOURCE}>{(line) => <span>{line}</span>}</For>
             </span>
             <span class={s.engineFoot}>{typstFoot()}</span>
           </span>
@@ -134,9 +133,7 @@ export function EngineStep() {
             </span>
             <span class={s.engineDesc}>{t("newProject.engine.latexSub")}</span>
             <span class={s.sourceBox}>
-              {LATEX_SOURCE.map((line) => (
-                <span>{line}</span>
-              ))}
+              <For each={LATEX_SOURCE}>{(line) => <span>{line}</span>}</For>
             </span>
             <span class={s.engineFoot}>{texFoot()}</span>
           </span>
