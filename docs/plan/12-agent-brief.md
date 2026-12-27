@@ -86,10 +86,28 @@ they are unused. States go in side frames on the same board, as in the 17A–17C
 ### Group 6: 00D Templates (change the existing board)
 - A **Blank Typst** card beside the other built-in ones, same card style as "Blank LaTeX" on 00D-tex. Nothing else changes.
 
-**Approved boards:** (filled in at gate 2)
+**Approved by the owner 2026-12-27** (gate 2). File `01M6KMWEXRH83MJCS6E719RBDK`, page "Full Design" (`p-C-0`), row y 22120. Side frames hold the
+states and exact words: follow them. PNGs: `.context/12/design/<code>.png`, `<code>-board.png` in the lead worktree.
+| Code | Title | Window (board) | Slice | Deep links |
+|---|---|---|---|---|
+| 19A | Write — Block menu | a36CL (a36CK) | insert | `19A`, `19A-empty`, `19A-none`, `19A-damaged`, `19A-latex` |
+| 03A | Write (changed: + button) | 1LAZ-0 (1LAY-0) | insert | `03A` |
+| 19B | Write — Save as Block | a3758 (a3757) | save-sheet | `19B`, `19B-field`, `19B-exists`, `19B-cut`, `19B-edit` |
+| 19C | Write — Filling in a block | a37RR (a37PA) | insert | `19C` |
+| 19D | Write — Fill in & missing letters | a38KM (a38JP) | letters (letters part, `19D-letters`, `19D-tex`), unfilled (`19D`) | |
+| 19E | Export — Fields still empty | a39BC (a39BB) | unfilled; letters note: letters | `19E`, `19E-letters` |
+| 00D | Templates (changed: Blank Typst card) | 1QDQ-0 (1QDP-0) | blank-typst | `00D` |
+
+Where the build differs from the pictures (owner agreed or picture is only an example):
+- **No amber on the preview page.** It shows plain `⟦Name⟧`, like the PDF. Only the editor, the block menu and the save sheet colour fields.
+- The letter on 19B to 19E is an example. The real page looks like the Blank Typst template prints it (no centred title, no date on the right).
+- 00D: the Import card moves down one row; the shifted icon in the picture is a drawing trick, don't build it.
+- + opens the menu without a cursor in the search field; "Insert Block…" (Edit menu, ⌘K) opens it with the cursor there. Only the block list
+  scrolls, after about six rows. Without a text file open, Add Figure…, the blocks and Save Selection are grey with a hint.
+- Status pill: only empty fields → "2 fields to fill"; any other warning → "2 warnings · line 9".
 
 ## Slices
-Worktrees `.context/tmp/12-<slice>`, branches `12/<slice>`. Nothing is built before gate 2.
+Worktrees `.context/tmp/12-<slice>`, branches `12/<slice>`. Gate 2 passed on 2026-12-27.
 
 ### blocks-core (wave 1; first commit = the contract)
 Outcome: blocks can be saved, listed, checked, imported, deleted and rendered for a document, from Rust. §1 (rules), §2, §3 (rules).
