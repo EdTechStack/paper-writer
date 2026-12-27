@@ -10,7 +10,7 @@ import { Doc, Pencil, SearchLarge } from "~/design/icons";
 import { Matched } from "~/features/palette/Highlight";
 import { t, tn } from "~/i18n";
 import { call, commands, type OutlineDto, type ProjectFile } from "~/ipc/client";
-import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 import { openInEditor } from "./nav";
 import { quickOpen, quickOpenItems, quickOpenProject, rankQuickOpen, type QuickOpenItem } from "./quickOpenModel";
 import s from "~/features/palette/CommandPalette.module.css";
@@ -178,9 +178,13 @@ function QuickOpen(props: { projectId: string }) {
           <span class={s.hintKey}>{KEY_LABELS.enter}</span> {t("write.quickOpen.open")}
         </span>
         <span class={s.spacer} />
-        <span class={s.hint}>
-          <span class={s.hintKey}>{SHORTCUTS["go.quick-open"]}</span> {t("write.quickOpen.title")}
-        </span>
+        <Show when={SHORTCUTS["go.quick-open"]}>
+          {(key) => (
+            <span class={s.hint}>
+              <span class={s.hintKey}>{key()}</span> {t("write.quickOpen.title")}
+            </span>
+          )}
+        </Show>
       </div>
     </div>
   );

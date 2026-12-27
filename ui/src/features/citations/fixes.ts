@@ -7,7 +7,7 @@
 import { toast } from "~/components";
 import { editorNav } from "~/features/write/seams";
 import { call, commands, type CitationFix, type FixKind } from "~/ipc/client";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { bumpCitations } from "./store";
 
 async function run(projectId: string, key: string, fix: CitationFix, ok: string, meta?: string): Promise<boolean> {

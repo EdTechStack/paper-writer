@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 /**
  * Glass selection pill (02A): "Highlight ● ● ● ●  | Add note | Quote in Ch 3".
  * Appears above the selection, originating from it (rule 3). For a selected

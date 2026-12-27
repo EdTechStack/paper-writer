@@ -11,12 +11,19 @@ import { DEFAULT_PATTERN, expandPattern, shortName, unknownTokens } from "~/feat
 import { overviewEntry } from "~/features/export/store";
 import { router } from "~/shell/router";
 import { now, projectById } from "~/shell/stores";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc, updateSettings } from "../store";
 import { tildify } from "./General";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
+
+const presetSubtitle = () => {
+  const key = SHORTCUTS["export.pdf"];
+  return key
+    ? t("shell.settings.export.presetSubtitle", { shortcut: key })
+    : t("shell.settings.export.presetSubtitlePlain");
+};
 import x from "./Export.module.css";
 
 /** Built-in presets (`[[export.presets]]` defaults) when no project is open. */
@@ -144,7 +151,7 @@ export function ExportPane() {
         />
         <SRow
           title={t("shell.settings.export.preset")}
-          subtitle={`What ${SHORTCUTS["export.pdf"]} exports when the project has no default of its own.`}
+          subtitle={presetSubtitle()}
           keywords="preset submission review shortcut"
           error={errors().preset}
           control={

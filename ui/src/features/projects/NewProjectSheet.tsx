@@ -18,7 +18,8 @@ import {
   UNOFFICIAL_DISCLAIMER,
 } from "~/components";
 import { t } from "~/i18n";
-import { KEY_LABELS, ARIA_MOD } from "~/shell/keyboardMap";
+import { ARIA_MOD } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import {
   call,
   commands,

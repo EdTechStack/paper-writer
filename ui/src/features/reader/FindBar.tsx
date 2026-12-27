@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 /**
  * ⌘F find in PDF (issue §5.2): a glass bar at the top right of the column.
  * Typing searches (`reader_find`, debounced), ↩ / ⇧↩ step through matches

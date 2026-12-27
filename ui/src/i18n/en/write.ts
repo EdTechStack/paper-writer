@@ -122,6 +122,7 @@ export const write = {
   // Preview
   "preview.title": "Preview",
   "preview.openWindow": "Open preview in a new window ({previewWindow})",
+  "preview.openWindowPlain": "Open preview in a new window",
   "preview.restarting": "Restarting compiler…",
   "preview.stopped": "Compiler stopped",
   "preview.restart": "Restart",

@@ -13,11 +13,16 @@ import { cx } from "~/components/lib/overlay";
 import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
 import { relativeTime } from "~/features/projects/format";
 import { useScreenReady } from "~/shell/screens";
+
+const previewLabel = () => {
+  const key = SHORTCUTS["view.preview-window"];
+  return key ? t("preview.openWindow", { previewWindow: key }) : t("preview.openWindowPlain");
+};
 import { now } from "~/shell/stores";
 import { cursorSync, editorNav, perfProbe, setPreviewNav, type PreviewNav } from "~/features/write/seams";
 import { previewUrl, writeSession } from "~/features/write/session";
@@ -773,7 +778,7 @@ export function PreviewPane(props: PreviewPaneProps) {
             <IconButton
               class={s.popOut}
               variant="plain"
-              label={t("preview.openWindow", { previewWindow: SHORTCUTS["view.preview-window"]! })}
+              label={previewLabel()}
               icon={<PopOut />}
               onClick={popOut}
             />

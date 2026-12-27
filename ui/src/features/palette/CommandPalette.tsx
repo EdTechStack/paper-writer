@@ -13,7 +13,7 @@ import type { PaletteItem, PaletteSection } from "~/ipc/client";
 import type { SlotContentProps } from "~/shell/slots";
 import { t, tn } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
-import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 import { Matched, paletteIcon } from "./Highlight";
 import { createPaletteSearch, currentProjectId, defaultSearch, type SearchFn } from "./search";
 import { groupItems, paletteSection, runPaletteItem, type PaletteRowProps } from "./sections";

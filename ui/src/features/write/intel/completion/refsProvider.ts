@@ -22,7 +22,7 @@ import {
   type DocumentInfoDto,
   type HeadingDto,
 } from "~/ipc/client";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type {
   CompletionGroup,
   CompletionProvider,

@@ -491,116 +491,88 @@ mod tests {
         assert!(!keys.contains_key("future.command"));
     }
 
-    /// Read the standard keys of the UI map so both sides cannot drift.
+    /// Read the Mac standard keys from the UI's `COMMANDS` so both sides cannot drift.
     #[test]
     fn standard_keys_match_the_ui_map() {
-        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/shell/keyboardMap.ts"))
-            .expect("UI keyboard map exists");
-        let ui = ui_standard_keys(&source);
-        for (id, text) in STANDARD_KEYS {
-            if let Some(ui_text) = ui.get(*id) {
-                assert_eq!(text, ui_text, "{id}: Rust table and UI map differ");
-            } else if source.contains("export const COMMANDS") {
-                assert!(source.contains(&format!("\"{text}\"")), "{id}: key text {text} missing in COMMANDS");
-            } else {
-                panic!("{id} missing from UI map");
-            }
+        let source =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/shell/keyboardMap.ts"))
+                .expect("UI keyboard map exists");
+        let ui = ui_mac_defaults(&source);
+        for id in MENU_ITEM_IDS {
+            assert!(ui.contains_key(*id), "menu id {id} is missing in UI COMMANDS");
         }
-        if !source.contains("export const COMMANDS") {
-            for (id, text) in &ui {
-                if MENU_ITEM_IDS.contains(&id.as_str()) {
-                    assert_eq!(
-                        STANDARD_KEYS.iter().find(|(k, _)| k == id).map(|(_, t)| *t),
-                        Some(text.as_str()),
-                        "{id}"
-                    );
+        for (id, text) in STANDARD_KEYS {
+            let defaults = ui.get(*id).unwrap_or_else(|| panic!("{id} missing in UI COMMANDS"));
+            assert_eq!(defaults.first().map(String::as_str), Some(*text), "{id}: Rust table and UI map differ");
+        }
+        for (id, defaults) in &ui {
+            if !MENU_ITEM_IDS.contains(&id.as_str()) {
+                continue;
+            }
+            match defaults.first() {
+                Some(first) => {
+                    let ours = STANDARD_KEYS.iter().find(|(k, _)| k == id).map(|(_, t)| *t);
+                    assert_eq!(ours, Some(first.as_str()), "menu default for {id}");
                 }
+                None => assert!(
+                    STANDARD_KEYS.iter().all(|(k, _)| k != id),
+                    "{id} has no Mac default in the UI map"
+                ),
             }
         }
     }
 
-    /// Mac defaults from `keyboardMap.ts` (MAC + COMMON), in key-text form.
-    fn ui_standard_keys(source: &str) -> BTreeMap<String, String> {
+    /// `COMMANDS` → Mac key texts (`defaults: on([mac], [pc])`, `both`, `macDefaults`,
+    /// `pcDefaults`, `none`). The first `[...]` after the constructor is the Mac list.
+    fn ui_mac_defaults(source: &str) -> BTreeMap<String, Vec<String>> {
         let mut out = BTreeMap::new();
-        let mut in_array = false;
-        let mut depth = 0i32;
-        for line in source.lines() {
-            let trimmed = line.trim();
-            if trimmed.starts_with("const MAC:") || trimmed.starts_with("const COMMON:") {
-                in_array = true;
-                depth = 0;
-                continue;
+        let mut rest = source;
+        while let Some(pos) = rest.find("id: \"") {
+            rest = &rest[pos + "id: \"".len()..];
+            let Some(end_id) = rest.find('"') else { break };
+            let id = rest[..end_id].to_string();
+            rest = &rest[end_id + 1..];
+            let Some(def_pos) = rest.find("defaults:") else { break };
+            let after = rest[def_pos + "defaults:".len()..].trim_start();
+            let fn_end = after.find('(').unwrap_or(0);
+            let fname = &after[..fn_end];
+            let mut defaults = Vec::new();
+            if fname != "none" && fname != "pcDefaults" {
+                if let Some(arr_start) = after[fn_end..].find('[') {
+                    defaults = parse_quoted_array(&after[fn_end + arr_start..]);
+                }
             }
-            if !in_array {
-                continue;
-            }
-            depth += trimmed.matches('[').count() as i32 - trimmed.matches(']').count() as i32;
-            if depth <= 0 && trimmed.starts_with("];") {
-                in_array = false;
-                continue;
-            }
-            let Some(binding) = trimmed.strip_prefix('[') else { continue };
-            let Some((combo, rest)) = binding.split_once(", \"") else { continue };
-            let Some(id) = rest.split('"').next() else { continue };
-            if out.contains_key(id) {
-                continue;
-            }
-            if let Some(text) = combo_key_text(combo) {
-                out.insert(id.to_string(), text);
-            }
+            out.insert(id, defaults);
+            rest = &rest[def_pos..];
         }
         out
     }
 
-    fn combo_key_text(combo: &str) -> Option<String> {
-        let mut mods = Vec::new();
-        let bare = combo.contains("bare: true");
-        if !bare {
-            mods.push("mod");
+    fn parse_quoted_array(s: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut in_array = false;
+        let mut in_str = false;
+        let mut cur = String::new();
+        for c in s.chars() {
+            if !in_array {
+                if c == '[' {
+                    in_array = true;
+                }
+                continue;
+            }
+            if in_str {
+                if c == '"' {
+                    out.push(std::mem::take(&mut cur));
+                    in_str = false;
+                } else {
+                    cur.push(c);
+                }
+            } else if c == '"' {
+                in_str = true;
+            } else if c == ']' {
+                break;
+            }
         }
-        if combo.contains("ctrl: true") {
-            mods.push("ctrl");
-        }
-        if combo.contains("alt: true") {
-            mods.push("alt");
-        }
-        if combo.contains("shift: true") {
-            mods.push("shift");
-        }
-        let key = if let Some(pos) = combo.find("letter(\"") {
-            let rest = &combo[pos + "letter(\"".len()..];
-            rest.chars().next()?.to_string()
-        } else if let Some(pos) = combo.find("key: \"") {
-            let rest = &combo[pos + "key: \"".len()..];
-            rest.chars().next()?.to_string()
-        } else {
-            let pos = combo.find("code: \"")?;
-            let rest = &combo[pos + "code: \"".len()..];
-            let code: String = rest.chars().take_while(|c| *c != '"').collect();
-            code_key_text(&code)?
-        };
-        Some(format!("{}+{}", mods.join("+"), key))
-    }
-
-    fn code_key_text(code: &str) -> Option<String> {
-        if let Some(d) = code.strip_prefix("Digit") {
-            return Some(d.to_string());
-        }
-        if let Some(f) = code.strip_prefix('F').filter(|rest| rest.chars().all(|c| c.is_ascii_digit())) {
-            return Some(format!("f{f}"));
-        }
-        let key = match code {
-            "ArrowLeft" => "left",
-            "ArrowRight" => "right",
-            "ArrowUp" => "up",
-            "ArrowDown" => "down",
-            "Space" => "space",
-            "Enter" => "enter",
-            "Tab" => "tab",
-            "NumpadAdd" => "numpadadd",
-            "NumpadSubtract" => "numpadsubtract",
-            _ => return None,
-        };
-        Some(key.to_string())
+        out
     }
 }

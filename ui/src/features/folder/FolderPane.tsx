@@ -23,7 +23,7 @@ import { editorNav, openFile, type RightPaneProps } from "~/features/write/seams
 import { writeSession } from "~/features/write/session";
 import { call, commands, events, inTauri, type FileNode } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { isMac } from "~/lib/platform";
 import { setFolderApi } from "./api";
 import { subscribeFileDrops } from "./dragDrop";

@@ -136,6 +136,8 @@ export const research = {
   "research.nextPaper": "Next paper ({nextPaper})",
   "research.nextPaper2": "Next paper · {nextPaper}",
   "research.nextWClose": "{nextPaper} next · {closeWindow} close",
+  "research.nextOnly": "{nextPaper} next",
+  "research.closeOnly": "{closeWindow} close",
   "research.noEntryWithThisKey": "No entry with this key.",
   "research.noMatchAddManually": "No match: add manually",
   "research.noNotesHereYet": "No notes here yet.",

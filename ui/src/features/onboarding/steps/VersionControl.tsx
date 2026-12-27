@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { Pill, RadioGroup, type RadioOption } from "~/components";
 import { CheckBold, GitHub, Laptop } from "~/design/icons";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { computer } from "~/lib/platform";
 import { clearFlowError, flow, sheetOpen, signIn } from "../deviceFlow";
 import type { StepProps } from "../steps";
@@ -10,6 +10,11 @@ import { onboarding, saveOnboarding, setOnboarding, type BackupChoice } from "..
 import { t } from "~/i18n";
 import s from "./VersionControl.module.css";
 import ui from "./shared.module.css";
+
+const historySubtitle = () => {
+  const save = SHORTCUTS["version.save"];
+  return save ? t("shell.onboarding.versionControl.history", { save }) : t("shell.onboarding.versionControl.historyPlain");
+};
 
 const BULLETS = [
   "Backs up a few minutes after you change something",
@@ -92,7 +97,7 @@ export function VersionControl(props: StepProps) {
     <StepLayout
       mark={40}
       title={t("shell.onboarding.versionControl.title")}
-      subtitle={`Everything you write, note and highlight is kept in history on its own. Press ${SHORTCUTS["version.save"]} to mark a milestone, like “Sent to supervisor”. Choose where your history lives.`}
+      subtitle={historySubtitle()}
       primary={{
         label: choice() === "github" ? "Connect GitHub" : "Continue",
         icon: choice() === "github" ? <GitHub size={16} color="var(--c-bg)" /> : undefined,
