@@ -481,6 +481,51 @@ async fn foreign_template_falls_back_to_blank_for_imported_folders() {
 }
 
 #[tokio::test]
+async fn latex_set_typography_copies_font_file_and_writes_path_keys() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+    let f = set_typography(
+        &d.state,
+        d.id,
+        Some(fixture.to_string_lossy().into_owned()),
+        Some(11.5),
+        Some("authoryear".into()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.body_size, 11.5);
+    assert_eq!(f.typography.citation_style, "authoryear");
+    assert!(d.root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+    flush(&d).await;
+    let settings = read(&d.root, "settings.tex");
+    assert!(settings.contains("\\twset{body-font-family}{TW Test Serif}"), "{settings}");
+    assert!(settings.contains("\\twset{body-font}{}"), "{settings}");
+    assert!(settings.contains("\\twset{body-font-regular}{TW-Test-Serif-Regular.ttf}"), "{settings}");
+    assert!(settings.contains("\\setmainfont{TW-Test-Serif-Regular.ttf}[Path=./fonts/]"), "{settings}");
+    assert!(settings.contains("\\twset{body-size}{11.5}"), "{settings}");
+    // Reading the form reports 11.5 (not the old 11 default).
+    let again = get(&d.state, d.id).await.unwrap();
+    assert_eq!(again.typography.body_size, 11.5);
+    assert_eq!(again.typography.body_font, "TW Test Serif");
+    // A bad file changes nothing.
+    let before = read(&d.root, "settings.tex");
+    let bad = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWRestricted-Regular.ttf");
+    let err = set_typography(&d.state, d.id, Some(bad.to_string_lossy().into_owned()), None, None).await.unwrap_err();
+    assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+    assert_eq!(read(&d.root, "settings.tex"), before);
+
+    // Back to a bundled/template font: the project block and face keys are gone.
+    let f = set_typography(&d.state, d.id, Some("Libertinus Serif".into()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "Libertinus Serif");
+    flush(&d).await;
+    let settings = read(&d.root, "settings.tex");
+    assert!(settings.contains("\\twset{body-font}{Libertinus Serif}"), "{settings}");
+    assert!(!settings.contains("tw-project-font-start"), "{settings}");
+    assert!(!settings.contains("\\twset{body-font-regular}{TW"), "{settings}");
+}
+
+#[tokio::test]
 async fn publisher_templates_lock_their_citation_style() {
     for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "ieee")] {
         let d = project(template, None, ProjectKind::Paper);

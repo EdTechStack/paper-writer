@@ -148,6 +148,8 @@ export const commands = {
 	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
 	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
+	/**  Font families for New Project (`template_id`) or Document Settings (`project_id`). */
+	fontsList: (projectId: string | null, templateId: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId })),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -316,7 +318,7 @@ export const commands = {
 	 *  Install one TeX package for a project (diagnostic quick fix for a missing
 	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
 	 */
-	latexInstallPackage: (projectId: string, package: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, package })),
+	latexInstallPackage: (projectId: string, packageName: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, packageName })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */
@@ -414,8 +416,6 @@ export const commands = {
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
 	/**  §5: printed label of every PDF page and where the labels come from. */
 	libraryPrintedPages: (projectId: string, citekey: string) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_printed_pages", { projectId, citekey })),
-	/**  §5: "This page is printed as page …" (`printed = None` clears the manual value). */
-	librarySetFirstPage: (projectId: string, citekey: string, pdfPage: number, printed: string | null) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_set_first_page", { projectId, citekey, pdfPage, printed })),
 	/**  §8: download one paper's missing PDF (source_url, arXiv or open-access DOI). */
 	libraryDownloadPdf: (projectId: string, citekey: string) => typedError<PaperDetail, AppError>(__TAURI_INVOKE("library_download_pdf", { projectId, citekey })),
 	/**  §8: "Download missing PDFs (12)" — queued in the background, progress on `import://progress`. */
@@ -1862,6 +1862,42 @@ export type FixAction =
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
 
+/**  One font family in `fonts_list`. */
+export type FontFamilyInfo = {
+	name: string,
+	/**  In the template's `[typography] body_font` list. */
+	typical: boolean,
+	/**  Shipped with the installed `fonts-thesis` package. */
+	bundled: boolean,
+	/**  Stored in the project's `fonts/` folder. */
+	in_project: boolean,
+	/**  Found in this computer's font folders. */
+	installed: boolean,
+	files: FontFiles,
+};
+
+/**
+ *  File names of one family's four usual faces (the files in `fonts/` when the
+ *  font lives in the project, else the font folder / system file name).
+ */
+export type FontFiles = {
+	regular: string | null,
+	bold: string | null,
+	italic: string | null,
+	bold_italic: string | null,
+};
+
+/**  `fonts_list`: families, the fixed-font reason (if any) and sizes allowed. */
+export type FontsList = {
+	families: FontFamilyInfo[],
+	/**  Template's usual families in template order. */
+	typical: string[],
+	/**  `Some` when the template cannot use a chosen font (pdfLaTeX or fixed font). */
+	fixed: string | null,
+	/**  Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class). */
+	sizes: (number | null)[],
+};
+
 export type FormField = {
 	/**  Key in `config` (`title`, `first-assessor`). */
 	key: string,
@@ -3197,7 +3233,7 @@ export type PreviewWindowState = {
 	zoom: number | null,
 };
 
-export type PrintedPageSource = "manual" | "label" | "entry" | "pdf";
+export type PrintedPageSource = "label" | "text" | "entry" | "pdf";
 
 export type PrintedPages = {
 	/**

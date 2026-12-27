@@ -139,7 +139,6 @@ async fn every_typst_kind_compiles_with_style_font_and_parts() {
     let (_tmp, state) = app_state();
     install(&state, &["fonts-thesis", "styles-csl", "template:uni-ms-thesis"]).await;
     let components = state.paths.components.clone();
-    let fonts = state.components.font_dirs();
     let bin = PathBuf::from(std::env::var("TW_ENGINE_BIN").unwrap());
     let host = EngineHost::new(EngineConfig::new(bin));
     for template in ["plain-report", "uni-ms-thesis"] {
@@ -151,7 +150,8 @@ async fn every_typst_kind_compiles_with_style_font_and_parts() {
                 template,
                 !manifest.typography.as_ref().is_some_and(|t| t.citation_styles.is_empty()),
             );
-            let open = open_for_project(&project.root, &components, fonts.clone(), false, default_inputs()).unwrap();
+            let fonts = app_lib::services::fonts::project_font_dirs(&state.components, &project.root);
+            let open = open_for_project(&project.root, &components, fonts, false, default_inputs()).unwrap();
             host.call(Request::Open(open)).await.unwrap_or_else(|e| panic!("{template} {kind:?}: open: {e}"));
             let result = match host.call(Request::Compile { rev: 1 }).await.unwrap() {
                 Response::Compiled(c) => c,
@@ -186,7 +186,6 @@ async fn every_latex_kind_compiles_with_style_font_and_parts() {
     let (_tmp, state) = app_state();
     install(&state, &["fonts-thesis", "styles-csl"]).await;
     let components = state.paths.components.clone();
-    let fonts = state.components.font_dirs();
     for template in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank"] {
         let (manifest, _) = templates::registry::manifest(&components, template).unwrap();
         for kind in kinds_for(&manifest) {
@@ -195,7 +194,7 @@ async fn every_latex_kind_compiles_with_style_font_and_parts() {
             check_written_settings(&project, template, has_typo);
             let spec = project.manifest.engine.latex.unwrap();
             let mut config = LatexConfig::new(Some(dist.clone()), spec, components.clone());
-            config.font_dirs = fonts.clone();
+            config.font_dirs = app_lib::services::fonts::project_font_dirs(&state.components, &project.root);
             config.full_build_after = Duration::ZERO;
             let host = LatexHost::new(config);
             host.start().await.unwrap_or_else(|e| panic!("{template} {kind:?}: start: {e}"));
