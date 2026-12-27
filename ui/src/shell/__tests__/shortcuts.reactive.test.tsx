@@ -75,7 +75,8 @@ describe("shortcut labels in mounted components", () => {
     }
     // The PC menu (and any menu built from appMenuEntries) has no "undefined" text.
     for (const group of appMenuEntries()) {
-      for (const item of group.submenu ?? []) {
+      if (!("submenu" in group) || !group.submenu) continue;
+      for (const item of group.submenu) {
         if ("id" in item) expect(item.shortcut ?? "").not.toBe("undefined");
       }
     }

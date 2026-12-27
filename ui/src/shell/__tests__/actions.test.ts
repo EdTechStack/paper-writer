@@ -1,4 +1,5 @@
-import { dispatch, matchShortcut, registerAction, setFallbackAction } from "../actions";
+import { dispatch, installKeyboard, matchShortcut, registerAction, setFallbackAction } from "../actions";
+import { applyShortcuts, resetShortcutsForTests } from "../shortcuts";
 
 const key = (code: string, extra: Partial<KeyboardEvent> = {}) =>
   ({ code, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra }) as KeyboardEvent;
@@ -89,5 +90,50 @@ describe("dispatch", () => {
     expect(dispatch("project.open", "menu")).toBe(false);
     expect(h).toHaveBeenCalledTimes(1);
     off();
+  });
+});
+
+
+describe("installKeyboard", () => {
+  afterEach(() => resetShortcutsForTests({}));
+
+  it("ignores handled events and gives one key one effect, following changes and resets", () => {
+    const h = vi.fn();
+    const off = registerAction("search.palette", h);
+    let swallow = false;
+    const capture = (e: KeyboardEvent) => {
+      if (swallow) e.preventDefault();
+    };
+    window.addEventListener("keydown", capture, true);
+    const cleanup = installKeyboard();
+    try {
+      // Default ⌘K runs once and is marked handled.
+      const first = new KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, bubbles: true, cancelable: true });
+      window.dispatchEvent(first);
+      expect(h).toHaveBeenCalledTimes(1);
+      expect(first.defaultPrevented).toBe(true);
+
+      // Already handled (the editor used the key): the app does nothing.
+      swallow = true;
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, bubbles: true, cancelable: true }));
+      expect(h).toHaveBeenCalledTimes(1);
+      swallow = false;
+
+      // New key runs once; the old key does nothing.
+      applyShortcuts({ "search.palette": ["mod+e"] });
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, bubbles: true, cancelable: true }));
+      expect(h).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", key: "e", metaKey: true, bubbles: true, cancelable: true }));
+      expect(h).toHaveBeenCalledTimes(2);
+
+      // Reset brings the old key back.
+      applyShortcuts({});
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, bubbles: true, cancelable: true }));
+      expect(h).toHaveBeenCalledTimes(3);
+    } finally {
+      cleanup();
+      off();
+      window.removeEventListener("keydown", capture, true);
+    }
   });
 });

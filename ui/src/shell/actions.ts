@@ -79,6 +79,8 @@ export function dispatch(id: string, source: "key" | "menu" | "ui" = "ui"): bool
 /** Install the global keydown handler + `menu://action` listener. Returns cleanup. */
 export function installKeyboard(): () => void {
   const onKey = (e: KeyboardEvent) => {
+    // One key, one effect: the editor or a focused field already used it.
+    if (e.defaultPrevented) return;
     const id = matchShortcut(e);
     if (!id) return;
     e.preventDefault();
