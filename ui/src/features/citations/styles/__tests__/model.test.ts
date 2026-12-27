@@ -42,10 +42,14 @@ describe("citation style picker model", () => {
 
   it("uses only the engine's own examples, never another engine's fallback", () => {
     const rows = buildGroups({ engine: "latex", styles: STYLES, current: "apa" }).flatMap((g) => g.rows);
-    const apa = rows.find((r) => r.id === "apa")!;
-    const own = examplesFor("latex", "apa");
-    expect(exampleText(apa.example)).toBe(exampleText(own?.row ?? own?.single ?? []));
-    expect(apa.page).toEqual(own?.page);
+    for (const style of STYLES.filter((s) => s.biblatex != null)) {
+      const row = rows.find((r) => r.id === style.id)!;
+      const own = examplesFor("latex", style.id);
+      expect(own?.row?.length, style.id).toBeGreaterThan(0);
+      expect(own?.page?.references.length, style.id).toBeGreaterThan(0);
+      expect(exampleText(row.example)).toBe(exampleText(own?.row ?? []));
+      expect(row.page).toEqual(own?.page);
+    }
     const notes = rows.find((r) => r.id === "chicago-notes")!;
     expect(exampleText(notes.example)).not.toBe(exampleText(examplesFor("typst", "chicago-notes")?.single ?? []));
   });

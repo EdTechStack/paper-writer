@@ -211,21 +211,32 @@ fn one_plainnat_style(bin: &Path) -> Result<Examples> {
 }
 
 fn run_tool(bin: &Path, dir: &Path, program: &str, args: &[&str]) -> Result<()> {
-    let status = Command::new(tw_core::process::tool(bin, program))
+    let output = Command::new(tw_core::process::tool(bin, program))
         .args(args)
         .current_dir(dir)
         .env("PATH", tw_core::process::search_path(bin))
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
+        .output()
         .with_context(|| format!("start {program}"))?;
-    if !status.success() && program != "biber" {
+    if !output.status.success() {
+        let mut detail = String::new();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if !stderr.trim().is_empty() {
+            detail.push_str(stderr.trim());
+            detail.push('\n');
+        }
+        if !stdout.trim().is_empty() {
+            detail.push_str(stdout.trim());
+            detail.push('\n');
+        }
         let log = std::fs::read_to_string(dir.join("main.log")).unwrap_or_default();
         let tail: Vec<&str> = log.lines().rev().take(25).collect();
-        let mut tail = tail.into_iter().rev().collect::<Vec<_>>();
-        tail.reverse();
-        bail!("{program} failed in {}:\n{}", dir.display(), tail.join("\n"));
+        for line in tail.into_iter().rev() {
+            detail.push_str(line);
+            detail.push('\n');
+        }
+        bail!("{program} failed in {}:\n{}", dir.display(), detail.trim_end());
     }
     Ok(())
 }
@@ -309,13 +320,13 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
 
     let single = if notes {
         let line = footnote_line(page(0), "Khan").context("single footnote")?;
-        notes_citation_parts(&line, "Khan")
+        notes_citation_parts(&line)
     } else {
         citation_parts(&single_text, &["Khan"], "2018", "4", kind)
     };
     let multi = if notes {
         let line = footnote_line(page(1), "Abernathy").context("multi footnote")?;
-        notes_citation_parts(&line, "Abernathy")
+        notes_citation_parts(&line)
     } else {
         citation_parts(&multi_text, &["Abernathy"], "2020", "450", kind)
     };
@@ -359,7 +370,7 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
     let mut footnotes = Vec::new();
     if notes {
         let third_line = footnote_line(page(2), "Khan").context("third footnote")?;
-        footnotes = vec![single.clone(), multi.clone(), notes_citation_parts(&third_line, "Khan")];
+        footnotes = vec![single.clone(), multi.clone(), notes_citation_parts(&third_line)];
     }
     let (row, page) = sample_page(&single, &multi, references, footnotes, notes);
     Ok(Examples { single, multi, quote, list, row, page })
@@ -488,24 +499,23 @@ fn citation_parts(
     out
 }
 
-fn notes_citation_parts(line: &str, family: &str) -> Vec<ExamplePart> {
+fn notes_citation_parts(line: &str) -> Vec<ExamplePart> {
     let mut out = Vec::new();
     let line = clean(line);
     let digits = line.chars().take_while(char::is_ascii_digit).count();
-    let (body_start, mark) = if digits > 0 {
+    let body_start = if digits > 0 {
         push_part(&mut out, &line[..digits], None, None, Some(true));
         push_part(&mut out, " ", None, None, None);
-        (digits, &line[..digits])
+        digits
     } else {
-        (0, "")
+        0
     };
-    let _ = mark;
     let body = line[body_start..].trim_start_matches(['.', ' ', '\u{a0}']);
-    let who_end = body.find(", ").or_else(|| body.find("，“")).unwrap_or(body.len());
+    let who_end = body.find(", ").unwrap_or(body.len());
     let who = &body[..who_end];
     push_part(&mut out, who, Some("who"), None, None);
     let rest = &body[who_end..];
-    push_tagged_tail(&mut out, rest, family);
+    push_tagged_tail(&mut out, rest);
     out
 }
 
@@ -517,7 +527,7 @@ struct Mark<'a> {
     sup: Option<bool>,
 }
 
-fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str, _family: &str) {
+fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str) {
     let italic = ["On Office Letters", "Paper Trails in the Modern Office", "Paper trails in the modern office"];
     let mut marks: Vec<Mark> = Vec::new();
     for title in italic {
@@ -947,6 +957,20 @@ mod tests {
         assert!(text("chicago-notes", "single").starts_with("1 Rahim Khan, "), "{}", text("chicago-notes", "single"));
         assert!(text("ieee", "list").starts_with("[1] R. Khan"));
         assert!(text("apa", "list").contains("On office letters"));
+        // Every LaTeX style has its own sample page, never only a Typst example.
+        for (id, ex) in latex {
+            assert!(!ex.row.is_empty(), "{id}: row example missing");
+            assert!(!ex.single.is_empty(), "{id}: single citation missing");
+            assert!(!ex.page.text.is_empty(), "{id}: page text missing");
+            assert!(!ex.page.multi.is_empty(), "{id}: page multi missing");
+            assert!(!ex.page.quote.is_empty(), "{id}: page quote missing");
+            assert!(!ex.page.references.is_empty(), "{id}: page references missing");
+            if id == "chicago-notes" {
+                assert_eq!(ex.page.footnotes.len(), 3, "{id}: footnotes");
+            } else {
+                assert!(ex.page.footnotes.is_empty(), "{id}: unexpected footnotes");
+            }
+        }
     }
 
     #[test]
