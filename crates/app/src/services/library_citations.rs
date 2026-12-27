@@ -345,68 +345,198 @@ pub fn italicize(text: &str, candidates: &[String]) -> Vec<StyledRun> {
     runs
 }
 
-/// Fallback rendering in the shape of the CSL styles (no engine installed/running).
+/// Fallback rendering without a running engine. `ieee` and `apa` keep their
+/// familiar shapes; the other named styles use their nearest honest
+/// bibliography shape; every style without an honest local shape shows the
+/// plain fields (no invented APA punctuation).
 fn local_format(e: &Entry, style: &str) -> String {
-    let ieee = style == "ieee";
-    let f = |k: &str| e.fields.get(k).cloned().unwrap_or_default();
-    let title = f("title");
-    let venue = ["journal", "booktitle", "school", "institution", "publisher", "howpublished"]
+    match style {
+        "ieee" => local_ieee(e),
+        "apa" => local_apa(e),
+        "harvard-cite-them-right" => local_harvard(e),
+        "chicago-author-date" | "chicago-notes" => local_chicago(e),
+        "mla" => local_mla(e),
+        _ => local_plain(e),
+    }
+}
+
+fn initials_of(a: &Author) -> String {
+    a.given
+        .as_deref()
+        .map(|g| {
+            g.split([' ', '-'])
+                .filter(|p| !p.is_empty())
+                .map(|p| format!("{}.", p.chars().next().unwrap_or(' ')))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
+}
+
+fn local_title(e: &Entry) -> String {
+    e.fields.get("title").cloned().unwrap_or_default()
+}
+
+fn local_venue(e: &Entry) -> String {
+    ["journal", "booktitle", "school", "institution", "publisher", "howpublished"]
         .iter()
-        .map(|k| f(k))
+        .map(|k| e.fields.get(*k).cloned().unwrap_or_default())
         .find(|v| !v.is_empty())
-        .unwrap_or_default();
-    let year = f("year");
-    let pages = f("pages").replace("--", "–");
-    let initials = |a: &Author| {
-        a.given
-            .as_deref()
-            .map(|g| {
-                g.split([' ', '-'])
-                    .filter(|p| !p.is_empty())
-                    .map(|p| format!("{}.", p.chars().next().unwrap_or(' ')))
-                    .collect::<Vec<_>>()
-                    .join(" ")
-            })
-            .unwrap_or_default()
+        .unwrap_or_default()
+}
+
+fn local_year(e: &Entry) -> String {
+    e.fields.get("year").cloned().unwrap_or_default()
+}
+
+fn local_pages(e: &Entry) -> String {
+    e.fields.get("pages").cloned().unwrap_or_default().replace("--", "–")
+}
+
+fn local_ieee(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let pages = local_pages(e);
+    let names: Vec<String> =
+        e.authors.iter().map(|a| format!("{} {}", initials_of(a), a.family).trim().to_string()).collect();
+    let authors = match names.len() {
+        0 => String::new(),
+        1 => names[0].clone(),
+        n if n > 6 => format!("{} et al.", names[0]),
+        _ => format!("{}, and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
     };
-    if ieee {
-        let names: Vec<String> =
-            e.authors.iter().map(|a| format!("{} {}", initials(a), a.family).trim().to_string()).collect();
-        let authors = match names.len() {
-            0 => String::new(),
-            1 => names[0].clone(),
-            n if n > 6 => format!("{} et al.", names[0]),
-            _ => format!("{}, and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
-        };
-        let mut s = format!("[1] {authors}, “{title},”");
-        if !venue.is_empty() {
-            s.push_str(&format!(" in {venue},"));
+    let mut s = format!("[1] {authors}, “{title},”");
+    if !venue.is_empty() {
+        s.push_str(&format!(" in {venue},"));
+    }
+    if !year.is_empty() {
+        s.push_str(&format!(" {year}"));
+    }
+    if !pages.is_empty() {
+        s.push_str(&format!(", pp. {pages}"));
+    }
+    s.push('.');
+    s
+}
+
+fn local_apa(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let pages = local_pages(e);
+    let names: Vec<String> = e.authors.iter().map(|a| format!("{}, {}", a.family, initials_of(a))).collect();
+    let authors = match names.len() {
+        0 => String::new(),
+        1 => names[0].clone(),
+        _ => format!("{}, & {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+    };
+    let mut s = format!("{authors} ({}). {title}.", if year.is_empty() { "n.d." } else { &year });
+    if !venue.is_empty() {
+        s.push_str(&format!(" {venue}"));
+        if !pages.is_empty() {
+            s.push_str(&format!(", {pages}"));
         }
-        if !year.is_empty() {
-            s.push_str(&format!(" {year}"));
-        }
+        s.push('.');
+    }
+    s
+}
+
+fn local_harvard(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let pages = local_pages(e);
+    let names: Vec<String> = e.authors.iter().map(|a| format!("{}, {}", a.family, initials_of(a))).collect();
+    let authors = match names.len() {
+        0 => String::new(),
+        1 => names[0].clone(),
+        _ => format!("{} and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+    };
+    let mut s = format!("{authors} ({}). {title}.", if year.is_empty() { "n.d." } else { &year });
+    if !venue.is_empty() {
+        s.push_str(&format!(" {venue}"));
         if !pages.is_empty() {
             s.push_str(&format!(", pp. {pages}"));
         }
         s.push('.');
-        s
-    } else {
-        let names: Vec<String> = e.authors.iter().map(|a| format!("{}, {}", a.family, initials(a))).collect();
-        let authors = match names.len() {
-            0 => String::new(),
-            1 => names[0].clone(),
-            _ => format!("{}, & {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
-        };
-        let mut s = format!("{authors} ({}). {title}.", if year.is_empty() { "n.d." } else { &year });
-        if !venue.is_empty() {
-            s.push_str(&format!(" {venue}"));
-            if !pages.is_empty() {
-                s.push_str(&format!(", {pages}"));
-            }
-            s.push('.');
-        }
-        s
     }
+    s
+}
+
+fn full_names(e: &Entry) -> String {
+    let names: Vec<String> = e
+        .authors
+        .iter()
+        .map(|a| match a.given.as_deref().filter(|g| !g.trim().is_empty()) {
+            Some(g) => format!("{}, {}", a.family, g),
+            None => a.family.clone(),
+        })
+        .collect();
+    match names.len() {
+        0 => String::new(),
+        1 => names[0].clone(),
+        n => format!("{}, and {}", names[..n - 1].join(", "), names[n - 1]),
+    }
+}
+
+fn local_chicago(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let pages = local_pages(e);
+    let authors = full_names(e);
+    let mut s = format!("{authors}. {year}. “{title}.”");
+    if !venue.is_empty() {
+        s.push_str(&format!(" {venue}"));
+        if !pages.is_empty() {
+            s.push_str(&format!(", {pages}"));
+        }
+        s.push('.');
+    }
+    s
+}
+
+fn local_mla(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let pages = local_pages(e);
+    let authors = full_names(e);
+    let mut s = format!("{authors}. “{title}.”");
+    if !venue.is_empty() {
+        s.push_str(&format!(" {venue}"));
+        if !pages.is_empty() {
+            s.push_str(&format!(", {pages}"));
+        }
+        if !year.is_empty() {
+            s.push_str(&format!(", {year}"));
+        }
+        s.push('.');
+    } else if !year.is_empty() {
+        s.push_str(&format!(" {year}."));
+    }
+    s
+}
+
+/// Plain fields for styles without an honest local shape.
+fn local_plain(e: &Entry) -> String {
+    let title = local_title(e);
+    let venue = local_venue(e);
+    let year = local_year(e);
+    let names: Vec<String> = e.authors.iter().map(|a| a.family.clone()).collect();
+    let authors = names.join("; ");
+    let mut s = if authors.is_empty() { String::new() } else { format!("{authors}. {title}.") };
+    if s.is_empty() {
+        s = format!("{title}.");
+    }
+    if !venue.is_empty() {
+        s.push_str(&format!(" {venue}."));
+    }
+    if !year.is_empty() {
+        s.push_str(&format!(" {year}."));
+    }
+    s.trim().to_string()
 }
 
 // ── Fixes ──────────────────────────────────────────────────────────────────
@@ -709,6 +839,17 @@ mod tests {
         };
         assert_eq!(local_format(&e, "ieee"), "[1] M. Corrigan, and S. Vogel, “Tessera,” in ICLR, 2024.");
         assert_eq!(local_format(&e, "apa"), "Corrigan, M., & Vogel, S. (2024). Tessera. ICLR.");
+        assert_eq!(
+            local_format(&e, "chicago-author-date"),
+            "Corrigan, Malik, and Vogel, Sofia. 2024. “Tessera.” ICLR."
+        );
+        assert_eq!(local_format(&e, "mla"), "Corrigan, Malik, and Vogel, Sofia. “Tessera.” ICLR, 2024.");
+        assert_eq!(local_format(&e, "harvard-cite-them-right"), "Corrigan, M. and Vogel, S. (2024). Tessera. ICLR.");
+        let plain = local_format(&e, "authoryear");
+        assert!(plain.starts_with("Corrigan; Vogel. Tessera."), "{plain}");
+        assert_ne!(local_format(&e, "chicago-notes"), local_format(&e, "apa"));
+        assert_ne!(local_format(&e, "mla"), local_format(&e, "apa"));
+        assert_ne!(local_format(&e, "something-unknown"), local_format(&e, "apa"));
         let runs = italicize(&local_format(&e, "apa"), &italic_candidates(&e));
         assert!(runs.iter().any(|r| r.italic && r.text == "ICLR"));
     }

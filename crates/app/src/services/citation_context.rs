@@ -109,11 +109,10 @@ async fn latex_context(
         BibPackage::None
     };
     let csquotes = latex_tools::preamble::uses_csquotes(&preamble_text);
-    let style = settings
-        .text("citation-style")
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+    let style = template
+        .and_then(|t| t.fixed_citation_style())
         .map(str::to_string)
+        .or_else(|| settings.text("citation-style").map(str::trim).filter(|s| !s.is_empty()).map(str::to_string))
         .or_else(|| latex_tools::preamble::citation_style(&main))
         .unwrap_or_else(|| "plain".into());
     let language = settings

@@ -23,6 +23,55 @@ pub(crate) fn resolve_distribution(
     use_system.and_then(latex_host::dist::distribution_at).or_else(|| latex_host::dist::find(components_dir, version))
 }
 
+/// Install a TeX package before an edit (for example a biblatex style) with
+/// the existing package-progress events. Offline or failed → plain error; the
+/// caller must leave the document unchanged.
+pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, package: &str) -> AppResult<()> {
+    let session = state.write.get(state, project_id)?;
+    let manifest = crate::services::frontmatter::read_manifest(session.root())?;
+    let settings = state.settings();
+    let dist = resolve_distribution(
+        state.components.components_dir(),
+        &manifest.engine.version,
+        settings.latex.use_system.as_deref(),
+    )
+    .ok_or_else(|| AppError::invalid(format!("The TeX package {package} needs LaTeX. Install LaTeX first.")))?;
+    if latex_host::dist::package_installed(&dist, package).await {
+        return Ok(());
+    }
+    let notifier = state.notifier();
+    let progress = |done: bool| {
+        notifier.write_event(crate::events::WriteEvent::PackageProgress(
+            crate::commands::engine::PackageProgressEvent {
+                project_id: project_id.to_string(),
+                spec: package.to_string(),
+                downloaded: u64::from(done),
+                total: done.then_some(1),
+                done,
+            },
+        ));
+    };
+    progress(false);
+    let result = if matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX)) {
+        Err("offline".to_string())
+    } else {
+        latex_host::dist::tlmgr_install(&dist, std::slice::from_ref(&package.to_string()))
+            .await
+            .map_err(|e| e.to_string())
+    };
+    progress(true);
+    result.map_err(|detail| {
+        let message = if dist.kind == latex_host::dist::DistKind::System {
+            format!(
+                "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
+            )
+        } else {
+            format!("The TeX package {package} could not be installed. Connect to the internet and try again.")
+        };
+        AppError::network(message).with_detail(detail)
+    })
+}
+
 fn dto(source: TexSource, d: &latex_host::dist::Distribution) -> TexDistributionDto {
     TexDistributionDto { source, label: d.label.clone(), path: d.bin_dir.to_string_lossy().to_string() }
 }

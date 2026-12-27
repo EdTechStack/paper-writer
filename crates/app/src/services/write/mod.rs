@@ -324,10 +324,16 @@ impl WriteSession {
 
     /// Text of a file without failing (open buffer, else disk, else `None`).
     pub(crate) async fn text_opt(&self, path: &str) -> Option<String> {
+        self.text_opt_with_rev(path).await.map(|(t, _)| t)
+    }
+
+    /// Like [`text_opt`](Self::text_opt) with the revision the edits must
+    /// still match (disk-only files start at revision 0).
+    pub(crate) async fn text_opt_with_rev(&self, path: &str) -> Option<(String, u64)> {
         if let Some(d) = self.store.lock().await.get(path) {
-            return Some(d.text());
+            return Some((d.text(), d.rev));
         }
-        tw_core::fsutil::read_text(self.abs(path)).ok()
+        tw_core::fsutil::read_text(self.abs(path)).ok().map(|t| (t, 0))
     }
 
     /// (path, text) of every open buffer.
@@ -424,11 +430,41 @@ impl WriteSession {
     /// (journal, debounced save, compile), plus `doc://patched` so open editors
     /// apply it as one undoable transaction. Returns the new rev.
     pub async fn apply_edits(&self, path: &str, edits: Vec<ByteEdit>, origin: EditOrigin) -> AppResult<u64> {
+        self.apply_edits_checked(path, None, edits, origin).await
+    }
+
+    /// Like [`apply_edits`](Self::apply_edits), but only when the open text is
+    /// still at `expected_rev` (the revision its edits were computed from).
+    /// A mismatch is a `Conflict` and changes nothing.
+    pub async fn apply_edits_at(
+        &self,
+        path: &str,
+        expected_rev: u64,
+        edits: Vec<ByteEdit>,
+        origin: EditOrigin,
+    ) -> AppResult<u64> {
+        self.apply_edits_checked(path, Some(expected_rev), edits, origin).await
+    }
+
+    async fn apply_edits_checked(
+        &self,
+        path: &str,
+        expected_rev: Option<u64>,
+        edits: Vec<ByteEdit>,
+        origin: EditOrigin,
+    ) -> AppResult<u64> {
         if self.read_only {
             return Err(AppError::invalid("This project is read-only"));
         }
         let mut store = self.store.lock().await;
         let doc = self.ensure_open(&mut store, path)?;
+        if let Some(expected) = expected_rev
+            && doc.rev != expected
+        {
+            return Err(
+                AppError::conflict("Document changed").with_detail(format!("rev {} ≠ expected {expected}", doc.rev))
+            );
+        }
         let base_rev = doc.rev;
         let changes = store::byte_edits_to_changes(&doc.text(), &edits);
         let rev = self.apply_locked(&mut store, path, &edits)?;

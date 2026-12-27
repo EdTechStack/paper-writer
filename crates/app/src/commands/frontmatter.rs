@@ -150,6 +150,8 @@ pub struct Typography {
     pub font_options: Vec<String>,
     pub size_options: Vec<f64>,
     pub citation_styles: Vec<CitationStyleOption>,
+    /// Publisher template sets the style (ACL, IEEE); the row is read-only.
+    pub set_by_template: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]

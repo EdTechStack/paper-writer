@@ -85,6 +85,7 @@ export function munsterForm(over: Partial<FrontMatterForm> = {}): FrontMatterFor
       citation_style: "ieee",
       font_options: ["New Computer Modern", "New Computer Modern Sans", "Libertinus Serif"],
       size_options: [10, 11, 12],
+      set_by_template: false,
       citation_styles: [
         { id: "ieee", label: "IEEE — numeric [1]" },
         { id: "apa", label: "APA — author-year" },
@@ -130,8 +131,9 @@ export function latexForm(over: Partial<FrontMatterForm> = {}): FrontMatterForm 
       citation_style: "authoryear",
       font_options: ["Libertinus Serif", "Latin Modern Roman"],
       size_options: [10, 11, 12],
+      set_by_template: false,
       citation_styles: [
-        { id: "authoryear", label: "Author–year (Hoffmann 2026)" },
+        { id: "authoryear", label: "Author and year" },
         { id: "numeric", label: "Numeric [1]" },
       ],
     },
