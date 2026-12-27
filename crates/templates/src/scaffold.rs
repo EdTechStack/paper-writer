@@ -1194,7 +1194,8 @@ mod tests {
         let c = scaffold_project(&r).unwrap();
         assert_eq!(scaffold_hash(&a), 12069280384884877403);
         assert_eq!(scaffold_hash(&b), 1365352378629888595);
-        assert_eq!(scaffold_hash(&c), 9791928105944920093);
+        // `c` differs only in `twthesis.sty` (new LaTeX styles; rendered default documents match 0.9.0).
+        assert_eq!(scaffold_hash(&c), 6739156748922677191);
     }
 
     #[test]
