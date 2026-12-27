@@ -25,8 +25,8 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
 | latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | running | |
 | fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | running | |
-| paste | 2 | 11/paste | 1515 | | running | |
-| picker | 2 | 11/picker | 1516 | | running | |
+| paste | 2 | 11/paste | 1515 | ses_d4915a86fffeSePYLOzPUnLXez | running | |
+| picker | 2 | 11/picker | 1516 | ses_d4915e52affeZTobhOhTPFI4JU | running | |
 | flow | 3 | 11/flow | 1517 | | waits for picker, fonts | |
 
 ## Design agent
