@@ -1,11 +1,8 @@
 /**
- * The keyboard map: the ONE source for shortcut bindings, their display and the
- * Help › Keyboard Shortcuts sheet (12A, Windows 16D). `actions.ts` dispatches from
- * it, the sidebar shows `SHORTCUTS`, the sheet lists `shortcutGroups()`.
- *
- * A binding is `<modifier combo> → action id`; the app menu (`menu.rs`) uses the
- * same ids and accelerators. No other file writes a shortcut by hand: labels come
- * from `SHORTCUTS` or `KEY_LABELS`, so they read right on every platform.
+ * The keyboard map: the ONE list of commands (`COMMANDS`), their standard keys
+ * as key text and the shortcut formatting. Issue 13: changeable commands use
+ * `SHORTCUTS`/`KEY_LABELS` from `shortcuts.ts` (a Solid store); fixed keys and
+ * the editor library's keys are locked entries here.
  */
 import { t } from "~/i18n";
 import { isMac, type Platform } from "~/lib/platform";
