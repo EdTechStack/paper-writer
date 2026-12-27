@@ -346,3 +346,36 @@ async fn latex_style_change_and_undo_emit_a_citations_refresh() {
     undo_style(&d.state, id, &change.undo_token).await.unwrap();
     assert_eq!(citations(&events), 2, "undo must refresh the Citations view");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn latex_style_failed_install_leaves_document_unchanged() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let arch = if cfg!(target_os = "linux") && cfg!(target_arch = "aarch64") {
+        "aarch64-linux"
+    } else if cfg!(target_os = "linux") {
+        "x86_64-linux"
+    } else if cfg!(target_os = "macos") {
+        "universal-darwin"
+    } else {
+        "windows"
+    };
+    let root = tmp.path().join("tex");
+    let bin = root.join("bin").join(arch);
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(bin.join("pdflatex"), b"#!/bin/sh\n").unwrap();
+    std::fs::write(root.join("release-texlive.txt"), "TeX Live version 2026\n").unwrap();
+    let tlmgr = bin.join("tlmgr");
+    std::fs::write(&tlmgr, b"#!/bin/sh\necho 'network down' >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&tlmgr, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let d = demo();
+    crate::services::latex::use_system(&d.state, Some(root.to_string_lossy().to_string())).await.unwrap();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+    let before = session.text("main.tex").await.unwrap().0;
+    let err = set_style(&d.state, id, "apa").await.unwrap_err();
+    assert!(err.message.contains("biblatex-apa"), "plain reason names the package: {}", err.message);
+    assert_eq!(session.text("main.tex").await.unwrap().0, before);
+}
