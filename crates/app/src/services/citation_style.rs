@@ -10,6 +10,23 @@
 //! package is installed before any edit; offline or a failed install leaves the
 //! document unchanged.
 
+/// Stable `AppError.detail` codes for the picker. The UI chooses its words by
+/// these codes, never by the English message.
+pub mod code {
+    pub const NOT_STYLE: &str = "csl:not-style";
+    pub const DEPENDENT: &str = "csl:dependent";
+    pub const NO_LAYOUT: &str = "csl:no-layout";
+    pub const TOO_BIG: &str = "csl:too-big";
+    pub const BAD_NAME: &str = "csl:bad-name";
+    pub const EXISTS: &str = "csl:exists";
+    pub const UNREADABLE: &str = "csl:unreadable";
+    pub const NOT_CSL_FILE: &str = "csl:not-csl-file";
+    pub const TYPST_ONLY: &str = "csl:typst-only";
+    pub const OFFLINE: &str = "csl:offline";
+    pub const OWN_TEX: &str = "csl:own-tex";
+    pub const INSTALL_FAILED: &str = "csl:install-failed";
+}
+
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
@@ -344,35 +361,43 @@ pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str)
     let session = state.write.get(state, project_id)?;
     let manifest = read_manifest(session.root())?;
     if manifest.engine.kind != EngineKind::Typst {
-        return Err(AppError::invalid("Own CSL style files work in Typst projects only"));
+        return Err(AppError::invalid("Own CSL style files work in Typst projects only").with_detail(code::TYPST_ONLY));
     }
     let source = Path::new(path);
-    let meta = std::fs::metadata(source).map_err(|_| AppError::not_found("The style file was not found"))?;
+    let meta = std::fs::metadata(source)
+        .map_err(|_| AppError::not_found("The style file was not found").with_detail(code::UNREADABLE))?;
     if !meta.is_file() {
-        return Err(AppError::invalid("Choose a CSL style file"));
+        return Err(AppError::invalid("Choose a CSL style file").with_detail(code::NOT_CSL_FILE));
     }
     if meta.len() as usize > MAX_CSL_BYTES {
-        return Err(AppError::invalid("The style file is larger than 1 MB"));
+        return Err(AppError::invalid("The style file is larger than 1 MB").with_detail(code::TOO_BIG));
     }
     if source.extension().and_then(|e| e.to_str()).is_none_or(|e| !e.eq_ignore_ascii_case("csl")) {
-        return Err(AppError::invalid("Choose a .csl style file"));
+        return Err(AppError::invalid("Choose a .csl style file").with_detail(code::NOT_CSL_FILE));
     }
     let original_stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("").trim();
     if original_stem.is_empty() {
-        return Err(AppError::invalid("Choose a CSL style file"));
+        return Err(AppError::invalid("Choose a CSL style file").with_detail(code::NOT_CSL_FILE));
     }
-    let bytes = std::fs::read(source).map_err(|_| AppError::invalid("The style file could not be read"))?;
-    let text = String::from_utf8(bytes.clone()).map_err(|_| AppError::invalid("This file is not a CSL style"))?;
+    let bytes = std::fs::read(source)
+        .map_err(|_| AppError::invalid("The style file could not be read").with_detail(code::UNREADABLE))?;
+    let text = String::from_utf8(bytes.clone())
+        .map_err(|_| AppError::invalid("This file is not a CSL style").with_detail(code::NOT_STYLE))?;
     validate_csl(&text)?;
 
     let mut stem = tw_core::names::safe_stem(original_stem);
+    if stem.is_empty() {
+        return Err(
+            AppError::invalid("The file name can only use letters, digits and - or _").with_detail(code::BAD_NAME)
+        );
+    }
     if is_builtin_style_stem(&stem) {
         stem = format!("{stem}-own");
     }
     let rel = format!("styles/{stem}.csl");
     let dest = session.root().join(&rel);
     if dest.exists() && std::fs::read(&dest).ok().as_deref() != Some(bytes.as_slice()) {
-        return Err(AppError::invalid("A style with this name already exists").with_detail(rel));
+        return Err(AppError::invalid("A style with this name already exists").with_detail(code::EXISTS));
     }
     tw_core::fsutil::write_atomic(&dest, &bytes)?;
     let shown = csl_title(&text).unwrap_or_else(|| original_stem.to_string());
@@ -395,12 +420,14 @@ pub fn csl_title(text: &str) -> Option<String> {
 
 /// Validate CSL text: parseable, an independent style, with a citation layout.
 pub fn validate_csl(text: &str) -> AppResult<()> {
-    let style = citationberg::Style::from_xml(text).map_err(|_| AppError::invalid("This file is not a CSL style"))?;
+    let style = citationberg::Style::from_xml(text)
+        .map_err(|_| AppError::invalid("This file is not a CSL style").with_detail(code::NOT_STYLE))?;
     let citationberg::Style::Independent(style) = style else {
-        return Err(AppError::invalid("This is a dependent CSL style. Choose an independent style file"));
+        return Err(AppError::invalid("This is a dependent CSL style. Choose an independent style file")
+            .with_detail(code::DEPENDENT));
     };
     if style.citation.layout.elements.is_empty() {
-        return Err(AppError::invalid("This CSL style has no citation layout"));
+        return Err(AppError::invalid("This CSL style has no citation layout").with_detail(code::NO_LAYOUT));
     }
     Ok(())
 }

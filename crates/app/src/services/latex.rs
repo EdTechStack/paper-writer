@@ -60,15 +60,24 @@ pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, pack
             .map_err(|e| e.to_string())
     };
     progress(true);
+    let offline = matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX));
     result.map_err(|detail| {
-        let message = if dist.kind == latex_host::dist::DistKind::System {
+        let own_tex = dist.kind == latex_host::dist::DistKind::System;
+        let message = if own_tex {
             format!(
                 "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
             )
         } else {
             format!("The TeX package {package} could not be installed. Connect to the internet and try again.")
         };
-        AppError::network(message).with_detail(detail)
+        let code = if own_tex {
+            crate::services::citation_style::code::OWN_TEX
+        } else if offline || detail == "offline" {
+            crate::services::citation_style::code::OFFLINE
+        } else {
+            crate::services::citation_style::code::INSTALL_FAILED
+        };
+        AppError::network(message).with_detail(code)
     })
 }
 

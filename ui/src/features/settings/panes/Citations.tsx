@@ -4,12 +4,15 @@
  * titles", "Keep refs.bib in sync" (always on, informational). Optimistic with
  * rollback + inline error (`updateSettings`).
  */
-import { createSignal } from "solid-js";
+import { createSignal, onMount } from "solid-js";
 import { Select, Toggle } from "~/components";
 import type { CitationSettings, Settings } from "~/ipc/client";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
+import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
+import { openCitationStyleSheet } from "~/features/citations/styles/request";
+import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
 import s from "../SettingsPanel.module.css";
 import e from "./Editor.module.css";
 
@@ -21,13 +24,6 @@ export const CITATION_DEFAULTS: Required<CitationSettings> = {
   autocomplete: true,
   show_cite_keys: true,
 };
-
-export const STYLES = [
-  { value: "", label: "Template default" },
-  { value: "ieee", label: "IEEE" },
-  { value: "apa", label: "APA 7th" },
-  { value: "chicago-author-date", label: "Chicago (author-date)" },
-] as const;
 
 /** Patterns offered (tokens `{author}`, `{year}`, `{shorttitle}`; Issue 3 §1.2). */
 export const PATTERNS = ["{author}{year}{shorttitle}", "{author}{year}", "{author}_{year}", "{author}{shorttitle}{year}"];
@@ -46,6 +42,12 @@ export function patchCitations(patch: CitationSettings) {
 
 export function CitationsPane() {
   const c = (): Required<CitationSettings> => ({ ...CITATION_DEFAULTS, ...settingsDoc().citations });
+  onMount(() => void loadStyleTable());
+  const defaultName = () => {
+    const id = c().default_style;
+    if (!id) return t("citations.picker.templateDefault");
+    return styleTable().find((x) => x.id === id)?.name ?? id;
+  };
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
   const change = (key: string, patch: CitationSettings) => {
     setErrors((x) => ({ ...x, [key]: null }));
@@ -59,15 +61,17 @@ export function CitationsPane() {
       <SSection title={t("shell.settings.citations.styleSection")}>
         <SRow
           title={t("shell.settings.citations.style")}
-          subtitle="Used for new projects. Each project can override it in Document Settings."
+          subtitle={t("shell.settings.citations.styleSubtitle")}
           keywords="csl ieee apa chicago bibliography"
           error={errors().style}
           control={
-            <Select
+            <CitationStyleRowButton
+              variant="settings"
               label={t("shell.settings.citations.style")}
-              value={c().default_style ?? ""}
-              options={STYLES.map((o) => ({ value: o.value as string, label: o.label }))}
-              onChange={(v) => void change("style", { default_style: v || null })}
+              name={defaultName()}
+              onClick={() =>
+                openCitationStyleSheet({ kind: "default", current: c().default_style ?? null })
+              }
             />
           }
         />
