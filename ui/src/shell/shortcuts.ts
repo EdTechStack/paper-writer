@@ -708,7 +708,7 @@ export function keyTextMatchesEvent(text: string, e: KeyLike, exactCtrl?: boolea
   return comboMatches(combo, e, producedChar(e), exactCtrl);
 }
 
-export { editorKeyBindings, editorKeys, editorKeySpec } from "./editorKeymap";
+export { editorKeys, type EditorHandlers } from "./editorKeymap";
 
 /** Test hook: start again from no user changes. */
 export function resetShortcutsForTests(changes: Record<string, readonly string[]> = {}) {

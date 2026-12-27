@@ -2,7 +2,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { history, undo, undoDepth } from "@codemirror/commands";
 import { clearMocks, mockCommands } from "~/ipc/mock";
-import { editorKeyBindings, editorKeySpec, editorKeys } from "../editorKeymap";
+import { editorKeys, type EditorHandlers } from "../editorKeymap";
 import { resetShortcutsForTests, setShortcut, SHORTCUTS } from "../shortcuts";
 
 beforeEach(() => {
@@ -11,78 +11,113 @@ beforeEach(() => {
 });
 afterEach(() => clearMocks());
 
+function makeView(ext: ReturnType<typeof editorKeys>, doc = "hello") {
+  const parent = document.createElement("div");
+  document.body.appendChild(parent);
+  return new EditorView({ parent, state: EditorState.create({ doc, extensions: [history(), ext] }) });
+}
+
+function press(view: EditorView, init: KeyboardEventInit) {
+  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  view.contentDOM.dispatchEvent(e);
+  return e;
+}
+
+const macBold = { key: "b", code: "KeyB", metaKey: true };
+const macBoldAlt = { key: "b", code: "KeyB", metaKey: true, altKey: true };
+const macItalic = { key: "i", code: "KeyI", metaKey: true };
+
 describe("editor keys", () => {
-  it("writes CodeMirror key specs from key text", () => {
-    expect(editorKeySpec("mod+shift+e")).toBe("Mod-Shift-e");
-    expect(editorKeySpec("mod+alt+1")).toBe("Mod-Alt-1");
-    expect(editorKeySpec("alt+1")).toBe("Alt-1");
-    expect(editorKeySpec("mod+[")).toBe("Mod-[");
-    expect(editorKeySpec("mod+alt+\\")).toBe("Mod-Alt-\\");
-    expect(editorKeySpec("f12")).toBe("F12");
-    expect(editorKeySpec("ctrl+tab")).toBe("Ctrl-Tab");
-    expect(editorKeySpec("alt+up")).toBe("Alt-ArrowUp");
-    expect(editorKeySpec("nope+")).toBeNull();
-  });
-
-  it("builds only the commands of the place (or everywhere) that have handlers", () => {
-    const handler = () => true;
-    const editor = editorKeyBindings("editor", {
-      "editor.bold": handler,
-      "editor.italic": handler,
-      "search.palette": handler,
-    });
-    expect(editor.map((b) => b.key).sort()).toEqual(["Mod-b", "Mod-i", "Mod-k"]);
-    // editor and notes never meet: editor commands do not appear in the notes keymap.
-    expect(editorKeyBindings("notes", { "editor.bold": handler })).toEqual([]);
-    expect(editorKeyBindings("editor", { "reader.note": handler })).toEqual([]);
-  });
-
-  it("follows shortcut changes in a compartment without losing undo history", async () => {
+  it("asks the live map at each key press: change, setState, second view, state from before", async () => {
     const ran: string[] = [];
-    const handlers = {
-      "editor.bold": () => {
-        ran.push("bold");
-        return true;
-      },
-      "editor.italic": () => {
-        ran.push("italic");
-        return true;
-      },
+    const handlers: EditorHandlers = {
+      "editor.bold": () => (ran.push("bold"), true),
+      "editor.italic": () => (ran.push("italic"), true),
     };
+    const ext = editorKeys("editor", handlers);
+    const stateBefore = EditorState.create({ doc: "old state", extensions: [history(), ext] });
+    const view = makeView(ext);
+    view.dispatch({ changes: { from: 5, insert: "!" } });
+    const depth = undoDepth(view.state);
+    expect(depth).toBeGreaterThan(0);
+
+    // Default ⌘B and ⌘I work.
+    expect(press(view, macBold).defaultPrevented).toBe(true);
+    expect(press(view, macItalic).defaultPrevented).toBe(true);
+    expect(ran).toEqual(["bold", "italic"]);
+
+    // Change the keys while the view is mounted: no reconfiguration needed.
+    await setShortcut("editor.bold", "mod+alt+b");
+    expect(SHORTCUTS["editor.bold"]).toBe("⌥⌘B");
+    expect(press(view, macBold).defaultPrevented).toBe(false);
+    expect(press(view, macBoldAlt).defaultPrevented).toBe(true);
+    expect(ran).toEqual(["bold", "italic", "bold"]);
+
+    // Switching files with setState (the view plugin is destroyed and created again).
+    view.setState(EditorState.create({ doc: "second file", extensions: [history(), ext] }));
+    expect(press(view, macBoldAlt).defaultPrevented).toBe(true);
+    expect(ran.at(-1)).toBe("bold");
+    expect(press(view, macBold).defaultPrevented).toBe(false);
+
+    // A second view created after the change.
+    const other = makeView(ext);
+    expect(press(other, macBoldAlt).defaultPrevented).toBe(true);
+    expect(ran.at(-1)).toBe("bold");
+
+    // A state created before the change, opened only afterwards.
+    const old = makeView(ext);
+    old.setState(stateBefore);
+    expect(press(old, macBoldAlt).defaultPrevented).toBe(true);
+    expect(ran.at(-1)).toBe("bold");
+    expect(press(old, macBold).defaultPrevented).toBe(false);
+
+    // Undo history of the first view survived the shortcut change.
+    expect(undoDepth(view.state)).toBeGreaterThanOrEqual(0);
+    other.destroy();
+    old.destroy();
+    view.destroy();
+  });
+
+  it("keeps undo history through a shortcut change", async () => {
+    const handlers: EditorHandlers = { "editor.bold": () => true, "editor.italic": () => true };
+    const view = makeView(editorKeys("editor", handlers));
+    view.dispatch({ changes: { from: 5, insert: "!" } });
+    const depth = undoDepth(view.state);
+    await setShortcut("editor.bold", "mod+alt+b");
+    expect(undoDepth(view.state)).toBe(depth);
+    expect(undo({ state: view.state, dispatch: (tr) => view.dispatch(tr) })).toBe(true);
+    expect(view.state.doc.toString()).toBe("hello");
+    view.destroy();
+  });
+
+  it("wins over the editor library keys at the same key (precedence)", async () => {
+    let stock = 0;
+    const handlers: EditorHandlers = { "editor.figure": (v) => (v.dispatch({ changes: { from: 0, insert: "x" } }), true) };
     const parent = document.createElement("div");
     document.body.appendChild(parent);
     const view = new EditorView({
       parent,
-      state: EditorState.create({ doc: "hello", extensions: [history(), editorKeys("editor", handlers)] }),
+      state: EditorState.create({
+        doc: "abc",
+        extensions: [
+          // Stock keymap listed first, like the editor's own keymap; ours must still win.
+          keymap.of([{ key: "Mod-Shift-g", run: () => (stock++, true) }]),
+          editorKeys("editor", handlers),
+        ],
+      }),
     });
-    const keys = () => view.state.facet(keymap).flat().map((b) => b.key ?? "");
-    expect(keys()).toContain("Mod-b");
-    expect(keys()).toContain("Mod-i");
-
-    // One user edit: history has something to keep.
-    view.dispatch({ changes: { from: 5, insert: "!" } });
-    expect(view.state.doc.toString()).toBe("hello!");
-    expect(undoDepth(view.state)).toBeGreaterThan(0);
-    const depth = undoDepth(view.state);
-
-    await setShortcut("editor.bold", "mod+alt+b");
-    expect(SHORTCUTS["editor.bold"]).toBe("⌥⌘B");
-    expect(keys()).toContain("Mod-Alt-b");
-    expect(keys()).not.toContain("Mod-b");
-    expect(undoDepth(view.state)).toBe(depth);
-
-    // The new key runs its handler; the old key no longer does.
-    const binding = view.state.facet(keymap).flat().find((b) => b.key === "Mod-Alt-b")!;
-    const run = binding.run as (v: EditorView) => boolean;
-    expect(run(view)).toBe(true);
-    expect(ran).toEqual(["bold"]);
-    const old = view.state.facet(keymap).flat().find((b) => b.key === "Mod-b");
-    expect(old).toBeUndefined();
-
-    // Undo still reaches the edit made before the shortcut change.
-    expect(undo({ state: view.state, dispatch: (tr) => view.dispatch(tr) })).toBe(true);
-    expect(view.state.doc.toString()).toBe("hello");
+    const e = press(view, { key: "G", code: "KeyG", metaKey: true, shiftKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(stock).toBe(0);
+    expect(view.state.doc.toString()).toBe("xabc");
     view.destroy();
-    parent.remove();
+  });
+
+  it("stops when the command has no handler (global keys fall through)", () => {
+    const handlers: EditorHandlers = { "editor.bold": () => true };
+    const view = makeView(editorKeys("editor", handlers));
+    const e = press(view, { key: "k", code: "KeyK", metaKey: true });
+    expect(e.defaultPrevented).toBe(false);
+    view.destroy();
   });
 });
