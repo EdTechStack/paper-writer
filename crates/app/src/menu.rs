@@ -494,9 +494,8 @@ mod tests {
     /// Read the Mac standard keys from the UI's `COMMANDS` so both sides cannot drift.
     #[test]
     fn standard_keys_match_the_ui_map() {
-        let source =
-            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/shell/keyboardMap.ts"))
-                .expect("UI keyboard map exists");
+        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../ui/src/shell/keyboardMap.ts"))
+            .expect("UI keyboard map exists");
         let ui = ui_mac_defaults(&source);
         for id in MENU_ITEM_IDS {
             assert!(ui.contains_key(*id), "menu id {id} is missing in UI COMMANDS");
@@ -514,10 +513,7 @@ mod tests {
                     let ours = STANDARD_KEYS.iter().find(|(k, _)| k == id).map(|(_, t)| *t);
                     assert_eq!(ours, Some(first.as_str()), "menu default for {id}");
                 }
-                None => assert!(
-                    STANDARD_KEYS.iter().all(|(k, _)| k != id),
-                    "{id} has no Mac default in the UI map"
-                ),
+                None => assert!(STANDARD_KEYS.iter().all(|(k, _)| k != id), "{id} has no Mac default in the UI map"),
             }
         }
     }
@@ -537,10 +533,11 @@ mod tests {
             let fn_end = after.find('(').unwrap_or(0);
             let fname = &after[..fn_end];
             let mut defaults = Vec::new();
-            if fname != "none" && fname != "pcDefaults" {
-                if let Some(arr_start) = after[fn_end..].find('[') {
-                    defaults = parse_quoted_array(&after[fn_end + arr_start..]);
-                }
+            if fname != "none"
+                && fname != "pcDefaults"
+                && let Some(arr_start) = after[fn_end..].find('[')
+            {
+                defaults = parse_quoted_array(&after[fn_end + arr_start..]);
             }
             out.insert(id, defaults);
             rest = &rest[def_pos..];

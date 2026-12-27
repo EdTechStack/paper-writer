@@ -34,8 +34,11 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 use tw_core::Paths;
-use tw_core::settings::{SafeGraphicsAuto, Settings};
+use tw_core::settings::SafeGraphicsAuto;
+#[cfg(any(target_os = "linux", test))]
+use tw_core::settings::Settings;
 
+#[cfg(any(target_os = "linux", test))]
 use crate::cli::Cli;
 use crate::state::AppState;
 

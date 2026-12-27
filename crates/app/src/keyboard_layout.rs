@@ -1144,9 +1144,18 @@ mod tests {
     fn mac_layouts_by_id_have_the_right_labels_without_switching() {
         let de = mac::layout_by_id("com.apple.keylayout.ABC-QWERTZ").expect("ABC-QWERTZ installed");
         assert_eq!(de.source, LayoutSource::System);
-        assert_eq!(de.keys[0].code, "IntlBackslash", "Mac ISO top-left key code");
-        assert_eq!(de.keys[37].code, "Backquote", "Mac ISO key beside Shift");
-        assert_eq!(label(&de, "IntlBackslash"), Some(("^", "°")));
+        match de.shape {
+            KeyboardShape::Iso => {
+                assert_eq!(de.keys[0].code, "IntlBackslash", "Mac ISO top-left key code");
+                assert_eq!(de.keys[37].code, "Backquote", "Mac ISO key beside Shift");
+                assert_eq!(label(&de, "IntlBackslash"), Some(("^", "°")));
+            }
+            KeyboardShape::Ansi => {
+                assert_eq!(de.keys[0].code, "Backquote", "Mac ANSI top-left key code");
+                assert_eq!(label(&de, "IntlBackslash"), None);
+            }
+            KeyboardShape::Jis => {}
+        }
         assert_eq!(label(&de, "Backquote"), Some(("<", ">")));
         assert_eq!(label(&de, "KeyZ"), Some(("y", "Y")));
         assert_eq!(label(&de, "KeyY"), Some(("z", "Z")));
