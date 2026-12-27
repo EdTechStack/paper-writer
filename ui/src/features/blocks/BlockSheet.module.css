@@ -1,0 +1,316 @@
+/*
+ * 19B Save as Block / Edit Block (Paper a3758; side frames "Make a field",
+ * "Selection cuts something in half", "Editing a block"). Exact values:
+ * width 560, header pad 32/40, name row pad 22/40, text row pad 16/40,
+ * footer pad 22/40/30, buttons 30 high.
+ */
+.sheet {
+  overflow: hidden;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 32px 40px 0;
+}
+.eyebrow {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: var(--w-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.where {
+  color: var(--c-text-4);
+  font-size: 12px;
+  line-height: 16px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 40px 0;
+}
+.label {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.nameBox {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-inline: 12px;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.nameBox:focus-within {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.nameInput {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-family: var(--f-ui);
+  font-size: 14px;
+  line-height: 18px;
+}
+.nameInput:focus-visible {
+  box-shadow: none;
+}
+.textField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 40px 0;
+  min-width: 0;
+}
+.textHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kind {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.textLoading {
+  height: 90px;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+}
+.hint {
+  padding-top: 2px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.fieldRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding-top: 2px;
+}
+.makeFieldBtn {
+  font-weight: var(--w-semibold);
+}
+.fieldNote {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.popover {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 320px;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 16px;
+  border-radius: var(--r-pop);
+  background: #fcfcfdf7;
+  box-shadow: var(--sh-glass-pop);
+}
+.fieldLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.popoverInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  outline: none;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 14px;
+  line-height: 18px;
+  transition:
+    background-color var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.popoverInput:focus {
+  background: var(--c-bg);
+  box-shadow: var(--sh-field-focus);
+}
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toggleText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.toggleTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+}
+.toggleSub {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.fieldError {
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.popoverActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.turnBack {
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--c-accent-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: var(--w-medium);
+  cursor: pointer;
+}
+.turnBack:hover {
+  text-decoration: underline;
+}
+.turnBack:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus);
+}
+.popoverButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.saveError {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.errorDetail {
+  color: var(--c-text-3);
+}
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 40px 30px;
+}
+.quiet {
+  flex: 1;
+  min-width: 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.clash {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 40px 30px;
+}
+.clashLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 17px;
+}
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--c-warning);
+}
+.clashActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Selection cuts something in half: the compact card of the 19B side frame. */
+.cutSheet {
+  overflow: hidden;
+}
+.cutBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 18px;
+}
+.cutText {
+  box-sizing: border-box;
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: var(--r-field);
+  background: var(--c-field);
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cutWarn {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+.cutWarn .dot {
+  margin-top: 6px;
+}
+.cutActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
