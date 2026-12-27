@@ -31,6 +31,12 @@ export interface FoundPaper {
   joined: boolean;
 }
 
+/** Bytes of the PDF fetched by the panel so far, and its length when known. */
+export interface PdfProgress {
+  done: number;
+  total: number | null;
+}
+
 export type PanelView =
   /** "Page is still loading". */
   | { kind: "loading" }
@@ -38,8 +44,13 @@ export type PanelView =
   | { kind: "none" }
   /** A paper, not saved. */
   | { kind: "found"; paper: FoundPaper }
-  /** On its way: `item` says what arrived already. */
-  | { kind: "saving"; paper: FoundPaper; item: ItemState | null }
+  /** On its way: `item` says what arrived already. `pdf_progress` is null for the in-page fetch. */
+  | {
+      kind: "saving";
+      paper: FoundPaper;
+      item: ItemState | null;
+      pdf_progress: PdfProgress | null;
+    }
   /** Saved, already there, waiting for the app, or undone (`item.phase`, `item.outcome`, `item.entry`, `item.pdf`). */
   | { kind: "saved"; paper: FoundPaper; item: ItemState }
   | { kind: "failed"; paper: FoundPaper; message: string };
