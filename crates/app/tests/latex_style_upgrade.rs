@@ -10,8 +10,8 @@ use app_lib::state::AppState;
 use latex_host::{LatexConfig, LatexHost};
 use templates::{ScaffoldRequest, scaffold_project};
 use tw_core::Paths;
-use tw_core::project::{CreateProjectParams, EngineKind, Language, ProjectFiles, ProjectKind};
 use tw_core::profile::Profile;
+use tw_core::project::{CreateProjectParams, EngineKind, Language, ProjectFiles, ProjectKind};
 
 const OLD_TWTHESIS: &str = include_str!("fixtures/twthesis-0.10.0.sty");
 
@@ -22,11 +22,7 @@ fn new_state(tmp: &Path) -> AppState {
     AppState::new(Cli::default(), paths, store).unwrap()
 }
 
-fn make_project(
-    state: &AppState,
-    language: Language,
-    style: &str,
-) -> (tw_core::ProjectId, std::path::PathBuf) {
+fn make_project(state: &AppState, language: Language, style: &str) -> (tw_core::ProjectId, std::path::PathBuf) {
     let params = CreateProjectParams {
         title: "Old LaTeX thesis".into(),
         kind: ProjectKind::MastersThesis,
@@ -65,13 +61,8 @@ fn make_project(
         main: scaffold.main,
         latex: scaffold.latex,
     };
-    let project = tw_core::project::Project::create(
-        &params,
-        files,
-        &state.paths.projects_default,
-        chrono::Utc::now(),
-    )
-    .unwrap();
+    let project =
+        tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
     let root = project.root.clone();
     std::fs::write(root.join("twthesis.sty"), OLD_TWTHESIS).unwrap();
     std::fs::write(
@@ -96,11 +87,8 @@ async fn old_style_file_upgrades_and_every_style_compiles_en_and_de() {
         eprintln!("skipped: set TW_TEX_ROOT (TeX Live with lualatex and biber)");
         return;
     };
-    let styles = tw_core::citation::styles()
-        .into_iter()
-        .filter(|s| s.biblatex.is_some())
-        .map(|s| s.id)
-        .collect::<Vec<_>>();
+    let styles =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect::<Vec<_>>();
     let current = templates::embedded::get("latex-thesis/scaffold/twthesis.sty").unwrap();
     for language in [Language::En, Language::De] {
         for style in &styles {
@@ -109,9 +97,7 @@ async fn old_style_file_upgrades_and_every_style_compiles_en_and_de() {
             let (id, root) = make_project(&state, language, style);
             let before = std::fs::read_to_string(root.join("twthesis.sty")).unwrap();
             assert_eq!(before, OLD_TWTHESIS);
-            set_style(&state, id, style)
-                .await
-                .unwrap_or_else(|e| panic!("{style} {language:?}: set_style: {e}"));
+            set_style(&state, id, style).await.unwrap_or_else(|e| panic!("{style} {language:?}: set_style: {e}"));
             assert_eq!(std::fs::read(root.join("twthesis.sty")).unwrap(), current, "{style} {language:?}");
             let manifest = tw_core::project::read_manifest(&root).unwrap();
             let spec = manifest.engine.latex.unwrap();

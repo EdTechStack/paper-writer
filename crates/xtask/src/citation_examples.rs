@@ -356,11 +356,6 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
             ReferenceExample { label: khan_label.or_else(|| Some("[1]".into())), parts: khan_body },
             ReferenceExample { label: Some("[2]".into()), parts: aber_body },
         ]
-    } else if matches!(kind, Label) {
-        vec![
-            ReferenceExample { label: aber_label, parts: aber_body },
-            ReferenceExample { label: khan_label, parts: khan_body },
-        ]
     } else {
         vec![
             ReferenceExample { label: aber_label, parts: aber_body },

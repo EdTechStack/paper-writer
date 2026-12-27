@@ -279,10 +279,7 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
                     return Err(AppError::conflict("twthesis.sty changed during undo"));
                 }
                 let edit = ByteEdit { range: 0..current.len(), text: old.clone() };
-                match session
-                    .apply_edits_at(&plan.file, rev, vec![edit], EditOrigin::FrontMatter)
-                    .await
-                {
+                match session.apply_edits_at(&plan.file, rev, vec![edit], EditOrigin::FrontMatter).await {
                     Ok(_) => {
                         applied = true;
                         style_restored_from = Some((plan.file.clone(), original_new.clone()));

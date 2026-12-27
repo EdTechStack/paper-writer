@@ -361,8 +361,7 @@ fn every_latex_style_compiles_with_a_page_citation_in_english_and_german() {
     }
 }
 
-
-/// `	wlang` follows the current language (not only the main one), so an
+/// `\twlang` follows the current language (not only the main one), so an
 /// other-language abstract keeps its own caption while the declaration and
 /// main captions stay in the main language. "English & German" stays English
 /// in the LaTeX thesis (single abstract in the main language).
@@ -383,10 +382,8 @@ fn language_labels_stay_in_their_language() {
         std::fs::write(&chapter, text).unwrap();
         compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
             .unwrap_or_else(|e| panic!("{language:?}: {e}"));
-        let joined = pdf::PdfEngine::global()
-            .full_text(&tmp.path().join("main.pdf"))
-            .expect("read PDF text")
-            .join("\n");
+        let joined =
+            pdf::PdfEngine::global().full_text(&tmp.path().join("main.pdf")).expect("read PDF text").join("\n");
         for want in expected {
             assert!(joined.contains(want), "{language:?}: missing {want:?} in:\n{joined}");
         }

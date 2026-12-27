@@ -426,15 +426,14 @@ async fn picker_lists_latex_styles_in_the_same_shape() {
     assert!(p.own_files.is_empty());
 }
 
-
 const OLD_TWTHESIS: &str = include_str!("../../tests/fixtures/twthesis-0.10.0.sty");
 
-async fn latex_thesis_project(lang: tw_core::project::Language) -> (tempfile::TempDir, crate::state::AppState, ProjectId, std::path::PathBuf) {
+async fn latex_thesis_project(
+    lang: tw_core::project::Language,
+) -> (tempfile::TempDir, crate::state::AppState, ProjectId, std::path::PathBuf) {
     use templates::{ScaffoldRequest, scaffold_project};
     use tw_core::Paths;
-    use tw_core::project::{
-        CreateProjectParams, EngineKind, ProjectKind, ProjectFiles,
-    };
+    use tw_core::project::{CreateProjectParams, EngineKind, ProjectFiles, ProjectKind};
     let tmp = tempfile::tempdir().unwrap();
     let paths = Paths::under(tmp.path());
     paths.ensure().unwrap();
@@ -473,7 +472,8 @@ async fn latex_thesis_project(lang: tw_core::project::Language) -> (tempfile::Te
         main: scaffold.main,
         latex: scaffold.latex,
     };
-    let project = tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
+    let project =
+        tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
     let root = project.root.clone();
     std::fs::write(root.join("twthesis.sty"), OLD_TWTHESIS).unwrap();
     let summary = state.store.reindex_and_upsert(&root).unwrap();
@@ -496,7 +496,7 @@ async fn shipped_old_style_file_is_updated_and_undo_restores_it() {
 #[tokio::test]
 async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
     use templates::{ScaffoldRequest, scaffold_project};
-    use tw_core::project::{CreateProjectParams, EngineKind, ProjectKind, ProjectFiles};
+    use tw_core::project::{CreateProjectParams, EngineKind, ProjectFiles, ProjectKind};
     let (_tmp, state) = {
         let tmp = tempfile::tempdir().unwrap();
         let paths = tw_core::Paths::under(tmp.path());
@@ -506,20 +506,40 @@ async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
         (tmp, state)
     };
     let params = CreateProjectParams {
-        title: "Changed thesis".into(), kind: ProjectKind::MastersThesis, engine: EngineKind::Latex,
-        template_id: "latex-thesis".into(), template_variant: Some("master".into()), field: None, due: None,
-        language: tw_core::project::Language::En, location: None, github: None, citation_style: None,
-        body_font: None, body_size: None, parts: None, page_limit: None, abstract_languages: None,
+        title: "Changed thesis".into(),
+        kind: ProjectKind::MastersThesis,
+        engine: EngineKind::Latex,
+        template_id: "latex-thesis".into(),
+        template_variant: Some("master".into()),
+        field: None,
+        due: None,
+        language: tw_core::project::Language::En,
+        location: None,
+        github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let scaffold = scaffold_project(&ScaffoldRequest {
-        params: params.clone(), profile: state.profile(), components_dir: state.paths.components.clone(), citation_style: None,
-    }).unwrap();
+        params: params.clone(),
+        profile: state.profile(),
+        components_dir: state.paths.components.clone(),
+        citation_style: None,
+    })
+    .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
-        chapters: scaffold.chapters, template_version: scaffold.template_version,
-        engine_version: scaffold.engine_version, main: scaffold.main, latex: scaffold.latex,
+        chapters: scaffold.chapters,
+        template_version: scaffold.template_version,
+        engine_version: scaffold.engine_version,
+        main: scaffold.main,
+        latex: scaffold.latex,
     };
-    let project = tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
+    let project =
+        tw_core::project::Project::create(&params, files, &state.paths.projects_default, chrono::Utc::now()).unwrap();
     let root = project.root.clone();
     let modified = format!("{OLD_TWTHESIS}\n% the student changed this\n");
     std::fs::write(root.join("twthesis.sty"), &modified).unwrap();

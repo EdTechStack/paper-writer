@@ -288,7 +288,6 @@ fn extract_pages_keeps_the_selected_page() {
     assert!(text.contains("Methods"), "{text}");
 }
 
-
 #[test]
 fn italic_words_keep_the_space_before_them() {
     let Some(e) = engine() else { return };
