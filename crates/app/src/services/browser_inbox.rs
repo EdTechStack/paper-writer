@@ -315,6 +315,8 @@ async fn process_waiting(state: &AppState, inbox: &Inbox, force: bool) {
             if !force {
                 let due = state.browser_inbox.retry_at.lock().expect("retry lock").get(item).copied();
                 if due.is_some_and(|t| Instant::now() < t) {
+                    // The item's earlier request still waits: keep its later requests in order.
+                    blocked.insert(item.clone());
                     continue;
                 }
             }
@@ -843,5 +845,1118 @@ fn process_show(state: &AppState, _inbox: &Inbox, _w: &Waiting, item: Option<&st
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use browser::protocol::{PagePaper, PagePdf};
+    use chrono::Utc;
+    use library::import::resolve::Endpoints;
+    use library::model::PaperFile;
+    use serde_json::json;
+    use tw_core::Paths;
+    use tw_core::project::ProjectStatus;
+    use wiremock::matchers::{path, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::cli::Cli;
+    use crate::events::{FsChanged, LibraryChanged, ResearchEvent, VcsStatus};
+    use crate::state::Notifier;
+
+    #[derive(Default)]
+    struct Events {
+        library: Mutex<Vec<LibraryChanged>>,
+    }
+
+    impl Notifier for Events {
+        fn projects_changed(&self) {}
+        fn fs_changed(&self, _: FsChanged) {}
+        fn vcs_status(&self, _: VcsStatus) {}
+        fn research_event(&self, e: ResearchEvent) {
+            if let ResearchEvent::LibraryChanged(c) = e {
+                self.library.lock().unwrap().push(c);
+            }
+        }
+    }
+
+    struct Demo {
+        _tmp: tempfile::TempDir,
+        state: AppState,
+        id: ProjectId,
+        root: PathBuf,
+        seminar: ProjectId,
+        seminar_root: PathBuf,
+        events: Arc<Events>,
+        server: MockServer,
+    }
+
+    fn fx(rel: &str) -> String {
+        std::fs::read_to_string(format!("{}/../../fixtures/http/{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    /// A PDF whose first page says what a real paper's does (title, authors, stamp).
+    fn paper_pdf(title: &str, authors: &str, stamp: &str, variant: &str) -> Vec<u8> {
+        use tw_demo::research::pdf::{Block, Page, Run, build, layout};
+        let page = Page {
+            blocks: vec![
+                Block::Header(stamp.to_string()),
+                Block::Title(title.to_string()),
+                Block::Centered(authors.to_string()),
+                Block::Heading("Abstract".into()),
+                Block::Para(vec![Run::plain(format!(
+                    "We study {variant}. Language models are evaluated on many tasks."
+                ))]),
+            ],
+        };
+        let (streams, _) = layout(&[page]);
+        build(&streams, title, authors)
+    }
+
+    fn pdfium() -> bool {
+        pdf::PdfEngine::global().library_path().is_some()
+    }
+
+    fn endpoints(base: &str) -> Endpoints {
+        Endpoints {
+            crossref: base.into(),
+            arxiv: base.into(),
+            semantic_scholar: base.into(),
+            unpaywall: base.into(),
+            arxiv_pdf: base.into(),
+        }
+    }
+
+    fn separate_json() -> String {
+        json!({
+            "status": "ok",
+            "message": {
+                "type": "journal-article",
+                "title": ["A Separate Paper"],
+                "DOI": "10.9999/separate0001",
+                "author": [{"given": "Tess", "family": "Tester"}],
+                "issued": {"date-parts": [[2024]]},
+                "container-title": ["Journal of Tests"]
+            }
+        })
+        .to_string()
+    }
+
+    async fn mount(server: &MockServer) {
+        let xml = |rel: &str| ResponseTemplate::new(200).set_body_raw(fx(rel), "application/atom+xml");
+        let json = |rel: &str| ResponseTemplate::new(200).set_body_raw(fx(rel), "application/json");
+        for (id, file) in [
+            ("9912.11370", "arxiv/toolwright.xml"),
+            ("9912.26101", "arxiv/published-doi.xml"),
+            ("9912.10274", "arxiv/dps.xml"),
+            ("9912.10000", "arxiv/grounded.xml"),
+        ] {
+            Mock::given(path("/api/query")).and(query_param("id_list", id)).respond_with(xml(file)).mount(server).await;
+        }
+        Mock::given(path("/works/10.5555/2026.4444"))
+            .respond_with(json("crossref/work-harbor.json"))
+            .mount(server)
+            .await;
+        Mock::given(path("/works/10.5555/2020.1857")).respond_with(json("crossref/work-dps.json")).mount(server).await;
+        Mock::given(path("/works/10.9999/separate0001"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(separate_json(), "application/json"))
+            .mount(server)
+            .await;
+        Mock::given(path("/works")).respond_with(json("crossref/search-dps.json")).mount(server).await;
+        Mock::given(path("/graph/v1/paper/search"))
+            .respond_with(json("semanticscholar/search-toolwright.json"))
+            .mount(server)
+            .await;
+        let harbor_pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "harbor",
+        );
+        Mock::given(path("/pdf/9912.26101"))
+            .respond_with(ResponseTemplate::new(200).set_body_bytes(harbor_pdf))
+            .mount(server)
+            .await;
+    }
+
+    async fn demo() -> Demo {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let report = tw_demo::seed(&paths, &store).unwrap();
+        let id: ProjectId = tw_demo::MASTERS_THESIS_ID.parse().unwrap();
+        let seminar: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+        let root = report.projects.iter().find(|(p, _)| *p == id).unwrap().1.clone();
+        let seminar_root = report.projects.iter().find(|(p, _)| *p == seminar).unwrap().1.clone();
+        let state = AppState::new(Cli::default(), paths, store).unwrap();
+        let events = Arc::new(Events::default());
+        state.set_notifier(events.clone());
+        let server = MockServer::start().await;
+        mount(&server).await;
+        *state.import.endpoints.lock().unwrap() = Some(endpoints(&server.uri()));
+        Demo { _tmp: tmp, state, id, root, seminar, seminar_root, events, server }
+    }
+
+    fn inbox_of(d: &Demo) -> Inbox {
+        Inbox::new(&d.state.paths.data)
+    }
+
+    fn item() -> String {
+        ulid::Ulid::new().to_string()
+    }
+
+    fn page(title: &str, authors: &[&str], year: Option<i32>, doi: Option<&str>, arxiv: Option<&str>) -> PagePaper {
+        PagePaper {
+            url: "https://example.org/paper".into(),
+            title: Some(title.into()),
+            authors: authors.iter().map(|a| a.to_string()).collect(),
+            year,
+            doi: doi.map(str::to_string),
+            arxiv: arxiv.map(str::to_string),
+            venue: None,
+        }
+    }
+
+    fn page_pdf(bytes: &[u8]) -> PagePdf {
+        PagePdf {
+            file_name: Some("paper.pdf".into()),
+            source_url: Some("https://example.org/paper.pdf".into()),
+            bytes: bytes.len() as u32,
+        }
+    }
+
+    fn save(
+        item: &str,
+        project: Option<&str>,
+        page: Option<PagePaper>,
+        pasted: Option<&str>,
+        pdf: Option<PagePdf>,
+    ) -> SaveRequest {
+        SaveRequest {
+            item: item.into(),
+            project: project.map(str::to_string),
+            page,
+            pasted: pasted.map(str::to_string),
+            pdf,
+        }
+    }
+
+    fn submit(inbox: &Inbox, req: SaveRequest, pdf: Option<&[u8]>) -> String {
+        let staged = pdf.map(|bytes| {
+            let dir = inbox.stage().unwrap();
+            std::fs::write(dir.join("paper.pdf"), bytes).unwrap();
+            dir
+        });
+        inbox.submit(&InboxRequest::Save(Box::new(req)), staged).unwrap()
+    }
+
+    fn submit_req(inbox: &Inbox, req: InboxRequest) -> String {
+        inbox.submit(&req, None).unwrap()
+    }
+
+    async fn run(d: &Demo) {
+        tick(&d.state, true).await;
+    }
+
+    fn result(d: &Demo, item: &str) -> ItemState {
+        inbox_of(d).result(item).expect("item result")
+    }
+
+    fn paper_count(root: &Path) -> usize {
+        LibraryService::new(root).papers().unwrap().len()
+    }
+
+    fn manual_paper(root: &Path, key: &str, title: &str, doi: Option<&str>, year: Option<i32>, family: &str) {
+        let svc = LibraryService::new(root);
+        let mut p = PaperFile::new(key, Utc::now());
+        p.title = title.into();
+        p.authors = vec![library::Author { family: family.into(), given: None }];
+        p.year = year;
+        p.doi = doi.map(str::to_string);
+        svc.save(&p).unwrap();
+    }
+
+    #[tokio::test]
+    async fn page_save_writes_working_then_done_and_attaches_pdf() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let id = item();
+        let pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "harbor",
+        );
+        let before = paper_count(&d.root);
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    None,
+                    Some("9912.26101"),
+                )),
+                None,
+                Some(page_pdf(&pdf)),
+            ),
+            Some(&pdf),
+        );
+        run(&d).await;
+
+        let res = result(&d, &id);
+        assert_eq!(res.phase, Phase::Done);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.entry, Part::Ok);
+        assert_eq!(res.pdf, Part::Ok);
+        assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(res.title.as_deref(), Some("HARBOR: External State for Frozen Long-Context Models"));
+        assert_eq!(res.authors_short.as_deref(), Some("Northcott, Lindqvist, Quarles"));
+        assert_eq!(res.year, Some(2026));
+        assert_eq!(res.project.as_ref().map(|p| p.id.as_str()), Some(d.id.to_string().as_str()));
+        assert_eq!(res.message, None);
+
+        let history = d.state.browser_inbox.history.lock().unwrap().clone();
+        let working = history.iter().find(|s| s.item == id && s.phase == Phase::Working).expect("working write");
+        assert_eq!(working.entry, Part::Ok);
+        assert_eq!(working.pdf, Part::Pending);
+        assert_eq!(working.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(working.title.as_deref(), Some("HARBOR: External State for Frozen Long-Context Models"));
+        let working_at = history.iter().position(|s| s.item == id && s.phase == Phase::Working).unwrap();
+        let done_at = history.iter().position(|s| s.item == id && s.phase == Phase::Done).unwrap();
+        assert!(working_at < done_at, "working comes before done");
+
+        assert!(inbox.waiting().is_empty(), "request folder was removed");
+        assert!(inbox.result(&id).is_some(), "result file is on disk");
+        let ledger = load_record(&d.state.paths.data, &id).expect("item record survived");
+        assert_eq!(ledger.project, d.id.to_string());
+        assert_eq!(ledger.citekey, "northcott2026harbor");
+        assert_eq!(ledger.contributions.len(), 1);
+        assert!(ledger.contributions[0].paper_added);
+        assert!(ledger.contributions[0].pdf_added.is_some());
+
+        let svc = LibraryService::new(&d.root);
+        let paper = svc.paper("northcott2026harbor").unwrap();
+        assert_eq!(paper.attachments.len(), 1);
+        assert!(svc.pdf_path(&paper.attachments[0].sha).is_file());
+        assert_eq!(paper.attachments[0].source_url.as_deref(), Some("https://example.org/paper.pdf"));
+        assert_eq!(paper.attachments[0].file_name.as_deref(), Some("paper.pdf"));
+        assert!(paper.collections.iter().any(|c| c == "to-read"), "{:?}", paper.collections);
+        assert_eq!(paper_count(&d.root), before + 1);
+        assert!(d.state.library.is_fresh(d.id, "northcott2026harbor"));
+        assert!(
+            d.events
+                .library
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c.kind == Kind::Added && c.citekeys.iter().any(|k| k == "northcott2026harbor"))
+        );
+    }
+
+    #[tokio::test]
+    async fn page_own_data_is_check_details_and_pasted_bibtex_is_as_is() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        let bib_item = item();
+        submit(
+            &inbox,
+            save(
+                &bib_item,
+                None,
+                None,
+                Some(
+                    "@article{doe2024new, title={A New Paper on Retrieval}, author={Doe, Jane}, journal={J}, year={2024}}",
+                ),
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let res = result(&d, &bib_item);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.entry, Part::Ok);
+        assert_eq!(res.pdf, Part::Missing);
+        assert_eq!(res.citekey.as_deref(), Some("doe2024new"));
+        assert_eq!(res.message, None);
+        let paper = LibraryService::new(&d.root).paper("doe2024new").unwrap();
+        assert_eq!(paper.title, "A New Paper on Retrieval");
+        assert!(!paper.needs_review);
+
+        let page_item = item();
+        submit(
+            &inbox,
+            save(
+                &page_item,
+                None,
+                Some(page("A Page Paper About Retrieval", &["Doe, Jane"], Some(2020), None, None)),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let res = result(&d, &page_item);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.entry, Part::Ok);
+        assert_eq!(res.pdf, Part::Missing);
+        assert_eq!(res.message.as_deref(), Some("Check details"));
+        let key = res.citekey.clone().unwrap();
+        let paper = LibraryService::new(&d.root).paper(&key).unwrap();
+        assert!(paper.needs_review);
+        assert_eq!(paper.authors[0].family, "Doe");
+        assert_eq!(paper.year, Some(2020));
+        assert_eq!(paper_count(&d.root), before + 2);
+    }
+
+    #[tokio::test]
+    async fn pdf_and_bibtex_work_in_both_orders() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+
+        // BibTeX first, PDF later.
+        let a = item();
+        let bib =
+            "@article{doe2024order, title={Ordered Retrieval Study}, author={Doe, Jane}, journal={J}, year={2024}}";
+        submit(&inbox, save(&a, None, None, Some(bib), None), None);
+        run(&d).await;
+        let first = result(&d, &a);
+        assert_eq!((first.outcome, first.entry, first.pdf), (Some(Outcome::Added), Part::Ok, Part::Missing));
+        let pdf = paper_pdf("Ordered Retrieval Study", "Jane Doe", "", "ordered");
+        submit(&inbox, save(&a, None, None, None, Some(page_pdf(&pdf))), Some(&pdf));
+        run(&d).await;
+        let later = result(&d, &a);
+        assert_eq!(later.outcome, Some(Outcome::PdfAdded));
+        assert_eq!(later.citekey.as_deref(), Some("doe2024order"));
+        assert_eq!((later.entry, later.pdf), (Part::Ok, Part::Ok));
+        let paper = LibraryService::new(&d.root).paper("doe2024order").unwrap();
+        assert_eq!(paper.attachments.len(), 1);
+        assert_eq!(paper_count(&d.root), before + 1);
+
+        // PDF first, BibTeX later fills an uncertain entry on the same paper.
+        if !pdfium() {
+            eprintln!("PDFium not found: skipping PDF text half");
+            return;
+        }
+        let b = item();
+        let pdf = paper_pdf("Unseen Handmade Study", "Zed Zephyr", "", "unseen");
+        submit(&inbox, save(&b, None, None, None, Some(page_pdf(&pdf))), Some(&pdf));
+        run(&d).await;
+        let first = result(&d, &b);
+        assert_eq!(first.outcome, Some(Outcome::Added));
+        assert_eq!(first.message.as_deref(), Some("Check details"));
+        let key = first.citekey.clone().unwrap();
+        assert_eq!((first.entry, first.pdf), (Part::Ok, Part::Ok));
+        submit(
+            &inbox,
+            save(
+                &b,
+                None,
+                None,
+                Some(
+                    "@article{zephyr2025unseen, title={Unseen Handmade Study Fixed}, author={Zephyr, Zed}, journal={J}, year={2025}}",
+                ),
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let later = result(&d, &b);
+        assert_eq!(later.citekey.as_deref(), Some(key.as_str()), "same paper");
+        assert_eq!(later.title.as_deref(), Some("Unseen Handmade Study Fixed"));
+        assert_eq!(later.year, Some(2025));
+        assert_eq!(later.message, None);
+        assert_eq!((later.entry, later.pdf), (Part::Ok, Part::Ok));
+        let paper = LibraryService::new(&d.root).paper(&key).unwrap();
+        assert_eq!(paper.title, "Unseen Handmade Study Fixed");
+        assert_eq!(paper.year, Some(2025));
+        assert!(!paper.needs_review);
+        assert_eq!(paper.attachments.len(), 1);
+        assert_eq!(paper_count(&d.root), before + 2, "no second paper for the same item");
+    }
+
+    #[tokio::test]
+    async fn existing_paper_without_pdf_gets_pdf_and_with_pdf_is_unchanged() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        manual_paper(
+            &d.root,
+            "khan2018manual",
+            "HARBOR: External State for Frozen Long-Context Models",
+            Some("10.5555/2026.4444"),
+            Some(2026),
+            "Northcott",
+        );
+        let before = paper_count(&d.root);
+        let id = item();
+        let pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "harbor",
+        );
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                Some(page_pdf(&pdf)),
+            ),
+            Some(&pdf),
+        );
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.outcome, Some(Outcome::PdfAdded));
+        assert_eq!(res.citekey.as_deref(), Some("khan2018manual"));
+        assert_eq!((res.entry, res.pdf), (Part::Ok, Part::Ok));
+        let paper = LibraryService::new(&d.root).paper("khan2018manual").unwrap();
+        assert_eq!(paper.attachments.len(), 1);
+        assert_eq!(paper_count(&d.root), before, "no paper was added");
+
+        let before = paper_count(&d.root);
+        let seeded = LibraryService::new(&d.root).paper("ballard2020twotower").unwrap();
+        let seeded_sha = seeded.attachments[0].sha.clone();
+        let id2 = item();
+        let pdf2 = paper_pdf(
+            "Two-Tower Models for Open-Domain Passage Search",
+            "Rosa Ballard",
+            "arXiv:9912.10274v3 [cs.CL]",
+            "other",
+        );
+        submit(
+            &inbox,
+            save(
+                &id2,
+                None,
+                Some(page(
+                    "Two-Tower Models for Open-Domain Passage Search",
+                    &["Rosa Ballard"],
+                    Some(2020),
+                    Some("10.5555/2020.1857"),
+                    None,
+                )),
+                None,
+                Some(page_pdf(&pdf2)),
+            ),
+            Some(&pdf2),
+        );
+        run(&d).await;
+        let res = result(&d, &id2);
+        assert_eq!(res.outcome, Some(Outcome::AlreadyThere));
+        assert_eq!(res.citekey.as_deref(), Some("ballard2020twotower"));
+        assert_eq!((res.entry, res.pdf), (Part::Ok, Part::Ok));
+        let after = LibraryService::new(&d.root).paper("ballard2020twotower").unwrap();
+        assert_eq!(after.attachments.len(), 1);
+        assert_eq!(after.attachments[0].sha, seeded_sha, "nothing was replaced");
+        assert_eq!(paper_count(&d.root), before);
+    }
+
+    #[tokio::test]
+    async fn pdf_with_another_doi_becomes_its_own_paper_and_undo_removes_both() {
+        if !pdfium() {
+            eprintln!("PDFium not found: skipping PDF text test");
+            return;
+        }
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        let id = item();
+        let pdf = paper_pdf("A Separate Paper", "Tess Tester", "doi:10.9999/separate0001", "separate");
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                Some(page_pdf(&pdf)),
+            ),
+            Some(&pdf),
+        );
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(res.message.as_deref(), Some("This PDF belongs to a different paper"));
+        assert_eq!((res.entry, res.pdf), (Part::Ok, Part::Missing));
+        let svc = LibraryService::new(&d.root);
+        let main = svc.paper("northcott2026harbor").unwrap();
+        assert!(main.attachments.is_empty(), "PDF did not join the entry's paper");
+        let extra = svc.paper("tester2024separate").unwrap();
+        assert_eq!(extra.title, "A Separate Paper");
+        assert_eq!(extra.attachments.len(), 1);
+        assert_eq!(paper_count(&d.root), before + 2);
+        let ledger = load_record(&d.state.paths.data, &id).unwrap();
+        assert_eq!(ledger.contributions.iter().filter(|c| c.paper_added).count(), 2);
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Undone));
+        assert!(svc.paper("northcott2026harbor").is_err());
+        assert!(svc.paper("tester2024separate").is_err());
+        assert_eq!(paper_count(&d.root), before);
+    }
+
+    #[tokio::test]
+    async fn offline_waits_without_writing_page_data_then_retries() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        *d.state.import.endpoints.lock().unwrap() = Some(endpoints("http://127.0.0.1:9"));
+        let id = item();
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let wait = result(&d, &id);
+        assert_eq!(wait.phase, Phase::Waiting);
+        assert_eq!((wait.entry, wait.pdf), (Part::Pending, Part::Pending));
+        assert_eq!(paper_count(&d.root), before, "page data is not written offline");
+        assert_eq!(inbox.waiting().len(), 1, "request stays in the inbox");
+        assert!(inbox.result(&id).is_some(), "waiting state is visible");
+
+        *d.state.import.endpoints.lock().unwrap() = Some(endpoints(&d.server.uri()));
+        run(&d).await;
+        let done = result(&d, &id);
+        assert_eq!(done.phase, Phase::Done);
+        assert_eq!(done.outcome, Some(Outcome::Added));
+        assert_eq!(done.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(paper_count(&d.root), before + 1);
+        assert!(inbox.waiting().is_empty());
+    }
+
+    #[tokio::test]
+    async fn closed_app_request_is_added_once_on_the_next_start() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        let id = item();
+        // The helper wrote the request while no app was processing the inbox.
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                None,
+            ),
+            None,
+        );
+        assert_eq!(inbox.waiting().len(), 1);
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Added));
+        assert_eq!(paper_count(&d.root), before + 1);
+        // Another start: the request is gone, nothing is added twice.
+        run(&d).await;
+        assert_eq!(paper_count(&d.root), before + 1);
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Added));
+    }
+
+    #[tokio::test]
+    async fn crash_midway_never_makes_a_second_paper() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        // First attempt wrote the paper, then the app crashed before the result file.
+        manual_paper(
+            &d.root,
+            "northcott2026harbor",
+            "HARBOR: External State for Frozen Long-Context Models",
+            Some("10.5555/2026.4444"),
+            Some(2026),
+            "Northcott",
+        );
+        let before = paper_count(&d.root);
+        let id = item();
+        let pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "harbor",
+        );
+        let req = save(
+            &id,
+            None,
+            Some(page(
+                "HARBOR: External State for Frozen Long-Context Models",
+                &["Yara Northcott"],
+                Some(2026),
+                Some("10.5555/2026.4444"),
+                None,
+            )),
+            None,
+            Some(page_pdf(&pdf)),
+        );
+        submit(&inbox, req.clone(), Some(&pdf));
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.outcome, Some(Outcome::PdfAdded));
+        assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(paper_count(&d.root), before, "no second paper after the crash");
+        assert_eq!(LibraryService::new(&d.root).paper("northcott2026harbor").unwrap().attachments.len(), 1);
+        // The result was lost in the crash too: the same request again stays one paper.
+        std::fs::remove_file(Inbox::new(&d.state.paths.data).root().join("results").join(format!("{id}.json")))
+            .unwrap();
+        submit(&inbox, req, Some(&pdf));
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.outcome, Some(Outcome::AlreadyThere));
+        assert_eq!(paper_count(&d.root), before);
+    }
+
+    #[tokio::test]
+    async fn undo_removes_paper_or_only_pdf_and_deleted_papers_can_be_added_again() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        let id = item();
+        let pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "harbor",
+        );
+        let req = save(
+            &id,
+            None,
+            Some(page(
+                "HARBOR: External State for Frozen Long-Context Models",
+                &["Yara Northcott"],
+                Some(2026),
+                Some("10.5555/2026.4444"),
+                None,
+            )),
+            None,
+            Some(page_pdf(&pdf)),
+        );
+        submit(&inbox, req.clone(), Some(&pdf));
+        run(&d).await;
+        assert_eq!(paper_count(&d.root), before + 1);
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        run(&d).await;
+        let undone = result(&d, &id);
+        assert_eq!(undone.phase, Phase::Done);
+        assert_eq!(undone.outcome, Some(Outcome::Undone));
+        assert!(LibraryService::new(&d.root).paper("northcott2026harbor").is_err());
+        assert_eq!(paper_count(&d.root), before);
+        assert!(load_record(&d.state.paths.data, &id).is_none());
+
+        // Saving the same item again adds it again.
+        submit(&inbox, req.clone(), Some(&pdf));
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Added));
+        assert_eq!(paper_count(&d.root), before + 1);
+        // Deleting the paper by hand and saving the same item adds it again too.
+        crate::services::library::remove(&d.state, d.id, vec!["northcott2026harbor".into()]).await.unwrap();
+        assert_eq!(paper_count(&d.root), before);
+        submit(&inbox, req, Some(&pdf));
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Added));
+        assert_eq!(paper_count(&d.root), before + 1);
+
+        // A PDF added to a paper that was there before: undo removes only the PDF.
+        manual_paper(
+            &d.root,
+            "khan2018undo",
+            "HARBOR: External State for Frozen Long-Context Models",
+            Some("10.5555/2026.4444"),
+            Some(2026),
+            "Northcott",
+        );
+        let id2 = item();
+        let pdf2 = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "undo-pdf",
+        );
+        submit(
+            &inbox,
+            save(
+                &id2,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                Some(page_pdf(&pdf2)),
+            ),
+            Some(&pdf2),
+        );
+        run(&d).await;
+        let res = result(&d, &id2);
+        // The seeded copy already exists, so drop its PDF first to test pdf-added.
+        assert_eq!(res.citekey.as_deref(), Some("khan2018undo"));
+        let svc = LibraryService::new(&d.root);
+        assert_eq!(res.outcome, Some(Outcome::PdfAdded));
+        let sha = svc.paper("khan2018undo").unwrap().attachments[0].sha.clone();
+        assert!(svc.pdf_path(&sha).is_file());
+        submit_req(&inbox, InboxRequest::Undo { item: id2.clone() });
+        run(&d).await;
+        assert_eq!(result(&d, &id2).outcome, Some(Outcome::Undone));
+        let paper = svc.paper("khan2018undo").unwrap();
+        assert!(paper.attachments.is_empty(), "only the added PDF was removed");
+        assert!(!svc.pdf_path(&sha).is_file(), "unused stored PDF was cleaned up");
+    }
+
+    #[tokio::test]
+    async fn move_moves_between_typst_and_latex_and_already_there() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let id = item();
+        let pdf = paper_pdf(
+            "HARBOR: External State for Frozen Long-Context Models",
+            "Yara Northcott",
+            "arXiv:9912.26101v1 [cs.CL]",
+            "move",
+        );
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                Some(page_pdf(&pdf)),
+            ),
+            Some(&pdf),
+        );
+        run(&d).await;
+        assert!(LibraryService::new(&d.root).paper("northcott2026harbor").is_ok());
+        submit_req(&inbox, InboxRequest::Move { item: id.clone(), project: d.seminar.to_string() });
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.phase, Phase::Done);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.project.as_ref().map(|p| p.id.as_str()), Some(d.seminar.to_string().as_str()));
+        assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
+        assert!(LibraryService::new(&d.root).paper("northcott2026harbor").is_err());
+        let moved = LibraryService::new(&d.seminar_root).paper("northcott2026harbor").unwrap();
+        assert_eq!(moved.attachments.len(), 1);
+        assert!(LibraryService::new(&d.seminar_root).pdf_path(&moved.attachments[0].sha).is_file());
+        let ledger = load_record(&d.state.paths.data, &id).unwrap();
+        assert_eq!(ledger.project, d.seminar.to_string());
+        // Undo after the move removes the paper from its new project.
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        run(&d).await;
+        assert!(LibraryService::new(&d.seminar_root).paper("northcott2026harbor").is_err());
+
+        // Target already has the paper: outcome already-there, source copy removed.
+        let id2 = item();
+        submit(
+            &inbox,
+            save(
+                &id2,
+                None,
+                None,
+                Some("@article{doe2024move, title={A Move Study}, author={Doe, Jane}, journal={J}, year={2024}}"),
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        assert!(LibraryService::new(&d.root).paper("doe2024move").is_ok());
+        manual_paper(&d.seminar_root, "doe2024move", "A Move Study", None, Some(2024), "Doe");
+        submit_req(&inbox, InboxRequest::Move { item: id2.clone(), project: d.seminar.to_string() });
+        run(&d).await;
+        let res = result(&d, &id2);
+        assert_eq!(res.outcome, Some(Outcome::AlreadyThere));
+        assert_eq!(res.citekey.as_deref(), Some("doe2024move"));
+        assert_eq!(res.project.as_ref().map(|p| p.id.as_str()), Some(d.seminar.to_string().as_str()));
+        assert!(LibraryService::new(&d.root).paper("doe2024move").is_err());
+        assert!(LibraryService::new(&d.seminar_root).paper("doe2024move").is_ok());
+    }
+
+    #[tokio::test]
+    async fn free_search_runs_without_browser_pdf_and_bad_requests_fail() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        let id = item();
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    None,
+                    Some("9912.26101"),
+                )),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!((res.entry, res.pdf), (Part::Ok, Part::Ok));
+        let paper = LibraryService::new(&d.root).paper("northcott2026harbor").unwrap();
+        assert_eq!(paper.attachments.len(), 1);
+        assert!(paper.attachments[0].source_url.as_deref().unwrap().ends_with("/pdf/9912.26101"));
+        assert_eq!(paper_count(&d.root), before + 1);
+
+        // Unknown project fails cleanly.
+        let bad_project = item();
+        submit(
+            &inbox,
+            save(
+                &bad_project,
+                Some(&ulid::Ulid::new().to_string()),
+                Some(page("Another Paper About Retrieval", &["Doe, Jane"], Some(2024), None, None)),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let failed = result(&d, &bad_project);
+        assert_eq!(failed.phase, Phase::Failed);
+        assert_eq!(failed.message.as_deref(), Some("Project not found"));
+        assert_eq!(paper_count(&d.root), before + 1);
+        assert!(inbox.waiting().is_empty());
+
+        // Not a PDF fails cleanly.
+        let bad_pdf = item();
+        let bytes = b"<html>not a pdf</html>";
+        submit(&inbox, save(&bad_pdf, None, None, None, Some(page_pdf(bytes))), Some(bytes));
+        run(&d).await;
+        let failed = result(&d, &bad_pdf);
+        assert_eq!(failed.phase, Phase::Failed);
+        assert_eq!(failed.message.as_deref(), Some("This file is not a PDF"));
+        assert_eq!(paper_count(&d.root), before + 1);
+    }
+
+    #[tokio::test]
+    async fn restart_keeps_item_for_pdf_later_and_undo() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let make = || {
+            let store = store::Store::open(&paths.db()).unwrap();
+            tw_demo::seed_if_needed(&paths, &store).unwrap().unwrap()
+        };
+        let report = make();
+        let id: ProjectId = tw_demo::MASTERS_THESIS_ID.parse().unwrap();
+        let root = report.projects.iter().find(|(p, _)| *p == id).unwrap().1.clone();
+        let server = MockServer::start().await;
+        mount(&server).await;
+
+        let item_id = item();
+        let pdf = paper_pdf("Ordered Retrieval Study", "Jane Doe", "", "restart");
+        let bib =
+            "@article{doe2024restart, title={Ordered Retrieval Study}, author={Doe, Jane}, journal={J}, year={2024}}";
+        {
+            let store = store::Store::open(&paths.db()).unwrap();
+            let state = AppState::new(Cli::default(), paths.clone(), store).unwrap();
+            state.set_notifier(Arc::new(Events::default()));
+            *state.import.endpoints.lock().unwrap() = Some(endpoints(&server.uri()));
+            let inbox = Inbox::new(&state.paths.data);
+            submit(&inbox, save(&item_id, None, None, Some(bib), None), None);
+            tick(&state, true).await;
+            let res = inbox.result(&item_id).unwrap();
+            assert_eq!(res.outcome, Some(Outcome::Added));
+            assert_eq!(res.pdf, Part::Missing);
+        }
+        // Restart: the paper exists (with no PDF) and the item record still knows it.
+        {
+            let store = store::Store::open(&paths.db()).unwrap();
+            let state = AppState::new(Cli::default(), paths.clone(), store).unwrap();
+            state.set_notifier(Arc::new(Events::default()));
+            *state.import.endpoints.lock().unwrap() = Some(endpoints(&server.uri()));
+            let inbox = Inbox::new(&state.paths.data);
+            submit(&inbox, save(&item_id, None, None, None, Some(page_pdf(&pdf))), Some(&pdf));
+            tick(&state, true).await;
+            let res = inbox.result(&item_id).unwrap();
+            assert_eq!(res.outcome, Some(Outcome::PdfAdded));
+            assert_eq!(res.citekey.as_deref(), Some("doe2024restart"));
+            assert_eq!(res.pdf, Part::Ok);
+            assert_eq!(LibraryService::new(&root).paper("doe2024restart").unwrap().attachments.len(), 1);
+        }
+        // Restart again, then undo: the item's paper (and not the seeded ones) is removed.
+        {
+            let store = store::Store::open(&paths.db()).unwrap();
+            let state = AppState::new(Cli::default(), paths.clone(), store).unwrap();
+            state.set_notifier(Arc::new(Events::default()));
+            let inbox = Inbox::new(&state.paths.data);
+            let before = LibraryService::new(&root).papers().unwrap().len();
+            submit_req(&inbox, InboxRequest::Undo { item: item_id.clone() });
+            tick(&state, true).await;
+            assert_eq!(inbox.result(&item_id).unwrap().outcome, Some(Outcome::Undone));
+            assert!(LibraryService::new(&root).paper("doe2024restart").is_err());
+            assert_eq!(LibraryService::new(&root).papers().unwrap().len(), before - 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_for_one_item_run_in_order() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let before = paper_count(&d.root);
+        *d.state.import.endpoints.lock().unwrap() = Some(endpoints("http://127.0.0.1:9"));
+        let id = item();
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        assert_eq!(result(&d, &id).phase, Phase::Waiting);
+        // A later request for the same item waits behind the offline one (not due yet).
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        tick(&d.state, false).await;
+        assert_eq!(inbox.waiting().len(), 2, "undo waits behind the offline save");
+        assert_eq!(result(&d, &id).phase, Phase::Waiting, "undo did not run out of order");
+        assert_eq!(paper_count(&d.root), before);
+
+        // Network is back: the save runs first, then the undo in the same order.
+        *d.state.import.endpoints.lock().unwrap() = Some(endpoints(&d.server.uri()));
+        run(&d).await;
+        assert!(inbox.waiting().is_empty());
+        let res = result(&d, &id);
+        assert_eq!(res.phase, Phase::Done);
+        assert_eq!(res.outcome, Some(Outcome::Undone));
+        assert_eq!(paper_count(&d.root), before);
+    }
+
+    #[tokio::test]
+    async fn entry_missing_pdf_then_bibtex_fills_it() {
+        if !pdfium() {
+            eprintln!("PDFium not found: skipping PDF text test");
+            return;
+        }
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let id = item();
+        let pdf = paper_pdf("", "", "", "nothing");
+        submit(&inbox, save(&id, None, None, None, Some(page_pdf(&pdf))), Some(&pdf));
+        run(&d).await;
+        let first = result(&d, &id);
+        assert_eq!(first.phase, Phase::Done);
+        assert_eq!(first.outcome, Some(Outcome::Added));
+        assert_eq!(first.entry, Part::Missing, "PDF without metadata has an entry missing");
+        assert_eq!(first.pdf, Part::Ok);
+        assert_eq!(first.title, None);
+        let key = first.citekey.clone().unwrap();
+        assert!(LibraryService::new(&d.root).paper(&key).is_ok());
+        let count = paper_count(&d.root);
+
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                None,
+                Some(
+                    "@article{zephyr2025filled, title={Filled In Later}, author={Zephyr, Zed}, journal={J}, year={2025}}",
+                ),
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let done = result(&d, &id);
+        assert_eq!(done.citekey.as_deref(), Some(key.as_str()));
+        assert_eq!(done.title.as_deref(), Some("Filled In Later"));
+        assert_eq!(done.year, Some(2025));
+        assert_eq!(done.entry, Part::Ok);
+        assert_eq!(done.pdf, Part::Ok);
+        assert_eq!(done.message, None);
+        let paper = LibraryService::new(&d.root).paper(&key).unwrap();
+        assert_eq!(paper.title, "Filled In Later");
+        assert_eq!(paper.attachments.len(), 1);
+        assert_eq!(paper_count(&d.root), count, "same paper got the entry");
+    }
+
+    #[tokio::test]
+    async fn state_file_lists_typst_and_latex_and_updates() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        sync_facts(&d.state);
+        let facts = inbox.facts();
+        let ids: Vec<&str> = facts.projects.iter().map(|p| p.id.as_str()).collect();
+        assert!(ids.contains(&d.id.to_string().as_str()), "Typst project listed");
+        assert!(ids.contains(&d.seminar.to_string().as_str()), "LaTeX project listed");
+        assert!(!ids.contains(&"01JC8ZK6Q3MZ2T5YH0A1B2C3D8"), "archived project hidden");
+        assert_eq!(facts.projects[0].id, d.id.to_string(), "last opened first");
+        assert_eq!(facts.project.as_deref(), Some(d.id.to_string().as_str()));
+
+        // Opening another project and archiving the old one rewrites state.json.
+        let later = chrono::DateTime::parse_from_rfc3339("2026-12-02T10:00:00Z").unwrap().with_timezone(&chrono::Utc);
+        d.state.store.touch_project(d.seminar, later).unwrap();
+        d.state.store.set_project_status(d.id, ProjectStatus::Archived).unwrap();
+        sync_facts(&d.state);
+        let facts = inbox.facts();
+        assert_eq!(facts.project.as_deref(), Some(d.seminar.to_string().as_str()));
+        assert_eq!(facts.projects[0].id, d.seminar.to_string());
+        assert!(!facts.projects.iter().any(|p| p.id == d.id.to_string()), "archived project removed");
+        assert!(inbox.root().starts_with(&d.state.paths.data), "demo worlds use the demo data folder");
     }
 }

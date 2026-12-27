@@ -141,14 +141,14 @@ enum EntrySource {
 }
 
 enum EntryResolution {
-    Entry(EntrySource),
+    Entry(Box<EntrySource>),
     Offline,
     Nothing,
     Failed(String),
 }
 
 enum Pasted {
-    Entry(EntrySource),
+    Entry(Box<EntrySource>),
     Offline,
     Continue,
     Failed(String),
@@ -290,7 +290,7 @@ async fn resolve_pasted(pipeline: &Pipeline, pasted: &str, page_authors: &[Autho
             })
             .await;
             match parsed {
-                Ok(Some(paper)) => Pasted::Entry(EntrySource::Paper(paper)),
+                Ok(Some(paper)) => Pasted::Entry(Box::new(EntrySource::Paper(paper))),
                 Ok(None) => Pasted::Failed("This BibTeX doesn't parse".into()),
                 Err(e) => Pasted::Failed(e.message),
             }
@@ -315,7 +315,7 @@ async fn resolve_pasted(pipeline: &Pipeline, pasted: &str, page_authors: &[Autho
 
 fn pasted_resolution(resolution: Resolution) -> Pasted {
     match resolution {
-        Resolution::Found(meta) => Pasted::Entry(EntrySource::Meta { meta: *meta, needs_review: false }),
+        Resolution::Found(meta) => Pasted::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false })),
         Resolution::Offline => Pasted::Offline,
         Resolution::NotFound => Pasted::Continue,
     }
@@ -351,7 +351,7 @@ async fn resolve_entry(
         };
         match pipeline.resolver.resolve(hints).await {
             Resolution::Found(meta) => {
-                return EntryResolution::Entry(EntrySource::Meta { meta: *meta, needs_review: false });
+                return EntryResolution::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false }));
             }
             Resolution::Offline => return EntryResolution::Offline,
             Resolution::NotFound => {}
@@ -368,7 +368,7 @@ async fn resolve_entry(
             meta.url = non_empty(&page.url);
             meta.doi = page_doi;
             meta.arxiv = page_arxiv;
-            return EntryResolution::Entry(EntrySource::Meta { meta, needs_review: true });
+            return EntryResolution::Entry(Box::new(EntrySource::Meta { meta, needs_review: true }));
         }
     }
     // 5: the PDF's text.
@@ -401,7 +401,7 @@ async fn resolve_pdf_entry(pipeline: &Pipeline, pdf: &CheckedPdf) -> EntryResolu
             if meta.arxiv.is_none() {
                 meta.arxiv = pdf.arxiv.clone();
             }
-            EntryResolution::Entry(EntrySource::Meta { meta: *meta, needs_review: false })
+            EntryResolution::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false }))
         }
         Resolution::Offline => EntryResolution::Offline,
         Resolution::NotFound => {
@@ -410,7 +410,7 @@ async fn resolve_pdf_entry(pipeline: &Pipeline, pdf: &CheckedPdf) -> EntryResolu
             meta.doi = pdf.doi.clone();
             meta.arxiv = pdf.arxiv.clone();
             let has_something = entry_present(&paper_from_meta(&meta, Utc::now()));
-            EntryResolution::Entry(EntrySource::Meta { meta, needs_review: has_something })
+            EntryResolution::Entry(Box::new(EntrySource::Meta { meta, needs_review: has_something }))
         }
     }
 }
@@ -466,6 +466,7 @@ impl Pipeline {
                 let authors = page_authors(input.page.as_ref());
                 match resolve_pasted(self, pasted, &authors, opts).await {
                     Pasted::Entry(src) => {
+                        let src = *src;
                         let root = root.clone();
                         let key = paper.citekey.clone();
                         paper = blocking(move || {
@@ -488,7 +489,7 @@ impl Pipeline {
             (paper.citekey.clone(), false, paper, message)
         } else {
             let entry = match resolve_entry(self, input, pdf.as_ref(), opts).await {
-                EntryResolution::Entry(e) => e,
+                EntryResolution::Entry(e) => *e,
                 EntryResolution::Offline => return Ok(BrowserSaveResult::Offline),
                 EntryResolution::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
                 EntryResolution::Nothing => return Ok(BrowserSaveResult::Failed(NOTHING_TO_SAVE.into())),
@@ -622,8 +623,10 @@ impl Pipeline {
         main_key: &str,
     ) -> AppResult<(Separate, Vec<BrowserContribution>)> {
         let (meta, needs_review) = match resolve_pdf_entry(self, pdf).await {
-            EntryResolution::Entry(EntrySource::Meta { meta, needs_review }) => (meta, needs_review),
-            EntryResolution::Entry(EntrySource::Paper(p)) => (meta_of_paper(&p), false),
+            EntryResolution::Entry(boxed) => match *boxed {
+                EntrySource::Meta { meta, needs_review } => (meta, needs_review),
+                EntrySource::Paper(p) => (meta_of_paper(&p), false),
+            },
             EntryResolution::Offline => return Ok((Separate::Offline, Vec::new())),
             EntryResolution::Failed(_) | EntryResolution::Nothing => {
                 let mut meta = Meta::new(MetadataSource::Pdf, String::new());
