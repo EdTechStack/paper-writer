@@ -27,6 +27,7 @@ pub mod search;
 pub mod sync;
 pub mod template_preview;
 pub mod thumbnails;
+pub mod unfilled;
 pub mod updater;
 pub mod vcs;
 pub mod write;

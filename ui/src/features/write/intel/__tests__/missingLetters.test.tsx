@@ -46,7 +46,7 @@ const selectRange: DiagnosticDto = {
   title: "Fill in: Service period",
   body: "Nobody has typed this yet. It would be printed as it is.",
   message: "Fill in: Service period",
-  fixes: [{ title: "Select this range", edits: [], action: { kind: "select-range", path: PATH, from: 20, to: 36 } }],
+  fixes: [{ title: "Select Field", edits: [], action: { kind: "select-range", path: PATH, from: 20, to: 36 } }],
   meta: "Line 10",
   note: null,
 };
@@ -98,7 +98,7 @@ describe("problem list", () => {
     // Sorted by line within the same file.
     expect(sorted.map((d) => d.id)).toEqual(["w3", "w1", "w2"]);
     expect(actionFixes(missingOff).map((f) => f.title)).toEqual(["Use System Fonts"]);
-    expect(actionFixes(selectRange)).toEqual([]);
+    expect(actionFixes(selectRange).map((f) => f.title)).toEqual(["Select Field"]);
     expect(problemMeta(missingOff)).toBe("王小明 · line 9");
     expect(problemMeta(missingOn)).toBe("Line 9");
     expect(problemMeta({ ...missingOff, meta: null })).toBe(`${PATH} · line 9`);
@@ -161,6 +161,35 @@ describe("problem list", () => {
       center: true,
       flash: true,
     });
+  });
+
+  it("the empty-field row has a Select Field button and the list walks with arrows and Return", async () => {
+    const open = vi.fn();
+    setEditorNav({ open });
+    let anchor!: HTMLDivElement;
+    render(() => (
+      <>
+        <div ref={anchor} />
+        <ProblemList
+          open
+          anchor={anchor}
+          diagnostics={[missingOff, selectRange]}
+          projectId="p1"
+          onClose={() => {}}
+          onJump={() => {}}
+        />
+      </>
+    ));
+    expect(screen.getByRole("button", { name: "Select Field" })).toBeInTheDocument();
+    const first = screen.getByText("Fill in: Service period").closest('[role="button"]') as HTMLElement;
+    const second = screen.getByText(missingOff.title).closest('[role="button"]') as HTMLElement;
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: "Enter" });
+    expect(open).toHaveBeenCalledWith({ path: PATH, select: { from: 20, to: 36 }, center: true, flash: true });
   });
 });
 

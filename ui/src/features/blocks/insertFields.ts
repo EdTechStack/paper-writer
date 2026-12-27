@@ -9,6 +9,7 @@
  * - The session draws selected / filled / still-empty fields and feeds the
  *   status bar ("2 fields to fill", Tab hint while filling).
  */
+import { completionStatus } from "@codemirror/autocomplete";
 import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
 import {
   Decoration,
@@ -49,20 +50,19 @@ export const fieldSessionField = StateField.define<FieldSession | null>({
     }
     if (!value) return null;
     if (tr.docChanged) {
-      let active = value.active;
-      const groups: FieldGroup[] = [];
-      value.groups.forEach((g, i) => {
-        const ranges = g.ranges
-          .map((r) => ({ from: tr.changes.mapPos(r.from, -1), to: tr.changes.mapPos(r.to, 1) }))
-          .filter((r) => r.to > r.from);
-        if (!ranges.length) {
-          if (i < active) active -= 1;
-          return;
-        }
-        groups.push({ name: g.name, ranges });
-      });
-      if (!groups.length) return null;
-      value = { groups, active: Math.max(0, Math.min(active, groups.length - 1)) };
+      const { active } = value;
+      // The active field grows with typing at its edges, its neighbours don't.
+      // An emptied field stays in the walk: Backspace, then typing, still fills it.
+      const groups = value.groups.map((g, i) => ({
+        name: g.name,
+        ranges: g.ranges.map((r) => {
+          const from = tr.changes.mapPos(r.from, i === active ? -1 : 1);
+          return { from, to: Math.max(from, tr.changes.mapPos(r.to, i === active ? 1 : -1)) };
+        }),
+      }));
+      // Undo took the whole block away again.
+      if (tr.isUserEvent("undo") && groups.every((g) => g.ranges.every((r) => r.to === r.from))) return null;
+      value = { groups, active };
     }
     if (tr.selection && !selectionInside(value, tr.state.selection)) return null;
     return value;
@@ -202,7 +202,7 @@ function selectGroup(view: EditorView, session: FieldSession, index: number): bo
 /** Tab (1) / ⇧Tab (−1). Returns false when no field session is active. */
 export function stepField(view: EditorView, dir: 1 | -1): boolean {
   const session = view.state.field(fieldSessionField, false);
-  if (!session) return false;
+  if (!session || completionStatus(view.state) === "active") return false;
   const next = session.active + dir;
   if (next < 0) return true;
   if (next >= session.groups.length) {
@@ -217,7 +217,7 @@ export function stepField(view: EditorView, dir: 1 | -1): boolean {
 /** Esc: leave the fields; the cursor rests at the end of the current field. */
 export function endFieldSession(view: EditorView): boolean {
   const session = view.state.field(fieldSessionField, false);
-  if (!session) return false;
+  if (!session || completionStatus(view.state) === "active") return false;
   const group = session.groups[session.active] ?? session.groups[session.groups.length - 1];
   const end = group ? Math.max(...group.ranges.map((r) => r.to)) : view.state.selection.main.to;
   view.dispatch({ selection: EditorSelection.single(end), effects: setSessionEffect.of(null) });

@@ -361,6 +361,45 @@ export function registerWriteScreens() {
       await sleep(100);
     },
   });
+  // Issue 12 unfilled: the certificate with one typed name (王小明) and one
+  // empty field (Service period): both warnings, problem list open (19D).
+  registerScreen("19D", {
+    description: "Manuscript: empty field and missing letters, problem list open",
+    route: (ctx) => ({
+      kind: "project",
+      projectId: ctx.projects.find((p) => p.title === "Experience Certificate")?.id ?? "demo",
+      view: "manuscript",
+    }),
+    setup: async (ctx) => {
+      const pid = ctx.projects.find((p) => p.title === "Experience Certificate")?.id;
+      if (!pid) return;
+      const api = await whenManuscript(pid);
+      if (!api) return;
+      api.setPane("preview");
+      api.open("main.typ");
+      const session = writeSession(pid);
+      await until(() => api.openFile() === "main.typ" && api.fileLoaded("main.typ") && !!api.view(), 8000);
+      await sleep(100);
+      await until(() => !!session.compile(), 8000);
+      const view = api.view();
+      if (!view) return;
+      const text = view.state.doc.toString();
+      const name = text.indexOf("⟦Name⟧");
+      if (name >= 0) view.dispatch({ changes: { from: name, to: name + "⟦Name⟧".length, insert: "王小明" } });
+      const line9 = view.state.doc.line(9);
+      api.reveal({ path: "main.typ", offset: Math.min(line9.from + 28, line9.to), center: false });
+      await until(() => {
+        const ds = writeSession(pid).diagnostics();
+        return (
+          ds.some((d) => d.message.startsWith("Missing letters")) &&
+          ds.some((d) => d.title === "Fill in: Service period") &&
+          !ds.some((d) => d.title === "Fill in: Name")
+        );
+      }, 15000);
+      await sleep(150);
+      await openProblemList();
+    },
+  });
   // Issue 12 letters: missing letters in a Typst project (run with --scenario missing-letters).
   registerScreen("19D-letters", {
     description: "Manuscript: letters without a font, inline card and problem list (run with --scenario missing-letters)",

@@ -120,6 +120,10 @@ pub fn recover(root: &Path, rel: &str, disk: &str) -> Recovery {
 /// shows over "Showing last successful build". Idempotent; a typo already saved
 /// to disk is reverted first.
 pub fn apply_demo_scenario(paths: &tw_core::Paths, scenario: &str) -> tw_core::AppResult<()> {
+    if scenario == tw_demo::SCENARIO_UNFILLED_FIELDS {
+        // Already seeded by `tw_demo::unfilled::apply` before the registry is verified.
+        return Ok(());
+    }
     if matches!(scenario, tw_demo::SCENARIO_INSTALL_PACKAGE_TEX | tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX) {
         return apply_package_scenario(paths);
     }

@@ -425,6 +425,8 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         // Shell-area states (00L crash banner, 00M missing folder) must be real
         // before the registry verifies project paths just below.
         tw_demo::states_shell::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo shell state: {e}"))?;
+        tw_demo::unfilled::apply(&paths, &store, cli.screen.as_deref(), cli.scenario.as_deref())
+            .map_err(|e| format!("demo unfilled state: {e}"))?;
         // 6b UI states: XeLaTeX export sheet, imported LaTeX template (cleared otherwise).
         tw_demo::scenarios_6b::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo 6b state: {e}"))?;
         // Issue 12: block menu states (empty / damaged / LaTeX blocks) and the
@@ -443,6 +445,7 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
     }
     tracing::info!(ms = started.elapsed().as_millis() as u64, "startup: demo + registry ready");
     let mut state = AppState::new(cli, paths, store).map_err(|e| e.to_string())?;
+    services::unfilled::register();
     // Snapshot determinism: the demo components exist before the UI can open a
     // project, so the preview/status bar never show the pre-install state.
     commands::components::install_demo_before_window(&state);

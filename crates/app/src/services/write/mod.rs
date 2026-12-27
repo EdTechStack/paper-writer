@@ -69,6 +69,8 @@ pub const SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
 pub const SAVE_MAX_DELAY: Duration = Duration::from_secs(5);
 /// `outline://changed` after edits.
 pub const OUTLINE_DEBOUNCE: Duration = Duration::from_millis(1000);
+/// Project warnings (empty fields) follow typing without waiting for the engine.
+pub const FIELD_WARNINGS_DEBOUNCE: Duration = Duration::from_millis(60);
 
 /// Who made a Rust-side edit (for logging / History attribution later).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -958,12 +960,52 @@ impl WriteSession {
         out
     }
 
+    /// Recompute project warnings after typing without waiting for the engine
+    /// (a LaTeX build can take seconds). Emits the last compile result with
+    /// fresh project warnings; compiler diagnostics stay as they were.
+    pub(crate) async fn refresh_project_warnings(self: &Arc<Self>) {
+        if !diagnostics::has_project_warning_providers() {
+            return;
+        }
+        let seq = self.current_seq();
+        let ctx = self.project_warning_context().await;
+        if self.current_seq() != seq {
+            return; // a newer edit queued its own refresh
+        }
+        let mut event = match self.last_event.lock().expect("event lock").clone() {
+            Some(e) => e,
+            None => return,
+        };
+        event.diagnostics.retain(|d| !crate::services::unfilled::is_field_warning(&d.title));
+        diagnostics::append_project_warnings(&ctx, seq, &mut event.diagnostics);
+        let errors = event.diagnostics.iter().filter(|d| d.severity == DiagSeverity::Error).count() as u32;
+        event.errors = errors;
+        event.warnings = event.diagnostics.len() as u32 - errors;
+        // Keep the previous compile generation: tests and the UI still wait for
+        // the engine's result at `seq`, while this warning snapshot is accepted
+        // because its rev is not older than the last emitted compile.
+        let rev = seq.saturating_sub(1);
+        event.rev = rev;
+        {
+            let mut last = self.last_event.lock().expect("event lock");
+            if last.as_ref().is_some_and(|cur| cur.rev > rev) {
+                return;
+            }
+            *last = Some(event.clone());
+        }
+        self.notifier.write_event(WriteEvent::Compiled(event));
+    }
+
     /// Files and current text for project warning providers (slice `unfilled`).
-    async fn project_warning_context(&self) -> diagnostics::ProjectWarningContext {
+    /// Only prose files that contain a marker are kept: the scan uses
+    /// `placeholders()` only where a field can be.
+    pub(crate) async fn project_warning_context(&self) -> diagnostics::ProjectWarningContext {
         let files = files::walk_files(&self.root);
         let mut texts = BTreeMap::new();
         for path in files.iter().filter(|p| doc_tools::Lang::is_prose_path(p)) {
-            if let Some(text) = self.text_opt(path).await {
+            if let Some(text) = self.text_opt(path).await
+                && text.contains('⟦')
+            {
                 texts.insert(path.clone(), text);
             }
         }
@@ -1054,8 +1096,9 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
     let mut save_at: Option<Instant> = None;
     let mut first_unsaved: Option<Instant> = None;
     let mut outline_at: Option<Instant> = None;
+    let mut warnings_at: Option<Instant> = None;
     loop {
-        let next = [save_at, outline_at].into_iter().flatten().min();
+        let next = [save_at, outline_at, warnings_at].into_iter().flatten().min();
         let msg = match next {
             Some(t) => tokio::select! {
                 m = rx.recv() => m.map(Some),
@@ -1071,6 +1114,9 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
                 save_at = Some((now + SAVE_DEBOUNCE).min(first + SAVE_MAX_DELAY));
                 if doc_tools::Lang::is_prose_path(&path) {
                     outline_at = Some(now + OUTLINE_DEBOUNCE);
+                    if diagnostics::has_project_warning_providers() {
+                        warnings_at = Some(now + FIELD_WARNINGS_DEBOUNCE);
+                    }
                 }
             }
             None => {
@@ -1085,6 +1131,10 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
                 if outline_at.is_some_and(|t| t <= now) {
                     outline_at = None;
                     s.outline_changed();
+                }
+                if warnings_at.is_some_and(|t| t <= now) {
+                    warnings_at = None;
+                    s.refresh_project_warnings().await;
                 }
             }
         }

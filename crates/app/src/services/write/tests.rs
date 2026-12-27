@@ -830,3 +830,48 @@ async fn typst_blank_uses_sections_and_word_count() {
     assert_eq!(o.chapters.len(), 2);
     assert_eq!(o.chapters[1].title, "Second");
 }
+
+/// Issue 12 §3: a newly typed ⟦field⟧ becomes a warning in about 60 ms,
+/// without waiting for an engine compile (LaTeX builds can take seconds).
+#[tokio::test]
+async fn field_warning_follows_typing_without_waiting_for_the_engine() {
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, ev) = session(t.path(), LivePreview::Pause);
+    *s.last_event.lock().unwrap() = Some(CompileEvent {
+        project_id: s.project_id.to_string(),
+        rev: 0,
+        ok: true,
+        duration_ms: 1,
+        pages: Vec::new(),
+        diagnostics: Vec::new(),
+        errors: 0,
+        warnings: 0,
+        stale: false,
+        built_at: None,
+        engine_label: None,
+    });
+    let doc = s.open_doc(INTRO).await.unwrap();
+    s.edit(INTRO, doc.rev, vec![ch(0, 0, "⟦Name⟧ ")]).await.unwrap();
+    let start = std::time::Instant::now();
+    let mut found = false;
+    while start.elapsed() < Duration::from_secs(2) {
+        if ev.compiled().iter().any(|c| {
+            c.diagnostics.iter().any(|d| {
+                d.title == "Fill in: Name"
+                    && d.severity == DiagSeverity::Warning
+                    && d.fixes.iter().any(|f| f.title == "Select Field")
+            })
+        }) {
+            found = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(found, "field warning did not arrive before any engine compile");
+    let event = s.last_compile_event().unwrap();
+    assert_eq!(event.warnings, 1);
+    assert_eq!(event.errors, 0);
+    assert!(event.diagnostics[0].fixes[0].action.is_some());
+}

@@ -118,7 +118,6 @@ export const blocks = {
   "blocks.lang.typst": "Typst",
   "blocks.lang.latex": "LaTeX",
 
-  "blocks.status.empty": { one: "1 field to fill", other: "{count} fields to fill" },
   "blocks.status.tabHint": "{tab} next field · {esc} done",
   "blocks.status.esc": "esc",
 

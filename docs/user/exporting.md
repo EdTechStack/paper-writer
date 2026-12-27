@@ -33,6 +33,15 @@ one export without saving a new preset. Changing a preset in the sheet saves it 
 For LaTeX, PDF/A needs **pdfLaTeX** or **LuaLaTeX**. XeLaTeX projects can still export a normal PDF;
 the app explains why PDF/A is unavailable instead of producing an invalid file.
 
+## Empty fields
+
+If a field from a block is still empty (`⟦Service period⟧`), the problem list shows **Fill in:
+Service period** with **Select Field**, which selects the marker in the text. A PDF export then asks
+before it writes anything: each empty field is listed with its line. **Go to First Field** selects the
+first one, **Export Anyway** writes the PDF with the marker in it, and **Cancel** stops the export. A
+source bundle is written without asking. In Typst the marker prints as `⟦…⟧`; pdfLaTeX prints it as
+`[…]` so the page still builds.
+
 ## Page budget
 
 The header shows pages, words, references and chapters. If the project sets a page limit, the budget

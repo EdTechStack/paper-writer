@@ -134,6 +134,26 @@ async fn lua_latex_three_chapters_biblatex() {
 }
 
 #[tokio::test]
+async fn pdflatex_prints_field_markers_as_brackets_without_a_missing_letters_warning() {
+    let overlay = "\\chapter{Results}\\label{ch:results}\nCertificate for ⟦Name⟧ from ⟦Service period⟧.\n";
+    let Some((_tmp, root)) = compile_with(LatexCompiler::Pdflatex, Some(overlay)).await else { return };
+    let main = std::fs::read_to_string(root.join("main.tex")).unwrap();
+    assert!(!main.contains("DeclareUnicodeCharacter"), "the user's main.tex stays untouched");
+    let log = std::fs::read_to_string(root.join(".thesis/build/last.log")).unwrap();
+    assert!(!log.contains("Missing letters"), "no missing-letters warning for field markers: {log}");
+    assert!(!log.contains("Missing character"), "no missing glyph boxes: {log}");
+    assert!(!log.contains("Unicode character"), "no Unicode error: {log}");
+    assert!(root.join(".thesis/build/src/main.tex").is_file(), "the shadow main carries the definitions");
+    let pdf = root.join(".thesis/build/main.pdf");
+    use_dev_pdfium();
+    if let Some(text) = pdf_text(&pdf) {
+        assert!(text.contains("[Service period]"), "the field stays visible: {text:?}");
+    } else {
+        eprintln!("skipping PDF text check: PDFium not available");
+    }
+}
+
+#[tokio::test]
 async fn unsaved_overlay_text_appears_in_the_pdf() {
     let overlay = "\\chapter{Results}\\label{ch:results}\nOverlayUnicorn appears from an unsaved buffer.\n";
     let Some((_tmp, root)) = compile_with(LatexCompiler::Pdflatex, Some(overlay)).await else { return };

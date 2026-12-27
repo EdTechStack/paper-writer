@@ -19,7 +19,7 @@ use tw_core::{AppError, AppResult, ProjectId, product};
 
 use crate::commands::export::{
     ExportFinished, ExportFormat, ExportOptions, ExportOverview, ExportPresetDto, ExportProgress, ExportRecordDto,
-    PageBudget,
+    ExportStart, PageBudget,
 };
 use crate::events::WriteEvent;
 use crate::services::write::WriteSession;
@@ -417,6 +417,28 @@ pub async fn run(state: &AppState, project_id: ProjectId, options: ExportOptions
     let id = job.id.clone();
     crate::services::write::spawn(async move { job.run().await });
     Ok(id)
+}
+
+/// Export with the empty-field rule: a PDF waits for the question until
+/// `confirm_empty_fields` is true; a source bundle starts directly. The check
+/// reads the open buffers, so unsaved typing is what gets exported and asked about.
+pub async fn start(
+    state: &AppState,
+    project_id: ProjectId,
+    options: ExportOptions,
+    confirm_empty_fields: bool,
+) -> AppResult<ExportStart> {
+    let job = prepare(state, project_id, options)?;
+    if job.format != ExportFormat::Zip && !confirm_empty_fields {
+        let ctx = job.session.project_warning_context().await;
+        let fields = crate::services::unfilled::empty_fields(&ctx);
+        if !fields.is_empty() {
+            return Ok(ExportStart::EmptyFields { fields });
+        }
+    }
+    let id = job.id.clone();
+    crate::services::write::spawn(async move { job.run().await });
+    Ok(ExportStart::Started { job_id: id })
 }
 
 fn prepare(state: &AppState, project_id: ProjectId, o: ExportOptions) -> AppResult<Job> {

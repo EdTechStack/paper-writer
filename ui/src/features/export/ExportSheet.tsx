@@ -2,17 +2,18 @@
  * Export sheet (06A), opened by ⌘⇧E / toolbar "Export PDF" (`export.pdf`) in a
  * project. Export closes the sheet immediately; a toast tracks the job.
  */
-import { createEffect, createMemo, createSignal, on, onMount, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onMount, Show, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 import { Button, MenuPopover, SegmentedControl, Sheet, toast, Toggle } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { ChevronDown, ChevronRightSmall } from "~/design/icons";
 import { move, setInstant } from "~/design/motion";
-import { t } from "~/i18n";
-import { call, commands, inTauri, type AppError, type ExportFormat, type ExportOverview } from "~/ipc/client";
+import { t, tn } from "~/i18n";
+import { call, commands, inTauri, type AppError, type EmptyField, type ExportFormat, type ExportOverview } from "~/ipc/client";
 import { loadSettings, settingsDoc } from "~/features/settings/store";
 import { missingLettersOf } from "~/features/write/intel/diagnostics/model";
 import { writeSession } from "~/features/write/session";
+import { editorNav } from "~/features/write/seams";
 import { tildify } from "~/features/settings/panes/General";
 import { router } from "~/shell/router";
 import { projectById } from "~/shell/stores";
@@ -44,12 +45,13 @@ type Session = { projectId: string; overview: ExportOverview; seq: number };
 
 const [session, setSession] = createSignal<Session | null>(null);
 const [isOpen, setOpen] = createSignal(false);
+const [initialEmptyFields, setInitialEmptyFields] = createSignal<EmptyField[] | null>(null);
 let seq = 0;
 
-/** Open 06A for a project (loads the overview first if it isn't cached). */
+/** Open 06A for a project (loads the overview first if it isn't cached). `pressExport` runs the check as if Export was pressed (19E). */
 export async function openExportSheet(
   projectId: string,
-  opts: { moreOptions?: boolean; formatMenu?: boolean } = {},
+  opts: { moreOptions?: boolean; formatMenu?: boolean; pressExport?: boolean } = {},
 ): Promise<boolean> {
   const cached = overviewEntry(projectId)?.data;
   const fresh = cached ? null : await loadOverview(projectId);
@@ -59,8 +61,18 @@ export async function openExportSheet(
     toast.show({ title: t("export.notAvailable"), meta: e?.message, tone: "error" });
     return false;
   }
+  let askedFields: EmptyField[] | null = null;
+  if (opts.pressExport) {
+    const preset = pickPreset(presetsFor(overview.presets), settingsDoc().export?.default_preset);
+    const st = initialSheetState(overview, preset);
+    const name = `${cleanFileName(st.fileName) || st.defaultStem}${formatExt(st.format)}`;
+    const r = await startExport(projectId, toExportOptions(st, overview.milestones_available), name);
+    if (r?.kind === "empty-fields") askedFields = r.fields;
+    else return false; // started directly or failed: no question to show
+  }
   setInitialMoreOptions(!!opts.moreOptions);
   setInitialFormatMenu(!!opts.formatMenu);
+  setInitialEmptyFields(askedFields);
   setSession({ projectId, overview, seq: ++seq });
   setOpen(true);
   if (cached) void loadOverview(projectId); // refresh in the background (pages, size)
@@ -119,6 +131,8 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
   const [more, setMore] = createSignal(untrack(initialMoreOptions));
   const [folderDisplay, setFolderDisplay] = createSignal<string | null>(null);
   const [failure, setFailure] = createSignal<AppError | null>(null);
+  /** Empty fields from the Rust check: the sheet shows the Export Anyway question. */
+  const [emptyFields, setEmptyFields] = createSignal<EmptyField[] | null>(untrack(initialEmptyFields));
   const rangeError = () => (st.format === "zip" ? null : pageRangeError(st.pageRange));
   // Quiet missing-letter note (19E side frame): never blocks Export.
   const missing = createMemo(() => {
@@ -150,7 +164,7 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
     ),
   );
 
-  const submit = () => {
+  const submit = (confirmEmptyFields = false) => {
     if (rangeError()) {
       setMore(true);
       return;
@@ -158,11 +172,31 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
     setFailure(null);
     const options = toExportOptions(st, o().milestones_available);
     const name = `${cleanFileName(st.fileName) || st.defaultStem}${formatExt(st.format)}`;
-    void startExport(projectId, options, name, (e) => setFailure(e)).then((job) => {
-      if (job) props.close();
+    void startExport(projectId, options, name, (e) => setFailure(e), confirmEmptyFields).then((r) => {
+      if (!r) return;
+      if (r.kind === "empty-fields") {
+        setEmptyFields(r.fields);
+        return;
+      }
+      props.close();
     });
   };
-  onMount(() => props.setConfirm(submit));
+  const goToField = (field: EmptyField) => {
+    props.close();
+    void editorNav.open({
+      path: field.path,
+      select: { from: field.from, to: field.to },
+      center: true,
+      flash: true,
+    });
+  };
+  onMount(() =>
+    props.setConfirm(() => {
+      const fields = emptyFields();
+      if (fields?.length) goToField(fields[0]!);
+      else submit();
+    }),
+  );
 
   const chooseFolder = async () => {
     if (!inTauri) return;
@@ -175,6 +209,9 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
   };
 
   return (
+    <Show
+      when={emptyFields()}
+      fallback={
     <div
       class={s.body}
       tabIndex={-1}
@@ -343,8 +380,94 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
         <Button variant="secondary" size={30} onClick={props.close}>
           {t("write.prompt.cancel")}
         </Button>
-        <Button size={30} onClick={submit}>
+        <Button size={30} onClick={() => submit()}>
           {t("export.export")}
+        </Button>
+      </footer>
+    </div>
+      }
+    >
+      {(fields) => (
+        <EmptyFieldsBody
+          fields={fields()}
+          onCancel={props.close}
+          onAnyway={() => {
+            setEmptyFields(null);
+            submit(true);
+          }}
+          onGoFirst={() => goToField(fields()[0]!)}
+        />
+      )}
+    </Show>
+  );
+}
+
+/** First characters of a list joined as the export question reads them ("⟦A⟧, ⟦B⟧ and ⟦C⟧"). */
+export function fieldNamesList(fields: readonly EmptyField[]): string {
+  const names = fields.map((f) => `⟦${f.name}⟧`);
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/**
+ * 19E: the question that replaces the export sheet's options (and is shown as
+ * a sheet over the Export page) before a PDF with empty fields is written.
+ * Return = Go to First Field, Esc/Cancel = back out.
+ */
+export function EmptyFieldsBody(props: {
+  fields: readonly EmptyField[];
+  onCancel: () => void;
+  onAnyway: () => void;
+  onGoFirst: () => void;
+}) {
+  const count = () => props.fields.length;
+  const body = () =>
+    count() === 1
+      ? t("export.emptyFieldsBodyOne", { fields: fieldNamesList(props.fields) })
+      : t("export.emptyFieldsBodyMany", { fields: fieldNamesList(props.fields) });
+  return (
+    <div
+      class={s.body}
+      tabIndex={-1}
+      data-autofocus
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && e.target === e.currentTarget) {
+          e.preventDefault();
+          props.onGoFirst();
+        }
+      }}
+    >
+      <div class={s.header}>
+        <div class={s.eyebrow}>{t("export.emptyEyebrow")}</div>
+        <h2 class={s.title} id="export-sheet-title">
+          {tn("export.emptyFieldsTitle", count())}
+        </h2>
+        <div class={s.meta}>{body()}</div>
+      </div>
+      <div class={s.emptyRows}>
+        <div class={s.emptyList} role="list">
+          <For each={props.fields}>
+            {(f) => (
+              <div class={s.emptyRow} role="listitem">
+                <span class={s.emptyDot} />
+                <span class={s.emptyName}>{f.name}</span>
+                <span class={s.emptyLine}>{t("export.fieldLine", { line: f.line })}</span>
+              </div>
+            )}
+          </For>
+        </div>
+      </div>
+      <footer class={s.footer}>
+        <div class={s.footerText} />
+        <Button variant="secondary" size={30} onClick={props.onCancel}>
+          {t("write.prompt.cancel")}
+        </Button>
+        <Button variant="secondary" size={30} onClick={props.onAnyway}>
+          {t("export.exportAnyway")}
+        </Button>
+        <Button size={30} onClick={props.onGoFirst}>
+          {t("export.goToFirstField")}
         </Button>
       </footer>
     </div>
