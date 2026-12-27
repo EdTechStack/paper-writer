@@ -1,0 +1,176 @@
+//! Glyphs without a font (Issue 12 §4): Typst lays out a `.notdef` glyph
+//! (id 0) when no installed font has a letter, and prints an empty box without
+//! a warning. After a compile we walk the laid-out pages in reading order and
+//! report one warning per document: how many letters, the distinct letters
+//! (first 10) and the first place.
+//!
+//! Walking a page is cached by its content hash (like page text), so typing
+//! only walks the pages that changed.
+
+use std::sync::Arc;
+
+use engine_protocol::{Diagnostic, PageMeta, Severity};
+use typst::layout::{Frame, FrameItem};
+use typst::syntax::{Span, VirtualRoot};
+use typst::text::TextItem;
+
+use super::{Document, EngineWorld, span_sub_range};
+
+/// Distinct letters shown in the warning.
+const MAX_LETTERS: usize = 10;
+/// Pages kept in the per-page cache (a 100-page document fits; only the
+/// changed pages are walked again).
+const CACHE_SIZE: usize = 512;
+
+/// Where the first missing letter is in the source: span + byte offset inside
+/// the span + byte length of the character.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Place {
+    span: Span,
+    offset: u32,
+    len: u32,
+}
+
+/// Missing letters of one page (keyed by the page hash).
+#[derive(Default)]
+struct PageMissing {
+    /// Missing letters (glyphs), not distinct.
+    count: u32,
+    /// Distinct letters in reading order, up to [`MAX_LETTERS`] + 1.
+    letters: Vec<char>,
+    first: Option<Place>,
+    first_project: Option<Place>,
+}
+
+#[derive(Default)]
+pub struct MissingCache {
+    entries: Vec<(u128, Arc<PageMissing>, u64)>,
+    tick: u64,
+    hits: u64,
+    misses: u64,
+}
+
+impl MissingCache {
+    /// One warning for the whole document, or `None` when every letter has a font.
+    pub fn warning(
+        &mut self,
+        world: &EngineWorld,
+        doc: &Document,
+        metas: &[PageMeta],
+        system_fonts: bool,
+    ) -> Option<Diagnostic> {
+        let mut count: u32 = 0;
+        let mut letters: Vec<char> = Vec::new();
+        let mut first: Option<Place> = None;
+        let mut first_project: Option<Place> = None;
+        for (i, meta) in metas.iter().enumerate() {
+            let page = self.page(doc, i, meta.hash)?;
+            count += page.count;
+            for &c in &page.letters {
+                if letters.len() < MAX_LETTERS + 1 && !letters.contains(&c) {
+                    letters.push(c);
+                }
+            }
+            if first.is_none() {
+                first = page.first;
+            }
+            if first_project.is_none() {
+                first_project = page.first_project;
+            }
+        }
+        if count == 0 {
+            return None;
+        }
+        let more = letters.len() > MAX_LETTERS;
+        let letters: String = letters.iter().take(MAX_LETTERS).collect();
+        let letters = if more { format!("{letters}…") } else { letters };
+        let word = if count == 1 { "letter" } else { "letters" };
+        let place = first_project.or(first);
+        let span = place.and_then(|p| span_sub_range(world, p.span, p.offset, p.len as usize));
+        Some(Diagnostic {
+            severity: Severity::Warning,
+            message: format!("Missing letters: {count} {word} ({letters})"),
+            hints: vec![if system_fonts { "System fonts are on." } else { "System fonts are off." }.to_string()],
+            span,
+            trace: Vec::new(),
+        })
+    }
+
+    /// Cached missing letters of page `page`, or `None` when the page doesn't exist.
+    fn page(&mut self, doc: &Document, page: usize, hash: u128) -> Option<Arc<PageMissing>> {
+        self.tick += 1;
+        let tick = self.tick;
+        if let Some((_, value, used)) = self.entries.iter_mut().find(|(h, _, _)| *h == hash) {
+            *used = tick;
+            self.hits += 1;
+            return Some(value.clone());
+        }
+        self.misses += 1;
+        let extracted = Arc::new(extract(doc, page)?);
+        if self.entries.len() >= CACHE_SIZE {
+            if let Some(oldest) = (0..self.entries.len()).min_by_key(|&i| self.entries[i].2) {
+                self.entries.swap_remove(oldest);
+            }
+        }
+        self.entries.push((hash, extracted.clone(), tick));
+        Some(extracted)
+    }
+
+    /// `(hits, misses)` of the per-page walk (tests).
+    pub fn stats(&self) -> (u64, u64) {
+        (self.hits, self.misses)
+    }
+
+    /// Forget every page (new project or new fonts).
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.tick = 0;
+        self.hits = 0;
+        self.misses = 0;
+    }
+}
+
+/// Walk one page for glyphs without a font.
+fn extract(doc: &Document, page: usize) -> Option<PageMissing> {
+    let page = doc.pages().get(page)?;
+    let mut out = PageMissing::default();
+    walk(&page.frame, &mut out);
+    Some(out)
+}
+
+fn walk(frame: &Frame, out: &mut PageMissing) {
+    for (_, item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => walk(&group.frame, out),
+            FrameItem::Text(text) => scan_text(text, out),
+            _ => {}
+        }
+    }
+}
+
+fn scan_text(text: &TextItem, out: &mut PageMissing) {
+    for g in &text.glyphs {
+        if g.id != 0 {
+            continue;
+        }
+        let Some(cluster) = text.text.get(g.range()) else { continue };
+        let project = g.span.0.id().is_some_and(|id| matches!(id.root(), VirtualRoot::Project));
+        for (i, c) in cluster.char_indices() {
+            // Spaces, control characters and joiners are not letters.
+            if c.is_whitespace() || c.is_control() || typst::text::is_default_ignorable(c) {
+                continue;
+            }
+            out.count += 1;
+            if out.letters.len() < MAX_LETTERS + 1 && !out.letters.contains(&c) {
+                out.letters.push(c);
+            }
+            let place = Place { span: g.span.0, offset: u32::from(g.span.1) + i as u32, len: c.len_utf8() as u32 };
+            if out.first.is_none() {
+                out.first = Some(place);
+            }
+            if project && out.first_project.is_none() {
+                out.first_project = Some(place);
+            }
+        }
+    }
+}
