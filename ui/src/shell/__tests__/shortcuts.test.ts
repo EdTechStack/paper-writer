@@ -212,6 +212,39 @@ describe("matchCommand", () => {
   });
 });
 
+
+describe("letters follow the printed sign, physical code only when no Latin letter", () => {
+  const ev = (code: string, key: string, extra: Partial<KeyboardEvent> = {}) =>
+    ({ code, key, metaKey: true, ctrlKey: false, altKey: false, shiftKey: false, ...extra }) as KeyboardEvent;
+
+  it("QWERTZ: ⌘Z prints z on KeyY, so a user mod+y does not catch it", () => {
+    applyShortcuts({ "version.save": ["mod+y"] });
+    expect(matchCommand(ev("KeyY", "z"), "everywhere")).toBeUndefined();
+    expect(matchCommand(ev("KeyZ", "y"), "everywhere")).toBe("version.save");
+  });
+
+  it("AZERTY: ⌘Z prints z on KeyW, so Close window (⌘W) does not run", () => {
+    expect(matchCommand(ev("KeyW", "z"), "everywhere")).toBeUndefined();
+    // The printed w on AZERTY (physical KeyZ) still closes the window.
+    expect(matchCommand(ev("KeyZ", "w"), "everywhere")).toBe("window.close");
+  });
+
+  it("Dvorak: the printed letter decides, not the physical letter key", () => {
+    applyShortcuts({ "backup.now": ["mod+u"] });
+    // Dvorak KeyU prints g.
+    expect(matchCommand(ev("KeyU", "g"), "everywhere")).toBeUndefined();
+    // Dvorak KeyF prints u.
+    expect(matchCommand(ev("KeyF", "u"), "everywhere")).toBe("backup.now");
+    // Dvorak KeyY prints f: Find still matches by the printed f.
+    expect(matchCommand(ev("KeyY", "f"), "everywhere")).toBe("search.contextual");
+  });
+
+  it("Cyrillic layout falls back to the physical letter key", () => {
+    expect(matchCommand(ev("KeyK", "л"), "everywhere")).toBe("search.palette");
+    expect(matchCommand(ev("KeyE", "У", { shiftKey: true }), "everywhere")).toBe("export.pdf");
+  });
+});
+
 describe("usedBy", () => {
   it("finds the command in a meeting place only", () => {
     expect(usedBy("mod+k", "everywhere")?.id).toBe("search.palette");

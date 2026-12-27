@@ -638,11 +638,20 @@ function comboMatches(c: NonNullable<ReturnType<typeof parseKeyText>>, e: KeyLik
   if (!modifiersMatch(c, e, exactCtrl)) return false;
   const charHit = c.key !== undefined && char === c.key;
   const codeHit = c.code !== undefined && c.code === e.code;
-  if (!charHit && !codeHit) return false;
+  if (c.code !== undefined) {
+    if (c.key !== undefined) {
+      // A letter follows the printed sign. The physical letter key is only a
+      // fallback when the event gives no Latin letter (⌥˚, Cyrillic layout, …).
+      const latin = char !== undefined && /^[a-z]$/.test(char);
+      if (latin ? !charHit : !codeHit) return false;
+    } else if (!codeHit) {
+      return false;
+    }
+    return !!c.shift === e.shiftKey && !!c.alt === e.altKey;
+  }
   // Character shortcuts ignore Shift/Option: they only produce the character on
   // this layout (US ⌘+ = ⇧⌘=, QWERTZ ⌘+ = ⌘+; QWERTZ ⌘[ = ⌥⌘5).
-  if (charHit && c.code === undefined) return true;
-  return !!c.shift === e.shiftKey && !!c.alt === e.altKey;
+  return charHit;
 }
 
 /** The one matcher: the command a keydown triggers in `place`, if any. */
