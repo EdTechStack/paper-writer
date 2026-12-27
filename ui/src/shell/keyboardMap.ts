@@ -170,7 +170,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "editor.comment", label: t("shell.shortcuts.row.comment"), short: "Comment", group: "writing", place: "editor", defaults: both(["mod+/"]) },
   { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), short: "Quick fix", group: "writing", place: "editor", defaults: both(["mod+."]) },
   { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), short: "Spelling", group: "writing", place: "editor", defaults: both(["mod+;"]) },
-  { id: "editor.definition", label: t("shell.shortcuts.row.definition"), short: "Def.", group: "writing", place: "editor", defaults: both(["f12"]) },
+  { id: "editor.definition", label: t("shell.shortcuts.row.definition"), short: "Definition", group: "writing", place: "editor", defaults: both(["f12"]) },
 
   // ── Research ───────────────────────────────────────────────────────────────
   { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), short: "Add paper", group: "research", place: "everywhere", defaults: both(["mod+shift+a"]) },
@@ -182,12 +182,12 @@ export const COMMANDS: readonly Command[] = [
   { id: "reader.go-to-page", label: t("shell.shortcuts.row.goToPage"), short: "Page", group: "research", place: "reader", defaults: both(["g"]) },
   { id: "reader.note", label: t("shell.command.readerNote"), short: "Note", group: "research", place: "reader", defaults: both(["n"]) },
   { id: "reader.quote", label: t("shell.command.readerQuote"), short: "Quote", group: "research", place: "reader", defaults: both(["q"]) },
-  { id: "reader.highlight-1", label: t("shell.command.highlightYellow"), short: "Color", group: "research", place: "reader", defaults: both(["1"]) },
-  { id: "reader.highlight-2", label: t("shell.command.highlightGreen"), short: "Color", group: "research", place: "reader", defaults: both(["2"]) },
-  { id: "reader.highlight-3", label: t("shell.command.highlightBlue"), short: "Color", group: "research", place: "reader", defaults: both(["3"]) },
-  { id: "reader.highlight-4", label: t("shell.command.highlightPink"), short: "Color", group: "research", place: "reader", defaults: both(["4"]) },
-  { id: "reader.next-paper", label: t("shell.command.nextPaper"), short: "Paper", group: "research", place: "reader", defaults: on(["ctrl+tab"], ["mod+tab"]) },
-  { id: "reader.previous-paper", label: t("shell.command.previousPaper"), short: "Previous", group: "research", place: "reader", defaults: on(["ctrl+shift+tab"], ["mod+shift+tab"]) },
+  { id: "reader.highlight-1", label: t("shell.command.highlightYellow"), short: "Color 1", group: "research", place: "reader", defaults: both(["1"]) },
+  { id: "reader.highlight-2", label: t("shell.command.highlightGreen"), short: "Color 2", group: "research", place: "reader", defaults: both(["2"]) },
+  { id: "reader.highlight-3", label: t("shell.command.highlightBlue"), short: "Color 3", group: "research", place: "reader", defaults: both(["3"]) },
+  { id: "reader.highlight-4", label: t("shell.command.highlightPink"), short: "Color 4", group: "research", place: "reader", defaults: both(["4"]) },
+  { id: "reader.next-paper", label: t("shell.command.nextPaper"), short: "Next paper", group: "research", place: "reader", defaults: on(["ctrl+tab"], ["mod+tab"]) },
+  { id: "reader.previous-paper", label: t("shell.command.previousPaper"), short: "Prev paper", group: "research", place: "reader", defaults: on(["ctrl+shift+tab"], ["mod+shift+tab"]) },
   { id: "reading.move-up", label: t("shell.command.moveUpQueue"), short: "Move up", group: "research", place: "reader", defaults: both(["alt+up"]) },
   { id: "reading.move-down", label: t("shell.command.moveDownQueue"), short: "Move down", group: "research", place: "reader", defaults: both(["alt+down"]) },
 
@@ -196,8 +196,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "backup.now", label: t("shell.action.backupNow"), short: "Back up", group: "history", place: "everywhere", defaults: none() },
   { id: "history.compare-last", label: t("shell.action.compareLast"), short: "Compare", group: "history", place: "everywhere", defaults: none() },
   { id: "history.restore", label: t("shell.command.restoreVersion"), short: "Restore", group: "history", place: "everywhere", defaults: none() },
-  { id: "history.next-change", label: t("shell.command.nextChange"), short: "Next", group: "history", place: "history", defaults: both(["j"]) },
-  { id: "history.previous-change", label: t("shell.command.previousChange"), short: "Previous", group: "history", place: "history", defaults: both(["k"]) },
+  { id: "history.next-change", label: t("shell.command.nextChange"), short: "Next change", group: "history", place: "history", defaults: both(["j"]) },
+  { id: "history.previous-change", label: t("shell.command.previousChange"), short: "Prev change", group: "history", place: "history", defaults: both(["k"]) },
 
   // ── Fixed: typing keys ─────────────────────────────────────────────────────
   { id: "key.enter", label: t("shell.command.newLine"), short: "New line", group: "general", place: "everywhere", defaults: both(["enter", "shift+enter"]), locked: true },

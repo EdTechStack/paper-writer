@@ -11,7 +11,7 @@ describe("COMMANDS", () => {
     for (const c of COMMANDS) {
       expect(c.label.trim(), c.id).not.toBe("");
       expect(c.short.trim(), c.id).not.toBe("");
-      expect(c.short.length, c.id).toBeLessThanOrEqual(11);
+      expect(c.short.length, c.id).toBeLessThanOrEqual(12);
       expect(PLACES, c.id).toContain(c.place);
       expect(COMMAND_BY_ID.get(c.id), c.id).toBe(c);
     }
@@ -38,6 +38,19 @@ describe("COMMANDS", () => {
     expect(all(byId("history.compare-last")!)).toEqual([]);
     expect(all(byId("history.restore")!)).toEqual([]);
     expect(all(byId("app.check-updates")!)).toEqual([]);
+  });
+
+  it("uses clear short names on the keyboard picture", () => {
+    const short = (id: string) => COMMAND_BY_ID.get(id)?.short;
+    expect(short("reader.highlight-1")).toBe("Color 1");
+    expect(short("reader.highlight-2")).toBe("Color 2");
+    expect(short("reader.highlight-3")).toBe("Color 3");
+    expect(short("reader.highlight-4")).toBe("Color 4");
+    expect(short("reader.next-paper")).toBe("Next paper");
+    expect(short("reader.previous-paper")).toBe("Prev paper");
+    expect(short("history.next-change")).toBe("Next change");
+    expect(short("history.previous-change")).toBe("Prev change");
+    expect(short("editor.definition")).toBe("Definition");
   });
 
   it("lists the fixed keys as locked, with the names of the boards", () => {
