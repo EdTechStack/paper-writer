@@ -59,6 +59,30 @@ pub struct Examples {
     pub multi: Vec<ExamplePart>,
     pub quote: Vec<ExamplePart>,
     pub list: Vec<ExamplePart>,
+    /// One-line example for the style row (`pattern¹` for note styles).
+    pub row: Vec<ExamplePart>,
+    /// The sample page (Issue 11 gate 2): sentences and references shown in the picker.
+    pub page: PageExamples,
+}
+
+/// The sample page of one style: short text on top, references at the bottom,
+/// footnotes under the references for note styles.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PageExamples {
+    pub text: Vec<ExamplePart>,
+    pub multi: Vec<ExamplePart>,
+    pub quote: Vec<ExamplePart>,
+    pub references: Vec<ReferenceExample>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub footnotes: Vec<Vec<ExamplePart>>,
+}
+
+/// One reference entry; numeric styles carry its label (`[1]`) separately.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReferenceExample {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    pub parts: Vec<ExamplePart>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +147,16 @@ fn one_style(library: &Library, style: &IndependentStyle, notes: bool) -> Result
     );
     driver.citation(khan_cite);
     driver.citation(abernathy_cite);
+    if notes {
+        let again = CitationRequest::new(
+            vec![CitationItem::with_locator(khan, Some(loc("4")))],
+            style,
+            Some(locale.clone()),
+            &locale_files,
+            Some(3),
+        );
+        driver.citation(again);
+    }
     let rendered =
         driver.finish(BibliographyRequest { style, locale: Some(locale.clone()), locale_files: &locale_files });
 
@@ -171,27 +205,96 @@ fn one_style(library: &Library, style: &IndependentStyle, notes: bool) -> Result
     // The list at the end (§7): the single-author entry.
     let bib = rendered.bibliography.context("rendered bibliography")?;
     let item = bib.items.iter().find(|i| i.key == "khan2018").context("khan2018 bibliography item")?;
-    let mut list = Vec::new();
+    let list = item_parts(item);
+    let references: Vec<ReferenceExample> = bib
+        .items
+        .iter()
+        .map(|i| {
+            let (label, parts) = split_label_parts(item_parts(i));
+            ReferenceExample { label, parts }
+        })
+        .collect();
+
+    let plain = |text: &str| ExamplePart { text: text.into(), part: None, italic: None, sup: None };
+    let marker = |n: u32| ExamplePart { text: n.to_string(), part: None, italic: None, sup: Some(true) };
+    let row = if notes { vec![plain("pattern"), marker(1)] } else { single.clone() };
+    let page = if notes {
+        PageExamples {
+            text: vec![plain("Text citations look like this."), marker(1)],
+            multi: vec![plain("With two or more authors they look like this."), marker(2)],
+            quote: vec![plain("A long quote is set apart, with its citation at the end."), marker(3)],
+            references,
+            footnotes: vec![citation_parts(0)?, citation_parts(1)?, citation_parts(2)?],
+        }
+    } else {
+        let sentence = |prefix: &str, citation: &[ExamplePart], suffix: &str| {
+            let mut out = vec![plain(prefix)];
+            out.extend(citation.iter().cloned());
+            out.push(plain(suffix));
+            out
+        };
+        PageExamples {
+            text: sentence("Text citations look like this ", &single, "."),
+            multi: sentence("With two or more authors they look like this ", &multi, "."),
+            quote: sentence("A long quote is set apart, with its citation at the end. ", &single, ""),
+            references,
+            footnotes: Vec::new(),
+        }
+    };
+
+    Ok(Examples { single, multi, quote, list, row, page })
+}
+
+/// Reference parts of one bibliography item, with italics marked as titles.
+fn item_parts(item: &hayagriva::BibliographyItem) -> Vec<ExamplePart> {
+    let mut parts = Vec::new();
     if let Some(first) = &item.first_field {
         let mut w = Walker { parts: Vec::new(), in_who: false, in_year: false };
         w.walk_child(first, false, false);
-        list.extend(w.parts);
+        parts.extend(w.parts);
         if !item.content.is_empty() {
-            list.push(ExamplePart { text: " ".into(), part: None, italic: None, sup: None });
+            parts.push(ExamplePart { text: " ".into(), part: None, italic: None, sup: None });
         }
     }
     let mut w = Walker { parts: Vec::new(), in_who: false, in_year: false };
     w.walk_children(&item.content, false, false);
-    list.extend(w.parts);
-    // hayagriva marks names and dates; italic runs are titles (or container
-    // titles). The picker marks those as the title part.
-    for p in &mut list {
+    parts.extend(w.parts);
+    // hayagriva marks names and dates; italic runs are titles (or container titles).
+    for p in &mut parts {
         if p.italic == Some(true) && p.part.is_none() {
             p.part = Some("title".into());
         }
     }
+    parts
+}
 
-    Ok(Examples { single, multi, quote, list })
+/// Split a leading numeric label (`[1]`) off a reference entry.
+fn split_label_parts(parts: Vec<ExamplePart>) -> (Option<String>, Vec<ExamplePart>) {
+    let text: String = parts.iter().map(|p| p.text.as_str()).collect();
+    let Some(rest) = text.strip_prefix('[') else { return (None, parts) };
+    let Some(pos) = rest.find(']') else { return (None, parts) };
+    let inside = &rest[..pos];
+    if inside.is_empty() || !inside.chars().all(|c| c.is_ascii_digit()) {
+        return (None, parts);
+    }
+    let cut = pos + 2;
+    let mut consumed = 0usize;
+    let mut out = Vec::new();
+    for p in parts {
+        if consumed >= cut {
+            out.push(p);
+            continue;
+        }
+        let take = (cut - consumed).min(p.text.len());
+        consumed += take;
+        if take < p.text.len() {
+            out.push(ExamplePart { text: p.text[take..].to_string(), ..p });
+        }
+    }
+    if let Some(first) = out.first_mut() {
+        first.text = first.text.trim_start().to_string();
+    }
+    (Some(format!("[{inside}]")), out)
 }
 
 fn is_page_label(s: &str) -> bool {
@@ -310,6 +413,7 @@ mod tests {
                 "multi" => &ex.multi,
                 "quote" => &ex.quote,
                 "list" => &ex.list,
+                "row" => &ex.row,
                 _ => panic!("unknown example {key}"),
             };
             parts.iter().map(|p| p.text.as_str()).collect()
@@ -330,5 +434,47 @@ mod tests {
         assert_eq!(text("chicago-author-date", "list"), "Khan, Rahim. 2018. On Office Letters. UPL.");
         assert_eq!(text("mla", "list"), "Khan, Rahim. On Office Letters. UPL, 2018.");
         assert_eq!(text("ieee", "list"), "[1] R. Khan, On Office Letters. Dhaka: UPL, 2018.");
+        let page_text = |style: &str, key: &str| -> String {
+            let page = &engines.typst[style].page;
+            let parts = match key {
+                "text" => &page.text,
+                "multi" => &page.multi,
+                "quote" => &page.quote,
+                "refs" => {
+                    return page
+                        .references
+                        .iter()
+                        .map(|r| {
+                            let label = r.label.clone().unwrap_or_default();
+                            format!("{label}{}", r.parts.iter().map(|p| p.text.as_str()).collect::<String>())
+                        })
+                        .collect::<Vec<_>>()
+                        .join("|");
+                }
+                "footnotes" => {
+                    return page
+                        .footnotes
+                        .iter()
+                        .map(|f| f.iter().map(|p| p.text.as_str()).collect::<String>())
+                        .collect::<Vec<_>>()
+                        .join("|");
+                }
+                _ => panic!("unknown page example {key}"),
+            };
+            parts.iter().map(|p| p.text.as_str()).collect()
+        };
+        assert_eq!(page_text("apa", "text"), "Text citations look like this (Khan, 2018, p. 4).");
+        assert_eq!(page_text("ieee", "multi"), "With two or more authors they look like this [2, p. 450].");
+        assert_eq!(
+            page_text("apa", "quote"),
+            "A long quote is set apart, with its citation at the end. (Khan, 2018, p. 4)"
+        );
+        assert!(page_text("apa", "refs").starts_with("Abernathy, M."));
+        assert_eq!(page_text("chicago-notes", "text"), "Text citations look like this.1");
+        assert_eq!(
+            page_text("chicago-notes", "footnotes"),
+            "1 Rahim Khan, On Office Letters (UPL, 2018), 4.|2 M. Abernathy et al., “Paper Trails in the Modern Office,” Journal of Work History 12, no. 3 (2020): 450.|3 Khan, On Office Letters, 4."
+        );
+        assert_eq!(text("chicago-notes", "row"), "pattern1");
     }
 }
