@@ -25,7 +25,7 @@ fn language_name(lang: Lang) -> &'static str {
 }
 
 fn escape_field(target: Lang, text: &str) -> String {
-    doc_tools::escape_text(target, text)
+    doc_tools::escape_block_text(target, text)
 }
 
 fn field_part(name: &str, default: Option<&str>, target: Lang) -> BlockPart {

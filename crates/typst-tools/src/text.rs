@@ -93,12 +93,42 @@ pub(crate) fn collect_prose(node: &SyntaxNode, out: &mut String) {
     }
 }
 
-/// Escape plain text so it renders literally in markup (`*`, `_`, `#`, `@`, …).
-///
-/// Paragraphs stay paragraphs (one blank line between them); line breaks inside
-/// a paragraph become spaces. Line-start markup (`=`, `-`, `+`, `/`, `1.`) is
-/// escaped too, so plain blocks with several paragraphs render as typed.
+/// Escape a plain text fragment so it renders literally in markup (`*`, `_`,
+/// `#`, `@`, …). Fragments keep their leading and trailing spaces; line breaks
+/// become spaces. This is what headings, outline entries and diff markup use.
 pub fn escape_markup(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' | '*' | '_' | '#' | '$' | '@' | '<' | '[' | ']' | '`' | '~' => {
+                out.push('\\');
+                out.push(c);
+            }
+            // Comments (`//`, `/*`) and shorthands (`--`, `-?`, `-1` minus, `...`).
+            '/' if matches!(chars.peek(), Some('/') | Some('*')) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '-' if chars.peek().is_some_and(|n| matches!(n, '-' | '?' | '0'..='9')) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '.' if chars.clone().take(2).eq(['.', '.']) => {
+                out.push('\\');
+                out.push(c);
+            }
+            '\n' | '\r' => out.push(' '),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Escape a plain block: paragraphs stay paragraphs (one blank line between
+/// them), line breaks inside a paragraph become spaces, and line-start markup
+/// (`=`, `-`, `+`, `/`, `1.`) is escaped too.
+pub fn escape_markup_blocks(text: &str) -> String {
     let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
     let mut paragraphs: Vec<String> = Vec::new();
     let mut lines: Vec<&str> = Vec::new();

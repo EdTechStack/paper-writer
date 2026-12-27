@@ -24,7 +24,11 @@ fn block(syntax: BlockSyntax, text: &str, fields: Vec<BlockField>) -> Block {
 }
 
 fn check(lang: Lang, doc: &str, from: usize, to: usize) -> BlockCheck {
-    check_bytes(lang, doc, from, to).unwrap()
+    check_bytes(lang, "en", doc, from, to).unwrap()
+}
+
+fn check_lang(lang: Lang, language: &str, doc: &str, from: usize, to: usize) -> BlockCheck {
+    check_bytes(lang, language, doc, from, to).unwrap()
 }
 
 fn select(doc: &str, needle: &str) -> (usize, usize) {
@@ -120,7 +124,7 @@ fn marker_inside_math_is_never_a_field() {
 fn plain_text_with_several_paragraphs_and_line_starts() {
     let text = "- not a list\n\n= not a heading\n\n1. not an enum\n\n+ not a bullet\n\n/ not a term\n\nSecond paragraph: “smart quotes”, café — naïve.";
     assert!(is_plain_text(text), "plain text must pass the round-trip check");
-    let escaped = typst_tools::escape_markup(text);
+    let escaped = typst_tools::escape_markup_blocks(text);
     assert_eq!(
         escaped,
         "\\- not a list\n\n\\= not a heading\n\n1\\. not an enum\n\n\\+ not a bullet\n\n\\/ not a term\n\nSecond paragraph: “smart quotes”, café — naïve."
@@ -203,8 +207,9 @@ fn half_a_typst_command_bracket_or_environment_is_refused_and_extended() {
     let doc = "Before #emph[hello world] after.";
     let (from, to) = select(doc, "llo wor");
     let c = check(Lang::Typst, doc, from, to);
-    assert!(!c.complete);
-    assert_eq!(c.text, "#emph[hello world]");
+    assert!(c.complete, "text inside the content block is complete on its own");
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "llo wor");
 
     let doc = "Before $x^2 + y$ after.";
     let (from, to) = select(doc, "x^2 +");
@@ -232,7 +237,12 @@ fn half_a_latex_command_bracket_or_environment_is_refused_and_extended() {
     let doc = r"Before \textbf{hello world} after.";
     let (from, to) = select(doc, "hello");
     let c = check(Lang::Latex, doc, from, to);
-    assert!(!c.complete, "a word inside a command extends to the command");
+    assert!(c.complete, "text inside a text argument is complete on its own");
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "hello");
+    let (from, to) = select(doc, "{hello");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete, "crossing the brace edge extends to the whole command");
     assert_eq!(c.text, r"\textbf{hello world}");
 
     let doc = r"Before \textbf{hello} after.";
@@ -402,8 +412,6 @@ fn save_refuses_broken_and_non_plain_text() {
         req(BlockSyntax::Latex, r"\textbf{open"),
         req(BlockSyntax::Latex, "$x + y"),
         req(BlockSyntax::Latex, r"\begin{itemize}\item one"),
-        req(BlockSyntax::Plain, r#"ASCII "quote" is not plain"#),
-        req(BlockSyntax::Plain, "a -- b is not plain"),
     ] {
         assert!(save(&dir, bad, now()).is_err(), "must refuse to save a broken block");
     }
@@ -446,15 +454,182 @@ fn check_suggests_first_words_fields_and_needs() {
 fn check_uses_utf16_ranges_for_non_bmp_text() {
     let doc = "😀 Hello *world*";
     // 😀 is two UTF-16 code units; select "Hello" after it.
-    let c = check_bytes(Lang::Typst, doc, 5, 10).unwrap();
+    let c = check_bytes(Lang::Typst, "en", doc, 5, 10).unwrap();
     assert!(c.complete);
     assert_eq!(c.text, "Hello");
     assert_eq!((c.range.from, c.range.to), (3, 8));
     let (from, to) = select(doc, "world");
     let c = check(Lang::Typst, doc, from, to);
+    assert!(c.complete, "a word inside bold is complete on its own");
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "world");
+    assert_eq!((c.range.from, c.range.to), (10, 15));
+}
+
+#[test]
+fn straight_quotes_and_shorthands_become_plain_text() {
+    let doc = "Lena is a master's student with \"quoted\" words, -- en, --- em, ... dots, ~ space.";
+    let c = check(Lang::Typst, doc, 0, doc.len());
+    assert!(c.complete);
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "Lena is a master’s student with “quoted” words, – en, — em, … dots, \u{a0} space.");
+    assert!(is_plain_text(&c.text));
+
+    let c = check_lang(Lang::Typst, "de", doc, 0, doc.len());
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "Lena is a master’s student with „quoted“ words, – en, — em, … dots, \u{a0} space.");
+
+    let doc = r"A master's ``quote'' with -- en, --- em, ... dots, \ldots{} and \dots{} and ~ space and `single'.";
+    let c = check_lang(Lang::Latex, "en", doc, 0, doc.len());
+    assert!(c.complete);
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "A master’s “quote” with – en, — em, … dots, … and … and \u{a0} space and ‘single’.");
+    assert!(is_plain_text(&c.text));
+
+    let c = check_lang(Lang::Latex, "de", doc, 0, doc.len());
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert!(c.text.contains("„quote“"), "{}", c.text);
+    assert!(c.text.contains("‚single‘"), "{}", c.text);
+    assert!(c.text.contains("A master’s"), "{}", c.text);
+}
+
+#[test]
+fn saving_plain_normalizes_quotes_and_shorthands_in_the_block_language() {
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("blocks");
+    let save_plain = |name: &str, language: &str, text: &str| {
+        let req = BlockSaveRequest {
+            draft: BlockDraft {
+                name: name.into(),
+                syntax: BlockSyntax::Plain,
+                language: language.into(),
+                text: text.into(),
+                fields: vec![BlockField { name: "Who".into(), default: Some("\"Lena\" -- here".into()) }],
+            },
+            id: None,
+            on_clash: None,
+        };
+        match save(&dir, req, now()).unwrap() {
+            BlockSaveOutcome::Saved { block, .. } => block,
+            other => panic!("unexpected {other:?}"),
+        }
+    };
+    let en = save_plain("English", "en", "It's \"quoted\" -- with ... and ⟦Who⟧.");
+    assert_eq!(en.text, "It’s “quoted” – with … and ⟦Who⟧.");
+    assert_eq!(en.fields[0].default.as_deref(), Some("“Lena” – here"));
+    let de = save_plain("Deutsch", "de-AT", "Er sagt \"Hallo\" -- und ... fertig.");
+    assert_eq!(de.text, "Er sagt „Hallo“ – und … fertig.");
+    assert_eq!(de.fields, vec![]);
+}
+
+#[test]
+fn selections_inside_text_parts_are_complete_on_their_own() {
+    // Typst: list item, heading, bold, footnote content.
+    let doc = "- First sentence here. Second sentence.\n- Another item.";
+    let (from, to) = select(doc, "First sentence here.");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(c.complete, "sentence inside a list item");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "First sentence here."));
+
+    let doc = "= Introduction text\n\nBody.";
+    let (from, to) = select(doc, "Introduction text");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(c.complete, "text inside a heading");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Introduction text"));
+
+    let doc = "Some *bold text* here.";
+    let (from, to) = select(doc, "bold text");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(c.complete, "text inside bold");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "bold text"));
+    let (from, to) = select(doc, "bold text*");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(!c.complete, "crossing the closing star extends to the whole strong part");
+    assert_eq!(c.text, "*bold text*");
+
+    let doc = "See #footnote[Note text here] end.";
+    let (from, to) = select(doc, "Note text");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(c.complete, "text inside a footnote content block");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Note text"));
+    let (from, to) = select(doc, "footnote[Note");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(!c.complete, "cutting the command name extends to the whole call");
+    assert_eq!(c.text, "#footnote[Note text here]");
+
+    let doc = r#"Before #text("hello") after."#;
+    let (from, to) = select(doc, "hell");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(!c.complete, "cutting a code string extends to the call");
+    assert_eq!(c.text, r#"#text("hello")"#);
+
+    // LaTeX: footnote, textbf, heading argument and itemize body.
+    let doc = r"See \footnote{Note text here} end.";
+    let (from, to) = select(doc, "Note text");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(c.complete, "text inside footnote");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Note text"));
+    let (from, to) = select(doc, r"\footnote{Note");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete, "cutting the command extends to the whole footnote");
+    assert_eq!(c.text, r"\footnote{Note text here}");
+
+    let doc = r"Some \textbf{Name here} rest.";
+    let (from, to) = select(doc, "Name here");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(c.complete, "text inside textbf");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Name here"));
+    let (from, to) = select(doc, "{Name here}");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete, "including braces extends to the whole command");
+    assert_eq!(c.text, r"\textbf{Name here}");
+
+    let doc = r"\section{Intro text}";
+    let (from, to) = select(doc, "Intro text");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(c.complete, "text inside a heading argument");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Intro text"));
+
+    let doc = r"\begin{itemize}\item One sentence.\item Two.\end{itemize}";
+    let (from, to) = select(doc, "One sentence.");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(c.complete, "sentence inside itemize");
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "One sentence."));
+    let (from, to) = select(doc, r"\item One sentence.");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(c.complete, "a whole item inside itemize");
+    assert_eq!(c.syntax, BlockSyntax::Latex);
+    let (from, to) = select(doc, r"\begin{itemize}\item One");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete, "cutting the environment extends to the whole environment");
+    assert_eq!(c.text, doc);
+}
+
+#[test]
+fn cut_math_and_raw_are_still_extended() {
+    let doc = "Before $x + y$ after.";
+    let (from, to) = select(doc, "x +");
+    let c = check(Lang::Typst, doc, from, to);
     assert!(!c.complete);
-    assert_eq!(c.text, "*world*");
-    assert_eq!((c.range.from, c.range.to), (9, 16));
+    assert_eq!(c.text, "$x + y$");
+
+    let doc = "Before `raw text` after.";
+    let (from, to) = select(doc, "raw");
+    let c = check(Lang::Typst, doc, from, to);
+    assert!(!c.complete);
+    assert_eq!(c.text, "`raw text`");
+
+    let doc = "Before $x + y$ after.";
+    let (from, to) = select(doc, "x +");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete);
+    assert_eq!(c.text, "$x + y$");
+
+    let doc = r"Before \verb|raw text| after.";
+    let (from, to) = select(doc, "raw");
+    let c = check(Lang::Latex, doc, from, to);
+    assert!(!c.complete);
+    assert_eq!(c.text, r"\verb|raw text|");
 }
 
 // ── Editing or deleting a block touches no project file ─────────────────────
@@ -518,7 +693,3 @@ fn git_status_of_a_project_is_unchanged_after_editing_and_deleting_a_block() {
     std::fs::remove_file(dir.join(&removed.file)).unwrap();
     assert_eq!(git(&["status", "--porcelain"]), before, "deleting a block must not touch the project");
 }
-
-// keep unused helper import quiet on cfg paths
-#[allow(dead_code)]
-fn _touch(_: &Utc) {}
