@@ -56,7 +56,9 @@ export type ActionId =
   | `edit.${EditAction}`
   | "note.new"
   | "library.add-paper"
-  | "library.import-zotero";
+  | "library.import-zotero"
+  | "block.insert"
+  | "block.save";
 
 export type Combo = {
   /**
@@ -477,6 +479,8 @@ const ACTION_LABEL: Record<string, string> = {
   "export.pdf": t("shell.action.exportPdf"),
   "search.palette": t("shell.action.searchPalette"),
   "search.contextual": t("shell.action.find"),
+  "block.insert": t("menu.block.insert"),
+  "block.save": t("menu.block.save"),
   "note.new": t("shell.action.newNote"),
   "library.add-paper": t("shell.action.addPaper"),
   "view.toggle-sidebar": t("shell.action.toggleSidebar"),

@@ -128,8 +128,15 @@ describe("Manuscript view", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(openFile()).toEqual({ projectId: PID, path: CH3 });
     expect(screen.getByRole("button", { name: "Back to previous file" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /New chapter/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Add figure/ })).not.toHaveAttribute("aria-disabled");
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add).toBeEnabled();
+    expect(add).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(add);
+    expect(add).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("button", { name: "New Chapter" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add Figure…" })).not.toHaveAttribute("aria-disabled");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(add).toHaveAttribute("aria-expanded", "false"));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Retrieval Strategies"));
     expect(screen.getByText("Compiled in 38 ms")).toBeInTheDocument();
     expect(screen.getByText("No errors")).toBeInTheDocument();
@@ -170,8 +177,11 @@ describe("Manuscript view", () => {
     manuscriptApi()!.open("refs.bib");
     await waitFor(() => expect(bar).toHaveTextContent("refs.bib"));
     expect(bar).not.toHaveTextContent("Chapter");
-    // Add figure needs a .typ file.
-    expect(screen.getByRole("button", { name: /Add figure/ })).toHaveAttribute("aria-disabled", "true");
+    // Add Figure and the blocks need a .typ or .tex file.
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("button", { name: "Add Figure…" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Open a text file first")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(manuscriptApi()!.view()?.state.doc.toString()).toBe(TEXT["refs.bib"]));
 
     fireEvent.click(screen.getByRole("button", { name: "Back to previous file" }));

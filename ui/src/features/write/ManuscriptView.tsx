@@ -17,9 +17,14 @@ import { BookOpenSmall, ExportSmall, Focus, FolderSmall, NotesDoc, PreviewDoc } 
 import { move, setInstant, Swap } from "~/design/motion";
 import { changedOf } from "~/features/history/store";
 import { relativeTime } from "~/features/projects/format";
+import { BlockMenu } from "~/features/blocks/BlockMenu";
+import { blockFieldsExtension, fieldStatus } from "~/features/blocks/insertFields";
+import { insertBlockIntoView } from "~/features/blocks/insert";
+import { openBlockSheet } from "~/features/blocks/seams";
+import { checkSelection, documentLanguage, refreshBlocks } from "~/features/blocks/store";
 import { openProjectSetup } from "~/features/projects/actions";
 import { SyncBanners } from "~/features/sync/Banners";
-import { call, commands, events, type DiagnosticDto, type DocExternal } from "~/ipc/client";
+import { call, commands, events, type Block, type DiagnosticDto, type DocExternal } from "~/ipc/client";
 import { t, type MessageKey } from "~/i18n";
 import { dispatch, registerAction } from "~/shell/actions";
 import type { Route } from "~/shell/router";
@@ -59,7 +64,7 @@ import { attachEditorNav } from "./nav";
 import { createOutline, OutlineController } from "./OutlineController";
 import { previewWindowOpen, openPreviewWindow, refreshPreviewWindowOpen } from "./previewWindow";
 import { PromptPopover, type PromptSpec } from "./PromptPopover";
-import { diagnosticsUi, fileViewer, rightPanes, setOpenFile, type EditorTarget } from "./seams";
+import { diagnosticsUi, fileViewer, registerEditorExtension, rightPanes, setOpenFile, type EditorTarget } from "./seams";
 import { writeSession } from "./session";
 import { SplitHandle } from "./SplitHandle";
 import { StatusBar } from "./StatusBar";
@@ -114,6 +119,9 @@ function Manuscript(props: { projectId: string }) {
   const [heading, setHeading] = createSignal<string | null>(null);
   const [edited, setEdited] = createSignal<Record<string, number>>({});
   const [prompt, setPrompt] = createSignal<PromptSpec | null>(null);
+  const [addMenu, setAddMenu] = createSignal<{ focusSearch: boolean } | null>(null);
+  const [hasSelection, setHasSelection] = createSignal(false);
+  const [addAnchor, setAddAnchor] = createSignal<HTMLElement | null>(null);
   const [available, setAvailable] = createSignal(0);
   let body: HTMLDivElement | undefined;
 
@@ -253,6 +261,7 @@ function Manuscript(props: { projectId: string }) {
 
   const onLoad = (path: string, v: EditorView) => {
     updateHeading(v);
+    setHasSelection(false);
     const t = pendingReveal;
     if (t && t.path === path) {
       pendingReveal = null;
@@ -537,6 +546,58 @@ function Manuscript(props: { projectId: string }) {
     }
   };
 
+  // ── Blocks (Issue 12): the one + menu, Insert Block…, Save as Block… ──────
+  const canTarget = () => isTypFile(editorFile()) || isLatexFile(editorFile());
+  const documentEngine = () => {
+    const e = projectById(props.projectId)?.engine;
+    if (e === "latex") return "latex" as const;
+    if (e === "typst") return "typst" as const;
+    return isLatexFile(editorFile()) ? ("latex" as const) : ("typst" as const);
+  };
+  const newChapterLabel = () =>
+    topLabel(outline.outline()?.top_level) === "Section" ? t("blocks.menu.newSection") : t("blocks.menu.newChapter");
+
+  function openAddMenu(focusSearch: boolean) {
+    if (!addAnchor()) return;
+    setAddMenu({ focusSearch });
+  }
+
+  async function saveSelectionAsBlock() {
+    const v = view();
+    const file = editorFile();
+    if (!v || !file || !canTarget()) return;
+    const sel = v.state.selection.main;
+    if (sel.empty) return;
+    const check = await checkSelection(props.projectId, file, sel.from, sel.to);
+    if (!check) {
+      toast.show({ title: t("blocks.action.saveFailed"), tone: "error" });
+      return;
+    }
+    openBlockSheet({
+      mode: "new",
+      check,
+      projectId: props.projectId,
+      file,
+      language: documentLanguage(projectById(props.projectId)?.language ?? "en"),
+    });
+  }
+
+  async function insertBlock(_file: string, block: Block): Promise<{ ok: boolean; message?: string }> {
+    const v = view();
+    const file = editorFile();
+    if (!v || !file || !canTarget()) return { ok: false, message: t("blocks.menu.openFileFirst") };
+    const res = await insertBlockIntoView(v, props.projectId, file, block.id);
+    if (res.ok) v.focus();
+    return res;
+  }
+
+  onMount(() => {
+    onCleanup(registerAction("block.insert", () => openAddMenu(true)));
+    onCleanup(registerAction("block.save", () => void saveSelectionAsBlock()));
+    onCleanup(registerEditorExtension("blocks.fields", (ctx) => blockFieldsExtension(ctx)));
+    void refreshBlocks();
+  });
+
   // Imperative API for deep links/tests.
   setManuscriptApi({
     projectId: props.projectId,
@@ -550,6 +611,11 @@ function Manuscript(props: { projectId: string }) {
     view,
     markEdited: (path, at) => setEdited((e) => ({ ...e, [path]: at })),
     fileLoaded: (path) => !!peekDoc(props.projectId, path)?.loaded(),
+    closeFile: () => {
+      void docModel()?.save();
+      setUi("history", emptyHistory());
+      setHasSelection(false);
+    },
   });
   onCleanup(() => setManuscriptApi(null));
 
@@ -568,6 +634,24 @@ function Manuscript(props: { projectId: string }) {
     <div class={s.view}>
       <OutlineController projectId={props.projectId} store={outline} currentFile={openPath} open={openTarget} />
       <PromptPopover spec={prompt()} onClose={() => setPrompt(null)} />
+      <BlockMenu
+        open={!!addMenu()}
+        focusSearch={addMenu()?.focusSearch ?? false}
+        anchor={addAnchor()}
+        onClose={() => setAddMenu(null)}
+        projectId={props.projectId}
+        language={projectById(props.projectId)?.language ?? "en"}
+        engine={documentEngine()}
+        canTarget={canTarget()}
+        hasSelection={hasSelection()}
+        newChapterLabel={newChapterLabel()}
+        figureEnabled={canTarget()}
+        onNewChapter={(anchor) => newChapter(anchor)}
+        onAddFigure={() => void addFigure()}
+        onSaveSelection={() => void saveSelectionAsBlock()}
+        onEditBlock={(file, block) => openBlockSheet({ mode: "edit", block, file })}
+        onInsertBlock={insertBlock}
+      />
       <div ref={body} class={s.body}>
         <section class={s.editorCol} aria-label={t("write.editor.label")}>
           <DocumentBar
@@ -578,14 +662,11 @@ function Manuscript(props: { projectId: string }) {
             canForward={canGoForward(ui.history)}
             onBack={() => step(-1)}
             onForward={() => step(1)}
-            onNewChapter={newChapter}
-            newChapterLabel={
-              topLabel(outline.outline()?.top_level) === "Section"
-                ? t("write.docBar.newSection")
-                : t("write.docBar.newChapter")
-            }
-            onAddFigure={() => void addFigure()}
-            figureEnabled={isTypFile(editorFile()) || isLatexFile(editorFile())}
+            onAdd={(anchor) => {
+              setAddAnchor(anchor);
+              setAddMenu({ focusSearch: false });
+            }}
+            addOpen={!!addMenu()}
             readOnly={readOnly()}
           />
           <SyncBanners projectId={props.projectId} />
@@ -610,7 +691,11 @@ function Manuscript(props: { projectId: string }) {
                     ariaLabel={t("write.editor.manuscriptAria")}
                     readOnly={readOnly()}
                     onView={setView}
-                    onCursor={setCursor}
+                    onCursor={(c) => {
+                      setCursor(c);
+                      const sel = view()?.state.selection.main;
+                      setHasSelection(!!sel && sel.from !== sel.to);
+                    }}
                     onDocChange={onDocChange}
                     onLoad={onLoad}
                     restore={(p) => ui.files[p]}
@@ -632,6 +717,7 @@ function Manuscript(props: { projectId: string }) {
             latex={latex()}
             onJumpToError={jumpToError}
             onOpenDiagnostics={(el) => diagnosticsUi.openList(el, props.projectId)}
+            fields={editorFile() ? fieldStatus() : undefined}
           />
         </section>
         <Show when={panePresence.mounted()}>
