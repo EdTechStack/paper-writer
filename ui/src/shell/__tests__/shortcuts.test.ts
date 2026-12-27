@@ -232,6 +232,43 @@ describe("shortcuts store", () => {
 });
 
 
+describe("menu calls", () => {
+  it("main window sends the whole menu once per different list", () => {
+    const count = COMMANDS.filter((c) => !c.locked).length;
+    calls.menu.length = 0;
+    applyShortcuts({ "export.pdf": ["mod+e"] });
+    expect(calls.menu).toHaveLength(1);
+    expect(calls.menu[0]).toHaveLength(count);
+    expect(calls.menu[0]!.find((x) => x.id === "export.pdf")).toEqual({ id: "export.pdf", keys: "mod+e" });
+    expect(calls.menu[0]!.find((x) => x.id === "backup.now")).toEqual({ id: "backup.now", keys: null });
+    // Same list again: nothing sent.
+    applyShortcuts({ "export.pdf": ["mod+e"] });
+    expect(calls.menu).toHaveLength(1);
+    // Changed list: sent.
+    applyShortcuts({ "export.pdf": ["mod+alt+e"] });
+    expect(calls.menu).toHaveLength(2);
+    expect(calls.menu[1]!.find((x) => x.id === "export.pdf")).toEqual({ id: "export.pdf", keys: "mod+alt+e" });
+  });
+
+  it("Preview and Notes windows follow changes but never send menu keys", () => {
+    const oldUrl = location.pathname + location.search + location.hash;
+    try {
+      calls.menu.length = 0;
+      history.replaceState(null, "", "/#notes-window=PROJECT");
+      applyShortcuts({ "export.pdf": ["mod+e"] });
+      expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+      expect(calls.menu).toHaveLength(0);
+      history.replaceState(null, "", "/#preview-window=PROJECT");
+      applyShortcuts({ "export.pdf": ["mod+shift+e"] });
+      expect(calls.menu).toHaveLength(0);
+    } finally {
+      history.replaceState(null, "", oldUrl);
+    }
+    applyShortcuts({ "export.pdf": ["mod+alt+e"] });
+    expect(calls.menu).toHaveLength(1);
+  });
+});
+
 describe("one key, one command", () => {
   it("takes a key the user gave another command in the same shortcuts_set call", async () => {
     await setShortcut("version.save", "mod+alt+v");

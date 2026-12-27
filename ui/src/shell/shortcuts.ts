@@ -248,9 +248,29 @@ function menuItems() {
   }));
 }
 
+/** Only the main window owns the app menu; Preview and Notes have none. */
+function isMainWindow(): boolean {
+  if (typeof location === "undefined") return true;
+  const hash = location.hash;
+  return !(
+    hash.startsWith("#preview-window=") ||
+    hash.startsWith("#notes-window=") ||
+    hash === "#about-window" ||
+    hash === "#acknowledgements-window"
+  );
+}
+
+let lastMenuSent: string | null = null;
+
 function syncMenu() {
-  if (!isMac || !hasTauri()) return;
-  void safeCall(() => commands.menuSetShortcuts(menuItems()));
+  if (!isMac || !hasTauri() || !isMainWindow()) return;
+  const items = menuItems();
+  const signature = JSON.stringify(items);
+  if (signature === lastMenuSent) return;
+  lastMenuSent = signature;
+  void safeCall(() => commands.menuSetShortcuts(items)).then((r) => {
+    if (!r.ok && lastMenuSent === signature) lastMenuSent = null;
+  });
 }
 
 function replace(next: ReturnType<typeof compute>) {
@@ -748,5 +768,6 @@ export { editorKeys, type EditorHandlers } from "./editorKeymap";
 /** Test hook: start again from no user changes. */
 export function resetShortcutsForTests(changes: Record<string, readonly string[]> = {}) {
   pausedDepth = 0;
+  lastMenuSent = null;
   replace(compute(changes));
 }
