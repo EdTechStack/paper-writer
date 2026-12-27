@@ -114,8 +114,8 @@ describe("citation style picker model", () => {
   it("plain words and short names", () => {
     expect(plainWords("author-date")).toBe("Name, year and page.");
     expect(plainWords("notes")).toBe("The source is at the bottom of the page.");
-    expect(shortStyleName("APA 7")).toBe("APA");
-    expect(shortStyleName("MLA 9")).toBe("MLA");
+    expect(shortStyleName("APA 7th")).toBe("APA");
+    expect(shortStyleName("MLA 9th")).toBe("MLA");
     expect(shortStyleName("Chicago notes")).toBe("Chicago");
     expect(shortStyleName("Author and year")).toBe("Author and year");
   });
@@ -144,7 +144,7 @@ describe("citation style picker model", () => {
   it("says it is the current style when nothing or the same row is pointed at", () => {
     const apa = style("apa");
     expect(changeWording(apa, apa, "typst")).toEqual({
-      lead: "APA 7 is the current style.",
+      lead: "APA 7th is the current style.",
       detail: "Point at another style to see what changes.",
     });
     expect(changeWording(undefined, apa, "typst").lead).toBe(
@@ -157,7 +157,7 @@ describe("citation style picker model", () => {
       oldLabel: "Chicago author-date",
       newLabel: "Chicago notes",
     });
-    expect(changeLabels("APA 7", "IEEE")).toEqual({ oldLabel: "APA", newLabel: "IEEE" });
+    expect(changeLabels("APA 7th", "IEEE")).toEqual({ oldLabel: "APA", newLabel: "IEEE" });
     expect(changeWording(style("chicago-author-date"), style("chicago-notes"), "typst").lead).toBe(
       "If you choose Chicago notes: the source sits at the bottom of the page as a footnote.",
     );

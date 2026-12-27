@@ -231,7 +231,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     expect(alert).toHaveTextContent("This file can’t be used");
     expect(alert).toHaveTextContent("“uni-bonn-old.csl” only points to another style.");
     expect(setCalls).toEqual([]);
-    expect(screen.getByRole("radio", { name: /^APA 7\./ })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /^APA 7th\./ })).toBeInTheDocument();
     expect(screen.queryByText("Your style file")).toBeNull();
 
     // A good file is copied, appears in its own group and is selected at once.
@@ -299,7 +299,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     });
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     expect(await screen.findByText("Installing the APA style…")).toBeInTheDocument();
     expect(screen.getByText(/biblatex-apa ·/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -322,7 +322,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     });
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("APA could not be installed");
     expect(alert).toHaveTextContent("You are offline. Your style stays “Author and year”.");
@@ -335,15 +335,15 @@ describe("CitationStyleSheet over Document Settings", () => {
     baseMocks();
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    await screen.findByRole("radio", { name: /^APA 7\./ });
-    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+    await screen.findByRole("radio", { name: /^APA 7th\./ });
+    expect(screen.getByText("APA 7th is the current style.")).toBeInTheDocument();
     expect(screen.getByText("Point at another style to see what changes.")).toBeInTheDocument();
-    fireEvent.pointerEnter(screen.getByRole("radio", { name: /^APA 7\./ }));
-    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+    fireEvent.pointerEnter(screen.getByRole("radio", { name: /^APA 7th\./ }));
+    expect(screen.getByText("APA 7th is the current style.")).toBeInTheDocument();
     fireEvent.pointerEnter(screen.getByRole("radio", { name: /^IEEE\./ }));
     expect(screen.getByText("If you choose IEEE: names become numbers. The list is sorted by first use.")).toBeInTheDocument();
     fireEvent.pointerLeave(screen.getByRole("radiogroup", { name: "Citation style" }));
-    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+    expect(screen.getByText("APA 7th is the current style.")).toBeInTheDocument();
   });
 
   it("Undo and Show places keep the project of their own change", async () => {
@@ -367,7 +367,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     await waitFor(() => expect(lastToast()?.title).toBe("Style is now IEEE"));
     // Open another project's sheet (or the default picker) before using the toast.
     openCitationStyleSheet({ kind: "document", projectId: "p2" });
-    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7th\./ })).toHaveAttribute("aria-checked", "true"));
     clickToastAction("Undo");
     await waitFor(() => expect(undoCalls).toEqual([{ projectId: "p1", token: "tok-p1" }]));
   });
@@ -386,7 +386,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     });
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     await screen.findByRole("alert");
     expect(calls).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -411,12 +411,12 @@ describe("CitationStyleSheet over Document Settings", () => {
     });
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     await screen.findByText("Installing the APA style…");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     // Open again and start the same choice; it must not be blocked by the old attempt.
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    const apaAgain = await screen.findByRole("radio", { name: /^APA 7\./ });
+    const apaAgain = await screen.findByRole("radio", { name: /^APA 7th\./ });
     fireEvent.click(apaAgain);
     await waitFor(() => expect(pending).toHaveLength(2));
     pending[1]!(change({ old_style: "authoryear", new_style: "apa", undo_token: "tok-new" }));
@@ -452,7 +452,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     resolveAPicker(pickerFor("typst", "apa"));
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByRole("radio", { name: /^Chicago notes\./ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("radio", { name: /^APA 7th\./ })).toHaveAttribute("aria-checked", "false");
   });
 
   it("Show places keeps the project of its own change when another project is open", async () => {
@@ -471,7 +471,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     fireEvent.click(await screen.findByRole("radio", { name: /^IEEE\./ }));
     await waitFor(() => expect(lastToast()?.title).toBe("Style is now IEEE"));
     openCitationStyleSheet({ kind: "document", projectId: "p2" });
-    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7th\./ })).toHaveAttribute("aria-checked", "true"));
     clickToastAction("Show 1 left as it was");
     fireEvent.click(await screen.findByRole("button", { name: /@khan2018\[p\. 4 f\.\]/ }));
     expect(navOpen).toHaveBeenCalledWith(
@@ -510,7 +510,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     });
     mountHost();
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
-    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("APA could not be installed");
     expect(alert).toHaveTextContent("The APA style is missing from your TeX installation.");
