@@ -484,6 +484,32 @@ fn demo_has_a_labeled_pdf_and_a_matching_pages_range() {
 }
 
 #[test]
+fn demo_has_a_footer_only_numbered_pdf() {
+    let lib = master();
+    let paper = lib.paper("cresswell2022conditioning").unwrap();
+    assert_eq!(paper.pages, None, "no `pages` range in the entry");
+    let att = paper.primary_pdf().unwrap();
+    let bytes = &lib.pdfs[&att.sha];
+    assert!(!String::from_utf8_lossy(bytes).contains("/PageLabels"));
+    assert_eq!(att.pages, 28);
+
+    let engine = ::pdf::PdfEngine::global();
+    if engine.library_path().is_none() {
+        eprintln!("PDFium not found: skipped footer check");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("footer.pdf");
+    std::fs::write(&path, bytes).unwrap();
+    assert_eq!(engine.info(&path).unwrap().page_labels, None);
+    let first = engine.text_layer(&path, 0).unwrap();
+    let last = engine.text_layer(&path, 27).unwrap();
+    let has = |layer: &::pdf::TextLayer, word: &str| layer.lines.iter().any(|l| l.words.iter().any(|w| w.text == word));
+    assert!(has(&first, "4452"), "{first:?}");
+    assert!(has(&last, "4479"), "{last:?}");
+}
+
+#[test]
 fn chapter_3_stays_at_60_percent() {
     // 03A shows "60%" for chapter 3 (sidebar: typst-tools count; home card: store estimate).
     let dir = crate::masters_thesis_fixture_dir();

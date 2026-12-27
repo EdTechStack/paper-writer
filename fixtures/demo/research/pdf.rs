@@ -251,6 +251,15 @@ impl Writer {
 
 /// Lay out `pages`; returns the content streams and the highlight rects.
 pub fn layout(pages: &[Page]) -> (Vec<String>, Vec<HlRect>) {
+    layout_with_footer(pages, None)
+}
+
+/// Like [`layout`], with centered footer numbers beginning at `first_footer`.
+pub fn layout_with_footer_start(pages: &[Page], first_footer: u32) -> (Vec<String>, Vec<HlRect>) {
+    layout_with_footer(pages, Some(first_footer))
+}
+
+fn layout_with_footer(pages: &[Page], first_footer: Option<u32>) -> (Vec<String>, Vec<HlRect>) {
     let mut streams = Vec::with_capacity(pages.len());
     let mut rects = Vec::new();
     for (pi, page) in pages.iter().enumerate() {
@@ -313,9 +322,11 @@ pub fn layout(pages: &[Page]) -> (Vec<String>, Vec<HlRect>) {
                 }
             }
         }
-        w.gray(true);
-        let num = (pi + 1).to_string();
-        w.text((PAGE_W - width(&num, 9.0, false)) / 2.0, 756.0, 9.0, Font::Roman, &num);
+        if let Some(first) = first_footer {
+            w.gray(true);
+            let num = (first + pi as u32).to_string();
+            w.text((PAGE_W - width(&num, 9.0, false)) / 2.0, 756.0, 9.0, Font::Roman, &num);
+        }
         streams.push(w.ops);
         rects.extend(w.rects);
     }
