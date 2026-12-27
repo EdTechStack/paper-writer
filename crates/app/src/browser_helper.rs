@@ -10,13 +10,17 @@ use std::process::{Command, Stdio};
 use browser::host::{self, Host};
 
 /// Run the helper when the first argument is a `chrome-extension://` caller. `None`: a normal
-/// app start. `Some(code)`: the helper ran (or refused the caller) and the process should exit.
+/// app start (including arguments that are not UTF-8). `Some(code)`: the helper ran (or refused
+/// the caller) and the process should exit.
 pub fn run_if_caller() -> Option<i32> {
-    let arg = std::env::args().nth(1)?;
-    if !arg.starts_with("chrome-extension://") {
-        return None;
-    }
-    Some(run(&arg))
+    let caller = caller_arg(std::env::args_os().nth(1))?;
+    Some(run(&caller))
+}
+
+fn caller_arg(arg: Option<std::ffi::OsString>) -> Option<String> {
+    let arg = arg?;
+    let arg = arg.to_str()?;
+    arg.starts_with("chrome-extension://").then(|| arg.to_string())
 }
 
 fn run(caller: &str) -> i32 {
@@ -147,5 +151,23 @@ mod tests {
         }
         #[cfg(not(target_os = "macos"))]
         assert_eq!(ids.len(), 1);
+    }
+
+    #[test]
+    fn a_non_utf8_first_argument_is_a_normal_app_start() {
+        #[cfg(unix)]
+        let bad = {
+            use std::os::unix::ffi::OsStringExt;
+            std::ffi::OsString::from_vec(vec![b'c', 0xff, 0xfe])
+        };
+        #[cfg(windows)]
+        let bad = {
+            use std::os::windows::ffi::OsStringExt;
+            std::ffi::OsString::from_wide(&[0xD800])
+        };
+        assert_eq!(caller_arg(Some(bad)), None);
+        assert_eq!(caller_arg(Some("--screen".into())), None);
+        let origin = browser::ids::origin(browser::ids::EXTENSION_ID);
+        assert_eq!(caller_arg(Some(origin.clone().into())), Some(origin));
     }
 }

@@ -166,35 +166,31 @@ impl Inbox {
         is_item_id(request_id) && self.folder().join(request_id).is_dir()
     }
 
-    /// Does a request for this paper wait in the inbox?
-    pub fn pending_item(&self, item: &str) -> bool {
-        std::fs::read_dir(self.folder()).into_iter().flatten().flatten().any(|e| {
-            let id = e.file_name().to_string_lossy().into_owned();
-            is_item_id(&id)
-                && read::<InboxRequest>(&e.path().join("request.json")).is_some_and(|r| r.item() == Some(item))
-        })
-    }
-
-    /// When the newest request for this paper arrived.
-    pub fn pending_item_time(&self, item: &str) -> Option<SystemTime> {
-        let mut newest: Option<SystemTime> = None;
+    /// The newest request in the inbox for this paper, with its arrival time.
+    pub fn newest_request_for(&self, item: &str) -> Option<(InboxRequest, SystemTime)> {
+        let mut newest: Option<(SystemTime, InboxRequest)> = None;
         for e in std::fs::read_dir(self.folder()).into_iter().flatten().flatten() {
             let id = e.file_name().to_string_lossy().into_owned();
             if !is_item_id(&id) {
                 continue;
             }
-            let request = e.path().join("request.json");
-            if !read::<InboxRequest>(&request).is_some_and(|r| r.item() == Some(item)) {
+            let path = e.path();
+            let request_path = path.join("request.json");
+            let Some(request) = read::<InboxRequest>(&request_path) else { continue };
+            if request.item() != Some(item) {
                 continue;
             }
-            let time = std::fs::metadata(&request).and_then(|m| m.modified()).ok();
-            if let Some(time) = time
-                && newest.is_none_or(|newest| time > newest)
-            {
-                newest = Some(time);
+            let Ok(time) = std::fs::metadata(&request_path)
+                .and_then(|m| m.modified())
+                .or_else(|_| std::fs::metadata(&path).and_then(|m| m.modified()))
+            else {
+                continue;
+            };
+            if newest.as_ref().is_none_or(|(newest_time, _)| time > *newest_time) {
+                newest = Some((time, request));
             }
         }
-        newest
+        newest.map(|(time, request)| (request, time))
     }
 
     pub fn facts(&self) -> AppFacts {

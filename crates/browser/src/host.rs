@@ -13,13 +13,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use base64::Engine as _;
 use chrono::Utc;
 use serde_json::Value;
 
 use crate::inbox::{self, Inbox, InboxRequest, Seen};
 use crate::protocol::{
-    ErrorCode, HelloReply, ItemState, MAX_PDF, MAX_PIECE, PROTOCOL, Phase, Reply, ReplyBody, Request, RequestBody,
-    SaveRequest,
+    BrowserId, ErrorCode, HelloReply, ItemState, MAX_PDF, MAX_PIECE, Outcome, PROTOCOL, PanelProject, Phase, Reply,
+    ReplyBody, Request, RequestBody, SaveRequest,
 };
 
 /// Largest incoming frame (length prefix + JSON). A PDF piece is 256 KB before base64.
@@ -88,6 +89,10 @@ pub fn accepts(caller: &str, accepted_ids: &[String]) -> bool {
     caller_id(caller).is_some_and(|id| accepted_ids.iter().any(|a| a == id))
 }
 
+/// Real PDFs may have a few bytes before `%PDF-`; the extension accepts it in the first 1024 bytes.
+const PDF_HEADER_WINDOW: usize = 1024;
+const PDF_MAGIC: &[u8; 5] = b"%PDF-";
+
 /// Version of the extension this app brings: from the extension folder's `manifest.json`,
 /// else the app version.
 pub fn extension_version(data: &Path, app_version: &str) -> String {
@@ -103,22 +108,46 @@ pub fn extension_version(data: &Path, app_version: &str) -> String {
         .collect();
     dirs.sort();
     for dir in dirs {
-        let path = dir.join("manifest.json");
-        if std::fs::metadata(&path).is_ok_and(|m| m.len() > 1024 * 1024) {
-            continue;
-        }
-        let Ok(bytes) = std::fs::read(&path) else { continue };
-        let Ok(manifest) = serde_json::from_slice::<Value>(&bytes) else { continue };
-        if let Some(version) = manifest
-            .get("version")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|v| !v.is_empty() && v.len() <= MAX_VERSION)
-        {
-            return version.to_string();
+        if let Some(version) = manifest_version(&dir) {
+            return version;
         }
     }
     app_version.to_string()
+}
+
+fn manifest_version(dir: &Path) -> Option<String> {
+    let path = dir.join("manifest.json");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 1024 * 1024) {
+        return None;
+    }
+    let bytes = std::fs::read(&path).ok()?;
+    let manifest = serde_json::from_slice::<Value>(&bytes).ok()?;
+    manifest
+        .get("version")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && v.len() <= MAX_VERSION)
+        .map(str::to_string)
+}
+
+fn browser_name(browser: BrowserId) -> &'static str {
+    match browser {
+        BrowserId::Chrome => "Chrome",
+        BrowserId::Edge => "Edge",
+        BrowserId::Search => "Search",
+    }
+}
+
+/// Version for the browser named in `hello`, falling back to `fallback` when that folder has no
+/// manifest (one browser can lag behind another during an update).
+pub fn extension_version_for(data: &Path, browser: Option<BrowserId>, fallback: &str) -> String {
+    if let Some(browser) = browser {
+        let dir = data.join("browser").join("extension").join(format!("Paper Writer for {}", browser_name(browser)));
+        if let Some(version) = manifest_version(&dir) {
+            return version;
+        }
+    }
+    fallback.to_string()
 }
 
 /// Run the helper loop until stdin closes. An unknown caller is refused before anything is read
@@ -148,6 +177,7 @@ struct WatchJob<W: Write + Send + 'static> {
     seq: u32,
     item: String,
     request_id: String,
+    request: InboxRequest,
     prior: Option<Vec<u8>>,
     cancel: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
@@ -185,33 +215,40 @@ impl<W: Write + Send + 'static> Runtime<W> {
                 }
                 Frame::Message(buf) => buf,
             };
-            let request: Request = match serde_json::from_slice(&buf) {
-                Ok(request) => request,
+            let value: Value = match serde_json::from_slice(&buf) {
+                Ok(value) => value,
                 Err(e) => {
-                    let seq = serde_json::from_slice::<Value>(&buf)
-                        .ok()
-                        .and_then(|v| v.get("seq").and_then(Value::as_u64))
-                        .and_then(|n| u32::try_from(n).ok())
-                        .unwrap_or(0);
                     tracing::warn!(error = %e, "browser helper: bad message");
-                    self.out.send(&reply(seq, failure_body(Failure::bad("Bad message"))))?;
+                    self.out.send(&reply(0, failure_body(Failure::bad("Bad message"))))?;
                     continue;
                 }
             };
-            let seq = request.seq;
-            if request.protocol != PROTOCOL {
+            let seq = value.get("seq").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+            if let Some(protocol) = value.get("protocol").and_then(Value::as_u64)
+                && protocol != u64::from(PROTOCOL)
+            {
                 self.out.send(&reply(
                     seq,
                     failure_body(Failure::new(ErrorCode::WrongVersion, "Restart your browser to finish the update")),
                 ))?;
                 continue;
             }
+            let request: Request = match serde_json::from_value(value) {
+                Ok(request) => request,
+                Err(e) => {
+                    tracing::warn!(error = %e, "browser helper: bad message");
+                    self.out.send(&reply(seq, failure_body(Failure::bad("Bad message"))))?;
+                    continue;
+                }
+            };
+            let seq = request.seq;
             match request.body {
                 RequestBody::Hello { browser, extension_version } => {
                     if extension_version.is_empty() || extension_version.len() > MAX_VERSION {
                         self.out.send(&reply(seq, failure_body(Failure::bad("Invalid extension version"))))?;
                         continue;
                     }
+                    let version = extension_version_for(&self.host.data, browser, &self.host.extension_version);
                     if let Some(browser) = browser {
                         let seen = Seen { browser, extension_version, at: Utc::now() };
                         if let Err(e) = self.inbox.write_seen(&seen) {
@@ -227,7 +264,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                     let state = HelloReply {
                         protocol: PROTOCOL,
                         app_version: self.host.app_version.clone(),
-                        extension_version: self.host.extension_version.clone(),
+                        extension_version: version,
                         app_running: self.inbox.app_running(),
                         projects: facts.projects,
                         project: facts.project,
@@ -263,15 +300,19 @@ impl<W: Write + Send + 'static> Runtime<W> {
                     }
                     let result = self.inbox.result(&item);
                     let result_time = self.inbox.result_modified(&item);
-                    let pending_time = self.inbox.pending_item_time(&item);
+                    let pending = self.inbox.newest_request_for(&item);
                     // A pending request makes an older result stale: report the request state.
-                    let fresh_result =
-                        pending_time.is_none_or(|pending| result_time.is_some_and(|written| written >= pending));
+                    let fresh_result = pending
+                        .as_ref()
+                        .is_none_or(|(_, pending_time)| result_time.is_some_and(|written| written >= *pending_time));
                     let state = if let Some(state) = result.filter(|_| fresh_result) {
                         Some(state)
-                    } else if pending_time.is_some() {
-                        let phase = if self.inbox.app_running() { Phase::Working } else { Phase::Waiting };
-                        Some(ItemState::new(&item, phase))
+                    } else if let Some((request, _)) = pending {
+                        let mut state = waiting_state(&self.inbox, &item, &request);
+                        if self.inbox.app_running() {
+                            state.phase = Phase::Working;
+                        }
+                        Some(state)
                     } else {
                         None
                     };
@@ -339,6 +380,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
         staged: Option<PathBuf>,
     ) -> io::Result<()> {
         let prior = self.inbox.result_bytes(&item);
+        let request_state = request.clone();
         match self.inbox.submit(&request, staged) {
             Ok(request_id) => {
                 if self.inbox.app_running() {
@@ -353,6 +395,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                         seq,
                         item: item.clone(),
                         request_id,
+                        request: request_state,
                         prior,
                         cancel,
                         stop: self.stop.clone(),
@@ -367,7 +410,8 @@ impl<W: Write + Send + 'static> Runtime<W> {
                         }
                     }
                 } else {
-                    self.out.send(&reply(seq, ReplyBody::Item(ItemState::new(item, Phase::Waiting))))?;
+                    let state = waiting_state(&self.inbox, &item, &request_state);
+                    self.out.send(&reply(seq, ReplyBody::Item(state)))?;
                 }
             }
             Err(e) => {
@@ -379,14 +423,42 @@ impl<W: Write + Send + 'static> Runtime<W> {
     }
 }
 
+/// The answer the helper itself gives when a request is waiting for the app: Undo says `undone`;
+/// Save and Move carry the project from `state.json` (the given one, else the last opened).
+fn waiting_state(inbox: &Inbox, item: &str, request: &InboxRequest) -> ItemState {
+    let mut state = ItemState::new(item, Phase::Waiting);
+    match request {
+        InboxRequest::Undo { .. } => state.outcome = Some(Outcome::Undone),
+        InboxRequest::Save(save) => state.project = project_from_facts(inbox, save.project.as_deref()),
+        InboxRequest::Move { project, .. } => state.project = project_from_facts(inbox, Some(project)),
+        InboxRequest::Show { .. } => {}
+    }
+    state
+}
+
+fn project_from_facts(inbox: &Inbox, given: Option<&str>) -> Option<PanelProject> {
+    let facts = inbox.facts();
+    let find = |id: &str| facts.projects.iter().find(|p| p.id == id).cloned();
+    given.and_then(find).or_else(|| facts.project.as_deref().and_then(find))
+}
+
 /// Poll `results/<item>.json` without blocking the read loop. A result written before this request
 /// is not an answer to it: report only a changed result, or the result once the request left the
 /// inbox (the app writes the result before it deletes the request).
 fn watch<W: Write + Send + 'static>(job: WatchJob<W>) {
-    let WatchJob { inbox, out, seq, item, request_id, prior, cancel, stop } = job;
+    let WatchJob { inbox, out, seq, item, request_id, request, prior, cancel, stop } = job;
     let mut baseline = prior;
     loop {
-        if stop.load(Ordering::SeqCst) || cancel.load(Ordering::SeqCst) {
+        if stop.load(Ordering::SeqCst) {
+            return;
+        }
+        if cancel.load(Ordering::SeqCst) {
+            // A newer request replaced this watcher: still give this seq its last answer.
+            let state = match inbox.result(&item) {
+                Some(state) if matches!(state.phase, Phase::Done | Phase::Failed | Phase::Waiting) => state,
+                _ => waiting_state(&inbox, &item, &request),
+            };
+            let _ = out.send(&reply(seq, ReplyBody::Item(state)));
             return;
         }
         let running = inbox.app_running();
@@ -413,11 +485,13 @@ fn watch<W: Write + Send + 'static>(job: WatchJob<W>) {
                 return;
             }
             if !running {
-                let _ = out.send(&reply(seq, ReplyBody::Item(ItemState::new(&item, Phase::Waiting))));
+                let state = waiting_state(&inbox, &item, &request);
+                let _ = out.send(&reply(seq, ReplyBody::Item(state)));
                 return;
             }
         } else if !running {
-            let _ = out.send(&reply(seq, ReplyBody::Item(ItemState::new(&item, Phase::Waiting))));
+            let state = waiting_state(&inbox, &item, &request);
+            let _ = out.send(&reply(seq, ReplyBody::Item(state)));
             return;
         }
         thread::sleep(POLL);
@@ -515,12 +589,25 @@ struct Upload {
     dir: PathBuf,
     next_n: u32,
     bytes: u64,
+    header: bool,
 }
 
 struct Uploads {
     map: HashMap<String, Upload>,
     max_pdf: u64,
     max_piece: usize,
+}
+
+fn has_pdf_header(bytes: &[u8]) -> bool {
+    let window = &bytes[..bytes.len().min(PDF_HEADER_WINDOW)];
+    window.windows(PDF_MAGIC.len()).any(|w| w == PDF_MAGIC)
+}
+
+fn file_has_pdf_header(path: &Path, total: u64) -> io::Result<bool> {
+    let mut file = std::fs::File::open(path)?;
+    let mut window = vec![0u8; total.min(PDF_HEADER_WINDOW as u64) as usize];
+    file.read_exact(&mut window)?;
+    Ok(has_pdf_header(&window))
 }
 
 impl Uploads {
@@ -535,7 +622,11 @@ impl Uploads {
         if n == 0 {
             self.discard(item);
             let decoded = self.decode_piece(data)?;
-            if !decoded.starts_with(b"%PDF-") {
+            if decoded.is_empty() {
+                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
+            }
+            let header = has_pdf_header(&decoded);
+            if !header && decoded.len() >= PDF_HEADER_WINDOW {
                 return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
             }
             let dir = inbox.stage().map_err(|e| {
@@ -548,7 +639,7 @@ impl Uploads {
                 return Err(Failure::internal("Could not save the PDF"));
             }
             let bytes = decoded.len() as u64;
-            self.map.insert(item.to_string(), Upload { dir, next_n: 1, bytes });
+            self.map.insert(item.to_string(), Upload { dir, next_n: 1, bytes, header });
             return Ok(());
         }
         let (expected, current_bytes) =
@@ -572,9 +663,25 @@ impl Uploads {
             tracing::warn!(error = %e, "browser helper: could not append piece");
             return Err(Failure::internal("Could not save the PDF"));
         }
+        drop(file);
+        let mut header = self.map.get(item).is_some_and(|u| u.header);
+        if !header {
+            let found = file_has_pdf_header(&dir.join("paper.pdf"), total).map_err(|e| {
+                self.discard(item);
+                tracing::warn!(error = %e, "browser helper: could not check PDF header");
+                Failure::internal("Could not save the PDF")
+            })?;
+            if found {
+                header = true;
+            } else if total >= PDF_HEADER_WINDOW as u64 {
+                self.discard(item);
+                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
+            }
+        }
         if let Some(upload) = self.map.get_mut(item) {
             upload.next_n = expected.checked_add(1).ok_or_else(|| Failure::bad("Too many PDF pieces"))?;
             upload.bytes = total;
+            upload.header = header;
         }
         Ok(())
     }
@@ -584,7 +691,8 @@ impl Uploads {
         if data.len() > max_b64 {
             return Err(Failure::too_large("PDF piece is too large"));
         }
-        let decoded = decode_base64(data).map_err(|_| Failure::bad("Invalid PDF piece"))?;
+        let decoded =
+            base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| Failure::bad("Invalid PDF piece"))?;
         if decoded.len() > self.max_piece {
             return Err(Failure::too_large("PDF piece is too large"));
         }
@@ -592,7 +700,8 @@ impl Uploads {
     }
 
     fn pdf_ready(&self, item: &str, bytes: u32) -> bool {
-        self.map.get(item).is_some_and(|u| u.bytes == bytes as u64 && u.next_n >= 1)
+        bytes > 0
+            && self.map.get(item).is_some_and(|u| u.header && u.bytes == bytes as u64 && u.bytes > 0 && u.next_n >= 1)
     }
 
     fn take(&mut self, item: &str) -> Option<Upload> {
@@ -661,49 +770,6 @@ fn check_opt(field: &str, value: &Option<String>, max: usize) -> Result<(), Fail
         Some(value) => check_str(field, value, max),
         None => Ok(()),
     }
-}
-
-/// Strict standard base64 (with padding), no whitespace.
-fn decode_base64(s: &str) -> Result<Vec<u8>, ()> {
-    let bytes = s.as_bytes();
-    if !bytes.len().is_multiple_of(4) {
-        return Err(());
-    }
-    let value = |c: u8| -> Result<u32, ()> {
-        match c {
-            b'A'..=b'Z' => Ok(u32::from(c - b'A')),
-            b'a'..=b'z' => Ok(u32::from(c - b'a') + 26),
-            b'0'..=b'9' => Ok(u32::from(c - b'0') + 52),
-            b'+' => Ok(62),
-            b'/' => Ok(63),
-            _ => Err(()),
-        }
-    };
-    let mut out = Vec::with_capacity(bytes.len() / 4 * 3);
-    let chunks = bytes.len() / 4;
-    for (i, chunk) in bytes.chunks(4).enumerate() {
-        let last = i + 1 == chunks;
-        let pad = if last { chunk.iter().rev().take_while(|&&c| c == b'=').count() } else { 0 };
-        if pad > 2 {
-            return Err(());
-        }
-        if !last && chunk.contains(&b'=') {
-            return Err(());
-        }
-        let data = 4 - pad;
-        if (pad == 1 && data != 3) || (pad == 2 && data != 2) {
-            return Err(());
-        }
-        let mut acc = 0u32;
-        for (j, &c) in chunk.iter().take(data).enumerate() {
-            acc |= value(c)? << (18 - 6 * j);
-        }
-        let count = data * 6 / 8;
-        for k in 0..count {
-            out.push((acc >> (16 - 8 * k)) as u8);
-        }
-    }
-    Ok(out)
 }
 
 #[cfg(test)]
@@ -844,6 +910,13 @@ mod tests {
         }
     }
 
+    fn item_state(reply: &Reply) -> Option<&ItemState> {
+        match &reply.body {
+            ReplyBody::Item(state) => Some(state),
+            _ => None,
+        }
+    }
+
     struct Client {
         writer: std::io::PipeWriter,
         replies: Receiver<Reply>,
@@ -977,6 +1050,20 @@ mod tests {
     }
 
     #[test]
+    fn another_protocol_is_wrong_version_even_when_the_body_is_unknown() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut input = frame_bytes(br#"{"protocol":2,"seq":4,"body":{"type":"future-thing"}}"#);
+        input.extend(frame_bytes(br#"{"protocol":0,"seq":5}"#));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert_eq!(replies.len(), 2);
+        assert_eq!(replies[0].re, 4);
+        assert_eq!(error_code(&replies[0]), Some(ErrorCode::WrongVersion));
+        assert_eq!(replies[1].re, 5);
+        assert_eq!(error_code(&replies[1]), Some(ErrorCode::WrongVersion));
+    }
+
+    #[test]
     fn message_size_limit_ends_cleanly() {
         let dir = tempfile::tempdir().unwrap();
         let mut input = ((MAX_MESSAGE + 1) as u32).to_ne_bytes().to_vec();
@@ -1041,6 +1128,46 @@ mod tests {
         std::fs::create_dir_all(base.join("Other")).unwrap();
         std::fs::write(base.join("Other").join("manifest.json"), br#"{"version":"9.9.9"}"#).unwrap();
         assert_eq!(extension_version(dir.path(), "0.10.0"), "1.2.3");
+    }
+
+    #[test]
+    fn hello_uses_the_extension_version_of_the_named_browser() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("browser").join("extension");
+        for (name, version) in [
+            ("Paper Writer for Chrome", "1.0.0"),
+            ("Paper Writer for Edge", "2.0.0"),
+            ("Paper Writer for Search", "3.0.0"),
+        ] {
+            std::fs::create_dir_all(base.join(name)).unwrap();
+            std::fs::write(base.join(name).join("manifest.json"), format!(r#"{{"version":"{version}"}}"#)).unwrap();
+        }
+        let mut input = frame_request(&hello_for(1, BrowserId::Chrome, "9.0.0"));
+        input.extend(frame_request(&hello_for(2, BrowserId::Edge, "9.0.0")));
+        input.extend(frame_request(&hello_for(3, BrowserId::Search, "9.0.0")));
+        input.extend(frame_request(&Request {
+            protocol: PROTOCOL,
+            seq: 4,
+            body: RequestBody::Hello { browser: None, extension_version: "9.0.0".into() },
+        }));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        let versions: Vec<&str> = replies
+            .iter()
+            .map(|r| match &r.body {
+                ReplyBody::Hello(hello) => hello.extension_version.as_str(),
+                _ => panic!("hello reply: {r:?}"),
+            })
+            .collect();
+        assert_eq!(versions, vec!["1.0.0", "2.0.0", "3.0.0", "0.10.1"]);
+
+        // A named browser whose folder is missing falls back to the host's version.
+        std::fs::remove_dir_all(base.join("Paper Writer for Edge")).unwrap();
+        let (replies, result) =
+            serve_bytes(dir.path(), &caller(), frame_request(&hello_for(1, BrowserId::Edge, "9.0.0")));
+        result.unwrap();
+        let ReplyBody::Hello(hello) = &replies[0].body else { panic!() };
+        assert_eq!(hello.extension_version, "0.10.1");
     }
 
     #[test]
@@ -1127,7 +1254,7 @@ mod tests {
         requests.push(Request {
             protocol: PROTOCOL,
             seq: 23,
-            body: RequestBody::Piece { item: item.clone(), n: 0, data: encode_b64(b"not a pdf") },
+            body: RequestBody::Piece { item: item.clone(), n: 0, data: encode_b64(&vec![b'x'; PDF_HEADER_WINDOW]) },
         });
         requests.push(Request {
             protocol: PROTOCOL,
@@ -1178,7 +1305,7 @@ mod tests {
                 extension_version: "x".repeat(MAX_VERSION + 1),
             },
         }));
-        input.extend(frame_request(&piece(5, &other_item, 0, b"not a pdf")));
+        input.extend(frame_request(&piece(5, &other_item, 0, &vec![b'x'; PDF_HEADER_WINDOW])));
         input.extend(frame_request(&piece(6, &other_item, 1, b"tail")));
         let (replies, result) = serve_bytes(dir.path(), &caller(), input);
         result.unwrap();
@@ -1275,6 +1402,97 @@ mod tests {
     }
 
     #[test]
+    fn pdf_header_is_accepted_in_the_first_1024_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+
+        // Leading bytes before %PDF- work.
+        let item = item_id();
+        let pdf = b"junk-before-%PDF-1.4";
+        let mut input = frame_request(&piece(1, &item, 0, pdf));
+        input.extend(frame_request(&save_with_pdf(2, &item, pdf.len() as u32)));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert!(matches!(replies[0].body, ReplyBody::Ok));
+        assert_eq!(item_phase(&replies[1]), Some(Phase::Waiting));
+        assert_eq!(std::fs::read(inbox.waiting()[0].pdf.as_ref().unwrap()).unwrap(), pdf);
+
+        // Header split across pieces within the first 1024 bytes.
+        let item2 = item_id();
+        let first = vec![b'a'; 1000];
+        let second = b"%PDF-1.7";
+        let mut input = frame_request(&piece(1, &item2, 0, &first));
+        input.extend(frame_request(&piece(2, &item2, 1, second)));
+        input.extend(frame_request(&save_with_pdf(3, &item2, (first.len() + second.len()) as u32)));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert!(matches!(replies[0].body, ReplyBody::Ok));
+        assert!(matches!(replies[1].body, ReplyBody::Ok));
+        assert_eq!(item_phase(&replies[2]), Some(Phase::Waiting));
+
+        // Header after the window is not accepted.
+        let item3 = item_id();
+        let mut beyond = vec![b'a'; PDF_HEADER_WINDOW];
+        beyond.extend_from_slice(b"%PDF-1.4");
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&piece(1, &item3, 0, &beyond)));
+        result.unwrap();
+        assert_eq!(error_code(&replies[0]), Some(ErrorCode::NotAPdf));
+        assert!(staging_is_empty(dir.path()));
+
+        // No header within the first 1024 bytes across pieces: rejected when the window is full.
+        let item4 = item_id();
+        let mut input = frame_request(&piece(1, &item4, 0, &vec![b'a'; 500]));
+        input.extend(frame_request(&piece(2, &item4, 1, &vec![b'b'; 524])));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert!(matches!(replies[0].body, ReplyBody::Ok));
+        assert_eq!(error_code(&replies[1]), Some(ErrorCode::NotAPdf));
+        assert!(staging_is_empty(dir.path()));
+
+        // A short non-PDF is not ready to save.
+        let item5 = item_id();
+        let mut input = frame_request(&piece(1, &item5, 0, b"short"));
+        input.extend(frame_request(&save_with_pdf(2, &item5, 5)));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert!(matches!(replies[0].body, ReplyBody::Ok));
+        assert_eq!(error_code(&replies[1]), Some(ErrorCode::BadMessage));
+
+        // Empty piece 0 and empty PDF are refused.
+        let item6 = item_id();
+        let mut input = frame_request(&piece(1, &item6, 0, b""));
+        input.extend(frame_request(&save_with_pdf(2, &item6, 0)));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert_eq!(error_code(&replies[0]), Some(ErrorCode::NotAPdf));
+        assert_eq!(error_code(&replies[1]), Some(ErrorCode::BadMessage));
+        assert!(staging_is_empty(dir.path()));
+    }
+
+    #[test]
+    fn base64_pieces_are_strict_standard() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = item_id();
+        let valid = encode_b64(b"%PDF-1.4");
+        let mut input = frame_request(&Request {
+            protocol: PROTOCOL,
+            seq: 1,
+            body: RequestBody::Piece { item: item.clone(), n: 0, data: format!("{valid}\n") },
+        });
+        input.extend(frame_request(&Request {
+            protocol: PROTOCOL,
+            seq: 2,
+            body: RequestBody::Piece { item: item.clone(), n: 0, data: "JVBERi0xLjQ_".into() },
+        }));
+        input.extend(frame_request(&piece(3, &item, 0, b"%PDF-1.4")));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert_eq!(error_code(&replies[0]), Some(ErrorCode::BadMessage));
+        assert_eq!(error_code(&replies[1]), Some(ErrorCode::BadMessage));
+        assert!(matches!(replies[2].body, ReplyBody::Ok));
+    }
+
+    #[test]
     fn status_moves_and_undo_work_without_an_app() {
         let dir = tempfile::tempdir().unwrap();
         let inbox = Inbox::new(dir.path());
@@ -1344,6 +1562,141 @@ mod tests {
     }
 
     #[test]
+    fn waiting_answers_carry_outcome_and_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let p1 = PanelProject { id: "p1".into(), title: "Thesis".into() };
+        let p2 = PanelProject { id: "p2".into(), title: "Other".into() };
+        inbox.write_facts(&AppFacts { projects: vec![p1.clone(), p2.clone()], project: Some("p1".into()) }).unwrap();
+
+        // Save without a project uses the last opened one.
+        let item = item_id();
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&save(1, &item)));
+        result.unwrap();
+        let state = item_state(&replies[0]).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.project, Some(p1.clone()));
+        assert_eq!(state.outcome, None);
+
+        // Save with a given project uses it.
+        let item2 = item_id();
+        let mut given = save_request(&item2);
+        given.project = Some("p2".into());
+        let request = Request { protocol: PROTOCOL, seq: 2, body: RequestBody::Save(Box::new(given)) };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&request));
+        result.unwrap();
+        assert_eq!(item_state(&replies[0]).unwrap().project, Some(p2.clone()));
+
+        // Move carries its project.
+        let item3 = item_id();
+        let request = Request {
+            protocol: PROTOCOL,
+            seq: 3,
+            body: RequestBody::Move { item: item3.clone(), project: "p2".into() },
+        };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&request));
+        result.unwrap();
+        assert_eq!(item_state(&replies[0]).unwrap().project, Some(p2.clone()));
+
+        // Undo says undone.
+        let item4 = item_id();
+        let request = Request { protocol: PROTOCOL, seq: 4, body: RequestBody::Undo { item: item4.clone() } };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&request));
+        result.unwrap();
+        let state = item_state(&replies[0]).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.outcome, Some(Outcome::Undone));
+        assert_eq!(state.project, None);
+
+        // Status: the newest pending request of the item decides.
+        thread::sleep(Duration::from_millis(20));
+        let undo = Request { protocol: PROTOCOL, seq: 5, body: RequestBody::Undo { item: item.clone() } };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&undo));
+        result.unwrap();
+        assert_eq!(item_state(&replies[0]).unwrap().outcome, Some(Outcome::Undone));
+        let status = Request { protocol: PROTOCOL, seq: 6, body: RequestBody::Status { item: item.clone() } };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&status));
+        result.unwrap();
+        let state = item_state(&replies[0]).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.outcome, Some(Outcome::Undone));
+
+        thread::sleep(Duration::from_millis(20));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&save(7, &item)));
+        result.unwrap();
+        assert_eq!(item_state(&replies[0]).unwrap().outcome, None);
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&status));
+        result.unwrap();
+        let state = item_state(&replies[0]).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.outcome, None);
+        assert_eq!(state.project, Some(p1));
+    }
+
+    #[test]
+    fn newer_request_gives_the_old_watcher_one_final_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let project = PanelProject { id: "p1".into(), title: "Thesis".into() };
+        inbox.write_facts(&AppFacts { projects: vec![project.clone()], project: Some("p1".into()) }).unwrap();
+        let item = item_id();
+        let running = inbox.hold().unwrap();
+        let mut client = Client::spawn(dir.path(), host_for(dir.path()), &caller());
+        client.send(&save(1, &item));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().is_empty() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(inbox.waiting().len(), 1);
+
+        // The newer request replaces the watcher; seq 1 still gets one last answer.
+        client.send(&save(2, &item));
+        let reply = client.expect(Duration::from_secs(2));
+        assert_eq!(reply.re, 1);
+        let state = item_state(&reply).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.project, Some(project));
+
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().len() < 2 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let requests = inbox.waiting();
+        assert_eq!(requests.len(), 2);
+        inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
+        inbox.finish(&requests[0].id).unwrap();
+        inbox.finish(&requests[1].id).unwrap();
+        let reply = client.expect(Duration::from_secs(2));
+        assert_eq!(reply.re, 2);
+        assert_eq!(item_phase(&reply), Some(Phase::Done));
+        assert!(client.next(Duration::from_millis(250)).is_none(), "old seq answered exactly once");
+        drop(running);
+        client.close().unwrap();
+    }
+
+    #[test]
+    fn cancelled_watcher_sends_the_current_result_when_one_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = item_id();
+        inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
+        let running = inbox.hold().unwrap();
+        let mut client = Client::spawn(dir.path(), host_for(dir.path()), &caller());
+        client.send(&save(1, &item));
+        assert!(client.next(Duration::from_millis(250)).is_none());
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().is_empty() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        client.send(&save(2, &item));
+        let reply = client.expect(Duration::from_secs(2));
+        assert_eq!(reply.re, 1);
+        assert_eq!(item_phase(&reply), Some(Phase::Done), "current item state answers the old seq");
+        drop(running);
+        client.close().unwrap();
+    }
+
+    #[test]
     fn stale_result_is_not_the_new_answer() {
         let dir = tempfile::tempdir().unwrap();
         let inbox = Inbox::new(dir.path());
@@ -1400,6 +1753,8 @@ mod tests {
     fn app_quit_mid_save_answers_waiting_and_keeps_the_request() {
         let dir = tempfile::tempdir().unwrap();
         let inbox = Inbox::new(dir.path());
+        let project = PanelProject { id: "p1".into(), title: "Thesis".into() };
+        inbox.write_facts(&AppFacts { projects: vec![project.clone()], project: Some("p1".into()) }).unwrap();
         let item = item_id();
         inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
         let running = inbox.hold().unwrap();
@@ -1411,10 +1766,29 @@ mod tests {
         assert_eq!(item_phase(&client.expect(Duration::from_secs(2))), Some(Phase::Working));
         drop(running);
         let reply = client.expect(Duration::from_secs(2));
-        assert_eq!(item_phase(&reply), Some(Phase::Waiting));
+        let state = item_state(&reply).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.project, Some(project), "waiting save carries its project");
         assert!(client.next(Duration::from_millis(250)).is_none());
         assert_eq!(inbox.waiting().len(), 1, "request stays for the next start");
         assert_eq!(inbox.waiting()[0].id, request_id);
+        client.close().unwrap();
+    }
+
+    #[test]
+    fn app_quit_mid_undo_answers_waiting_with_outcome_undone() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = item_id();
+        let running = inbox.hold().unwrap();
+        let mut client = Client::spawn(dir.path(), host_for(dir.path()), &caller());
+        client.send(&Request { protocol: PROTOCOL, seq: 1, body: RequestBody::Undo { item: item.clone() } });
+        drop(running);
+        let reply = client.expect(Duration::from_secs(2));
+        let state = item_state(&reply).unwrap();
+        assert_eq!(state.phase, Phase::Waiting);
+        assert_eq!(state.outcome, Some(Outcome::Undone));
+        assert_eq!(inbox.waiting().len(), 1);
         client.close().unwrap();
     }
 
