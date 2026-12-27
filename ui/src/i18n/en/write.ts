@@ -77,6 +77,7 @@ export const write = {
   "write.prompt.create": "Create",
   "write.prompt.newChapterHint": "Creates chapters/NN-title.typ and adds it to main.typ.",
   "write.prompt.newSectionHint": "Creates chapters/NN-title.tex and adds it to main.tex.",
+  "write.prompt.newTypstSectionHint": "Creates chapters/NN-title.typ and adds it to main.typ.",
   "write.prompt.enterTitle": "Enter a title.",
   "write.failure.addFigure": "Couldn’t add the figure",
   "write.figure.added": "Added {path}",

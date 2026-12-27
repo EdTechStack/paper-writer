@@ -7289,6 +7289,7 @@ version = "0.10.0"
 dependencies = [
  "chrono",
  "dunce",
+ "engine-protocol",
  "insta",
  "latex-tools",
  "pdf",

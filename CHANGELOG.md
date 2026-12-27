@@ -6,6 +6,10 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Blank Typst** template: start a one-page Typst document without a title page or table of contents.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

@@ -492,7 +492,9 @@ function Manuscript(props: { projectId: string }) {
       placeholder: section ? t("write.prompt.sectionTitle") : t("write.prompt.chapterTitle"),
       confirm: t("write.prompt.create"),
       anchor,
-      hint: section ? t("write.prompt.newSectionHint") : t("write.prompt.newChapterHint"),
+      hint: section
+        ? t(latex() ? "write.prompt.newSectionHint" : "write.prompt.newTypstSectionHint")
+        : t("write.prompt.newChapterHint"),
       submit: async (title) => {
         if (!title) return t("write.prompt.enterTitle");
         const r = await call(commands.outlineCreateChapter(pid, title));

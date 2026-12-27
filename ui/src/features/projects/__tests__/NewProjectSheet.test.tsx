@@ -16,7 +16,7 @@ import {
   validate,
 } from "../newProjectForm";
 import { openNewProject } from "../newProjectRequest";
-import { bootstrapFixture, COUNTS, DEMO, LATEX_TEMPLATES, project, SEED_NOW, TEMPLATES } from "./fixtures";
+import { bootstrapFixture, COUNTS, DEMO, LATEX_TEMPLATES, project, SEED_NOW, TEMPLATES, TYPST_BLANK } from "./fixtures";
 
 const ACCOUNT = { login: "lenahoffmann", name: "Lena Hoffmann", avatar_url: null, needs_reconnect: false };
 const BROWSER = {
@@ -238,6 +238,33 @@ describe("00C sheet", () => {
         template_id: "plain-report",
         template_variant: null,
       }),
+    );
+  });
+
+  it("lists Blank Typst for papers and creates with it", async () => {
+    resetTemplatesCacheForTests();
+    mockCommands({
+      templates_list: () => [...TEMPLATES, TYPST_BLANK],
+      templates_match_university: () => MATCH,
+      projects_list: () => ({ projects: DEMO, counts: COUNTS }),
+      projects_create: (a) => {
+        created.push((a as { params: CreateProjectParams }).params);
+        return project({ id: "new1", title: (a as { params: CreateProjectParams }).params.title });
+      },
+    });
+    render(() => <NewProjectSheet />);
+    openNewProjectSheet();
+    await screen.findByText("Uni Münster");
+    fireEvent.click(screen.getByRole("radio", { name: /^Paper$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Template: Plain Report" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Blank Typst/ }));
+    expect(screen.getByRole("button", { name: "Template: Blank Typst" })).toBeInTheDocument();
+    fireEvent.input(screen.getByRole("textbox", { name: "What’s the working title?" }), {
+      target: { value: "One page" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(created.at(-1)).toMatchObject({ kind: "paper", engine: "typst", template_id: "typst-blank", template_variant: null }),
     );
   });
 

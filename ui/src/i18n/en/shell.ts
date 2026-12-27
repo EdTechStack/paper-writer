@@ -567,6 +567,7 @@ export const shell = {
   "shell.templates.preview.author": "Author Name",
   "shell.templates.preview.abstract": "Abstract",
   "shell.templates.preview.reportTitle": "Report Title",
+  "shell.templates.preview.blankTitle": "Title",
   "shell.templates.preview.reportByline": "Author Name · 7 November 2026",
   "shell.templates.preview.introduction": "1 Introduction",
   "shell.templates.preview.method": "2 Method",

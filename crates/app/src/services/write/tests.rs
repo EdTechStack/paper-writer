@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use components::{ComponentsManager, ManagerConfig};
+use tw_core::profile::Profile;
+use tw_core::project::{CreateProjectParams, EngineKind, Language, Project, ProjectFiles, ProjectKind};
 use tw_core::settings::{EditorSettings, LivePreview};
 use tw_core::{ErrorKind, ProjectId};
 
@@ -755,4 +757,67 @@ async fn latex_chapter_rename_move_delete_edit_the_main_file() {
     s.delete_chapter("chapters/02-approach.tex").await.unwrap();
     let main = std::fs::read_to_string(t.path().join("p/main.tex")).unwrap();
     assert!(!main.contains("02-approach"), "{main}");
+}
+
+#[tokio::test]
+async fn typst_blank_uses_sections_and_word_count() {
+    let t = tempfile::tempdir().unwrap();
+    let components = t.path().join("components");
+    templates::ensure_builtin(&components).unwrap();
+    let params = CreateProjectParams {
+        title: "One page".into(),
+        kind: ProjectKind::Paper,
+        engine: EngineKind::Typst,
+        template_id: "typst-blank".into(),
+        template_variant: None,
+        field: Some("Computer Science".into()),
+        due: chrono::NaiveDate::from_ymd_opt(2027, 2, 14),
+        language: Language::En,
+        location: None,
+        github: None,
+    };
+    let req = templates::ScaffoldRequest {
+        params: params.clone(),
+        profile: Profile::default(),
+        components_dir: components.clone(),
+    };
+    let sc = templates::scaffold_project(&req).unwrap();
+    let files = ProjectFiles {
+        files: sc.files.into_iter().map(|f| (f.path, f.contents)).collect(),
+        chapters: sc.chapters,
+        template_version: sc.template_version,
+        engine_version: sc.engine_version,
+        main: sc.main,
+        latex: None,
+    };
+    let project = Project::create(&params, files, &t.path().join("Thesis"), chrono::Utc::now()).unwrap();
+    let events = Arc::new(Events::default());
+    let comps = Arc::new(ComponentsManager::new(ManagerConfig::from_env(components)));
+    let s = WriteSession::new(
+        ProjectId::new(),
+        project.root.clone(),
+        events,
+        comps,
+        EditorSettings::default(),
+        tw_core::settings::LatexSettings::default(),
+        None,
+        false,
+        Default::default(),
+    );
+    let o = s.outline().await.unwrap();
+    assert_eq!(o.top_level, 2, "one-page document: top headings are sections");
+    assert_eq!(o.chapters.len(), 1);
+    assert_eq!(o.chapters[0].file, "start.typ");
+    assert!(o.chapters[0].words > 0, "starter paragraph counts");
+    assert_eq!(o.total_words, o.chapters[0].words);
+
+    let created = s.create_chapter("Second").await.unwrap();
+    assert_eq!(created.file, "chapters/02-second.typ");
+    let content = std::fs::read_to_string(project.root.join(&created.file)).unwrap();
+    assert!(content.starts_with("== Second <ch:second>"), "{content}");
+    let main = std::fs::read_to_string(project.root.join("main.typ")).unwrap();
+    assert!(main.contains("#include \"chapters/02-second.typ\""), "{main}");
+    let o = s.outline().await.unwrap();
+    assert_eq!(o.chapters.len(), 2);
+    assert_eq!(o.chapters[1].title, "Second");
 }

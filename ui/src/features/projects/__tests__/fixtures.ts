@@ -138,6 +138,24 @@ export const TEMPLATES: TemplateInfo[] = [
   }),
 ];
 
+/** Blank Typst (Issue 12 §4): the built-in one-page Typst template. */
+export const TYPST_BLANK: TemplateInfo = template({
+  id: "typst-blank",
+  version: "1.0.0",
+  variant: null,
+  name: "Blank Typst",
+  short_name: "Blank Typst",
+  kinds: ["phd-dissertation", "paper", "seminar-report", "masters-thesis", "bachelors-thesis", "expose"],
+  badge: "Built-in",
+  badge_mono: false,
+  unofficial: false,
+  credit: null,
+  universities: [],
+  installed: true,
+  download_size: 0,
+  coming_soon: false,
+});
+
 /** The real LaTeX gallery (templates-tex). */
 export const LATEX_TEMPLATES: TemplateInfo[] = [
   template({

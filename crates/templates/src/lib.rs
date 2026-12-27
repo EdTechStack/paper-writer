@@ -29,5 +29,7 @@ pub const LATEX_THESIS_ID: &str = "latex-thesis";
 pub const ACL_PAPER_ID: &str = "acl-paper";
 pub const IEEE_CONFERENCE_ID: &str = "ieee-conference";
 pub const LATEX_BLANK_ID: &str = "latex-blank";
+/// Blank one-page Typst document (Issue 12 §4).
+pub const TYPST_BLANK_ID: &str = "typst-blank";
 /// Every built-in LaTeX template, in gallery order.
 pub const LATEX_TEMPLATE_IDS: [&str; 4] = [LATEX_THESIS_ID, ACL_PAPER_ID, IEEE_CONFERENCE_ID, LATEX_BLANK_ID];
