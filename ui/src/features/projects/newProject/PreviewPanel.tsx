@@ -8,7 +8,7 @@ import { Spinner } from "~/components";
 import { t } from "~/i18n";
 import type { NewProjectPreview, NewProjectPreviewPage } from "~/ipc/client";
 import type { StepId } from "./model";
-import { flowChips, flowGoToAnswer, flowSource, flowStep, flowTemplate } from "./store";
+import { flowChips, flowGoToAnswer, flowNarrow, flowSource, flowStep, flowTemplate } from "./store";
 import { flowPreview, flowPreviewError, flowPreviewLoading } from "./preview";
 import p from "./PreviewPanel.module.css";
 import s from "./NewProject.module.css";
@@ -17,12 +17,17 @@ import s from "./NewProject.module.css";
 export function choosePreviewPages(
   pages: readonly NewProjectPreviewPage[],
   step: StepId,
+  narrow = false,
 ): { main: NewProjectPreviewPage[]; small: NewProjectPreviewPage[] } {
   const pick = (...keys: string[]) =>
     keys.map((key) => pages.find((page) => page.key === key)).filter((page): page is NewProjectPreviewPage => !!page);
   const first = pages[0];
   if (!first) return { main: [], small: [] };
   if (step === "about") {
+    if (narrow) {
+      const hit = pick("title")[0];
+      return { main: hit ? [hit] : [first], small: [] };
+    }
     const preferred = pick("title", "contents");
     if (preferred.length === 0) return { main: pages.slice(0, 2), small: [] };
     if (preferred.length === 1 && pages.length > 1) {
@@ -38,7 +43,18 @@ export function choosePreviewPages(
   if (step === "fonts") {
     const main = pick("title", "chapter");
     const chosen = main.length > 0 ? main : [first];
-    const small = pages.filter((page) => !chosen.some((c) => c.key === page.key));
+    const order: Record<string, number> = {
+      abstract: 0,
+      contents: 1,
+      "list-of-figures": 2,
+      "list-of-tables": 3,
+      acknowledgements: 4,
+      appendix: 5,
+      declaration: 6,
+    };
+    const small = pages
+      .filter((page) => page.key !== "bibliography" && !chosen.some((c) => c.key === page.key))
+      .sort((a, b) => (order[a.key] ?? 9) - (order[b.key] ?? 9));
     return { main: chosen, small };
   }
   if (step === "where") {
@@ -53,9 +69,9 @@ type ReadyKind = "latex" | "missing" | "engine" | "failed";
 
 function readyKind(pv: NewProjectPreview, engine: string): ReadyKind {
   const reason = (pv.reason ?? "").toLowerCase();
-  if (engine === "latex" || reason.includes("latex")) return "latex";
-  if (reason.includes("not installed")) return "missing";
+  if (reason.includes("not installed yet")) return "missing";
   if (reason.includes("fail")) return "failed";
+  if (engine === "latex" || reason.includes("latex")) return "latex";
   return "engine";
 }
 
@@ -63,7 +79,7 @@ export function ReadyMadeCaption() {
   const pv = () => flowPreview();
   const tpl = () => flowTemplate();
   const kind = () => (pv() && !pv()!.live ? readyKind(pv()!, tpl()?.engine ?? "typst") : null);
-  const name = () => tpl()?.name ?? "";
+  const name = () => tpl()?.short_name || tpl()?.name || "";
   const why = () => {
     switch (kind()) {
       case "latex":
@@ -140,10 +156,11 @@ export function PreviewPanel(props: { step?: StepId; status?: import("solid-js")
   const step = () => props.step ?? flowStep();
   const pv = () => flowPreview();
   const pages = () => pv()?.pages ?? [];
-  const chosen = () => choosePreviewPages(pages(), step());
+  const chosen = () => choosePreviewPages(pages(), step(), flowNarrow());
   const ready = () => !!pv() && !pv()!.live;
 
   const sizeClass = () => {
+    if (flowNarrow() && step() === "about") return p.sizeNarrow;
     if (step() === "about" && chosen().main.length > 1) return p.sizeAbout;
     if (step() === "fonts") return p.sizeFonts;
     if (step() === "where") return ready() ? p.sizeWhereReady : p.sizeWhere;

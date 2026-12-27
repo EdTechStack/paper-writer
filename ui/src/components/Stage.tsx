@@ -58,6 +58,8 @@ export type StageProps = {
   footerClass?: string;
   /** Extra fixed elements (onboarding DeviceCodeSheet). */
   children?: JSX.Element;
+  /** Dev-only data attributes on the root (e.g. `data-narrow` for 18L-narrow). */
+  rootData?: Record<string, string | undefined>;
 };
 
 type Page = { id: string; key: number; leaving: boolean };
@@ -116,7 +118,7 @@ export function Stage(props: StageProps) {
   });
 
   return (
-    <div class={props.classes.root}>
+    <div class={props.classes.root} {...props.rootData}>
       <div class={props.classes.dragStrip} data-tauri-drag-region />
       <Show when={props.back || props.close}>
         <div class={props.classes.backRow}>

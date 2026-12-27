@@ -1,7 +1,7 @@
 /**
- * Contract between features that open the New Project sheet (00C) and the sheet
- * itself (owned by `features/projects`). Onboarding 11G ("Create my project"),
- * the templates gallery (00D) and the ⌘⇧N action all go through here.
+ * Contract between features that open New Project (Issue 11 §8) and the route
+ * itself (owned by `features/projects/newProject`). Onboarding 11G ("Create my
+ * project"), the templates gallery (00D) and the ⌘⇧N action all go through here.
  */
 import { createSignal } from "solid-js";
 import type { EngineKind, GithubBinding, ProjectKind } from "~/ipc/client";
@@ -21,13 +21,13 @@ export type NewProjectPrefill = {
 
 const [pending, setPending] = createSignal<NewProjectPrefill | null>(null);
 
-/** Open the New Project sheet, optionally prefilled. */
+/** Open the New Project route, optionally prefilled. */
 export function openNewProject(prefill?: NewProjectPrefill) {
   setPending(prefill ?? null);
   dispatch("project.new");
 }
 
-/** Called by the sheet when it opens: returns and clears the pending prefill. */
+/** Called by the route when it opens: returns and clears the pending prefill. */
 export function takeNewProjectPrefill(): NewProjectPrefill | null {
   const p = pending();
   setPending(null);

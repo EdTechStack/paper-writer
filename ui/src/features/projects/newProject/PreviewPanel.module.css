@@ -30,6 +30,10 @@
   width: 420px;
   height: 580px;
 }
+.sizeNarrow .pageImg {
+  width: 300px;
+  height: 424px;
+}
 .sizeWhere .pageImg {
   width: 320px;
   height: 452px;
@@ -127,13 +131,24 @@
   opacity: 0.8;
 }
 .answers {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
+  align-self: stretch;
   justify-content: center;
   gap: 6px;
-  width: 720px;
-  max-width: calc(100% - 32px);
+  width: auto;
+  max-width: 720px;
+  margin-inline: auto;
   padding-top: 18px;
+}
+:global([data-narrow]) .answers {
+  max-width: 400px;
+}
+@media (max-width: 1180px) {
+  .answers {
+    max-width: 400px;
+  }
 }
 .answer {
   display: inline-flex;

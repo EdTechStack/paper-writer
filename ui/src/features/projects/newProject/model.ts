@@ -58,10 +58,15 @@ export type FixedStyle = { id: string; name: string; kind: CitationKind };
 export type TemplateMeta = {
   parts: readonly PartKey[];
   defaultParts: readonly PartKey[];
+  /** Parts that are always on and ride along when `parts` is set explicitly. */
+  alwaysParts: readonly string[];
   defaultStyle: string | null;
   fixedStyle: FixedStyle | null;
   /** The template's abstract supports `abstract-languages` (German second abstract). */
   abstracts: boolean;
+  /** Display-only default when the template fixes its font (pdfLaTeX classes). */
+  defaultFont?: string;
+  defaultSize?: number;
 };
 
 const ALL_PART_KEYS: readonly PartKey[] = ALL_PARTS;
@@ -71,10 +76,13 @@ const ALL_PART_KEYS: readonly PartKey[] = ALL_PARTS;
  * style, abstract languages). Imported templates fall back to no parts, no
  * fixed style, no abstract languages.
  */
+const WITH_TOC: readonly string[] = ["toc", "bibliography"];
+
 export const TEMPLATE_META: Record<string, TemplateMeta> = {
   "uni-ms-thesis": {
     parts: ALL_PART_KEYS,
     defaultParts: ["abstract", "declaration"],
+    alwaysParts: WITH_TOC,
     defaultStyle: "ieee",
     fixedStyle: null,
     abstracts: true,
@@ -82,6 +90,7 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
   "plain-report": {
     parts: ["abstract", "list-of-figures", "list-of-tables", "appendix"],
     defaultParts: ["abstract"],
+    alwaysParts: WITH_TOC,
     defaultStyle: "ieee",
     fixedStyle: null,
     abstracts: false,
@@ -89,6 +98,7 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
   "latex-thesis": {
     parts: ALL_PART_KEYS,
     defaultParts: ["abstract", "declaration"],
+    alwaysParts: WITH_TOC,
     defaultStyle: "authoryear",
     fixedStyle: null,
     abstracts: false,
@@ -96,24 +106,33 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
   "latex-blank": {
     parts: [],
     defaultParts: [],
+    alwaysParts: [],
     defaultStyle: null,
     // The blank LaTeX class writes no citation style and has no style slot.
     fixedStyle: { id: "__none__", name: "No citations", kind: "numeric" },
     abstracts: false,
+    defaultFont: "Latin Modern Roman",
+    defaultSize: 10,
   },
   "acl-paper": {
     parts: [],
     defaultParts: [],
+    alwaysParts: [],
     defaultStyle: null,
     fixedStyle: { id: "plainnat", name: "ACL", kind: "author-date" },
     abstracts: false,
+    defaultFont: "Libertinus Serif",
+    defaultSize: 10,
   },
   "ieee-conference": {
     parts: [],
     defaultParts: [],
+    alwaysParts: [],
     defaultStyle: null,
     fixedStyle: { id: "ieee", name: "IEEE", kind: "numeric" },
     abstracts: false,
+    defaultFont: "Libertinus Serif",
+    defaultSize: 10,
   },
 };
 
@@ -121,6 +140,7 @@ export const metaFor = (templateId: string): TemplateMeta =>
   TEMPLATE_META[templateId] ?? {
     parts: [],
     defaultParts: [],
+    alwaysParts: [],
     defaultStyle: null,
     fixedStyle: null,
     abstracts: false,
@@ -134,7 +154,10 @@ export type TemplateCaps = {
   kinds: ProjectKind[];
   parts: readonly PartKey[];
   defaultParts: readonly PartKey[];
+  alwaysParts: readonly string[];
   fixedStyle: FixedStyle | null;
+  defaultFont: string | null;
+  defaultSize: number | null;
   defaultStyle: string | null;
   abstracts: boolean;
   fixedFontReason: string | null;
@@ -170,7 +193,7 @@ export type Answers = {
   /** `null` = the template's default size. */
   bodySize: number | null;
   /** `null` = the template's default parts. Explicit switched-on part keys otherwise. */
-  parts: PartKey[] | null;
+  parts: string[] | null;
   /** `null` = the default style (Settings › Citations, else the template's). */
   citationStyle: string | null;
   /** `null` = the settings default folder. */
@@ -197,7 +220,10 @@ export function capsFor(tpl: TemplateInfo, fonts: FontsList | null): TemplateCap
     kinds: tpl.kinds,
     parts: meta.parts,
     defaultParts: meta.defaultParts,
+    alwaysParts: meta.alwaysParts,
     fixedStyle: meta.fixedStyle,
+    defaultFont: meta.defaultFont ?? null,
+    defaultSize: meta.defaultSize ?? null,
     defaultStyle: meta.defaultStyle,
     abstracts: meta.abstracts,
     fixedFontReason: fonts?.fixed ?? null,
@@ -222,10 +248,12 @@ export const canChooseFont = (caps: TemplateCaps | undefined) =>
 
 export const defaultBodySize = (caps: TemplateCaps | undefined): number => {
   if (!caps) return 11;
+  if (caps.defaultSize != null) return caps.defaultSize;
   return caps.sizes.includes(11) ? 11 : (caps.sizes[0] ?? 11);
 };
 
-export const defaultFontName = (caps: TemplateCaps | undefined): string => caps?.typicalFonts[0] ?? "";
+export const defaultFontName = (caps: TemplateCaps | undefined): string =>
+  caps?.typicalFonts[0] ?? caps?.defaultFont ?? "";
 
 export function isFontPath(value: string): boolean {
   return (
@@ -374,7 +402,9 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
     changed.bodySize = true;
   }
   if (answers.parts != null) {
-    const fits = answers.parts.every((p) => caps.parts.includes(p));
+    const fits = answers.parts.every(
+      (p) => (caps.parts as readonly string[]).includes(p) || caps.alwaysParts.includes(p),
+    );
     if (!fits) {
       answers.parts = null;
       changed.parts = true;
@@ -389,11 +419,20 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
       changed.citationStyle = true;
     }
   }
-  return { answers: { ...answers, parts: answers.parts ? orderParts(answers.parts) : null }, changed };
+  return {
+    answers: {
+      ...answers,
+      parts: answers.parts ? fullParts(answers.parts, caps) : null,
+    },
+    changed,
+  };
 }
 
-const orderParts = (parts: readonly PartKey[]): PartKey[] =>
-  ALL_PARTS.filter((p) => parts.includes(p));
+/** Toggle parts in board order followed by the template's always-on parts. */
+const fullParts = (parts: readonly string[], caps: TemplateCaps): string[] => [
+  ...ALL_PARTS.filter((p) => caps.parts.includes(p) && parts.includes(p)),
+  ...caps.alwaysParts,
+];
 
 export function changeKind(state: AnswersState, kind: ProjectKind, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers, kind };
@@ -447,7 +486,10 @@ export function changeBodySize(state: AnswersState, value: number | null, ctx: F
 
 export function effectiveParts(answers: Answers, ctx: FlowContext): PartKey[] {
   const caps = capsOf(answers, ctx);
-  return answers.parts ?? [...(caps?.defaultParts ?? [])];
+  if (!caps) return [];
+  return answers.parts
+    ? caps.parts.filter((p) => answers.parts!.includes(p))
+    : [...caps.defaultParts];
 }
 
 export function togglePart(state: AnswersState, key: PartKey, on: boolean, ctx: FlowContext): AnswersState {
@@ -460,7 +502,10 @@ export function togglePart(state: AnswersState, key: PartKey, on: boolean, ctx: 
   const defaults = ALL_PARTS.filter((p) => caps.defaultParts.includes(p));
   const sameAsDefault = list.length === defaults.length && list.every((p, i) => p === defaults[i]);
   return {
-    answers: { ...state.answers, parts: sameAsDefault ? null : list },
+    answers: {
+      ...state.answers,
+      parts: sameAsDefault ? null : [...list, ...caps.alwaysParts],
+    },
     changed: { ...state.changed, parts: false },
   };
 }
@@ -672,7 +717,7 @@ export function createParams(answers: Answers, ctx: FlowContext): CreateProjectP
   if (answers.citationStyle != null && !caps?.fixedStyle) extra.citation_style = answers.citationStyle;
   if (answers.bodyFont != null) extra.body_font = answers.bodyFont;
   if (answers.bodySize != null) extra.body_size = answers.bodySize;
-  if (answers.parts != null) extra.parts = orderParts(answers.parts);
+  if (answers.parts != null) extra.parts = answers.parts;
   if (answers.pageLimit != null) extra.page_limit = answers.pageLimit;
   if (abstractGerman) extra.abstract_languages = ["en", "de"];
   return { ...params, ...extra };

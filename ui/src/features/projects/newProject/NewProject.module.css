@@ -222,10 +222,14 @@
   font-weight: 510;
   line-height: 16px;
 }
-.placeholderBody {
-  padding-top: 28px;
-  color: var(--c-text-3);
-  font-size: 13px;
+.serverError {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff3f2;
+  color: var(--c-danger-text);
+  font-size: 12.5px;
+  line-height: 17px;
 }
 .progress {
   position: absolute;
@@ -240,12 +244,32 @@
 @media (max-width: 1180px) {
   .question {
     width: 560px;
+    padding-right: 40px;
     padding-left: 40px;
+  }
+  .questionBody {
+    width: 480px;
   }
   .footer,
   .progress {
     left: 40px;
   }
+}
+.narrow {
+  width: 1100px;
+  height: 930px;
+}
+.narrow .question {
+  width: 560px;
+  padding-right: 40px;
+  padding-left: 40px;
+}
+.narrow .questionBody {
+  width: 480px;
+}
+.narrow .footer,
+.narrow .progress {
+  left: 40px;
 }
 :global([data-chrome="pc"]) .dragStrip {
   height: var(--toolbar-h);

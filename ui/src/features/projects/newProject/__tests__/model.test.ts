@@ -198,9 +198,9 @@ describe("changing an earlier answer keeps what still fits", () => {
     st = togglePart(st, "list-of-figures", true, ctx);
     // only plain-report parts: abstract + list-of-figures, no declaration
     st = togglePart(st, "declaration", false, ctx);
-    expect(st.answers.parts).toEqual(["abstract", "list-of-figures"]);
+    expect(st.answers.parts).toEqual(["abstract", "list-of-figures", "toc", "bibliography"]);
     const plain = changeTemplate(st, ctx.templates.find((t) => t.id === "plain-report")!, ctx);
-    expect(plain.answers.parts).toEqual(["abstract", "list-of-figures"]);
+    expect(plain.answers.parts).toEqual(["abstract", "list-of-figures", "toc", "bibliography"]);
     expect(plain.changed.parts).toBeFalsy(); // every chosen part fits plain-report
     // ACL has no parts at all
     const acl = changeTemplate(plain, ctx.templates.find((t) => t.id === "acl-paper")!, ctx);
@@ -333,7 +333,7 @@ describe("prefill, params and labels", () => {
       citation_style: "apa",
       body_font: "Libertinus Serif",
       body_size: 11.5,
-      parts: ["abstract", "list-of-figures", "declaration"],
+      parts: ["abstract", "list-of-figures", "declaration", "toc", "bibliography"],
       page_limit: 80,
       abstract_languages: ["en", "de"],
       due: "2027-02-14",
@@ -361,7 +361,7 @@ describe("prefill, params and labels", () => {
     let st = fresh(ctx);
     expect(answerChips(st, ctx).find((c) => c.key === "fonts")?.label).toBe("Computer Modern 11 pt");
     st = togglePart(st, "list-of-figures", true, ctx);
-    expect(st.answers.parts).toEqual(["abstract", "list-of-figures", "declaration"]);
+    expect(st.answers.parts).toEqual(["abstract", "list-of-figures", "declaration", "toc", "bibliography"]);
     st = togglePart(st, "list-of-figures", false, ctx);
     expect(st.answers.parts).toBeNull(); // back to the template's defaults
   });

@@ -164,7 +164,7 @@ describe("choosePreviewPages", () => {
   it("shows title and chapter large and the other pages small on fonts", () => {
     const chosen = choosePreviewPages(pages, "fonts");
     expect(chosen.main.map((p) => p.key)).toEqual(["title", "chapter"]);
-    expect(chosen.small.map((p) => p.key)).toEqual(["contents", "abstract", "list-of-figures"]);
+    expect(chosen.small.map((p) => p.key)).toEqual(["abstract", "contents", "list-of-figures"]);
   });
   it("shows one title page on where", () => {
     expect(choosePreviewPages(pages, "where").main.map((p) => p.key)).toEqual(["title"]);

@@ -5,8 +5,14 @@
  */
 import { createSignal } from "solid-js";
 import { call, commands, type EngineKind, type FontsList, type ProjectKind, type TemplateInfo } from "~/ipc/client";
-import { bootstrap } from "~/shell/stores";
+import { toast } from "~/components";
+import { t } from "~/i18n";
+import { router } from "~/shell/router";
+import { bootstrap, refetchProjects } from "~/shell/stores";
+import { openBackupProjectSheet } from "../backupProjectSheet";
+import { slugify } from "../newProjectForm";
 import { takeNewProjectPrefill, type NewProjectPrefill } from "../newProjectRequest";
+import { installOf } from "./installs";
 import {
   answerChips,
   applyPrefill,
@@ -18,12 +24,15 @@ import {
   changeKind,
   changeTemplate,
   clearChangedForStep,
+  createParams,
   defaultAnswers,
   defaultStyleId,
   keyOf,
   nextStep,
   prevStep,
   refit,
+  templateError,
+  titleError,
   setAbstractGerman,
   setBackup,
   setDue,
@@ -51,12 +60,30 @@ const [state, setState] = createSignal<AnswersState | null>(null);
 const [step, setStep] = createSignal<StepId>("kind");
 /** Where a prefill came from ("Templates", "Onboarding"); shows the step 2 subtitle. */
 const [source, setSource] = createSignal<string | null>(null);
+/** Narrow window (<= 1180 px): the board 18L-narrow layout; a deep link can simulate it. */
+const [narrowScreen, setNarrowScreen] = createSignal(false);
+const [narrowMedia, setNarrowMedia] = createSignal(false);
+export const flowNarrow = () => narrowScreen() || narrowMedia();
+export function setFlowNarrowForScreen(on: boolean): void {
+  setNarrowScreen(on);
+}
+export function setFlowNarrowMedia(on: boolean): void {
+  setNarrowMedia(on);
+}
+/** Title error shown under the working-title field (after a Create attempt). */
+const [titleErrorMsg, setTitleError] = createSignal<string | null>(null);
+/** Create failure shown in the step it belongs to. */
+const [serverError, setServerError] = createSignal<string | null>(null);
+const [creating, setCreating] = createSignal(false);
 let loadPromise: Promise<FlowContext | null> | null = null;
 
 export const flowCtx = ctx;
 export const flowState = state;
 export const flowStep = step;
 export const flowSource = source;
+export const flowTitleError = titleErrorMsg;
+export const flowServerError = serverError;
+export const flowCreating = creating;
 export const flowReady = () => !!ctx() && !!state();
 
 export const flowAnswers = (): Answers | null => state()?.answers ?? null;
@@ -140,6 +167,7 @@ export async function ensureNewProject(): Promise<void> {
   if (!c) return;
   if (state()) return;
   const engine = await defaultEngine(null);
+  if (state()) return;
   setState({ answers: defaultAnswers(c, engine, null), changed: {} });
   setStep("kind");
 }
@@ -183,7 +211,15 @@ function update(fn: (s: AnswersState, c: FlowContext) => AnswersState) {
 }
 
 export function setFlowTitle(title: string) {
+  if (titleErrorMsg()) setTitleError(null);
+  if (serverError()) setServerError(null);
   update((s) => setTitle(s, title));
+}
+export function setFlowTitleError(message: string | null) {
+  setTitleError(message);
+}
+export function setFlowServerError(message: string | null) {
+  setServerError(message);
 }
 export function setFlowField(field: string) {
   update((s) => setField(s, field));
@@ -315,9 +351,91 @@ export function resetNewProjectForTests(): void {
   setState(null);
   setStep("kind");
   setSource(null);
+  setTitleError(null);
+  setServerError(null);
+  setCreating(false);
+  setNarrowScreen(false);
+  setNarrowMedia(false);
   loadPromise = null;
+}
+
+/** Deep links: load templates + fonts + styles before the route mounts. */
+export async function prepareNewProjectForScreens(): Promise<FlowContext | null> {
+  return context();
 }
 
 export function setFlowContextForTests(c: FlowContext) {
   setCtx(c);
+}
+
+function stepForCreateError(message: string, answers: Answers, c: FlowContext): StepId {
+  const caps = capsOfSafe(answers, c);
+  if (/page limit|abstract|language|title/i.test(message)) return "about";
+  if (/body size|body font|font|typeface|part/i.test(message)) return "fonts";
+  if (/style|biblatex|citation/i.test(message)) return caps?.fixedStyle ? "template" : "cite";
+  if (/template|variant/i.test(message)) return "template";
+  return "where";
+}
+
+/** Create the project through the same path as the old sheet; answers stay on failure. */
+export async function createProject(): Promise<boolean> {
+  const c = ctx();
+  const cur = state();
+  if (!c || !cur || creating()) return false;
+  setTitleError(null);
+  setServerError(null);
+  const terr = titleError(cur.answers);
+  if (terr) {
+    setTitleError(terr);
+    setStep("about");
+    return false;
+  }
+  const tplErr = templateError(cur.answers, c);
+  if (tplErr) {
+    setServerError(tplErr);
+    setStep("template");
+    return false;
+  }
+  const tpl = templateOf(cur.answers, c);
+  if (tpl && !tpl.installed) {
+    const st = installOf(`template:${tpl.id}`);
+    if (st && st.status !== "installed" && st.status !== "downloading") {
+      setServerError(
+        st.status === "offline"
+          ? t("newProject.engine.offline")
+          : t("newProject.template.downloadFailed", { reason: st.reason ?? "" }),
+      );
+      setStep("template");
+      return false;
+    }
+  }
+  setCreating(true);
+  const params = createParams(cur.answers, c);
+  const r = await call(commands.projectsCreate(params));
+  if (!r.ok) {
+    setCreating(false);
+    setServerError(r.error.message);
+    const target = stepForCreateError(r.error.message, cur.answers, c);
+    if (visibleSteps(cur.answers, c).includes(target)) setStep(target);
+    else if (target === "cite") setStep("template");
+    return false;
+  }
+  setCreating(false);
+  const engine = cur.answers.engine;
+  const engineState = installOf(engine === "latex" ? "tex" : "typst-engine");
+  const engineDeferred = !!engineState && (engineState.status === "failed" || engineState.status === "offline");
+  const backupOn = cur.answers.backup;
+  const gh = bootstrap()?.github ?? null;
+  const title = cur.answers.title.trim();
+  await refetchProjects();
+  router.navigate({ kind: "project", projectId: r.data.id, view: "manuscript" });
+  if (engineDeferred) {
+    toast.show({
+      title: t("newProject.toast.created"),
+      meta: engine === "latex" ? t("newProject.toast.latexDeferred") : t("newProject.toast.typstDeferred"),
+      tone: "info",
+    });
+  }
+  if (backupOn && gh) openBackupProjectSheet({ projectId: r.data.id, title, repoName: slugify(title) });
+  return true;
 }
