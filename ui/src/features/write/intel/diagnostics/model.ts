@@ -170,3 +170,13 @@ export function splitTitle(title: string, token: string): [string, string, strin
   if (i < 0) return null;
   return [title.slice(0, i), core, title.slice(i + core.length)];
 }
+
+/**
+ * Missing letters of a compiler diagnostic ("Missing letters: 3 letters (王小明)"
+ * or "Missing letters (pdfLaTeX): …"), for the export sheet's quiet note.
+ */
+export function missingLettersOf(d: Pick<DiagnosticDto, "message">): { count: number; letters: string } | null {
+  const m = /^Missing letters(?: \(pdfLaTeX\))?: (\d+) letters? \((.+)\)$/.exec(d.message.trim());
+  if (!m) return null;
+  return { count: Number(m[1]), letters: m[2]! };
+}

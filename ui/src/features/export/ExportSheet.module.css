@@ -161,6 +161,35 @@
   line-height: 18px;
   color: var(--c-text-3);
 }
+.missingNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 40px 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-3);
+}
+.missingDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-warning);
+}
+.missingLink {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 590;
+  color: var(--c-accent);
+  cursor: pointer;
+}
+.missingLink:hover {
+  text-decoration: underline;
+}
 /* 06A draws the sheet toggles in accent, not the settings green. */
 .accentToggle[aria-checked="true"] {
   background: var(--c-accent);

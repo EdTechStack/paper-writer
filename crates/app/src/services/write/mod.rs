@@ -1137,6 +1137,32 @@ pub async fn open_session(state: &AppState, project_id: ProjectId) -> AppResult<
     })
 }
 
+/// Missing letters (Issue 12 §4): turn Settings › Editor › `use_system_fonts`
+/// on, persist it, restart the project's engine so it loads the system fonts,
+/// and compile again.
+pub async fn use_system_fonts(state: &AppState, project_id: ProjectId) -> AppResult<tw_core::settings::Settings> {
+    let mut settings = state.settings();
+    if enable_system_fonts(&mut settings) {
+        tw_core::fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
+        *state.settings.write().expect("settings lock") = settings.clone();
+    }
+    let session = state.write.get(state, project_id)?;
+    session.stop_engine().await;
+    if let Err(e) = session.compile_now().await {
+        tracing::warn!(error = %e, "compile after enabling system fonts failed");
+    }
+    Ok(settings)
+}
+
+/// Turn `use_system_fonts` on; `true` when it changed (needs saving).
+pub fn enable_system_fonts(settings: &mut tw_core::settings::Settings) -> bool {
+    if settings.editor.use_system_fonts {
+        return false;
+    }
+    settings.editor.use_system_fonts = true;
+    true
+}
+
 pub async fn close_session(state: &AppState, project_id: ProjectId) -> AppResult<()> {
     if let Some(s) = state.write.remove(project_id) {
         s.flush().await?;

@@ -252,6 +252,11 @@ export const commands = {
 	engineDocumentInfo: (projectId: string) => typedError<DocumentInfoDto, AppError>(__TAURI_INVOKE("engine_document_info", { projectId })),
 	/**  "Restart compiler" (clears the sticky crash state). */
 	engineRestart: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("engine_restart", { projectId })),
+	/**
+	 *  Missing letters: switch Settings › Editor › "Use system fonts" on, reload the
+	 *  engine with system fonts, and compile again.
+	 */
+	engineUseSystemFonts: (projectId: string) => typedError<Settings, AppError>(__TAURI_INVOKE("engine_use_system_fonts", { projectId })),
 	/**  Font families available to the project (Front Matter "Body font", unknown-font fix). */
 	engineFonts: (projectId: string) => typedError<string[], AppError>(__TAURI_INVOKE("engine_fonts", { projectId })),
 	engineVersions: (projectId: string) => typedError<EngineVersionDto[], AppError>(__TAURI_INVOKE("engine_versions", { projectId })),
@@ -1281,6 +1286,10 @@ export type DiagnosticDto = {
 	col: number,
 	/**  First fix = ⌘. / "Fix". */
 	fixes: QuickFix[],
+	/**  Small meta line in the problem list ("王小明 · line 9", "Line 10"); fallback is "path · line N". */
+	meta?: string | null,
+	/**  Quiet note under the action in the problem list. */
+	note?: string | null,
 };
 
 /**  One numbered change (`<tw-change-N>`) and where it ended up. */
@@ -1746,7 +1755,13 @@ export type FixAction =
 /**  Missing file: let the user pick an existing file to reference instead. */
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
-{ kind: "create-file"; path: string };
+{ kind: "create-file"; path: string } | 
+/**  Missing letters: switch Settings › Editor › `use_system_fonts` on and compile again. */
+{ kind: "use-system-fonts" } | 
+/**  pdfLaTeX missing letters: change the project's compiler to LuaLaTeX. */
+{ kind: "switch-to-lua-latex" } | 
+/**  Project warning row: open the file and select this range (UTF-16). */
+{ kind: "select-range"; path: string; from: number; to: number };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
 

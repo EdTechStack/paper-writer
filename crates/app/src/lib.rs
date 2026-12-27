@@ -139,6 +139,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::engine::engine_definition,
             commands::engine::engine_document_info,
             commands::engine::engine_restart,
+            commands::engine::engine_use_system_fonts,
             commands::engine::engine_fonts,
             commands::engine::engine_versions,
             commands::engine::engine_pin_version,

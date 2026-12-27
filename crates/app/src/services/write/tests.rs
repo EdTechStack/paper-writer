@@ -152,6 +152,15 @@ fn ch(from: u32, to: u32, insert: &str) -> DocChange {
 
 const INTRO: &str = "chapters/01-intro.typ";
 
+#[test]
+fn use_system_fonts_turns_the_existing_setting_on_once() {
+    let mut settings = tw_core::settings::Settings::default();
+    assert!(!settings.editor.use_system_fonts);
+    assert!(enable_system_fonts(&mut settings), "first use changes the setting");
+    assert!(settings.editor.use_system_fonts);
+    assert!(!enable_system_fonts(&mut settings), "already on: nothing to save");
+}
+
 #[tokio::test]
 async fn read_only_session_opens_but_rejects_edits() {
     let t = tempfile::tempdir().unwrap();

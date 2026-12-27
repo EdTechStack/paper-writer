@@ -405,6 +405,17 @@ pub async fn engine_restart(state: State<'_, AppState>, project_id: ProjectId) -
     svc::restart_engine(&state, project_id).await
 }
 
+/// Missing letters: switch Settings › Editor › "Use system fonts" on, reload the
+/// engine with system fonts, and compile again.
+#[tauri::command]
+#[specta::specta]
+pub async fn engine_use_system_fonts(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+) -> AppResult<tw_core::settings::Settings> {
+    svc::use_system_fonts(&state, project_id).await
+}
+
 /// Font families available to the project (Front Matter "Body font", unknown-font fix).
 #[tauri::command]
 #[specta::specta]

@@ -2,15 +2,17 @@
  * Export sheet (06A), opened by ⌘⇧E / toolbar "Export PDF" (`export.pdf`) in a
  * project. Export closes the sheet immediately; a toast tracks the job.
  */
-import { createEffect, createSignal, on, onMount, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onMount, Show, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 import { Button, MenuPopover, SegmentedControl, Sheet, toast, Toggle } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { ChevronDown, ChevronRightSmall } from "~/design/icons";
 import { move, setInstant } from "~/design/motion";
 import { t } from "~/i18n";
-import { inTauri, type AppError, type ExportFormat, type ExportOverview } from "~/ipc/client";
-import { settingsDoc } from "~/features/settings/store";
+import { call, commands, inTauri, type AppError, type ExportFormat, type ExportOverview } from "~/ipc/client";
+import { loadSettings, settingsDoc } from "~/features/settings/store";
+import { missingLettersOf } from "~/features/write/intel/diagnostics/model";
+import { writeSession } from "~/features/write/session";
 import { tildify } from "~/features/settings/panes/General";
 import { router } from "~/shell/router";
 import { projectById } from "~/shell/stores";
@@ -118,6 +120,18 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
   const [folderDisplay, setFolderDisplay] = createSignal<string | null>(null);
   const [failure, setFailure] = createSignal<AppError | null>(null);
   const rangeError = () => (st.format === "zip" ? null : pageRangeError(st.pageRange));
+  // Quiet missing-letter note (19E side frame): never blocks Export.
+  const missing = createMemo(() => {
+    for (const d of writeSession(projectId).diagnostics()) {
+      const m = missingLettersOf(d);
+      if (m) return { ...m, fix: d.fixes.find((f) => f.action?.kind === "use-system-fonts") ?? null };
+    }
+    return null;
+  });
+  const useSystemFonts = async () => {
+    const r = await call(commands.engineUseSystemFonts(projectId));
+    if (r.ok) await loadSettings();
+  };
 
   // PDF/A stays in the menu but cannot stay selected (a preset may still ask for it).
   createEffect(() => {
@@ -271,6 +285,23 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
           latex={latex()}
         />
       </div>
+
+      <Show when={missing()}>
+        {(m) => (
+          <div class={s.missingNote}>
+            <span class={s.missingDot} />
+            <span>
+              {m().count === 1 ? "1 letter" : `${m().count} letters`} will print as empty boxes: {m().letters}.
+              <Show when={m().fix}>
+                {" "}
+                <button type="button" class={s.missingLink} onClick={() => void useSystemFonts()}>
+                  Use System Fonts
+                </button>
+              </Show>
+            </span>
+          </div>
+        )}
+      </Show>
 
       <Show when={failure()}>
         {(e) => (
