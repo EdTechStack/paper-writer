@@ -20,34 +20,38 @@ import {
 } from "~/ipc/client";
 import { projectById } from "~/shell/stores";
 import { updateSettings } from "~/features/settings/store";
-import { openUsage } from "../fixes";
+import { openInEditor } from "~/features/write/nav";
 import { bumpCitations } from "../store";
 import { CitationStylePicker } from "./CitationStylePicker";
 import {
+  changeLabels,
   changeWording,
   cslError,
+  CSL_CODE,
+  mbLabel,
   shortStyleName,
   TEMPLATE_DEFAULT,
   type CslError,
   type OwnStyleFile,
 } from "./model";
-import { closeCitationStyleSheet, citationStyleSheetRequest } from "./request";
+import { bumpCitationStyle, closeCitationStyleSheet, citationStyleSheetRequest } from "./request";
 import { loadStyleTable, styleTable } from "./table";
 import s from "./CitationStyleSheet.module.css";
 
 type PlacesKind = "left" | "failed";
 
-type PlacesView = { kind: PlacesKind; title: string; hint: string; places: StylePlace[] };
+type PlacesView = { kind: PlacesKind; projectId: string | null; title: string; hint: string; places: StylePlace[] };
 
 type InstallError =
   | { kind: "offline" | "other"; title: string; body: string }
   | { kind: "own-tex"; title: string; body: string; command: string }
   | { kind: "error"; title: string; body: string };
 
-type Installing = { name: string; package: string; downloaded: number; total: number | null };
+type Installing = { projectId: string; name: string; package: string; downloaded: number; total: number | null };
 
 type Source = {
   mode: "document" | "default";
+  projectId: string | null;
   engine: EngineKind;
   styles: CitationStyle[];
   current: string | null;
@@ -59,13 +63,21 @@ type Source = {
   ownFiles: OwnStyleFile[];
 };
 
-const bytes = (n: number, total: number | null) => {
-  const mb = (x: number) => `${(x / 1048576).toFixed(1)}`;
-  return total == null ? `${mb(n)} MB` : `${mb(n)} of ${mb(total)} MB`;
-};
+type UndoInfo = { oldStyle: string; newStyle: string; oldName: string; newName: string };
 
 const splitName = (id: string) => id.split(/[\\/]/).pop() ?? id;
 const cslFileName = (path: string) => splitName(path);
+const fallbackName = (id: string) => splitName(id).replace(/\.csl$/i, "");
+
+/** Name of a style inside one captured source (never the live one). */
+function nameIn(src: Source, id: string): string {
+  return (
+    src.styles.find((x) => x.id === id)?.name ??
+    (src.currentStyle?.id === id ? src.currentStyle.name : undefined) ??
+    src.ownFiles.find((x) => x.id === id)?.name ??
+    fallbackName(id)
+  );
+}
 
 export function CitationStyleSheetHost() {
   const [open, setOpen] = createSignal(false);
@@ -78,23 +90,28 @@ export function CitationStyleSheetHost() {
   const [installing, setInstalling] = createSignal<Installing | null>(null);
   const [installError, setInstallError] = createSignal<InstallError | null>(null);
   const [copied, setCopied] = createSignal(false);
-  const [busy, setBusy] = createSignal(false);
-  let projectId: string | null = null;
-  let cancelled = false;
-  let lastChoice: string | null = null;
-  const undoInfo = new Map<string, { oldStyle: string; newStyle: string }>();
+  const [currentAttempt, setCurrentAttempt] = createSignal<number | null>(null);
+  const [defaultBusy, setDefaultBusy] = createSignal(false);
+  let attemptSeq = 0;
+  let activeAttempt: number | null = null;
+  let loadSeq = 0;
+  let retryChoice: { projectId: string; styleId: string } | null = null;
+  const undoInfo = new Map<string, UndoInfo>();
   let unlistenProgress: (() => void) | undefined;
 
   createEffect(
     on(citationStyleSheetRequest, (r) => {
       if (!r) return;
-      cancelled = false;
+      attemptSeq += 1;
+      activeAttempt = null;
+      setCurrentAttempt(null);
+      setInstalling(null);
       setView("picker");
       setPlaces(null);
       setAddError(null);
-      setInstalling(null);
       setInstallError(null);
       setCopied(false);
+      retryChoice = null;
       setPointed(r.kind === "document" ? (r.previewId ?? null) : null);
       void loadSource(r);
     }),
@@ -114,8 +131,11 @@ export function CitationStyleSheetHost() {
     try {
       unlistenProgress = await events.enginePackageProgress.listen((e) => {
         const p = e.payload;
-        if (!projectId || p.project_id !== projectId) return;
-        setInstalling((cur) => (cur && cur.package === p.spec ? { ...cur, downloaded: p.downloaded, total: p.total } : cur));
+        setInstalling((cur) =>
+          cur && cur.package === p.spec && cur.projectId === p.project_id
+            ? { ...cur, downloaded: p.downloaded, total: p.total }
+            : cur,
+        );
       });
     } catch {
       // No Tauri runtime (tests): progress text stays at zero.
@@ -123,15 +143,18 @@ export function CitationStyleSheetHost() {
   };
 
   const loadSource = async (r: NonNullable<ReturnType<typeof citationStyleSheetRequest>>) => {
+    const seq = ++loadSeq;
     setOpen(true);
     setLoading(true);
     setSource(null);
+    retryChoice = null;
     await loadStyleTable(true);
+    if (seq !== loadSeq) return;
     const table = untrack(styleTable);
     if (r.kind === "default") {
-      projectId = null;
       setSource({
         mode: "default",
+        projectId: null,
         engine: "typst",
         styles: table,
         current: r.current ?? null,
@@ -145,37 +168,35 @@ export function CitationStyleSheetHost() {
       setLoading(false);
       return;
     }
-    projectId = r.projectId;
     let project = projectById(r.projectId);
     const [form, picker] = await Promise.all([
       call(commands.frontmatterGet(r.projectId)),
       call(commands.citationsPicker(r.projectId)),
     ]);
+    if (seq !== loadSeq) return;
     if (!project) {
       const list = await call(commands.projectsList("all", "recent"));
+      if (seq !== loadSeq) return;
       if (list.ok) project = list.data.projects.find((p) => p.id === r.projectId);
     }
     let hintStyle: string | null = null;
     if (project?.field) {
       try {
         const hint = await commands.citationsHint(project.field);
+        if (seq !== loadSeq) return;
         hintStyle = typeof hint === "string" ? hint : null;
       } catch {
         hintStyle = null;
       }
     }
     const picked = picker.ok ? picker.data : null;
-    const templateId = project?.template_id ?? (form.ok ? form.data.template.id : null);
     let current: string | null = picked?.current ?? (form.ok ? form.data.typography.citation_style : null);
     if (!current || !current.length) current = null;
     const templateLocked = picked?.set_by_template ?? (form.ok ? form.data.typography.set_by_template : false);
     let currentStyle: Source["currentStyle"] = null;
     if (picked && current) {
       const row = picked.styles.find((x) => x.id === current);
-      if (row) {
-        const fixedName = templateId === "acl-paper" ? "ACL" : templateId === "ieee-conference" ? "IEEE" : row.name;
-        currentStyle = { id: row.id, name: templateLocked ? fixedName : row.name, kind: row.kind };
-      }
+      if (row) currentStyle = { id: row.id, name: row.name, kind: row.kind };
     }
     const ownFiles: OwnStyleFile[] = picked
       ? picked.own_files.map((f) => ({
@@ -185,19 +206,18 @@ export function CitationStyleSheetHost() {
           kind: picked.styles.find((x) => x.id === f.id)?.kind,
         }))
       : current && current.startsWith("styles/") && current !== "mla" && !table.some((x) => x.id === current)
-        ? [{ id: current, name: current.split("/").pop()?.replace(/\.csl$/i, "") ?? current, path: current }]
+        ? [{ id: current, name: fallbackName(current), path: current }]
         : [];
     const templateName =
       r.templateName ??
-      (templateId === "acl-paper"
-        ? "ACL"
-        : templateId === "ieee-conference"
-          ? "IEEE Conference"
-          : form.ok
-            ? form.data.template.name
-            : null);
+      (templateLocked && currentStyle
+        ? currentStyle.name
+        : form.ok
+          ? form.data.template.name
+          : null);
     setSource({
       mode: "document",
+      projectId: r.projectId,
       engine: project?.engine ?? "typst",
       styles: table,
       current,
@@ -212,40 +232,43 @@ export function CitationStyleSheetHost() {
   };
 
   const close = () => {
-    if (installing()) cancelled = true;
+    // Invalidate any in-flight attempt: its late result is undone quietly.
+    if (activeAttempt !== null || currentAttempt() !== null) {
+      attemptSeq += 1;
+      activeAttempt = null;
+      setCurrentAttempt(null);
+      setInstalling(null);
+    }
+    retryChoice = null;
+    setInstallError(null);
+    setCopied(false);
     setOpen(false);
     closeCitationStyleSheet();
   };
 
-  const styleName = (id: string) => {
-    const src = source();
-    return src?.styles.find((x) => x.id === id)?.name ?? id.split("/").pop()?.replace(/\.csl$/i, "") ?? id;
-  };
-
-  const openPlaces = (kind: PlacesKind, list: StylePlace[], styleId: string) => {
-    const name = shortStyleName(styleName(styleId));
-    const title = kind === "left"
-      ? tn("citations.picker.placesTitle", list.length)
-      : tn("citations.picker.placesFailedTitle", list.length);
-    const hint = kind === "left"
-      ? t("citations.picker.placesHint", { name })
-      : t("citations.picker.placesFailedHint");
-    setPlaces({ kind, title, hint, places: list });
+  const openPlaces = (kind: PlacesKind, list: StylePlace[], styleName: string, pid: string | null) => {
+    const title =
+      kind === "left"
+        ? tn("citations.picker.placesTitle", list.length)
+        : tn("citations.picker.placesFailedTitle", list.length);
+    const hint =
+      kind === "left"
+        ? t("citations.picker.placesHint", { name: shortStyleName(styleName) })
+        : t("citations.picker.placesFailedHint");
+    setPlaces({ kind, projectId: pid, title, hint, places: list });
     setView("places");
     setOpen(true);
   };
 
-  const undoStyle = async (token: string) => {
-    if (!projectId) return;
+  const undoStyle = async (token: string, pid: string) => {
     const info = undoInfo.get(token);
-    const r = await call(commands.citationsUndoStyle(projectId, token));
+    const r = await call(commands.citationsUndoStyle(pid, token));
     if (!r.ok) {
       toast.show({ title: t("citations.picker.toastUndoFailed"), meta: r.error.message, tone: "error" });
       return;
     }
-    bumpCitations(projectId);
-    const oldStyle = info?.oldStyle ?? "";
-    const oldName = shortStyleName(styleName(oldStyle));
+    bumpCitations(pid);
+    bumpCitationStyle();
     const restored = r.data.restored;
     const failed = r.data.failed;
     const meta = failed.length
@@ -253,77 +276,40 @@ export function CitationStyleSheetHost() {
       : restored > 0
         ? tn("citations.picker.pagesRestoredToast", restored)
         : t("citations.picker.noPagesToast");
+    const oldName = info?.oldName ?? "";
+    const newName = info?.newName ?? oldName;
+    const labels = changeLabels(oldName, newName);
     const actions = failed.length
-      ? [{ label: tn("citations.picker.showLeft", failed.length), onClick: () => openPlaces("failed", failed, oldStyle) }]
+      ? [
+          {
+            label: tn("citations.picker.showLeft", failed.length),
+            onClick: () => openPlaces("failed", failed, oldName, pid),
+          },
+        ]
       : undefined;
-    toast.show({ title: t("citations.picker.toastUndone", { name: oldName }), meta, actions, duration: 8000 });
+    toast.show({ title: t("citations.picker.toastUndone", { name: labels.oldLabel }), meta, actions, duration: 8000 });
   };
 
-  const applyStyle = async (id: string) => {
-    const src = source();
-    if (!src || src.mode !== "document" || !projectId || src.locked || busy()) return;
-    if (id === src.current) {
-      close();
-      return;
-    }
-    lastChoice = id;
-    cancelled = false;
-    setAddError(null);
-    setInstallError(null);
-    setCopied(false);
-    const next = src.styles.find((x) => x.id === id);
-    const nextName = next?.name ?? styleName(id);
-    const pkg = src.engine === "latex" ? (next?.biblatex?.package ?? null) : null;
-    if (pkg) {
-      await listenProgress();
-      setInstalling({ name: shortStyleName(nextName), package: pkg, downloaded: 0, total: null });
-    }
-    setBusy(true);
-    const r = await call(commands.citationsSetStyle(projectId, id));
-    setBusy(false);
-    setInstalling(null);
-    if (cancelled) {
-      if (r.ok) {
-        await call(commands.citationsUndoStyle(projectId, r.data.undo_token));
-      }
-      return;
-    }
-    if (!r.ok) {
-      failApply(r.error, next, src);
-      return;
-    }
-    bumpCitations(projectId);
-    const change = r.data;
-    undoInfo.set(change.undo_token, { oldStyle: change.old_style, newStyle: change.new_style });
-    close();
-    showAppliedToast(change, next);
-  };
-
-  const failApply = (error: AppError, next: CitationStyle | undefined, src: Source) => {
-    const name = shortStyleName(next?.name ?? styleName(lastChoice ?? ""));
-    const currentName = styleName(src.current ?? "");
+  const failApply = (error: AppError, next: CitationStyle | undefined, src: Source, id: string) => {
+    const name = shortStyleName(next?.name ?? nameIn(src, id));
+    const currentName = nameIn(src, src.current ?? "");
     const packageName = next?.biblatex?.package ?? "";
-    const isInstall =
-      src.engine === "latex" &&
-      !!packageName &&
-      (error.kind === "Network" || /could not be installed|offline|internet|TeX installation|tlmgr/i.test(error.message + " " + (error.detail ?? "")));
-    if (isInstall) {
+    if (error.detail === CSL_CODE.offline || error.detail === CSL_CODE.ownTex || error.detail === CSL_CODE.installFailed) {
       const title = t("citations.picker.installFailed", { name });
-      if (error.detail === "offline" || /offline|internet|connect/i.test(error.message)) {
+      retryChoice = { projectId: src.projectId ?? "", styleId: id };
+      if (error.detail === CSL_CODE.offline) {
         setInstallError({
           kind: "offline",
           title,
           body: t("citations.picker.installFailedOffline", { current: currentName }),
         });
-      } else if (/TeX installation|tlmgr/i.test(error.message)) {
+      } else if (error.detail === CSL_CODE.ownTex) {
+        const command = t("citations.picker.installCommand", { package: packageName });
         setInstallError({
           kind: "own-tex",
           title,
-          body: t("citations.picker.installFailedOwnTex", {
-            name,
-            command: t("citations.picker.installCommand", { package: packageName }),
-          }),
-          command: t("citations.picker.installCommand", { package: packageName }),
+          body: t("citations.picker.installFailedOwnTex", { name, command }),
+          command,
         });
       } else {
         setInstallError({
@@ -337,31 +323,88 @@ export function CitationStyleSheetHost() {
     setInstallError({ kind: "error", title: t("citations.picker.actionFailed"), body: error.message });
   };
 
-  const showAppliedToast = (change: StyleChange, next: CitationStyle | undefined) => {
-    const name = shortStyleName(next?.name ?? styleName(change.new_style));
+  const showAppliedToast = (change: StyleChange, oldName: string, newName: string, pid: string) => {
+    const labels = changeLabels(oldName, newName);
     const meta =
       change.adjusted > 0
         ? tn("citations.picker.pagesAdjustedToast", change.adjusted)
         : t("citations.picker.noPagesToast");
     const actions = [
-      { label: t("citations.picker.undo"), onClick: () => void undoStyle(change.undo_token) },
+      { label: t("citations.picker.undo"), onClick: () => void undoStyle(change.undo_token, pid) },
       ...(change.unrecognised.length
-        ? [{
-            label: tn("citations.picker.showLeft", change.unrecognised.length),
-            onClick: () => openPlaces("left", change.unrecognised, change.new_style),
-          }]
+        ? [
+            {
+              label: tn("citations.picker.showLeft", change.unrecognised.length),
+              onClick: () => openPlaces("left", change.unrecognised, newName, pid),
+            },
+          ]
         : []),
     ];
     toast.show({
-      title: t("citations.picker.toastNow", { name }),
+      title: t("citations.picker.toastNow", { name: labels.newLabel }),
       meta,
       actions,
       duration: 9000,
     });
   };
 
+  const applyStyle = async (id: string) => {
+    const src = source();
+    if (!src || src.mode !== "document" || !src.projectId || src.locked || currentAttempt() !== null) return;
+    if (id === src.current) {
+      close();
+      return;
+    }
+    const attempt = ++attemptSeq;
+    activeAttempt = attempt;
+    setCurrentAttempt(attempt);
+    setAddError(null);
+    setInstallError(null);
+    setCopied(false);
+    const pid = src.projectId;
+    const next = src.styles.find((x) => x.id === id);
+    const nextName = next?.name ?? nameIn(src, id);
+    const pkg = src.engine === "latex" ? (next?.biblatex?.package ?? null) : null;
+    if (pkg) {
+      await listenProgress();
+      if (attempt !== activeAttempt) return;
+      setInstalling({ projectId: pid, name: shortStyleName(nextName), package: pkg, downloaded: 0, total: null });
+    }
+    const r = await call(commands.citationsSetStyle(pid, id));
+    if (attempt !== activeAttempt) {
+      // A canceled or superseded attempt: undo quietly, never touch the sheet.
+      if (r.ok) {
+        const undone = await call(commands.citationsUndoStyle(pid, r.data.undo_token));
+        if (undone.ok) bumpCitationStyle();
+      }
+      return;
+    }
+    activeAttempt = null;
+    setCurrentAttempt(null);
+    setInstalling(null);
+    if (!r.ok) {
+      failApply(r.error, next, src, id);
+      return;
+    }
+    bumpCitations(pid);
+    bumpCitationStyle();
+    const change = r.data;
+    const oldName = nameIn(src, change.old_style);
+    const newName = next?.name ?? nameIn(src, change.new_style);
+    undoInfo.set(change.undo_token, {
+      oldStyle: change.old_style,
+      newStyle: change.new_style,
+      oldName,
+      newName,
+    });
+    close();
+    showAppliedToast(change, oldName, newName, pid);
+  };
+
   const chooseFile = async () => {
-    if (!projectId || busy()) return;
+    const src = source();
+    if (!src || !src.projectId || currentAttempt() !== null || defaultBusy()) return;
+    const pid = src.projectId;
     setAddError(null);
     setInstallError(null);
     let picked: string | string[] | null;
@@ -378,31 +421,35 @@ export function CitationStyleSheetHost() {
     }
     const path = Array.isArray(picked) ? picked[0] : picked;
     if (!path) return;
-    setBusy(true);
-    const r = await call(commands.citationsAddStyleFile(projectId, path));
-    setBusy(false);
+    const r = await call(commands.citationsAddStyleFile(pid, path));
     if (!r.ok) {
       setAddError(cslError(r.error, cslFileName(String(path))));
       return;
     }
     const file = r.data;
     setSource((cur) => {
-      if (!cur) return cur;
-      return { ...cur, ownFiles: [...cur.ownFiles.filter((f) => f.id !== file.id && f.name !== file.name), { id: file.id, name: file.name, path: file.path }] };
+      if (!cur || cur.projectId !== pid) return cur;
+      return {
+        ...cur,
+        ownFiles: [
+          ...cur.ownFiles.filter((f) => f.id !== file.id && f.name !== file.name),
+          { id: file.id, name: file.name, path: file.path },
+        ],
+      };
     });
     await applyStyle(file.id);
   };
 
   const applyDefault = async (id: string) => {
-    if (busy()) return;
+    if (defaultBusy()) return;
     setInstallError(null);
     const next = id === TEMPLATE_DEFAULT ? null : id;
-    setBusy(true);
+    setDefaultBusy(true);
     const r = await updateSettings((doc) => ({
       ...doc,
       citations: { ...doc.citations, default_style: next },
     }));
-    setBusy(false);
+    setDefaultBusy(false);
     if (!r.ok) {
       setInstallError({ kind: "error", title: t("citations.picker.actionFailed"), body: r.error.message });
       return;
@@ -418,9 +465,11 @@ export function CitationStyleSheetHost() {
   };
 
   const retry = () => {
-    const id = lastChoice;
+    const rc = retryChoice;
+    if (!rc) return;
+    if (source()?.projectId !== rc.projectId) return;
     setInstallError(null);
-    if (id) void applyStyle(id);
+    void applyStyle(rc.styleId);
   };
 
   const copyCommand = async (command: string) => {
@@ -432,7 +481,7 @@ export function CitationStyleSheetHost() {
     }
   };
 
-  // Offline retry runs by itself when the computer is online again.
+  // Offline retry runs by itself when the computer is online again (cleared on close).
   createEffect(() => {
     const err = installError();
     if (!err || err.kind !== "offline" || typeof window === "undefined") return;
@@ -441,12 +490,21 @@ export function CitationStyleSheetHost() {
     onCleanup(() => window.removeEventListener("online", onOnline));
   });
 
-  const pickerSource = () => source();
   const footerTarget = () => {
     const src = source();
     if (!src || src.mode !== "document") return null;
     const id = pointed() ?? src.current;
     if (!id) return null;
+    if (id === src.current) {
+      const next = src.styles.find((x) => x.id === id);
+      if (next) return changeWording(next, next, src.engine);
+      if (src.currentStyle) {
+        return {
+          lead: t("citations.picker.currentStyle", { name: src.currentStyle.name }),
+          detail: t("citations.picker.currentHint"),
+        };
+      }
+    }
     const next = src.styles.find((x) => x.id === id);
     if (!next) return null;
     const old = src.styles.find((x) => x.id === src.current);
@@ -498,7 +556,13 @@ export function CitationStyleSheetHost() {
                         type="button"
                         class={s.place}
                         onClick={() => {
-                          openUsage(p);
+                          const target = {
+                            path: p.file,
+                            line: Math.max(0, p.line - 1),
+                            flash: true,
+                            center: true,
+                          };
+                          openInEditor(target, pv().projectId ?? undefined);
                           close();
                         }}
                       >
@@ -521,7 +585,7 @@ export function CitationStyleSheetHost() {
       >
         <div class={s.body}>
           <Show
-            when={pickerSource()}
+            when={source()}
             fallback={<div class={s.loading}>{loading() ? t("common.working") : ""}</div>}
           >
             {(src) => (
@@ -560,7 +624,7 @@ export function CitationStyleSheetHost() {
                   <span class={s.detail}>
                     {t("citations.picker.installingMeta", {
                       package: inst().package,
-                      progress: bytes(inst().downloaded, inst().total),
+                      progress: mbLabel(inst().downloaded, inst().total),
                     })}
                   </span>
                 </span>

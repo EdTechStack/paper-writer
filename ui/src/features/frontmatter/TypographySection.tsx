@@ -1,9 +1,9 @@
-import { onMount } from "solid-js";
+import { createEffect, on, onMount } from "solid-js";
 import type { MenuEntry } from "~/components/Menu";
 import { t } from "~/i18n";
 import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
 import { exampleText, examplesFor } from "~/features/citations/styles/examples";
-import { openCitationStyleSheet } from "~/features/citations/styles/request";
+import { citationStyleRevision, openCitationStyleSheet } from "~/features/citations/styles/request";
 import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
 import { projectById } from "~/shell/stores";
 import type { FormContext } from "./context";
@@ -17,22 +17,23 @@ export function TypographySection(props: { ctx: FormContext }) {
   const typo = () => props.ctx.store.form()!.typography;
   const frozen = () => props.ctx.store.frozen();
   onMount(() => void loadStyleTable(true));
+  createEffect(
+    on(
+      citationStyleRevision,
+      () => {
+        void props.ctx.store.refetch();
+      },
+      { defer: true },
+    ),
+  );
   const engine = () => {
     const e = projectById(props.ctx.projectId)?.engine;
     return e === "latex" ? "latex" : "typst";
   };
   const citationRow = () => {
     const id = typo().citation_style;
-    const locked = typo().set_by_template;
-    const templateId = props.ctx.store.form()!.template.id;
     const fallback = citationLabel(typo());
-    const name = locked
-      ? templateId === "acl-paper"
-        ? "ACL"
-        : templateId === "ieee-conference"
-          ? "IEEE"
-          : fallback
-      : (styleTable().find((x) => x.id === id)?.name ?? fallback);
+    const name = styleTable().find((x) => x.id === id)?.name ?? fallback;
     const ex = examplesFor(engine(), id);
     return { id, name, example: exampleText(ex?.row ?? ex?.single ?? []) };
   };

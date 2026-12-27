@@ -11,7 +11,9 @@ import { CitationStyleSheetHost } from "../CitationStyleSheet";
 import { STYLES } from "./fixtures";
 
 const dialog = { open: vi.fn() };
+const navOpen = vi.fn();
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...args: unknown[]) => dialog.open(...args) }));
+vi.mock("~/features/write/nav", () => ({ openInEditor: (...args: unknown[]) => navOpen(...args) }));
 
 const project = (engine: "typst" | "latex" = "typst", over: Partial<ProjectSummary> = {}) =>
   ({
@@ -157,12 +159,7 @@ describe("CitationStyleSheet over Document Settings", () => {
 
   it("lists the places left as they were; each opens its line", async () => {
     setProjectsForTests([project()], null);
-    const opened: unknown[] = [];
-    setEditorNav({
-      open: (target) => {
-        opened.push(target);
-      },
-    });
+    navOpen.mockReset();
     baseMocks({
       citations_set_style: () =>
         change({
@@ -182,7 +179,10 @@ describe("CitationStyleSheet over Document Settings", () => {
     expect(screen.getByText("Change them by hand if IEEE needs it.")).toBeInTheDocument();
     expect(screen.getByText("@khan2018[p. 4 f.]")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /@khan2018\[p\. 4 f\.\]/ }));
-    expect(opened).toEqual([{ path: "chapters/02.typ", line: 40, flash: true, center: true }]);
+    expect(navOpen).toHaveBeenCalledWith(
+      { path: "chapters/02.typ", line: 40, flash: true, center: true },
+      "p1",
+    );
   });
 
   it("Undo reports places whose text changed after the change", async () => {
@@ -217,7 +217,7 @@ describe("CitationStyleSheet over Document Settings", () => {
       frontmatter_get: () => form("apa"),
       citations_hint: () => "ieee",
       citations_add_style_file: () => {
-        throw { kind: "Invalid", message: "This is a dependent CSL style. Choose an independent style file", detail: null };
+        throw { kind: "Invalid", message: "message words that must not decide", detail: "csl:dependent" };
       },
       citations_set_style: (a) => {
         setCalls.push(a.style as string);
@@ -319,7 +319,7 @@ describe("CitationStyleSheet over Document Settings", () => {
       citations_picker: () => pickerFor("latex", "authoryear"),
       citations_set_style: () => {
         calls += 1;
-        throw { kind: "Network", message: "The TeX package biblatex-apa could not be installed. Connect to the internet and try again.", detail: "offline" };
+        throw { kind: "Network", message: "English words that may change", detail: "csl:offline" };
       },
     });
     mountHost();
@@ -330,5 +330,168 @@ describe("CitationStyleSheet over Document Settings", () => {
     expect(alert).toHaveTextContent("You are offline. Your style stays “Author and year”.");
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(() => expect(calls).toBe(2));
+  });
+
+  it("current-style footer does not offer to change to the same style", async () => {
+    setProjectsForTests([project()], null);
+    baseMocks();
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    await screen.findByRole("radio", { name: /^APA 7\./ });
+    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+    expect(screen.getByText("Point at another style to see what changes.")).toBeInTheDocument();
+    fireEvent.pointerEnter(screen.getByRole("radio", { name: /^APA 7\./ }));
+    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+    fireEvent.pointerEnter(screen.getByRole("radio", { name: /^IEEE\./ }));
+    expect(screen.getByText("If you choose IEEE: names become numbers. The list is sorted by first use.")).toBeInTheDocument();
+    fireEvent.pointerLeave(screen.getByRole("radiogroup", { name: "Citation style" }));
+    expect(screen.getByText("APA 7 is the current style.")).toBeInTheDocument();
+  });
+
+  it("Undo and Show places keep the project of their own change", async () => {
+    const p2 = project("typst", { id: "p2", title: "Other" });
+    setProjectsForTests([project(), p2], null);
+    const undoCalls: { projectId: string; token: string }[] = [];
+    baseMocks({
+      citations_set_style: () =>
+        change({
+          undo_token: "tok-p1",
+          unrecognised: [{ file: "chapters/02.typ", chapter: "Ch 2", line: 40, text: "@khan2018[p. 4 f.]" }],
+        }),
+      citations_undo_style: (a) => {
+        undoCalls.push({ projectId: a.projectId as string, token: a.token as string });
+        return undo();
+      },
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^IEEE\./ }));
+    await waitFor(() => expect(lastToast()?.title).toBe("Style is now IEEE"));
+    // Open another project's sheet (or the default picker) before using the toast.
+    openCitationStyleSheet({ kind: "document", projectId: "p2" });
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "true"));
+    clickToastAction("Undo");
+    await waitFor(() => expect(undoCalls).toEqual([{ projectId: "p1", token: "tok-p1" }]));
+  });
+
+  it("closing clears an offline error so Retry cannot run later by itself", async () => {
+    setProjectsForTests([project("latex")], null);
+    let calls = 0;
+    baseMocks({
+      frontmatter_get: () => form("authoryear"),
+      citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
+      citations_set_style: () => {
+        calls += 1;
+        throw { kind: "Network", message: "x", detail: "csl:offline" };
+      },
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    await screen.findByRole("alert");
+    expect(calls).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    window.dispatchEvent(new Event("online"));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls).toBe(1);
+  });
+
+  it("closing during install, then opening again: the old attempt is undone quietly", async () => {
+    setProjectsForTests([project("latex")], null);
+    const pending: ((v: StyleChange) => void)[] = [];
+    const undoTokenCalls: string[] = [];
+    baseMocks({
+      frontmatter_get: () => form("authoryear"),
+      citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
+      citations_set_style: () => new Promise<StyleChange>((resolve) => pending.push(resolve)),
+      citations_undo_style: (a) => {
+        undoTokenCalls.push(a.token as string);
+        return undo();
+      },
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    await screen.findByText("Installing the APA style…");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    // Open again and start the same choice; it must not be blocked by the old attempt.
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    const apaAgain = await screen.findByRole("radio", { name: /^APA 7\./ });
+    fireEvent.click(apaAgain);
+    await waitFor(() => expect(pending).toHaveLength(2));
+    pending[1]!(change({ old_style: "authoryear", new_style: "apa", undo_token: "tok-new" }));
+    await waitFor(() => expect(lastToast()?.title).toBe("Style is now APA"));
+    // The first, canceled attempt arrives late and is undone without closing the new state.
+    pending[0]!(change({ old_style: "authoryear", new_style: "apa", undo_token: "tok-old" }));
+    await waitFor(() => expect(undoTokenCalls).toEqual(["tok-old"]));
+    expect(lastToast().title).toBe("Style is now APA");
+  });
+
+  it("a late load for project A never replaces the sheet of project B", async () => {
+    const p2 = project("typst", { id: "p2", title: "Other" });
+    setProjectsForTests([project(), p2], null);
+    let resolveAForm!: (v: FrontMatterForm) => void;
+    let resolveAPicker!: (v: ReturnType<typeof pickerFor>) => void;
+    baseMocks({
+      frontmatter_get: (a) => (a.projectId === "p1" ? new Promise<FrontMatterForm>((r) => (resolveAForm = r)) : form("chicago-notes")),
+      citations_picker: (a) =>
+        a.projectId === "p1"
+          ? new Promise<ReturnType<typeof pickerFor>>((r) => (resolveAPicker = r))
+          : pickerFor("typst", "chicago-notes"),
+      citations_hint: () => null,
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    await waitFor(() => expect(typeof resolveAForm).toBe("function"));
+    await waitFor(() => expect(typeof resolveAPicker).toBe("function"));
+    openCitationStyleSheet({ kind: "document", projectId: "p2" });
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: /^Chicago notes\./ })).toHaveAttribute("aria-checked", "true"),
+    );
+    resolveAForm(form("apa"));
+    resolveAPicker(pickerFor("typst", "apa"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole("radio", { name: /^Chicago notes\./ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("Chicago author-date to Chicago notes keeps both full names in the toast and Undo", async () => {
+    setProjectsForTests([project()], null);
+    baseMocks(
+      {
+        citations_set_style: () => change({ old_style: "chicago-author-date", new_style: "chicago-notes", adjusted: 0, undo_token: "tok-chi" }),
+        citations_undo_style: () => undo({ restored: 0 }),
+      },
+      "chicago-author-date",
+      "typst",
+    );
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Chicago notes\./ }));
+    await waitFor(() => expect(lastToast()?.title).toBe("Style is now Chicago notes"));
+    clickToastAction("Undo");
+    await waitFor(() => expect(lastToast()?.title).toBe("Style is back to Chicago author-date"));
+  });
+
+  it("own TeX installation: plain card with Copy Command, chosen by code", async () => {
+    setProjectsForTests([project("latex")], null);
+    baseMocks({
+      frontmatter_get: () => form("authoryear"),
+      citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
+      citations_set_style: () => {
+        throw { kind: "Network", message: "decoy message", detail: "csl:own-tex" };
+      },
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7\./ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("APA could not be installed");
+    expect(alert).toHaveTextContent("The APA style is missing from your TeX installation.");
+    expect(alert).toHaveTextContent("tlmgr install biblatex-apa");
+    expect(screen.getByRole("button", { name: "Copy Command" })).toBeInTheDocument();
   });
 });

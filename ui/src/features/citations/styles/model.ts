@@ -112,6 +112,21 @@ export function shortStyleName(name: string): string {
   return stripped || trimmed;
 }
 
+/** Toast/footer labels: full names when the short names would collide (Chicago author-date ↔ Chicago notes). */
+export function changeLabels(oldName: string | undefined, newName: string): { oldLabel: string; newLabel: string } {
+  const oldShort = oldName ? shortStyleName(oldName) : shortStyleName(newName);
+  const newShort = shortStyleName(newName);
+  if (oldName && oldShort === newShort) return { oldLabel: oldName, newLabel: newName };
+  return { oldLabel: oldShort, newLabel: newShort };
+}
+
+/** Package progress words ("1.2 of 3.4 MB"), through the catalog. */
+export function mbLabel(done: number, total: number | null): string {
+  const d = (done / 1048576).toFixed(1);
+  if (total == null) return t("citations.picker.mbDone", { done: d });
+  return t("citations.picker.mbProgress", { done: d, total: (total / 1048576).toFixed(1) });
+}
+
 /** Category label for the soft field hint (C9). Unknown styles get no hint. */
 export function hintLabel(styleId: string): string | null {
   switch (styleId) {
@@ -154,8 +169,7 @@ export function buildGroups(opts: {
     s: { id: string; name: string; kind: CitationKind },
     extra: Partial<PickerRowData> = {},
   ): PickerRowData => {
-    const ex =
-      engine === "latex" ? examplesFor("latex", s.id) ?? examplesFor("typst", s.id) : examplesFor("typst", s.id);
+    const ex = examplesFor(engine, s.id);
     const example = extra.example ?? ex?.row ?? rowExample(engine, s.id);
     const page = extra.page ?? pageExample(engine, s.id);
     const plain = plainWords(s.kind);
@@ -259,7 +273,13 @@ export function changeWording(
   next: CitationStyle,
   engine: EngineKind,
 ): { lead: string; detail: string } {
-  const name = shortStyleName(next.name);
+  if (current && current.id === next.id) {
+    return {
+      lead: t("citations.picker.currentStyle", { name: next.name }),
+      detail: t("citations.picker.currentHint"),
+    };
+  }
+  const name = changeLabels(current?.name, next.name).newLabel;
   const oldKind = current?.kind;
   let change: string;
   if (next.kind === "numeric") change = t("citations.picker.changeNumeric");
@@ -285,49 +305,53 @@ export function changeWording(
 
 export type CslError = { title: string; body: string };
 
-/** Plain-language card for a bad `.csl` file; a bad file changes nothing. */
+/** Stable `detail` codes emitted by Rust for `.csl` files and package installs. */
+export const CSL_CODE = {
+  notStyle: "csl:not-style",
+  dependent: "csl:dependent",
+  noLayout: "csl:no-layout",
+  tooBig: "csl:too-big",
+  badName: "csl:bad-name",
+  exists: "csl:exists",
+  unreadable: "csl:unreadable",
+  notCslFile: "csl:not-csl-file",
+  typstOnly: "csl:typst-only",
+  offline: "csl:offline",
+  ownTex: "csl:own-tex",
+  installFailed: "csl:install-failed",
+} as const;
+
+/** Plain-language card for a bad `.csl` file; words come from the Rust error code, never the message. */
 export function cslError(error: AppError, fileName: string): CslError {
   const title = t("citations.picker.fileErrorTitle");
   let body: string;
-  switch (error.message) {
-    case "This is a dependent CSL style. Choose an independent style file":
+  switch (error.detail) {
+    case CSL_CODE.dependent:
       body = t("citations.picker.fileErrorDependent", { name: fileName });
       break;
-    case "This is not a CSL style":
-    case "This file is not a CSL style":
+    case CSL_CODE.notStyle:
       body = t("citations.picker.fileErrorNotCsl");
       break;
-    case "This CSL style has no citation layout":
+    case CSL_CODE.noLayout:
       body = t("citations.picker.fileErrorNoLayout");
       break;
-    case "This CSL style has no citation layout.":
-      body = t("citations.picker.fileErrorNoLayout");
-      break;
-    case "The style file is larger than 1 MB":
+    case CSL_CODE.tooBig:
       body = t("citations.picker.fileErrorTooBig");
       break;
-    case "The file name can only use letters, digits and - or _":
+    case CSL_CODE.badName:
       body = t("citations.picker.fileErrorBadName");
       break;
-    case "A style with this name already exists":
+    case CSL_CODE.exists:
       body = t("citations.picker.fileErrorExists");
       break;
-    case "The style file was not found":
-    case "The style file could not be read":
+    case CSL_CODE.unreadable:
       body = t("citations.picker.fileErrorUnreadable");
       break;
-    case "Choose a CSL style file":
-    case "Choose a .csl style file":
+    case CSL_CODE.notCslFile:
       body = t("citations.picker.fileErrorNotStyle");
       break;
-    default: {
-      const line = /line\s+(\d+)/i.exec(error.detail ?? "");
-      body = line
-        ? t("citations.picker.fileErrorDamaged", { line: line[1]! })
-        : error.detail && /damag|parse|xml|line/i.test(error.detail)
-          ? t("citations.picker.fileErrorDamagedNoLine")
-          : error.message || t("citations.picker.fileErrorNotCsl");
-    }
+    default:
+      body = error.message || t("citations.picker.fileErrorNotCsl");
   }
   return { title, body };
 }

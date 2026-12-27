@@ -23,3 +23,15 @@ export function openCitationStyleSheet(req: CitationStyleSheetRequest) {
 export function closeCitationStyleSheet() {
   setRequest(null);
 }
+
+/** Bumped after a style change or Undo so Document Settings reloads its row. */
+const [citationStyleRevision, setCitationStyleRevision] = createSignal(0);
+export { citationStyleRevision };
+
+export function bumpCitationStyle() {
+  setCitationStyleRevision((n) => n + 1);
+}
+
+export function resetCitationStyleRevisionForTests() {
+  setCitationStyleRevision(0);
+}

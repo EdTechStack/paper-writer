@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cslError, buildGroups, changeWording, plainWords, shortStyleName, stylesForEngine } from "../model";
+import { cslError, changeLabels, changeWording, buildGroups, mbLabel, plainWords, shortStyleName, stylesForEngine } from "../model";
+import { exampleText, examplesFor } from "../examples";
 import { STYLES, style } from "./fixtures";
 
 describe("citation style picker model", () => {
@@ -37,6 +38,15 @@ describe("citation style picker model", () => {
     );
     expect(rows.find((r) => r.id === "apa")!.page!.references).toHaveLength(2);
     expect(rows.find((r) => r.id === "chicago-notes")!.page!.footnotes).toHaveLength(3);
+  });
+
+  it("uses only the engine's own examples, never another engine's fallback", () => {
+    const rows = buildGroups({ engine: "latex", styles: STYLES, current: "apa" }).flatMap((g) => g.rows);
+    const apa = rows.find((r) => r.id === "apa")!;
+    const own = examplesFor("latex", "apa");
+    expect(exampleText(apa.example)).toBe(exampleText(own?.row ?? own?.single ?? []));
+    expect(apa.page).toEqual(own?.page);
+    expect(exampleText(apa.example)).not.toBe(exampleText(examplesFor("typst", "apa")?.single ?? []));
   });
 
   it("marks the hint, template default and unknown current style", () => {
@@ -105,21 +115,51 @@ describe("citation style picker model", () => {
     expect(shortStyleName("Author and year")).toBe("Author and year");
   });
 
-  it("turns a bad .csl error into a plain card", () => {
+  it("turns a bad .csl error into a plain card by its stable code, never its wording", () => {
     expect(
       cslError(
-        { kind: "Invalid", message: "This is a dependent CSL style. Choose an independent style file", detail: null },
+        { kind: "Invalid", message: "English text that may change", detail: "csl:dependent" },
         "uni-bonn-old.csl",
       ).body,
     ).toBe("“uni-bonn-old.csl” only points to another style. Ask for the full style file, then add it again.");
-    expect(cslError({ kind: "Invalid", message: "This is not a CSL style", detail: null }, "x.csl").body).toBe(
+    expect(cslError({ kind: "Invalid", message: "This is a dependent CSL style.", detail: "csl:not-style" }, "x.csl").body).toBe(
       "This is not a style file.",
     );
-    expect(cslError({ kind: "Invalid", message: "broken", detail: "damaged near line 41" }, "x.csl").body).toBe(
-      "The file is damaged near line 41.",
+    expect(cslError({ kind: "Invalid", message: "x", detail: "csl:no-layout" }, "x.csl").body).toBe(
+      "This style file is incomplete. Ask for the full style file, then add it again.",
     );
-    expect(cslError({ kind: "Invalid", message: "The style file is larger than 1 MB", detail: null }, "x.csl").body).toBe(
+    expect(cslError({ kind: "Invalid", message: "x", detail: "csl:too-big" }, "x.csl").body).toBe(
       "The file is larger than 1 MB.",
     );
+    expect(cslError({ kind: "Invalid", message: "x", detail: "csl:exists" }, "x.csl").body).toBe(
+      "A style with this name already exists in the project.",
+    );
+  });
+
+  it("says it is the current style when nothing or the same row is pointed at", () => {
+    const apa = style("apa");
+    expect(changeWording(apa, apa, "typst")).toEqual({
+      lead: "APA 7 is the current style.",
+      detail: "Point at another style to see what changes.",
+    });
+    expect(changeWording(undefined, apa, "typst").lead).toBe(
+      "If you choose APA: the list at the end is laid out the APA way.",
+    );
+  });
+
+  it("keeps full Chicago names when short names collide", () => {
+    expect(changeLabels("Chicago author-date", "Chicago notes")).toEqual({
+      oldLabel: "Chicago author-date",
+      newLabel: "Chicago notes",
+    });
+    expect(changeLabels("APA 7", "IEEE")).toEqual({ oldLabel: "APA", newLabel: "IEEE" });
+    expect(changeWording(style("chicago-author-date"), style("chicago-notes"), "typst").lead).toBe(
+      "If you choose Chicago notes: the source sits at the bottom of the page as a footnote.",
+    );
+  });
+
+  it("formats package progress through the catalog", () => {
+    expect(mbLabel(1.2 * 1048576, 3.4 * 1048576)).toBe("1.2 of 3.4 MB");
+    expect(mbLabel(0, null)).toBe("0.0 MB");
   });
 });

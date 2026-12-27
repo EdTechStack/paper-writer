@@ -45,6 +45,40 @@ describe("CitationStylePicker", () => {
     expect(onSelect).toHaveBeenLastCalledWith("harvard-cite-them-right");
   });
 
+  it("moving the mouse out while a row has keyboard focus returns the page to the focused row", () => {
+    renderPicker();
+    const apa = screen.getByRole("radio", { name: /^APA 7\./ });
+    const ieee = screen.getByRole("radio", { name: /^IEEE\./ });
+    apa.focus();
+    fireEvent.pointerEnter(ieee);
+    expect(document.querySelector("[data-style-page]")).toHaveAttribute("data-style-page", "ieee");
+    fireEvent.pointerLeave(screen.getByRole("radiogroup", { name: "Citation style" }));
+    expect(document.querySelector("[data-style-page]")).toHaveAttribute("data-style-page", "apa");
+  });
+
+  it("new-project mode only reports the choice and writes nothing (no add row)", () => {
+    const onSelect = vi.fn();
+    const onAddFile = vi.fn();
+    render(
+      () => (
+        <CitationStylePicker
+          engine="typst"
+          styles={STYLES}
+          current={null}
+          templateDefault="apa"
+          mode="new-project"
+          onSelect={onSelect}
+          onAddFile={onAddFile}
+        />
+      ),
+    );
+    expect(screen.queryByRole("button", { name: /Add your university/ })).toBeNull();
+    expect(screen.getByRole("radio", { name: /^APA 7\./ }).getAttribute("aria-label")).toContain("Template default");
+    fireEvent.click(screen.getByRole("radio", { name: /^IEEE\./ }));
+    expect(onSelect).toHaveBeenCalledWith("ieee");
+    expect(onAddFile).not.toHaveBeenCalled();
+  });
+
   it("shows the generated page with coloured, underlined parts, references and footnotes", () => {
     const { container } = renderPicker({ current: "chicago-notes" });
     expect(document.querySelector("[data-style-page]")).toHaveAttribute("data-style-page", "chicago-notes");

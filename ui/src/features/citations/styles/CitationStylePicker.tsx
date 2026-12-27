@@ -13,6 +13,7 @@ import {
   TEMPLATE_DEFAULT,
   type CslError,
   type OwnStyleFile,
+  type PickerGroupData,
   type PickerRowData,
 } from "./model";
 import s from "./CitationStylePicker.module.css";
@@ -126,14 +127,9 @@ export type CitationStylePickerProps = {
 };
 
 export type StyleListProps = {
+  groups: readonly PickerGroupData[];
   engine: EngineKind;
-  styles: readonly CitationStyle[];
-  current: string | null;
-  currentStyle?: { id: string; name: string; kind: CitationKind } | null;
-  templateDefault?: string | null;
   locked?: boolean;
-  hintStyle?: string | null;
-  ownFiles?: readonly OwnStyleFile[];
   mode?: "document" | "default" | "new-project";
   /** Controlled pointed row; otherwise internal. */
   pointed?: string | null;
@@ -148,21 +144,9 @@ export type StyleListProps = {
 /** The left half: grouped radio rows, hint badge, add file row and "Not sure?". */
 export function StyleList(props: StyleListProps) {
   const [internal, setInternal] = createSignal<string | null>(null);
-  const pointed = () => props.pointed !== undefined ? props.pointed : internal();
-  const groups = createMemo(() =>
-    buildGroups({
-      engine: props.engine,
-      styles: props.styles,
-      current: props.current,
-      currentStyle: props.currentStyle,
-      templateDefault: props.templateDefault,
-      locked: props.locked,
-      hintStyle: props.hintStyle,
-      ownFiles: props.ownFiles,
-      mode: props.mode,
-    }),
-  );
-  const rows = createMemo(() => groups().flatMap((g) => g.rows));
+  const pointed = () => (props.pointed !== undefined ? props.pointed : internal());
+  const mode = () => props.mode ?? "document";
+  const rows = createMemo(() => props.groups.flatMap((g) => g.rows));
   const rowById = (id: string | null) => rows().find((r) => r.id === id);
   const selectable = createMemo(() => rows().filter((r) => !r.disabled));
   const checkedId = () => rows().find((r) => r.checked)?.id ?? null;
@@ -211,10 +195,15 @@ export function StyleList(props: StyleListProps) {
         onKeyDown={onKeyDown}
         onPointerLeave={(e) => {
           if (props.locked) return;
-          if (!(e.currentTarget as HTMLElement).contains(document.activeElement)) preview(null);
+          const active = document.activeElement as HTMLElement | null;
+          const focused =
+            active && (e.currentTarget as HTMLElement).contains(active)
+              ? ([...rowEls.entries()].find(([, el]) => el === active)?.[0] ?? null)
+              : null;
+          preview(focused);
         }}
       >
-        <For each={groups()}>
+        <For each={props.groups}>
           {(g) => (
             <>
               <Show when={g.title}>
@@ -275,7 +264,7 @@ export function StyleList(props: StyleListProps) {
             </>
           )}
         </For>
-        <Show when={props.engine === "typst" && !props.locked && props.mode !== "default" && props.onAddFile}>
+        <Show when={props.engine === "typst" && !props.locked && mode() === "document" && props.onAddFile}>
           <button type="button" class={s.addRow} onClick={() => props.onAddFile?.()}>
             <span class={s.plus} aria-hidden="true">+</span>
             <span class={s.addLabel}>{t("citations.picker.addFile")}</span>
@@ -295,7 +284,7 @@ export function StyleList(props: StyleListProps) {
             </div>
           )}
         </Show>
-        <Show when={!props.locked && props.mode !== "default"}>
+        <Show when={!props.locked && mode() !== "default"}>
           <div class={s.notSure}>{t("citations.picker.notSure")}</div>
         </Show>
       </div>
@@ -330,23 +319,18 @@ export function CitationStylePicker(props: CitationStylePickerProps) {
   );
   const rows = createMemo(() => groups().flatMap((g) => g.rows));
   const pageRow = createMemo<PickerRowData | undefined>(() => {
-    const pointedRow = rows().find((r) => r.id === pointed() && r.page);
+    const pointedRow = rows().find((r) => r.id === pointed());
     if (pointedRow) return pointedRow;
-    const checked = rows().find((r) => r.checked && r.id !== TEMPLATE_DEFAULT && r.page);
+    const checked = rows().find((r) => r.checked && r.id !== TEMPLATE_DEFAULT);
     if (checked) return checked;
-    return rows().find((r) => r.page);
+    return rows().find((r) => r.page) ?? rows().find((r) => r.id !== TEMPLATE_DEFAULT);
   });
   return (
     <div class={cx(s.picker, props.locked && s.locked, props.class)}>
       <StyleList
+        groups={groups()}
         engine={props.engine}
-        styles={props.styles}
-        current={props.current}
-        currentStyle={props.currentStyle}
-        templateDefault={props.templateDefault}
         locked={props.locked}
-        hintStyle={props.hintStyle}
-        ownFiles={props.ownFiles}
         mode={props.mode}
         pointed={pointed()}
         onPoint={(id) => {

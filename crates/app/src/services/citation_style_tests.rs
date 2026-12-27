@@ -215,18 +215,19 @@ async fn own_csl_file_is_checked_then_usable() {
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
         .collect();
-    let cases: Vec<(&str, String)> = vec![
-        ("not-csl.csl", "<not-a-style/>".into()),
-        ("broken.csl", "<style".into()),
-        ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into()),
-        ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into()),
-        ("big.csl", " ".repeat(MAX_CSL_BYTES + 10)),
+    let cases: Vec<(&str, String, &str)> = vec![
+        ("not-csl.csl", "<not-a-style/>".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("broken.csl", "<style".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("no-layout.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id></info><citation><layout/></citation></style>".into(), crate::services::citation_style::code::NOT_STYLE),
+        ("dependent.csl", "<style xmlns=\"http://purl.org/net/xbiblio/csl\" class=\"in-text\" version=\"1.0\"><info><title>x</title><id>x</id><link rel=\"independent-parent\" href=\"http://x\"/></info></style>".into(), crate::services::citation_style::code::DEPENDENT),
+        ("big.csl", " ".repeat(MAX_CSL_BYTES + 10), crate::services::citation_style::code::TOO_BIG),
     ];
-    for (name, body) in cases {
+    for (name, body, want_code) in cases {
         let path = tmp.path().join(name);
         std::fs::write(&path, body).unwrap();
         let err = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap_err();
         assert!(!err.message.is_empty(), "{name}");
+        assert_eq!(err.detail.as_deref(), Some(want_code), "{name}");
     }
     let after_tpl = read(&d.thesis_root, "template.typ");
     assert_eq!(before_tpl, after_tpl);
@@ -377,6 +378,7 @@ async fn latex_style_failed_install_leaves_document_unchanged() {
     let before = session.text("main.tex").await.unwrap().0;
     let err = set_style(&d.state, id, "apa").await.unwrap_err();
     assert!(err.message.contains("biblatex-apa"), "plain reason names the package: {}", err.message);
+    assert_eq!(err.detail.as_deref(), Some(crate::services::citation_style::code::OWN_TEX));
     assert_eq!(session.text("main.tex").await.unwrap().0, before);
 }
 
