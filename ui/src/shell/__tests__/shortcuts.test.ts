@@ -188,6 +188,30 @@ describe("shortcuts store", () => {
   });
 });
 
+describe("matchCommand", () => {
+  it("matches by place: everywhere meets all, editor and notes stay apart", () => {
+    // ⌘B is Bold in the editor; no notes command uses it, and nothing global.
+    expect(matchCommand(eventFor("mod+b"), "editor")).toBe("editor.bold");
+    expect(matchCommand(eventFor("mod+b"), "notes")).toBeUndefined();
+    expect(matchCommand(eventFor("mod+b"), "everywhere")).toBeUndefined();
+    // ⌘K is everywhere, so it works in every place.
+    for (const place of ["everywhere", "editor", "notes", "reader", "history"] as const) {
+      expect(matchCommand(eventFor("mod+k"), place), place).toBe("search.palette");
+    }
+    // Bare reader keys only work in the reader.
+    expect(matchCommand(eventFor("g"), "reader")).toBe("reader.go-to-page");
+    expect(matchCommand(eventFor("g"), "history")).toBeUndefined();
+    expect(matchCommand(eventFor("g"), "everywhere")).toBeUndefined();
+    // The editor's bare F12 stays in the editor.
+    expect(matchCommand(eventFor("f12"), "editor")).toBe("editor.definition");
+    expect(matchCommand(eventFor("f12"), "reader")).toBeUndefined();
+  });
+
+  it("ignores an event already handled (defaultPrevented)", () => {
+    expect(matchCommand(eventFor("mod+k", { defaultPrevented: true } as Partial<KeyboardEvent>), "everywhere")).toBeUndefined();
+  });
+});
+
 describe("usedBy", () => {
   it("finds the command in a meeting place only", () => {
     expect(usedBy("mod+k", "everywhere")?.id).toBe("search.palette");

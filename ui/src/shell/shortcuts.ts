@@ -673,6 +673,8 @@ export function matchShortcut(e: KeyLike): Command["id"] | undefined {
   return matchCommand(e, "everywhere");
 }
 
+export { editorKeyBindings, editorKeys, editorKeySpec } from "./editorKeymap";
+
 /** Test hook: start again from no user changes. */
 export function resetShortcutsForTests(changes: Record<string, readonly string[]> = {}) {
   pausedDepth = 0;
