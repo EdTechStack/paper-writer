@@ -27,3 +27,11 @@ the plan with design first; no push and no pull request.
 Row y 22120, artboard / Window: 19A `a36CK` / `a36CL` · 19B `a3757` / `a3758` · 19C `a37PA` / `a37RR` · 19D `a38JP` / `a38KM` ·
 19E `a39BB` / `a39BC`. Changed: 03A `1LAY-0` / `1LAZ-0`, 00D `1QDP-0` / `1QDQ-0`. PNGs in `.context/12/design`.
 Owner feedback 2026-12-26: one + button for chapter, figure and block (done). Approved 2026-12-27.
+
+## Workers (started 2026-12-27)
+Run from the local copy `.context/12/skill` (rules without push): `.context/12/skill/scripts/{launch.sh,sup.py}`, never the global ones.
+| Slice | Port | Session |
+|---|---|---|
+| blocks-core | 1510 | ses_d491df2c6ffe1O4awh7IFhDrGI |
+| letters | 1511 | ses_d491def34ffe3p0Z3LPpellbXj |
+| blank-typst | 1512 | ses_d491dfff9ffebC72tFwjbc9T79 |
