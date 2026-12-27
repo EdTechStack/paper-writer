@@ -117,6 +117,14 @@ export const noteTheme = EditorView.theme({
     flexDirection: "column",
   },
   ".cm-md-attr-key": { color: "var(--c-accent)", fontFamily: "var(--f-code)", fontSize: "11.5px" },
+  ".cm-md-attr-line": {
+    color: "var(--c-accent)",
+    fontFamily: "var(--f-ui)",
+    fontSize: "12px",
+    lineHeight: "16px",
+    fontWeight: "var(--w-medium)",
+    paddingLeft: "var(--note-quote-indent, 17px) !important",
+  },
   ".cm-md-attr-verify": { paddingTop: "8px", paddingBottom: "4px" },
   ".cm-md-verify": {
     display: "inline-flex",

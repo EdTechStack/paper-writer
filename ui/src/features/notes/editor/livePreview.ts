@@ -332,6 +332,18 @@ function build(state: EditorState): Built {
     },
   });
 
+  // Attribution line of a pasted quote ("— Khan 2018, p. 4") under its blockquote.
+  for (let ln = 2; ln <= doc.lines; ln++) {
+    const l = doc.line(ln);
+    if (!/^— /.test(l.text)) continue;
+    const prev = doc.line(ln - 1);
+    const prev2 = ln >= 3 ? doc.line(ln - 2) : null;
+    const afterQuote =
+      /^\s{0,3}>/.test(prev.text) ||
+      (prev.text.trim() === "" && !!prev2 && /^\s{0,3}>/.test(prev2.text));
+    if (afterQuote) deco.push(line("cm-md-attr-line").range(l.from));
+  }
+
   // Blank lines take the design's block spacing: 6 px under a heading (07A "Why it
   // matters for RQ2" → bullets), 11 px between two lists (bullets → checklist).
   for (let ln = 2; ln < doc.lines; ln++) {
