@@ -65,31 +65,18 @@ One design agent, in this order, in one new row at **y 23360**, starting at x 0.
 time: check that yours is free. Codes `20A` to `20M` are reserved for this issue. Duplicate the closest board, same 1520×930 frame. Side frames
 beside a board hold states and exact values.
 
-**Group 1: Keyboard Shortcuts** (from 12A; Windows from 16D). Sheet about 1040 px wide, inside the 1520×930 window. Top: search and place filter
-(All, Everywhere, Writing, Reading, History). Middle: the keyboard. Below: the scrolling list. Footer: "Reset all…", Done.
-1. **20A Shortcuts — Keyboard**: Mac, German QWERTZ (ISO), ⌘ held. Used keys carry the group colour and a short name, free keys are empty,
-   locked keys are grey with a lock. Side frames: no modifier held; one key in each state (used, free, locked, pointed at, pressed); click on
-   a used and on a free key ("Free · Choose a command…"); a list row with and without a shortcut ("Add").
-2. **20B Shortcuts — Press the new keys**: one row records, pressed keys light up. Side frames: every refusal with its reason (system key, locked
-   key, plain letter for a text command, Ctrl+Alt on a PC, ⌥ + key in the editor); hint "Esc cancels, ⌫ removes".
-3. **20C Shortcuts — Already used**: "⌘E is used by Export PDF. Replace it?" Replace / Cancel. Side frame: the toast with Undo.
-4. **20D Shortcuts — Changed**: a changed row (dot, Reset with the standard keys) and a row without a shortcut. Side frames: "Reset all…" question
-   with the number of changes; an update brought a new shortcut that the user already uses.
-5. **20E Shortcuts — Windows**: German PC keyboard, Ctrl labels, bottom row with Ctrl, Win, Alt, AltGr.
-6. **20F Shortcuts — No result**: search without a match.
-7. **20G Shortcuts — Narrow window**: the sheet in the smallest window, 1100 px wide.
+**Owner round 1 (2026-12-27)** is in the issue file ("Gate 2, first round") and applies to every board.
 
-**Group 2: Settings** (from 10A and 10B). Sidebar groups "All projects" ("On this Mac") and "This project" (name, project icon, own tint). Under
-every title: "Applies to all projects on this Mac" or "Only in Adaptive Retrieval. Saved with the project."
-8. **20H Settings — New projects**: folder, language, engine, Typst version, citation style, backup; "Existing projects don't change."
-   Side frame: the Editor page with the row "Keyboard shortcuts · Change…".
-9. **20I Settings — Project**: kind, field, due date, page limit, status, folder; link to Document Settings. Side frames: the date field open, no
-   due date, the note that a new kind never changes the template or text.
-10. **20J Settings — Project writing**: spell check "Only here: German · Use general setting", default export "Same as all projects (University
-    submission) · Change", Typst version. Side frame: a LaTeX project (link to the compiler in Document Settings).
-11. **20K Settings — Project backup**: today's Sync & Backup (10B) in its new place.
-12. **20L Settings — No open project**: the project group shows one line, "Open a project to see its settings".
-13. **20M Settings — Search**: results from both groups, each with its group. Side frame: old names ("Sync", "Library & PDFs") still find the page.
+**Group 1: the Settings page "Keyboard shortcuts"** (under "All projects"; the panel is larger on this page)
+1. **20A Shortcuts — Keyboard**: German Mac keyboard, ⌘ held. Used = white with an outline in the group's color and a short name, free = empty,
+   fixed = grayed out without a lock. Below it the list: one shortcut per line, one section per group.
+2. **20B Press the new keys**, 3. **20C Already used**, 4. **20D Changed**, 5. **20E Windows**, 6. **20F No result**, 7. **20G Narrow window**
+   (1100 px): the same states on this page.
+
+**Group 2: Settings.** Sidebar: "All projects", a separator, "This project" with a blue title. No tinted boxes. Under every title: "Applies to all
+projects on this Mac" or "Only in Adaptive Retrieval. Saved with the project."
+8. **20H New projects**, 9. **20I Project**, 10. **20J Project writing** (one override), 11. **20K Project backup**, 12. **20L No open project**,
+13. **20M Search**: results for all projects, a separator, results for this project.
 
 ## Slices
 Worktrees `.context/tmp/13-<slice>`, branches `13/<slice>`.
@@ -128,8 +115,9 @@ Outcome: the UI of §4.
 - Tests: every field of `Settings` and of the project has exactly one page; every old pane name finds its page.
 
 ### keyboard-ui (wave 2, needs `map`, `native`; boards 20A–20G)
-Outcome: §3.
-- Owns: `ui/src/shell/KeyboardShortcutsSheet.*`, new `ui/src/features/shortcuts/**`.
+Outcome: §3 as a page of Settings.
+- Owns: `ui/src/shell/KeyboardShortcutsSheet.*` (removed; Help and ⌥⌘K open the page), new `ui/src/features/shortcuts/**` with the page, registered
+  through `registerSettingsPane`. The panel's size per page and the sidebar entry belong to `settings-ui`.
 - Tests: record, cancel, remove, replace with Undo, reset all; pause ends on Esc, click elsewhere, window blur and unmount; all by keyboard and with
   a screen reader (`LiveRegion`).
 

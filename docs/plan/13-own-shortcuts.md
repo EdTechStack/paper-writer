@@ -42,6 +42,17 @@ All recommendations K1–K7 and S1–S4 below are **confirmed**. Also decided:
 - The owner alone judges the Settings boards at gate 2; there is no test with five people.
 - **Nothing is pushed** before the owner has seen the result. Windows and Linux are checked from the Mac until then.
 
+**Gate 2, first round (2026-12-27).** The owner likes the layout, the groups with colors, "All projects" first and "This project" below, and
+the search with marked words. These points change the plan and win over the text below:
+- **Shortcuts are a page of Settings** under "All projects", with the keyboard right on it (changes K2). The panel grows for this page. Help ›
+  Keyboard Shortcuts and ⌥⌘K / Alt+K open this page; the separate sheet goes away.
+- **Calmer keyboard:** used keys are white with an outline in the group's color, no colored fill. Fixed keys are only grayed out, without a
+  lock.
+- **The list has one shortcut per line** over the full width. Each group is its own section, one below the other, no second column.
+- **No tinted boxes in Settings:** "This project" is a group like "All projects", set apart by a separator and a blue title. Its icons sit on
+  the same line as the others.
+- **Search:** first the results for all projects, then a separator, then the results for this project. No box.
+
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | K1 | What is "any shortcut"? | **Every command of the app, the editor, the reader and History**, including commands without a shortcut today (Back up now, Compare with last milestone, …). **Fixed:** typing keys (↩, Tab, Esc, arrows, `@`), standard editing (⌘C X V Z A) and system keys (⌘Q, ⌘H, Alt+F4). Fixed keys are shown with a lock. | Changing ↩ or ⌘C only breaks things. The editor library's own keys (F5) are visible but locked in this version. |
@@ -169,7 +180,7 @@ P4 and P7 are small; same rule as for F3 and F6: check `main` first.
 | | Backup | today's Sync & Backup |
 
 - [ ] Every page says it under the title: "**Applies to all projects** on this Mac" or "**Only in Adaptive Retrieval**. Saved with
-      the project." The project group has the project's icon and its own tint, so the difference is visible without reading.
+      the project." The project group has a blue title and a separator above it (no tinted box).
 - [ ] The rule behind it, also for later settings: **general = `settings.toml` on this computer, project = `thesis.toml`**,
       which travels with the backup and to other computers. Each setting has exactly one home (S4 is the only exception).
 - [ ] Overrides (S4) show the general value: "Same as all projects (English)" · Change; afterwards "Only here: German" ·

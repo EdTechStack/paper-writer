@@ -6,6 +6,9 @@ Designs: `tel-aviv/.context/13/design`.
 ## Phase
 Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Now: boards 20A–20M (gate 2).
 
+## Baseline
+`.context/13/baseline`: 136 of 138 screens of `main`. `03E-tex` and `03M` timed out while the Mac was busy: take them again before the review.
+
 ## Owner decisions
 See the issue file. Most important: one pull request, nothing pushed before the owner has seen the result, no feature code before gate 2.
 The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
@@ -13,7 +16,7 @@ The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 ## Design agent
 | Agent id | State |
 |---|---|
-| a79097b33db368d96 | 20A–20M drawn; first corrections by the orchestrator running (2026-12-26), then gate 2 |
+| a79097b33db368d96 | 20A–20M shown to the owner; first owner round (2026-12-27, see the issue file) being drawn |
 
 ## Slices
 | Slice | Wave | Port | Session | State |
