@@ -1,0 +1,106 @@
+/* Issue 13: This project panes (20I–20K). Tokens only. */
+.select180 {
+  width: 180px;
+  justify-content: space-between;
+}
+.field180 {
+  width: 180px;
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  box-shadow: var(--sh-select);
+}
+.limitField {
+  width: 62px;
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  box-shadow: var(--sh-select);
+  font-variant-numeric: tabular-nums;
+}
+.dateField.dateField {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 196px;
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 7px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-select);
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: left;
+}
+.note {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.dateField:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-select);
+}
+.dateIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.unit {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 16px;
+}
+.calWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.calFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 2px;
+  border-top: 1px solid var(--c-separator);
+}
+.select190 {
+  width: 190px;
+  justify-content: space-between;
+}
+.overrideControl {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.onlyHere {
+  color: var(--c-accent-text);
+  font-weight: 700;
+}
+.installing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.quiet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+.quietTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.quietText {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}

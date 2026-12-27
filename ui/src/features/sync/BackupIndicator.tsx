@@ -38,7 +38,7 @@ export function BackupIndicator() {
     const st = status();
     if (!id) return;
     if (st && st.conflicts > 0) openConflictReview(id);
-    else settings.open("sync");
+    else settings.open("project-backup");
   };
 
   return (

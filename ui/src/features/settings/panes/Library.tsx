@@ -36,7 +36,8 @@ export function patchLibrary(patch: LibrarySettings) {
   return (doc: Settings): Settings => ({ ...doc, library: { ...doc.library, ...patch } });
 }
 
-export function LibraryPane() {
+/** The Library half of "Citations & library" (Issue 13: one page for both). */
+export function LibrarySections() {
   const lib = (): Required<LibrarySettings> => ({ ...LIBRARY_DEFAULTS, ...settingsDoc().library });
   const sources = (): Required<MetadataSources> => ({ crossref: true, arxiv: true, semantic_scholar: true, ...lib().sources });
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});

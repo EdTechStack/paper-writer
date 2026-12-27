@@ -86,7 +86,7 @@ export function HistoryView(props: { route: Route }) {
         <Show when={list() && action}>
           <span class={s.subAfter}>
             <span class={s.subDot}>·</span>
-            <button type="button" class={s.subLink} onClick={() => (action === "retry" ? void retryBackup() : settings.open("sync"))}>
+            <button type="button" class={s.subLink} onClick={() => (action === "retry" ? void retryBackup() : settings.open("project-backup"))}>
               {action === "retry" ? t("history.retry") : t("history.setUp")}
             </button>
           </span>

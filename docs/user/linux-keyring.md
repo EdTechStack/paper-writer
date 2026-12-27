@@ -50,12 +50,12 @@ longer uses it; to delete it, open the keyring as above and remove the entry who
 
 ## Create the first keyring
 
-A small desktop without a login keyring has none yet. Click **Try again** in **Settings › Account**:
+A small desktop without a login keyring has none yet. Click **Try again** in **Settings › All projects › Account**:
 your system asks for a new keyring password, and the app saves the sign-in.
 
 ## Save the sign-in you already have
 
-You do not need to sign in again or go back to GitHub. Open **Settings › Account** in Paper Writer
+You do not need to sign in again or go back to GitHub. Open **Settings › All projects › Account** in Paper Writer
 and click **Try again** in the notice. The app saves the sign-in it already has into the keyring.
 
 If you quit the app before installing a keyring, sign in once more after the keyring is ready. Later

@@ -48,13 +48,18 @@ export function matchToken(token: string, text: string): number[] | null {
   return best;
 }
 
-/** Match `query` against a row; `null` when any token is missing. Empty query → no highlights. */
-export function matchRow(query: string, title: string, subtitle = ""): FieldMatch | null {
+/**
+ * Match `query` against a row's title, subtitle and hidden words (synonyms,
+ * old page names, everyday words). Tokens may land in any of the three; only
+ * title/subtitle matches carry highlight indices.
+ */
+export function matchFields(query: string, title: string, subtitle = "", extra = ""): FieldMatch | null {
   const tokens = fold(query).split(/\s+/).filter(Boolean);
   const res: FieldMatch = { title: [], subtitle: [] };
   if (tokens.length === 0) return res;
   const t = fold(title);
   const s = fold(subtitle);
+  const x = fold(extra);
   for (const tok of tokens) {
     const inTitle = matchToken(tok, t);
     if (inTitle) {
@@ -62,11 +67,19 @@ export function matchRow(query: string, title: string, subtitle = ""): FieldMatc
       continue;
     }
     const inSub = matchToken(tok, s);
-    if (!inSub) return null;
-    res.subtitle.push(...inSub);
+    if (inSub) {
+      res.subtitle.push(...inSub);
+      continue;
+    }
+    if (!matchToken(tok, x)) return null;
   }
   const uniq = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
   return { title: uniq(res.title), subtitle: uniq(res.subtitle) };
+}
+
+/** Match `query` against a row; `null` when any token is missing. Empty query → no highlights. */
+export function matchRow(query: string, title: string, subtitle = ""): FieldMatch | null {
+  return matchFields(query, title, subtitle);
 }
 
 /** Split `text` into runs of matched / unmatched characters (string indices). */

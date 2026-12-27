@@ -16,7 +16,7 @@ Backup is optional. **Only on this Mac** is a valid choice forever.
 
 Paper Writer uses a GitHub App, not a personal access token.
 
-1. Open **Settings › Sync & Backup** (or the onboarding step) and click **Connect GitHub**.
+1. Open **Settings › This project › Backup** (or the onboarding step) and click **Connect GitHub**.
 2. A browser window opens and shows an eight-character code. The app copies it for you.
 3. Paste the code on GitHub and approve the app.
 4. Give the app access to the repository you want to use. Access is limited to the repositories you
@@ -40,7 +40,7 @@ interrupt typing and does not show a modal.
 - Offline: the push is queued and retried when the network returns.
 - A failed push retries after 1, 5 and 15 minutes.
 - **File › Back up now** pushes immediately.
-- The sidebar footer and **Settings › Sync & Backup** show the state: backed up, waiting, offline or
+- The sidebar footer and **Settings › This project › Backup** show the state: backed up, waiting, offline or
   failed, with a plain-language reason.
 
 Only text and project files are uploaded. PDFs of papers, exports and caches are excluded:

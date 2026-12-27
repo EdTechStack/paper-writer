@@ -5,8 +5,11 @@
  * rows that don't match are hidden (kept mounted so groups can count them),
  * sections/panes without hits collapse, and matched characters are marked.
  *
- * Later issues add their own panes with the same blocks; rows only need a
- * plain-text `title` / `subtitle` (or `searchText`) to be searchable.
+ * Issue 13: each result also says its page (`SPane label`), and every leaf
+ * carries the page's hidden words (`SPane keywords`: old page names and
+ * everyday synonyms), so "sync", "Library & PDFs", "deadline" or "German"
+ * find the right rows. `SBlock` is the same leaf for a custom panel that is
+ * not a plain `SettingsRow` (Backup's "Only on this Mac" and "Advanced").
  */
 import {
   createContext,
@@ -21,7 +24,8 @@ import {
   untrack,
 } from "solid-js";
 import { SettingsRow, SettingsSection } from "~/components";
-import { highlightRuns, matchRow, type FieldMatch } from "./fuzzy";
+import { cx } from "~/components/lib/overlay";
+import { highlightRuns, matchFields, type FieldMatch } from "./fuzzy";
 import s from "./SettingsPanel.module.css";
 
 type Group = { register: (visible: Accessor<boolean>) => void };
@@ -44,9 +48,11 @@ type RootCtx = {
   registerLeaf: (pane: string, visible: Accessor<boolean>) => void;
 };
 
+type PaneInfo = { id: string; label: string; keywords: string };
+
 const Root = createContext<RootCtx>({ query: () => "", registerLeaf: () => {} });
 const GroupCtx = createContext<Group | null>(null);
-const PaneCtx = createContext<string>("");
+const PaneCtx = createContext<PaneInfo>({ id: "", label: "", keywords: "" });
 
 export function useSettingsQuery(): Accessor<string> {
   return useContext(Root).query;
@@ -82,16 +88,50 @@ export function Hl(props: { text: string; indices?: readonly number[] }) {
   );
 }
 
+/** Shared leaf matching: title, subtitle, own keywords + page words and label. */
+function useLeafMatch(
+  title: string,
+  subtitle: string | undefined,
+  keywords: string | undefined,
+  searchSubtitle?: string,
+) {
+  const root = useContext(Root);
+  const pane = useContext(PaneCtx);
+  const parent = useContext(GroupCtx);
+  const searching = () => root.query().trim().length > 0;
+  const match = createMemo<FieldMatch | null>(() => {
+    const q = root.query().trim();
+    if (!q) return { title: [], subtitle: [] };
+    const extra = [keywords ?? "", pane.keywords, pane.label, searchSubtitle ?? ""].filter(Boolean).join(" ");
+    return matchFields(q, title, subtitle ?? "", extra);
+  });
+  const visible = () => match() !== null;
+  // Groups store the accessor and read it reactively.
+  // eslint-disable-next-line solid/reactivity
+  parent?.register(visible);
+  // eslint-disable-next-line solid/reactivity
+  root.registerLeaf(pane.id, visible);
+  return { match, visible, searching, pane };
+}
+
 /** A pane's content; hidden while searching if none of its rows match. */
-export function SPane(props: { id: string; children: JSX.Element }) {
+export function SPane(props: { id: string; label?: string; keywords?: string; children: JSX.Element }) {
   const query = useSettingsQuery();
   const { group, count } = createGroup();
   const visible = () => !query().trim() || count() > 0;
-  const id = untrack(() => props.id); // a pane's id never changes
+  const searching = () => query().trim().length > 0;
+  const info = untrack<PaneInfo>(() => ({
+    id: props.id,
+    label: props.label ?? props.id,
+    keywords: props.keywords ?? "",
+  }));
   return (
-    <PaneCtx.Provider value={id}>
+    <PaneCtx.Provider value={info}>
       <GroupCtx.Provider value={group}>
-        <div class={s.paneBody} style={{ display: visible() ? undefined : "none" }}>
+        <div
+          class={cx(s.paneBody, searching() && s.paneBodySearch)}
+          style={{ display: visible() ? undefined : "none" }}
+        >
           {props.children}
         </div>
       </GroupCtx.Provider>
@@ -105,11 +145,17 @@ export function SSection(props: { title: string; children: JSX.Element }) {
   const parent = useContext(GroupCtx);
   const { group, count } = createGroup();
   const visible = () => !query().trim() || count() > 0;
+  const searching = () => query().trim().length > 0;
   parent?.register(visible);
   return (
     <GroupCtx.Provider value={group}>
       <div style={{ display: visible() ? undefined : "none" }}>
-        <SettingsSection title={props.title}>{props.children}</SettingsSection>
+        <Show
+          when={!searching()}
+          fallback={<div class={s.searchRows}>{props.children}</div>}
+        >
+          <SettingsSection title={props.title}>{props.children}</SettingsSection>
+        </Show>
       </div>
     </GroupCtx.Provider>
   );
@@ -119,9 +165,11 @@ export type SRowProps = {
   title: string;
   /** Plain subtitle (searchable, highlighted). */
   subtitle?: string;
+  /** Shorter result line while searching (20M: "New projects start in it."). */
+  searchSubtitle?: string;
   /** Rich subtitle shown instead of `subtitle` when it has no highlighted match (e.g. mono `@`). */
   richSubtitle?: JSX.Element;
-  /** Extra searchable words that are not displayed (synonyms). */
+  /** Extra searchable words that are not displayed (synonyms, everyday words). */
   keywords?: string;
   /** Leading control before the title (option radios in Settings › LaTeX). */
   leading?: JSX.Element;
@@ -140,33 +188,24 @@ export type SRowProps = {
 
 /** Searchable `SettingsRow` (title 13 + subtitle 12 muted + trailing control). */
 export function SRow(props: SRowProps) {
-  const root = useContext(Root);
-  const pane = useContext(PaneCtx);
-  const parent = useContext(GroupCtx);
-  const match = createMemo<FieldMatch | null>(() => {
-    const q = root.query().trim();
-    if (!q) return { title: [], subtitle: [] };
-    const m = matchRow(q, props.title, props.subtitle ?? "");
-    if (m || !props.keywords) return m;
-    return matchRow(q, props.keywords) ? { title: [], subtitle: [] } : null;
-  });
-  const visible = () => match() !== null;
-  // Groups store the accessor and read it reactively.
-  // eslint-disable-next-line solid/reactivity
-  parent?.register(visible);
-  // eslint-disable-next-line solid/reactivity
-  root.registerLeaf(pane, visible);
+  const { match, visible, searching, pane } = useLeafMatch(
+    props.title,
+    props.subtitle,
+    props.keywords,
+    props.searchSubtitle,
+  );
 
   const subtitle = () => {
     const m = match();
-    const hasSub = props.subtitle !== undefined || props.richSubtitle !== undefined;
+    const plain = searching() && props.searchSubtitle !== undefined ? props.searchSubtitle : props.subtitle;
+    const hasSub = plain !== undefined || props.richSubtitle !== undefined;
     if (!hasSub && !props.error && !props.detail) return undefined;
-    const showPlain = props.subtitle !== undefined && (!props.richSubtitle || (m?.subtitle.length ?? 0) > 0);
+    const showPlain = plain !== undefined && (!props.richSubtitle || (m?.subtitle.length ?? 0) > 0);
     return (
       <>
         <Show when={hasSub}>
           <span class={s.subLine}>
-            {showPlain ? <Hl text={props.subtitle!} indices={m?.subtitle} /> : props.richSubtitle}
+            {showPlain ? <Hl text={plain!} indices={m?.subtitle} /> : props.richSubtitle}
           </span>
         </Show>
         <Show when={props.detail}>
@@ -187,9 +226,19 @@ export function SRow(props: SRowProps) {
         <span class={s.leading}>{props.leading}</span>
       </Show>
       <SettingsRow
-        class={`${s.row}${visible() ? "" : ` ${s.hidden}`}${props.rowClass ? ` ${props.rowClass}` : ""}`}
+        class={cx(
+          s.row,
+          !visible() && s.hidden,
+          searching() && s.resultRow,
+          props.rowClass,
+        )}
         title={
           <>
+            <Show when={searching()}>
+              <span class={s.resultPage} data-result-page={pane.label}>
+                {pane.label}
+              </span>
+            </Show>
             <span class={s.badge}>{props.badge}</span>
             <span class={props.tone === "danger" ? s.dangerTitle : undefined}>
               <Hl text={props.title} indices={match()?.title} />
@@ -199,6 +248,31 @@ export function SRow(props: SRowProps) {
         subtitle={subtitle()}
         control={props.control}
       />
+    </div>
+  );
+}
+
+/**
+ * Searchable wrapper for a panel that is not a plain SettingsRow (Backup's
+ * "Only on this Mac", "Advanced"). It matches and hides like `SRow`; while
+ * searching it carries its page name above the panel.
+ */
+export function SBlock(props: {
+  title: string;
+  subtitle?: string;
+  keywords?: string;
+  class?: string;
+  children: JSX.Element;
+}) {
+  const { visible, searching, pane } = useLeafMatch(props.title, props.subtitle, props.keywords);
+  return (
+    <div class={cx(!visible() && s.hidden, props.class)}>
+      <Show when={searching()}>
+        <div class={s.resultPage} data-result-page={pane.label}>
+          {pane.label}
+        </div>
+      </Show>
+      {props.children}
     </div>
   );
 }

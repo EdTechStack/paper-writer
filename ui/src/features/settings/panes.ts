@@ -1,103 +1,183 @@
 /**
- * Settings panes (10A). Issue 1 builds General + Account; the others render
- * placeholder rows owned by later issues. A later issue replaces its pane by
- * calling `registerSettingsPane({ ...existing, component: RealPane })`.
+ * Settings panes (Issue 13 §4, boards 20H–20M): two groups, "All projects"
+ * (settings.toml on this computer) and "This project" (thesis.toml, travels
+ * with the project). Each page belongs to exactly one group; a project page is
+ * only selectable while a project is open.
  */
 import { createSignal, type Component } from "solid-js";
 import type { IconComponent } from "~/design/icons";
-import { Books, ExportAlt, GearGeneral, PencilAlt, Person, QuoteAlt, Sync } from "~/design/icons";
+import { ExportAlt, GearGeneral, PencilAlt, Person, QuoteAlt } from "~/design/icons";
 import { computer } from "~/lib/platform";
 import { LatexIcon } from "./panes/LatexIcon";
+import { BackupIcon, NewProjectsIcon, ProjectIcon, ShortcutsIcon, WritingIcon } from "./navIcons";
 
-export type PaneId = "general" | "editor" | "latex" | "citations" | "library" | "export" | "sync" | "account";
+export type PaneId =
+  | "general"
+  | "new-projects"
+  | "editor"
+  | "shortcuts"
+  | "citations"
+  | "latex"
+  | "export"
+  | "account"
+  | "project"
+  | "project-writing"
+  | "project-backup";
+
+export type PaneGroup = "all" | "project";
 
 export type PaneSpec = {
   id: PaneId;
   label: string;
   icon: IconComponent;
-  group: "preferences" | "account";
-  /** Content header: title 22/700 + subtitle. */
+  group: PaneGroup;
+  /** Content header: title 22/700 + scope line. */
   title: string;
-  subtitle: string;
+  /** Second line under the scope line (20H "Existing projects don’t change."). */
+  hint?: string;
   component?: Component;
 };
 
-export const PANE_ORDER: readonly PaneId[] = [
+export const ALL_PANES: readonly PaneId[] = [
   "general",
+  "new-projects",
   "editor",
-  "latex",
+  "shortcuts",
   "citations",
-  "library",
+  "latex",
   "export",
-  "sync",
   "account",
 ];
+export const PROJECT_PANES: readonly PaneId[] = ["project", "project-writing", "project-backup"];
+export const PANE_ORDER: readonly PaneId[] = [...ALL_PANES, ...PROJECT_PANES];
+
+/** Pane names from 0.9.0 and earlier that still open the right page. */
+export const OLD_PANE_IDS: Readonly<Record<string, PaneId>> = {
+  library: "citations",
+  sync: "project-backup",
+};
+
+export function isAllPane(id: PaneId): boolean {
+  return ALL_PANES.includes(id);
+}
+export function isProjectPane(id: PaneId): boolean {
+  return PROJECT_PANES.includes(id);
+}
+
+/** Headers from the boards. */
+export const PANE_TITLES: Readonly<Record<PaneId, string>> = {
+  general: "General",
+  "new-projects": "New projects",
+  editor: "Editor",
+  shortcuts: "Keyboard shortcuts",
+  citations: "Citations & library",
+  latex: "LaTeX",
+  export: "Export",
+  account: "Account",
+  project: "Project",
+  "project-writing": "Writing",
+  "project-backup": "Backup",
+};
+
+/** Short name of the computer in the scope line: Mac, PC or computer. */
+export const SCOPE_COMPUTER = computer;
+
+/**
+ * Hidden search words of each page. Old names from 0.9.0 find the whole page
+ * (20M notes); everyday words find the rows that mean them.
+ */
+export const PANE_KEYWORDS: Readonly<Record<PaneId, string>> = {
+  general: "preferences",
+  "new-projects": "starting answers defaults",
+  editor: "",
+  shortcuts: "",
+  citations: "Library & PDFs library pdfs",
+  latex: "",
+  export: "",
+  account: "",
+  project: "",
+  "project-writing": "",
+  "project-backup": "Sync & Backup sync",
+};
 
 const BASE: Record<PaneId, Omit<PaneSpec, "component">> = {
   general: {
     id: "general",
-    label: "General",
+    label: PANE_TITLES.general,
     icon: GearGeneral,
-    group: "preferences",
-    title: "General",
-    subtitle: "Where projects live, how the app looks and how Paper Writer stays up to date.",
+    group: "all",
+    title: PANE_TITLES.general,
+  },
+  "new-projects": {
+    id: "new-projects",
+    label: PANE_TITLES["new-projects"],
+    icon: NewProjectsIcon,
+    group: "all",
+    title: PANE_TITLES["new-projects"],
+    hint: "Existing projects don’t change.",
   },
   editor: {
     id: "editor",
-    label: "Editor",
+    label: PANE_TITLES.editor,
     icon: PencilAlt,
-    group: "preferences",
-    title: "Editor",
-    subtitle: "How the Typst manuscript looks, previews and completes as you write.",
+    group: "all",
+    title: PANE_TITLES.editor,
   },
-  latex: {
-    id: "latex",
-    label: "LaTeX",
-    icon: LatexIcon,
-    group: "preferences",
-    title: "LaTeX",
-    subtitle: "Where LaTeX comes from and how documents get the packages they need.",
+  shortcuts: {
+    id: "shortcuts",
+    label: PANE_TITLES.shortcuts,
+    icon: ShortcutsIcon,
+    group: "all",
+    title: PANE_TITLES.shortcuts,
   },
   citations: {
     id: "citations",
-    label: "Citations",
+    label: PANE_TITLES.citations,
     icon: QuoteAlt,
-    group: "preferences",
-    title: "Citations",
-    subtitle: "Citation style, cite keys and how references stay in sync with refs.bib.",
+    group: "all",
+    title: PANE_TITLES.citations,
   },
-  library: {
-    id: "library",
-    label: "Library & PDFs",
-    icon: Books,
-    group: "preferences",
-    title: "Library & PDFs",
-    subtitle: "Where paper metadata and open-access PDFs come from.",
+  latex: {
+    id: "latex",
+    label: PANE_TITLES.latex,
+    icon: LatexIcon,
+    group: "all",
+    title: PANE_TITLES.latex,
   },
   export: {
     id: "export",
-    label: "Export",
+    label: PANE_TITLES.export,
     icon: ExportAlt,
-    group: "preferences",
-    title: "Export",
-    subtitle: "Defaults for PDFs you hand in or send to your supervisor.",
-  },
-  sync: {
-    id: "sync",
-    label: "Sync & Backup",
-    icon: Sync,
-    group: "account",
-    title: "Sync & Backup",
-    subtitle:
-      `Everything you do is kept in history on this ${computer}. Backup keeps a copy in your private GitHub repository.`,
+    group: "all",
+    title: PANE_TITLES.export,
   },
   account: {
     id: "account",
-    label: "Account",
+    label: PANE_TITLES.account,
     icon: Person,
-    group: "account",
-    title: "Account",
-    subtitle: "Your profile, GitHub and the components Paper Writer has downloaded.",
+    group: "all",
+    title: PANE_TITLES.account,
+  },
+  project: {
+    id: "project",
+    label: PANE_TITLES.project,
+    icon: ProjectIcon,
+    group: "project",
+    title: PANE_TITLES.project,
+  },
+  "project-writing": {
+    id: "project-writing",
+    label: PANE_TITLES["project-writing"],
+    icon: WritingIcon,
+    group: "project",
+    title: PANE_TITLES["project-writing"],
+  },
+  "project-backup": {
+    id: "project-backup",
+    label: PANE_TITLES["project-backup"],
+    icon: BackupIcon,
+    group: "project",
+    title: PANE_TITLES["project-backup"],
   },
 };
 
@@ -114,6 +194,34 @@ export function paneSpec(id: PaneId): PaneSpec {
 
 export function isPaneId(v: unknown): v is PaneId {
   return typeof v === "string" && (PANE_ORDER as readonly string[]).includes(v);
+}
+
+/** A page is usable when its component exists; "shortcuts" waits for keyboard-ui. */
+export function paneAvailable(id: PaneId): boolean {
+  return id !== "shortcuts" || !!components().shortcuts;
+}
+
+/** Old id, new id, or null (unknown). */
+export function canonicalPaneId(id: unknown): PaneId | null {
+  if (isPaneId(id)) return id;
+  if (typeof id === "string" && id in OLD_PANE_IDS) return OLD_PANE_IDS[id]!;
+  return null;
+}
+
+/**
+ * The page an id opens. Old ids map to their new page, unknown ids never show
+ * an empty page, a project page needs an open project, and "shortcuts" needs
+ * the pane keyboard-ui registers.
+ */
+export function resolvePaneId(
+  id: unknown,
+  opts: { hasProject: boolean; shortcutsRegistered?: boolean; last?: PaneId },
+): PaneId {
+  const known = canonicalPaneId(id);
+  let pane: PaneId = known ?? (id == null || id === "" ? (opts.last ?? "general") : "general");
+  if (pane === "shortcuts" && !opts.shortcutsRegistered) pane = "general";
+  if (isProjectPane(pane) && !opts.hasProject) pane = "general";
+  return pane;
 }
 
 /** Dev-only "Available in a later step" notes under placeholder panes (hidden for the 10A artboard deep link). */
