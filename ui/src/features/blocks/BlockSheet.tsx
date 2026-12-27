@@ -102,6 +102,7 @@ export function BlockSheetHost(): JSX.Element {
       onClose={close}
       onConfirm={() => confirmAction?.()}
       width={cut() ? 440 : 560}
+      top="180px"
       label={request()?.mode === "edit" ? t("blocks.sheet.editTitle") : t("blocks.sheet.title")}
       class={cut() ? s.cutSheet : s.sheet}
     >
@@ -649,7 +650,11 @@ function MainBody(props: {
         <Show when={!popover()}>
           <Show
             when={selected()}
-            fallback={<div class={s.hint}>{t("blocks.sheet.textHint")}</div>}
+            fallback={
+              <Show when={!isEdit}>
+                <div class={s.hint}>{t("blocks.sheet.textHint")}</div>
+              </Show>
+            }
           >
             {(sel) => (
               <div class={s.fieldRow}>
