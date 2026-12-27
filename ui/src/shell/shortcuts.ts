@@ -400,6 +400,31 @@ export async function resetShortcut(id: string): Promise<Result<Record<string, s
   return r;
 }
 
+/**
+ * Undo: put the exact change map `before` (from `changedShortcuts()`) back.
+ * Ids that were standard before are sent as `null`, so they stay standard and
+ * are not stored as a copy of the standard keys.
+ */
+export async function restoreShortcutChanges(before: Record<string, readonly string[]>): Promise<Result<Record<string, string[]>>> {
+  const current = snapshotChanges();
+  const payload: Record<string, string[] | null> = {};
+  const ids = new Set([...Object.keys(before), ...Object.keys(current)]);
+  const wanted: Record<string, string[]> = {};
+  for (const id of ids) {
+    if (Object.prototype.hasOwnProperty.call(before, id)) {
+      const keys = normalizeKeys(before[id] ?? []);
+      payload[id] = keys;
+      wanted[id] = keys;
+    } else {
+      payload[id] = null;
+    }
+  }
+  replace(compute(wanted));
+  const r = await safeCall(() => commands.shortcutsSet(payload));
+  if (!r.ok) rollbackIds(Object.keys(payload), current);
+  return r;
+}
+
 /** Optimistically put every command back to its standard keys. */
 export async function resetAllShortcuts(): Promise<Result<Record<string, string[]>>> {
   const before = snapshotChanges();
