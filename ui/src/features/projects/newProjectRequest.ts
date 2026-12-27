@@ -15,6 +15,8 @@ export type NewProjectPrefill = {
   templateVariant?: string | null;
   /** Repo prepared during onboarding 11F that the first project binds to. */
   github?: GithubBinding | null;
+  /** Where the prefill came from ("Templates", "Onboarding"); shown at the top of step 2. */
+  source?: string;
 };
 
 const [pending, setPending] = createSignal<NewProjectPrefill | null>(null);
