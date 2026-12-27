@@ -15,8 +15,12 @@ function appVersion() {
   return workspace[1];
 }
 
-const KEY =
-  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0gRkq2t5cOrYtCT6AhE8mQ7n2BHqBHiuiBD7sxVhIlkpM4ZhjCXOscYXVJXJjGOBLBpTpt6FZXdeYRlaGwYCjpDWy5HG6GcPXKP7GHhemp2CGZLttNslg5AV+rkFJ0CFw16+LQYwhOz/h2Y017I3N8CayMgzb8CHBivYd4PACOcEcqDj2aSvsIeU1ry09ICvadz6am5hzoqUIC+LfI1k2j6tF5UwVHh5GbFIJbIgi5dyXdi00AJVtk7otCeV1BsaGnjw6zdo9L4y7xR1u3ZF/5gjAYNnhqSVjoc8PiUkmWJuSAyuoWvQmaOUKdgRmnitbsT84QSgsb2UihQC+hWAkQIDAQAB";
+function extensionKey() {
+  const ids = readFileSync(join(repoRoot, "crates/browser/src/ids.rs"), "utf8");
+  const match = ids.match(/pub const EXTENSION_KEY: &str = "([^"]+)";/);
+  if (!match?.[1]) throw new Error("Cannot read EXTENSION_KEY from crates/browser/src/ids.rs");
+  return match[1];
+}
 
 const baseBuild = {
   configFile: false,
@@ -129,7 +133,7 @@ const manifest = {
   name: "Paper Writer",
   version: appVersion(),
   description: "Save the paper you are looking at to Paper Writer.",
-  key: KEY,
+  key: extensionKey(),
   minimum_chrome_version: "116",
   permissions: ["activeTab", "scripting", "sidePanel", "storage", "nativeMessaging"],
   host_permissions: ["https://*/*", "http://*/*"],

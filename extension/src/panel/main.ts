@@ -85,7 +85,11 @@ function render(): void {
     view.kind === "saved"
       ? `saved · ${view.item.phase}${view.item.outcome ? ` · ${view.item.outcome}` : ""}`
       : view.kind === "saving"
-        ? `saving${view.item ? ` · ${view.item.phase}` : ""}`
+        ? `saving${view.item ? ` · ${view.item.phase}` : ""}${
+            view.pdf_progress
+              ? ` · PDF ${view.pdf_progress.done}/${view.pdf_progress.total ?? "?"} bytes`
+              : ""
+          }`
         : view.kind === "failed"
           ? `failed: ${view.message}`
           : view.kind === "found"

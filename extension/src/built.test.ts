@@ -61,4 +61,48 @@ describe("built page functions", () => {
     const source = readFileSync(distPage, "utf8");
     expect(source).not.toMatch(/^\s*import\s/m);
   });
+
+  it("manifest key and version come from the Rust sources", () => {
+    const manifest = JSON.parse(readFileSync(resolve(process.cwd(), "dist/manifest.json"), "utf8")) as {
+      key: string;
+      version: string;
+      permissions: string[];
+    };
+    const ids = readFileSync(resolve(process.cwd(), "../crates/browser/src/ids.rs"), "utf8");
+    const key = ids.match(/pub const EXTENSION_KEY: &str = "([^"]+)";/)?.[1];
+    const cargo = readFileSync(resolve(process.cwd(), "../Cargo.toml"), "utf8");
+    const version = cargo.match(/\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
+    expect(key).toBeTruthy();
+    expect(version).toBeTruthy();
+    expect(manifest.key).toBe(key);
+    expect(manifest.version).toBe(version);
+    expect(manifest.permissions).toEqual(
+      expect.arrayContaining(["activeTab", "scripting", "sidePanel", "storage", "nativeMessaging"]),
+    );
+  });
+
+  it("built fetchPdfInPage keeps the http(s) and content-length guards", async () => {
+    const built = (await import(`${pathToFileURL(distPage).href}?t=${Date.now()}`)) as {
+      fetchPdfInPage: (url: string) => Promise<{ tooLarge?: boolean; error?: string; data?: string }>;
+    };
+    const source = built.fetchPdfInPage.toString();
+    const standalone = new Function(`return (${source});`)() as (
+      url: string,
+    ) => Promise<{ tooLarge?: boolean; error?: string; data?: string }>;
+    const fetchSpy = vi.fn(async () => ({
+      status: 200,
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === "content-length" ? String(200 * 1024 * 1024 + 1) : "application/pdf",
+      },
+      arrayBuffer: vi.fn(async () => new ArrayBuffer(0)),
+    }));
+    vi.stubGlobal("fetch", fetchSpy);
+    const tooLarge = await standalone("https://example.org/paper.pdf");
+    expect(tooLarge.tooLarge).toBe(true);
+    fetchSpy.mockClear();
+    const bad = await standalone("file:///tmp/paper.pdf");
+    expect(bad.error).toContain("http(s)");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

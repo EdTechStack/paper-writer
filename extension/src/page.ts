@@ -15,6 +15,8 @@ export interface PageData {
   arxiv: string | null;
   venue: string | null;
   pdf: string | null;
+  /** A citation_* meta tag was present. */
+  citation?: boolean;
 }
 
 /** Sent into the page. Must not use anything from outside itself. */
@@ -44,11 +46,25 @@ export function readPage(): PageData {
       return value;
     }
   };
+  const cleanDoi = (raw: string): string | null => {
+    let doi = raw;
+    let previous = "";
+    while (doi && doi !== previous) {
+      previous = doi;
+      doi = doi.replace(/&[a-z_]+=.*$/i, "");
+      doi = doi.replace(/[.,;]+$/, "").replace(/\/+$/, "");
+      doi = doi.replace(/(?:\.full)?\.pdf$/i, "");
+      doi = doi.replace(/\.full$/i, "");
+      doi = doi.replace(/\/(?:pdf|full|epub)$/i, "");
+      if (/^10\.1101\//i.test(doi)) doi = doi.replace(/v\d+$/i, "");
+    }
+    return doi || null;
+  };
   const doiOf = (value: string): string | null => {
     const text = decode(value);
     const match = text.match(/10\.\d{4,9}\/[^\s?#"<>]+/i);
     if (!match) return null;
-    return match[0].replace(/[.,;]+$/, "");
+    return cleanDoi(match[0]);
   };
 
   // JSON-LD (schema.org): headline/name, author, datePublished, identifier/doi/sameAs, isPartOf.
@@ -97,16 +113,35 @@ export function readPage(): PageData {
     add(value);
     return out;
   };
+  const ldTypes = (node: Record<string, unknown>): string[] => {
+    const raw = node["@type"];
+    const list = Array.isArray(raw) ? raw : [raw];
+    const out: string[] = [];
+    for (const value of list) {
+      if (typeof value !== "string") continue;
+      const last = value.split(/[/#:]/).filter(Boolean).pop() ?? "";
+      if (last) out.push(last.toLowerCase());
+    }
+    return out;
+  };
+  const scholarlyTypes = new Set([
+    "scholarlyarticle",
+    "medicalscholarlyarticle",
+    "thesis",
+    "book",
+    "chapter",
+    "report",
+  ]);
+  const ldScholarly = ldNodes.find((node) => ldTypes(node).some((type) => scholarlyTypes.has(type))) ?? null;
   const ldArticle =
-    ldNodes.find((node) => {
-      const type = node["@type"];
-      const types = Array.isArray(type) ? type : [type];
-      return types.some((value) => /article|paper|thesis|book|chapter/i.test(String(value)));
-    }) ??
+    ldScholarly ??
+    ldNodes.find((node) =>
+      ldTypes(node).some((type) => /article|paper|thesis|book|chapter|report/.test(type)),
+    ) ??
     ldNodes.find((node) => typeof node.headline === "string" || typeof node.name === "string") ??
     null;
   const ldTitle = ldArticle ? (ldName(ldArticle.headline) ?? ldName(ldArticle.name)) : null;
-  const ldAuthorList = ldArticle ? ldAuthors(ldArticle.author) : [];
+  const ldAuthorList = ldScholarly ? ldAuthors(ldScholarly.author) : [];
   const ldDateRaw = ldArticle ? ldArticle.datePublished : null;
   const ldDate = typeof ldDateRaw === "string" ? ldDateRaw : null;
   let ldDoi: string | null = null;
@@ -174,10 +209,16 @@ export function readPage(): PageData {
     ...(ldDoi ? [ldDoi] : []),
     decode(loc.href),
   ];
-  const doiLinks = Array.from(doc.querySelectorAll('a[href*="doi.org/10."]')).slice(0, 2);
-  for (const link of doiLinks) {
+  const doiLinks = new Map<string, string>();
+  for (const link of Array.from(doc.querySelectorAll("a[href]"))) {
     const href = (link as HTMLAnchorElement).href;
-    if (href) doiCandidates.push(href);
+    if (!href || !/(?:^|\/\/)(?:dx\.)?doi\.org\/10\./i.test(href)) continue;
+    const found = doiOf(href);
+    if (found && !doiLinks.has(found.toLowerCase())) doiLinks.set(found.toLowerCase(), found);
+  }
+  if (doiLinks.size === 1) {
+    const only = doiLinks.values().next().value;
+    if (only) doiCandidates.push(only);
   }
   let doi: string | null = null;
   for (const candidate of doiCandidates) {
@@ -221,7 +262,8 @@ export function readPage(): PageData {
   let pdf: string | null = null;
   if (pdfRel) {
     try {
-      pdf = new URL(pdfRel, loc.href).href;
+      const resolved = new URL(pdfRel, loc.href);
+      pdf = resolved.protocol === "http:" || resolved.protocol === "https:" ? resolved.href : null;
     } catch {
       pdf = null;
     }
@@ -238,6 +280,7 @@ export function readPage(): PageData {
     arxiv,
     venue,
     pdf,
+    citation: Boolean(doc.querySelector('meta[name^="citation_" i]')),
   };
 }
 
@@ -246,18 +289,37 @@ export interface PdfFetchResult {
   type?: string | null;
   data?: string;
   error?: string;
+  tooLarge?: boolean;
 }
 
 /** Sent into the page. Fetches a PDF with the page's cookies. Must stay self-contained. */
 export async function fetchPdfInPage(url: string): Promise<PdfFetchResult> {
   try {
-    const response = await fetch(url, { credentials: "include" });
+    let parsed: URL;
+    try {
+      parsed = new URL(url, typeof location !== "undefined" ? location.href : undefined);
+    } catch {
+      return { error: "Bad PDF address" };
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { error: "Only http(s) PDF addresses" };
+    }
+    const response = await fetch(parsed.href, { credentials: "include" });
+    const type = response.headers.get("content-type");
+    const header = response.headers.get("content-length");
+    const total = header ? Number(header) : NaN;
+    if (Number.isFinite(total) && total > 200 * 1024 * 1024) {
+      return { status: response.status, type, tooLarge: true };
+    }
     const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > 200 * 1024 * 1024) {
+      return { status: response.status, type, tooLarge: true };
+    }
     let binary = "";
     for (let i = 0; i < bytes.length; i += 32768) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
     }
-    return { status: response.status, type: response.headers.get("content-type"), data: btoa(binary) };
+    return { status: response.status, type, data: btoa(binary) };
   } catch (error) {
     return { error: String(error) };
   }
@@ -269,6 +331,21 @@ export function arxivFromUrl(url: string): string | null {
   return match?.[1] ?? null;
 }
 
+function cleanDoiValue(raw: string): string | null {
+  let doi = raw;
+  let previous = "";
+  while (doi && doi !== previous) {
+    previous = doi;
+    doi = doi.replace(/&[a-z_]+=.*$/i, "");
+    doi = doi.replace(/[.,;]+$/, "").replace(/\/+$/, "");
+    doi = doi.replace(/(?:\.full)?\.pdf$/i, "");
+    doi = doi.replace(/\.full$/i, "");
+    doi = doi.replace(/\/(?:pdf|full|epub)$/i, "");
+    if (/^10\.1101\//i.test(doi)) doi = doi.replace(/v\d+$/i, "");
+  }
+  return doi || null;
+}
+
 /** DOI from an address (also usable outside the page). */
 export function doiFromUrl(url: string): string | null {
   let text = url;
@@ -278,5 +355,5 @@ export function doiFromUrl(url: string): string | null {
     // keep raw
   }
   const match = text.match(/10\.\d{4,9}\/[^\s?#"<>]+/i);
-  return match ? match[0].replace(/[.,;]+$/, "") : null;
+  return match ? cleanDoiValue(match[0]) : null;
 }

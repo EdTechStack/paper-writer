@@ -3,6 +3,8 @@ import type { ChromePort, StorageArea } from "./chrome";
 import {
   HelperClient,
   HelperError,
+  PENDING_RELOAD_KEY,
+  PROTOCOL_RELOAD_KEY,
   RELOAD_KEY,
   isNotFound,
   type HelloInfo,
@@ -54,6 +56,11 @@ function memoryStorage(): StorageArea & { map: Map<string, unknown> } {
     map,
     get: async (key) => {
       if (typeof key === "string") return map.has(key) ? { [key]: map.get(key) } : {};
+      if (Array.isArray(key)) {
+        const out: Record<string, unknown> = {};
+        for (const name of key) if (map.has(String(name))) out[String(name)] = map.get(String(name));
+        return out;
+      }
       return {};
     },
     set: async (items) => {
@@ -163,35 +170,117 @@ describe("HelperClient hello", () => {
     expect(port.posted).toHaveLength(3);
   });
 
-  it("reloads once per extension version named by hello", async () => {
+  it("remembers another extension version and does not reload while the panel is open", async () => {
     const storage = memoryStorage();
-    const newPort = (version: string): FakePort => {
+    const newPort = (version: string, browserVersion = "0.10.0"): FakePort => {
       const port = new FakePort();
-      autoHello(port, { extension_version: version });
+      autoHello(port, { extension_version: version, app_version: browserVersion });
       return port;
     };
 
     const reload1 = vi.fn();
     const c1 = makeClient(() => newPort("0.11.0"), { storageLocal: storage, reload: reload1 });
     await c1.hello();
-    expect(reload1).toHaveBeenCalledTimes(1);
-    expect(storage.map.get(RELOAD_KEY)).toBe("0.11.0");
+    expect(reload1).not.toHaveBeenCalled();
+    expect(storage.map.get(PENDING_RELOAD_KEY)).toBe("0.11.0");
+    expect(storage.map.get(RELOAD_KEY)).toBeUndefined();
 
+    // After the background reloaded (on panel close), the same version is not queued again.
+    storage.map.set(RELOAD_KEY, "0.11.0");
+    storage.map.delete(PENDING_RELOAD_KEY);
     const reload2 = vi.fn();
     const c2 = makeClient(() => newPort("0.11.0"), { storageLocal: storage, reload: reload2 });
     await c2.hello();
     expect(reload2).not.toHaveBeenCalled();
+    expect(storage.map.get(PENDING_RELOAD_KEY)).toBeUndefined();
 
     const reload3 = vi.fn();
     const c3 = makeClient(() => newPort("0.12.0"), { storageLocal: storage, reload: reload3 });
     await c3.hello();
-    expect(reload3).toHaveBeenCalledTimes(1);
-    expect(storage.map.get(RELOAD_KEY)).toBe("0.12.0");
+    expect(reload3).not.toHaveBeenCalled();
+    expect(storage.map.get(PENDING_RELOAD_KEY)).toBe("0.12.0");
+  });
 
-    const reload4 = vi.fn();
-    const c4 = makeClient(() => newPort("0.10.0"), { storageLocal: storage, reload: reload4 });
-    await c4.hello();
-    expect(reload4).not.toHaveBeenCalled();
+  it("reloads at once, once, for another protocol number", async () => {
+    const storage = memoryStorage();
+    const newPort = (protocol: number): FakePort => {
+      const port = new FakePort();
+      autoHello(port, { protocol });
+      return port;
+    };
+    const reload1 = vi.fn();
+    const c1 = makeClient(() => newPort(2), { storageLocal: storage, reload: reload1 });
+    await c1.hello();
+    expect(reload1).toHaveBeenCalledTimes(1);
+    expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("2");
+    expect(storage.map.get(PENDING_RELOAD_KEY)).toBeUndefined();
+
+    const reload2 = vi.fn();
+    const c2 = makeClient(() => newPort(2), { storageLocal: storage, reload: reload2 });
+    await c2.hello();
+    expect(reload2).not.toHaveBeenCalled();
+
+    const reload3 = vi.fn();
+    const c3 = makeClient(() => newPort(3), { storageLocal: storage, reload: reload3 });
+    await c3.hello();
+    expect(reload3).toHaveBeenCalledTimes(1);
+    expect(storage.map.get(PROTOCOL_RELOAD_KEY)).toBe("3");
+  });
+
+  it("refresh asks a new hello on the open port", async () => {
+    const port = new FakePort();
+    autoHello(port);
+    const onHello = vi.fn();
+    const client = makeClient(() => port);
+    client.onHello = onHello;
+    const first = await client.hello();
+    expect(first.projects).toHaveLength(1);
+    port.onPost = (request, p) => {
+      if (request.body.type === "hello") {
+        p.reply(request, {
+          type: "hello",
+          ...helloBody({ projects: [{ id: "p1", title: "Adaptive Retrieval" }, { id: "p3", title: "New project" }] }),
+        });
+      }
+    };
+    const refreshed = await client.refresh();
+    expect(refreshed.projects).toHaveLength(2);
+    expect(port.posted.filter((m) => m.body.type === "hello")).toHaveLength(2);
+    expect(new Set(port.posted.filter((m) => m.body.type === "hello").map((m) => m.seq)).size).toBe(2);
+    expect(onHello).toHaveBeenCalledTimes(2);
+  });
+
+  it("refresh reconnects when the open port fails", async () => {
+    const port1 = new FakePort();
+    const port2 = new FakePort();
+    autoHello(port1);
+    autoHello(port2);
+    const queue = [port1, port2];
+    let connects = 0;
+    const client = new HelperClient({
+      connectNative: () => {
+        connects++;
+        const port = queue.shift();
+        if (!port) throw new Error("no port");
+        return port;
+      },
+      browser: "chrome",
+      extensionVersion: "0.10.0",
+      storageLocal: memoryStorage(),
+      reload: vi.fn(),
+      lastError: () => ({ message: "The helper stopped" }),
+    });
+    await client.hello();
+    expect(connects).toBe(1);
+    port1.onPost = (request, p) => {
+      if (request.body.type === "hello") {
+        p.disconnect();
+      }
+    };
+    const hello = await client.refresh();
+    expect(connects).toBe(2);
+    expect(hello.projects).toHaveLength(1);
+    expect(port2.posted.filter((m) => m.body.type === "hello")).toHaveLength(1);
   });
 
   it("turns a missing helper into a clear not-found error", async () => {
@@ -247,6 +336,86 @@ describe("HelperClient requests", () => {
     expect(sizes).toEqual([256 * 1024, 256 * 1024, 600_000 - 2 * 256 * 1024]);
     const save = messages.at(-1)?.body as Extract<RequestBody, { type: "save" }>;
     expect(save).toMatchObject({ type: "save", item: item.item, project: "p1", pdf: request.pdf });
+  });
+
+  it("ends a save with a clear error when a PDF piece has no answer for 30 s", async () => {
+    vi.useFakeTimers();
+    const port = new FakePort();
+    port.onPost = (request, p) => {
+      if (request.body.type === "hello") p.reply(request, { type: "hello", ...helloBody() });
+      // pieces are never answered
+    };
+    const client = makeClient(() => port);
+    const bytes = new Uint8Array(16);
+    bytes.set(new TextEncoder().encode("%PDF-1.4"));
+    let settled = false;
+    const promise = client.save(
+      {
+        item: itemBody().item,
+        project: null,
+        page: null,
+        pasted: null,
+        pdf: { file_name: "paper.pdf", source_url: "https://example.org/paper.pdf", bytes: 16 },
+      },
+      bytes,
+    );
+    promise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(port.posted.some((m) => m.body.type === "piece")).toBe(true);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true);
+    await expect(promise).rejects.toMatchObject({
+      code: "timeout",
+      message: "The PDF piece was not answered in 30 seconds. Try again.",
+    });
+  });
+
+  it("does not time out a save that itself takes a long time", async () => {
+    vi.useFakeTimers();
+    const port = new FakePort();
+    let saveRequest: Request | null = null;
+    port.onPost = (request, p) => {
+      if (request.body.type === "hello") p.reply(request, { type: "hello", ...helloBody() });
+      else if (request.body.type === "piece") p.reply(request, { type: "ok" });
+      else if (request.body.type === "save") saveRequest = request;
+    };
+    const client = makeClient(() => port);
+    const bytes = new Uint8Array(16);
+    bytes.set(new TextEncoder().encode("%PDF-1.4"));
+    let settled = false;
+    const promise = client.save(
+      {
+        item: itemBody().item,
+        project: null,
+        page: null,
+        pasted: null,
+        pdf: { file_name: "paper.pdf", source_url: "https://example.org/paper.pdf", bytes: 16 },
+      },
+      bytes,
+    );
+    promise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(settled).toBe(false);
+    expect(saveRequest).not.toBeNull();
+    port.reply(saveRequest as unknown as Request, { type: "item", ...itemBody() });
+    await expect(promise).resolves.toMatchObject({ phase: "done" });
   });
 
   it("ignores answers with an unknown re", async () => {

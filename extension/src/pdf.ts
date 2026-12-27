@@ -1,9 +1,17 @@
 import type { ChromeApi } from "./chrome";
+import type { PdfProgress } from "./model";
 import { fetchPdfInPage } from "./page";
 
 export const MAX_PDF_BYTES = 200 * 1024 * 1024;
 /** Before base64. Larger messages hang in Search. */
 export const PDF_PIECE_BYTES = 256 * 1024;
+
+export class PdfTooLargeError extends Error {
+  constructor() {
+    super("The PDF is too large.");
+    this.name = "PdfTooLargeError";
+  }
+}
 
 export function isPdf(bytes: Uint8Array): boolean {
   if (bytes.length <= 5) return false;
@@ -11,6 +19,15 @@ export function isPdf(bytes: Uint8Array): boolean {
   let head = "";
   for (let i = 0; i < end; i++) head += String.fromCharCode(bytes[i] ?? 0);
   return head.includes("%PDF-");
+}
+
+export function isHttpPdfUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 export function encodeBase64(bytes: Uint8Array): string {
@@ -51,10 +68,54 @@ export interface PanelPdf {
 export async function fetchPdfFromPanel(
   url: string,
   fetchImpl: typeof fetch = fetch,
+  onProgress?: (progress: PdfProgress) => void,
 ): Promise<PanelPdf> {
+  if (!isHttpPdfUrl(url)) throw new Error("Only http(s) PDF addresses");
   const response = await fetchImpl(url, { credentials: "include" });
+  const type = response.headers.get("content-type");
+  const header = response.headers.get("content-length");
+  const parsedLength = header ? Number(header) : NaN;
+  const total = Number.isFinite(parsedLength) && parsedLength >= 0 ? parsedLength : null;
+  if (total !== null && total > MAX_PDF_BYTES) throw new PdfTooLargeError();
+  const trackProgress = !type || !/text\/html/i.test(type);
+  const progress = (update: PdfProgress): void => {
+    if (trackProgress) onProgress?.(update);
+  };
+  const body = response.body;
+  if (body && typeof body.getReader === "function") {
+    const reader = body.getReader();
+    const chunks: Uint8Array[] = [];
+    let done = 0;
+    progress({ done: 0, total });
+    for (;;) {
+      const { done: finished, value } = await reader.read();
+      if (finished) break;
+      if (!value) continue;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBuffer);
+      done += chunk.length;
+      if (done > MAX_PDF_BYTES) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore cancel failure
+        }
+        throw new PdfTooLargeError();
+      }
+      chunks.push(chunk);
+      progress({ done, total });
+    }
+    const bytes = new Uint8Array(done);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return { status: response.status, type, bytes };
+  }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  return { status: response.status, type: response.headers.get("content-type"), bytes };
+  if (bytes.length > MAX_PDF_BYTES) throw new PdfTooLargeError();
+  progress({ done: bytes.length, total: total ?? bytes.length });
+  return { status: response.status, type, bytes };
 }
 
 export async function fetchPdfFromPage(
@@ -62,20 +123,24 @@ export async function fetchPdfFromPage(
   tabId: number,
   url: string,
 ): Promise<PanelPdf> {
+  if (!isHttpPdfUrl(url)) throw new Error("Only http(s) PDF addresses");
   const results = await api.scripting.executeScript({
     target: { tabId },
     args: [url],
     func: fetchPdfInPage,
   });
   const result = results[0]?.result as
-    | { status?: number; type?: string | null; data?: string; error?: string }
+    | { status?: number; type?: string | null; data?: string; error?: string; tooLarge?: boolean }
     | undefined;
   if (!result) throw new Error("No answer from the page");
+  if (result.tooLarge) throw new PdfTooLargeError();
   if (result.error) throw new Error(result.error);
+  const bytes = result.data ? decodeBase64(result.data) : new Uint8Array();
+  if (bytes.length > MAX_PDF_BYTES) throw new PdfTooLargeError();
   return {
     status: result.status ?? 0,
     type: result.type ?? null,
-    bytes: result.data ? decodeBase64(result.data) : new Uint8Array(),
+    bytes,
   };
 }
 
@@ -97,8 +162,12 @@ export function pdfErrorText(reason: "too-large" | "not-pdf" | "none"): string {
 
 /** Open PDF: its own tab first, then the panel. Otherwise: the panel first, then the page. */
 export async function findPdf(sources: PdfSources): Promise<PdfResult> {
-  const order: PdfHow[] = sources.openTabId !== null ? ["page", "panel"] : ["panel", "page"];
   const tries: PdfTry[] = [];
+  if (!isHttpPdfUrl(sources.url)) {
+    tries.push({ by: sources.openTabId !== null ? "page" : "panel", error: "Only http(s) PDF addresses" });
+    return { ok: false, reason: "none", tries };
+  }
+  const order: PdfHow[] = sources.openTabId !== null ? ["page", "panel"] : ["panel", "page"];
   for (const by of order) {
     const panelWay = by === "panel";
     if (!panelWay && sources.openTabId === null && sources.pageTabId === null) continue;
@@ -113,6 +182,10 @@ export async function findPdf(sources: PdfSources): Promise<PdfResult> {
       if (result.bytes.length > MAX_PDF_BYTES) return { ok: false, reason: "too-large", tries };
       return { ok: true, bytes: result.bytes, how: by, tries };
     } catch (error) {
+      if (error instanceof PdfTooLargeError) {
+        tries.push({ by, error: error.message });
+        return { ok: false, reason: "too-large", tries };
+      }
       tries.push({ by, error: error instanceof Error ? error.message : String(error) });
     }
   }

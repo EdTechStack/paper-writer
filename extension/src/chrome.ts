@@ -31,6 +31,7 @@ export interface ScriptInjection {
 }
 
 export interface ChromePort {
+  name?: string;
   postMessage(message: unknown): void;
   disconnect(): void;
   onMessage: { addListener(listener: (message: unknown) => void): void };
@@ -40,6 +41,8 @@ export interface ChromePort {
 export interface ChromeApi {
   runtime: {
     connectNative(host: string): ChromePort;
+    connect?: (info: { name?: string }) => ChromePort;
+    onConnect?: { addListener(listener: (port: ChromePort) => void): void };
     getManifest(): { version: string };
     reload(): void;
     lastError?: { message?: string };

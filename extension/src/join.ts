@@ -1,3 +1,5 @@
+import { arxivFromUrl, doiFromUrl } from "./page";
+
 /**
  * Is this PDF tab the paper the user just looked at?
  * Matches: same PII/DOI/arXiv id in the address, the page's own PDF link, the same tab,
@@ -54,6 +56,7 @@ export function joinReason(
   if (pageData.pdf && withoutQuery(pageData.pdf) === withoutQuery(tab.url)) {
     return "the page's own PDF link";
   }
+  if (pdfNamesOtherPaper(article, tab.url)) return null;
   if (article.tabId != null && tab.id === article.tabId) {
     return "the paper's page was replaced in the same tab";
   }
@@ -64,4 +67,35 @@ export function joinReason(
     return "came from the paper's page";
   }
   return null;
+}
+
+function normalizeDoi(value: string | null | undefined): string | null {
+  return value ? value.trim().toLowerCase() || null : null;
+}
+
+function normalizeArxiv(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return value.trim().replace(/v\d+$/i, "").toLowerCase() || null;
+}
+
+/** The PDF address names a DOI or arXiv id that is not the paper's own id. */
+function pdfNamesOtherPaper(article: JoinArticle, pdfUrl: string): boolean {
+  const pageDoi = normalizeDoi(article.page.doi);
+  const pageArxiv = normalizeArxiv(article.page.arxiv);
+  const arxivFromDoi = pageDoi?.match(/^10\.48550\/arxiv\.(.+)$/i)?.[1] ?? null;
+  const pageArxivs = new Set(
+    [pageArxiv, normalizeArxiv(arxivFromDoi)].filter((value): value is string => !!value),
+  );
+  if (!pageDoi && pageArxivs.size === 0) return false;
+  const pdfArxiv = normalizeArxiv(arxivFromUrl(pdfUrl));
+  if (pdfArxiv && !pageArxivs.has(pdfArxiv)) return true;
+  const pdfDoi = normalizeDoi(doiFromUrl(pdfUrl));
+  if (pdfDoi) {
+    if (pageDoi && pdfDoi === pageDoi) return false;
+    const arxivPart = pdfDoi.match(/^10\.48550\/arxiv\.(.+)$/i)?.[1] ?? null;
+    const normalized = normalizeArxiv(arxivPart);
+    if (normalized && pageArxivs.has(normalized)) return false;
+    return true;
+  }
+  return false;
 }

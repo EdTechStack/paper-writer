@@ -57,6 +57,8 @@ interface EnvOptions {
   helper?: FakeHelper;
   tabs?: FakeTab[];
   panelFetch?: Map<string, PanelPdf>;
+  now?: () => number;
+  fetchImpl?: typeof fetch;
 }
 
 function makeEnv(options: EnvOptions = {}) {
@@ -70,21 +72,27 @@ function makeEnv(options: EnvOptions = {}) {
   const chrome = new FakeChrome({ session: sessionStore, tabs: options.tabs ?? [defaultTab] });
   const helper = options.helper ?? new FakeHelper();
   const panelFetch = options.panelFetch ?? new Map<string, PanelPdf>();
-  const fetchImpl = (async (input: RequestInfo | URL) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    const response = panelFetch.get(url);
-    if (!response) throw new Error("Failed to fetch");
-    return {
-      status: response.status,
-      headers: { get: (name: string) => (name.toLowerCase() === "content-type" ? response.type : null) },
-      arrayBuffer: async () =>
-        response.bytes.buffer.slice(
-          response.bytes.byteOffset,
-          response.bytes.byteOffset + response.bytes.byteLength,
-        ),
-    } as Response;
-  }) as typeof fetch;
-  const session = createSession(chrome.api, { helper, fetchImpl, now: () => clock });
+  const fetchImpl =
+    options.fetchImpl ??
+    ((async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const response = panelFetch.get(url);
+      if (!response) throw new Error("Failed to fetch");
+      return {
+        status: response.status,
+        headers: { get: (name: string) => (name.toLowerCase() === "content-type" ? response.type : null) },
+        arrayBuffer: async () =>
+          response.bytes.buffer.slice(
+            response.bytes.byteOffset,
+            response.bytes.byteOffset + response.bytes.byteLength,
+          ),
+      } as Response;
+    }) as typeof fetch);
+  const session = createSession(chrome.api, {
+    helper,
+    fetchImpl,
+    now: options.now ?? (() => clock),
+  });
   sessions.push(session);
   return { chrome, helper, session, sessionStore, panelFetch };
 }
@@ -95,7 +103,7 @@ async function boot(session: Session): Promise<void> {
 }
 
 async function clickTab(chrome: FakeChrome, session: Session, tabId: number): Promise<void> {
-  await chrome.session.set({ click: { at: clock, tabId } });
+  await chrome.session.set({ click: { at: clock, tabId, windowId: chrome.tabsMap.get(tabId)?.windowId ?? 1 } });
   await session.whenIdle();
 }
 
@@ -130,7 +138,7 @@ describe("session: looking and browsing", () => {
 
     const seen: PanelState[] = [];
     session.subscribe((state) => seen.push(state));
-    await chrome.session.set({ click: { at: clock, tabId: 1 } });
+    await chrome.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
     await session.whenIdle();
 
     const view = savedView(session.state);
@@ -163,7 +171,7 @@ describe("session: looking and browsing", () => {
   });
 
   it("icon click at startup (fresh click in storage.session) saves the tab", async () => {
-    const store = new FakeStorage({ click: { at: clock, tabId: 1 } });
+    const store = new FakeStorage({ click: { at: clock, tabId: 1, windowId: 1 } });
     const { helper, session } = makeEnv({ sessionStore: store });
     await boot(session);
     expect(savedView(session.state).item.outcome).toBe("added");
@@ -235,6 +243,24 @@ describe("session: looking and browsing", () => {
     await tick(session);
     expect(foundView(session.state).paper.title).toBe("SPA paper 2");
     expect(helper.saves).toHaveLength(0);
+  });
+
+  it("treats citation_* tags as a paper but JSON-LD news with no identifiers as no paper", async () => {
+    const tagged = makeEnv({
+      tabs: [
+        articleTab(1, "https://example.org/tagged", { title: "Tagged paper", authors: [], year: null, doi: null, arxiv: null, pdf: null, citation: true }, true),
+      ],
+    });
+    await boot(tagged.session);
+    expect(foundView(tagged.session.state).paper.title).toBe("Tagged paper");
+
+    const news = makeEnv({
+      tabs: [
+        articleTab(1, "https://news.example.org/story", { title: "Campus news", authors: [], year: 2024, doi: null, arxiv: null, pdf: null, citation: false }, true),
+      ],
+    });
+    await boot(news.session);
+    expect(news.session.state.view.kind).toBe("none");
   });
 
   it("failed PDF fetch still saves the page entry, sets fieldError, and clears it with the next action", async () => {
@@ -426,7 +452,7 @@ describe("session: concurrency, page change, closed tabs, helper gone", () => {
       return result;
     };
 
-    await chrome.session.set({ click: { at: clock, tabId: 1 } });
+    await chrome.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
     await settle();
     expect(helper.saves).toHaveLength(1);
     expect(session.state.view.kind).toBe("saving");
@@ -490,7 +516,7 @@ describe("session: concurrency, page change, closed tabs, helper gone", () => {
       return finalA;
     };
 
-    await chrome.session.set({ click: { at: clock, tabId: 1 } });
+    await chrome.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
     await settle();
     expect(session.state.view.kind).toBe("saving");
     const itemA = (finalA as ItemState | null)?.item;
@@ -538,7 +564,7 @@ describe("session: concurrency, page change, closed tabs, helper gone", () => {
       h.items.set(request.item, finalA);
       return finalA;
     };
-    await chrome.session.set({ click: { at: clock, tabId: 1 } });
+    await chrome.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
     await settle();
     const itemA = (finalA as ItemState | null)?.item as string;
     chrome.tabsMap.delete(1);
@@ -565,7 +591,7 @@ describe("session: concurrency, page change, closed tabs, helper gone", () => {
       onItem?.(makeItem(request, pdf, existing, h.helloInfo.projects, "working"));
       throw new Error("Specified native messaging host not found.");
     };
-    await chrome.session.set({ click: { at: clock, tabId: 1 } });
+    await chrome.session.set({ click: { at: clock, tabId: 1, windowId: 1 } });
     await settle();
     await session.whenIdle();
     const failed = session.state.view;
@@ -962,5 +988,355 @@ describe("session: closed panel and restored state", () => {
     expect(refreshed.item.item).toBe(waitingItem.item);
     expect(helper3.statusCalls).toContain(waitingItem.item);
     expect(helper3.saves).toHaveLength(0);
+  });
+});
+
+describe("session: saving view and PDF progress", () => {
+  it("shows saving at once and publishes streamed panel PDF progress at most 5 times a second", async () => {
+    const pdfUrl = "https://example.org/paper.pdf";
+    const total = 400;
+    let t = 1_000_000;
+    const queue: Array<Uint8Array | null> = [];
+    let waiter: ((value: Uint8Array | null) => void) | null = null;
+    const pushChunk = (chunk: Uint8Array | null): void => {
+      if (waiter) {
+        const resolve = waiter;
+        waiter = null;
+        resolve(chunk);
+      } else {
+        queue.push(chunk);
+      }
+    };
+    const body = {
+      getReader: () => ({
+        read: async () => {
+          let next: Uint8Array | null;
+          if (queue.length > 0) next = queue.shift() ?? null;
+          else next = await new Promise<Uint8Array | null>((resolve) => (waiter = resolve));
+          return next === null ? { done: true, value: undefined } : { done: false, value: next };
+        },
+        cancel: async () => {},
+      }),
+    };
+    const fetchImpl = (async () => ({
+      status: 200,
+      headers: {
+        get: (name: string) => {
+          const key = name.toLowerCase();
+          if (key === "content-length") return String(total);
+          if (key === "content-type") return "application/pdf";
+          return null;
+        },
+      },
+      body,
+      arrayBuffer: async () => new ArrayBuffer(0),
+    })) as unknown as typeof fetch;
+    const tab = articleTab(1, "https://example.org/article", { title: "Streaming paper", pdf: pdfUrl }, true);
+    const { session } = makeEnv({ tabs: [tab], fetchImpl, now: () => t });
+    await boot(session);
+
+    const snapshots: Array<{ at: number; state: PanelState }> = [];
+    session.subscribe((state) => snapshots.push({ at: t, state }));
+    session.save();
+    expect(session.state.view.kind).toBe("saving");
+    await settle();
+    const firstSaving = session.state.view;
+    expect(firstSaving.kind).toBe("saving");
+    if (firstSaving.kind === "saving") {
+      expect(firstSaving.pdf_progress).toEqual({ done: 0, total });
+    }
+
+    for (let i = 0; i < 8; i++) {
+      t += 100;
+      await vi.advanceTimersByTimeAsync(100);
+      const chunk = new Uint8Array(50).fill(65 + i);
+      if (i === 0) chunk.set(new TextEncoder().encode("%PDF-1.4\n"));
+      pushChunk(chunk);
+      await settle();
+    }
+    t += 100;
+    await vi.advanceTimersByTimeAsync(100);
+    pushChunk(null);
+    await settle();
+    await session.whenIdle();
+    expect(savedView(session.state).item.pdf).toBe("ok");
+
+    const progressTimes: number[] = [];
+    let lastProgress = "";
+    for (const entry of snapshots) {
+      if (entry.state.view.kind !== "saving" || !entry.state.view.pdf_progress) continue;
+      const key = `${entry.state.view.pdf_progress.done}/${entry.state.view.pdf_progress.total}`;
+      if (key === lastProgress) continue;
+      lastProgress = key;
+      progressTimes.push(entry.at);
+    }
+    expect(progressTimes.length).toBeGreaterThan(1);
+    for (const start of progressTimes) {
+      const inWindow = progressTimes.filter((time) => time >= start && time < start + 1000).length;
+      expect(inWindow).toBeLessThanOrEqual(5);
+    }
+    expect(
+      snapshots.some(
+        (entry) =>
+          entry.state.view.kind === "saving" &&
+          (entry.state.view.pdf_progress?.done ?? 0) > 0 &&
+          entry.state.view.pdf_progress?.total === total,
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps pdf_progress null for the fetch inside the page", async () => {
+    const pdfUrl = "https://example.org/paper.pdf";
+    const tab = articleTab(1, "https://example.org/article", { title: "Page fetch paper", pdf: pdfUrl }, true);
+    const htmlResponse = (async () => ({
+      status: 200,
+      headers: { get: (name: string) => (name.toLowerCase() === "content-type" ? "text/html" : null) },
+      body: null,
+      arrayBuffer: async () => new TextEncoder().encode("<html>login</html>").buffer,
+    })) as unknown as typeof fetch;
+    const { chrome, helper, session } = makeEnv({ tabs: [tab], fetchImpl: htmlResponse });
+    chrome.pdfResponses.set(pdfUrl, { status: 200, type: "application/pdf", bytes: pdfBytes(42) });
+    await boot(session);
+    const snapshots: PanelState[] = [];
+    session.subscribe((state) => snapshots.push(state));
+    session.save();
+    await session.whenIdle();
+    expect(savedView(session.state).item.pdf).toBe("ok");
+    expect(helper.saves).toHaveLength(1);
+    for (const snapshot of snapshots) {
+      if (snapshot.view.kind === "saving") expect(snapshot.view.pdf_progress).toBeNull();
+    }
+  });
+});
+
+describe("session: click windows, lost click, and timing", () => {
+  const noFetch = (async () => {
+    throw new Error("no fetch");
+  }) as unknown as typeof fetch;
+
+  it("two windows share storage but only the clicked window's panel saves and clears", async () => {
+    const shared = new FakeStorage();
+    const helperA = new FakeHelper();
+    const helperB = new FakeHelper();
+    const chromeA = new FakeChrome({
+      session: shared,
+      tabs: [{ ...articleTab(1, "https://example.org/a", { title: "Paper A", doi: null, arxiv: null, pdf: null }, true), windowId: 1 }],
+    });
+    const chromeB = new FakeChrome({
+      session: shared,
+      tabs: [{ ...articleTab(2, "https://example.org/b", { title: "Paper B", doi: null, arxiv: null, pdf: null }, true), windowId: 2 }],
+    });
+    const sessionA = createSession(chromeA.api, { helper: helperA, fetchImpl: noFetch, now: () => clock });
+    const sessionB = createSession(chromeB.api, { helper: helperB, fetchImpl: noFetch, now: () => clock });
+    sessions.push(sessionA, sessionB);
+    await sessionA.ready;
+    await sessionB.ready;
+    await Promise.all([sessionA.whenIdle(), sessionB.whenIdle()]);
+
+    await shared.set({ click: { at: clock, tabId: 1, windowId: 1 } });
+    await settle();
+    await sessionA.whenIdle();
+    await sessionB.whenIdle();
+    expect(helperA.saves).toHaveLength(1);
+    expect(helperA.saves[0]?.request.page?.title).toBe("Paper A");
+    expect(helperB.saves).toHaveLength(0);
+    expect(shared.map.get("click")).toBeNull();
+
+    await shared.set({ click: { at: clock, tabId: 2, windowId: 2 } });
+    await settle();
+    await sessionA.whenIdle();
+    await sessionB.whenIdle();
+    expect(helperA.saves).toHaveLength(1);
+    expect(helperB.saves).toHaveLength(1);
+    expect(helperB.saves[0]?.request.page?.title).toBe("Paper B");
+    expect(shared.map.get("click")).toBeNull();
+  });
+
+  it("takes a click that arrives before the first storage get, and handles it once", async () => {
+    const store = new FakeStorage();
+    const originalGet = store.get.bind(store);
+    let releaseGate!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    let first = true;
+    store.get = async (keys) => {
+      if (first) {
+        first = false;
+        await gate;
+      }
+      return originalGet(keys);
+    };
+    const helper = new FakeHelper();
+    const chrome = new FakeChrome({
+      session: store,
+      tabs: [articleTab(1, "https://example.org/a", { title: "Paper A", doi: null, arxiv: null, pdf: null }, true)],
+    });
+    const session = createSession(chrome.api, { helper, fetchImpl: noFetch, now: () => clock });
+    sessions.push(session);
+    await settle();
+    await store.set({ click: { at: clock, tabId: 1, windowId: 1 } });
+    releaseGate();
+    await session.ready;
+    await settle();
+    await session.whenIdle();
+    expect(helper.saves).toHaveLength(1);
+    expect(helper.saves[0]?.request.page?.title).toBe("Paper A");
+    expect(store.map.get("click")).toBeNull();
+  });
+
+  it("takes a late click up to 30 seconds old, and ignores older ones", async () => {
+    const freshStore = new FakeStorage({
+      click: { at: clock - 29_000, tabId: 1, windowId: 1 },
+    });
+    const fresh = makeEnv({ sessionStore: freshStore });
+    await boot(fresh.session);
+    expect(fresh.helper.saves).toHaveLength(1);
+    expect(freshStore.map.get("click")).toBeNull();
+
+    const staleStore = new FakeStorage({
+      click: { at: clock - 31_000, tabId: 1, windowId: 1 },
+    });
+    const stale = makeEnv({ sessionStore: staleStore });
+    await boot(stale.session);
+    expect(stale.helper.saves).toHaveLength(0);
+    expect(stale.session.state.view.kind).toBe("found");
+    expect(staleStore.map.get("click")).toBeNull();
+  });
+
+  it("holds a runtime panel port and disconnects it on dispose", async () => {
+    const { chrome, session } = makeEnv();
+    await boot(session);
+    expect(chrome.connectedPorts).toHaveLength(1);
+    expect(chrome.connectedPorts[0]?.name).toBe("panel");
+    expect(chrome.connectedPorts[0]?.closed).toBe(false);
+    session.dispose();
+    expect(chrome.connectedPorts[0]?.closed).toBe(true);
+  });
+});
+
+describe("session: refresh", () => {
+  it("refreshes on focus and visibility, exposes new projects, and has no timer otherwise", async () => {
+    const { helper, session } = makeEnv();
+    await boot(session);
+    expect(helper.refreshCalls).toBe(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(helper.refreshCalls).toBe(0);
+
+    helper.helloInfo.projects = [
+      { id: "p1", title: "Adaptive Retrieval" },
+      { id: "p2", title: "Thesis" },
+      { id: "p3", title: "New project" },
+    ];
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(1);
+    expect(session.state.projects.map((project) => project.id)).toEqual(["p1", "p2", "p3"]);
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(2);
+
+    session.save();
+    await session.whenIdle();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(helper.refreshCalls).toBe(2);
+  });
+
+  it("refreshes every 5 s while the app is not running, and stops once it runs", async () => {
+    const helper = new FakeHelper();
+    helper.helloInfo.app_running = false;
+    const { session } = makeEnv({ helper });
+    await boot(session);
+    expect(session.state.app).toBe("closed");
+    expect(helper.refreshCalls).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(1);
+
+    helper.helloInfo.app_running = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(2);
+    expect(session.state.app).toBe("running");
+
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settle();
+    expect(helper.refreshCalls).toBe(2);
+  });
+
+  it("refreshes every 5 s while the shown item is waiting, asks status, and then stops", async () => {
+    const helper = new FakeHelper();
+    helper.helloInfo.app_running = false;
+    helper.saveHandler = async (request, pdf, onItem, h) => {
+      const existing = h.items.get(request.item);
+      const final = { ...makeItem(request, pdf, existing, h.helloInfo.projects, "waiting"), outcome: "added" as const };
+      onItem?.(final);
+      h.items.set(request.item, final);
+      return final;
+    };
+    const { session } = makeEnv({ helper });
+    await boot(session);
+    session.save();
+    await session.whenIdle();
+    const waiting = savedView(session.state).item;
+    expect(waiting.phase).toBe("waiting");
+    expect(session.state.app).toBe("closed");
+    expect(helper.refreshCalls).toBe(0);
+
+    helper.helloInfo.app_running = true;
+    helper.statusHandler = async (item) => ({
+      ...(helper.items.get(item) as ItemState),
+      phase: "done",
+      outcome: "added",
+      pdf: "missing",
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(1);
+    expect(session.state.app).toBe("running");
+    expect(helper.statusCalls).toContain(waiting.item);
+    expect(savedView(session.state).item.phase).toBe("done");
+
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settle();
+    expect(helper.refreshCalls).toBe(1);
+  });
+
+  it("refreshes after show()", async () => {
+    const { helper, session } = makeEnv();
+    await boot(session);
+    session.save();
+    await session.whenIdle();
+    const itemId = savedView(session.state).item.item;
+    helper.helloInfo.projects = [{ id: "p1", title: "Adaptive Retrieval" }, { id: "p9", title: "Shown" }];
+    session.show();
+    await session.whenIdle();
+    expect(helper.showCalls).toEqual([itemId]);
+    expect(helper.refreshCalls).toBe(1);
+    expect(session.state.projects.map((project) => project.id)).toContain("p9");
+  });
+
+  it("retry() with no paper refreshes and recovers from app not found", async () => {
+    const helper = new FakeHelper();
+    helper.helloError = new Error("Specified native messaging host not found.");
+    const { session } = makeEnv({ helper, tabs: [emptyTab(1, "https://example.org/empty", true)] });
+    await boot(session);
+    expect(session.state.app).toBe("not-found");
+    expect(helper.refreshCalls).toBe(0);
+
+    helper.helloError = null;
+    helper.helloInfo.app_running = true;
+    session.retry();
+    await settle();
+    await session.whenIdle();
+    expect(helper.refreshCalls).toBe(1);
+    expect(session.state.app).toBe("running");
   });
 });

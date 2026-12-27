@@ -41,6 +41,7 @@ export interface PageSpec {
   arxiv?: string | null;
   venue?: string | null;
   pdf?: string | null;
+  citation?: boolean;
 }
 
 export function pageData(url: string, spec: PageSpec = {}): PageData {
@@ -55,6 +56,7 @@ export function pageData(url: string, spec: PageSpec = {}): PageData {
     arxiv: spec.arxiv === undefined ? "1706.03762" : spec.arxiv,
     venue: spec.venue ?? null,
     pdf: spec.pdf === undefined ? null : spec.pdf,
+    ...(spec.citation !== undefined ? { citation: spec.citation } : {}),
   };
 }
 
@@ -105,6 +107,34 @@ export class FakeStorage implements StorageAreaWithChanges {
   }
 }
 
+export class FakeConnectedPort implements ChromePort {
+  name?: string;
+  closed = false;
+  private disconnectListeners: Array<() => void> = [];
+
+  constructor(name?: string) {
+    this.name = name;
+  }
+
+  onMessage = {
+    addListener: (): void => {},
+  };
+
+  onDisconnect = {
+    addListener: (listener: () => void): void => {
+      this.disconnectListeners.push(listener);
+    },
+  };
+
+  postMessage(): void {}
+
+  disconnect(): void {
+    if (this.closed) return;
+    this.closed = true;
+    for (const listener of [...this.disconnectListeners]) listener();
+  }
+}
+
 export class FakeChrome {
   readonly tabsMap = new Map<number, FakeTab>();
   readonly session: FakeStorage;
@@ -113,6 +143,8 @@ export class FakeChrome {
   readonly reloads: number[] = [];
   readonly pdfResponses = new Map<string, { status?: number; type?: string | null; bytes?: Uint8Array; error?: string }>();
   readonly actionListeners: Array<(tab: Tab) => void> = [];
+  readonly connectListeners: Array<(port: ChromePort) => void> = [];
+  readonly connectedPorts: FakeConnectedPort[] = [];
   readonly activatedListeners: Array<(info: { tabId: number; windowId: number }) => void> = [];
   readonly updatedListeners: Array<
     (tabId: number, change: { status?: string; url?: string; title?: string }, tab: Tab) => void
@@ -125,7 +157,9 @@ export class FakeChrome {
     this.local = new FakeStorage();
     this.api = this.buildApi();
     if (options.tabs) {
-      for (const tab of options.tabs) this.tabsMap.set(tab.id as number, { status: "complete", ...tab });
+      for (const tab of options.tabs) {
+        this.tabsMap.set(tab.id as number, { status: "complete", windowId: 1, ...tab });
+      }
     }
   }
 
@@ -136,6 +170,17 @@ export class FakeChrome {
     runtime: {
       connectNative: () => {
         throw new Error("connectNative not used in session tests");
+      },
+      connect: (info: { name?: string }) => {
+        const port = new FakeConnectedPort(info?.name);
+        this.connectedPorts.push(port);
+        for (const listener of [...this.connectListeners]) listener(port);
+        return port;
+      },
+      onConnect: {
+        addListener: (listener) => {
+          this.connectListeners.push(listener);
+        },
       },
       getManifest: () => ({ version: this.manifestVersion }),
       reload: () => {
@@ -206,7 +251,7 @@ export class FakeChrome {
   }
 
   addTab(tab: FakeTab): FakeTab {
-    const created: FakeTab = { status: "complete", ...tab };
+    const created: FakeTab = { status: "complete", windowId: 1, ...tab };
     this.tabsMap.set(created.id as number, created);
     return created;
   }
@@ -308,6 +353,7 @@ export class FakeHelper implements Helper {
   };
   helloError: unknown = null;
   helloCalls = 0;
+  refreshCalls = 0;
   statusCalls: string[] = [];
   undoCalls: string[] = [];
   moveCalls: Array<{ item: string; project: string }> = [];
@@ -323,6 +369,13 @@ export class FakeHelper implements Helper {
 
   async hello(): Promise<HelloInfo> {
     this.helloCalls++;
+    if (this.helloError) throw this.helloError;
+    this.onHello?.(this.helloInfo);
+    return this.helloInfo;
+  }
+
+  async refresh(): Promise<HelloInfo> {
+    this.refreshCalls++;
     if (this.helloError) throw this.helloError;
     this.onHello?.(this.helloInfo);
     return this.helloInfo;

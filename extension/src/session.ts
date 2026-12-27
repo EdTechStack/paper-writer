@@ -1,4 +1,4 @@
-import type { ChromeApi, Tab } from "./chrome";
+import type { ChromeApi, ChromePort, Tab } from "./chrome";
 import {
   HOST_NAME,
   HelperClient,
@@ -15,6 +15,7 @@ import { joinReason, type JoinArticle } from "./join";
 import type {
   AppLink,
   FoundPaper,
+  PdfProgress,
   PanelSession,
   PanelState,
   PanelView,
@@ -86,6 +87,10 @@ interface Paper {
   moveTo: string | null;
   moveAfterSave: string | null;
   refreshRequested: boolean;
+  pdfProgress: PdfProgress | null;
+  pdfProgressPending: PdfProgress | null;
+  progressTimes: number[];
+  progressTimer: ReturnType<typeof setTimeout> | null;
 }
 
 interface ArticleRef {
@@ -128,11 +133,31 @@ function pageHasEntry(page: PageData): boolean {
 }
 
 function isPaperPage(page: PageData): boolean {
-  return !!(page.doi || page.arxiv || page.pdf || page.authors.length > 0);
+  return !!(page.doi || page.arxiv || page.pdf || page.authors.length > 0 || page.citation);
 }
 
 function looksLikePdfUrl(url: string): boolean {
   return /\.pdf(?:$|[?#])|\/pdf(?:\/|$|[?#])|\/stampPDF(?:\/|$|[?#])|\/pdfft(?:$|[?#])/i.test(url);
+}
+
+interface ClickInfo {
+  at: number;
+  tabId: number;
+  windowId: number;
+}
+
+function isClickInfo(value: unknown): value is ClickInfo {
+  if (!value || typeof value !== "object") return false;
+  const click = value as Partial<ClickInfo>;
+  return (
+    typeof click.at === "number" &&
+    typeof click.tabId === "number" &&
+    typeof click.windowId === "number"
+  );
+}
+
+function clickKey(click: ClickInfo): string {
+  return `${click.windowId}:${click.tabId}:${click.at}`;
 }
 
 function plainError(error: unknown): string {
@@ -169,6 +194,14 @@ class SessionImpl implements Session {
   private turn = 0;
   private lookTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly retried = new Set<string>();
+  private readonly consumedClicks = new Set<string>();
+  private ownWindowId: number | null = null;
+  private windowIdPromise: Promise<number | null> | null = null;
+  private storageLoaded: Promise<void>;
+  private resolveStorageLoaded!: () => void;
+  private refreshTimer: ReturnType<typeof setInterval> | null = null;
+  private panelPort: ChromePort | null = null;
+  private readonly domCleanup: Array<() => void> = [];
 
   private _app: AppLink = "connecting";
   private _projects: PanelProject[] = [];
@@ -190,7 +223,10 @@ class SessionImpl implements Session {
     this.fetchImpl = options.fetchImpl ?? ((input, init) => fetch(input, init));
     this.lateRetryMs = options.lateRetryMs ?? 900;
     this.debounceMs = options.debounceMs ?? 150;
-    this.clickFreshMs = options.clickFreshMs ?? 5000;
+    this.clickFreshMs = options.clickFreshMs ?? 30_000;
+    this.storageLoaded = new Promise<void>((resolve) => {
+      this.resolveStorageLoaded = resolve;
+    });
     const extensionVersion =
       typeof api.runtime.getManifest === "function" ? api.runtime.getManifest().version : "0.0.0";
     this.helper =
@@ -208,6 +244,8 @@ class SessionImpl implements Session {
         protocol: PROTOCOL,
       });
     this.helper.onHello = (hello) => this.applyHello(hello);
+    this.openPanelPort();
+    this.attachWindowListeners();
     this.snapshot = this.buildSnapshot();
     this.ready = this.launch(() => this.initialize());
   }
@@ -235,7 +273,61 @@ class SessionImpl implements Session {
       clearTimeout(this.lookTimer);
       this.lookTimer = null;
     }
+    if (this.refreshTimer !== null) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+    for (const paper of this.papers.values()) {
+      if (paper.progressTimer !== null) {
+        clearTimeout(paper.progressTimer);
+        paper.progressTimer = null;
+      }
+    }
+    for (const cleanup of this.domCleanup.splice(0)) cleanup();
+    if (this.panelPort) {
+      const port = this.panelPort;
+      this.panelPort = null;
+      try {
+        port.disconnect();
+      } catch {
+        // already gone
+      }
+    }
+    this.resolveStorageLoaded?.();
     this.listeners.length = 0;
+  }
+
+  private openPanelPort(): void {
+    if (this.panelPort) return;
+    const connect = this.api.runtime.connect;
+    if (typeof connect !== "function") return;
+    try {
+      const port = connect.call(this.api.runtime, { name: "panel" });
+      port.onDisconnect.addListener(() => {
+        if (this.panelPort === port) this.panelPort = null;
+      });
+      this.panelPort = port;
+    } catch {
+      // no port; the background simply never hears about this panel
+    }
+  }
+
+  private attachWindowListeners(): void {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const onFocus = (): void => {
+      if (!this.disposed) this.startRefresh();
+    };
+    const onVisibility = (): void => {
+      if (this.disposed) return;
+      if (document.hidden || document.visibilityState === "hidden") return;
+      this.startRefresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    this.domCleanup.push(() => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    });
   }
 
   private launch(fn: () => Promise<void>): Promise<void> {
@@ -263,41 +355,40 @@ class SessionImpl implements Session {
   }
 
   private async initialize(): Promise<void> {
-    const stored = await this.api.storage.session
-      .get(["article", "click", "project"])
-      .catch((): Record<string, unknown> => ({}));
-    if (typeof stored.project === "string") this._project = stored.project;
-    if (stored.article && typeof stored.article === "object") {
-      this.restoreArticle(stored.article as StoredArticle);
-    }
-    this.storageReady = true;
     this.registerListeners();
-
-    const helloPromise = this.refreshHello();
-
-    let freshTab: number | null = null;
-    const click = stored.click as { at?: unknown; tabId?: unknown } | null | undefined;
-    if (click && typeof click.at === "number" && typeof click.tabId === "number") {
-      const age = this.now() - click.at;
-      if (age >= -1000 && age <= this.clickFreshMs) freshTab = click.tabId;
-      try {
-        await this.api.storage.session.set({ click: null });
-      } catch {
-        // ignore
+    try {
+      const stored = await this.api.storage.session
+        .get(["article", "click", "project"])
+        .catch((): Record<string, unknown> => ({}));
+      if (typeof stored.project === "string") this._project = stored.project;
+      if (stored.article && typeof stored.article === "object") {
+        this.restoreArticle(stored.article as StoredArticle);
       }
-    }
+      this.storageReady = true;
 
-    if (freshTab !== null) await this.runLook(freshTab, true);
-    else await this.runLook();
+      const helloPromise = this.refreshHello();
 
-    if (this.article) {
-      const paper = this.papers.get(this.article.key);
-      if (paper && paper.id && paper.item) {
-        paper.refreshRequested = true;
-        this.kick(paper);
+      let freshTab: number | null = null;
+      if (isClickInfo(stored.click)) {
+        const tab = await this.takeClick(stored.click);
+        if (tab !== null) freshTab = tab;
       }
+
+      if (freshTab !== null) await this.runLook(freshTab, true);
+      else await this.runLook();
+
+      if (this.article) {
+        const paper = this.papers.get(this.article.key);
+        if (paper && paper.id && paper.item) {
+          paper.refreshRequested = true;
+          this.kick(paper);
+        }
+      }
+      this.resolveStorageLoaded();
+      await helloPromise;
+    } finally {
+      this.resolveStorageLoaded();
     }
-    await helloPromise;
   }
 
   private restoreArticle(raw: StoredArticle): void {
@@ -342,17 +433,58 @@ class SessionImpl implements Session {
       }
     });
     api.storage.session.onChanged.addListener((changes) => {
-      const click = changes.click?.newValue as { at?: unknown; tabId?: unknown } | null | undefined;
-      if (!click || typeof click.at !== "number" || typeof click.tabId !== "number") return;
-      const age = this.now() - click.at;
-      if (age < -1000 || age > this.clickFreshMs) return;
-      void this.runLook(click.tabId, true);
-      try {
-        void this.api.storage.session.set({ click: null }).catch(() => {});
-      } catch {
-        // ignore
-      }
+      const click = changes.click?.newValue;
+      if (!isClickInfo(click)) return;
+      void this.launch(async () => {
+        await this.storageLoaded;
+        if (this.disposed) return;
+        const tabId = await this.takeClick(click);
+        if (tabId !== null) await this.runLook(tabId, true);
+      });
     });
+  }
+
+  private getOwnWindowId(): Promise<number | null> {
+    if (this.ownWindowId !== null) return Promise.resolve(this.ownWindowId);
+    if (this.windowIdPromise) return this.windowIdPromise;
+    const promise = this.api.tabs
+      .query({ active: true, currentWindow: true })
+      .then((tabs) => {
+        const id = tabs[0]?.windowId;
+        if (typeof id === "number") this.ownWindowId = id;
+        if (this.windowIdPromise === promise) this.windowIdPromise = null;
+        return typeof id === "number" ? id : null;
+      })
+      .catch(() => {
+        if (this.windowIdPromise === promise) this.windowIdPromise = null;
+        return null;
+      });
+    this.windowIdPromise = promise;
+    return promise;
+  }
+
+  /** Takes a click only when it belongs to this panel's window; returns the tab to save. */
+  private async takeClick(click: ClickInfo): Promise<number | null> {
+    const own = await this.getOwnWindowId();
+    if (own === null || click.windowId !== own) return null;
+    const key = clickKey(click);
+    if (this.consumedClicks.has(key)) return null;
+    this.consumedClicks.add(key);
+    await this.clearClick(click);
+    const age = this.now() - click.at;
+    if (age < -1000 || age > this.clickFreshMs) return null;
+    return click.tabId;
+  }
+
+  private async clearClick(click: ClickInfo): Promise<void> {
+    try {
+      const current = await this.api.storage.session.get("click");
+      if (isClickInfo(current.click) && clickKey(current.click) === clickKey(click)) {
+        await this.api.storage.session.set({ click: null });
+      }
+    } catch {
+      // storage is best effort
+    }
   }
 
   private scheduleLook(ms: number = this.debounceMs): void {
@@ -392,6 +524,56 @@ class SessionImpl implements Session {
     this.publish();
   }
 
+  private startRefresh(): void {
+    if (this.disposed) return;
+    void this.launch(() => this.refreshApp());
+  }
+
+  private async refreshApp(): Promise<void> {
+    try {
+      const hello = await this.helper.refresh();
+      this.applyHello(hello);
+      const paper = this.currentPaper();
+      if (paper && paper.id && paper.item?.phase === "waiting") {
+        try {
+          const item = await this.helper.status(paper.id);
+          this.applyStatus(paper, item);
+          this.publish();
+        } catch {
+          // keep the waiting state until the next refresh
+        }
+      }
+    } catch (error) {
+      this._app = isWrongVersion(error) ? "wrong-version" : "not-found";
+      this.publish();
+    }
+  }
+
+  private currentWaiting(): boolean {
+    const paper = this.currentPaper();
+    if (!paper) return false;
+    return !paper.error && !paper.saving && paper.item?.phase === "waiting";
+  }
+
+  private syncRefreshTimer(): void {
+    if (this.disposed) {
+      if (this.refreshTimer !== null) {
+        clearInterval(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+      return;
+    }
+    const needed = this._app !== "running" || this.currentWaiting();
+    if (needed && this.refreshTimer === null) {
+      this.refreshTimer = setInterval(() => {
+        if (!this.disposed) this.startRefresh();
+      }, 5000);
+    } else if (!needed && this.refreshTimer !== null) {
+      clearInterval(this.refreshTimer);
+      this.refreshTimer = null;
+    }
+  }
+
   private getOrCreatePaper(key: string): Paper {
     const existing = this.papers.get(key);
     if (existing) return existing;
@@ -423,6 +605,10 @@ class SessionImpl implements Session {
       moveTo: null,
       moveAfterSave: null,
       refreshRequested: false,
+      pdfProgress: null,
+      pdfProgressPending: null,
+      progressTimes: [],
+      progressTimer: null,
     };
     this.papers.set(key, paper);
     return paper;
@@ -447,6 +633,7 @@ class SessionImpl implements Session {
     if (this.disposed) return;
     this.snapshot = this.buildSnapshot();
     if (this.storageReady) this.persist();
+    this.syncRefreshTimer();
     for (const listener of [...this.listeners]) listener(this.snapshot);
   }
 
@@ -482,7 +669,12 @@ class SessionImpl implements Session {
         if (paper.error) {
           view = { kind: "failed", paper: found, message: paper.error };
         } else if (paper.saving) {
-          view = { kind: "saving", paper: found, item: paper.item };
+          view = {
+            kind: "saving",
+            paper: found,
+            item: paper.item,
+            pdf_progress: paper.pdfProgress,
+          };
         } else if (paper.item) {
           if (paper.item.phase === "failed") {
             view = {
@@ -493,7 +685,12 @@ class SessionImpl implements Session {
           } else if (paper.item.phase === "done" || paper.item.phase === "waiting") {
             view = { kind: "saved", paper: found, item: paper.item };
           } else {
-            view = { kind: "saving", paper: found, item: paper.item };
+            view = {
+              kind: "saving",
+              paper: found,
+              item: paper.item,
+              pdf_progress: paper.pdfProgress,
+            };
           }
         } else {
           view = { kind: "found", paper: found };
@@ -724,6 +921,42 @@ class SessionImpl implements Session {
     void this.launch(() => this.pump(paper));
   }
 
+  private clearProgress(paper: Paper): void {
+    if (paper.progressTimer !== null) {
+      clearTimeout(paper.progressTimer);
+      paper.progressTimer = null;
+    }
+    paper.pdfProgress = null;
+    paper.pdfProgressPending = null;
+    paper.progressTimes = [];
+  }
+
+  private publishProgress(paper: Paper, progress: PdfProgress): void {
+    paper.pdfProgressPending = progress;
+    this.scheduleProgress(paper);
+  }
+
+  private scheduleProgress(paper: Paper): void {
+    if (paper.progressTimer !== null) return;
+    if (!paper.pdfProgressPending) return;
+    const now = this.now();
+    const recent = paper.progressTimes.filter((time) => now - time < 1000 && time <= now);
+    paper.progressTimes = recent;
+    if (recent.length < 5) {
+      paper.progressTimes.push(now);
+      paper.pdfProgress = paper.pdfProgressPending;
+      this.publish();
+      return;
+    }
+    const oldest = recent[0] ?? now;
+    const wait = Math.max(1, oldest + 1000 - now);
+    paper.progressTimer = setTimeout(() => {
+      paper.progressTimer = null;
+      if (this.disposed || !paper.saving) return;
+      this.scheduleProgress(paper);
+    }, wait);
+  }
+
   private async pump(paper: Paper): Promise<void> {
     if (paper.busy) {
       paper.dirty = true;
@@ -747,6 +980,7 @@ class SessionImpl implements Session {
     } finally {
       paper.busy = false;
       paper.saving = false;
+      this.clearProgress(paper);
       this.publish();
     }
   }
@@ -855,30 +1089,64 @@ class SessionImpl implements Session {
       null;
     if (!paper.sentPdf && !paper.pdfBytes) {
       source = this.pdfSource(paper);
-      if (source && source.key !== paper.pdfTriedKey) {
-        const result = await findPdf({
+    }
+    const willFetch = !!source && source.key !== paper.pdfTriedKey;
+    const preSendPdf = !paper.sentPdf && paper.pdfBytes !== null;
+    const hadWork = wantPage || wantPasted || preSendPdf || willFetch;
+    if (!hadWork) {
+      if (!paper.savedOnce && !paper.page && !paper.pasted && source && !paper.pdfBytes) {
+        throw new Error(paper.pdfError ?? "The PDF could not be read.");
+      }
+      return false;
+    }
+    paper.saving = true;
+    if (willFetch) this.clearProgress(paper);
+    this.publish();
+    if (willFetch && source) {
+      let result: Awaited<ReturnType<typeof findPdf>>;
+      try {
+        result = await findPdf({
           url: source.url,
           openTabId: source.openTabId,
           pageTabId: source.pageTabId,
-          fetchPanel: (url) => fetchPdfFromPanel(url, this.fetchImpl),
-          fetchPage: (tabId, url) => fetchPdfFromPage(this.api, tabId, url),
+          fetchPanel: (url) =>
+            fetchPdfFromPanel(url, this.fetchImpl, (progress) => this.publishProgress(paper, progress)),
+          fetchPage: (tabId, url) => {
+            this.clearProgress(paper);
+            if (paper.saving) this.publish();
+            return fetchPdfFromPage(this.api, tabId, url);
+          },
         });
-        paper.pdfTriedKey = source.key;
-        if (result.ok) {
-          if (paper.pdfError && this._fieldError === paper.pdfError) this._fieldError = null;
-          paper.pdfBytes = result.bytes;
-          paper.pdfSourceUrl = source.url;
-          paper.pdfFileName = paper.pdfFileName ?? fileNameFromUrl(source.url);
-          paper.pdfError = null;
-        } else {
-          paper.pdfError = pdfErrorText(result.reason);
-          this._fieldError = paper.pdfError;
-          this.publish();
+      } catch (error) {
+        this.clearProgress(paper);
+        paper.saving = false;
+        throw error;
+      }
+      paper.pdfTriedKey = source.key;
+      if (!result.ok || result.how === "page") this.clearProgress(paper);
+      if (result.ok) {
+        if (paper.pdfError && this._fieldError === paper.pdfError) this._fieldError = null;
+        paper.pdfBytes = result.bytes;
+        paper.pdfSourceUrl = source.url;
+        paper.pdfFileName = paper.pdfFileName ?? fileNameFromUrl(source.url);
+        paper.pdfError = null;
+        if (result.how === "panel") {
+          const pending = paper.pdfProgressPending;
+          const total = pending?.total ?? result.bytes.length;
+          if (!pending || pending.done !== result.bytes.length || pending.total !== total) {
+            this.publishProgress(paper, { done: result.bytes.length, total });
+          }
         }
+      } else {
+        this.clearProgress(paper);
+        paper.pdfError = pdfErrorText(result.reason);
+        this._fieldError = paper.pdfError;
+        this.publish();
       }
     }
     const sendPdf = !paper.sentPdf && paper.pdfBytes !== null;
     if (!wantPage && !wantPasted && !sendPdf) {
+      paper.saving = false;
       if (!paper.savedOnce && !paper.page && !paper.pasted && source && !paper.pdfBytes) {
         throw new Error(paper.pdfError ?? "The PDF could not be read.");
       }
@@ -907,8 +1175,6 @@ class SessionImpl implements Session {
       pasted,
       pdf: pdfMeta,
     };
-    paper.saving = true;
-    this.publish();
     const final = await this.helper.save(request, pdfBytes, (item) => {
       paper.item = item;
       this.publish();
@@ -950,6 +1216,7 @@ class SessionImpl implements Session {
     const paper = this.currentPaper();
     if (!paper) {
       this.publish();
+      this.startRefresh();
       return;
     }
     paper.error = null;
@@ -1062,6 +1329,7 @@ class SessionImpl implements Session {
     void this.launch(async () => {
       try {
         await this.helper.show(item);
+        await this.refreshApp();
       } catch (error) {
         this.noteError(error);
         if (!isNotFound(error) && !isWrongVersion(error)) {

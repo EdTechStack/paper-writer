@@ -11,13 +11,14 @@ import type {
   SaveRequest,
 } from "./protocol";
 import { PDF_PIECE_BYTES, encodeBase64 } from "./pdf";
+import { PENDING_RELOAD_KEY, PROTOCOL_RELOAD_KEY, RELOAD_KEY } from "./reload";
 
 export const PROTOCOL = 1;
 export const HOST_NAME = "io.github.edtechstack.paperwriter";
-export const RELOAD_KEY = "reloadedForVersion";
+export { PENDING_RELOAD_KEY, PROTOCOL_RELOAD_KEY, RELOAD_KEY };
 
 export type HelloInfo = HelloReply;
-export type ClientErrorCode = ErrorCode | "not-found" | "disconnected";
+export type ClientErrorCode = ErrorCode | "not-found" | "disconnected" | "timeout";
 
 export class HelperError extends Error {
   readonly code: ClientErrorCode;
@@ -59,6 +60,8 @@ export function isWrongVersion(error: unknown): boolean {
 export interface Helper {
   onHello?: (hello: HelloInfo) => void;
   hello(): Promise<HelloInfo>;
+  /** A new hello on the open port, or a new connection. */
+  refresh(): Promise<HelloInfo>;
   save(
     request: SaveRequest,
     pdfBytes: Uint8Array | null,
@@ -81,6 +84,7 @@ export interface HelperClientOptions {
   protocol?: number;
   helloAttempts?: number;
   helloRetryMs?: number;
+  pieceTimeoutMs?: number;
 }
 
 interface PendingEntry {
@@ -113,6 +117,7 @@ export class HelperClient implements Helper {
   private readonly protocol: number;
   private readonly helloAttempts: number;
   private readonly helloRetryMs: number;
+  private readonly pieceTimeoutMs: number;
 
   private port: ChromePort | null = null;
   private helloInfo: HelloInfo | null = null;
@@ -131,10 +136,33 @@ export class HelperClient implements Helper {
     this.protocol = options.protocol ?? PROTOCOL;
     this.helloAttempts = options.helloAttempts ?? 12;
     this.helloRetryMs = options.helloRetryMs ?? 500;
+    this.pieceTimeoutMs = options.pieceTimeoutMs ?? 30_000;
   }
 
   hello(): Promise<HelloInfo> {
     return this.ensureHello();
+  }
+
+  async refresh(): Promise<HelloInfo> {
+    if (this.connecting) return this.connecting;
+    const port = this.port;
+    if (!port) return this.ensureHello();
+    try {
+      const hello = await this.helloOnPort(port);
+      if (this.port === port) this.helloInfo = hello;
+      return hello;
+    } catch {
+      if (this.port === port) {
+        this.port = null;
+        this.helloInfo = null;
+        try {
+          port.disconnect();
+        } catch {
+          // already gone
+        }
+      }
+      return this.ensureHello();
+    }
   }
 
   private ensureHello(): Promise<HelloInfo> {
@@ -268,12 +296,24 @@ export class HelperClient implements Helper {
   }
 
   private async handleVersion(hello: HelloInfo): Promise<void> {
-    if (!hello.extension_version || hello.extension_version === this.extensionVersion) return;
     try {
-      const stored = await this.storageLocal.get(RELOAD_KEY);
+      const stored = await this.storageLocal.get([
+        RELOAD_KEY,
+        PENDING_RELOAD_KEY,
+        PROTOCOL_RELOAD_KEY,
+      ]);
+      if (hello.protocol !== this.protocol) {
+        const key = String(hello.protocol);
+        if (stored[PROTOCOL_RELOAD_KEY] === key) return;
+        await this.storageLocal.set({ [PROTOCOL_RELOAD_KEY]: key });
+        this.reload();
+        return;
+      }
+      if (!hello.extension_version || hello.extension_version === this.extensionVersion) return;
       if (stored[RELOAD_KEY] === hello.extension_version) return;
-      await this.storageLocal.set({ [RELOAD_KEY]: hello.extension_version });
-      this.reload();
+      if (stored[PENDING_RELOAD_KEY] !== hello.extension_version) {
+        await this.storageLocal.set({ [PENDING_RELOAD_KEY]: hello.extension_version });
+      }
     } catch {
       // If the version cannot be remembered, do not risk a reload loop.
     }
@@ -282,6 +322,7 @@ export class HelperClient implements Helper {
   private async request(
     body: RequestBody,
     onAnswer?: (body: ReplyBody) => boolean,
+    timeoutMs?: number,
   ): Promise<ReplyBody> {
     await this.ensureHello();
     const port = this.port;
@@ -289,28 +330,54 @@ export class HelperClient implements Helper {
     return new Promise<ReplyBody>((resolve, reject) => {
       const seq = ++this.seq;
       const request: Request = { protocol: this.protocol, seq, body };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const clearTimer = (): void => {
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+      };
       const entry: PendingEntry = {
         onBody: (replyBody) => {
           if (replyBody.type === "error") {
+            clearTimer();
             reject(new HelperError(replyBody.code, replyBody.message));
             return false;
           }
           try {
             const done = onAnswer ? onAnswer(replyBody) : true;
-            if (done) resolve(replyBody);
+            if (done) {
+              clearTimer();
+              resolve(replyBody);
+            }
             return !done;
           } catch (error) {
+            clearTimer();
             reject(error instanceof Error ? error : new Error(String(error)));
             return false;
           }
         },
-        fail: (error) => reject(error),
+        fail: (error) => {
+          clearTimer();
+          reject(error);
+        },
       };
       this.pending.set(seq, entry);
+      if (typeof timeoutMs === "number" && timeoutMs > 0) {
+        timer = setTimeout(() => {
+          if (this.pending.get(seq) !== entry) return;
+          this.pending.delete(seq);
+          clearTimer();
+          reject(
+            new HelperError("timeout", "The PDF piece was not answered in 30 seconds. Try again."),
+          );
+        }, timeoutMs);
+      }
       try {
         port.postMessage(request);
       } catch (error) {
         if (this.pending.get(seq) === entry) this.pending.delete(seq);
+        clearTimer();
         reject(classifyError(error));
       }
     });
@@ -343,10 +410,14 @@ export class HelperClient implements Helper {
   }
 
   private async piece(item: string, n: number, data: string): Promise<void> {
-    await this.request({ type: "piece", item, n, data }, (body) => {
-      if (body.type !== "ok") throw new HelperError("internal", "Unexpected answer to a PDF piece");
-      return true;
-    });
+    await this.request(
+      { type: "piece", item, n, data },
+      (body) => {
+        if (body.type !== "ok") throw new HelperError("internal", "Unexpected answer to a PDF piece");
+        return true;
+      },
+      this.pieceTimeoutMs,
+    );
   }
 
   async status(item: string): Promise<ItemState> {

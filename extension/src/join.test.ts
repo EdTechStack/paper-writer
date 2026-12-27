@@ -102,4 +102,78 @@ describe("joinReason", () => {
   it("returns null without a previous article", () => {
     expect(joinReason(null, { id: 1, url: "https://example.org/paper.pdf" })).toBeNull();
   });
+
+  it("does not join through same tab, opener or referrer when the PDF names another DOI", () => {
+    const paper = article({
+      url: "https://dl.acm.org/doi/10.1145/3442188.3445922",
+      page: { doi: "10.1145/3442188.3445922", arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    const otherDoi = "https://example.org/doi/pdf/10.1000/other.paper.99";
+    expect(joinReason(paper, { id: 10, url: otherDoi })).toBeNull();
+    expect(joinReason(paper, { id: 11, url: otherDoi, openerTabId: 10 })).toBeNull();
+    expect(
+      joinReason(paper, { id: 11, url: otherDoi }, { referrer: paper.url }),
+    ).toBeNull();
+  });
+
+  it("does not join through same tab, opener or referrer when the PDF names another arXiv id", () => {
+    const paper = article({
+      url: "https://arxiv.org/abs/1706.03762",
+      page: { doi: null, arxiv: "1706.03762", pdf: null },
+      tabId: 10,
+    });
+    const otherArxiv = "https://arxiv.org/pdf/1810.04805";
+    expect(joinReason(paper, { id: 10, url: otherArxiv })).toBeNull();
+    expect(joinReason(paper, { id: 11, url: otherArxiv, openerTabId: 10 })).toBeNull();
+    expect(joinReason(paper, { id: 11, url: otherArxiv }, { referrer: paper.url })).toBeNull();
+  });
+
+  it("does not join a DOI paper to a PDF that names another arXiv id (and the reverse)", () => {
+    const doiPaper = article({
+      url: "https://example.org/doi/10.1000/paper.a",
+      page: { doi: "10.1000/paper.a", arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(doiPaper, { id: 11, url: "https://arxiv.org/pdf/1810.04805", openerTabId: 10 }),
+    ).toBeNull();
+    const arxivPaper = article({
+      url: "https://arxiv.org/abs/1706.03762",
+      page: { doi: null, arxiv: "1706.03762", pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(
+        arxivPaper,
+        { id: 11, url: "https://example.org/doi/pdf/10.1000/another", openerTabId: 10 },
+      ),
+    ).toBeNull();
+  });
+
+  it("still joins the same paper when arxiv id and its DOI name each other", () => {
+    const paper = article({
+      url: "https://arxiv.org/abs/1706.03762",
+      page: { doi: "10.48550/arXiv.1706.03762", arxiv: "1706.03762", pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(paper, {
+        id: 11,
+        url: "https://example.org/doi/pdf/10.48550/arXiv.1706.03762",
+        openerTabId: 10,
+      }),
+    ).toBe("same number in the address");
+  });
+
+  it("still joins through weak rules when the paper has no ids to conflict with", () => {
+    const paper = article({
+      url: "https://example.org/article",
+      page: { doi: null, arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(paper, { id: 10, url: "https://example.org/doi/pdf/10.1000/other" }),
+    ).toBe("the paper's page was replaced in the same tab");
+  });
 });

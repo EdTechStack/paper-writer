@@ -3,11 +3,14 @@ import type { ChromeApi } from "./chrome";
 import {
   MAX_PDF_BYTES,
   PDF_PIECE_BYTES,
+  PdfTooLargeError,
   decodeBase64,
   encodeBase64,
   fetchPdfFromPage,
+  fetchPdfFromPanel,
   fileNameFromUrl,
   findPdf,
+  isHttpPdfUrl,
   isPdf,
   pdfErrorText,
 } from "./pdf";
@@ -179,5 +182,112 @@ describe("fetchPdfFromPage", () => {
     await expect(fetchPdfFromPage(api, 7, "https://example.org/paper.pdf")).rejects.toThrow(
       "Failed to fetch",
     );
+  });
+
+  it("refuses non-http(s) addresses before fetching", async () => {
+    expect(isHttpPdfUrl("https://example.org/a.pdf")).toBe(true);
+    expect(isHttpPdfUrl("http://example.org/a.pdf")).toBe(true);
+    expect(isHttpPdfUrl("file:///tmp/a.pdf")).toBe(false);
+    expect(isHttpPdfUrl("ftp://example.org/a.pdf")).toBe(false);
+    expect(isHttpPdfUrl("javascript:alert(1)")).toBe(false);
+
+    const fetchSpy = vi.fn();
+    await expect(fetchPdfFromPanel("file:///tmp/a.pdf", fetchSpy as unknown as typeof fetch)).rejects.toThrow(
+      /http\(s\)/,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const api = { scripting: { executeScript: vi.fn() } } as unknown as ChromeApi;
+    await expect(fetchPdfFromPage(api, 1, "ftp://example.org/a.pdf")).rejects.toThrow(/http\(s\)/);
+    expect(api.scripting.executeScript).not.toHaveBeenCalled();
+
+    const panel = vi.fn();
+    const pageFetch = vi.fn();
+    const found = await findPdf({
+      url: "file:///tmp/a.pdf",
+      openTabId: null,
+      pageTabId: 1,
+      fetchPanel: panel,
+      fetchPage: pageFetch,
+    });
+    expect(found.ok).toBe(false);
+    expect(panel).not.toHaveBeenCalled();
+    expect(pageFetch).not.toHaveBeenCalled();
+  });
+
+  it("checks content-length against 200 MB before reading the body (panel and page)", async () => {
+    const arrayBuffer = vi.fn(async () => new ArrayBuffer(0));
+    const bigFetch = vi.fn(async () => ({
+      status: 200,
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === "content-length" ? String(MAX_PDF_BYTES + 1) : "application/pdf",
+      },
+      arrayBuffer,
+      body: null,
+    }));
+    await expect(
+      fetchPdfFromPanel("https://example.org/big.pdf", bigFetch as unknown as typeof fetch),
+    ).rejects.toBeInstanceOf(PdfTooLargeError);
+    expect(arrayBuffer).not.toHaveBeenCalled();
+
+    const execute = vi.fn(async () => [{ result: { status: 200, type: "application/pdf", tooLarge: true } }]);
+    const api = { scripting: { executeScript: execute } } as unknown as ChromeApi;
+    await expect(fetchPdfFromPage(api, 1, "https://example.org/big.pdf")).rejects.toBeInstanceOf(
+      PdfTooLargeError,
+    );
+
+    const found = await findPdf({
+      url: "https://example.org/big.pdf",
+      openTabId: null,
+      pageTabId: 1,
+      fetchPanel: async () => {
+        throw new PdfTooLargeError();
+      },
+      fetchPage: async () => {
+        throw new Error("should not run");
+      },
+    });
+    expect(found.ok).toBe(false);
+    if (!found.ok) expect(found.reason).toBe("too-large");
+  });
+
+  it("streams the panel fetch and reports bytes and total", async () => {
+    const chunks = [new Uint8Array(10).fill(1), new Uint8Array(8).fill(2), new Uint8Array(6).fill(3)];
+    let index = 0;
+    const body = {
+      getReader: () => ({
+        read: async () =>
+          index < chunks.length
+            ? { done: false, value: chunks[index++] }
+            : { done: true, value: undefined },
+        cancel: async () => {},
+      }),
+    };
+    const fakeFetch = vi.fn(async () => ({
+      status: 200,
+      headers: {
+        get: (name: string) => {
+          const key = name.toLowerCase();
+          if (key === "content-length") return "24";
+          if (key === "content-type") return "application/pdf";
+          return null;
+        },
+      },
+      body,
+    }));
+    const progress: Array<{ done: number; total: number | null }> = [];
+    const result = await fetchPdfFromPanel(
+      "https://example.org/paper.pdf",
+      fakeFetch as unknown as typeof fetch,
+      (update) => progress.push(update),
+    );
+    expect(result.bytes).toHaveLength(24);
+    expect(progress).toEqual([
+      { done: 0, total: 24 },
+      { done: 10, total: 24 },
+      { done: 18, total: 24 },
+      { done: 24, total: 24 },
+    ]);
   });
 });
