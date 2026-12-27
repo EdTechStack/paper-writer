@@ -209,12 +209,11 @@ export function CitationStyleSheetHost() {
         ? [{ id: current, name: fallbackName(current), path: current }]
         : [];
     const templateName =
-      r.templateName ??
-      (templateLocked && currentStyle
+      templateLocked && currentStyle
         ? currentStyle.name
         : form.ok
           ? form.data.template.name
-          : null);
+          : null;
     setSource({
       mode: "document",
       projectId: r.projectId,
@@ -224,7 +223,7 @@ export function CitationStyleSheetHost() {
       currentStyle,
       templateDefault: null,
       templateName,
-      locked: r.locked ?? templateLocked,
+      locked: templateLocked,
       hintStyle,
       ownFiles,
     });

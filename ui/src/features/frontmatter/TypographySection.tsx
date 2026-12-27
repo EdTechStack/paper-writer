@@ -1,10 +1,11 @@
-import { createEffect, on, onMount } from "solid-js";
+import { createEffect, createSignal, on, onMount } from "solid-js";
 import type { MenuEntry } from "~/components/Menu";
 import { t } from "~/i18n";
 import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
 import { exampleText, examplesFor } from "~/features/citations/styles/examples";
 import { citationStyleRevision, openCitationStyleSheet } from "~/features/citations/styles/request";
 import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
+import { call, commands } from "~/ipc/client";
 import { projectById } from "~/shell/stores";
 import type { FormContext } from "./context";
 import { RowLabel } from "./FieldRows";
@@ -16,12 +17,24 @@ import s from "./FieldRows.module.css";
 export function TypographySection(props: { ctx: FormContext }) {
   const typo = () => props.ctx.store.form()!.typography;
   const frozen = () => props.ctx.store.frozen();
-  onMount(() => void loadStyleTable(true));
+  const [pickerRow, setPickerRow] = createSignal<{ id: string; name: string } | null>(null);
+  const refreshPicker = () => {
+    void call(commands.citationsPicker(props.ctx.projectId)).then((r) => {
+      if (!r.ok) return;
+      const row = r.data.styles.find((x) => x.current);
+      setPickerRow(row ? { id: row.id, name: row.name } : null);
+    });
+  };
+  onMount(() => {
+    void loadStyleTable(true);
+    refreshPicker();
+  });
   createEffect(
     on(
       citationStyleRevision,
       () => {
         void props.ctx.store.refetch();
+        refreshPicker();
       },
       { defer: true },
     ),
@@ -33,7 +46,11 @@ export function TypographySection(props: { ctx: FormContext }) {
   const citationRow = () => {
     const id = typo().citation_style;
     const fallback = citationLabel(typo());
-    const name = styleTable().find((x) => x.id === id)?.name ?? fallback;
+    const picked = pickerRow();
+    const name =
+      picked?.id === id
+        ? picked.name
+        : (styleTable().find((x) => x.id === id)?.name ?? fallback);
     const ex = examplesFor(engine(), id);
     return { id, name, example: exampleText(ex?.row ?? ex?.single ?? []) };
   };

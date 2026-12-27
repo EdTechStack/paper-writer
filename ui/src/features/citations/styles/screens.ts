@@ -75,7 +75,7 @@ registerScreen("18C", {
     const pid = await projectFor(ctx, "acl-paper", "Conference Paper: Adaptive Retrieval", "paper", "latex");
     if (!pid) return;
     await openDocumentSettings(pid);
-    openCitationStyleSheet({ kind: "document", projectId: pid, locked: true, templateName: "ACL" });
-    await until(() => !!document.querySelector("[role=radiogroup] [role=radio]"));
+    openCitationStyleSheet({ kind: "document", projectId: pid });
+    await sheetReady("plainnat");
   },
 });

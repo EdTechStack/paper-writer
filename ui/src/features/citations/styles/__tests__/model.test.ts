@@ -46,7 +46,8 @@ describe("citation style picker model", () => {
     const own = examplesFor("latex", "apa");
     expect(exampleText(apa.example)).toBe(exampleText(own?.row ?? own?.single ?? []));
     expect(apa.page).toEqual(own?.page);
-    expect(exampleText(apa.example)).not.toBe(exampleText(examplesFor("typst", "apa")?.single ?? []));
+    const notes = rows.find((r) => r.id === "chicago-notes")!;
+    expect(exampleText(notes.example)).not.toBe(exampleText(examplesFor("typst", "chicago-notes")?.single ?? []));
   });
 
   it("marks the hint, template default and unknown current style", () => {

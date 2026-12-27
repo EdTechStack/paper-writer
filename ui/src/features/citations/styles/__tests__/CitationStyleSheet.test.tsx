@@ -43,13 +43,13 @@ const project = (engine: "typst" | "latex" = "typst", over: Partial<ProjectSumma
     ...over,
   }) as ProjectSummary;
 
-const form = (style: string): FrontMatterForm =>
+const form = (style: string, locked = false): FrontMatterForm =>
   ({
     template: { id: "uni-ms-thesis", name: "Uni Münster", version: "0.1.0", variant: "master", unofficial: true, disclaimer: "", update_available: null },
     fields: [],
     front_matter: [],
     chapter_count: 1,
-    typography: { body_font: "Libertinus Serif", body_size: 11, citation_style: style, font_options: [], size_options: [], citation_styles: [], set_by_template: false },
+    typography: { body_font: "Libertinus Serif", body_size: 11, citation_style: style, font_options: [], size_options: [], citation_styles: [], set_by_template: locked },
     parse_error: null,
     path: "template.typ",
     rev: 1,
@@ -259,20 +259,18 @@ describe("CitationStyleSheet over Document Settings", () => {
   it("template-locked sheet (18C): subtitle, greyed rows, Close only", async () => {
     setProjectsForTests([project("latex", { template_id: "acl-paper" })], null);
     let setCalls = 0;
-    baseMocks(
-      {
-        frontmatter_get: () => form("acl"),
-        citations_set_style: () => {
-          setCalls += 1;
-          return change();
-        },
+    mockCommands({
+      citations_styles: () => STYLES,
+      citations_picker: () => pickerFor("latex", "plainnat", { locked: true, extra: { id: "plainnat", name: "ACL", kind: "author-date" } }),
+      frontmatter_get: () => form("plainnat", true),
+      citations_hint: () => null,
+      citations_set_style: () => {
+        setCalls += 1;
+        return change();
       },
-      "acl",
-      "latex",
-      true,
-    );
+    });
     mountHost();
-    openCitationStyleSheet({ kind: "document", projectId: "p1", locked: true, templateName: "ACL" });
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
     expect(await screen.findByText("The ACL template sets the citation style.")).toBeInTheDocument();
     const rows = await screen.findAllByRole("radio");
     expect(rows.every((r) => r.getAttribute("aria-disabled") === "true")).toBe(true);
@@ -455,6 +453,31 @@ describe("CitationStyleSheet over Document Settings", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByRole("radio", { name: /^Chicago notes\./ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("Show places keeps the project of its own change when another project is open", async () => {
+    const p2 = project("typst", { id: "p2", title: "Other" });
+    setProjectsForTests([project(), p2], null);
+    navOpen.mockReset();
+    baseMocks({
+      citations_set_style: () =>
+        change({
+          undo_token: "tok-pl",
+          unrecognised: [{ file: "chapters/02.typ", chapter: "Ch 2", line: 41, text: "@khan2018[p. 4 f.]" }],
+        }),
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^IEEE\./ }));
+    await waitFor(() => expect(lastToast()?.title).toBe("Style is now IEEE"));
+    openCitationStyleSheet({ kind: "document", projectId: "p2" });
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^APA 7\./ })).toHaveAttribute("aria-checked", "true"));
+    clickToastAction("Show 1 left as it was");
+    fireEvent.click(await screen.findByRole("button", { name: /@khan2018\[p\. 4 f\.\]/ }));
+    expect(navOpen).toHaveBeenCalledWith(
+      { path: "chapters/02.typ", line: 40, flash: true, center: true },
+      "p1",
+    );
   });
 
   it("Chicago author-date to Chicago notes keeps both full names in the toast and Undo", async () => {

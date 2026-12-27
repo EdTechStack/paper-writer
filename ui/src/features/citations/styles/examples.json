@@ -1411,7 +1411,107 @@
         {
           "text": "."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "[Kha18, p. 4]"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "[Kha18, p. 4]"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "[AFL20, p. 450]"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "[Kha18, p. 4]"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "[AFL20]"
+              },
+              {
+                "text": " M. Abernathy, D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ". “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": "”. In: Journal of Work History 12.3 ("
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "), pp. 441–462."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "[Kha18]"
+              },
+              {
+                "text": " Rahim Khan",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
+        ]
+      }
     },
     "apa": {
       "single": [
@@ -1500,7 +1600,161 @@
         {
           "text": ". UPL."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Abernathy et al.",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2020",
+            "part": "year"
+          },
+          {
+            "text": ", p. 450)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4)",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "Abernathy, M., Ferraro, D., & Lind, J",
+                "part": "who"
+              },
+              {
+                "text": ". ("
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "). "
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Journal of Work History, 12(3), 441–462."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Khan, R",
+                "part": "who"
+              },
+              {
+                "text": ". ("
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "). "
+              },
+              {
+                "text": "On office letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". UPL."
+              }
+            ]
+          }
+        ]
+      }
     },
     "authoryear": {
       "single": [
@@ -1568,11 +1822,11 @@
       ],
       "list": [
         {
-          "text": "Khan",
+          "text": "Khan, Rahim",
           "part": "who"
         },
         {
-          "text": ", Rahim ("
+          "text": " ("
         },
         {
           "text": "2018",
@@ -1589,7 +1843,161 @@
         {
           "text": ". Dhaka: UPL."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4)",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Abernathy, Ferraro, and Lind",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2020",
+            "part": "year"
+          },
+          {
+            "text": ", p. 450)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4)",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "Abernathy, M., D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": " ("
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "). “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": "”. In: Journal of Work History 12.3, pp. 441–462."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Khan, Rahim",
+                "part": "who"
+              },
+              {
+                "text": " ("
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "). "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL."
+              }
+            ]
+          }
+        ]
+      }
     },
     "chicago-author-date": {
       "single": [
@@ -1678,7 +2086,161 @@
         {
           "text": ". Dhaka: UPL."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", 4)",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", 4)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Abernathy, Ferraro, and Lind",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2020",
+            "part": "year"
+          },
+          {
+            "text": ", 450)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", 4)",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "Abernathy, M., D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": ". “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ".” Journal of Work History 12 (3): 441–462."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Khan, Rahim",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL."
+              }
+            ]
+          }
+        ]
+      }
     },
     "chicago-notes": {
       "single": [
@@ -1775,7 +2337,186 @@
         {
           "text": "."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "pattern"
+        },
+        {
+          "text": "1",
+          "sup": true
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this."
+          },
+          {
+            "text": "1",
+            "sup": true
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this."
+          },
+          {
+            "text": "2",
+            "sup": true
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end."
+          },
+          {
+            "text": "3",
+            "sup": true
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "Abernathy, M., D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ". “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ".” Journal of Work History 12, no. 3 ("
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "): 441–462."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Khan, Rahim",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
+        ],
+        "footnotes": [
+          [
+            {
+              "text": "1",
+              "sup": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "Rahim Khan",
+              "part": "who"
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "On Office Letters",
+              "italic": true
+            },
+            {
+              "text": " (Dhaka: UPL, "
+            },
+            {
+              "text": "2018",
+              "part": "year"
+            },
+            {
+              "text": "), 4.",
+              "part": "page"
+            }
+          ],
+          [
+            {
+              "text": "2",
+              "sup": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "M. Abernathy",
+              "part": "who"
+            },
+            {
+              "text": ", D. Ferraro, and J. Lind, “"
+            },
+            {
+              "text": "Paper trails in the modern office",
+              "italic": true
+            },
+            {
+              "text": ",” Journal of Work History 12, no. 3 ("
+            },
+            {
+              "text": "2020",
+              "part": "year"
+            },
+            {
+              "text": "): 450.",
+              "part": "page"
+            }
+          ],
+          [
+            {
+              "text": "1",
+              "sup": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "Khan",
+              "part": "who"
+            },
+            {
+              "text": ", "
+            },
+            {
+              "text": "On Office Letters",
+              "italic": true
+            },
+            {
+              "text": ", 4."
+            }
+          ]
+        ]
+      }
     },
     "ieee": {
       "single": [
@@ -1804,11 +2545,11 @@
           "text": "[1]"
         },
         {
-          "text": " R",
+          "text": " R. Khan",
           "part": "who"
         },
         {
-          "text": ". Khan, "
+          "text": ", "
         },
         {
           "text": "On Office Letters",
@@ -1825,7 +2566,107 @@
         {
           "text": "."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "[1, p. 4]",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "[1, p. 4]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "[2, p. 450]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "[1, p. 4]",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "label": "[1]",
+            "parts": [
+              {
+                "text": "R. Khan",
+                "part": "who"
+              },
+              {
+                "text": ", "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          },
+          {
+            "label": "[2]",
+            "parts": [
+              {
+                "text": "M. Abernathy, D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ", “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ",” Journal of Work History, vol. 12, no. 3, pp. 441–462, "
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
+        ]
+      }
     },
     "mla": {
       "single": [
@@ -1893,7 +2734,133 @@
         {
           "text": "."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "("
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": " 4)",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " 4)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Abernathy et al.",
+            "part": "who"
+          },
+          {
+            "text": " 450)",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "("
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": " 4)",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "Abernathy, M., et al",
+                "part": "who"
+              },
+              {
+                "text": ". “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": "”. Journal of Work History, vol. 12, no. 3, "
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": ", pp. 441–62."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Khan, Rahim",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". UPL, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
+        ]
+      }
     },
     "numeric": {
       "single": [
@@ -1943,7 +2910,350 @@
         {
           "text": "."
         }
-      ]
+      ],
+      "row": [
+        {
+          "text": "[1, p. 4]",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "[1, p. 4]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "[2, p. 450]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "[1, p. 4]",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "label": "[1]",
+            "parts": [
+              {
+                "text": "Rahim Khan",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Dhaka: UPL, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          },
+          {
+            "label": "[2]",
+            "parts": [
+              {
+                "text": "M. Abernathy, D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ". “"
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": "”. In: Journal of Work History 12.3 ("
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "), pp. 441–462."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "plainnat": {
+      "single": [
+        {
+          "text": "["
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4]",
+          "part": "page"
+        }
+      ],
+      "multi": [
+        {
+          "text": "["
+        },
+        {
+          "text": "Abernathy et al.",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2020",
+          "part": "year"
+        },
+        {
+          "text": ", p. 450]",
+          "part": "page"
+        }
+      ],
+      "quote": [
+        {
+          "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
+        },
+        {
+          "text": "["
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4]",
+          "part": "page"
+        }
+      ],
+      "list": [
+        {
+          "text": "Rahim Khan",
+          "part": "who"
+        },
+        {
+          "text": ". "
+        },
+        {
+          "text": "On Office Letters",
+          "part": "title",
+          "italic": true
+        },
+        {
+          "text": ". UPL, Dhaka, "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": "."
+        }
+      ],
+      "row": [
+        {
+          "text": "["
+        },
+        {
+          "text": "Khan",
+          "part": "who"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "2018",
+          "part": "year"
+        },
+        {
+          "text": ", p. 4]",
+          "part": "page"
+        }
+      ],
+      "page": {
+        "text": [
+          {
+            "text": "Text citations look like this "
+          },
+          {
+            "text": "["
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "multi": [
+          {
+            "text": "With two or more authors they look like this "
+          },
+          {
+            "text": "["
+          },
+          {
+            "text": "Abernathy et al.",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2020",
+            "part": "year"
+          },
+          {
+            "text": ", p. 450]",
+            "part": "page"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "quote": [
+          {
+            "text": "A long quote is set apart, with its citation at the end. "
+          },
+          {
+            "text": "["
+          },
+          {
+            "text": "Khan",
+            "part": "who"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "2018",
+            "part": "year"
+          },
+          {
+            "text": ", p. 4]",
+            "part": "page"
+          },
+          {
+            "text": ""
+          }
+        ],
+        "references": [
+          {
+            "parts": [
+              {
+                "text": "M. Abernathy, D. Ferraro, and J. Lind",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "Paper trails in the modern office",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". Journal of Work History, 12(3):441–462, "
+              },
+              {
+                "text": "2020",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Rahim Khan",
+                "part": "who"
+              },
+              {
+                "text": ". "
+              },
+              {
+                "text": "On Office Letters",
+                "part": "title",
+                "italic": true
+              },
+              {
+                "text": ". UPL, Dhaka, "
+              },
+              {
+                "text": "2018",
+                "part": "year"
+              },
+              {
+                "text": "."
+              }
+            ]
+          }
+        ]
+      }
     }
   }
 }

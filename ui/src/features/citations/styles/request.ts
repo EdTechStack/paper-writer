@@ -7,9 +7,6 @@ export type CitationStyleSheetRequest =
       projectId: string;
       /** Pointed row for deep links (18A IEEE, 18B APA). */
       previewId?: string | null;
-      /** Overrides from deep links until the backend command supplies them. */
-      locked?: boolean;
-      templateName?: string;
     }
   | { kind: "default"; current?: string | null };
 

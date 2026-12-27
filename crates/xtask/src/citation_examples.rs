@@ -137,7 +137,77 @@ fn latex_examples(bin: &Path) -> Result<BTreeMap<String, Examples>> {
         let examples = one_latex_style(bin, &biblatex.style, style.kind)?;
         out.insert(style.id, examples);
     }
+    // Publisher template ACL: natbib plainnat, fixed by the template.
+    out.insert("plainnat".into(), one_plainnat_style(bin)?);
     Ok(out)
+}
+
+/// ACL template example: natbib plainnat via pdflatex + bibtex, same sources and sentences.
+fn one_plainnat_style(bin: &Path) -> Result<Examples> {
+    let dir = tempfile::tempdir()?;
+    std::fs::write(dir.path().join("refs.bib"), SOURCES)?;
+    let compile = |main: &str, pdf_pages: &Path| -> Result<()> {
+        std::fs::write(dir.path().join("main.tex"), main)?;
+        run_tool(bin, dir.path(), "pdflatex", &["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])?;
+        run_tool(bin, dir.path(), "bibtex", &["main"])?;
+        run_tool(bin, dir.path(), "pdflatex", &["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])?;
+        run_tool(bin, dir.path(), "pdflatex", &["-interaction=nonstopmode", "-no-shell-escape", "main.tex"])?;
+        std::fs::copy(dir.path().join("main.pdf"), pdf_pages)?;
+        Ok(())
+    };
+    let preamble = r"\documentclass{article}\usepackage[paperwidth=100cm,paperheight=20cm,margin=1cm]{geometry}\pagestyle{empty}\usepackage{natbib}\renewcommand{\refname}{}";
+    let cites = format!(
+        r#"{preamble}\begin{{document}}
+\noindent XXSINGLEXX\citep[p. 4]{{khan2018}}XXENDXX
+\newpage
+\noindent XXMULTIXX\citep[p. 450]{{abernathy2020}}XXENDXX
+\newpage
+\noindent XXQUOTEXX“{QUOTE}” \citep[p. 4]{{khan2018}}XXENDXX
+\newpage
+\nocite{{khan2018,abernathy2020}}\bibliographystyle{{plainnat}}\bibliography{{refs}}
+\end{{document}}
+"#
+    );
+    let ref_doc = |key: &str| {
+        format!(
+            r#"{preamble}\begin{{document}}\nocite{{{key}}}\bibliographystyle{{plainnat}}\bibliography{{refs}}\end{{document}}"#
+        )
+    };
+    let cites_pdf = dir.path().join("cites.pdf");
+    compile(&cites, &cites_pdf)?;
+    let khan_pdf = dir.path().join("khan.pdf");
+    compile(&ref_doc("khan2018"), &khan_pdf)?;
+    let aber_pdf = dir.path().join("aber.pdf");
+    compile(&ref_doc("abernathy2020"), &aber_pdf)?;
+    let pages = page_lines(&cites_pdf)?;
+    let page = |i: usize| -> &[String] { pages.get(i).map(Vec::as_slice).unwrap_or(&[]) };
+    let single_text = between(page(0), "XXSINGLEXX", "XXENDXX").context("plainnat single")?;
+    let multi_text = between(page(1), "XXMULTIXX", "XXENDXX").context("plainnat multi")?;
+    let quote_text = between(page(2), "XXQUOTEXX", "XXENDXX").context("plainnat quote")?;
+    let ref_text = |pdf: &Path| -> Result<String> {
+        let pages = page_lines(pdf)?;
+        let all = pages.first().map(|p| p.join(" ")).unwrap_or_default();
+        Ok(clean(&all))
+    };
+    let khan_ref = ref_text(&khan_pdf)?;
+    let aber_ref = ref_text(&aber_pdf)?;
+    let single = citation_parts(&single_text, &["Khan"], "2018", "4", tw_core::citation::CitationKind::AuthorDate);
+    let multi = citation_parts(&multi_text, &["Abernathy"], "2020", "450", tw_core::citation::CitationKind::AuthorDate);
+    let prefix = format!("“{QUOTE}” ");
+    let rest = quote_text.strip_prefix(&prefix).unwrap_or(&quote_text);
+    let mut quote = vec![ExamplePart { text: prefix, part: None, italic: None, sup: None }];
+    quote.extend(citation_parts(rest, &["Khan"], "2018", "4", tw_core::citation::CitationKind::AuthorDate));
+    let khan_parts = reference_parts(&khan_ref, "On Office Letters", "2018");
+    let aber_parts = reference_parts(&aber_ref, "Paper trails in the modern office", "2020");
+    let list = khan_parts.clone();
+    let (aber_label, aber_body) = split_label_parts(aber_parts);
+    let (khan_label, khan_body) = split_label_parts(khan_parts);
+    let references = vec![
+        ReferenceExample { label: aber_label, parts: aber_body },
+        ReferenceExample { label: khan_label, parts: khan_body },
+    ];
+    let (row, page) = sample_page(&single, &multi, references, Vec::new(), false);
+    Ok(Examples { single, multi, quote, list, row, page })
 }
 
 fn run_tool(bin: &Path, dir: &Path, program: &str, args: &[&str]) -> Result<()> {
@@ -224,7 +294,9 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
 \newpage
 {reset0}\noindent XXQUOTEXX“{QUOTE}” {cite}[4]{{khan2018}}XXENDXX
 \newpage
-\begin{{refsection}}\nocite{{khan2018}}\noindent XXLISTXX\printbibliography[heading=none]\end{{refsection}}
+\begin{{refsection}}\nocite{{khan2018}}\noindent XXREFKXX\printbibliography[heading=none]XXENDXX\end{{refsection}}
+\newpage
+\begin{{refsection}}\nocite{{abernathy2020}}\noindent XXREFAXX\printbibliography[heading=none]XXENDXX\end{{refsection}}
 \end{{document}}
 "#
     );
@@ -239,12 +311,8 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
     let single_text = between(page(0), "XXSINGLEXX", "XXENDXX").context("single citation marker")?;
     let multi_text = between(page(1), "XXMULTIXX", "XXENDXX").context("multi citation marker")?;
     let quote_text = between(page(2), "XXQUOTEXX", "XXENDXX").context("quote citation marker")?;
-    let list_text = between(page(3), "XXLISTXX", "\0")
-        .or_else(|| {
-            let all = page(3).join(" ");
-            all.split_once("XXLISTXX").map(|(_, rest)| clean(rest))
-        })
-        .context("list marker")?;
+    let khan_ref = between(page(3), "XXREFKXX", "XXENDXX").context("khan reference marker")?;
+    let aber_ref = between(page(4), "XXREFAXX", "XXENDXX").context("abernathy reference marker")?;
 
     let single = if notes {
         let line = footnote_line(page(0), "Khan").context("single footnote")?;
@@ -274,8 +342,71 @@ fn one_latex_style(bin: &Path, biblatex: &str, kind: tw_core::citation::Citation
         parts.extend(citation_parts(rest, &["Khan"], "2018", "4", kind));
         parts
     };
-    let list = list_parts(&list_text);
-    Ok(Examples { single, multi, quote, list })
+    let khan_parts = reference_parts(&khan_ref, "On Office Letters", "2018");
+    let aber_parts = reference_parts(&aber_ref, "Paper trails in the modern office", "2020");
+    let list = khan_parts.clone();
+    let (khan_label, khan_body) = split_label_parts(khan_parts);
+    let (aber_label, aber_body) = split_label_parts(aber_parts);
+    let references: Vec<ReferenceExample> = if matches!(kind, Numeric) {
+        vec![
+            ReferenceExample { label: khan_label.or_else(|| Some("[1]".into())), parts: khan_body },
+            ReferenceExample { label: Some("[2]".into()), parts: aber_body },
+        ]
+    } else if matches!(kind, Label) {
+        vec![
+            ReferenceExample { label: aber_label, parts: aber_body },
+            ReferenceExample { label: khan_label, parts: khan_body },
+        ]
+    } else {
+        vec![
+            ReferenceExample { label: aber_label, parts: aber_body },
+            ReferenceExample { label: khan_label, parts: khan_body },
+        ]
+    };
+    let mut footnotes = Vec::new();
+    if notes {
+        let third_line = footnote_line(page(2), "Khan").context("third footnote")?;
+        footnotes = vec![single.clone(), multi.clone(), notes_citation_parts(&third_line, "Khan")];
+    }
+    let (row, page) = sample_page(&single, &multi, references, footnotes, notes);
+    Ok(Examples { single, multi, quote, list, row, page })
+}
+
+/// Shared generated sample page (same sentences as the Typst examples).
+fn sample_page(
+    single: &[ExamplePart],
+    multi: &[ExamplePart],
+    references: Vec<ReferenceExample>,
+    footnotes: Vec<Vec<ExamplePart>>,
+    notes: bool,
+) -> (Vec<ExamplePart>, PageExamples) {
+    let plain = |text: &str| ExamplePart { text: text.into(), part: None, italic: None, sup: None };
+    let marker = |n: u32| ExamplePart { text: n.to_string(), part: None, italic: None, sup: Some(true) };
+    let row = if notes { vec![plain("pattern"), marker(1)] } else { single.to_vec() };
+    let page = if notes {
+        PageExamples {
+            text: vec![plain("Text citations look like this."), marker(1)],
+            multi: vec![plain("With two or more authors they look like this."), marker(2)],
+            quote: vec![plain("A long quote is set apart, with its citation at the end."), marker(3)],
+            references,
+            footnotes,
+        }
+    } else {
+        let sentence = |prefix: &str, citation: &[ExamplePart], suffix: &str| {
+            let mut out = vec![plain(prefix)];
+            out.extend(citation.iter().cloned());
+            out.push(plain(suffix));
+            out
+        };
+        PageExamples {
+            text: sentence("Text citations look like this ", single, "."),
+            multi: sentence("With two or more authors they look like this ", multi, "."),
+            quote: sentence("A long quote is set apart, with its citation at the end. ", single, ""),
+            references,
+            footnotes: Vec::new(),
+        }
+    };
+    (row, page)
 }
 
 fn push_part(out: &mut Vec<ExamplePart>, text: &str, part: Option<&str>, italic: Option<bool>, sup: Option<bool>) {
@@ -425,19 +556,18 @@ fn push_tagged_tail(out: &mut Vec<ExamplePart>, rest: &str, _family: &str) {
     push_part(out, &rest[pos..], None, None, None);
 }
 
-fn list_parts(text: &str) -> Vec<ExamplePart> {
+/// One reference entry's parts with who/year/title marked; a leading `[1]` stays unmarked for `split_label_parts`.
+fn reference_parts(text: &str, title: &str, year: &str) -> Vec<ExamplePart> {
     let mut out = Vec::new();
     let mut text = text.trim().to_string();
-    // IEEE / numeric label at the start.
     if text.starts_with('[')
         && let Some(end) = text.find("] ")
     {
         push_part(&mut out, &text[..=end], None, None, None);
         text = text[end + 1..].to_string();
     }
-    let title = "On Office Letters";
     let title_at = find_ci(&text, title);
-    let year_at = text.find("2018");
+    let year_at = text.find(year);
     let first_field = match (title_at, year_at) {
         (Some(t), Some(y)) => t.min(y),
         (Some(t), None) => t,
@@ -445,12 +575,10 @@ fn list_parts(text: &str) -> Vec<ExamplePart> {
         (None, None) => text.len(),
     };
     let head = &text[..first_field];
-    if let Some(dot) = head.find(". ") {
-        push_part(&mut out, &text[..dot], Some("who"), None, None);
-        push_part(&mut out, &text[dot..first_field], None, None, None);
-    } else if let Some(comma) = head.find(", ") {
-        push_part(&mut out, &text[..comma], Some("who"), None, None);
-        push_part(&mut out, &text[comma..first_field], None, None, None);
+    let who = head.trim_end_matches([' ', ',', '.', '(', '“', '”', '"', ';', ':']);
+    if !who.is_empty() {
+        push_part(&mut out, who, Some("who"), None, None);
+        push_part(&mut out, &head[who.len()..], None, None, None);
     } else {
         push_part(&mut out, head, None, None, None);
     }
@@ -459,7 +587,7 @@ fn list_parts(text: &str) -> Vec<ExamplePart> {
         marks.push((at, at + title.len(), Some("title"), Some(true)));
     }
     if let Some(at) = year_at {
-        marks.push((at, at + 4, Some("year"), None));
+        marks.push((at, at + year.len(), Some("year"), None));
     }
     marks.sort_by_key(|m| m.0);
     let mut cursor = first_field;
@@ -793,7 +921,17 @@ mod tests {
         let latex = &engines.latex;
         assert_eq!(
             latex.keys().map(String::as_str).collect::<Vec<_>>(),
-            ["alphabetic", "apa", "authoryear", "chicago-author-date", "chicago-notes", "ieee", "mla", "numeric"]
+            [
+                "alphabetic",
+                "apa",
+                "authoryear",
+                "chicago-author-date",
+                "chicago-notes",
+                "ieee",
+                "mla",
+                "numeric",
+                "plainnat"
+            ]
         );
         let text = |style: &str, key: &str| -> String {
             let parts = match key {
