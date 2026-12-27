@@ -103,6 +103,31 @@ async function cursorOnLatexLine(api: ManuscriptApi, lineNo: number, beforeEnd =
   await sleep(50);
 }
 
+/** Open the problem list from the status bar diagnostics counter (19D). */
+async function openProblemList() {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('footer[aria-label="Status"] button')];
+  const counter = buttons.find((b) => /\b(warnings?|errors?)\b/i.test(b.textContent ?? ""));
+  counter?.click();
+  await sleep(200);
+}
+
+/** Put the cursor on the missing-letter diagnostic so its inline card opens. */
+async function revealMissingLetters(api: ManuscriptApi, pid: string, path: string) {
+  const d = writeSession(pid)
+    .diagnostics()
+    .find((x) => x.message.startsWith("Missing letters") && (x.path === path || !!x.path?.endsWith(`/${path}`)));
+  if (d) {
+    let offset = d.from;
+    const view = api.view();
+    if (offset === 0 && d.line > 0 && view && d.line <= view.state.doc.lines) {
+      offset = view.state.doc.line(d.line).from;
+    }
+    api.reveal({ path, offset, center: false });
+    await sleep(80);
+  }
+  await until(() => !!document.querySelector(".tw-diag-card"), 4000);
+}
+
 /** The 03E demo typo from `fixtures/demo/seed.rs` (compile-error scenario). */
 export const DEMO_TYPO = { bad: "corrigan2024sirg", good: "corrigan2024segmentlevel" } as const;
 
@@ -294,6 +319,36 @@ export function registerWriteScreens() {
       v.focus();
       v.dispatch({ selection: { anchor: line.from + 4, head: line.from + 30 }, scrollIntoView: true });
       await sleep(100);
+    },
+  });
+  // Issue 12 letters: missing letters in a Typst project (run with --scenario missing-letters).
+  registerScreen("19D-letters", {
+    description: "Manuscript: letters without a font, inline card and problem list (run with --scenario missing-letters)",
+    route,
+    setup: async (ctx) => {
+      const pid = ctx.mainProject?.id;
+      const api = await prepare(ctx, CHAPTER);
+      if (!api || !pid) return;
+      await until(
+        () => writeSession(pid).diagnostics().some((d) => d.message.startsWith("Missing letters") && d.path === CHAPTER),
+        15000,
+      );
+      await revealMissingLetters(api, pid, CHAPTER);
+      await openProblemList();
+    },
+  });
+  // Issue 12 letters: pdfLaTeX project with a letter it cannot print.
+  registerScreen("19D-tex", {
+    description: "Manuscript: missing letters in a pdfLaTeX project (run with --scenario missing-letters)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const pid = latexProject(ctx)?.id;
+      const api = await prepare(ctx, CHAPTER_TEX);
+      if (!api || !pid) return;
+      await until(() => writeSession(pid).diagnostics().some((d) => d.message.startsWith("Missing letters")), 60000);
+      await until(() => writeSession(pid).status() !== "compiling", 30000);
+      await revealMissingLetters(api, pid, CHAPTER_TEX);
+      await openProblemList();
     },
   });
 }

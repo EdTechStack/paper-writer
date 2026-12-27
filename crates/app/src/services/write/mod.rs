@@ -25,7 +25,7 @@ pub mod store;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -885,7 +885,7 @@ impl WriteSession {
     }
 
     async fn convert_diagnostics(self: &Arc<Self>, r: &CompileResult, seq: u64) -> Vec<DiagnosticDto> {
-        if r.diagnostics.is_empty() {
+        if r.diagnostics.is_empty() && !diagnostics::has_project_warning_providers() {
             return Vec::new();
         }
         let ctx = self.fix_context(r).await;
@@ -947,9 +947,28 @@ impl WriteSession {
                 line,
                 col,
                 fixes: fix.fixes,
+                meta: fix.meta,
+                note: fix.note,
             });
         }
+        if diagnostics::has_project_warning_providers() {
+            let ctx = self.project_warning_context().await;
+            diagnostics::append_project_warnings(&ctx, seq, &mut out);
+        }
         out
+    }
+
+    /// Files and current text for project warning providers (slice `unfilled`).
+    async fn project_warning_context(&self) -> diagnostics::ProjectWarningContext {
+        let files = files::walk_files(&self.root);
+        let mut texts = BTreeMap::new();
+        for path in files.iter().filter(|p| doc_tools::Lang::is_prose_path(p)) {
+            if let Some(text) = self.text_opt(path).await {
+                texts.insert(path.clone(), text);
+            }
+        }
+        let latex = self.manifest().map(|m| m.engine.kind == EngineKind::Latex).unwrap_or(false);
+        diagnostics::ProjectWarningContext { root: self.root.clone(), files, texts, latex }
     }
 
     /// Bibliography keys, labels and fonts for quick fixes (only built when needed).
@@ -1116,6 +1135,32 @@ pub async fn open_session(state: &AppState, project_id: ProjectId) -> AppResult<
         last_compile: session.last_compile_event(),
         ui_state,
     })
+}
+
+/// Missing letters (Issue 12 §4): turn Settings › Editor › `use_system_fonts`
+/// on, persist it, restart the project's engine so it loads the system fonts,
+/// and compile again.
+pub async fn use_system_fonts(state: &AppState, project_id: ProjectId) -> AppResult<tw_core::settings::Settings> {
+    let mut settings = state.settings();
+    if enable_system_fonts(&mut settings) {
+        tw_core::fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
+        *state.settings.write().expect("settings lock") = settings.clone();
+    }
+    let session = state.write.get(state, project_id)?;
+    session.stop_engine().await;
+    if let Err(e) = session.compile_now().await {
+        tracing::warn!(error = %e, "compile after enabling system fonts failed");
+    }
+    Ok(settings)
+}
+
+/// Turn `use_system_fonts` on; `true` when it changed (needs saving).
+pub fn enable_system_fonts(settings: &mut tw_core::settings::Settings) -> bool {
+    if settings.editor.use_system_fonts {
+        return false;
+    }
+    settings.editor.use_system_fonts = true;
+    true
 }
 
 pub async fn close_session(state: &AppState, project_id: ProjectId) -> AppResult<()> {

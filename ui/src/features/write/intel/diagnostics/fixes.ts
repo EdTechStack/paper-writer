@@ -11,6 +11,7 @@
  */
 import type { EditorView } from "@codemirror/view";
 import { call, commands, type FileEdit, type FixAction, type QuickFix } from "~/ipc/client";
+import { loadSettings } from "~/features/settings/store";
 import { peekDoc } from "../../docs";
 import { editorNav } from "../../seams";
 
@@ -100,21 +101,51 @@ export async function applyFix(host: FixHost, fix: QuickFix): Promise<void> {
 }
 
 async function runAction(host: FixHost, action: FixAction): Promise<void> {
+  await performAction(host.projectId, action, host);
+}
+
+/** Run an action from a view-less surface (the problem list). */
+export async function runStandaloneAction(projectId: string, action: FixAction): Promise<void> {
+  await performAction(projectId, action);
+}
+
+async function performAction(projectId: string, action: FixAction, host?: FixHost): Promise<void> {
   switch (action.kind) {
     case "open-file": {
       await editorNav.open({ path: action.path, offset: action.offset ?? undefined, center: true });
       return;
     }
     case "create-file": {
-      const r = await call(commands.docCreateFile(host.projectId, action.path, null));
+      const r = await call(commands.docCreateFile(projectId, action.path, null));
       if (r.ok || r.error.kind === "Conflict") await editorNav.open({ path: action.path, offset: 0 });
       return;
     }
     case "choose-file":
-      chooseFile?.(host, action.path);
+      if (host) chooseFile?.(host, action.path);
       return;
     case "add-reference":
-      addReference?.(host.projectId, action.key);
+      addReference?.(projectId, action.key);
+      return;
+    case "use-system-fonts": {
+      // The backend flips the setting, reloads the engine with system fonts and compiles.
+      const r = await call(commands.engineUseSystemFonts(projectId));
+      if (r.ok) await loadSettings();
+      return;
+    }
+    case "switch-to-lua-latex": {
+      const form = await call(commands.frontmatterGet(projectId));
+      if (!form.ok || !form.data.latex) return;
+      const { spec, version } = form.data.latex;
+      await call(commands.frontmatterSetCompiler(projectId, { ...spec, compiler: "lualatex" }, version));
+      return;
+    }
+    case "select-range":
+      await editorNav.open({
+        path: action.path,
+        select: { from: action.from, to: action.to },
+        center: true,
+        flash: true,
+      });
       return;
   }
 }
