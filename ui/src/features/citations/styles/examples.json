@@ -17,8 +17,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -37,8 +43,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -60,8 +72,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -104,8 +122,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -128,8 +152,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -154,8 +184,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -180,8 +216,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -268,8 +310,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -288,8 +336,14 @@
           "part": "year"
         },
         {
-          "text": ", 450)",
+          "text": ", "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -311,8 +365,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -355,8 +415,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -379,8 +445,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -405,8 +477,14 @@
             "part": "year"
           },
           {
-            "text": ", 450)",
+            "text": ", "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -431,8 +509,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -522,8 +606,14 @@
           "part": "year"
         },
         {
-          "text": "), 4.",
+          "text": "), "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "multi": [
@@ -553,8 +643,14 @@
           "part": "year"
         },
         {
-          "text": "): 450.",
+          "text": "): "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "quote": [
@@ -785,8 +881,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -805,8 +907,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -828,8 +936,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -872,8 +986,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -896,8 +1016,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -922,8 +1048,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -948,8 +1080,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1222,8 +1360,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1235,8 +1379,14 @@
           "part": "who"
         },
         {
-          "text": " 450)",
+          "text": " "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1251,8 +1401,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -1288,8 +1444,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1305,8 +1467,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1324,8 +1492,14 @@
             "part": "who"
           },
           {
-            "text": " 450)",
+            "text": " "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1343,8 +1517,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1411,12 +1591,26 @@
     "alphabetic": {
       "single": [
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "multi": [
         {
-          "text": "[AFL20, p. 450]"
+          "text": "[AFL20, "
+        },
+        {
+          "text": "p. 450",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "quote": [
@@ -1424,7 +1618,14 @@
           "text": "“A letter from an office is never only a message. It is also a record of who was allowed to speak, in which order the facts were to be given, and what a clerk could promise without asking. The pattern outlives the people who use it.” "
         },
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "list": [
@@ -1456,7 +1657,14 @@
       ],
       "row": [
         {
-          "text": "[Kha18, p. 4]"
+          "text": "[Kha18, "
+        },
+        {
+          "text": "p. 4",
+          "part": "page"
+        },
+        {
+          "text": "]"
         }
       ],
       "page": {
@@ -1465,7 +1673,14 @@
             "text": "Text citations look like this "
           },
           {
-            "text": "[Kha18, p. 4]"
+            "text": "[Kha18, "
+          },
+          {
+            "text": "p. 4",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1476,7 +1691,14 @@
             "text": "With two or more authors they look like this "
           },
           {
-            "text": "[AFL20, p. 450]"
+            "text": "[AFL20, "
+          },
+          {
+            "text": "p. 450",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": "."
@@ -1487,7 +1709,14 @@
             "text": "A long quote is set apart, with its citation at the end. "
           },
           {
-            "text": "[Kha18, p. 4]"
+            "text": "[Kha18, "
+          },
+          {
+            "text": "p. 4",
+            "part": "page"
+          },
+          {
+            "text": "]"
           },
           {
             "text": ""
@@ -1568,8 +1797,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1588,8 +1823,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1611,8 +1852,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -1655,8 +1902,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1679,8 +1932,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1705,8 +1964,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1731,8 +1996,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -1811,8 +2082,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -1831,8 +2108,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -1854,8 +2137,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -1898,8 +2187,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -1922,8 +2217,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1948,8 +2249,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -1974,8 +2281,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -2054,8 +2367,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -2074,8 +2393,14 @@
           "part": "year"
         },
         {
-          "text": ", 450)",
+          "text": ", "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -2097,8 +2422,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -2141,8 +2472,14 @@
           "part": "year"
         },
         {
-          "text": ", 4)",
+          "text": ", "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -2165,8 +2502,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2191,8 +2534,14 @@
             "part": "year"
           },
           {
-            "text": ", 450)",
+            "text": ", "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2217,8 +2566,14 @@
             "part": "year"
           },
           {
-            "text": ", 4)",
+            "text": ", "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -2308,8 +2663,14 @@
           "part": "year"
         },
         {
-          "text": "), 4.",
+          "text": "), "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "multi": [
@@ -2339,8 +2700,14 @@
           "part": "year"
         },
         {
-          "text": "): 450.",
+          "text": "): "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": "."
         }
       ],
       "quote": [
@@ -2495,8 +2862,14 @@
               "part": "year"
             },
             {
-              "text": "), 4.",
+              "text": "), "
+            },
+            {
+              "text": "4",
               "part": "page"
+            },
+            {
+              "text": "."
             }
           ],
           [
@@ -2526,8 +2899,14 @@
               "part": "year"
             },
             {
-              "text": "): 450.",
+              "text": "): "
+            },
+            {
+              "text": "450",
               "part": "page"
+            },
+            {
+              "text": "."
             }
           ],
           [
@@ -2758,8 +3137,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -2771,8 +3156,14 @@
           "part": "who"
         },
         {
-          "text": " 450)",
+          "text": " "
+        },
+        {
+          "text": "450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -2787,8 +3178,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -2824,8 +3221,14 @@
           "part": "who"
         },
         {
-          "text": " 4)",
+          "text": " "
+        },
+        {
+          "text": "4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -2841,8 +3244,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2860,8 +3269,14 @@
             "part": "who"
           },
           {
-            "text": " 450)",
+            "text": " "
+          },
+          {
+            "text": "450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -2879,8 +3294,14 @@
             "part": "who"
           },
           {
-            "text": " 4)",
+            "text": " "
+          },
+          {
+            "text": "4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""
@@ -3151,8 +3572,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "multi": [
@@ -3171,8 +3598,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 450)",
+          "text": ", "
+        },
+        {
+          "text": "p. 450",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "quote": [
@@ -3194,8 +3627,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "list": [
@@ -3238,8 +3677,14 @@
           "part": "year"
         },
         {
-          "text": ", p. 4)",
+          "text": ", "
+        },
+        {
+          "text": "p. 4",
           "part": "page"
+        },
+        {
+          "text": ")"
         }
       ],
       "page": {
@@ -3262,8 +3707,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -3288,8 +3739,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 450)",
+            "text": ", "
+          },
+          {
+            "text": "p. 450",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": "."
@@ -3314,8 +3771,14 @@
             "part": "year"
           },
           {
-            "text": ", p. 4)",
+            "text": ", "
+          },
+          {
+            "text": "p. 4",
             "part": "page"
+          },
+          {
+            "text": ")"
           },
           {
             "text": ""

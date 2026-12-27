@@ -93,11 +93,44 @@ pub struct Engines {
     pub latex: BTreeMap<String, Examples>,
 }
 
+impl Engines {
+    /// The page mark covers only the page ("p. 4"), not the comma, space or bracket around it.
+    fn with_exact_page_marks(mut self) -> Self {
+        for ex in self.typst.values_mut().chain(self.latex.values_mut()) {
+            let page = &mut ex.page;
+            let lists = [&mut ex.single, &mut ex.multi, &mut ex.quote, &mut ex.list, &mut ex.row]
+                .into_iter()
+                .chain([&mut page.text, &mut page.multi, &mut page.quote])
+                .chain(page.references.iter_mut().map(|r| &mut r.parts))
+                .chain(page.footnotes.iter_mut());
+            for parts in lists {
+                *parts = std::mem::take(parts).into_iter().flat_map(exact_page_mark).collect();
+            }
+        }
+        self
+    }
+}
+
+fn exact_page_mark(part: ExamplePart) -> Vec<ExamplePart> {
+    let inside = |c: char| c.is_alphanumeric();
+    let (Some("page"), Some(from), Some(last)) =
+        (part.part.as_deref(), part.text.find(inside), part.text.rfind(inside))
+    else {
+        return vec![part];
+    };
+    let to = last + part.text[last..].chars().next().map_or(0, char::len_utf8);
+    [(&part.text[..from], None), (&part.text[from..to], part.part.clone()), (&part.text[to..], None)]
+        .into_iter()
+        .filter(|(text, _)| !text.is_empty())
+        .map(|(text, mark)| ExamplePart { text: text.to_string(), part: mark, ..part.clone() })
+        .collect()
+}
+
 /// Build the JSON string (pretty, trailing newline). `root` locates our MLA file.
 /// Needs TeX (`TW_TEX_ROOT` or `lualatex`/`biber` on PATH) for the LaTeX examples.
 pub fn generate(root: &Path) -> Result<String> {
     let Some(bin) = tex_bin() else { bail!("LaTeX examples need TeX: set TW_TEX_ROOT or install lualatex and biber") };
-    let engines = Engines { typst: typst_examples(root)?, latex: latex_examples(&bin)? };
+    let engines = Engines { typst: typst_examples(root)?, latex: latex_examples(&bin)? }.with_exact_page_marks();
     let mut out = serde_json::to_string_pretty(&engines)?;
     out.push('\n');
     Ok(out)
@@ -106,7 +139,7 @@ pub fn generate(root: &Path) -> Result<String> {
 /// Typst-only JSON (no TeX needed; used by tests that do not run TeX).
 #[cfg(test)]
 fn generate_typst_only(root: &Path) -> Result<String> {
-    let engines = Engines { typst: typst_examples(root)?, latex: BTreeMap::new() };
+    let engines = Engines { typst: typst_examples(root)?, latex: BTreeMap::new() }.with_exact_page_marks();
     let mut out = serde_json::to_string_pretty(&engines)?;
     out.push('\n');
     Ok(out)
@@ -680,7 +713,7 @@ fn citation_parts(
 ) -> Vec<ExamplePart> {
     use tw_core::citation::CitationKind::*;
     let mut out = Vec::new();
-    if matches!(kind, Numeric) && text.trim_start().starts_with('[') {
+    if matches!(kind, Numeric | Label) && text.trim_start().starts_with('[') {
         let token = format!("p. {page}");
         if let Some(at) = text.find(&token) {
             push_part(&mut out, &text[..at], None, None, None);
@@ -1246,6 +1279,12 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["p. 4"]
         );
+        // Every page mark is the page alone, in both engines.
+        for (id, ex) in engines.typst.iter().chain(&engines.latex) {
+            for p in ex.single.iter().chain(&ex.page.text).filter(|p| p.part.as_deref() == Some("page")) {
+                assert!(matches!(p.text.as_str(), "p. 4" | "4"), "{id}: {:?}", p.text);
+            }
+        }
         // The initial's full stop belongs to `who` in both engines.
         assert_eq!(latex["apa"].page.references[0].parts[0].text, "Abernathy, M., Ferraro, D., & Lind, J.");
         assert_eq!(engines.typst["apa"].page.references[0].parts[0].text, "Abernathy, M., Ferraro, D., & Lind, J.");
