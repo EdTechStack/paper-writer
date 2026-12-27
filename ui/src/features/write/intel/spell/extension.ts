@@ -10,13 +10,13 @@ import { MapMode, StateEffect, StateField, type ChangeSet, type Extension } from
 import {
   Decoration,
   EditorView,
-  keymap,
   ViewPlugin,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { call, commands, events, inTauri, type Misspelling, type TextRange } from "~/ipc/client";
+import { editorKeys } from "~/shell/shortcuts";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
 import type { EditorContext } from "../../seams";
@@ -337,7 +337,7 @@ export function spellExtension(ctx: EditorContext, fetch?: SpellCheckFetch): Ext
         return true;
       },
     }),
-    keymap.of([{ key: "Mod-;", run: (v) => spellMenuAtCursor(v, ctx) }]),
+    editorKeys("editor", { "editor.spelling": (v) => spellMenuAtCursor(v, ctx) }),
     spellTheme,
   ];
 }

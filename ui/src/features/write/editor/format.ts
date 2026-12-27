@@ -1,12 +1,13 @@
 /**
- * Format-preserving Typst commands (Issue 2 §2.1): ⌘B / ⌘I toggle `*…*` /
+ * Format-preserving Typst commands (Issue 2 §2.1): Bold / Italic toggle `*…*` /
  * `_…_`, set the heading level of the current line, wrap the selection in
- * `#figure(…)`, ⌘/ toggles `// ` line comments. Each command is one undoable
+ * `#figure(…)`, Comment toggles `// ` line comments. Keys come from the map
+ * (`COMMANDS` in `~/shell/keyboardMap`). Each command is one undoable
  * transaction and works on every selection range.
  */
 import { EditorSelection, type ChangeSpec, type EditorState, type SelectionRange, type TransactionSpec } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
-import { headingKey } from "~/shell/keyboardMap";
+import { editorKeys, type EditorHandlers } from "~/shell/shortcuts";
 
 type StateCommand = (state: EditorState) => TransactionSpec | null;
 
@@ -139,14 +140,17 @@ export const commentCommand = toCommand(toggleLineComment);
 /** Adapter for language-specific state commands (LaTeX `%` comments). */
 export const stateCommand = toCommand;
 
-/** Keymap entries (⌘ on macOS, Ctrl elsewhere). */
-export const formatKeymap = [
-  { key: "Mod-b", run: toggleStrong },
-  { key: "Mod-i", run: toggleEmph },
-  { key: "Mod-/", run: commentCommand },
-  { key: headingKey(1), run: headingCommand(1) },
-  { key: headingKey(2), run: headingCommand(2) },
-  { key: headingKey(3), run: headingCommand(3) },
-  { key: headingKey(4), run: headingCommand(4) },
-  { key: "Mod-Shift-g", run: figureCommand },
-];
+/** Typst format commands, keyed by the command map ids. */
+export const typstFormatHandlers: EditorHandlers = {
+  "editor.bold": toggleStrong,
+  "editor.italic": toggleEmph,
+  "editor.heading-1": headingCommand(1),
+  "editor.heading-2": headingCommand(2),
+  "editor.heading-3": headingCommand(3),
+  "editor.heading-4": headingCommand(4),
+  "editor.figure": figureCommand,
+  "editor.comment": commentCommand,
+};
+
+/** Live keymap extension for Typst files (swapped in `syntaxFor`). */
+export const typstFormatExtension = () => editorKeys("editor", typstFormatHandlers);

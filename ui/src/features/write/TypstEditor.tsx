@@ -32,6 +32,7 @@ import {
 } from "./editor/setup";
 import { topVisiblePos } from "./editor/reveal";
 import { editorExtensions, perfProbe, setCursorSync, type EditorContext } from "./seams";
+import { typstFormatExtension } from "./editor/format";
 import { typstSyntax } from "./syntax";
 import { latexSyntax } from "./latex/syntax";
 import "./intel"; // editor intelligence: completion, diagnostics, hover, spell (registers on import)
@@ -145,7 +146,11 @@ export function TypstEditor(props: TypstEditorProps) {
 
   /** Language highlighting/folding for prose files (refs.bib stays plain). */
   const syntaxFor = (): Extension =>
-    props.path.endsWith(".typ") ? syntaxExt() : props.path.endsWith(".tex") ? latexExt() : [];
+    props.path.endsWith(".typ")
+      ? [syntaxExt(), typstFormatExtension()]
+      : props.path.endsWith(".tex")
+        ? latexExt()
+        : [];
 
   const readOnlyExt = () => [EditorState.readOnly.of(!!props.readOnly), EditorView.editable.of(!props.readOnly)];
 
