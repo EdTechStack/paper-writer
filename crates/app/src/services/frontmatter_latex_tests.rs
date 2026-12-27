@@ -479,3 +479,20 @@ async fn foreign_template_falls_back_to_blank_for_imported_folders() {
     let f = get(&d.state, d.id).await.unwrap();
     assert_eq!(f.template.name, "Own template · article");
 }
+
+#[tokio::test]
+async fn publisher_templates_lock_their_citation_style() {
+    for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "IEEEtran")] {
+        let d = project(template, None, ProjectKind::Paper);
+        let f = get(&d.state, d.id).await.unwrap();
+        assert!(f.typography.set_by_template, "{template}");
+        assert_eq!(f.typography.citation_style, fixed, "{template}");
+        let style = crate::services::citation_style::document_style(&d.state, d.id).await.unwrap();
+        assert!(style.set_by_template, "{template}");
+        assert_eq!(style.id, fixed, "{template}");
+        let before = read(&d.root, "main.tex");
+        let err = crate::services::citation_style::set_style(&d.state, d.id, "apa").await.unwrap_err();
+        assert!(err.message.contains("sets the citation style"), "{}", err.message);
+        assert_eq!(read(&d.root, "main.tex"), before, "{template}");
+    }
+}

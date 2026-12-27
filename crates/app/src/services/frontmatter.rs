@@ -303,7 +303,7 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
         front_matter
     };
 
-    let typography = if foreign {
+    let mut typography = if foreign {
         let compiler = latex_compiler(ctx);
         let engine_fonts = if compiler == tw_core::project::LatexCompiler::Pdflatex {
             Vec::new()
@@ -319,6 +319,10 @@ async fn latex_form(ctx: &Ctx) -> AppResult<FrontMatterForm> {
     } else {
         latex_typography(t, &files.settings_doc)
     };
+    if let Some(fixed) = t.fixed_citation_style() {
+        typography.citation_style = fixed.to_string();
+        typography.set_by_template = true;
+    }
     let spec = ctx.project.engine.latex.unwrap_or_else(|| {
         let l = t.latex();
         tw_core::project::LatexSpec {
@@ -451,6 +455,7 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
             .iter()
             .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 
@@ -480,9 +485,10 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         .or_else(|| ty.body_font.first().cloned())
         .unwrap_or_else(|| "Latin Modern Roman".into());
     let body_size = doc.int("body-size").unwrap_or_else(|| ty.body_size.first().copied().unwrap_or(11) as i64) as f64;
-    let citation_style = doc
-        .text("citation-style")
+    let fixed = t.fixed_citation_style();
+    let citation_style = fixed
         .map(str::to_string)
+        .or_else(|| doc.text("citation-style").map(str::to_string))
         .or_else(|| ty.citation_styles.first().cloned())
         .unwrap_or_else(|| "authoryear".into());
     let mut font_options = ty.body_font.clone();
@@ -511,6 +517,7 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
             .iter()
             .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
             .collect(),
+        set_by_template: fixed.is_some(),
     }
 }
 
@@ -943,6 +950,7 @@ fn typography(t: &TemplateManifest, doc: Option<&ConfigDoc>, engine_fonts: Vec<S
             .iter()
             .map(|id| CitationStyleOption { id: id.clone(), label: tw_core::citation::style_name(id) })
             .collect(),
+        set_by_template: false,
     }
 }
 

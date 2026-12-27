@@ -3915,6 +3915,8 @@ export type Typography = {
 	font_options: string[],
 	size_options: (number | null)[],
 	citation_styles: CitationStyleOption[],
+	/**  Publisher template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
 };
 
 export type UniversityMatch = {

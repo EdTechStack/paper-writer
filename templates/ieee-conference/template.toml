@@ -41,6 +41,9 @@ type = "date"
 icon = "calendar"
 target = { command = "date" }
 
+[typography]
+fixed_citation_style = "IEEEtran"
+
 [scaffold]
 files = ["refs.bib", "figures/.gitkeep"]
 

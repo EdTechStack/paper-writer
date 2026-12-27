@@ -48,7 +48,7 @@ fn requested_style<'a>(req: &'a ScaffoldRequest, manifest: &TemplateManifest, en
     }
     let style = tw_core::citation::style_by_id(id)?;
     let ty = manifest.typography.as_ref()?;
-    if ty.citation_styles.is_empty() {
+    if manifest.fixed_citation_style().is_some() || ty.citation_styles.is_empty() {
         return None;
     }
     match engine {
@@ -183,7 +183,7 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
             if id.is_empty() {
                 return Err(AppError::invalid("Citation style can't be empty"));
             }
-            if !has_style {
+            if manifest.fixed_citation_style().is_some() || !has_style {
                 return Err(AppError::invalid(format!(
                     "{} sets its citation style; it can't be changed",
                     manifest.name

@@ -318,6 +318,8 @@ pub struct DocumentStyle {
     pub name: String,
     /// Name/path the Typst engine's `FormatReferences` understands.
     pub engine_style: String,
+    /// The template sets the style (ACL, IEEE); it can't be changed.
+    pub set_by_template: bool,
 }
 
 /// Read the live document style (Typst `template.typ`, LaTeX settings/preamble).
@@ -338,11 +340,12 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
             _ => id.clone(),
         };
         let name = own_or_builtin_name(session.root(), &id);
-        return Ok(DocumentStyle { id, name, engine_style });
+        let set_by_template = template.as_ref().is_some_and(|t| t.fixed_citation_style().is_some());
+        return Ok(DocumentStyle { id, name, engine_style, set_by_template });
     }
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
-    let settings_path = template.map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
+    let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
     let settings_text = session.text_opt(&settings_path).await.unwrap_or_default();
     let raw = if !settings_text.is_empty() && latex_config::parse(&settings_text).text("citation-style").is_some() {
         latex_config::parse(&settings_text).text("citation-style").unwrap_or("").to_string()
@@ -350,10 +353,14 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
         let main_text = session.text_opt(&main_path).await.unwrap_or_default();
         latex_tools::preamble::citation_style(&main_text).unwrap_or_else(|| "numeric".into())
     };
-    let id = biblatex_id(&raw);
+    let set_by_template = template.as_ref().is_some_and(|t| t.fixed_citation_style().is_some());
+    let id = match template.as_ref().and_then(|t| t.fixed_citation_style()) {
+        Some(fixed) => biblatex_id(fixed),
+        None => biblatex_id(&raw),
+    };
     let engine_style = citation::style_by_id(&id).and_then(|st| st.typst_name).unwrap_or_else(|| id.clone());
     let name = own_or_builtin_name(session.root(), &id);
-    Ok(DocumentStyle { id, name, engine_style })
+    Ok(DocumentStyle { id, name, engine_style, set_by_template })
 }
 
 fn own_or_builtin_name(root: &Path, id: &str) -> String {
@@ -379,6 +386,11 @@ async fn apply(state: &AppState, project_id: ProjectId, style: &str) -> AppResul
         template_manifest(state.components.components_dir(), &manifest.template.id, &manifest.template.version)
             .ok()
             .map(|(m, _)| m);
+    if let Some(t) = &template
+        && t.fixed_citation_style().is_some()
+    {
+        return Err(AppError::invalid(format!("{} sets the citation style; it can't be changed.", t.name)));
+    }
     let token = ulid::Ulid::new().to_string();
     match manifest.engine.kind {
         EngineKind::Typst => {
@@ -768,7 +780,7 @@ async fn apply_latex(
     ensure_latex_style_ready(state, project_id, &known).await?;
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
-    let settings_path = template.map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
+    let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
     let settings_text = session.text_opt(&settings_path).await.unwrap_or_default();
     let (old_id, config) =
         if !settings_text.is_empty() && latex_config::parse(&settings_text).text("citation-style").is_some() {
