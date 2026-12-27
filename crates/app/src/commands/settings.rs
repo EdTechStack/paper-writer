@@ -9,6 +9,12 @@ pub async fn settings_get(state: State<'_, AppState>) -> AppResult<Settings> {
     Ok(state.settings())
 }
 
+/// Keep the stored `[shortcuts]` table: a settings page with an old copy must not undo
+/// a key the user changed in the meantime (Issue 13).
+pub(crate) fn keep_shortcuts(settings: &mut Settings, stored: &Settings) {
+    settings.shortcuts = stored.shortcuts.clone();
+}
+
 /// Replace the whole settings document (UI sends the edited copy). Persisted atomically.
 #[tauri::command]
 #[specta::specta]
@@ -18,6 +24,7 @@ pub async fn settings_update(
     mut settings: Settings,
 ) -> AppResult<Settings> {
     let previous = state.settings();
+    keep_shortcuts(&mut settings, &previous);
     settings.note_user_change(&previous);
     fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
     *state.settings.write().expect("settings lock") = settings.clone();

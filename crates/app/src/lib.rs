@@ -386,10 +386,12 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         let _ = std::fs::remove_dir_all(paths.data.parent().unwrap_or(&paths.data));
     }
     paths.ensure().map_err(|e| format!("create app data dirs: {e}"))?;
-    let filter = tw_core::fsutil::read_toml_or_default::<tw_core::settings::Settings>(&paths.settings())
-        .map(|s| s.log_filter)
-        .unwrap_or_else(|_| "info".into());
+    let (settings_for_filter, dropped_settings) = tw_core::settings::read_settings(&paths.settings());
+    let filter = settings_for_filter.log_filter;
     let log_guard = logging::init(&paths, &filter);
+    for message in &dropped_settings {
+        tracing::warn!(target: "settings", "{message}");
+    }
     crash::install(&paths, cli.demo);
     match migration {
         Some(Ok(o)) if !o.already_migrated => tracing::info!(

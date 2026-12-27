@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Instant;
 
@@ -62,6 +64,10 @@ pub struct AppState {
     pub paths: Paths,
     pub started: Instant,
     pub settings: RwLock<Settings>,
+    /// Mac menu shortcut accelerators by action id (`None` = no key). Rebuilt from the UI.
+    pub menu_shortcuts: RwLock<BTreeMap<String, Option<String>>>,
+    /// Last `menu_set_shortcuts` call; a stale main-thread rebuild must not win.
+    pub menu_keys_seq: AtomicU64,
     pub profile: RwLock<Profile>,
     /// `app.db`: project registry (+ later the search index).
     pub store: Arc<Store>,
@@ -95,8 +101,12 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(cli: Cli, paths: Paths, store: Store) -> AppResult<Self> {
-        let mut settings: Settings = tw_core::fsutil::read_toml_or_default(&paths.settings()).unwrap_or_default();
+        let (mut settings, dropped) = tw_core::settings::read_settings(&paths.settings());
+        for message in &dropped {
+            tracing::warn!(target: "settings", "{message}");
+        }
         settings.migrate();
+        let menu_shortcuts = crate::menu::initial_menu_keys(&settings.shortcuts);
         let profile: Profile = tw_core::fsutil::read_toml_or_default(&paths.profile()).unwrap_or_default();
         let mut github_config = GithubConfig::production(&paths.data);
         github_config.demo = cli.demo;
@@ -134,6 +144,8 @@ impl AppState {
             paths,
             started: Instant::now(),
             settings: RwLock::new(settings),
+            menu_shortcuts: RwLock::new(menu_shortcuts),
+            menu_keys_seq: AtomicU64::new(0),
             profile: RwLock::new(profile),
             store: Arc::new(store),
             github: Arc::new(github),

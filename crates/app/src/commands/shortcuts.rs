@@ -6,10 +6,13 @@
 //! physical key (`1`, `left`, `f12`, `space`, `numpadadd`).
 
 use std::collections::BTreeMap;
+use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use tw_core::AppResult;
+use tauri_specta::Event;
+use tw_core::settings::{apply_shortcut_changes, readable_shortcuts};
+use tw_core::{AppError, AppResult, fsutil};
 
 use crate::state::AppState;
 
@@ -33,9 +36,8 @@ pub struct MenuShortcut {
 /// What the user changed. Entries that can't be read are left out (they stay in the file).
 #[tauri::command]
 #[specta::specta]
-pub async fn shortcuts_get(_state: State<'_, AppState>) -> AppResult<ShortcutChanges> {
-    // LATER(issue-13): slice `native`.
-    Ok(ShortcutChanges::new())
+pub async fn shortcuts_get(state: State<'_, AppState>) -> AppResult<ShortcutChanges> {
+    Ok(readable_shortcuts(&state.settings().shortcuts))
 }
 
 /// Change some commands: `None` = back to standard, `[]` = no shortcut. Returns all changes and
@@ -43,18 +45,145 @@ pub async fn shortcuts_get(_state: State<'_, AppState>) -> AppResult<ShortcutCha
 #[tauri::command]
 #[specta::specta]
 pub async fn shortcuts_set(
-    _state: State<'_, AppState>,
-    _changes: BTreeMap<String, Option<Vec<String>>>,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    changes: BTreeMap<String, Option<Vec<String>>>,
 ) -> AppResult<ShortcutChanges> {
-    // LATER(issue-13): slice `native`.
-    Ok(ShortcutChanges::new())
+    apply_shortcuts(&app, &state, changes)
+}
+
+/// Shared by the command and the real-app proof/test hooks.
+pub(crate) fn apply_shortcuts(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    changes: BTreeMap<String, Option<Vec<String>>>,
+) -> AppResult<ShortcutChanges> {
+    let mut settings = state.settings();
+    apply_shortcut_changes(&mut settings.shortcuts, &changes)?;
+    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
+    let readable = readable_shortcuts(&settings.shortcuts);
+    *state.settings.write().expect("settings lock") = settings;
+    if let Err(e) = (ShortcutsChanged { shortcuts: readable.clone() }).emit(app) {
+        tracing::warn!(error = %e, "could not emit ShortcutsChanged");
+    }
+    Ok(readable)
 }
 
 /// The keys the Mac menu bar shows and answers to. A text that can't be read is an error, never
 /// dropped. Without a menu bar (Windows, Linux) this does nothing.
 #[tauri::command]
 #[specta::specta]
-pub async fn menu_set_shortcuts(_app: tauri::AppHandle, _items: Vec<MenuShortcut>) -> AppResult<()> {
-    // LATER(issue-13): slice `native`.
+pub async fn menu_set_shortcuts(app: tauri::AppHandle, items: Vec<MenuShortcut>) -> AppResult<()> {
+    set_menu_shortcuts(&app, items).await
+}
+
+/// Shared by the command and the real-app proof/test hooks.
+pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuShortcut>) -> AppResult<()> {
+    let parsed = crate::menu::parse_menu_shortcuts(&items)
+        .map_err(|e| AppError::invalid("This shortcut can’t be shown in the menu").with_detail(e))?;
+
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        let state = app.state::<AppState>();
+        let seq = {
+            let mut keys = state.menu_shortcuts.write().expect("menu keys lock");
+            *keys = parsed;
+            state.menu_keys_seq.fetch_add(1, Ordering::SeqCst) + 1
+        };
+        let main_app = app.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let state = main_app.state::<AppState>();
+            if state.menu_keys_seq.load(Ordering::SeqCst) != seq {
+                // A newer call is already waiting: it builds the last menu.
+                let _ = tx.send(Ok(()));
+                return;
+            }
+            let result = match crate::menu::build(&main_app) {
+                Ok(menu) => main_app
+                    .set_menu(menu)
+                    .map(|_| ())
+                    .map_err(|e| AppError::internal("Could not rebuild the menu").with_detail(e.to_string())),
+                Err(e) => Err(AppError::internal("Could not build the menu").with_detail(e.to_string())),
+            };
+            let _ = tx.send(result);
+        })
+        .map_err(|e| AppError::internal("Could not reach the main thread").with_detail(e.to_string()))?;
+        rx.await.map_err(|e| AppError::internal("The menu rebuild was dropped").with_detail(e.to_string()))??;
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, parsed);
+    }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn settings_file(text: &str) -> (tempfile::TempDir, tw_core::Paths) {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        std::fs::write(paths.settings(), text).unwrap();
+        (tmp, paths)
+    }
+
+    #[test]
+    fn readable_entries_survive_another_settings_write() {
+        let (_tmp, paths) = settings_file(
+            r#"
+[general]
+show_launch_quote = false
+
+[shortcuts]
+"export.pdf" = ["mod+e"]
+"version.save" = ["nope+nope"]
+"future.command" = ["mod+j"]
+"#,
+        );
+        let (mut settings, dropped) = tw_core::settings::read_settings(&paths.settings());
+        assert!(dropped.is_empty());
+        assert!(!settings.general.show_launch_quote);
+        let readable = readable_shortcuts(&settings.shortcuts);
+        assert_eq!(readable.len(), 2, "only good and unknown-valid entries");
+        assert_eq!(readable.get("export.pdf").unwrap(), &vec!["mod+e".to_string()]);
+        assert_eq!(readable.get("future.command").unwrap(), &vec!["mod+j".to_string()]);
+        assert!(!readable.contains_key("version.save"));
+
+        // Another settings save keeps the raw table byte for byte in meaning.
+        let stored = settings.clone();
+        settings.general.show_launch_quote = true;
+        crate::commands::settings::keep_shortcuts(&mut settings, &stored);
+        fsutil::write_toml_atomic(&paths.settings(), &settings).unwrap();
+        let (back, _) = tw_core::settings::read_settings(&paths.settings());
+        assert!(back.general.show_launch_quote);
+        let raw = std::fs::read_to_string(paths.settings()).unwrap();
+        assert!(raw.contains("version.save"));
+        assert!(raw.contains("future.command"));
+        assert!(raw.contains("export.pdf"));
+        assert_eq!(back.shortcuts, settings.shortcuts);
+    }
+
+    #[test]
+    fn applying_changes_writes_atomically_and_keeps_other_settings() {
+        let (_tmp, paths) =
+            settings_file("[general]\nshow_launch_quote = false\n[shortcuts]\n\"export.pdf\" = [\"mod+e\"]\n");
+        let mut settings = tw_core::settings::read_settings(&paths.settings()).0;
+        tw_core::settings::apply_shortcut_changes(
+            &mut settings.shortcuts,
+            &BTreeMap::from([("go.reading".to_string(), Some(Vec::new()))]),
+        )
+        .unwrap();
+        fsutil::write_toml_atomic(&paths.settings(), &settings).unwrap();
+        let (back, _) = tw_core::settings::read_settings(&paths.settings());
+        assert!(!back.general.show_launch_quote, "other settings untouched");
+        assert_eq!(back.shortcuts.get("export.pdf").unwrap().as_array().unwrap().len(), 1);
+        assert_eq!(back.shortcuts.get("go.reading").unwrap().as_array().unwrap().len(), 0);
+        assert!(Path::new(&paths.settings()).is_file());
+    }
 }
