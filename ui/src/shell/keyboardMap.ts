@@ -333,9 +333,6 @@ export const TRASH_LABEL = isMac ? "⌘⌫" : "Delete";
 /** The primary modifier as `aria-keyshortcuts` spells it. */
 export const ARIA_MOD = isMac ? "Meta" : "Control";
 
-/** CodeMirror binding of a heading level: ⌥⌘1–4 on the Mac, Alt+1–4 elsewhere. */
-export const headingKey = (level: number) => (isMac ? `Mod-Alt-${level}` : `Alt-${level}`);
-
 const ACTION_LABEL: Record<string, string> = {
   "settings.open": t("shell.action.settings"),
   "project.new": t("shell.action.newProject"),

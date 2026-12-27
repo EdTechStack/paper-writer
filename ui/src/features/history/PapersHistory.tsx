@@ -12,9 +12,9 @@ import { PdfPage } from "~/features/reader/PdfPage";
 import { bounds, currentPage, layoutPages, scrollTopFor, tileScale, toBox } from "~/features/reader/geometry";
 import { CARD_GAP, layoutMargin } from "~/features/reader/marginLayout";
 import type { HighlightChangeDto, HistoryEntry, MarginNoteChangeDto, PaperChangeDto, PapersCompareDto, ReaderDoc } from "~/ipc/client";
-import { isTextTarget } from "~/shell/actions";
 import { t, tn } from "~/i18n";
 import { api } from "./api";
+import { changeTitle, useChangeKeys } from "./changeKeys";
 import { CompareChips } from "./CompareChips";
 import { fmt, paperListSummary, sideLabel, stepChange } from "./model";
 import s from "./PapersHistory.module.css";
@@ -107,16 +107,7 @@ export function PapersHistory(props: PapersHistoryProps) {
     const n = stepChange(markIndex() + 1, marks().length, delta);
     if (n) setMarkIndex(n - 1);
   };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || isTextTarget(e.target)) return;
-    if (document.querySelector("[data-overlay-layer] [role=dialog]")) return;
-    if (e.key === "j" || e.key === "J") go(1);
-    else if (e.key === "k" || e.key === "K") go(-1);
-    else return;
-    e.preventDefault();
-  };
-  document.addEventListener("keydown", onKey);
-  onCleanup(() => document.removeEventListener("keydown", onKey));
+  useChangeKeys(go);
 
   const focusPage = () => mark()?.page ?? paper()?.first_change_page ?? 0;
   const location = () => {
@@ -247,10 +238,22 @@ export function PapersHistory(props: PapersHistoryProps) {
               {t("history.papers.changeOf", { current: Math.max(1, markIndex() + 1), total: fmt(marks().length) })}
             </span>
             <span class={s.pillNav}>
-              <button type="button" class={s.pillButton} aria-label={t("history.papers.previousChange")} title={t("history.papers.previousChange")} onClick={() => go(-1)}>
+              <button
+                type="button"
+                class={s.pillButton}
+                aria-label={changeTitle(t("history.papers.previousChange"), -1)}
+                title={changeTitle(t("history.papers.previousChange"), -1)}
+                onClick={() => go(-1)}
+              >
                 <PillUp />
               </button>
-              <button type="button" class={s.pillButton} aria-label={t("history.papers.nextChange")} title={t("history.papers.nextChange")} onClick={() => go(1)}>
+              <button
+                type="button"
+                class={s.pillButton}
+                aria-label={changeTitle(t("history.papers.nextChange"), 1)}
+                title={changeTitle(t("history.papers.nextChange"), 1)}
+                onClick={() => go(1)}
+              >
                 <PillDown />
               </button>
             </span>

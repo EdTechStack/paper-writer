@@ -9,6 +9,7 @@ import { resetHintsForTests } from "../hints";
 import { GAP_PAGE } from "../api";
 import { PreviewPane, setPreviewDemo } from "../PreviewPane";
 import { clearPageTextCache } from "../textLayer";
+import { resetShortcut, resetShortcutsForTests, setShortcut } from "~/shell/shortcuts";
 
 const PID = "p-preview";
 
@@ -67,6 +68,7 @@ function fireGesture(el: HTMLElement, type: string, scale: number) {
 
 afterEach(() => {
   clearMocks();
+  resetShortcutsForTests({});
   setWriteSessionForTests(PID, null);
   setPreviewDemo(null);
   setCursorSync(null);
@@ -107,6 +109,24 @@ describe("PreviewPane", () => {
     await waitFor(() => expect(screen.getByText("125%")).toBeInTheDocument());
     screen.getByRole("button", { name: "Zoom out" }).click();
     await waitFor(() => expect(screen.getByText("100%")).toBeInTheDocument());
+  });
+
+  it("tab: zoom keys follow the shortcut store (new key works, old key dead, reset restores)", async () => {
+    setup();
+    mockCommands({ shortcuts_set: () => ({}), menu_set_shortcuts: () => null });
+    render(() => <PreviewPane projectId={PID} variant="window" />);
+    const root = screen.getByLabelText("Preview");
+    const zoomIn = () => root.dispatchEvent(new KeyboardEvent("keydown", { key: "z", code: "KeyZ", metaKey: true, altKey: true, bubbles: true }));
+    await setShortcut("view.zoom-in", "mod+alt+z");
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "=", code: "Equal", metaKey: true, bubbles: true }));
+    expect(screen.getByText("100%")).toBeInTheDocument();
+    zoomIn();
+    await waitFor(() => expect(screen.getByText("125%")).toBeInTheDocument());
+    screen.getByRole("button", { name: "Zoom out" }).click();
+    await waitFor(() => expect(screen.getByText("100%")).toBeInTheDocument());
+    await resetShortcut("view.zoom-in");
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "=", code: "Equal", metaKey: true, bubbles: true }));
+    await waitFor(() => expect(screen.getByText("125%")).toBeInTheDocument());
   });
 
   it("pinch transforms the pages during the gesture and commits the zoom once on release", async () => {
