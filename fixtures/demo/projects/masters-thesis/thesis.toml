@@ -55,5 +55,3 @@ id = "to-read"
 name = "To Read"
 special = "queue"
 
-[writing]
-spell_languages = ["de_DE"]

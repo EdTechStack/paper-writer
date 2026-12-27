@@ -273,22 +273,29 @@ async fn project_spell_languages_override_the_general_setting_and_back() {
     let d = demo();
     install_dicts(&d.state).await;
 
-    // Demo thesis has its own German spell check (Issue 13 §4 / board 20J).
-    assert_eq!(svc_get(&d.state, d.thesis).await.unwrap().spell_languages, Some(vec!["de_DE".into()]));
+    // The demo Exposé has its own German spell check (Issue 13 §4 / board 20J).
+    let german: ProjectId = "01JC8ZK6Q3MZ2T5YH0A1B2C3D5".parse().unwrap();
+    assert_eq!(svc_get(&d.state, german).await.unwrap().spell_languages, Some(vec!["de_DE".into()]));
     assert_eq!(
-        crate::services::write::spell::spell_status_for(&d.state, d.thesis).await.unwrap().active,
+        crate::services::write::spell::spell_status_for(&d.state, german).await.unwrap().active,
         vec!["de_DE".to_string()]
     );
-    let words = spell_words(&d.state, d.thesis, "The adaptive retrieval works.\n").await;
+    let words = spell_words(&d.state, german, "The adaptive retrieval works.\n").await;
     assert!(!words.is_empty(), "German dictionary must flag an English sentence");
     assert!(words.iter().any(|w| w.eq_ignore_ascii_case("the") || w.eq_ignore_ascii_case("works")), "{words:?}");
 
-    // Clearing the override brings the general setting back (default English).
-    svc_update(&d.state, d.thesis, C::SpellLanguages(None)).await.unwrap();
+    // The main thesis has no override and follows the general setting (default English).
+    assert_eq!(svc_get(&d.state, d.thesis).await.unwrap().spell_languages, None);
     assert_eq!(active_languages(&d.state, d.thesis), d.state.settings().editor.spell_languages);
     let words = spell_words(&d.state, d.thesis, "Die Vergleichsverfahren works.\n").await;
     assert!(words.iter().any(|w| w == "Vergleichsverfahren"), "English dictionary must flag a German word: {words:?}");
     assert!(!words.iter().any(|w| w == "works"), "English dictionary accepts English: {words:?}");
+
+    // Clearing the override brings the general setting back.
+    svc_update(&d.state, german, C::SpellLanguages(None)).await.unwrap();
+    assert_eq!(active_languages(&d.state, german), d.state.settings().editor.spell_languages);
+    let words = spell_words(&d.state, german, "Die Vergleichsverfahren works.\n").await;
+    assert!(words.iter().any(|w| w == "Vergleichsverfahren"), "{words:?}");
 
     // And the other way round: an English override on a German-only general setting.
     {
