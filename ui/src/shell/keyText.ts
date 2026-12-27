@@ -60,6 +60,31 @@ const CODE_NAMES: Record<string, string> = Object.fromEntries(
   Object.entries(NAMED_CODES).map(([name, code]) => [code, name]),
 );
 
+/** KeyboardEvent.key names of the named physical keys (when code is missing). */
+const EVENT_KEY_CODES: Record<string, string> = {
+  Enter: "Enter",
+  Tab: "Tab",
+  Backspace: "Backspace",
+  Delete: "Delete",
+  Escape: "Escape",
+  ArrowLeft: "ArrowLeft",
+  ArrowRight: "ArrowRight",
+  ArrowUp: "ArrowUp",
+  ArrowDown: "ArrowDown",
+  Home: "Home",
+  End: "End",
+  PageUp: "PageUp",
+  PageDown: "PageDown",
+  Insert: "Insert",
+  " ": "Space",
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, `F${i + 1}`])),
+};
+
+const MODIFIER_KEYS = new Set([
+  "Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Fn", "FnLock", "OS", "Hyper", "Super", "Symbol", "SymbolLock",
+]);
+const DEAD_KEYS = new Set(["Dead", "Unidentified", "Process", "Compose"]);
+
 type Mod = "mod" | "ctrl" | "alt" | "shift";
 
 /** Parse key text into a `Combo`; `null` when the text is not a key text on this system. */
@@ -84,7 +109,6 @@ export function parseKeyText(text: string): Combo | null {
   const hasCtrl = mods.has("ctrl");
   const hasAlt = mods.has("alt");
   const hasShift = mods.has("shift");
-  const anyMod = hasMod || hasCtrl || hasAlt || hasShift;
 
   let key: string | undefined;
   let code: string | undefined;
@@ -94,8 +118,9 @@ export function parseKeyText(text: string): Combo | null {
     code = `Digit${rest}`;
   } else if (/^[a-z]$/.test(rest)) {
     key = rest;
-    // With modifiers a letter also matches by physical key (⌥⌘K may report ˚).
-    if (anyMod) code = `Key${rest.toUpperCase()}`;
+    // A letter also has its physical key as fallback (⌥⌘K may report ˚, Cyrillic
+    // layouts report another letter, and bare reader keys follow the key).
+    code = `Key${rest.toUpperCase()}`;
   } else if (Array.from(rest).length === 1 && !/\s/.test(rest)) {
     key = rest;
   } else {
@@ -108,11 +133,7 @@ export function parseKeyText(text: string): Combo | null {
   if (hasShift) combo.shift = true;
   if (hasAlt) combo.alt = true;
   if (!hasMod) combo.bare = true;
-  if (isMac) {
-    // Bare keys and ⌃ combos pin ⌃; plain ⌘ combos keep today's "either ⌃" rule.
-    if (hasCtrl) combo.ctrl = true;
-    else if (!hasMod) combo.ctrl = false;
-  }
+  if (isMac) combo.ctrl = hasCtrl;
   return combo;
 }
 
@@ -138,10 +159,96 @@ export function writeKeyText(combo: Combo): string | null {
   return tokens.join("+");
 }
 
-/** Canonical key text of some text (modifier order fixed); `null` when unreadable. */
+/** Sign shortcuts ignore Shift/Alt (the layout needs them to type the sign). */
+function signOf(combo: Combo): boolean {
+  return combo.code === undefined && combo.key !== undefined && !/^[a-z]$/.test(combo.key);
+}
+
+/** Canonical key text of some text (modifier order fixed; signs without Shift/Alt); `null` when unreadable. */
 export function normalizeKeyText(text: string): string | null {
   const combo = parseKeyText(text);
-  return combo ? writeKeyText(combo) : null;
+  if (!combo) return null;
+  if (signOf(combo)) {
+    const canonical = { ...combo };
+    delete canonical.shift;
+    delete canonical.alt;
+    return writeKeyText(canonical);
+  }
+  if (
+    combo.bare && !combo.alt && !combo.ctrl &&
+    combo.key !== undefined && /^[a-z]$/.test(combo.key)
+  ) {
+    const canonical = { ...combo };
+    delete canonical.shift;
+    return writeKeyText(canonical);
+  }
+  return writeKeyText(combo);
+}
+
+export type KeyEventLike = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> & {
+  getModifierState?: (key: string) => boolean;
+  isComposing?: boolean;
+};
+
+function printableAsciiSign(ch: string): boolean {
+  return ch.length === 1 && /[!-/:-@[-`{-~]/.test(ch);
+}
+
+/**
+ * Key text of a keydown event, the inverse of the matcher: `null` for a
+ * modifier alone, a dead key, AltGr, or an unmappable character.
+ * Letters and signs follow the printed sign; signs drop Shift/Alt (the layout
+ * needs them to type the sign); digits and named keys follow the physical key.
+ */
+export function keyTextOf(e: KeyEventLike): string | null {
+  if (!e || typeof e.key !== "string" || !e.key) return null;
+  if (e.isComposing || MODIFIER_KEYS.has(e.key) || DEAD_KEYS.has(e.key)) return null;
+  if (!isMac && ((e.ctrlKey && e.altKey) || e.metaKey || e.getModifierState?.("AltGraph"))) return null;
+
+  const hasMod = isMac ? e.metaKey : e.ctrlKey;
+  const hasCtrl = isMac && e.ctrlKey;
+  const hasAlt = e.altKey;
+  const hasShift = e.shiftKey;
+  const tokens = (key: string, alt = hasAlt, shift = hasShift): string => {
+    const mods: string[] = [];
+    if (hasMod) mods.push("mod");
+    if (hasCtrl) mods.push("ctrl");
+    if (alt) mods.push("alt");
+    if (shift) mods.push("shift");
+    mods.push(key);
+    return mods.join("+");
+  };
+  // Plain letters ignore Shift (G and g are the same bare key).
+  const letter = (key: string): string => {
+    const plain = !hasMod && !hasCtrl && !hasAlt;
+    return tokens(key, hasAlt, plain ? false : hasShift);
+  };
+
+  // Named physical keys (arrows, F keys, Space, Enter, Numpad, …) and digits.
+  const namedCode = CODE_NAMES[e.code] ? e.code : EVENT_KEY_CODES[e.key];
+  if (namedCode) {
+    const name = CODE_NAMES[namedCode];
+    if (name) return tokens(name);
+  }
+  const digitCode = /^Digit([0-9])$/.exec(e.code)?.[0];
+  if (digitCode) {
+    const digit = digitCode.slice(5);
+    // Digits stay physical; off the Mac Alt alone is not AltGr.
+    if (!hasShift && (!hasAlt || !isMac)) return tokens(digit, hasAlt, false);
+    if (/^[0-9]$/.test(e.key)) return tokens(e.key);
+    if (printableAsciiSign(e.key)) return tokens(e.key, false, false);
+    // A changed sign with ⌥ on the Mac (™, …) has no letter to fall back to.
+    return null;
+  }
+
+  if (/^[a-zA-Z]$/.test(e.key)) return letter(e.key.toLowerCase());
+  if (/^[0-9]$/.test(e.key)) return tokens(e.key);
+  if (printableAsciiSign(e.key)) return tokens(e.key, false, false);
+
+  // Non-Latin letters and ⌥-changed letters use the letter of the physical key.
+  const letterCode = /^Key([A-Z])$/.exec(e.code)?.[1];
+  if (letterCode && Array.from(e.key).length === 1) return letter(letterCode.toLowerCase());
+  return null;
 }
 
 /** Is this key text one of the named physical keys or an F1–F12 key? */

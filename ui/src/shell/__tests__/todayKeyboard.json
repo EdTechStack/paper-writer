@@ -246,25 +246,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyN",
-        "key": "n",
-        "expect": "note.new"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyN",
-        "key": "n",
-        "expect": "note.new"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": true,
         "code": "KeyN",
@@ -282,25 +264,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyS",
-        "key": "s",
-        "expect": "view.toggle-sidebar"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyS",
-        "key": "s",
-        "expect": "view.toggle-sidebar"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": true,
         "code": "KeyS",
@@ -318,25 +282,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyI",
-        "key": "i",
-        "expect": "view.toggle-inspector"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyI",
-        "key": "i",
-        "expect": "view.toggle-inspector"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": true,
         "code": "KeyI",
@@ -354,25 +300,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "BracketLeft",
-        "key": "[",
-        "expect": "nav.back"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "Digit5",
-        "key": "[",
-        "expect": "nav.back"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": true,
         "code": "Digit5",
@@ -390,15 +318,6 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "BracketRight",
-        "key": "]",
-        "expect": "nav.forward"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
         "shiftKey": false,
         "altKey": true,
@@ -408,15 +327,6 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "Digit6",
-        "key": "]",
-        "expect": "nav.forward"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
         "shiftKey": false,
         "altKey": true,
@@ -426,25 +336,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyK",
-        "key": "k",
-        "expect": "help.shortcuts"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": true,
-        "code": "KeyK",
-        "key": "k",
-        "expect": "help.shortcuts"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": true,
         "code": "KeyK",
@@ -462,25 +354,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyP",
-        "key": "p",
-        "expect": "go.quick-open"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyP",
-        "key": "p",
-        "expect": "go.quick-open"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyP",
@@ -498,25 +372,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Comma",
-        "key": ",",
-        "expect": "settings.open"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Comma",
-        "key": ",",
-        "expect": "settings.open"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Comma",
@@ -534,25 +390,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyN",
-        "key": "N",
-        "expect": "project.new"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyN",
-        "key": "N",
-        "expect": "project.new"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": true,
         "altKey": false,
         "code": "KeyN",
@@ -570,25 +408,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyA",
-        "key": "A",
-        "expect": "library.add-paper"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyA",
-        "key": "A",
-        "expect": "library.add-paper"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": true,
         "altKey": false,
         "code": "KeyA",
@@ -606,25 +426,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyO",
-        "key": "o",
-        "expect": "project.open"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyO",
-        "key": "o",
-        "expect": "project.open"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyO",
@@ -642,25 +444,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyS",
-        "key": "s",
-        "expect": "version.save"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyS",
-        "key": "s",
-        "expect": "version.save"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyS",
@@ -678,25 +462,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyE",
-        "key": "E",
-        "expect": "export.pdf"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyE",
-        "key": "E",
-        "expect": "export.pdf"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": true,
         "altKey": false,
         "code": "KeyE",
@@ -714,25 +480,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyK",
-        "key": "k",
-        "expect": "search.palette"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyK",
-        "key": "k",
-        "expect": "search.palette"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyK",
@@ -750,25 +498,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyF",
-        "key": "f",
-        "expect": "search.contextual"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyF",
-        "key": "f",
-        "expect": "search.contextual"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyF",
@@ -786,25 +516,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit1",
-        "key": "1",
-        "expect": "go.library"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit1",
-        "key": "1",
-        "expect": "go.library"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit1",
@@ -822,25 +534,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit2",
-        "key": "2",
-        "expect": "go.reading"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit2",
-        "key": "2",
-        "expect": "go.reading"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit2",
@@ -858,25 +552,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit3",
-        "key": "3",
-        "expect": "go.notes"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit3",
-        "key": "3",
-        "expect": "go.notes"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit3",
@@ -894,25 +570,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit4",
-        "key": "4",
-        "expect": "go.manuscript"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit4",
-        "key": "4",
-        "expect": "go.manuscript"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit4",
@@ -930,25 +588,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit5",
-        "key": "5",
-        "expect": "go.frontmatter"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit5",
-        "key": "5",
-        "expect": "go.frontmatter"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit5",
@@ -966,25 +606,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit6",
-        "key": "6",
-        "expect": "go.citations"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit6",
-        "key": "6",
-        "expect": "go.citations"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit6",
@@ -1002,25 +624,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit7",
-        "key": "7",
-        "expect": "go.history"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit7",
-        "key": "7",
-        "expect": "go.history"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit7",
@@ -1038,25 +642,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit8",
-        "key": "8",
-        "expect": "go.export"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit8",
-        "key": "8",
-        "expect": "go.export"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit8",
@@ -1074,25 +660,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyP",
-        "key": "P",
-        "expect": "go.all-projects"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "KeyP",
-        "key": "P",
-        "expect": "go.all-projects"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": true,
         "altKey": false,
         "code": "KeyP",
@@ -1110,25 +678,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyW",
-        "key": "w",
-        "expect": "window.close"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "KeyW",
-        "key": "w",
-        "expect": "window.close"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "KeyW",
@@ -1146,15 +696,6 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "Equal",
-        "key": "+",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
         "shiftKey": false,
         "altKey": false,
@@ -1164,25 +705,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "BracketRight",
-        "key": "+",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Equal",
-        "key": "=",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Equal",
@@ -1200,25 +723,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "Digit0",
-        "key": "=",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "NumpadAdd",
-        "key": "+",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "NumpadAdd",
@@ -1236,25 +741,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "NumpadAdd",
-        "key": "+",
-        "expect": "view.zoom-in"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Minus",
-        "key": "-",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Minus",
@@ -1272,15 +759,6 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Slash",
-        "key": "-",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
         "shiftKey": true,
         "altKey": false,
@@ -1290,25 +768,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "Minus",
-        "key": "_",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": true,
-        "altKey": false,
-        "code": "Slash",
-        "key": "_",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": true,
         "altKey": false,
         "code": "Slash",
@@ -1326,25 +786,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "NumpadSubtract",
-        "key": "-",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "NumpadSubtract",
-        "key": "-",
-        "expect": "view.zoom-out"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "NumpadSubtract",
@@ -1362,25 +804,7 @@
       },
       {
         "metaKey": true,
-        "ctrlKey": true,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit0",
-        "key": "0",
-        "expect": "view.zoom-reset"
-      },
-      {
-        "metaKey": true,
         "ctrlKey": false,
-        "shiftKey": false,
-        "altKey": false,
-        "code": "Digit0",
-        "key": "0",
-        "expect": "view.zoom-reset"
-      },
-      {
-        "metaKey": true,
-        "ctrlKey": true,
         "shiftKey": false,
         "altKey": false,
         "code": "Digit0",

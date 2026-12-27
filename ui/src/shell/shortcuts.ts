@@ -152,6 +152,11 @@ function notify() {
 export function effectiveKeys(id: string): readonly string[] {
   return effectiveNow[id]?.keys ?? [];
 }
+/** All current key texts of a command, including outside-text keys (tests). */
+export function effectiveTexts(id: string): readonly string[] {
+  const e = effectiveNow[id];
+  return e ? [...e.keys, ...(e.outside ?? [])] : [];
+}
 
 function primary(id: string): string | undefined {
   const label = SHORTCUTS[id];
@@ -620,17 +625,20 @@ function isAltGr(e: KeyLike): boolean {
   return !isMac && ((e.ctrlKey && e.altKey) || !!e.getModifierState?.("AltGraph"));
 }
 
+const isLetterKey = (c: NonNullable<ReturnType<typeof parseKeyText>>): boolean =>
+  c.key !== undefined && /^[a-z]$/.test(c.key);
+
 function modifiersMatch(c: NonNullable<ReturnType<typeof parseKeyText>>, e: KeyLike, exactCtrl?: boolean): boolean {
   if (isMac) {
     if (e.metaKey !== !c.bare) return false;
     if (exactCtrl && e.ctrlKey) return false;
     if (c.ctrl !== undefined && c.ctrl !== e.ctrlKey) return false;
-    if (c.bare && !c.alt && e.altKey) return false;
+    if (c.bare && !c.alt && e.altKey && isLetterKey(c)) return false;
     return true;
   }
   if (e.metaKey) return false;
   if (e.ctrlKey !== !c.bare) return false;
-  if (c.bare && !c.alt && e.altKey) return false;
+  if (c.bare && !c.alt && e.altKey && isLetterKey(c)) return false;
   return true;
 }
 
@@ -647,6 +655,7 @@ function comboMatches(c: NonNullable<ReturnType<typeof parseKeyText>>, e: KeyLik
     } else if (!codeHit) {
       return false;
     }
+    if (c.bare && !c.alt && !c.ctrl && isLetterKey(c)) return true;
     return !!c.shift === e.shiftKey && !!c.alt === e.altKey;
   }
   // Character shortcuts ignore Shift/Option: they only produce the character on
@@ -680,6 +689,13 @@ export function matchCommand(e: KeyLike, place: CommandPlace): Command["id"] | u
 /** The old global matcher: the command a keydown triggers in the shell (or anywhere global). */
 export function matchShortcut(e: KeyLike): Command["id"] | undefined {
   return matchCommand(e, "everywhere");
+}
+
+/** Does this key event match this key text? (Pure; used by tests and the recorder.) */
+export function keyTextMatchesEvent(text: string, e: KeyLike, exactCtrl?: boolean): boolean {
+  const combo = parseKeyText(text);
+  if (!combo || isAltGr(e)) return false;
+  return comboMatches(combo, e, producedChar(e), exactCtrl);
 }
 
 export { editorKeyBindings, editorKeys, editorKeySpec } from "./editorKeymap";
