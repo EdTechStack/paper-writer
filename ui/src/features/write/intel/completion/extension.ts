@@ -280,6 +280,11 @@ export async function openCompletionForScreen(view: EditorView, timeoutMs = 4000
   while (performance.now() - start < timeoutMs) {
     if (completionStatus(view.state) === "active" && findPopover(view)) {
       syncFooter(view);
+      // Let CodeMirror measure and place the tooltip; a snapshot window may have no OS focus.
+      view.requestMeasure();
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      await new Promise((r) => setTimeout(r, 120));
+      syncFooter(view);
       return true;
     }
     await new Promise((r) => setTimeout(r, 30));
