@@ -427,6 +427,11 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         tw_demo::states_shell::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo shell state: {e}"))?;
         // 6b UI states: XeLaTeX export sheet, imported LaTeX template (cleared otherwise).
         tw_demo::scenarios_6b::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo 6b state: {e}"))?;
+        // Issue 12: block menu states (empty / damaged / LaTeX blocks) and the
+        // one-page certificate project for 19C and 19A-none.
+        tw_demo::blocks::apply_screen(&paths, cli.screen.as_deref()).map_err(|e| format!("demo block state: {e}"))?;
+        tw_demo::blocks::apply_certificate_state(&paths, &store, cli.screen.as_deref())
+            .map_err(|e| format!("demo certificate project: {e}"))?;
         if let Some(scenario) = cli.scenario.as_deref() {
             services::write::apply_demo_scenario(&paths, scenario).map_err(|e| format!("demo scenario: {e}"))?;
         }

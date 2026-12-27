@@ -9,6 +9,8 @@ import bottom from "~/components/BottomBar.module.css";
 import { cx } from "~/components/lib/overlay";
 import { t, tn } from "~/i18n";
 import type { CompileEvent, DiagnosticDto, EngineState, PackageProgressEvent } from "~/ipc/client";
+import { isMac } from "~/lib/platform";
+import { KEY_LABELS } from "~/shell/keyboardMap";
 import { announce } from "~/shell/LiveRegion";
 import { COMPILING_DELAY_MS, compileStatus, compileStatusLabel, diagnosticsLabel, formatWords, packageLabel } from "./model";
 import s from "./StatusBar.module.css";
@@ -28,6 +30,8 @@ export type StatusBarProps = {
   latex?: boolean;
   onJumpToError: (d: DiagnosticDto) => void;
   onOpenDiagnostics: (anchor: HTMLElement) => void;
+  /** Block fields of the open document (Issue 12, 19C): empty count + Tab hint. */
+  fields?: { empty: number; filling: boolean };
 };
 
 export function StatusBar(props: StatusBarProps) {
@@ -59,6 +63,13 @@ export function StatusBar(props: StatusBarProps) {
   /** LaTeX package install replaces the compile state (03M). */
   const installing = () => (props.latex ? pkg() : null);
   const words = () => (props.wordsMode === "total" ? props.words.total : props.words.chapter);
+  const emptyFields = () => props.fields?.empty ?? 0;
+  const filling = () => !!props.fields?.filling;
+  const fieldHint = () =>
+    t("blocks.status.tabHint", {
+      tab: isMac ? `Tab ${KEY_LABELS.tab}` : KEY_LABELS.tab,
+      esc: t("blocks.status.esc"),
+    });
   let diagEl: HTMLButtonElement | undefined;
 
   // VoiceOver: only the outcome ("Compiled" / "2 errors"), never the spinner
@@ -136,7 +147,12 @@ export function StatusBar(props: StatusBarProps) {
       <Show when={!installing() && !!pkg()}>
         <span class={s.text}>{pkg()}</span>
       </Show>
-      <Show when={diag() && words() !== null}>
+      <Show when={emptyFields() > 0}>
+        <span class={s.fields} role="status">
+          {tn("blocks.status.empty", emptyFields())}
+        </span>
+      </Show>
+      <Show when={(diag() || emptyFields() > 0) && words() !== null}>
         <span class={s.divider} aria-hidden="true" />
       </Show>
       <div class={s.spacer} />
@@ -151,7 +167,10 @@ export function StatusBar(props: StatusBarProps) {
           {props.wordsMode === "total" ? t("write.status.totalSuffix") : ""}
         </button>
       </Show>
-      <Show when={props.cursor}>
+      <Show when={filling()}>
+        <span class={s.text}>{fieldHint()}</span>
+      </Show>
+      <Show when={props.cursor && !filling()}>
         <span class={s.pos}>{t("write.status.position", { line: props.cursor!.line, col: props.cursor!.col })}</span>
       </Show>
     </footer>

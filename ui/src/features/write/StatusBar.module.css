@@ -39,6 +39,11 @@
   font-size: 11px;
   line-height: 14px;
 }
+.fields {
+  color: var(--c-warning-text);
+  font-size: 11px;
+  line-height: 14px;
+}
 .error {
   color: var(--c-danger);
   font-weight: 600;

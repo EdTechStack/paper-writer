@@ -516,6 +516,8 @@ describe("19B Save as Block sheet", () => {
       view: () => ({ dispatch, focus: vi.fn() }) as never,
       markEdited: () => {},
       fileLoaded: () => true,
+      closeFile: () => {},
+      openAddMenu: () => {},
     });
     await openSheet({ mode: "new", check: cutCheck, projectId: "p1", file: "chapters/03-retrieval.typ", language: "en" });
     expect(await screen.findByText("The selection stops in the middle of some formatting, so the block would be broken.")).toBeInTheDocument();
