@@ -41,6 +41,7 @@ export function featuresReady(): Promise<unknown> {
       import("~/features/templates"),
       import("~/features/export"),
       import("~/features/history"),
+      import("~/features/blocks/BlockSheetScreens"),
       import("~/features/write"),
       import("~/features/folder"),
       import("~/features/preview/register"),

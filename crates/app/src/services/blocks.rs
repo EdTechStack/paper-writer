@@ -7,8 +7,8 @@ use std::sync::{Mutex, OnceLock};
 
 use doc_tools::Lang;
 use templates::blocks::{
-    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockImportOutcome, BlockRender,
-    BlockRenderRequest, BlockSaveOutcome, BlockSaveRequest, RemovedBlock,
+    Block, BlockCheck, BlockCheckRequest, BlockDeleted, BlockEntry, BlockImportItem, BlockImportOutcome, BlockMarker,
+    BlockRender, BlockRenderRequest, BlockSaveOutcome, BlockSaveRequest, BlockSyntax, RemovedBlock,
 };
 use tw_core::{AppError, AppResult, ProjectId};
 
@@ -40,6 +40,12 @@ fn language_tag(language: tw_core::project::Language) -> &'static str {
 
 pub async fn list(state: &AppState) -> AppResult<Vec<BlockEntry>> {
     Ok(templates::blocks::list(&state.paths.blocks()))
+}
+
+/// Field markers in arbitrary block text, with UTF-16 ranges. The rule stays
+/// in `templates::blocks`; the sheet only renders what Rust recognizes.
+pub fn text_markers(syntax: BlockSyntax, text: &str) -> Vec<BlockMarker> {
+    templates::blocks::markers_utf16(syntax, text)
 }
 
 pub async fn check(state: &AppState, request: BlockCheckRequest) -> AppResult<BlockCheck> {
