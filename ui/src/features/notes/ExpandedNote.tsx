@@ -6,7 +6,7 @@ import { t } from "~/i18n";
 import { createResource, Show } from "solid-js";
 import { ChevronUpTiny } from "~/design/icons";
 import type { NoteDetail } from "~/ipc/client";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { NoteBody } from "./NoteBody";
 import { quoteAttribution } from "./noteDeps";

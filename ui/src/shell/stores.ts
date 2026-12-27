@@ -19,6 +19,7 @@ import {
 } from "~/ipc/client";
 import { optimistic } from "~/lib/optimistic";
 import { setProjectNav } from "./projectNav";
+import { applyShortcuts } from "./shortcuts";
 
 // ── Bootstrap ────────────────────────────────────────────────────────────────
 const [bootstrap, setBootstrap] = createSignal<Bootstrap | null>(null);
@@ -28,6 +29,7 @@ export async function loadBootstrap(): Promise<Bootstrap | null> {
   const [r, cached] = await Promise.all([call(commands.appBootstrap()), call(commands.appBootstrapCache())]);
   if (r.ok) {
     setBootstrap(r.data);
+    applyShortcuts(r.data.shortcuts ?? {});
     // `--screen` deep links show real (seeded) state: the previous run's cache
     // would paint stale cards and counts over it.
     if (!r.data.frozen_now && cached.ok) applyBootstrapCache(cached.data);

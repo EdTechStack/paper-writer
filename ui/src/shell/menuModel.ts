@@ -5,7 +5,8 @@
 import type { MenuEntry } from "~/components/Menu";
 import { t } from "~/i18n";
 import { hasHandler } from "./actions";
-import { KEY_LABELS, SHORTCUTS, type ActionId } from "./keyboardMap";
+import type { ActionId } from "./keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "./shortcuts";
 
 type MenuId = "file" | "edit" | "view" | "go" | "window" | "help";
 type Line = ActionId | "—";

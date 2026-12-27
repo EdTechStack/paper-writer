@@ -18,6 +18,7 @@ export const history = {
   "history.tryAgain": "Try again",
   "history.start.title": "Your history starts here",
   "history.start.text": "Everything you write is kept on its own, about ten seconds after you change it. Press {save} when something matters to save a milestone.",
+  "history.start.textPlain": "Everything you write is kept on its own, about ten seconds after you change it. Save a milestone when something matters.",
   "history.pdf.goneTitle": "This PDF is no longer in exports/",
   "history.pdf.goneMeta": "{label} has no export metadata to rebuild from.",
   "history.pdf.reexporting": "Re-exporting {label}…",

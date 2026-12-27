@@ -1,14 +1,6 @@
-import {
-  actionLabel,
-  comboLabel,
-  filterShortcutGroups,
-  KEYMAP,
-  matchShortcut,
-  SHORTCUTS,
-  shortcutGroups,
-  type ActionId,
-  type Combo,
-} from "../keyboardMap";
+import { actionLabel, COMMANDS, comboLabel, type ActionId, type Combo } from "../keyboardMap";
+import { parseKeyText } from "../keyText";
+import { filterShortcutGroups, matchCommand, matchShortcut, SHORTCUTS, shortcutGroups } from "../shortcuts";
 
 function key(code: string, extra: Partial<KeyboardEvent> = {}) {
   return { code, key: "", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra } as KeyboardEvent;
@@ -26,6 +18,9 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
     "[": { code: "BracketLeft", key: "[" },
     "]": { code: "BracketRight", key: "]" },
     ",": { code: "Comma", key: "," },
+    "/": { code: "Slash", key: "/" },
+    ".": { code: "Period", key: "." },
+    ";": { code: "Semicolon", key: ";" },
   },
   // ABC-QWERTZ: + at "]", − at Slash, [ = ⌥5, ] = ⌥6, = = ⇧0, _ = ⇧−.
   qwertz: {
@@ -36,6 +31,9 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
     "[": { code: "Digit5", key: "[", alt: true },
     "]": { code: "Digit6", key: "]", alt: true },
     ",": { code: "Comma", key: "," },
+    "/": { code: "Digit7", key: "/", shift: true },
+    ".": { code: "Period", key: "." },
+    ";": { code: "Semicolon", key: ";" },
   },
 };
 
@@ -43,17 +41,19 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
 function eventFor(c: Combo, layout: Layout): KeyboardEvent {
   const shift = !!c.shift;
   const alt = !!c.alt;
+  const mods = { metaKey: !c.bare, ctrlKey: !!c.ctrl };
   if (c.key) {
     if (/^[a-z]$/.test(c.key)) {
       let code = `Key${c.key.toUpperCase()}`;
       // QWERTZ swaps the physical Y and Z keys (no binding uses them today).
       if (layout === "qwertz" && c.key === "y") code = "KeyZ";
       if (layout === "qwertz" && c.key === "z") code = "KeyY";
-      return key(code, { key: shift ? c.key.toUpperCase() : c.key, shiftKey: shift, altKey: alt });
+      return key(code, { ...mods, key: shift ? c.key.toUpperCase() : c.key, shiftKey: shift, altKey: alt });
     }
     const phys = CHAR_KEYS[layout][c.key];
     if (!phys) throw new Error(`no ${layout} key for ${c.key}`);
     return key(phys.code, {
+      ...mods,
       key: phys.key,
       shiftKey: shift || !!phys.shift,
       altKey: alt || !!phys.alt,
@@ -62,7 +62,7 @@ function eventFor(c: Combo, layout: Layout): KeyboardEvent {
   const code = c.code!;
   const produced =
     code.startsWith("Digit") ? code.slice(5) : code === "NumpadAdd" ? "+" : code === "NumpadSubtract" ? "-" : code;
-  return key(code, { key: produced, shiftKey: shift, altKey: alt, ctrlKey: !!c.ctrl });
+  return key(code, { ...mods, key: produced, shiftKey: shift, altKey: alt });
 }
 
 describe("keyboard map", () => {
@@ -77,10 +77,13 @@ describe("keyboard map", () => {
     expect(matchShortcut(key("Digit0", { key: "0" }))).toBe("view.zoom-reset");
   });
 
-  it("fires every binding on both a US and an ABC-QWERTZ keyboard (key + code pairs)", () => {
-    for (const [combo, action] of KEYMAP) {
-      for (const layout of ["us", "qwertz"] as const) {
-        expect(matchShortcut(eventFor(combo, layout)), `${layout} ${comboLabel(combo)}`).toBe(action);
+  it("fires every command default on both a US and an ABC-QWERTZ keyboard (key + code pairs)", () => {
+    for (const cmd of COMMANDS.filter((c) => !c.locked)) {
+      for (const text of cmd.defaults.mac ?? []) {
+        const combo = parseKeyText(text)!;
+        for (const layout of ["us", "qwertz"] as const) {
+          expect(matchCommand(eventFor(combo, layout), cmd.place), `${layout} ${cmd.id} ${text}`).toBe(cmd.id);
+        }
       }
     }
   });
