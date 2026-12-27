@@ -10,13 +10,16 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
-| helper | 1 | 1550 | review round 1 (`prompts/helper-fix1.md`), `ses_d476fb5d3ffe38v8t6yw1uCQXj` | `14/helper` |
+| helper | 1 | 1550 | **merged** (reviewed twice, `ses_d476fb5d3ffe38v8t6yw1uCQXj`) | `14/helper` |
 | intake | 1 | 1551 | running, `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
 | connect | 1 | 1552 | running, `ses_d474b6714ffenFmsn7nE4fEOTr` | `14/connect` |
 | reader | 1 | 1553 | review round 1 (`prompts/reader-fix1.md`), `ses_d476fd1d9ffeKQs8AooNNU3pfZ` | `14/reader` |
 | panel | 2 | 1554 | waits for gate 2 | |
 | app-ui | 2 | 1555 | waits for gate 2 | |
 | packing | 2 | 1556 | waits for wave 1 | |
+
+GitHub is not reachable from this Mac since 18:00 (`Could not resolve hostname github.com`): nothing is pushed.
+Check at the end: helper `hello` under 300 ms in a release build; Windows: does "Show in Paper Writer" bring the window to the front?
 
 Outside the repo, delete after the test: `~/Paper Writer Test/`, `~/Library/Application Support/Chromium/NativeMessagingHosts/com.paperwriter.test.json`.
 Tests: `.context/14/spike/scenario.mjs follow|join` (Chrome), `search_probe.py <Search checkout>` (Search, hidden copy). Safari project: `.context/14/safari`.
