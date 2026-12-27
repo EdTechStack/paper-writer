@@ -276,6 +276,14 @@ impl PdfEngine {
             .call(Priority::Normal, Some((pdf, page)), T_RENDER, move |w| Ok(w.page_text(&path, page)?.to_layer()))
     }
 
+    /// Styled text lines of one page (italic flag per run), for generated examples
+    /// and other places that must mirror the printed font styles.
+    pub fn styled_lines(&self, pdf: &Path, page: u32) -> AppResult<Vec<Vec<crate::layout::StyleRun>>> {
+        let path = pdf.to_path_buf();
+        self.inner
+            .call(Priority::Normal, Some((pdf, page)), T_RENDER, move |w| Ok(w.page_text(&path, page)?.styled_lines()))
+    }
+
     /// Plain text of every page (hyphenated line breaks joined), for `fts_papers.fulltext`.
     pub fn full_text(&self, pdf: &Path) -> AppResult<Vec<String>> {
         let path = pdf.to_path_buf();

@@ -23,8 +23,17 @@ pub struct Glyph {
     pub upright: bool,
     /// Bold-ish font (weight ≥ 600 or a "Bold"/"Black"/"Heavy"/"Semibold" font name).
     pub bold: bool,
+    /// Italic font (PDFium italic flag or an "Italic"/"Oblique"/"Slanted" font name).
+    pub italic: bool,
     /// Inserted by PDFium (spaces it guessed), not in the content stream.
     pub generated: bool,
+}
+
+/// A run of text with one italic flag, for generated examples and styled copies.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StyleRun {
+    pub text: String,
+    pub italic: bool,
 }
 
 /// A word: normalized text plus the horizontal extent of every output character
@@ -35,6 +44,8 @@ pub struct Word {
     pub x1: f32,
     pub text: String,
     pub xs: Vec<(f32, f32)>,
+    /// Italic flag per character of `text` (same order and length).
+    pub italics: Vec<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -178,7 +189,13 @@ pub fn layout(page: u32, w: f32, h: f32, glyphs: &[Glyph]) -> PageText {
         cur.last_x1 = g.x1;
         cur.last_size = g.size;
 
-        let w = word.get_or_insert_with(|| Word { x0: g.x0, x1: g.x1, text: String::new(), xs: Vec::new() });
+        let w = word.get_or_insert_with(|| Word {
+            x0: g.x0,
+            x1: g.x1,
+            text: String::new(),
+            xs: Vec::new(),
+            italics: Vec::new(),
+        });
         w.x0 = w.x0.min(g.x0);
         w.x1 = w.x1.max(g.x1);
         let n = text.chars().count() as f32;
@@ -186,11 +203,25 @@ pub fn layout(page: u32, w: f32, h: f32, glyphs: &[Glyph]) -> PageText {
         for (i, c) in text.chars().enumerate() {
             let a = g.x0 + step * i as f32;
             w.xs.push((a, a + step));
+            w.italics.push(g.italic);
             w.text.push(c);
         }
     }
     end_line(&mut cur, &mut word, &mut lines);
     PageText { page, w, h, lines, side_text: collapse_ws(&side) }
+}
+
+fn push_run(out: &mut Vec<StyleRun>, text: &str, italic: bool) {
+    if text.is_empty() {
+        return;
+    }
+    if let Some(last) = out.last_mut()
+        && last.italic == italic
+    {
+        last.text.push_str(text);
+        return;
+    }
+    out.push(StyleRun { text: text.to_string(), italic });
 }
 
 fn round2(v: f32) -> f32 {
@@ -237,6 +268,30 @@ impl PageText {
             prev = Some(l);
         }
         join_lines(&rows)
+    }
+
+    /// Lines as styled runs: spaces between words and padding use the normal style.
+    pub fn styled_lines(&self) -> Vec<Vec<StyleRun>> {
+        self.lines
+            .iter()
+            .map(|l| {
+                let mut out: Vec<StyleRun> = Vec::new();
+                for (wi, w) in l.words.iter().enumerate() {
+                    if wi > 0 {
+                        let prev = l.words[wi - 1].italics.last().copied().unwrap_or(false);
+                        let next = w.italics.first().copied().unwrap_or(false);
+                        // A space between two italic words belongs to the italic phrase.
+                        push_run(&mut out, " ", prev && next);
+                    }
+                    for (c, italic) in w.text.chars().zip(w.italics.iter().copied()) {
+                        let mut buf = String::new();
+                        buf.push(c);
+                        push_run(&mut out, &buf, italic);
+                    }
+                }
+                out
+            })
+            .collect()
     }
 
     pub fn has_text(&self) -> bool {
@@ -463,11 +518,44 @@ pub(crate) mod tests {
         let mut cx = x;
         for c in text.chars() {
             let w = size * 0.5;
-            out.push(Glyph { c, x0: cx, y0: y, x1: cx + w, y1: y + size, size, upright: true, bold, generated: false });
+            out.push(Glyph {
+                c,
+                x0: cx,
+                y0: y,
+                x1: cx + w,
+                y1: y + size,
+                size,
+                upright: true,
+                bold,
+                italic: false,
+                generated: false,
+            });
             cx += w;
         }
-        out.push(Glyph { c: '\r', x0: cx, y0: y, x1: cx, y1: y + size, size, upright: true, bold, generated: false });
-        out.push(Glyph { c: '\n', x0: cx, y0: y, x1: cx, y1: y + size, size, upright: true, bold, generated: false });
+        out.push(Glyph {
+            c: '\r',
+            x0: cx,
+            y0: y,
+            x1: cx,
+            y1: y + size,
+            size,
+            upright: true,
+            bold,
+            italic: false,
+            generated: false,
+        });
+        out.push(Glyph {
+            c: '\n',
+            x0: cx,
+            y0: y,
+            x1: cx,
+            y1: y + size,
+            size,
+            upright: true,
+            bold,
+            italic: false,
+            generated: false,
+        });
         out
     }
 
@@ -484,6 +572,7 @@ pub(crate) mod tests {
                 size: 20.0,
                 upright: false,
                 bold: false,
+                italic: false,
                 generated: false,
             });
         }
