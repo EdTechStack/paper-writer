@@ -4,7 +4,7 @@ import { CheckHero, CheckLarge } from "~/design/icons";
 import { openNewProject } from "~/features/projects/newProjectRequest";
 import { dispatch } from "~/shell/actions";
 import { bootstrap } from "~/shell/stores";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { computer } from "~/lib/platform";
 import { install, retry, startInstall, statusOf } from "../install";
 import { finishOnboarding } from "../nav";
@@ -45,11 +45,12 @@ function Trailing(props: { status: RowStatus; retryId?: string }) {
   );
 }
 
-const TRIES: Array<{ keys: string; label: string }> = [
-  { keys: SHORTCUTS["search.palette"]!, label: "Search everything" },
-  { keys: "@", label: "Cite while you write" },
-  { keys: SHORTCUTS["version.save"]!, label: "Save a version" },
-];
+const tries = (): Array<{ keys: string; label: string }> =>
+  [
+    { keys: SHORTCUTS["search.palette"], label: "Search everything" },
+    { keys: "@", label: "Cite while you write" },
+    { keys: SHORTCUTS["version.save"], label: "Save a version" },
+  ].filter((row): row is { keys: string; label: string } => !!row.keys);
 
 /** 11G You're all set: summary (live install spinners), 3 things to try, Create my project. */
 export function AllSet(props: StepProps) {
@@ -197,7 +198,7 @@ export function AllSet(props: StepProps) {
       <div class={s.tries}>
         <span class={s.eyebrow}>{t("shell.onboarding.allSet.tries")}</span>
         <div class={s.tryRow}>
-          <For each={TRIES}>
+          <For each={tries()}>
             {(t) => (
               <span class={s.try}>
                 <Kbd keys={t.keys} variant="key" class={t.keys === "@" ? s.at : undefined} />

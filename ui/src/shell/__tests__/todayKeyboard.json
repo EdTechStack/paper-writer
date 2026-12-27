@@ -1,0 +1,3297 @@
+{
+  "mac": {
+    "shortcuts": {
+      "go.file-back": "\u2303\u2318\u2190 / \u2318\u2190",
+      "go.file-forward": "\u2303\u2318\u2192 / \u2318\u2192",
+      "view.preview-window": "\u2325\u2318P",
+      "note.new": "\u2325\u2318N",
+      "view.toggle-sidebar": "\u2325\u2318S",
+      "view.toggle-inspector": "\u2325\u2318I",
+      "nav.back": "\u2318[",
+      "nav.forward": "\u2318]",
+      "help.shortcuts": "\u2325\u2318K",
+      "go.quick-open": "\u2318P",
+      "settings.open": "\u2318,",
+      "project.new": "\u21e7\u2318N",
+      "library.add-paper": "\u21e7\u2318A",
+      "project.open": "\u2318O",
+      "version.save": "\u2318S",
+      "export.pdf": "\u21e7\u2318E",
+      "search.palette": "\u2318K",
+      "search.contextual": "\u2318F",
+      "go.library": "\u23181",
+      "go.reading": "\u23182",
+      "go.notes": "\u23183",
+      "go.manuscript": "\u23184",
+      "go.frontmatter": "\u23185",
+      "go.citations": "\u23186",
+      "go.history": "\u23187",
+      "go.export": "\u23188",
+      "go.all-projects": "\u21e7\u2318P",
+      "window.close": "\u2318W",
+      "view.zoom-in": "\u2318+",
+      "view.zoom-out": "\u2318\u2212",
+      "view.zoom-reset": "\u23180"
+    },
+    "keyLabels": {
+      "mod": "\u2318",
+      "alt": "\u2325",
+      "enter": "\u21a9",
+      "shiftEnter": "\u21e7\u21a9",
+      "altEnter": "\u2325\u21a9",
+      "modEnter": "\u2318\u21a9",
+      "tab": "\u21e5",
+      "delete": "\u232b",
+      "trash": "\u2318\u232b",
+      "nextPaper": "\u2303\u21e5",
+      "prevPaper": "\u2303\u21e7\u21e5",
+      "zoomIn": "\u2318+",
+      "zoomOut": "\u2318\u2212",
+      "cut": "\u2318X",
+      "copy": "\u2318C",
+      "paste": "\u2318V",
+      "selectAll": "\u2318A",
+      "undo": "\u2318Z",
+      "redo": "\u21e7\u2318Z",
+      "bold": "\u2318B",
+      "italic": "\u2318I",
+      "figure": "\u21e7\u2318G",
+      "comment": "\u2318/",
+      "quickFix": "\u2318.",
+      "spelling": "\u2318;",
+      "headingFirst": "\u2325\u23181",
+      "headingLast": "\u2325\u23184",
+      "moveUp": "\u2325\u2191",
+      "moveDown": "\u2325\u2193"
+    },
+    "events": [
+      {
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "target": "input",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "target": "editor",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "target": "input",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "target": "editor",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "target": "input",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "target": "editor",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "target": "input",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "target": "editor",
+        "expect": null
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "BracketLeft",
+        "key": "[",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "Digit5",
+        "key": "[",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "BracketRight",
+        "key": "]",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "Digit6",
+        "key": "]",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Equal",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "BracketRight",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Equal",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Minus",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Slash",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Minus",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Slash",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "q",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyO",
+        "key": "O",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyP",
+        "key": "p",
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": null
+      },
+      {
+        "code": "KeyK",
+        "key": "\u02da",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": "help.shortcuts"
+      },
+      {
+        "code": "KeyS",
+        "key": "\u00df",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "code": "KeyP",
+        "key": "\u03c0",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": "view.preview-window"
+      },
+      {
+        "code": "BracketLeft",
+        "key": "[",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "nav.back"
+      },
+      {
+        "code": "BracketRight",
+        "key": "]",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "nav.forward"
+      },
+      {
+        "code": "Digit5",
+        "key": "[",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": "nav.back"
+      },
+      {
+        "code": "Digit6",
+        "key": "]",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": "nav.forward"
+      },
+      {
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "div",
+        "expect": "go.file-back"
+      },
+      {
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "div",
+        "expect": "go.file-forward"
+      },
+      {
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "input",
+        "expect": null
+      },
+      {
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "editor",
+        "expect": null
+      },
+      {
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "editor",
+        "expect": "go.file-back"
+      },
+      {
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "metaKey": true,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "target": "editor",
+        "expect": "go.file-forward"
+      }
+    ]
+  },
+  "windows": {
+    "shortcuts": {
+      "go.file-back": "Alt+Shift+\u2190",
+      "go.file-forward": "Alt+Shift+\u2192",
+      "view.preview-window": "Alt+P",
+      "note.new": "Alt+N",
+      "view.toggle-sidebar": "Alt+S",
+      "view.toggle-inspector": "Alt+I",
+      "nav.back": "Alt+\u2190",
+      "nav.forward": "Alt+\u2192",
+      "help.shortcuts": "Alt+K",
+      "view.fullscreen": "F11",
+      "go.quick-open": "Ctrl+P",
+      "settings.open": "Ctrl+,",
+      "project.new": "Ctrl+Shift+N",
+      "library.add-paper": "Ctrl+Shift+A",
+      "project.open": "Ctrl+O",
+      "version.save": "Ctrl+S",
+      "export.pdf": "Ctrl+Shift+E",
+      "search.palette": "Ctrl+K",
+      "search.contextual": "Ctrl+F",
+      "go.library": "Ctrl+1",
+      "go.reading": "Ctrl+2",
+      "go.notes": "Ctrl+3",
+      "go.manuscript": "Ctrl+4",
+      "go.frontmatter": "Ctrl+5",
+      "go.citations": "Ctrl+6",
+      "go.history": "Ctrl+7",
+      "go.export": "Ctrl+8",
+      "go.all-projects": "Ctrl+Shift+P",
+      "window.close": "Ctrl+W",
+      "view.zoom-in": "Ctrl++",
+      "view.zoom-out": "Ctrl+-",
+      "view.zoom-reset": "Ctrl+0"
+    },
+    "keyLabels": {
+      "mod": "Ctrl",
+      "alt": "Alt",
+      "enter": "Enter",
+      "shiftEnter": "Shift+Enter",
+      "altEnter": "Alt+Enter",
+      "modEnter": "Ctrl+Enter",
+      "tab": "Tab",
+      "delete": "Backspace",
+      "trash": "Delete",
+      "nextPaper": "Ctrl+Tab",
+      "prevPaper": "Ctrl+Shift+Tab",
+      "zoomIn": "Ctrl++",
+      "zoomOut": "Ctrl+-",
+      "cut": "Ctrl+X",
+      "copy": "Ctrl+C",
+      "paste": "Ctrl+V",
+      "selectAll": "Ctrl+A",
+      "undo": "Ctrl+Z",
+      "redo": "Ctrl+Y",
+      "bold": "Ctrl+B",
+      "italic": "Ctrl+I",
+      "figure": "Ctrl+Shift+G",
+      "comment": "Ctrl+/",
+      "quickFix": "Ctrl+.",
+      "spelling": "Ctrl+;",
+      "headingFirst": "Alt+1",
+      "headingLast": "Alt+4",
+      "moveUp": "Alt+\u2191",
+      "moveDown": "Alt+\u2193"
+    },
+    "events": [
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "F11",
+        "key": "F11",
+        "expect": "view.fullscreen"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "F11",
+        "key": "F11",
+        "expect": "view.fullscreen"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Equal",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "BracketRight",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Equal",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Minus",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Slash",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Minus",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Slash",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": null
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Equal",
+        "key": "=",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "Equal",
+        "key": "+",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "BracketRight",
+        "key": "+",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "Slash",
+        "key": "-",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-out"
+      },
+      {
+        "code": "Minus",
+        "key": "\u00df",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      }
+    ]
+  },
+  "linux": {
+    "shortcuts": {
+      "go.file-back": "Alt+Shift+\u2190",
+      "go.file-forward": "Alt+Shift+\u2192",
+      "view.preview-window": "Alt+P",
+      "note.new": "Alt+N",
+      "view.toggle-sidebar": "Alt+S",
+      "view.toggle-inspector": "Alt+I",
+      "nav.back": "Alt+\u2190",
+      "nav.forward": "Alt+\u2192",
+      "help.shortcuts": "Alt+K",
+      "view.fullscreen": "F11",
+      "go.quick-open": "Ctrl+P",
+      "settings.open": "Ctrl+,",
+      "project.new": "Ctrl+Shift+N",
+      "library.add-paper": "Ctrl+Shift+A",
+      "project.open": "Ctrl+O",
+      "version.save": "Ctrl+S",
+      "export.pdf": "Ctrl+Shift+E",
+      "search.palette": "Ctrl+K",
+      "search.contextual": "Ctrl+F",
+      "go.library": "Ctrl+1",
+      "go.reading": "Ctrl+2",
+      "go.notes": "Ctrl+3",
+      "go.manuscript": "Ctrl+4",
+      "go.frontmatter": "Ctrl+5",
+      "go.citations": "Ctrl+6",
+      "go.history": "Ctrl+7",
+      "go.export": "Ctrl+8",
+      "go.all-projects": "Ctrl+Shift+P",
+      "window.close": "Ctrl+W",
+      "view.zoom-in": "Ctrl++",
+      "view.zoom-out": "Ctrl+-",
+      "view.zoom-reset": "Ctrl+0"
+    },
+    "keyLabels": {
+      "mod": "Ctrl",
+      "alt": "Alt",
+      "enter": "Enter",
+      "shiftEnter": "Shift+Enter",
+      "altEnter": "Alt+Enter",
+      "modEnter": "Ctrl+Enter",
+      "tab": "Tab",
+      "delete": "Backspace",
+      "trash": "Delete",
+      "nextPaper": "Ctrl+Tab",
+      "prevPaper": "Ctrl+Shift+Tab",
+      "zoomIn": "Ctrl++",
+      "zoomOut": "Ctrl+-",
+      "cut": "Ctrl+X",
+      "copy": "Ctrl+C",
+      "paste": "Ctrl+V",
+      "selectAll": "Ctrl+A",
+      "undo": "Ctrl+Z",
+      "redo": "Ctrl+Y",
+      "bold": "Ctrl+B",
+      "italic": "Ctrl+I",
+      "figure": "Ctrl+Shift+G",
+      "comment": "Ctrl+/",
+      "quickFix": "Ctrl+.",
+      "spelling": "Ctrl+;",
+      "headingFirst": "Alt+1",
+      "headingLast": "Alt+4",
+      "moveUp": "Alt+\u2191",
+      "moveDown": "Alt+\u2193"
+    },
+    "events": [
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "go.file-back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": true,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "go.file-forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "view.preview-window"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyN",
+        "key": "n",
+        "expect": "note.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "view.toggle-sidebar"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyI",
+        "key": "i",
+        "expect": "view.toggle-inspector"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "expect": "nav.back"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "ArrowRight",
+        "key": "ArrowRight",
+        "expect": "nav.forward"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": true,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "help.shortcuts"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "F11",
+        "key": "F11",
+        "expect": "view.fullscreen"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "F11",
+        "key": "F11",
+        "expect": "view.fullscreen"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "p",
+        "expect": "go.quick-open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Comma",
+        "key": ",",
+        "expect": "settings.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyN",
+        "key": "N",
+        "expect": "project.new"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyA",
+        "key": "A",
+        "expect": "library.add-paper"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyO",
+        "key": "o",
+        "expect": "project.open"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyS",
+        "key": "s",
+        "expect": "version.save"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyE",
+        "key": "E",
+        "expect": "export.pdf"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyK",
+        "key": "k",
+        "expect": "search.palette"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyF",
+        "key": "f",
+        "expect": "search.contextual"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit1",
+        "key": "1",
+        "expect": "go.library"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit2",
+        "key": "2",
+        "expect": "go.reading"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit3",
+        "key": "3",
+        "expect": "go.notes"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit4",
+        "key": "4",
+        "expect": "go.manuscript"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit5",
+        "key": "5",
+        "expect": "go.frontmatter"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit6",
+        "key": "6",
+        "expect": "go.citations"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit7",
+        "key": "7",
+        "expect": "go.history"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit8",
+        "key": "8",
+        "expect": "go.export"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "KeyP",
+        "key": "P",
+        "expect": "go.all-projects"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "KeyW",
+        "key": "w",
+        "expect": "window.close"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Equal",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "BracketRight",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Equal",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "=",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadAdd",
+        "key": "+",
+        "expect": "view.zoom-in"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Minus",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Slash",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Minus",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "code": "Slash",
+        "key": "_",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "NumpadSubtract",
+        "key": "-",
+        "expect": "view.zoom-out"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "code": "Digit0",
+        "key": "0",
+        "expect": "view.zoom-reset"
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": false,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": true,
+        "expect": null
+      },
+      {
+        "code": "KeyK",
+        "key": "k",
+        "metaKey": true,
+        "ctrlKey": false,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "ArrowLeft",
+        "key": "ArrowLeft",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyQ",
+        "key": "@",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyE",
+        "key": "\u20ac",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit7",
+        "key": "{",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit8",
+        "key": "[",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit9",
+        "key": "]",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit0",
+        "key": "}",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Minus",
+        "key": "\\",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "BracketRight",
+        "key": "~",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "IntlBackslash",
+        "key": "|",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "Digit2",
+        "key": "\u00b2",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": false,
+        "altKey": false,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "expect": null
+      },
+      {
+        "code": "KeyM",
+        "key": "\u00b5",
+        "metaKey": false,
+        "ctrlKey": true,
+        "altKey": true,
+        "shiftKey": false,
+        "getModifierState": {
+          "altGraph": true
+        },
+        "expect": null
+      },
+      {
+        "code": "Equal",
+        "key": "=",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "Equal",
+        "key": "+",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": true,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "BracketRight",
+        "key": "+",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-in"
+      },
+      {
+        "code": "Slash",
+        "key": "-",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": "view.zoom-out"
+      },
+      {
+        "code": "Minus",
+        "key": "\u00df",
+        "metaKey": false,
+        "ctrlKey": true,
+        "shiftKey": false,
+        "altKey": false,
+        "expect": null
+      }
+    ]
+  }
+}

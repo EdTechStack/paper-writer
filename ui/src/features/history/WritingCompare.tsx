@@ -12,9 +12,9 @@ import { t } from "~/i18n";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { type DiffChangeDto, type DiffFileDto, type HistoryEntry, type RenderedDiffDto } from "~/ipc/client";
 import { rewriteSchemeUrl } from "~/ipc/scheme";
-import { isTextTarget } from "~/shell/actions";
 import { projectById } from "~/shell/stores";
 import { peekWriteSession, previewUrl } from "~/features/write/session";
+import { changeTitle, useChangeKeys } from "./changeKeys";
 import { changeAt, loadRendered, loadSource, scrollTargetFor } from "./compare";
 import { CompareChips } from "./CompareChips";
 import { fmt, pillWords, sideLabel, stepChange, unmarkedParts } from "./model";
@@ -295,17 +295,8 @@ export function WritingCompare(props: WritingCompareProps) {
     move(content, { y: 0 }, "default");
   }
 
-  // J / K (and ⌃⌄ in the pill) while the History view is showing.
-  const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || isTextTarget(e.target)) return;
-    if (document.querySelector("[data-overlay-layer] [role=dialog]")) return;
-    if (e.key === "j" || e.key === "J") go(1);
-    else if (e.key === "k" || e.key === "K") go(-1);
-    else return;
-    e.preventDefault();
-  };
-  document.addEventListener("keydown", onKey);
-  onCleanup(() => document.removeEventListener("keydown", onKey));
+  // Next / previous change (and the pill arrows) while the History view is showing.
+  useChangeKeys(go);
 
   // ── Source ─────────────────────────────────────────────────────────────────
   // A milestone captures every area; Writing's source only lists writing files.
@@ -474,10 +465,22 @@ export function WritingCompare(props: WritingCompareProps) {
             {t("history.writing.changeOf", { current: Math.max(1, current()), total: fmt(changes().length) })}
           </span>
           <span class={s.pillNav}>
-            <button type="button" class={s.pillButton} aria-label={t("history.writing.previousChange")} title={t("history.writing.previousChange")} onClick={() => go(-1)}>
+            <button
+              type="button"
+              class={s.pillButton}
+              aria-label={changeTitle(t("history.writing.previousChange"), -1)}
+              title={changeTitle(t("history.writing.previousChange"), -1)}
+              onClick={() => go(-1)}
+            >
               <PillUp />
             </button>
-            <button type="button" class={s.pillButton} aria-label={t("history.writing.nextChange")} title={t("history.writing.nextChange")} onClick={() => go(1)}>
+            <button
+              type="button"
+              class={s.pillButton}
+              aria-label={changeTitle(t("history.writing.nextChange"), 1)}
+              title={changeTitle(t("history.writing.nextChange"), 1)}
+              onClick={() => go(1)}
+            >
               <PillDown />
             </button>
           </span>

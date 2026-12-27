@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Instant;
 
@@ -62,6 +64,10 @@ pub struct AppState {
     pub paths: Paths,
     pub started: Instant,
     pub settings: RwLock<Settings>,
+    /// Mac menu shortcut accelerators by action id (`None` = no key). Rebuilt from the UI.
+    pub menu_shortcuts: RwLock<BTreeMap<String, Option<String>>>,
+    /// Last `menu_set_shortcuts` call; a stale main-thread rebuild must not win.
+    pub menu_keys_seq: AtomicU64,
     pub profile: RwLock<Profile>,
     /// `app.db`: project registry (+ later the search index).
     pub store: Arc<Store>,
@@ -95,8 +101,12 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(cli: Cli, paths: Paths, store: Store) -> AppResult<Self> {
-        let mut settings: Settings = tw_core::fsutil::read_toml_or_default(&paths.settings()).unwrap_or_default();
+        let (mut settings, dropped) = tw_core::settings::read_settings(&paths.settings());
+        for message in &dropped {
+            tracing::warn!(target: "settings", "{message}");
+        }
         settings.migrate();
+        let menu_shortcuts = crate::menu::initial_menu_keys(&settings.shortcuts);
         let profile: Profile = tw_core::fsutil::read_toml_or_default(&paths.profile()).unwrap_or_default();
         let mut github_config = GithubConfig::production(&paths.data);
         github_config.demo = cli.demo;
@@ -134,6 +144,8 @@ impl AppState {
             paths,
             started: Instant::now(),
             settings: RwLock::new(settings),
+            menu_shortcuts: RwLock::new(menu_shortcuts),
+            menu_keys_seq: AtomicU64::new(0),
             profile: RwLock::new(profile),
             store: Arc::new(store),
             github: Arc::new(github),
@@ -159,11 +171,24 @@ impl AppState {
         self.settings.read().expect("settings lock").clone()
     }
 
+    /// The one way to change settings: hold the write lock through change, file write
+    /// and memory swap. The file is written before memory changes; when the write fails
+    /// both file and memory stay as they were.
+    pub fn update_settings<R>(&self, change: impl FnOnce(&mut Settings) -> AppResult<R>) -> AppResult<R> {
+        let mut guard = self.settings.write().expect("settings lock");
+        let mut next = guard.clone();
+        let result = change(&mut next)?;
+        tw_core::settings::write_settings(&self.paths.settings(), &next)?;
+        *guard = next;
+        Ok(result)
+    }
+
     /// Persist the last finished update check (Settings › General shows it).
     pub fn record_update_check(&self, at: DateTime<Utc>) {
-        let mut settings = self.settings.write().expect("settings lock");
-        settings.general.last_update_check = Some(at.to_rfc3339());
-        if let Err(e) = tw_core::fsutil::write_toml_atomic(&self.paths.settings(), &*settings) {
+        if let Err(e) = self.update_settings(|settings| {
+            settings.general.last_update_check = Some(at.to_rfc3339());
+            Ok(())
+        }) {
             tracing::warn!(error = %e, "could not persist the update check time");
         }
     }
@@ -193,6 +218,31 @@ impl AppState {
 
     pub fn now(&self) -> DateTime<Utc> {
         self.frozen_now().unwrap_or_else(Utc::now)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn failed_settings_write_leaves_memory_unchanged() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
+        let before = state.settings();
+        let config_dir = paths.settings().parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let result = state.update_settings(|settings| {
+            settings.general.show_launch_quote = false;
+            Ok(())
+        });
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(result.is_err(), "write into a read-only config folder fails");
+        assert_eq!(state.settings(), before, "memory stays as it was");
     }
 }
 

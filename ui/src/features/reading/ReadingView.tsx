@@ -13,6 +13,8 @@ import { createVelocityTracker, markZoomSource, move, setInstant } from "~/desig
 import { openPaper } from "~/features/reader";
 import { markMounted } from "~/features/reader/api";
 import { thumbUrl } from "~/features/reader/geometry";
+import { blockedTarget } from "~/features/reader/keyTarget";
+import { matchCommand } from "~/shell/shortcuts";
 import { addedLabel, ago, colorVar, pageOf, quoted, readFor } from "~/features/reader/format";
 import { acquirePaperStore, paperStore } from "~/features/reader/store";
 import { useNarrowWindow } from "~/features/tables/narrow";
@@ -78,6 +80,35 @@ export function ReadingView(props: { route: Route }) {
     onCleanup(() => un?.());
   });
   onMount(() => markMounted("reading"));
+
+  const moveSelected = (delta: 1 | -1, rowKey: string | null): boolean => {
+    const q = queue();
+    if (!q) return false;
+    const rows = showAll() ? q.up_next : q.up_next.slice(0, UP_NEXT_PREVIEW);
+    const key = rowKey ?? selected();
+    const from = rows.findIndex((r) => r.paper.citekey === key);
+    if (from < 0) return false;
+    const to = from + delta;
+    if (to < 0 || to >= rows.length) return true;
+    void reorder(from, to);
+    return true;
+  };
+
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (blockedTarget(e.target)) return;
+      const id = matchCommand(e, "reader");
+      if (id !== "reading.move-up" && id !== "reading.move-down") return;
+      const target = e.target as Element | null;
+      const rowKey =
+        target?.closest?.("[data-next-key]")?.getAttribute("data-next-key") ??
+        document.activeElement?.closest?.("[data-next-key]")?.getAttribute("data-next-key") ??
+        null;
+      if (moveSelected(id === "reading.move-up" ? -1 : 1, rowKey)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
+  });
 
   const current = createMemo(() => {
     const q = queue();
@@ -323,6 +354,7 @@ function UpNext(props: {
               ref={(el) => (els[i()] = el)}
               class={s.nextRow}
               classList={{ [s.nextSelected!]: props.selected === row.paper.citekey, [s.lifted!]: dragging() === i() }}
+              data-next-key={row.paper.citekey}
               tabIndex={0}
               onPointerDown={onDown(i())}
               onClick={() => props.onSelect(row.paper.citekey)}
@@ -334,8 +366,7 @@ function UpNext(props: {
                 if (e.key === "Enter") {
                   markZoomSource(els[i()]!);
                   props.onOpen(row);
-                } else if (e.altKey && e.key === "ArrowUp" && i() > 0) props.onReorder(i(), i() - 1);
-                else if (e.altKey && e.key === "ArrowDown" && i() < props.rows.length - 1) props.onReorder(i(), i() + 1);
+                }
               }}
             >
               <div class={s.num}>{i() + 1}</div>

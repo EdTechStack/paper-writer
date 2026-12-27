@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 /**
  * Margin notes (02A right, 330 wide): one card per highlight on the visible
  * pages ± 1, vertically aligned with its highlight; overlaps are pushed down

@@ -4,7 +4,7 @@ import { t } from "~/i18n";
 import type { SlotContentProps } from "~/shell/slots";
 import { Check, Doc, GridMenu, Plus } from "~/design/icons";
 import type { ProjectSummary } from "~/ipc/client";
-import { SHORTCUTS } from "~/shell/actions";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { router } from "~/shell/router";
 import { now, projects } from "~/shell/stores";
 import { openProject } from "./actions";
@@ -159,7 +159,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <GridMenu color="var(--c-text-3)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.allProjects")}</span>
-          <Kbd keys={SHORTCUTS["go.all-projects"]!} />
+          <Show when={SHORTCUTS["go.all-projects"]}>{(keys) => <Kbd keys={keys()} />}</Show>
         </div>
         <div
           id={rowId("new-project")}
@@ -173,7 +173,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <Plus size={16} color="var(--c-accent)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.newProject")}</span>
-          <Kbd keys={SHORTCUTS["project.new"]!} />
+          <Show when={SHORTCUTS["project.new"]}>{(keys) => <Kbd keys={keys()} />}</Show>
         </div>
       </div>
     </div>

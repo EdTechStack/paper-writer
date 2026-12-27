@@ -84,8 +84,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
     let out = Ok(Bootstrap {
         profile: state.profile(),
         settings: state.settings(),
-        // LATER(issue-13): slice `native` fills this from `[shortcuts]`.
-        shortcuts: Default::default(),
+        shortcuts: tw_core::settings::readable_shortcuts(&state.settings().shortcuts),
         recent_project: state.store.recent_project()?,
         components: crate::commands::components::overview(&state),
         github: state.github.account(),

@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS, matchCommand } from "~/shell/shortcuts";
 /**
  * The reader (02A Paper / 02B Highlights / 02C zoomed): full window (no app
  * sidebar), a 64 px toolbar with the paper title (popup + "‹ 1 of N ›" when
@@ -25,6 +25,7 @@ import { closeCurrentPaper, markMounted, openList, savedView, saveView, setActiv
 import { FindBar } from "./FindBar";
 import { pageOf } from "./format";
 import { clampZoom, stepZoom, type Insets } from "./geometry";
+import { blockedTarget, plainEvent } from "./keyTarget";
 import { HighlightsView } from "./HighlightsView";
 import { MarginNotes, MARGIN_WIDTH, MissingMarginNotes } from "./MarginNotes";
 import { choosePdfFile, downloadAgain, sourceLabel } from "./missingPdf";
@@ -146,7 +147,14 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
 
   const doQuote = (h: HighlightDto) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, text: h.text });
 
-  // Actions while mounted: ⌘F find, ⌘W closes the current paper (3b: citing happens in the editor, no Cite here).
+  const zoomCommand = (id: "view.zoom-in" | "view.zoom-out" | "view.zoom-reset") => {
+    state.springNextZoom();
+    if (id === "view.zoom-in") state.setZoom((z) => stepZoom(z, 1));
+    else if (id === "view.zoom-out") state.setZoom((z) => stepZoom(z, -1));
+    else state.setZoom(1);
+  };
+
+  // Actions while mounted: find, close paper, and the reader's own zoom.
   onMount(() => {
     const offs = [
       registerAction("search.contextual", () => {
@@ -154,17 +162,36 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
         state.setFind((f) => ({ ...f, open: true }));
       }),
       registerAction("window.close", closeCurrentPaper),
+      registerAction("view.zoom-in", () => zoomCommand("view.zoom-in")),
+      registerAction("view.zoom-out", () => zoomCommand("view.zoom-out")),
+      registerAction("view.zoom-reset", () => zoomCommand("view.zoom-reset")),
     ];
     onCleanup(() => offs.forEach((o) => o()));
   });
 
-  // ⌃⇥ / ⌃⇧⇥: next / previous open paper (also from text fields and the Highlights view).
+  // Next / previous open paper (also from text fields with a modifier key and
+  // the Highlights view) and zoom; both ask the command map at each key press.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !e.ctrlKey || e.metaKey || e.altKey || (openList()?.citekeys.length ?? 0) < 2) return;
-      e.preventDefault();
-      e.stopPropagation();
-      stepPaper(e.shiftKey ? -1 : 1);
+      if (e.defaultPrevented) return;
+      const id = matchCommand(e, "reader");
+      if (id === "reader.next-paper" || id === "reader.previous-paper") {
+        if (plainEvent(e) && blockedTarget(e.target)) return;
+        if ((openList()?.citekeys.length ?? 0) < 2) return;
+        e.preventDefault();
+        e.stopPropagation();
+        stepPaper(id === "reader.next-paper" ? 1 : -1);
+        return;
+      }
+      if (
+        (id === "view.zoom-in" || id === "view.zoom-out" || id === "view.zoom-reset") &&
+        props.mode() === "paper" &&
+        !blockedTarget(e.target)
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        zoomCommand(id);
+      }
     };
     window.addEventListener("keydown", onKey, true);
     onCleanup(() => window.removeEventListener("keydown", onKey, true));
@@ -186,17 +213,12 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
     onCleanup(() => window.removeEventListener("keydown", onKey));
   });
 
-  // Keyboard: pages, zoom (⌘+ / ⌘− / ⌘0).
+  // Keyboard: fixed page keys and Esc. Zoom and paper switching come from the map.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || isTextTarget(e.target) || props.mode() !== "paper") return;
-      const mod = e.metaKey || e.ctrlKey;
-      if (mod && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) state.springNextZoom();
-      if (mod && (e.key === "=" || e.key === "+")) state.setZoom((z) => stepZoom(z, 1));
-      else if (mod && e.key === "-") state.setZoom((z) => stepZoom(z, -1));
-      else if (mod && e.key === "0") state.setZoom(1);
-      else if (mod || e.altKey) return;
-      else if (e.key === "ArrowRight" || e.key === "PageDown") state.goTo(state.page() + 1);
+      if (e.defaultPrevented || blockedTarget(e.target) || props.mode() !== "paper") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "ArrowRight" || e.key === "PageDown") state.goTo(state.page() + 1);
       else if (e.key === "ArrowLeft" || e.key === "PageUp") state.goTo(state.page() - 1);
       else if (e.key === "Escape" && state.find().open) state.setFind((f) => ({ ...f, open: false, hits: [] }));
       else return;
@@ -365,8 +387,8 @@ function PaperColumn(props: {
           onOut: () => props.state.setZoom((z) => stepZoom(z, -1)),
           onIn: () => props.state.setZoom((z) => stepZoom(z, 1)),
           onSet: (p) => props.state.setZoom(clampZoom(p / 100)),
-          outLabel: t("research.zoomOut2", { zoomOut: KEY_LABELS.zoomOut }),
-          inLabel: t("research.zoomIn2", { zoomIn: KEY_LABELS.zoomIn }),
+          outLabel: KEY_LABELS.zoomOut ? t("research.zoomOut2", { zoomOut: KEY_LABELS.zoomOut }) : t("research.zoomOut"),
+          inLabel: KEY_LABELS.zoomIn ? t("research.zoomIn2", { zoomIn: KEY_LABELS.zoomIn }) : t("research.zoomIn"),
         }}
       />
       <Show when={!props.doc.has_text}>

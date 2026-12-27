@@ -6,7 +6,7 @@
  * Math, comments and verbatim bodies never trigger it (`latex/context.ts`).
  */
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { BibPackage } from "~/features/research/format";
 import type { CiteCandidate } from "~/ipc/client";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";

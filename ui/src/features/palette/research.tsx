@@ -16,7 +16,7 @@ import { router } from "~/shell/router";
 import { Matched, paletteIcon } from "./Highlight";
 import { registerPaletteSection, type PaletteRowProps, type RunOptions } from "./sections";
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import s from "./CommandPalette.module.css";
 
 // ── Ids ─────────────────────────────────────────────────────────────────────

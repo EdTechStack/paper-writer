@@ -8,7 +8,7 @@ import { createMemo, createSignal, Show, type JSX } from "solid-js";
 import { MenuPopover, type MenuEntry } from "~/components";
 import { CompareArrow, ChevronDown } from "~/design/icons";
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { HistoryEntry } from "~/ipc/client";
 import { baseOptions, sideLabel } from "./model";
 import s from "./CompareChips.module.css";

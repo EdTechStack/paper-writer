@@ -1,14 +1,11 @@
 /**
- * The keyboard map: the ONE source for shortcut bindings, their display and the
- * Help › Keyboard Shortcuts sheet (12A, Windows 16D). `actions.ts` dispatches from
- * it, the sidebar shows `SHORTCUTS`, the sheet lists `shortcutGroups()`.
- *
- * A binding is `<modifier combo> → action id`; the app menu (`menu.rs`) uses the
- * same ids and accelerators. No other file writes a shortcut by hand: labels come
- * from `SHORTCUTS` or `KEY_LABELS`, so they read right on every platform.
+ * The keyboard map: the ONE list of commands (`COMMANDS`), their standard keys
+ * as key text and the shortcut formatting. Issue 13: changeable commands use
+ * `SHORTCUTS`/`KEY_LABELS` from `shortcuts.ts` (a Solid store); fixed keys and
+ * the editor library's keys are locked entries here.
  */
 import { t } from "~/i18n";
-import { isMac } from "~/lib/platform";
+import { isMac, type Platform } from "~/lib/platform";
 import type { ProjectView } from "./router";
 
 /** The Edit menu off the Mac; each one presses its key in the focused field. */
@@ -74,142 +71,227 @@ export type Combo = {
   alt?: boolean;
   /** Without the primary modifier (⌘ on the Mac, Ctrl elsewhere), e.g. Alt+N or F11. */
   bare?: boolean;
-  /** macOS ⌃ together with ⌘ (`true`), or explicitly without it (`false`); unset = either. */
+  /** macOS ⌃ together with ⌘ (`true`), or explicitly without it (`false`). */
   ctrl?: boolean;
-  /** Only when focus is not in a text field or the editor (⌘← / ⌘→ keep their line meaning there). */
-  outsideText?: boolean;
 };
 
-type Binding = readonly [Combo, ActionId];
+export type ShortcutGroup = "general" | "navigation" | "writing" | "research" | "history";
 
-/** Letters match by character with their physical code as fallback (⌥⌘K reports ˚ on some layouts). */
-const letter = (ch: string, extra: Partial<Combo> = {}): Combo => ({
-  key: ch,
-  code: `Key${ch.toUpperCase()}`,
-  ...extra,
+// ── Commands (Issue 13) ──────────────────────────────────────────────────────
+/** Where a command works. Two commands meet when their places are equal or one is `everywhere`; `editor` and `notes` never meet. */
+export type CommandPlace = "everywhere" | "editor" | "notes" | "reader" | "history";
+export type CommandGroup = ShortcutGroup;
+export type CommandDefaults = Partial<Record<Platform, readonly string[]>>;
+
+export type Command = {
+  id: string;
+  label: string;
+  /** Short name on the keyboard picture; at most about 11 characters. */
+  short: string;
+  group: CommandGroup;
+  place: CommandPlace;
+  /** Standard keys per platform as key text (`mod+shift+e`); empty = no standard key. */
+  defaults: CommandDefaults;
+  /** Fixed key: shown in the list and on the keyboard, never changed. */
+  locked?: boolean;
+  /** Mac only: extra ⌃ must not be held (the dev Perf HUD is ⌃⌥⌘P). */
+  exactCtrl?: boolean;
+  /** Mac only: these standard keys match only outside text fields and the editor (⌘← / ⌘→). */
+  outsideText?: CommandDefaults;
+};
+
+const on = (mac: readonly string[] = [], pc: readonly string[] = []): CommandDefaults => ({
+  mac,
+  windows: pc,
+  linux: pc,
 });
+const pcDefaults = (keys: readonly string[]): CommandDefaults => on([], keys);
+const macDefaults = (keys: readonly string[]): CommandDefaults => on(keys, []);
+const both = (keys: readonly string[]): CommandDefaults => on(keys, keys);
+const none = (): CommandDefaults => on();
 
-// Order matters for display: the first binding of an action is the primary one.
+/** Every command of the app, the editor, the reader and History. The one key map. */
+export const COMMANDS: readonly Command[] = [
+  // ── General ────────────────────────────────────────────────────────────────
+  { id: "search.palette", label: t("shell.shortcuts.row.searchEverything"), short: "Search", group: "general", place: "everywhere", defaults: both(["mod+k"]) },
+  { id: "search.contextual", label: t("shell.shortcuts.row.find"), short: "Find", group: "general", place: "everywhere", defaults: both(["mod+f"]) },
+  { id: "project.new", label: t("shell.shortcuts.row.newProject"), short: "New project", group: "general", place: "everywhere", defaults: both(["mod+shift+n"]) },
+  { id: "project.open", label: t("shell.shortcuts.row.open"), short: "Open", group: "general", place: "everywhere", defaults: both(["mod+o"]) },
+  { id: "project.import-overleaf", label: t("menu.project.import-overleaf"), short: "Overleaf", group: "general", place: "everywhere", defaults: none() },
+  { id: "settings.open", label: t("shell.shortcuts.row.settings"), short: "Settings", group: "general", place: "everywhere", defaults: both(["mod+,"]) },
+  { id: "help.shortcuts", label: t("shell.shortcuts.row.shortcuts"), short: "Shortcuts", group: "general", place: "everywhere", defaults: on(["mod+alt+k"], ["alt+k"]) },
+  { id: "window.close", label: t("shell.shortcuts.row.close"), short: "Close", group: "general", place: "everywhere", defaults: both(["mod+w"]) },
+  { id: "app.check-updates", label: t("menu.app.check-updates"), short: "Updates", group: "general", place: "everywhere", defaults: none() },
+  { id: "app.about", label: t("menu.app.about"), short: "About", group: "general", place: "everywhere", defaults: none() },
+  { id: "help.open", label: t("menu.help.open"), short: "Help", group: "general", place: "everywhere", defaults: none() },
+  { id: "help.typst-basics", label: t("menu.help.typst-basics"), short: "Typst help", group: "general", place: "everywhere", defaults: none() },
+  { id: "help.latex-basics", label: t("menu.help.latex-basics"), short: "LaTeX help", group: "general", place: "everywhere", defaults: none() },
+  { id: "help.report-bug", label: t("menu.help.report-bug"), short: "Report bug", group: "general", place: "everywhere", defaults: none() },
+  { id: "help.discussions", label: t("menu.help.discussions"), short: "Discuss", group: "general", place: "everywhere", defaults: none() },
 
-/** The same keys everywhere: ⌘X on the Mac is Ctrl+X on Windows and Linux. */
-const COMMON: readonly Binding[] = [
-  [letter("p"), "go.quick-open"],
-  [{ key: "," }, "settings.open"],
-  [letter("n", { shift: true }), "project.new"],
-  [letter("a", { shift: true }), "library.add-paper"],
-  [letter("o"), "project.open"],
-  [letter("s"), "version.save"],
-  [letter("e", { shift: true }), "export.pdf"],
-  [letter("k"), "search.palette"],
-  [letter("f"), "search.contextual"],
-  [{ code: "Digit1" }, "go.library"],
-  [{ code: "Digit2" }, "go.reading"],
-  [{ code: "Digit3" }, "go.notes"],
-  [{ code: "Digit4" }, "go.manuscript"],
-  [{ code: "Digit5" }, "go.frontmatter"],
-  [{ code: "Digit6" }, "go.citations"],
-  [{ code: "Digit7" }, "go.history"],
-  [{ code: "Digit8" }, "go.export"],
-  [letter("p", { shift: true }), "go.all-projects"],
-  [letter("w"), "window.close"],
-  // Zoom by character: + = − _ 0 on every layout (US ⌘+ = ⇧⌘=, QWERTZ ⌘+ = ⌘+).
-  [{ key: "+" }, "view.zoom-in"],
-  [{ key: "=" }, "view.zoom-in"],
-  [{ code: "NumpadAdd" }, "view.zoom-in"],
-  [{ key: "-" }, "view.zoom-out"],
-  [{ key: "_" }, "view.zoom-out"],
-  [{ code: "NumpadSubtract" }, "view.zoom-out"],
-  [{ code: "Digit0" }, "view.zoom-reset"],
+  // ── Navigation ─────────────────────────────────────────────────────────────
+  { id: "nav.back", label: t("shell.action.back"), short: "Back", group: "navigation", place: "everywhere", defaults: on(["mod+["], ["alt+left"]) },
+  { id: "nav.forward", label: t("shell.action.forward"), short: "Forward", group: "navigation", place: "everywhere", defaults: on(["mod+]"], ["alt+right"]) },
+  {
+    id: "go.file-back", label: t("shell.action.fileBack"), short: "File ←", group: "navigation", place: "everywhere",
+    defaults: on(["mod+ctrl+left"], ["alt+shift+left"]), outsideText: { mac: ["mod+left"] },
+  },
+  {
+    id: "go.file-forward", label: t("shell.action.fileForward"), short: "File →", group: "navigation", place: "everywhere",
+    defaults: on(["mod+ctrl+right"], ["alt+shift+right"]), outsideText: { mac: ["mod+right"] },
+  },
+  { id: "go.quick-open", label: t("shell.action.quickOpen"), short: "Quickly", group: "navigation", place: "everywhere", defaults: both(["mod+p"]) },
+  { id: "go.library", label: t("shell.nav.library"), short: "Library", group: "navigation", place: "everywhere", defaults: both(["mod+1"]) },
+  { id: "go.reading", label: t("shell.nav.reading"), short: "Reading", group: "navigation", place: "everywhere", defaults: both(["mod+2"]) },
+  { id: "go.notes", label: t("shell.nav.notes"), short: "Notes", group: "navigation", place: "everywhere", defaults: both(["mod+3"]) },
+  { id: "go.manuscript", label: t("shell.nav.manuscript"), short: "Manuscript", group: "navigation", place: "everywhere", defaults: both(["mod+4"]) },
+  { id: "go.frontmatter", label: t("shell.nav.frontmatter"), short: "Document", group: "navigation", place: "everywhere", defaults: both(["mod+5"]) },
+  { id: "go.citations", label: t("shell.nav.citations"), short: "Citations", group: "navigation", place: "everywhere", defaults: both(["mod+6"]) },
+  { id: "go.history", label: t("shell.nav.history"), short: "History", group: "navigation", place: "everywhere", defaults: both(["mod+7"]) },
+  { id: "go.export", label: t("shell.nav.export"), short: "Export", group: "navigation", place: "everywhere", defaults: both(["mod+8"]) },
+  { id: "go.all-projects", label: t("shell.action.allProjects"), short: "Projects", group: "navigation", place: "everywhere", defaults: both(["mod+shift+p"]) },
+  { id: "view.toggle-sidebar", label: t("shell.shortcuts.row.sidebar"), short: "Sidebar", group: "navigation", place: "everywhere", defaults: on(["mod+alt+s"], ["alt+s"]) },
+  { id: "view.toggle-inspector", label: t("shell.shortcuts.row.inspector"), short: "Inspector", group: "navigation", place: "everywhere", defaults: on(["mod+alt+i"], ["alt+i"]) },
+  { id: "view.preview-window", label: t("shell.shortcuts.row.previewWindow"), short: "Preview", group: "navigation", place: "everywhere", defaults: on(["mod+alt+p"], ["alt+p"]), exactCtrl: true },
+  { id: "view.fullscreen", label: t("shell.shortcuts.row.fullScreen"), short: "Full screen", group: "navigation", place: "everywhere", defaults: pcDefaults(["f11"]) },
+
+  // ── Writing ────────────────────────────────────────────────────────────────
+  { id: "export.pdf", label: t("shell.shortcuts.row.exportPdf"), short: "Export", group: "writing", place: "everywhere", defaults: both(["mod+shift+e"]) },
+  { id: "editor.bold", label: t("shell.command.bold"), short: "Bold", group: "writing", place: "editor", defaults: both(["mod+b"]) },
+  { id: "editor.italic", label: t("shell.command.italic"), short: "Italic", group: "writing", place: "editor", defaults: both(["mod+i"]) },
+  { id: "editor.heading-1", label: t("shell.command.heading1"), short: "Heading 1", group: "writing", place: "editor", defaults: on(["mod+alt+1"], ["alt+1"]) },
+  { id: "editor.heading-2", label: t("shell.command.heading2"), short: "Heading 2", group: "writing", place: "editor", defaults: on(["mod+alt+2"], ["alt+2"]) },
+  { id: "editor.heading-3", label: t("shell.command.heading3"), short: "Heading 3", group: "writing", place: "editor", defaults: on(["mod+alt+3"], ["alt+3"]) },
+  { id: "editor.heading-4", label: t("shell.command.heading4"), short: "Heading 4", group: "writing", place: "editor", defaults: on(["mod+alt+4"], ["alt+4"]) },
+  { id: "editor.figure", label: t("shell.shortcuts.row.figure"), short: "Figure", group: "writing", place: "editor", defaults: both(["mod+shift+g"]) },
+  { id: "editor.comment", label: t("shell.shortcuts.row.comment"), short: "Comment", group: "writing", place: "editor", defaults: both(["mod+/"]) },
+  { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), short: "Quick fix", group: "writing", place: "editor", defaults: both(["mod+."]) },
+  { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), short: "Spelling", group: "writing", place: "editor", defaults: both(["mod+;"]) },
+  { id: "editor.definition", label: t("shell.shortcuts.row.definition"), short: "Definition", group: "writing", place: "editor", defaults: both(["f12"]) },
+
+  // ── Research ───────────────────────────────────────────────────────────────
+  { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), short: "Add paper", group: "research", place: "everywhere", defaults: both(["mod+shift+a"]) },
+  { id: "library.import-zotero", label: t("menu.library.import-zotero"), short: "Zotero", group: "research", place: "everywhere", defaults: none() },
+  { id: "note.new", label: t("shell.shortcuts.row.newNote"), short: "New note", group: "research", place: "everywhere", defaults: on(["mod+alt+n"], ["alt+n"]) },
+  { id: "view.zoom-in", label: t("shell.action.zoomIn"), short: "Zoom in", group: "research", place: "everywhere", defaults: both(["mod++", "mod+=", "mod+numpadadd"]) },
+  { id: "view.zoom-out", label: t("shell.action.zoomOut"), short: "Zoom out", group: "research", place: "everywhere", defaults: both(["mod+-", "mod+_", "mod+numpadsubtract"]) },
+  { id: "view.zoom-reset", label: t("shell.action.actualSize"), short: "100 %", group: "research", place: "everywhere", defaults: both(["mod+0"]) },
+  { id: "reader.go-to-page", label: t("shell.shortcuts.row.goToPage"), short: "Page", group: "research", place: "reader", defaults: both(["g"]) },
+  { id: "reader.note", label: t("shell.command.readerNote"), short: "Note", group: "research", place: "reader", defaults: both(["n"]) },
+  { id: "reader.quote", label: t("shell.command.readerQuote"), short: "Quote", group: "research", place: "reader", defaults: both(["q"]) },
+  { id: "reader.highlight-1", label: t("shell.command.highlightYellow"), short: "Color 1", group: "research", place: "reader", defaults: both(["1"]) },
+  { id: "reader.highlight-2", label: t("shell.command.highlightGreen"), short: "Color 2", group: "research", place: "reader", defaults: both(["2"]) },
+  { id: "reader.highlight-3", label: t("shell.command.highlightBlue"), short: "Color 3", group: "research", place: "reader", defaults: both(["3"]) },
+  { id: "reader.highlight-4", label: t("shell.command.highlightPink"), short: "Color 4", group: "research", place: "reader", defaults: both(["4"]) },
+  { id: "reader.next-paper", label: t("shell.command.nextPaper"), short: "Next paper", group: "research", place: "reader", defaults: on(["ctrl+tab"], ["mod+tab"]) },
+  { id: "reader.previous-paper", label: t("shell.command.previousPaper"), short: "Prev paper", group: "research", place: "reader", defaults: on(["ctrl+shift+tab"], ["mod+shift+tab"]) },
+  { id: "reading.move-up", label: t("shell.command.moveUpQueue"), short: "Move up", group: "research", place: "reader", defaults: both(["alt+up"]) },
+  { id: "reading.move-down", label: t("shell.command.moveDownQueue"), short: "Move down", group: "research", place: "reader", defaults: both(["alt+down"]) },
+
+  // ── History ────────────────────────────────────────────────────────────────
+  { id: "version.save", label: t("shell.shortcuts.row.saveMilestone"), short: "Milestone", group: "history", place: "everywhere", defaults: both(["mod+s"]) },
+  { id: "backup.now", label: t("shell.action.backupNow"), short: "Back up", group: "history", place: "everywhere", defaults: none() },
+  { id: "history.compare-last", label: t("shell.action.compareLast"), short: "Compare", group: "history", place: "everywhere", defaults: none() },
+  { id: "history.restore", label: t("shell.command.restoreVersion"), short: "Restore", group: "history", place: "everywhere", defaults: none() },
+  { id: "history.next-change", label: t("shell.command.nextChange"), short: "Next change", group: "history", place: "history", defaults: both(["j"]) },
+  { id: "history.previous-change", label: t("shell.command.previousChange"), short: "Prev change", group: "history", place: "history", defaults: both(["k"]) },
+
+  // ── Fixed: typing keys ─────────────────────────────────────────────────────
+  { id: "key.enter", label: t("shell.command.newLine"), short: "New line", group: "general", place: "everywhere", defaults: both(["enter", "shift+enter"]), locked: true },
+  { id: "key.tab", label: t("shell.command.tabKey"), short: "Tab", group: "general", place: "everywhere", defaults: both(["tab", "shift+tab"]), locked: true },
+  { id: "key.escape", label: t("shell.command.escapeKey"), short: "Esc", group: "general", place: "everywhere", defaults: both(["escape"]), locked: true },
+  { id: "key.backspace", label: t("shell.command.backspaceKey"), short: "Delete", group: "general", place: "everywhere", defaults: on(["backspace", "shift+backspace", "ctrl+h"], ["backspace", "shift+backspace"]), locked: true },
+  { id: "key.delete", label: t("shell.command.deleteKey"), short: "Del →", group: "general", place: "everywhere", defaults: on(["delete", "ctrl+d"], ["delete"]), locked: true },
+  { id: "key.space", label: t("shell.command.spaceKey"), short: "Space", group: "general", place: "everywhere", defaults: both(["space"]), locked: true },
+  { id: "key.left", label: t("shell.command.moveLeft"), short: "Left", group: "general", place: "everywhere", defaults: on(["left", "ctrl+b"], ["left"]), locked: true },
+  { id: "key.right", label: t("shell.command.moveRight"), short: "Right", group: "general", place: "everywhere", defaults: on(["right", "ctrl+f"], ["right"]), locked: true },
+  { id: "key.up", label: t("shell.command.moveUp"), short: "Up", group: "general", place: "everywhere", defaults: on(["up", "ctrl+p"], ["up"]), locked: true },
+  { id: "key.down", label: t("shell.command.moveDown"), short: "Down", group: "general", place: "everywhere", defaults: on(["down", "ctrl+n"], ["down"]), locked: true },
+  { id: "key.home", label: t("shell.command.lineStart"), short: "Start", group: "general", place: "everywhere", defaults: on(["home", "ctrl+a"], ["home"]), locked: true },
+  { id: "key.end", label: t("shell.command.lineEnd"), short: "End", group: "general", place: "everywhere", defaults: on(["end", "ctrl+e"], ["end"]), locked: true },
+  { id: "key.pageup", label: t("shell.command.pageUp"), short: "Page up", group: "general", place: "everywhere", defaults: both(["pageup"]), locked: true },
+  { id: "key.pagedown", label: t("shell.command.pageDown"), short: "Page down", group: "general", place: "everywhere", defaults: on(["pagedown", "ctrl+v"], ["pagedown"]), locked: true },
+  { id: "editor.cite", label: t("shell.shortcuts.row.cite"), short: "Cite", group: "writing", place: "editor", defaults: both(["@"]), locked: true },
+  { id: "reader.quick-look", label: t("shell.shortcuts.row.quickLook"), short: "Open", group: "research", place: "reader", defaults: on(["enter", "space"], ["enter"]), locked: true },
+
+  // ── Fixed: standard editing ────────────────────────────────────────────────
+  { id: "edit.undo", label: t("menu.edit.undo"), short: "Undo", group: "general", place: "everywhere", defaults: both(["mod+z"]), locked: true },
+  { id: "edit.redo", label: t("menu.edit.redo"), short: "Redo", group: "general", place: "everywhere", defaults: on(["mod+shift+z"], ["mod+y", "mod+shift+z"]), locked: true },
+  { id: "edit.cut", label: t("menu.edit.cut"), short: "Cut", group: "general", place: "everywhere", defaults: both(["mod+x"]), locked: true },
+  { id: "edit.copy", label: t("menu.edit.copy"), short: "Copy", group: "general", place: "everywhere", defaults: both(["mod+c"]), locked: true },
+  { id: "edit.paste", label: t("menu.edit.paste"), short: "Paste", group: "general", place: "everywhere", defaults: both(["mod+v"]), locked: true },
+  { id: "edit.select-all", label: t("menu.edit.select-all"), short: "All", group: "general", place: "everywhere", defaults: both(["mod+a"]), locked: true },
+
+  // ── Fixed: system keys ─────────────────────────────────────────────────────
+  { id: "app.quit", label: t("shell.command.quit"), short: "Quit", group: "general", place: "everywhere", defaults: on(["mod+q"], ["alt+f4"]), locked: true },
+  { id: "app.hide", label: t("shell.command.hide"), short: "Hide", group: "general", place: "everywhere", defaults: macDefaults(["mod+h"]), locked: true },
+  { id: "system.switch-app", label: t("shell.command.switchApp"), short: "Switch app", group: "general", place: "everywhere", defaults: on(["mod+tab"], ["alt+tab"]), locked: true },
+  { id: "system.log-out", label: t("shell.command.logOut"), short: "Log out", group: "general", place: "everywhere", defaults: macDefaults(["mod+shift+q"]), locked: true },
+  { id: "window.minimize", label: t("shell.command.minimize"), short: "Minimize", group: "general", place: "everywhere", defaults: macDefaults(["mod+m"]), locked: true },
+  { id: "window.maximize", label: t("shell.command.maximize"), short: "Maximize", group: "general", place: "everywhere", defaults: none(), locked: true },
+
+  // ── Fixed: editor library (CodeMirror keymaps, per system) ─────────────────
+  { id: "cm.previous-token", label: t("shell.command.previousToken"), short: "Token ←", group: "writing", place: "editor", defaults: macDefaults(["ctrl+left", "ctrl+shift+left"]), locked: true },
+  { id: "cm.next-token", label: t("shell.command.nextToken"), short: "Token →", group: "writing", place: "editor", defaults: macDefaults(["ctrl+right", "ctrl+shift+right"]), locked: true },
+  { id: "cm.word-left", label: t("shell.command.wordLeft"), short: "Word left", group: "writing", place: "editor", defaults: on(["alt+left", "alt+shift+left"], ["mod+left", "mod+shift+left"]), locked: true },
+  { id: "cm.word-right", label: t("shell.command.wordRight"), short: "Word right", group: "writing", place: "editor", defaults: on(["alt+right", "alt+shift+right"], ["mod+right", "mod+shift+right"]), locked: true },
+  { id: "cm.move-line-up", label: t("shell.command.moveLineUp"), short: "Move up", group: "writing", place: "editor", defaults: both(["alt+up"]), locked: true },
+  { id: "cm.move-line-down", label: t("shell.command.moveLineDown"), short: "Move down", group: "writing", place: "editor", defaults: both(["alt+down"]), locked: true },
+  { id: "cm.copy-line-up", label: t("shell.command.copyLineUp"), short: "Copy up", group: "writing", place: "editor", defaults: both(["alt+shift+up"]), locked: true },
+  { id: "cm.copy-line-down", label: t("shell.command.copyLineDown"), short: "Copy down", group: "writing", place: "editor", defaults: both(["alt+shift+down"]), locked: true },
+  { id: "cm.add-cursor-above", label: t("shell.command.addCursorAbove"), short: "Cursor up", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+up"]), locked: true },
+  { id: "cm.add-cursor-below", label: t("shell.command.addCursorBelow"), short: "Cursor down", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+down"]), locked: true },
+  { id: "cm.indent-less", label: t("shell.command.indentLess"), short: "Outdent", group: "writing", place: "editor", defaults: pcDefaults(["mod+["]), locked: true },
+  { id: "cm.indent-more", label: t("shell.command.indentMore"), short: "Indent", group: "writing", place: "editor", defaults: pcDefaults(["mod+]"]), locked: true },
+  { id: "cm.select-line", label: t("shell.command.selectLine"), short: "Select line", group: "writing", place: "editor", defaults: on(["ctrl+l"], ["alt+l"]), locked: true },
+  { id: "cm.indent-selection", label: t("shell.command.indentSelection"), short: "Indent", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+\\"]), locked: true },
+  { id: "cm.delete-line", label: t("shell.command.deleteLine"), short: "Delete line", group: "writing", place: "editor", defaults: both(["mod+shift+k"]), locked: true },
+  { id: "cm.matching-bracket", label: t("shell.command.matchingBracket"), short: "Bracket", group: "writing", place: "editor", defaults: both(["mod+shift+\\"]), locked: true },
+  { id: "cm.block-comment", label: t("shell.command.blockComment"), short: "Block", group: "writing", place: "editor", defaults: on(["ctrl+shift+a"], ["alt+shift+a"]), locked: true },
+  { id: "cm.tab-focus-mode", label: t("shell.command.tabFocusMode"), short: "Tab focus", group: "writing", place: "editor", defaults: on(["alt+shift+m"], ["mod+m"]), locked: true },
+  { id: "cm.insert-blank-line", label: t("shell.command.insertLineAbove"), short: "New line", group: "writing", place: "editor", defaults: both(["mod+enter"]), locked: true },
+  { id: "cm.delete-word", label: t("shell.command.deleteWord"), short: "Delete word", group: "writing", place: "editor", defaults: on(["alt+backspace", "alt+delete", "ctrl+alt+h"], ["mod+backspace", "mod+delete"]), locked: true },
+  { id: "cm.delete-to-start", label: t("shell.command.deleteToStart"), short: "Del start", group: "writing", place: "editor", defaults: macDefaults(["mod+backspace"]), locked: true },
+  { id: "cm.delete-to-end", label: t("shell.command.deleteToEnd"), short: "Del end", group: "writing", place: "editor", defaults: macDefaults(["mod+delete", "ctrl+k"]), locked: true },
+  { id: "cm.find-next", label: t("shell.command.findNext"), short: "Find next", group: "writing", place: "editor", defaults: both(["f3", "mod+g"]), locked: true },
+  { id: "cm.find-previous", label: t("shell.command.findPrevious"), short: "Prev match", group: "writing", place: "editor", defaults: both(["shift+f3"]), locked: true },
+  { id: "cm.all-matches", label: t("shell.command.allMatches"), short: "All matches", group: "writing", place: "editor", defaults: both(["mod+shift+l"]), locked: true },
+  { id: "cm.go-to-line", label: t("shell.command.goToLine"), short: "Go to line", group: "writing", place: "editor", defaults: macDefaults(["mod+alt+g"]), locked: true },
+  { id: "cm.next-match", label: t("shell.command.nextMatch"), short: "Next match", group: "writing", place: "editor", defaults: both(["mod+d"]), locked: true },
+  { id: "cm.undo-select", label: t("shell.command.undoSelect"), short: "Undo select", group: "writing", place: "editor", defaults: both(["mod+u"]), locked: true },
+  { id: "cm.redo-select", label: t("shell.command.redoSelect"), short: "Redo select", group: "writing", place: "editor", defaults: on(["mod+shift+u"], ["alt+u"]), locked: true },
+  { id: "cm.line-start", label: t("shell.command.lineStart"), short: "Line start", group: "writing", place: "editor", defaults: macDefaults(["mod+left", "mod+shift+left"]), locked: true },
+  { id: "cm.line-end", label: t("shell.command.lineEnd"), short: "Line end", group: "writing", place: "editor", defaults: macDefaults(["mod+right", "mod+shift+right"]), locked: true },
+  { id: "cm.doc-start", label: t("shell.command.docStart"), short: "Doc start", group: "writing", place: "editor", defaults: on(["mod+up", "mod+shift+up", "mod+home", "mod+shift+home"], ["mod+home", "mod+shift+home"]), locked: true },
+  { id: "cm.doc-end", label: t("shell.command.docEnd"), short: "Doc end", group: "writing", place: "editor", defaults: on(["mod+down", "mod+shift+down", "mod+end", "mod+shift+end"], ["mod+end", "mod+shift+end"]), locked: true },
+  { id: "cm.scroll-up", label: t("shell.command.scrollUp"), short: "Scroll up", group: "writing", place: "editor", defaults: macDefaults(["ctrl+up"]), locked: true },
+  { id: "cm.scroll-down", label: t("shell.command.scrollDown"), short: "Scroll down", group: "writing", place: "editor", defaults: macDefaults(["ctrl+down"]), locked: true },
+  { id: "cm.select-left", label: t("shell.command.selectLeft"), short: "Sel left", group: "writing", place: "editor", defaults: on(["shift+left", "ctrl+shift+b"], ["shift+left"]), locked: true },
+  { id: "cm.select-right", label: t("shell.command.selectRight"), short: "Sel right", group: "writing", place: "editor", defaults: on(["shift+right", "ctrl+shift+f"], ["shift+right"]), locked: true },
+  { id: "cm.select-up", label: t("shell.command.selectUp"), short: "Sel up", group: "writing", place: "editor", defaults: on(["shift+up", "ctrl+shift+p"], ["shift+up"]), locked: true },
+  { id: "cm.select-down", label: t("shell.command.selectDown"), short: "Sel down", group: "writing", place: "editor", defaults: on(["shift+down", "ctrl+shift+n"], ["shift+down"]), locked: true },
+  { id: "cm.select-page-up", label: t("shell.command.selectPageUp"), short: "Sel page ↑", group: "writing", place: "editor", defaults: on(["shift+pageup", "ctrl+shift+up"], ["shift+pageup"]), locked: true },
+  { id: "cm.select-page-down", label: t("shell.command.selectPageDown"), short: "Sel page ↓", group: "writing", place: "editor", defaults: on(["shift+pagedown", "ctrl+shift+down"], ["shift+pagedown"]), locked: true },
+  { id: "cm.select-line-start", label: t("shell.command.selectLineStart"), short: "Sel line ←", group: "writing", place: "editor", defaults: both(["shift+home"]), locked: true },
+  { id: "cm.select-line-end", label: t("shell.command.selectLineEnd"), short: "Sel line →", group: "writing", place: "editor", defaults: on(["shift+end", "ctrl+shift+e"], ["shift+end"]), locked: true },
+  { id: "cm.split-line", label: t("shell.command.splitLine"), short: "Split", group: "writing", place: "editor", defaults: macDefaults(["ctrl+o"]), locked: true },
+  { id: "cm.transpose", label: t("shell.command.transposeChars"), short: "Swap chars", group: "writing", place: "editor", defaults: macDefaults(["ctrl+t"]), locked: true },
+  { id: "cm.start-completion", label: t("shell.command.startCompletion"), short: "Complete", group: "writing", place: "editor", defaults: on(["ctrl+space", "alt+`", "alt+i"], ["mod+space"]), locked: true },
+  { id: "system.spotlight", label: t("shell.command.spotlight"), short: "Spotlight", group: "general", place: "everywhere", defaults: macDefaults(["mod+space"]), locked: true },
+  { id: "cm.fold", label: t("shell.command.foldCode"), short: "Fold", group: "writing", place: "editor", defaults: on(["mod+alt+["], ["mod+shift+["]), locked: true },
+  { id: "cm.unfold", label: t("shell.command.unfoldCode"), short: "Unfold", group: "writing", place: "editor", defaults: on(["mod+alt+]"], ["mod+shift+]"]), locked: true },
+  { id: "cm.fold-all", label: t("shell.command.foldAll"), short: "Fold all", group: "writing", place: "editor", defaults: macDefaults(["ctrl+alt+["]), locked: true },
+  { id: "cm.unfold-all", label: t("shell.command.unfoldAll"), short: "Unfold all", group: "writing", place: "editor", defaults: macDefaults(["ctrl+alt+]"]), locked: true },
 ];
 
-const MAC: readonly Binding[] = [
-  // File history (Issue 2b §B4): ⌃⌘← / ⌃⌘→ everywhere, ⌘← / ⌘→ outside text.
-  [{ code: "ArrowLeft", ctrl: true }, "go.file-back"],
-  [{ code: "ArrowRight", ctrl: true }, "go.file-forward"],
-  [{ code: "ArrowLeft", ctrl: false, outsideText: true }, "go.file-back"],
-  [{ code: "ArrowRight", ctrl: false, outsideText: true }, "go.file-forward"],
-  // ⌃⌥⌘P is the dev Perf HUD, so the preview window is exactly ⌥⌘P.
-  [letter("p", { alt: true, ctrl: false }), "view.preview-window"],
-  [letter("n", { alt: true }), "note.new"],
-  [letter("s", { alt: true }), "view.toggle-sidebar"],
-  [letter("i", { alt: true }), "view.toggle-inspector"],
-  // ⌘[ / ⌘] by character: on QWERTZ they are ⌥⌘5 / ⌥⌘6 (the produced characters).
-  [{ key: "[" }, "nav.back"],
-  [{ key: "]" }, "nav.forward"],
-  // ⌥⌘K is Help › Keyboard Shortcuts (owner 2026-11-25); ⌘/ keeps "comment line" in the editor.
-  [letter("k", { alt: true }), "help.shortcuts"],
-];
-
-/**
- * Windows and Linux: ⌥⌘X is Alt+X, never Ctrl+Alt+X, because Ctrl+Alt is AltGr
- * (how German keyboards type `@ { } [ ] \ | ~ €`).
- */
-const PC: readonly Binding[] = [
-  [{ code: "ArrowLeft", alt: true, shift: true, bare: true }, "go.file-back"],
-  [{ code: "ArrowRight", alt: true, shift: true, bare: true }, "go.file-forward"],
-  [letter("p", { alt: true, bare: true }), "view.preview-window"],
-  [letter("n", { alt: true, bare: true }), "note.new"],
-  [letter("s", { alt: true, bare: true }), "view.toggle-sidebar"],
-  [letter("i", { alt: true, bare: true }), "view.toggle-inspector"],
-  [{ code: "ArrowLeft", alt: true, bare: true }, "nav.back"],
-  [{ code: "ArrowRight", alt: true, bare: true }, "nav.forward"],
-  [letter("k", { alt: true, bare: true }), "help.shortcuts"],
-  [{ code: "F11", bare: true }, "view.fullscreen"],
-];
-
-export const KEYMAP: readonly Binding[] = [...(isMac ? MAC : PC), ...COMMON];
+export type CommandId = string;
+export const COMMAND_BY_ID: ReadonlyMap<string, Command> = new Map<string, Command>(COMMANDS.map((c) => [c.id, c as Command] as const));
 
 /** Focus is in something that edits text (inputs, CodeMirror, contenteditable). */
 export function isTextTarget(target: EventTarget | null | undefined): boolean {
   const el = target as Element | null | undefined;
   if (!el || typeof el.closest !== "function") return false;
   return !!el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], .cm-editor');
-}
-
-type KeyLike = Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey"> & {
-  target?: EventTarget | null;
-  /** The produced character (layout-dependent). */
-  key?: string;
-  getModifierState?: (key: string) => boolean;
-};
-
-/** The produced character, lower-cased; named keys (arrows) have no character. */
-function producedChar(e: KeyLike): string | undefined {
-  return e.key && e.key.length === 1 ? e.key.toLowerCase() : undefined;
-}
-
-function modifiersMatch(c: Combo, e: KeyLike): boolean {
-  if (isMac) return e.metaKey === !c.bare && (c.ctrl === undefined || c.ctrl === e.ctrlKey);
-  return !e.metaKey && e.ctrlKey === !c.bare;
-}
-
-function comboMatches(c: Combo, e: KeyLike, char: string | undefined): boolean {
-  if (!modifiersMatch(c, e)) return false;
-  const charHit = c.key !== undefined && char === c.key;
-  const codeHit = c.code !== undefined && c.code === e.code;
-  if (!charHit && !codeHit) return false;
-  // Character shortcuts ignore Shift/Option: they only produce the character on
-  // this layout (US ⌘+ = ⇧⌘=, QWERTZ ⌘+ = ⌘+; QWERTZ ⌘[ = ⌥⌘5). Bindings with a
-  // physical code pin the modifiers, so ⌘K and ⌥⌘K cannot shadow each other.
-  if (charHit && c.code === undefined) return true;
-  return !!c.shift === e.shiftKey && !!c.alt === e.altKey;
-}
-
-/** AltGr types a character; Windows may report it as Ctrl+Alt. Never a shortcut. */
-function isAltGr(e: KeyLike): boolean {
-  return !isMac && ((e.ctrlKey && e.altKey) || !!e.getModifierState?.("AltGraph"));
-}
-
-/** The action a keydown triggers, if any. */
-export function matchShortcut(e: KeyLike): ActionId | undefined {
-  if (isAltGr(e)) return undefined;
-  const char = producedChar(e);
-  for (const [c, id] of KEYMAP) {
-    if (!comboMatches(c, e, char)) continue;
-    if (c.outsideText && isTextTarget(e.target)) continue;
-    return id;
-  }
-  return undefined;
 }
 
 // ── Display ──────────────────────────────────────────────────────────────────
@@ -243,230 +325,13 @@ export function comboLabel(c: Combo): string {
   return [...mods, keyName(c)].join("+");
 }
 
-/** Display string per action (primary binding first, alternatives after " / "). */
-export const SHORTCUTS: Partial<Record<ActionId, string>> = (() => {
-  const out: Partial<Record<ActionId, string>> = {};
-  for (const [c, id] of KEYMAP) {
-    const label = comboLabel(c);
-    if (!out[id]) out[id] = label;
-    else if (!out[id]!.split(" / ").includes(label)) out[id] = `${out[id]} / ${label}`;
-  }
-  return out;
-})();
-
-/** Shortcuts a feature owns (editor, reader, sheets), written like the bound ones. */
-export const KEY_LABELS = {
-  mod: isMac ? "⌘" : "Ctrl",
-  alt: isMac ? "⌥" : "Alt",
-  enter: comboLabel({ key: "Enter", bare: true }),
-  shiftEnter: comboLabel({ key: "Enter", shift: true, bare: true }),
-  altEnter: comboLabel({ key: "Enter", alt: true, bare: true }),
-  modEnter: comboLabel({ key: "Enter" }),
-  tab: comboLabel({ key: "Tab", bare: true }),
-  delete: comboLabel({ key: "Backspace", bare: true }),
-  /** Finder's ⌘⌫, Explorer's Delete. */
-  trash: isMac ? "⌘⌫" : "Delete",
-  nextPaper: comboLabel({ key: "Tab", ctrl: true, bare: true }),
-  prevPaper: comboLabel({ key: "Tab", ctrl: true, shift: true, bare: true }),
-  zoomIn: comboLabel({ key: "+" }),
-  zoomOut: comboLabel({ key: "-" }),
-  cut: comboLabel({ key: "x" }),
-  copy: comboLabel({ key: "c" }),
-  paste: comboLabel({ key: "v" }),
-  selectAll: comboLabel({ key: "a" }),
-  undo: comboLabel({ key: "z" }),
-  redo: isMac ? comboLabel({ key: "z", shift: true }) : comboLabel({ key: "y" }),
-  bold: comboLabel({ key: "b" }),
-  italic: comboLabel({ key: "i" }),
-  figure: comboLabel({ key: "g", shift: true }),
-  comment: comboLabel({ key: "/" }),
-  quickFix: comboLabel({ key: "." }),
-  spelling: comboLabel({ key: ";" }),
-  headingFirst: comboLabel({ key: "1", alt: true, bare: !isMac }),
-  headingLast: comboLabel({ key: "4", alt: true, bare: !isMac }),
-  moveUp: comboLabel({ code: "ArrowUp", alt: true, bare: true }),
-  moveDown: comboLabel({ code: "ArrowDown", alt: true, bare: true }),
-} as const;
+/** Platform labels used by the reactive KEY_LABELS in shortcuts.ts. */
+export const MOD_LABEL = isMac ? "⌘" : "Ctrl";
+export const ALT_LABEL = isMac ? "⌥" : "Alt";
+export const TRASH_LABEL = isMac ? "⌘⌫" : "Delete";
 
 /** The primary modifier as `aria-keyshortcuts` spells it. */
 export const ARIA_MOD = isMac ? "Meta" : "Control";
-
-/** CodeMirror binding of a heading level: ⌥⌘1–4 on the Mac, Alt+1–4 elsewhere. */
-export const headingKey = (level: number) => (isMac ? `Mod-Alt-${level}` : `Alt-${level}`);
-
-// ── Sheet rows (12A) ─────────────────────────────────────────────────────────
-export type ShortcutGroup = "general" | "navigation" | "writing" | "research" | "history";
-
-/** One row of the sheet. `actions` borrow their keys from the binding map; `keys` are
- *  shortcuts owned by a feature (editor, reader) that the shell does not dispatch. */
-export type SheetRow = {
-  id: string;
-  label: string;
-  actions?: ActionId[];
-  keys?: string[];
-  /** Show the first and last key of a range with a dash between (`⌘1 – ⌘8`). */
-  range?: boolean;
-};
-
-export type SheetGroup = { group: ShortcutGroup; title: string; rows: SheetRow[] };
-
-/** Rows the Mac sheet does not list (artboard 16D). */
-const pcOnly = (row: SheetRow): SheetRow[] => (isMac ? [] : [row]);
-
-/** Two columns, top to bottom (artboard 12A). */
-function sheetColumns(): ReadonlyArray<ReadonlyArray<SheetGroup>> {
-  return [
-    [
-      {
-        group: "general",
-        title: t("shell.shortcuts.group.general"),
-        rows: [
-          { id: "search.palette", label: t("shell.shortcuts.row.searchEverything"), actions: ["search.palette"] },
-          { id: "search.contextual", label: t("shell.shortcuts.row.find"), actions: ["search.contextual"] },
-          { id: "project.new", label: t("shell.shortcuts.row.newProject"), actions: ["project.new"] },
-          { id: "project.open", label: t("shell.shortcuts.row.open"), actions: ["project.open"] },
-          { id: "settings.open", label: t("shell.shortcuts.row.settings"), actions: ["settings.open"] },
-          { id: "help.shortcuts", label: t("shell.shortcuts.row.shortcuts"), actions: ["help.shortcuts"] },
-          { id: "window.close", label: t("shell.shortcuts.row.close"), actions: ["window.close"] },
-        ],
-      },
-      {
-        group: "navigation",
-        title: t("shell.shortcuts.group.navigation"),
-        rows: [
-          { id: "nav.back-forward", label: t("shell.shortcuts.row.backForward"), actions: ["nav.back", "nav.forward"] },
-          { id: "go.areas", label: t("shell.shortcuts.row.goToArea"),
-            actions: ["go.library", "go.reading", "go.notes", "go.manuscript", "go.frontmatter", "go.citations", "go.history", "go.export"],
-            range: true },
-          { id: "go.all-projects", label: t("shell.shortcuts.row.allProjects"), actions: ["go.all-projects"] },
-          { id: "go.quick-open", label: t("shell.shortcuts.row.quickOpen"), actions: ["go.quick-open"] },
-          {
-            id: "go.file-step",
-            label: t("shell.shortcuts.row.fileStep"),
-            actions: ["go.file-back", "go.file-forward"],
-          },
-          { id: "view.toggle-sidebar", label: t("shell.shortcuts.row.sidebar"), actions: ["view.toggle-sidebar"] },
-          { id: "view.toggle-inspector", label: t("shell.shortcuts.row.inspector"), actions: ["view.toggle-inspector"] },
-          { id: "view.preview-window", label: t("shell.shortcuts.row.previewWindow"), actions: ["view.preview-window"] },
-          ...pcOnly({ id: "view.fullscreen", label: t("shell.shortcuts.row.fullScreen"), actions: ["view.fullscreen"] }),
-        ],
-      },
-      {
-        group: "history",
-        title: t("shell.shortcuts.group.history"),
-        rows: [
-          { id: "version.save", label: t("shell.shortcuts.row.saveMilestone"), actions: ["version.save"] },
-          { id: "history.change-step", label: t("shell.shortcuts.row.changeStep"), keys: ["J", "K"] },
-        ],
-      },
-    ],
-    [
-      {
-        group: "writing",
-        title: t("shell.shortcuts.group.writing"),
-        rows: [
-          ...pcOnly({ id: "editor.undo-redo", label: t("shell.shortcuts.row.undoRedo"), keys: [KEY_LABELS.undo, KEY_LABELS.redo] }),
-          { id: "editor.bold-italic", label: t("shell.shortcuts.row.boldItalic"), keys: [KEY_LABELS.bold, KEY_LABELS.italic] },
-          {
-            id: "editor.heading",
-            label: t("shell.shortcuts.row.heading"),
-            keys: [KEY_LABELS.headingFirst, "–", KEY_LABELS.headingLast],
-          },
-          { id: "editor.figure", label: t("shell.shortcuts.row.figure"), keys: [KEY_LABELS.figure] },
-          { id: "editor.comment", label: t("shell.shortcuts.row.comment"), keys: [KEY_LABELS.comment] },
-          { id: "editor.cite", label: t("shell.shortcuts.row.cite"), keys: ["@"] },
-          { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), keys: [KEY_LABELS.quickFix] },
-          { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), keys: [KEY_LABELS.spelling] },
-          { id: "editor.definition", label: t("shell.shortcuts.row.definition"), keys: ["F12"] },
-          { id: "export.pdf", label: t("shell.shortcuts.row.exportPdf"), actions: ["export.pdf"] },
-        ],
-      },
-      {
-        group: "research",
-        title: t("shell.shortcuts.group.research"),
-        rows: [
-          { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), actions: ["library.add-paper"] },
-          { id: "note.new", label: t("shell.shortcuts.row.newNote"), actions: ["note.new"] },
-          { id: "reader.quick-look", label: t("shell.shortcuts.row.quickLook"), keys: isMac ? [KEY_LABELS.enter, "Space"] : [KEY_LABELS.enter] },
-          {
-            id: "view.zoom",
-            label: t("shell.shortcuts.row.zoom"),
-            actions: ["view.zoom-in", "view.zoom-out", "view.zoom-reset"],
-          },
-          {
-            id: "reader.paper-step",
-            label: t("shell.shortcuts.row.paperStep"),
-            keys: [KEY_LABELS.nextPaper, KEY_LABELS.prevPaper],
-          },
-          { id: "reader.go-to-page", label: t("shell.shortcuts.row.goToPage"), keys: ["G"] },
-          { id: "reader.highlight-color", label: t("shell.shortcuts.row.highlightColor"), keys: ["1", "–", "4"] },
-          { id: "reader.note-quote", label: t("shell.shortcuts.row.noteQuote"), keys: ["N", "Q"] },
-          {
-            id: "reading.queue-move",
-            label: t("shell.shortcuts.row.queueMove"),
-            keys: [KEY_LABELS.moveUp, KEY_LABELS.moveDown],
-          },
-        ],
-      },
-    ],
-  ];
-}
-
-const SHEET = sheetColumns();
-
-/** Key caps of a row: bound keys come from the map, so they cannot drift. */
-function rowKeys(row: SheetRow): string[] {
-  if (row.keys) return row.keys;
-  const keys = (row.actions ?? []).flatMap((id) => (SHORTCUTS[id] ? [SHORTCUTS[id]!.split(" / ")[0]!] : []));
-  if (row.range && keys.length > 1) return [keys[0]!, "–", keys[keys.length - 1]!];
-  return keys;
-}
-
-export type ShortcutRow = { id: string; label: string; keys: string[]; actions?: ActionId[] };
-
-/** The sheet's two columns, grouped and in reading order. */
-export function shortcutColumns(): Array<Array<{ group: ShortcutGroup; title: string; rows: ShortcutRow[] }>> {
-  return SHEET.map((column) =>
-    column.map((group) => ({
-      group: group.group,
-      title: group.title,
-      rows: group.rows.map((row) => ({
-        id: row.id,
-        label: row.label,
-        keys: rowKeys(row),
-        ...(row.actions ? { actions: row.actions } : {}),
-      })),
-    })),
-  );
-}
-
-/** Flat reading order (tests, the palette's "Keyboard Shortcuts" action). */
-export function shortcutGroups() {
-  return shortcutColumns().flat();
-}
-
-/** Filter rows for the sheet's search field (label or key sequence); empty groups drop out. */
-export function filterShortcutColumns(query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return shortcutColumns();
-  return shortcutColumns()
-    .map((column) =>
-      column
-        .map((group) => ({
-          ...group,
-          rows: group.rows.filter(
-            (r) => r.label.toLowerCase().includes(q) || r.keys.join(" ").toLowerCase().includes(q),
-          ),
-        }))
-        .filter((group) => group.rows.length > 0),
-    )
-    .filter((column) => column.length > 0);
-}
-
-/** Rows as one list (search results, tests). */
-export function filterShortcutGroups(query: string) {
-  return filterShortcutColumns(query).flatMap((column) => column.flatMap((group) => group.rows));
-}
 
 const ACTION_LABEL: Record<string, string> = {
   "settings.open": t("shell.action.settings"),

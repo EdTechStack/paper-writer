@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use tw_core::project::EngineKind;
-use tw_core::{AppError, AppResult, ProjectId, fsutil};
+use tw_core::{AppError, AppResult, ProjectId};
 
 use crate::commands::latex::{LatexStatus, TexDistributionDto, TexSource};
 use crate::state::AppState;
@@ -88,11 +88,10 @@ pub async fn status(state: &AppState) -> AppResult<LatexStatus> {
 }
 
 fn save_latex(state: &AppState, f: impl FnOnce(&mut tw_core::settings::LatexSettings)) -> AppResult<()> {
-    let mut settings = state.settings();
-    f(&mut settings.latex);
-    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-    *state.settings.write().expect("settings lock") = settings;
-    Ok(())
+    state.update_settings(|settings| {
+        f(&mut settings.latex);
+        Ok(())
+    })
 }
 
 pub async fn use_system(state: &AppState, path: Option<String>) -> AppResult<LatexStatus> {

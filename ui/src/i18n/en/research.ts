@@ -17,7 +17,7 @@ export const research = {
   "research.addAQuestion": "- [ ] Add a question…",
   "research.addAuthor": "Add author…",
   "research.addAuthor2": "Add author",
-  "research.addNoteN": "Add note · N",
+  "research.addNoteN": "Add note",
   "research.addPaper": "Add Paper",
   "research.addToCollection": "Add to collection",
   "research.addToProject": "Add to project…",
@@ -89,7 +89,6 @@ export const research = {
   "research.from2": "From",
   "research.generated": "Generated ·",
   "research.goToPage": "Go to page",
-  "research.goToPageG": "Go to page (G)",
   "research.highlight": "Highlight: “",
   "research.highlight2": "Highlight",
   "research.highlights": "Highlights",
@@ -136,6 +135,8 @@ export const research = {
   "research.nextPaper": "Next paper ({nextPaper})",
   "research.nextPaper2": "Next paper · {nextPaper}",
   "research.nextWClose": "{nextPaper} next · {closeWindow} close",
+  "research.nextOnly": "{nextPaper} next",
+  "research.closeOnly": "{closeWindow} close",
   "research.noEntryWithThisKey": "No entry with this key.",
   "research.noMatchAddManually": "No match: add manually",
   "research.noNotesHereYet": "No notes here yet.",
@@ -257,7 +258,8 @@ export const research = {
   "reading.toReadEmptyMeta": "Drag papers here from the Library, or add them to the To Read collection.",
 
   // ── Notes (07S) ──────────────────────────────────────────────────────────
-  "notes.empty": "No notes yet. Write down what a paper means for your thesis, or select text in a paper and press N.",
+  "notes.empty": "No notes yet. Write down what a paper means for your thesis, or select text in a paper and press {note}.",
+  "notes.emptyPlain": "No notes yet. Write down what a paper means for your thesis, or select text in a paper.",
   "notes.newNoteHint": "{newNote}",
   "notes.noResults": "No notes match your search.",
 

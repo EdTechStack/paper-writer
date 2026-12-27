@@ -1,5 +1,10 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The raw `[shortcuts]` table (`settings.toml`): command id → value. Unreadable entries are
+/// kept as they are in the file.
+pub type ShortcutTable = toml::Table;
 
 use crate::project::EngineKind;
 
@@ -371,6 +376,314 @@ pub struct PendingRepo {
     pub auto_backup: bool,
 }
 
+// ── Shortcut key text (Issue 13 §2) ─────────────────────────────────────────
+
+/// Modifiers of a key text (`mod+shift+e`), in the one canonical order.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct KeyMods {
+    /// ⌘ on the Mac, Ctrl elsewhere.
+    pub mod_key: bool,
+    /// Only ⌃ on the Mac.
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+}
+
+/// One key of a key text: a printed sign (`e`, `[`, `+`) or a named physical key
+/// (`1`, `left`, `f12`, `space`, `numpadadd`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KeyToken {
+    Char(char),
+    /// `KeyboardEvent.code`-style name of a named physical key (`ArrowLeft`, `F12`).
+    Named(&'static str),
+}
+
+/// Parsed key text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyChord {
+    pub mods: KeyMods,
+    pub key: KeyToken,
+}
+
+fn named_key_code(lower: &str) -> Option<&'static str> {
+    let key = match lower {
+        "left" => "ArrowLeft",
+        "right" => "ArrowRight",
+        "up" => "ArrowUp",
+        "down" => "ArrowDown",
+        "space" => "Space",
+        "enter" | "return" => "Enter",
+        "tab" => "Tab",
+        "escape" | "esc" => "Escape",
+        "backspace" => "Backspace",
+        "delete" => "Delete",
+        "home" => "Home",
+        "end" => "End",
+        "pageup" => "PageUp",
+        "pagedown" => "PageDown",
+        "insert" => "Insert",
+        "f1" => "F1",
+        "f2" => "F2",
+        "f3" => "F3",
+        "f4" => "F4",
+        "f5" => "F5",
+        "f6" => "F6",
+        "f7" => "F7",
+        "f8" => "F8",
+        "f9" => "F9",
+        "f10" => "F10",
+        "f11" => "F11",
+        "f12" => "F12",
+        "f13" => "F13",
+        "f14" => "F14",
+        "f15" => "F15",
+        "f16" => "F16",
+        "f17" => "F17",
+        "f18" => "F18",
+        "f19" => "F19",
+        "f20" => "F20",
+        "f21" => "F21",
+        "f22" => "F22",
+        "f23" => "F23",
+        "f24" => "F24",
+        "numpad0" => "Numpad0",
+        "numpad1" => "Numpad1",
+        "numpad2" => "Numpad2",
+        "numpad3" => "Numpad3",
+        "numpad4" => "Numpad4",
+        "numpad5" => "Numpad5",
+        "numpad6" => "Numpad6",
+        "numpad7" => "Numpad7",
+        "numpad8" => "Numpad8",
+        "numpad9" => "Numpad9",
+        "numpadadd" => "NumpadAdd",
+        "numpadsubtract" => "NumpadSubtract",
+        "numpadmultiply" => "NumpadMultiply",
+        "numpaddivide" => "NumpadDivide",
+        "numpaddecimal" => "NumpadDecimal",
+        "numpadenter" => "NumpadEnter",
+        "numpadequal" => "NumpadEqual",
+        _ => return None,
+    };
+    Some(key)
+}
+
+/// Parse a key text (`mod+shift+e`): modifiers in the order `mod`, `ctrl`, `alt`,
+/// `shift`, then one printed sign or named physical key.
+pub fn parse_key_text(text: &str) -> Result<KeyChord, String> {
+    let mut rest = text.trim();
+    if rest.is_empty() {
+        return Err("empty shortcut".into());
+    }
+    let mut mods = KeyMods::default();
+    let mut order = 0u8;
+    while let Some((head, tail)) = rest.split_once('+') {
+        let rank = match head {
+            "mod" => 1,
+            "ctrl" => 2,
+            "alt" => 3,
+            "shift" => 4,
+            _ => break,
+        };
+        if tail.is_empty() {
+            return Err(format!("missing key in `{text}`"));
+        }
+        if rank <= order {
+            return Err(format!("modifier `{head}` out of order or repeated in `{text}`"));
+        }
+        order = rank;
+        match head {
+            "mod" => mods.mod_key = true,
+            "ctrl" => mods.ctrl = true,
+            "alt" => mods.alt = true,
+            "shift" => mods.shift = true,
+            _ => {}
+        }
+        rest = tail;
+    }
+    if rest.is_empty() {
+        return Err(format!("missing key in `{text}`"));
+    }
+    let mut chars = rest.chars();
+    let first = chars.next().unwrap();
+    let key = if chars.next().is_none() {
+        if first.is_whitespace() || first.is_control() {
+            return Err(format!("`{rest}` is not a printable key"));
+        }
+        KeyToken::Char(if first.is_ascii_uppercase() { first.to_ascii_lowercase() } else { first })
+    } else {
+        let lower = rest.to_ascii_lowercase();
+        KeyToken::Named(named_key_code(&lower).ok_or_else(|| format!("unknown key `{rest}`"))?)
+    };
+    Ok(KeyChord { mods, key })
+}
+
+/// One raw `[shortcuts]` entry: a list of readable key texts.
+pub fn shortcut_list(value: &toml::Value) -> Result<Vec<String>, String> {
+    let arr = value.as_array().ok_or_else(|| "not a list of key texts".to_string())?;
+    let mut out = Vec::with_capacity(arr.len());
+    for item in arr {
+        let s = item.as_str().ok_or_else(|| "a shortcut is not text".to_string())?;
+        parse_key_text(s).map_err(|e| format!("`{s}`: {e}"))?;
+        out.push(s.to_string());
+    }
+    Ok(out)
+}
+
+/// Readable entries of `[shortcuts]`; unreadable ones are logged and left in the table.
+pub fn readable_shortcuts(table: &toml::Table) -> BTreeMap<String, Vec<String>> {
+    let mut out = BTreeMap::new();
+    for (id, value) in table {
+        match shortcut_list(value) {
+            Ok(list) => {
+                out.insert(id.clone(), list);
+            }
+            Err(reason) => tracing::warn!(command = %id, "ignored unreadable shortcut: {reason}"),
+        }
+    }
+    out
+}
+
+/// Apply `shortcuts_set` changes to the raw table: `None` removes the entry, `Some(list)`
+/// stores the list (possibly empty). Unknown ids are kept; a bad key text is an error.
+pub fn apply_shortcut_changes(
+    table: &mut toml::Table,
+    changes: &BTreeMap<String, Option<Vec<String>>>,
+) -> crate::AppResult<()> {
+    let mut checked = Vec::with_capacity(changes.len());
+    for (id, change) in changes {
+        if let Some(list) = change {
+            for text in list {
+                parse_key_text(text)
+                    .map_err(|e| crate::AppError::invalid(format!("Shortcut `{text}` is not valid")).with_detail(e))?;
+            }
+        }
+        checked.push((id.clone(), change.clone()));
+    }
+    for (id, change) in checked {
+        match change {
+            None => {
+                table.remove(&id);
+            }
+            Some(list) => {
+                table.insert(id, toml::Value::Array(list.into_iter().map(toml::Value::String).collect()));
+            }
+        }
+    }
+    Ok(())
+}
+
+// ── Tolerant settings reading (Issue 13 F7) ─────────────────────────────────
+
+/// Parse `settings.toml` forgivingly: a bad value costs only that value (at worst its
+/// own section); everything else keeps its value. Returns the descriptions of what was
+/// dropped so the caller can log them. A broken `[shortcuts]` table changes nothing else.
+pub fn parse_tolerant(text: &str) -> (Settings, Vec<String>) {
+    let mut dropped = Vec::new();
+    let table = match toml::from_str::<toml::Table>(text) {
+        Ok(t) => t,
+        Err(e) => {
+            dropped.push(format!("settings.toml is not valid TOML: {e}"));
+            return (Settings::default(), dropped);
+        }
+    };
+    let defaults = Settings::default();
+    let mut table = table;
+    let general = tolerant_section("general", table.remove("general"), &mut dropped);
+    let editor = tolerant_section("editor", table.remove("editor"), &mut dropped);
+    let export = tolerant_section("export", table.remove("export"), &mut dropped);
+    let citations = tolerant_section("citations", table.remove("citations"), &mut dropped);
+    let library = tolerant_section("library", table.remove("library"), &mut dropped);
+    let latex = tolerant_section("latex", table.remove("latex"), &mut dropped);
+    let onboarding = tolerant_section("onboarding", table.remove("onboarding"), &mut dropped);
+    let log_filter = match table.remove("log_filter") {
+        None => defaults.log_filter.clone(),
+        Some(toml::Value::String(s)) => s,
+        Some(other) => {
+            dropped.push(format!("log_filter: expected text, got {}", other.type_str()));
+            defaults.log_filter.clone()
+        }
+    };
+    let shortcuts = match table.remove("shortcuts") {
+        None => toml::Table::new(),
+        Some(toml::Value::Table(t)) => t,
+        Some(other) => {
+            dropped.push(format!("shortcuts: expected a table, got {}", other.type_str()));
+            toml::Table::new()
+        }
+    };
+    (Settings { general, editor, export, citations, library, latex, onboarding, shortcuts, log_filter }, dropped)
+}
+
+fn tolerant_section<T>(name: &str, value: Option<toml::Value>, dropped: &mut Vec<String>) -> T
+where
+    T: Serialize + serde::de::DeserializeOwned + Default,
+{
+    let Some(value) = value else { return T::default() };
+    if let Ok(parsed) = value.clone().try_into::<T>() {
+        return parsed;
+    }
+    let Some(raw) = value.as_table() else {
+        dropped.push(format!("{name}: expected a table, got {}", value.type_str()));
+        return T::default();
+    };
+    let mut accepted = toml::Table::new();
+    for (field, raw_value) in raw {
+        let mut candidate = toml::Table::new();
+        candidate.insert(field.clone(), raw_value.clone());
+        match candidate.try_into::<T>() {
+            Ok(_) => {
+                accepted.insert(field.clone(), raw_value.clone());
+            }
+            Err(e) => dropped.push(format!("{name}.{field}: {e}")),
+        }
+    }
+    match accepted.try_into::<T>() {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            dropped.push(format!("{name}: {e}"));
+            T::default()
+        }
+    }
+}
+
+/// Read `settings.toml` tolerantly. A missing file returns the defaults silently.
+pub fn read_settings(path: &Path) -> (Settings, Vec<String>) {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Settings::default(), Vec::new()),
+        Err(e) => return (Settings::default(), vec![format!("settings.toml could not be read: {e}")]),
+    };
+    match String::from_utf8(bytes) {
+        Ok(text) => parse_tolerant(&text),
+        Err(e) => (Settings::default(), vec![format!("settings.toml is not valid UTF-8: {e}")]),
+    }
+}
+
+/// The one write path for `settings.toml`. Before the first write over a lossy file it
+/// keeps the broken original beside it (`settings.toml.broken`) so nothing the tolerant
+/// reader dropped is lost.
+pub fn write_settings(path: &Path, settings: &Settings) -> crate::AppResult<()> {
+    preserve_broken_settings(path)?;
+    let text = toml::to_string_pretty(settings)?;
+    crate::fsutil::write_atomic(path, text.as_bytes())?;
+    Ok(())
+}
+
+fn preserve_broken_settings(path: &Path) -> crate::AppResult<()> {
+    if !path.is_file() {
+        return Ok(());
+    }
+    let (_, dropped) = read_settings(path);
+    if dropped.is_empty() {
+        return Ok(());
+    }
+    let broken = path.with_file_name("settings.toml.broken");
+    std::fs::copy(path, &broken)?;
+    tracing::warn!(file = %broken.display(), dropped = ?dropped, "kept a copy of the broken settings file");
+    Ok(())
+}
+
 #[cfg(test)]
 mod live_preview_tests {
     use super::*;
@@ -525,5 +838,197 @@ mod new_project_defaults_tests {
         let back: Settings = toml::from_str(&text).unwrap();
         assert_eq!(back.general.new_project_engine, EngineKind::Latex);
         assert!(!back.general.new_project_backup);
+    }
+}
+
+#[cfg(test)]
+mod tolerant_tests {
+    use super::*;
+
+    #[test]
+    fn one_bad_value_costs_only_that_value_and_keeps_other_sections() {
+        let text = r#"
+[general]
+show_launch_quote = false
+open_last_project_on_launch = "not a switch"
+
+[editor]
+font_size = "big"
+wrap_lines = false
+
+[export]
+open_after_export = true
+"#;
+        let (s, dropped) = parse_tolerant(text);
+        assert!(!s.general.show_launch_quote);
+        assert!(s.general.open_last_project_on_launch, "bad field falls back to its default");
+        assert_eq!(s.editor.font_size, 13);
+        assert!(!s.editor.wrap_lines);
+        assert!(s.export.open_after_export);
+        assert_eq!(dropped.len(), 2, "{dropped:?}");
+        assert!(dropped.iter().any(|d| d.contains("general.open_last_project_on_launch")));
+        assert!(dropped.iter().any(|d| d.contains("editor.font_size")));
+    }
+
+    #[test]
+    fn every_option_field_is_kept_beside_a_bad_value() {
+        let mut s = Settings::default();
+        s.general.default_project_location = Some(PathBuf::from("/tmp/projects"));
+        s.general.last_update_check = Some("2026-12-27T10:00:00+00:00".into());
+        s.general.safe_graphics_auto = Some(SafeGraphicsAuto::Known);
+        s.export.folder = Some(PathBuf::from("/tmp/exports"));
+        s.export.default_preset = Some("review".into());
+        s.library.unpaywall_email = Some("a@b.c".into());
+        s.latex.use_system = Some(PathBuf::from("/opt/tex"));
+        s.onboarding.step = Some("engine".into());
+        s.onboarding.engine = Some("typst".into());
+        s.onboarding.backup_choice = Some("local".into());
+        s.onboarding.pending_repo = Some(PendingRepo {
+            owner: "o".into(),
+            name: "n".into(),
+            private: true,
+            clone_url: "https://example.test/o/n".into(),
+            auto_backup: true,
+        });
+        s.onboarding.library_import =
+            Some(StagedLibraryImport { source: "zotero".into(), path: PathBuf::from("/tmp/zotero"), items: 42 });
+        s.editor.wrap_lines = false;
+        let mut table: toml::Table = toml::from_str(&toml::to_string(&s).unwrap()).unwrap();
+        table
+            .get_mut("editor")
+            .unwrap()
+            .as_table_mut()
+            .unwrap()
+            .insert("font_size".into(), toml::Value::String("huge".into()));
+        let text = toml::to_string(&table).unwrap();
+        let (back, dropped) = parse_tolerant(&text);
+        assert_eq!(dropped.len(), 1, "{dropped:?}");
+        assert!(dropped[0].contains("editor.font_size"));
+        assert_eq!(back.general.default_project_location, s.general.default_project_location);
+        assert_eq!(back.general.last_update_check, s.general.last_update_check);
+        assert_eq!(back.general.safe_graphics_auto, s.general.safe_graphics_auto);
+        assert_eq!(back.export.folder, s.export.folder);
+        assert_eq!(back.export.default_preset, s.export.default_preset);
+        assert_eq!(back.library.unpaywall_email, s.library.unpaywall_email);
+        assert_eq!(back.latex.use_system, s.latex.use_system);
+        assert_eq!(back.onboarding.step, s.onboarding.step);
+        assert_eq!(back.onboarding.engine, s.onboarding.engine);
+        assert_eq!(back.onboarding.backup_choice, s.onboarding.backup_choice);
+        assert_eq!(back.onboarding.pending_repo, s.onboarding.pending_repo);
+        assert_eq!(back.onboarding.library_import, s.onboarding.library_import);
+        assert!(!back.editor.wrap_lines);
+        assert_eq!(back.editor.font_size, 13);
+    }
+
+    #[test]
+    fn broken_shortcuts_table_or_non_table_changes_nothing_else() {
+        let text = r#"
+[general]
+show_launch_quote = false
+[shortcuts]
+"export.pdf" = ["mod+e"]
+"version.save" = "not a list"
+"future.command" = ["mod+j"]
+"#;
+        let (s, dropped) = parse_tolerant(text);
+        assert!(!s.general.show_launch_quote);
+        assert!(dropped.is_empty(), "shortcut entries are read lazily: {dropped:?}");
+        assert_eq!(s.shortcuts.len(), 3);
+
+        let (s, dropped) = parse_tolerant("shortcuts = \"nope\"\n[general]\nshow_launch_quote = false\n");
+        assert!(!s.general.show_launch_quote);
+        assert!(s.shortcuts.is_empty());
+        assert_eq!(dropped.len(), 1, "{dropped:?}");
+    }
+
+    #[test]
+    fn readable_shortcuts_returns_only_lists_of_valid_key_texts() {
+        let table: toml::Table = toml::from_str(
+            r#"
+"export.pdf" = ["mod+e"]
+"version.save" = ["not+a+key"]
+"backup.now" = "mod+b"
+"future.command" = ["mod+j"]
+"go.reading" = []
+"#,
+        )
+        .unwrap();
+        let readable = readable_shortcuts(&table);
+        assert_eq!(readable.get("export.pdf").unwrap(), &vec!["mod+e".to_string()]);
+        assert_eq!(readable.get("future.command").unwrap(), &vec!["mod+j".to_string()]);
+        assert_eq!(readable.get("go.reading").unwrap(), &Vec::<String>::new());
+        assert!(!readable.contains_key("version.save"));
+        assert!(!readable.contains_key("backup.now"));
+        // Unreadable entries stay in the raw table.
+        assert_eq!(table.len(), 5);
+    }
+
+    #[test]
+    fn shortcut_changes_remove_clear_set_and_keep_unknown_ids() {
+        let mut table: toml::Table = toml::from_str(
+            r#"
+"export.pdf" = ["mod+e"]
+"version.save" = "broken value"
+"future.command" = ["mod+j"]
+"#,
+        )
+        .unwrap();
+        let changes = BTreeMap::from([
+            ("export.pdf".to_string(), None),
+            ("go.reading".to_string(), Some(Vec::new())),
+            ("backup.now".to_string(), Some(vec!["mod+shift+b".to_string()])),
+        ]);
+        apply_shortcut_changes(&mut table, &changes).unwrap();
+        assert!(!table.contains_key("export.pdf"));
+        assert_eq!(table.get("go.reading").unwrap().as_array().unwrap().len(), 0);
+        assert_eq!(table.get("backup.now").unwrap().as_array().unwrap().len(), 1);
+        assert!(table.contains_key("future.command"));
+        assert!(table.contains_key("version.save"), "unreadable entries stay");
+        let bad = BTreeMap::from([("export.pdf".to_string(), Some(vec!["mod+nope".to_string()]))]);
+        assert!(apply_shortcut_changes(&mut table, &bad).is_err());
+        assert!(!table.contains_key("export.pdf"));
+    }
+
+    #[test]
+    fn broken_settings_file_is_copied_before_the_first_write() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.toml");
+        let broken = tmp.path().join("settings.toml.broken");
+        let text = "[general]\nshow_launch_quote = false\nopen_last_project_on_launch = \"nope\"\n";
+        std::fs::write(&path, text).unwrap();
+        let (settings, dropped) = read_settings(&path);
+        assert!(!settings.general.show_launch_quote);
+        assert_eq!(dropped.len(), 1);
+        assert!(!broken.exists(), "no copy until the first write");
+
+        let mut keep = settings.clone();
+        keep.general.show_launch_quote = true;
+        write_settings(&path, &keep).unwrap();
+        assert_eq!(std::fs::read_to_string(&broken).unwrap(), text);
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(!written.contains("nope"), "bad value is gone after the write");
+
+        // A clean file does not replace the broken copy.
+        keep.general.show_launch_quote = false;
+        write_settings(&path, &keep).unwrap();
+        assert_eq!(std::fs::read_to_string(&broken).unwrap(), text);
+    }
+
+    #[test]
+    fn key_text_parses_contract_order_signs_and_named_keys() {
+        let chord = parse_key_text("mod+ctrl+alt+shift+e").unwrap();
+        assert!(chord.mods.mod_key && chord.mods.ctrl && chord.mods.alt && chord.mods.shift);
+        assert_eq!(chord.key, KeyToken::Char('e'));
+        assert_eq!(parse_key_text("mod+[").unwrap().key, KeyToken::Char('['));
+        assert_eq!(parse_key_text("mod++").unwrap().key, KeyToken::Char('+'));
+        assert_eq!(parse_key_text("mod+left").unwrap().key, KeyToken::Named("ArrowLeft"));
+        assert_eq!(parse_key_text("f12").unwrap().key, KeyToken::Named("F12"));
+        assert_eq!(parse_key_text("numpadadd").unwrap().key, KeyToken::Named("NumpadAdd"));
+        assert_eq!(parse_key_text("space").unwrap().key, KeyToken::Named("Space"));
+        assert!(parse_key_text("shift+mod+e").is_err(), "order is fixed");
+        assert!(parse_key_text("mod+mod+e").is_err());
+        assert!(parse_key_text("mod+").is_err());
+        assert!(parse_key_text("mod+bogus").is_err());
+        assert!(parse_key_text("").is_err());
     }
 }
