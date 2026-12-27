@@ -433,18 +433,19 @@ pub fn apply_startup(state: &AppState) {
         }
         let env_set = facts.user_env_set;
         let _ = RUNTIME.set(GraphicsStatus { env_set, running_safe: decision.mode != GraphicsMode::Default });
-        if track && !settings.general.safe_graphics_user_set {
-            if let Some(auto) = decision.auto {
-                let after = (true, settings.general.safe_graphics_user_set, Some(auto));
-                if after != before
-                    && let Err(e) = state.update_settings(|settings| {
-                        settings.general.safe_graphics_mode = true;
-                        settings.general.safe_graphics_auto = Some(auto);
-                        Ok(())
-                    })
-                {
-                    tracing::warn!(error = %e, "graphics: could not save safe graphics mode");
-                }
+        if track
+            && !settings.general.safe_graphics_user_set
+            && let Some(auto) = decision.auto
+        {
+            let after = (true, settings.general.safe_graphics_user_set, Some(auto));
+            if after != before
+                && let Err(e) = state.update_settings(|settings| {
+                    settings.general.safe_graphics_mode = true;
+                    settings.general.safe_graphics_auto = Some(auto);
+                    Ok(())
+                })
+            {
+                tracing::warn!(error = %e, "graphics: could not save safe graphics mode");
             }
         }
         tracing::info!(
