@@ -4,8 +4,10 @@ Lead branch: `rabat/orchestrate-issue-11` (workspace `rabat`). Brief: `docs/plan
 Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). `insert`, `pages`, `styles`, `create` are merged and tested together. Running: `latex`, `fonts`,
-`picker`, `paste`. Then `flow`.
+Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). Everything except `flow` is merged and tested together, with `main` 0.10.0.
+`flow` is built; review round 2 (`run/msg-flow-2.md`, 21 points) is running since 2026-12-27 23:43. Then: merge, review of the whole branch,
+full checks, snapshots, docs, the owner's try-out.
+GitHub cannot be reached from this Mac since the afternoon of 2026-12-27 (DNS): the lead, `fonts` and `flow` are only local.
 Pull request for step 1: the owner said no to opening it with their login. Branch `11/insert` is pushed; ask again only at the end.
 
 ## Owner decisions
@@ -23,11 +25,11 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | merged, review fixes go to `latex` | 05c6232 |
 | pages | 1 | 11/pages | 1522 | ses_d4bf309a3ffe40WCYofbRViGhF | merged with round 2 (automatic numbers) | 65103e5 |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
-| latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | merged; round 4 (italics in the examples) running | 30481ce |
+| latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | merged with round 4 (italics and marks in the examples) | dd0e660 |
 | fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | merged | 46cb532 |
 | paste | 2 | 11/paste | 1515 | ses_d4915a86fffeSePYLOzPUnLXez | merged | 3b25cbb |
 | picker | 2 | 11/picker | 1516 | ses_d4915e52affeZTobhOhTPFI4JU | merged | b1dc750 |
-| flow | 3 | 11/flow | 1517 | see `run/logs/flow.log` | running since 2026-12-27 18:10 | |
+| flow | 3 | 11/flow | 1517 | ses_d47847dbdffeFtseOkvVaTR6yu | review round 2 running | fb4a1a8 |
 
 ## Design agent
 `ada17e097254f0921` (Sonnet, boards drawn 2026-12-26). All revisions go to this agent.
