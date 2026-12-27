@@ -37,6 +37,7 @@ use tw_core::Paths;
 use tw_core::settings::{SafeGraphicsAuto, Settings};
 
 use crate::cli::Cli;
+use crate::state::AppState;
 
 /// Environment variable names WebKitGTK reads before creating a webview.
 pub const DMABUF_ENV: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
@@ -398,21 +399,24 @@ pub fn read_facts(settings: &Settings, last_start: Option<GraphicsMode>) -> Fact
 /// Call once before the webview is created (single-threaded startup); other
 /// platforms are a no-op.
 #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
-pub fn apply_startup(paths: &Paths, cli: &Cli, settings: &mut Settings) {
+pub fn apply_startup(state: &AppState) {
     #[cfg(target_os = "linux")]
     {
+        let paths = &state.paths;
+        let cli = &state.cli;
         for name in own_vars(std::env::var(OWN_ENV).ok().as_deref()) {
             // SAFETY: called from `main` before the Tauri runtime or any worker thread exists.
             unsafe { std::env::remove_var(name) };
         }
         let track = tracks_marker(cli);
         let last_start = if track { read_last_start(paths) } else { None };
+        let settings = state.settings();
         let before = (
             settings.general.safe_graphics_mode,
             settings.general.safe_graphics_user_set,
             settings.general.safe_graphics_auto,
         );
-        let facts = read_facts(settings, last_start);
+        let facts = read_facts(&settings, last_start);
         let decision = decide(&facts);
         if decision.apply {
             // SAFETY: called from `main` before the Tauri runtime or any worker
@@ -428,18 +432,16 @@ pub fn apply_startup(paths: &Paths, cli: &Cli, settings: &mut Settings) {
         let _ = RUNTIME.set(GraphicsStatus { env_set, running_safe: decision.mode != GraphicsMode::Default });
         if track && !settings.general.safe_graphics_user_set {
             if let Some(auto) = decision.auto {
-                settings.general.safe_graphics_mode = true;
-                settings.general.safe_graphics_auto = Some(auto);
-            }
-            let after = (
-                settings.general.safe_graphics_mode,
-                settings.general.safe_graphics_user_set,
-                settings.general.safe_graphics_auto,
-            );
-            if after != before
-                && let Err(e) = tw_core::fsutil::write_toml_atomic(&paths.settings(), &*settings)
-            {
-                tracing::warn!(error = %e, "graphics: could not save safe graphics mode");
+                let after = (true, settings.general.safe_graphics_user_set, Some(auto));
+                if after != before
+                    && let Err(e) = state.update_settings(|settings| {
+                        settings.general.safe_graphics_mode = true;
+                        settings.general.safe_graphics_auto = Some(auto);
+                        Ok(())
+                    })
+                {
+                    tracing::warn!(error = %e, "graphics: could not save safe graphics mode");
+                }
             }
         }
         tracing::info!(

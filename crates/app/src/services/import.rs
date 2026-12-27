@@ -22,7 +22,7 @@ use library::import::resolve::{Endpoints, Hints, Resolution, Resolver};
 use library::import::*;
 use tokio::sync::Semaphore;
 use tw_core::settings::{Settings, StagedLibraryImport};
-use tw_core::{AppError, AppResult, ProjectId, fsutil};
+use tw_core::{AppError, AppResult, ProjectId};
 
 use crate::events::{ImportProgressEvent, LibraryChangeKind as Kind, ResearchEvent};
 use crate::services::blocking;
@@ -939,22 +939,25 @@ async fn stage(state: &AppState, source: ImportSource) -> AppResult<ImportBatch>
         ImportSource::Bibtex { path } => ("bibtex", path.clone()),
         ImportSource::Folder { path } => ("folder", path.clone()),
     };
-    let mut settings = state.settings();
-    settings.onboarding.library_import = Some(StagedLibraryImport { source: kind.into(), path, items: scan.items });
-    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-    *state.settings.write().expect("settings lock") = settings;
+    let staged = StagedLibraryImport { source: kind.into(), path, items: scan.items };
+    state.update_settings(|settings| {
+        settings.onboarding.library_import = Some(staged);
+        Ok(())
+    })?;
     Ok(ImportBatch { batch_id: "staged".into(), items: Vec::new() })
 }
 
 /// Run the staged onboarding import into `project` (first project created). Called from
 /// `services::projects::create`; runs in the background.
 pub fn run_staged(state: &AppState, project: ProjectId, root: PathBuf) {
-    let mut settings = state.settings();
-    let Some(staged) = settings.onboarding.library_import.take() else { return };
-    if let Err(e) = fsutil::write_toml_atomic(&state.paths.settings(), &settings) {
-        tracing::warn!(error = %e, "clearing the staged import failed");
-    }
-    *state.settings.write().expect("settings lock") = settings;
+    let staged = match state.update_settings(|settings| Ok(settings.onboarding.library_import.take())) {
+        Ok(Some(staged)) => staged,
+        Ok(None) => return,
+        Err(e) => {
+            tracing::warn!(error = %e, "clearing the staged import failed");
+            return;
+        }
+    };
     let source = match staged.source.as_str() {
         "zotero" => ImportSource::Zotero { path: Some(staged.path) },
         "bibtex" => ImportSource::Bibtex { path: staged.path },

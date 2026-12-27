@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use tauri_specta::Event;
 use tw_core::settings::{apply_shortcut_changes, readable_shortcuts};
-use tw_core::{AppError, AppResult, fsutil};
+use tw_core::{AppError, AppResult};
 
 use crate::state::AppState;
 
@@ -59,15 +59,22 @@ pub(crate) fn apply_shortcuts(
     state: &AppState,
     changes: BTreeMap<String, Option<Vec<String>>>,
 ) -> AppResult<ShortcutChanges> {
-    let mut settings = state.settings();
-    apply_shortcut_changes(&mut settings.shortcuts, &changes)?;
-    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-    let readable = readable_shortcuts(&settings.shortcuts);
-    *state.settings.write().expect("settings lock") = settings;
+    let readable = set_shortcuts_in_state(state, changes)?;
     if let Err(e) = (ShortcutsChanged { shortcuts: readable.clone() }).emit(app) {
         tracing::warn!(error = %e, "could not emit ShortcutsChanged");
     }
     Ok(readable)
+}
+
+/// Change shortcuts under the settings lock; no event (callers that have a window emit).
+pub(crate) fn set_shortcuts_in_state(
+    state: &AppState,
+    changes: BTreeMap<String, Option<Vec<String>>>,
+) -> AppResult<ShortcutChanges> {
+    state.update_settings(|settings| {
+        apply_shortcut_changes(&mut settings.shortcuts, &changes)?;
+        Ok(readable_shortcuts(&settings.shortcuts))
+    })
 }
 
 /// The keys the Mac menu bar shows and answers to. A text that can't be read is an error, never
@@ -162,7 +169,7 @@ show_launch_quote = false
         let stored = settings.clone();
         settings.general.show_launch_quote = true;
         crate::commands::settings::keep_shortcuts(&mut settings, &stored);
-        fsutil::write_toml_atomic(&paths.settings(), &settings).unwrap();
+        tw_core::settings::write_settings(&paths.settings(), &settings).unwrap();
         let (back, _) = tw_core::settings::read_settings(&paths.settings());
         assert!(back.general.show_launch_quote);
         let raw = std::fs::read_to_string(paths.settings()).unwrap();
@@ -182,11 +189,52 @@ show_launch_quote = false
             &BTreeMap::from([("go.reading".to_string(), Some(Vec::new()))]),
         )
         .unwrap();
-        fsutil::write_toml_atomic(&paths.settings(), &settings).unwrap();
+        tw_core::settings::write_settings(&paths.settings(), &settings).unwrap();
         let (back, _) = tw_core::settings::read_settings(&paths.settings());
         assert!(!back.general.show_launch_quote, "other settings untouched");
         assert_eq!(back.shortcuts.get("export.pdf").unwrap().as_array().unwrap().len(), 1);
         assert_eq!(back.shortcuts.get("go.reading").unwrap().as_array().unwrap().len(), 0);
         assert!(Path::new(&paths.settings()).is_file());
+    }
+
+    #[test]
+    fn fifty_parallel_shortcuts_set_and_settings_update_calls_lose_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = std::sync::Arc::new(AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap());
+        let old_copy = state.settings();
+        let mut handles = Vec::new();
+        for i in 0..25 {
+            let shortcut_state = state.clone();
+            handles.push(std::thread::spawn(move || {
+                let changes = BTreeMap::from([(format!("future.command.{i}"), Some(vec!["mod+j".to_string()]))]);
+                set_shortcuts_in_state(&shortcut_state, changes).unwrap();
+            }));
+            let settings_state = state.clone();
+            let mut incoming = old_copy.clone();
+            incoming.general.show_launch_quote = false;
+            incoming.editor.font_size = 14;
+            handles.push(std::thread::spawn(move || {
+                crate::commands::settings::update_settings_in_state(&settings_state, incoming).unwrap();
+            }));
+        }
+        for handle in handles {
+            handle.join().unwrap();
+        }
+        let final_settings = state.settings();
+        assert!(!final_settings.general.show_launch_quote, "settings update survived");
+        assert_eq!(final_settings.editor.font_size, 14, "settings update survived");
+        let readable = readable_shortcuts(&final_settings.shortcuts);
+        let (disk, dropped) = tw_core::settings::read_settings(&paths.settings());
+        assert!(dropped.is_empty(), "{dropped:?}");
+        for i in 0..25 {
+            let key = format!("future.command.{i}");
+            assert_eq!(readable.get(&key).map(Vec::as_slice), Some(&["mod+j".to_string()][..]), "{key} in memory");
+            assert!(disk.shortcuts.contains_key(&key), "{key} on disk");
+        }
+        assert!(!disk.general.show_launch_quote);
+        assert_eq!(disk.editor.font_size, 14);
     }
 }

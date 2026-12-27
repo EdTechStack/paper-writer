@@ -479,10 +479,8 @@ pub fn run() {
         "startup: state ready"
     );
     // Linux WebKitGTK: pick the graphics environment before any webview exists.
-    let mut settings = state.settings();
-    graphics::apply_startup(&state.paths, &state.cli, &mut settings);
+    graphics::apply_startup(&state);
     graphics::tune_text_rendering();
-    *state.settings.write().expect("settings lock") = settings;
     let builder = specta_builder();
 
     let host = tauri::Builder::default();
