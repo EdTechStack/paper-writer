@@ -446,6 +446,11 @@ export const SHORTCUTS: Partial<Record<ActionId, string>> = (() => {
   return out;
 })();
 
+/** Platform labels used by the reactive KEY_LABELS in shortcuts.ts. */
+export const MOD_LABEL = isMac ? "⌘" : "Ctrl";
+export const ALT_LABEL = isMac ? "⌥" : "Alt";
+export const TRASH_LABEL = isMac ? "⌘⌫" : "Delete";
+
 /** Shortcuts a feature owns (editor, reader, sheets), written like the bound ones. */
 export const KEY_LABELS = {
   mod: isMac ? "⌘" : "Ctrl",

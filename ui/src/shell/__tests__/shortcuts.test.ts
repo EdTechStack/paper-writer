@@ -1,0 +1,272 @@
+import { emit } from "@tauri-apps/api/event";
+import { clearMocks, mockCommands } from "~/ipc/mock";
+import { COMMAND_BY_ID, COMMANDS, type Command } from "../keyboardMap";
+import { parseKeyText } from "../keyText";
+import {
+  applyShortcuts,
+  changedShortcuts,
+  checkKeys,
+  isDisplaced,
+  KEY_LABELS,
+  matchCommand,
+  matchShortcut,
+  pauseShortcuts,
+  resetAllShortcuts,
+  resetShortcut,
+  resetShortcutsForTests,
+  setShortcut,
+  SHORTCUTS,
+  shortcutsPaused,
+  usedBy,
+  withShortcut,
+} from "../shortcuts";
+
+type Calls = { set: Array<Record<string, string[] | null>>; menu: Array<Array<{ id: string; keys: string | null }>> };
+let calls: Calls;
+
+function install(changes: Partial<Record<string, () => unknown>> = {}) {
+  mockCommands({
+    shortcuts_set: (args) => {
+      calls.set.push(args.changes as Record<string, string[] | null>);
+      return {};
+    },
+    menu_set_shortcuts: (args) => {
+      calls.menu.push(args.items as Array<{ id: string; keys: string | null }>);
+      return null;
+    },
+    shortcuts_get: () => ({}),
+    ...changes,
+  });
+}
+
+/** A synthetic keydown for key text on a US keyboard (letters, signs, digits, F keys). */
+function eventFor(text: string, extra: Partial<KeyboardEvent> = {}): KeyboardEvent {
+  const combo = parseKeyText(text)!;
+  const isMac = !("ctrlKey" in extra) || extra.metaKey !== undefined;
+  const key =
+    combo.key && /^[a-z]$/.test(combo.key) && combo.shift
+      ? combo.key.toUpperCase()
+      : combo.key ??
+        (combo.code?.startsWith("Digit")
+          ? combo.code.slice(5)
+          : combo.code === "Space"
+            ? " "
+            : (combo.code ?? ""));
+  const code =
+    combo.code ??
+    ({ "[": "BracketLeft", "]": "BracketRight", "+": "Equal", "=": "Equal", "-": "Minus", ",": "Comma", "/": "Slash", ".": "Period", ";": "Semicolon", "\\": "Backslash" } as Record<string, string>)[combo.key ?? ""] ??
+    "";
+  return {
+    key,
+    code,
+    metaKey: isMac && !combo.bare,
+    ctrlKey: isMac ? combo.ctrl === true : !combo.bare,
+    altKey: !!combo.alt,
+    shiftKey: !!combo.shift,
+    ...extra,
+  } as KeyboardEvent;
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const changeable = COMMANDS.filter((c) => !c.locked);
+
+beforeEach(() => {
+  calls = { set: [], menu: [] };
+  install();
+  resetShortcutsForTests({});
+  calls.set.length = 0;
+  calls.menu.length = 0;
+});
+afterEach(() => clearMocks());
+
+describe("shortcuts store", () => {
+  it("starts with every standard label, and no label for commands without a key", () => {
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(SHORTCUTS["backup.now"]).toBeUndefined();
+    expect(SHORTCUTS["view.zoom-in"]).toBe("⌘+");
+    expect(SHORTCUTS["go.file-back"]).toBe("⌃⌘← / ⌘←");
+    expect(KEY_LABELS.bold).toBe("⌘B");
+    expect(KEY_LABELS.nextPaper).toBe("⌃⇥");
+    expect(withShortcut("Search", "search.palette")).toBe("Search (⌘K)");
+    expect(withShortcut("Back up now", "backup.now")).toBe("Back up now");
+  });
+
+  it("changes optimistically, sends shortcuts_set, follows the Mac menu and resets", async () => {
+    const p = setShortcut("export.pdf", "mod+e");
+    // Optimistic: visible before the backend answers.
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    expect(changedShortcuts()).toEqual({ "export.pdf": ["mod+e"] });
+    expect(matchCommand(eventFor("mod+e"), "everywhere")).toBe("export.pdf");
+    expect(matchCommand(eventFor("shift+mod+e"), "everywhere")).toBeUndefined();
+    await p;
+    expect(calls.set).toEqual([{ "export.pdf": ["mod+e"] }]);
+    const menu = calls.menu.at(-1)!;
+    expect(menu.find((x) => x.id === "export.pdf")).toEqual({ id: "export.pdf", keys: "mod+e" });
+
+    await resetShortcut("export.pdf");
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(changedShortcuts()).toEqual({});
+    expect(matchCommand(eventFor("mod+e"), "everywhere")).toBeUndefined();
+    expect(matchCommand(eventFor("shift+mod+e"), "everywhere")).toBe("export.pdf");
+    expect(calls.set.at(-1)).toEqual({ "export.pdf": null });
+    expect(calls.menu.at(-1)!.find((x) => x.id === "export.pdf")).toEqual({ id: "export.pdf", keys: "mod+shift+e" });
+  });
+
+  it("reset all sends null for every changed command and restores all", async () => {
+    await setShortcut("export.pdf", ["mod+e"]);
+    await setShortcut("version.save", ["mod+alt+s"]);
+    await setShortcut("reader.note", []);
+    expect(SHORTCUTS["reader.note"]).toBeUndefined();
+    expect(changedShortcuts()).toEqual({ "export.pdf": ["mod+e"], "version.save": ["mod+alt+s"], "reader.note": [] });
+    await resetAllShortcuts();
+    expect(changedShortcuts()).toEqual({});
+    expect(calls.set.at(-1)).toEqual({ "export.pdf": null, "version.save": null, "reader.note": null });
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(SHORTCUTS["reader.note"]).toBe("N");
+  });
+
+  it("rolls back an optimistic change when shortcuts_set fails", async () => {
+    install({
+      shortcuts_set: () => {
+        throw { kind: "Internal", message: "no disk", detail: null };
+      },
+    });
+    const r = await setShortcut("export.pdf", "mod+e");
+    expect(r.ok).toBe(false);
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(changedShortcuts()).toEqual({});
+    expect(matchCommand(eventFor("shift+mod+e"), "everywhere")).toBe("export.pdf");
+  });
+
+  it("wins for the user's choice and marks a displaced standard key", async () => {
+    // Assign ⌘B (editor.bold) to editor.italic: the user's choice wins.
+    await setShortcut("editor.italic", "mod+b");
+    expect(SHORTCUTS["editor.italic"]).toBe("⌘B");
+    expect(SHORTCUTS["editor.bold"]).toBeUndefined();
+    expect(isDisplaced("editor.bold")).toBe(true);
+    expect(matchCommand(eventFor("mod+b"), "editor")).toBe("editor.italic");
+    await resetShortcut("editor.italic");
+    expect(SHORTCUTS["editor.bold"]).toBe("⌘B");
+    expect(isDisplaced("editor.bold")).toBe(false);
+    expect(matchCommand(eventFor("mod+b"), "editor")).toBe("editor.bold");
+  });
+
+  it("takes the user's changes from settings://shortcuts in every window", async () => {
+    const { installShortcutEvents } = await import("../shortcuts");
+    installShortcutEvents();
+    await tick();
+    await emit("settings://shortcuts", { shortcuts: { "export.pdf": ["mod+e"] } });
+    await tick();
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    expect(matchCommand(eventFor("mod+e"), "everywhere")).toBe("export.pdf");
+    applyShortcuts({});
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+  });
+
+  it("labels every changeable command, runs it with a free key, old key does nothing, reset restores", async () => {
+    const free = "mod+alt+f9";
+    for (const cmd of changeable) {
+      const oldKeys = [...(cmd.defaults.mac ?? [])];
+      const oldLabel = SHORTCUTS[cmd.id];
+      const oldEvents = oldKeys.map((k) => eventFor(k));
+      expect(oldEvents.every((e) => matchCommand(e, cmd.place) !== cmd.id || oldKeys.length > 0)).toBe(true);
+
+      const check = checkKeys(cmd.id, free);
+      expect(check.ok, `${cmd.id}: ${JSON.stringify(check)}`).toBe(true);
+      expect(usedBy(free, cmd.place, cmd.id), cmd.id).toBeUndefined();
+
+      await setShortcut(cmd.id, free);
+      expect(SHORTCUTS[cmd.id], cmd.id).toBe("⌥⌘F9");
+      expect(matchCommand(eventFor(free), cmd.place), cmd.id).toBe(cmd.id);
+      for (const e of oldEvents) expect(matchCommand(e, cmd.place), `${cmd.id} old key`).not.toBe(cmd.id);
+
+      await resetShortcut(cmd.id);
+      expect(SHORTCUTS[cmd.id], cmd.id).toBe(oldLabel);
+      if (oldKeys.length) expect(matchCommand(eventFor(oldKeys[0]!), cmd.place), cmd.id).toBe(cmd.id);
+      else expect(SHORTCUTS[cmd.id], cmd.id).toBeUndefined();
+    }
+  });
+});
+
+describe("usedBy", () => {
+  it("finds the command in a meeting place only", () => {
+    expect(usedBy("mod+k", "everywhere")?.id).toBe("search.palette");
+    expect(usedBy("mod+k", "reader")?.id).toBe("search.palette");
+    expect(usedBy("mod+b", "editor")?.id).toBe("editor.bold");
+    expect(usedBy("mod+b", "notes")?.id).toBe("notes.bold");
+    expect(usedBy("mod+b", "notes", "notes.bold")).toBeUndefined();
+    expect(usedBy("g", "reader")?.id).toBe("reader.go-to-page");
+    expect(usedBy("g", "history")).toBeUndefined();
+    expect(usedBy("mod+e", "everywhere")).toBeUndefined();
+  });
+});
+
+describe("checkKeys", () => {
+  it("refuses system and locked keys with their reason", () => {
+    expect(checkKeys("export.pdf", "mod+c")).toMatchObject({ ok: false, reason: "system-key" });
+    expect(checkKeys("export.pdf", "mod+q")).toMatchObject({ ok: false, reason: "system-key" });
+    expect(checkKeys("editor.bold", "mod+d")).toMatchObject({ ok: false, reason: "locked-key" });
+    expect(checkKeys("editor.bold", "enter")).toMatchObject({ ok: false, reason: "locked-key" });
+    expect(checkKeys("edit.copy", "mod+c")).toMatchObject({ ok: false, reason: "locked-key" });
+  });
+
+  it("refuses a plain letter for a text command, but allows it outside text and allows F1–F12", () => {
+    expect(checkKeys("export.pdf", "e")).toMatchObject({ ok: false, reason: "plain-letter" });
+    expect(checkKeys("editor.bold", "b")).toMatchObject({ ok: false, reason: "plain-letter" });
+    expect(checkKeys("notes.italic", "shift+i")).toMatchObject({ ok: false, reason: "plain-letter" });
+    expect(checkKeys("reader.note", "n")).toMatchObject({ ok: true });
+    expect(checkKeys("history.next-change", "j")).toMatchObject({ ok: true });
+    for (let i = 1; i <= 12; i++) {
+      if (i === 3) expect(checkKeys("export.pdf", "f3")).toMatchObject({ ok: false, reason: "locked-key" });
+      else expect(checkKeys("export.pdf", `f${i}`), `f${i}`).toMatchObject({ ok: true });
+    }
+  });
+
+  it("refuses Alt+key alone in the Mac editor", () => {
+    expect(checkKeys("editor.bold", "alt+e")).toMatchObject({ ok: false, reason: "alt-editor" });
+    expect(checkKeys("notes.bold", "alt+e")).toMatchObject({ ok: false, reason: "alt-editor" });
+    expect(checkKeys("reader.note", "alt+e")).toMatchObject({ ok: true });
+    expect(checkKeys("editor.bold", "mod+alt+e")).toMatchObject({ ok: true });
+  });
+
+  it("accepts a free key and reads [] as remove", () => {
+    expect(checkKeys("export.pdf", "mod+alt+e")).toEqual({ ok: true, keys: ["mod+alt+e"] });
+    expect(checkKeys("export.pdf", [])).toEqual({ ok: true, keys: [] });
+    expect(checkKeys("export.pdf", "not-a-key")).toMatchObject({ ok: false, reason: "invalid" });
+    expect(checkKeys("no.such", "mod+e")).toMatchObject({ ok: false, reason: "unknown-command" });
+    const back = checkKeys("export.pdf", "e") as { ok: false; by?: Command };
+    expect(back.by).toBeUndefined();
+  });
+});
+
+describe("pauseShortcuts", () => {
+  it("stops every command and clears the menu, nesting safely", () => {
+    calls.menu.length = 0;
+    const resume1 = pauseShortcuts();
+    expect(shortcutsPaused()).toBe(true);
+    expect(matchCommand(eventFor("mod+k"), "everywhere")).toBeUndefined();
+    expect(matchShortcut(eventFor("mod+k"))).toBeUndefined();
+    expect(calls.menu.at(-1)!.every((x) => x.keys === null)).toBe(true);
+    const resume2 = pauseShortcuts();
+    const menuCount = calls.menu.length;
+    resume1();
+    expect(shortcutsPaused()).toBe(true);
+    expect(matchCommand(eventFor("mod+k"), "everywhere")).toBeUndefined();
+    expect(calls.menu.length).toBe(menuCount);
+    resume1(); // second call of the same resume is a no-op
+    expect(shortcutsPaused()).toBe(true);
+    resume2();
+    expect(shortcutsPaused()).toBe(false);
+    expect(matchCommand(eventFor("mod+k"), "everywhere")).toBe("search.palette");
+    const menu = calls.menu.at(-1)!;
+    expect(menu.find((x) => x.id === "search.palette")).toEqual({ id: "search.palette", keys: "mod+k" });
+  });
+});
+
+describe("defaults", () => {
+  it("has a command for every old menu id", () => {
+    for (const id of ["settings.open", "app.check-updates", "project.new", "project.open", "project.import-overleaf", "version.save", "history.compare-last", "history.restore", "backup.now", "export.pdf", "search.palette", "search.contextual", "view.toggle-sidebar", "view.toggle-inspector", "view.zoom-in", "view.zoom-out", "view.zoom-reset", "view.fullscreen", "nav.back", "nav.forward", "go.all-projects", "go.file-back", "go.file-forward", "go.quick-open", "view.preview-window", "app.about", "help.open", "help.shortcuts", "help.typst-basics", "help.latex-basics", "help.report-bug", "help.discussions", "window.close", "window.minimize", "window.maximize", "app.quit", "note.new", "library.add-paper", "library.import-zotero"]) {
+      expect(COMMAND_BY_ID.get(id), id).toBeDefined();
+    }
+  });
+});
