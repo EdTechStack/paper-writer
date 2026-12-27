@@ -3,6 +3,7 @@ import { toast } from "~/components/Toast";
 import { clearMocks, mockCommands, type Handlers } from "~/ipc/mock";
 import type { ExportOptions, ExportRecordDto, ProjectSummary } from "~/ipc/client";
 import { resetSettingsStoreForTests } from "~/features/settings/store";
+import { setEditorNav } from "~/features/write/seams";
 import { setProjectsForTests } from "~/shell/stores";
 import { ExportSheetHost, openExportSheet } from "../ExportSheet";
 import { ExportView } from "../ExportView";
@@ -51,16 +52,24 @@ const OPTS: ExportOptions = {
 };
 
 let runs: Array<{ projectId: string; options: ExportOptions }> = [];
+let confirms: boolean[] = [];
 let opened: string[] = [];
+
+const EMPTY_FIELDS = [
+  { name: "Name", path: "main.typ", from: 100, to: 108, line: 9 },
+  { name: "Service period", path: "main.typ", from: 140, to: 158, line: 10 },
+];
 
 function mocks(extra: Handlers = {}) {
   runs = [];
+  confirms = [];
   opened = [];
   mockCommands({
     export_overview: () => OVERVIEW,
     export_run: (a) => {
       runs.push({ projectId: a.projectId as string, options: a.options as ExportOptions });
-      return "job-1";
+      confirms.push(a.confirmEmptyFields as boolean);
+      return { kind: "started", job_id: "job-1" };
     },
     export_open: (a) => void opened.push(a.path as string),
     export_reveal: () => null,
@@ -74,6 +83,7 @@ afterEach(() => {
   resetExportStoreForTests();
   resetSettingsStoreForTests();
   setProjectsForTests([], null);
+  setEditorNav(null);
   toast.list().forEach((t) => toast.dismiss(t.id));
   vi.useRealTimers();
 });
@@ -83,7 +93,7 @@ describe("export toast flow", () => {
     mocks();
     setOverviewForTests("p1", { ...OVERVIEW, last_exports: [] });
     const job = await startExport("p1", OPTS, "Thesis_v24.pdf");
-    expect(job).toBe("job-1");
+    expect(job).toEqual({ kind: "started", job_id: "job-1" });
     expect(runningCount("p1")).toBe(1);
     const id = toast.list().at(-1)!.id;
     expect(toast.list().at(-1)!.title).toBe("Exporting…");
@@ -102,12 +112,12 @@ describe("export toast flow", () => {
   });
 
   it("buffers events that arrive before export_run resolves", async () => {
-    let resolve!: (v: string) => void;
-    mocks({ export_run: () => new Promise<string>((r) => (resolve = r)) });
+    let resolve!: (v: { kind: "started"; job_id: string }) => void;
+    mocks({ export_run: () => new Promise<{ kind: "started"; job_id: string }>((r) => (resolve = r)) });
     const started = startExport("p1", OPTS, "Thesis.pdf");
     await tick();
     handleFinished({ job_id: "job-1", project_id: "p1", record: RECORD, error: null, summary: null });
-    resolve("job-1");
+    resolve({ kind: "started", job_id: "job-1" });
     await started;
     expect(toast.list().at(-1)!.title).toBe("Exported Thesis_v24.pdf");
     expect(toast.list().at(-1)!.meta).toBe("42 pages");
@@ -360,5 +370,108 @@ describe("export page · no exports yet (09S)", () => {
     expect(screen.getByText("Your exported PDFs show up here, each with the version it was built from.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export PDF…" })).toBeInTheDocument();
     expect(screen.getByRole("meter")).toBeInTheDocument();
+  });
+});
+
+describe("export · fields still empty (19E)", () => {
+  function emptyFirst(extra: Handlers = {}) {
+    mocks({
+      export_run: (a) => {
+        runs.push({ projectId: a.projectId as string, options: a.options as ExportOptions });
+        confirms.push(a.confirmEmptyFields as boolean);
+        return a.confirmEmptyFields
+          ? { kind: "started", job_id: "job-1" }
+          : { kind: "empty-fields", fields: EMPTY_FIELDS };
+      },
+      ...extra,
+    });
+  }
+
+  it("asks from the sheet, names the fields and lines, and Export Anyway starts the PDF", async () => {
+    emptyFirst();
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1");
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(screen.getByText("In the PDF they would read ⟦Name⟧ and ⟦Service period⟧.")).toBeInTheDocument();
+    expect(screen.getByText("Name")).toBeInTheDocument();
+    expect(screen.getByText("Service period")).toBeInTheDocument();
+    expect(screen.getByText("Line 9")).toBeInTheDocument();
+    expect(screen.getByText("Line 10")).toBeInTheDocument();
+    expect(confirms).toEqual([false]);
+    expect(runningCount("p1")).toBe(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
+    await waitFor(() => expect(runs).toHaveLength(2));
+    expect(confirms).toEqual([false, true]);
+    expect(toast.list().at(-1)!.title).toBe("Exporting…");
+  });
+
+  it("Go to First Field selects the marker and closes the sheet", async () => {
+    emptyFirst();
+    const open = vi.fn();
+    setEditorNav({ open });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1");
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Go to First Field" }));
+    expect(open).toHaveBeenCalledWith({
+      path: "main.typ",
+      select: { from: 100, to: 108 },
+      center: true,
+      flash: true,
+    });
+  });
+
+  it("asks from the Export page and can go to the first field", async () => {
+    emptyFirst();
+    const open = vi.fn();
+    setEditorNav({ open });
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to First Field" }));
+    expect(open).toHaveBeenCalledWith({
+      path: "main.typ",
+      select: { from: 100, to: 108 },
+      center: true,
+      flash: true,
+    });
+    expect(screen.queryByText("2 fields are still empty")).toBeNull();
+  });
+
+  it("Export Anyway from the Export page starts the export", async () => {
+    emptyFirst();
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
+    await waitFor(() => expect(confirms).toEqual([false, true]));
+    expect(runs).toHaveLength(2);
+  });
+
+  it("opens directly on the question for the 19E deep link", async () => {
+    emptyFirst();
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1", { pressExport: true });
+    await tick();
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(confirms).toEqual([false]);
+  });
+
+  it("Cancel backs out without starting an export", async () => {
+    emptyFirst();
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Export PDF" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByText("2 fields are still empty")).toBeNull());
+    expect(confirms).toEqual([false]);
   });
 });

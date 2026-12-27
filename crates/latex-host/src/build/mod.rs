@@ -15,7 +15,7 @@ use std::time::Duration;
 use engine_host::PageMeta;
 use sha2::{Digest, Sha256};
 use tw_core::process::{self, ProcessTree};
-use tw_core::project::{BibTool, LatexSpec};
+use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 use crate::dist::Distribution;
 use crate::log::{self, ParsedLog};
@@ -487,8 +487,30 @@ fn tex_path(path: &Path) -> String {
 
 /// Write unsaved buffers into `.thesis/build/src/`.
 pub fn prepare_shadow(runner: &Runner, overlays: &BTreeMap<String, String>) -> Result<(), String> {
-    shadow::write_overlays(&runner.shadow_dir, overlays)?;
+    let mut patched = overlays.clone();
+    // pdfLaTeX has no glyphs for ⟦ ⟧ (U+27E6/U+27E7). Print them as [ ] in a
+    // shadow copy of the main file, never in the user's file. The definitions
+    // go just before \begin{document}, so every included file sees them too.
+    if runner.spec.compiler == LatexCompiler::Pdflatex {
+        let main =
+            patched.get(&runner.main).cloned().or_else(|| std::fs::read_to_string(runner.root.join(&runner.main)).ok());
+        if let Some(text) = main
+            && let Some(text) = unicode_fields_shadow(&text)
+        {
+            patched.insert(runner.main.clone(), text);
+        }
+    }
+    shadow::write_overlays(&runner.shadow_dir, &patched)?;
     shadow::prepare_output_dirs(&runner.output_dir, &runner.main_text())
+}
+
+/// Shadow copy of a pdfLaTeX main file where `⟦` and `⟧` print as `[` and `]`.
+pub fn unicode_fields_shadow(text: &str) -> Option<String> {
+    let at = text.find("\\begin{document}")?;
+    let defs = "\\RequirePackage{inputenc}\n\
+                \\DeclareUnicodeCharacter{27E6}{[}\n\
+                \\DeclareUnicodeCharacter{27E7}{]}\n";
+    Some(format!("{}{}{}", &text[..at], defs, &text[at..]))
 }
 
 /// `tlmgr install <package>` into the managed distribution.
@@ -665,5 +687,18 @@ mod tests {
         };
         assert!(!keep(&d, false));
         assert!(keep(&d, true));
+    }
+
+    #[test]
+    fn pdflatex_field_markers_print_as_brackets_in_the_shadow_main() {
+        let main = "\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E6}{[}"));
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E7}{]}"));
+        let defs = shadow.find("\\DeclareUnicodeCharacter{27E6}").unwrap();
+        let begin = shadow.find("\\begin{document}").unwrap();
+        assert!(defs < begin, "definitions belong in the preamble");
+        assert!(shadow.ends_with("\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n"));
+        assert_eq!(unicode_fields_shadow("no document environment"), None);
     }
 }

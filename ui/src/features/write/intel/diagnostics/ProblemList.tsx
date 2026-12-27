@@ -1,14 +1,16 @@
 /**
- * Problem list (19D): glass panel above the status bar. Rows show the friendly
- * title, optional body and meta line, action buttons (hidden for the row's own
- * "Select this range" click) and a quiet note. Clicking a row jumps to its
- * range; the first row starts highlighted.
+ * Problem list (19D): glass panel above the status bar, left-aligned with it.
+ * Rows show the friendly title, optional body and meta line, action buttons
+ * ("Select Field", "Use System Fonts", …) and a quiet note. Clicking a row or
+ * pressing Return on it jumps to its range; Up/Down walk the rows; the first
+ * row starts highlighted.
  */
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Popover } from "~/components";
 import { t } from "~/i18n";
 import type { DiagnosticDto, QuickFix } from "~/ipc/client";
 import { runStandaloneAction } from "./fixes";
+import { isFieldWarning } from "./summary";
 import s from "./ProblemList.module.css";
 
 export type ProblemListProps = {
@@ -20,19 +22,20 @@ export type ProblemListProps = {
   onJump: (d: DiagnosticDto) => void;
 };
 
-/** Errors first, then by file and line (same order as the status-bar list). */
+/** Errors first, then to-fill fields, then by file and line (same order as the status-bar list). */
 export function sortProblems(diags: readonly DiagnosticDto[]): DiagnosticDto[] {
+  const rank = (d: DiagnosticDto) => (d.severity === "error" ? 0 : isFieldWarning(d) ? 1 : 2);
   return [...diags].sort(
     (a, b) =>
-      Number(b.severity === "error") - Number(a.severity === "error") ||
+      rank(a) - rank(b) ||
       (a.path ?? "").localeCompare(b.path ?? "") ||
       a.line - b.line,
   );
 }
 
-/** Visible action buttons: row-click actions ("select-range") have no pill. */
+/** Every action fix shows as a pill, including "Select Field" on an empty-field row. */
 export function actionFixes(d: DiagnosticDto): QuickFix[] {
-  return d.fixes.filter((f) => f.action && f.action.kind !== "select-range");
+  return d.fixes.filter((f) => f.action);
 }
 
 export function problemMeta(d: DiagnosticDto): string | null {
@@ -44,6 +47,7 @@ export function problemMeta(d: DiagnosticDto): string | null {
 export function ProblemList(props: ProblemListProps) {
   const [active, setActive] = createSignal<string | null>(null);
   const rows = createMemo(() => sortProblems(props.diagnostics));
+  const rowEls = new Map<string, HTMLElement>();
   const isActive = (d: DiagnosticDto) => (active() ?? rows()[0]?.id) === d.id;
 
   const jump = (d: DiagnosticDto) => {
@@ -68,11 +72,24 @@ export function ProblemList(props: ProblemListProps) {
         <For each={rows()}>
           {(d) => (
             <div
+              ref={(el) => rowEls.set(d.id, el)}
               class={isActive(d) ? `${s.row} ${s.active}` : s.row}
               role={d.path ? "button" : undefined}
               tabIndex={d.path ? 0 : undefined}
               onClick={() => d.path && jump(d)}
+              onFocus={() => setActive(d.id)}
               onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const list = rows();
+                  const i = list.findIndex((x) => x.id === d.id);
+                  const next = list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length];
+                  if (next && next.id !== d.id) {
+                    setActive(next.id);
+                    rowEls.get(next.id)?.focus();
+                  }
+                  return;
+                }
                 // Keys on a button inside the row belong to the button.
                 if (e.target !== e.currentTarget) return;
                 if (d.path && (e.key === "Enter" || e.key === " ")) {

@@ -370,6 +370,49 @@
   font-size: 11px;
 }
 
+/* 19E: empty-fields question rows (max-height = 4 rows; longer lists scroll). */
+.emptyRows {
+  padding: 24px 40px 0;
+}
+.emptyList {
+  display: flex;
+  flex-direction: column;
+  max-height: 208px;
+  overflow-y: auto;
+}
+.emptyRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 52px;
+  border-top: 0.5px solid var(--c-separator);
+}
+.emptyRow:last-child {
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.emptyDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-warning);
+}
+.emptyName {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--c-text);
+}
+.emptyLine {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--c-text-3);
+  font-feature-settings: "tnum";
+}
+
 /* Long project titles (140 chars) ellipsize instead of resizing the sheet. */
 .titleButton {
   max-width: 430px;

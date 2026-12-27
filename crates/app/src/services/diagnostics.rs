@@ -22,7 +22,7 @@ use crate::services::write::store::str_byte_to_utf16;
 // are registered once (e.g. `unfilled` for empty block fields) and receive the
 // project files with their current text (open buffer or disk, so typing shows
 // up immediately). Each warning carries a byte range and becomes a warning
-// whose action "Select this range" opens the file and selects it.
+// whose action "Select Field" opens the file and selects it.
 
 /// Project state shown to [`ProjectWarningProvider`]s.
 #[derive(Debug, Clone)]
@@ -99,7 +99,7 @@ pub fn append_project_warnings(ctx: &ProjectWarningContext, seq: u64, out: &mut 
     out.extend(project_warning_dtos(&refs, ctx, seq, first_id));
 }
 
-/// Turn providers' warnings into diagnostics (typed, with "Select this range").
+/// Turn providers' warnings into diagnostics (typed, with "Select Field").
 pub fn project_warning_dtos(
     providers: &[&dyn ProjectWarningProvider],
     ctx: &ProjectWarningContext,
@@ -130,7 +130,7 @@ pub fn project_warning_dtos(
                 line,
                 col,
                 fixes: vec![QuickFix {
-                    title: "Select this range".into(),
+                    title: "Select Field".into(),
                     edits: Vec::new(),
                     action: Some(FixAction::SelectRange { path: w.path.clone(), from, to }),
                 }],
@@ -1520,7 +1520,7 @@ mod tests {
         let to = from + "⟦Service period⟧".encode_utf16().count() as u32;
         assert_eq!((d.from, d.to), (from, to));
         assert_eq!(d.fixes.len(), 1);
-        assert_eq!(d.fixes[0].title, "Select this range");
+        assert_eq!(d.fixes[0].title, "Select Field");
         assert!(d.fixes[0].edits.is_empty());
         assert_eq!(d.fixes[0].action, Some(FixAction::SelectRange { path: "main.typ".into(), from, to }));
     }

@@ -358,8 +358,11 @@ export const commands = {
 	 */
 	overleafDiscard: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("overleaf_discard", { path })),
 	exportOverview: (projectId: string) => typedError<ExportOverview, AppError>(__TAURI_INVOKE("export_overview", { projectId })),
-	/**  Starts a background export; returns the job id immediately. */
-	exportRun: (projectId: string, options: ExportOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_run", { projectId, options })),
+	/**
+	 *  Starts a background export; returns the job id immediately, or the empty
+	 *  fields that need an answer first (`confirm_empty_fields: true` = Export Anyway).
+	 */
+	exportRun: (projectId: string, options: ExportOptions, confirmEmptyFields: boolean) => typedError<ExportStart, AppError>(__TAURI_INVOKE("export_run", { projectId, options, confirmEmptyFields })),
 	/**  Mark a preset as the project's default. */
 	exportSetDefaultPreset: (projectId: string, presetId: string) => typedError<null, AppError>(__TAURI_INVOKE("export_set_default_preset", { projectId, presetId })),
 	exportReveal: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("export_reveal", { path })),
@@ -1680,6 +1683,18 @@ export type EditorSettings = {
 	spell_languages?: string[],
 };
 
+/**
+ *  One empty field in the export question. `from`/`to` are UTF-16 offsets in
+ *  `path` (the editor range to select for Go to First Field).
+ */
+export type EmptyField = {
+	name: string,
+	path: string,
+	from: number,
+	to: number,
+	line: number,
+};
+
 export type EngineKind = "typst" | 
 /**
  *  LaTeX (Issue 6). Editable only with an `[engine.latex]` table (app-made projects);
@@ -1872,6 +1887,12 @@ export type ExportSettings = {
 	default_preset?: string | null,
 	open_after_export?: boolean,
 };
+
+/**
+ *  What `export_run` did: started a background job, or asked about empty fields
+ *  before anything is written. A source bundle never asks.
+ */
+export type ExportStart = { kind: "started"; job_id: string } | { kind: "empty-fields"; fields: EmptyField[] };
 
 export type FieldKind = "text" | "email" | "select" | "date" | 
 /**  Read-only (University for Münster). */

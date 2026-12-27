@@ -34,6 +34,20 @@
 .bad {
   background: var(--c-danger);
 }
+.warnDot {
+  background: var(--c-warning);
+}
+.warning {
+  color: var(--c-warning-text);
+  font-weight: 590;
+}
+.warning:hover {
+  color: var(--c-warning-text);
+  text-decoration: underline;
+}
+.fields {
+  color: var(--c-warning-text);
+}
 .text {
   color: var(--c-text-3);
   font-size: 11px;

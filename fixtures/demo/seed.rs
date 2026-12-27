@@ -20,6 +20,7 @@ pub mod scenarios_6b;
 pub mod states_keyring;
 pub mod states_recovery;
 pub mod states_shell;
+pub mod unfilled;
 pub mod updater;
 
 use research::DemoLibrary;
@@ -535,6 +536,8 @@ pub const SCENARIO_COMPILE_ERROR: &str = "compile-error";
 pub const SCENARIO_COMPILE_ERROR_TEX: &str = "compile-error-tex";
 /// 19D / 19E: a Chinese author name the bundled fonts lack (Typst and pdfLaTeX).
 pub const SCENARIO_MISSING_LETTERS: &str = "missing-letters";
+/// 19D / 19E unfilled fields: a Blank Typst certificate with two empty fields.
+pub const SCENARIO_UNFILLED_FIELDS: &str = "unfilled-fields";
 /// 03M: the seminar paper needs `algorithm2e`, which the dev TeX does not ship.
 pub const SCENARIO_INSTALL_PACKAGE_TEX: &str = "install-package-tex";
 /// 03M-offline: same missing package, but the install fails offline.

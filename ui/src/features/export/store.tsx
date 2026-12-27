@@ -19,6 +19,7 @@ import {
   type ExportOptions,
   type ExportOverview,
   type ExportProgress,
+  type ExportStart,
 } from "~/ipc/client";
 import { t, tn } from "~/i18n";
 import { settingsDoc } from "~/features/settings/store";
@@ -84,6 +85,7 @@ type Job = {
   fileName: string;
   options: ExportOptions;
   toastId: string;
+  confirmed: boolean;
 };
 
 const jobs = new Map<string, Job>();
@@ -115,13 +117,14 @@ export async function startExport(
   options: ExportOptions,
   fileName: string,
   inline?: (e: AppError) => void,
-): Promise<string | null> {
+  confirmEmptyFields = false,
+): Promise<ExportStart | null> {
   // The spinner is created outside any component: give it its own root, disposed with the progress state.
   const { icon, dispose } = createRoot((d) => ({ icon: <Spinner size={28} label={t("export.exportingState")} />, dispose: d }));
   const toastId = toast.show({ title: t("export.progressStarting"), meta: fileName, tone: "info", icon, duration: null });
   spinners.set(toastId, dispose);
   bumpRunning(projectId, 1);
-  const r = await call(commands.exportRun(projectId, options));
+  const r = await call(commands.exportRun(projectId, options, confirmEmptyFields));
   if (!r.ok) {
     bumpRunning(projectId, -1);
     if (inline) {
@@ -130,18 +133,26 @@ export async function startExport(
       toast.dismiss(toastId);
       inline(r.error);
     } else {
-      showError(toastId, r.error, () => void startExport(projectId, options, fileName));
+      showError(toastId, r.error, () => void startExport(projectId, options, fileName, undefined, confirmEmptyFields));
     }
     return null;
   }
-  const job: Job = { jobId: r.data, projectId, fileName, options, toastId };
+  if (r.data.kind === "empty-fields") {
+    // Empty fields: nothing was written or started; the caller shows the question.
+    bumpRunning(projectId, -1);
+    dropSpinner(toastId);
+    toast.dismiss(toastId);
+    return r.data;
+  }
+  const jobId = r.data.job_id;
+  const job: Job = { jobId, projectId, fileName, options, toastId, confirmed: confirmEmptyFields };
   jobs.set(job.jobId, job);
   for (const e of early.get(job.jobId) ?? []) {
     if (e.kind === "progress") handleProgress(e.p);
     else handleFinished(e.p);
   }
   early.delete(job.jobId);
-  return job.jobId;
+  return r.data;
 }
 
 function stash(jobId: string, e: { kind: "progress"; p: ExportProgress } | { kind: "finished"; p: ExportFinished }) {
@@ -165,7 +176,7 @@ export function handleFinished(p: ExportFinished) {
   bumpRunning(job.projectId, -1);
   if (p.error || !p.record) {
     const err = p.error ?? { kind: "Internal" as const, message: t("export.noFile"), detail: null };
-    showError(job.toastId, err, () => void startExport(job.projectId, job.options, job.fileName));
+    showError(job.toastId, err, () => void startExport(job.projectId, job.options, job.fileName, undefined, job.confirmed));
     return;
   }
   const record = p.record;

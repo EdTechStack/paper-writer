@@ -170,15 +170,37 @@ pub async fn export_reexport_version(
     crate::services::diff::reexport_version(&state, project_id, version).await
 }
 
-/// Starts a background export; returns the job id immediately.
+/// One empty field in the export question. `from`/`to` are UTF-16 offsets in
+/// `path` (the editor range to select for Go to First Field).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct EmptyField {
+    pub name: String,
+    pub path: String,
+    pub from: u32,
+    pub to: u32,
+    pub line: u32,
+}
+
+/// What `export_run` did: started a background job, or asked about empty fields
+/// before anything is written. A source bundle never asks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum ExportStart {
+    Started { job_id: String },
+    EmptyFields { fields: Vec<EmptyField> },
+}
+
+/// Starts a background export; returns the job id immediately, or the empty
+/// fields that need an answer first (`confirm_empty_fields: true` = Export Anyway).
 #[tauri::command]
 #[specta::specta]
 pub async fn export_run(
     state: State<'_, AppState>,
     project_id: ProjectId,
     options: ExportOptions,
-) -> AppResult<String> {
-    svc::run(&state, project_id, options).await
+    confirm_empty_fields: bool,
+) -> AppResult<ExportStart> {
+    svc::start(&state, project_id, options, confirm_empty_fields).await
 }
 
 /// Mark a preset as the project's default.
