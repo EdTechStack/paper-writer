@@ -15,7 +15,7 @@ Typst engine needs a components release then.
 | letters | 1 | merged (52daf8e) | `12/letters` |
 | blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
 | insert | 2 | running | `12/insert` |
-| save-sheet | 2 | running | `12/save-sheet` |
+| save-sheet | 2 | merged; review fixes running | `12/save-sheet` |
 | unfilled | 2 | running | `12/unfilled` |
 
 ## Owner decisions
