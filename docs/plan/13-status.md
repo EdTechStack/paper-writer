@@ -27,7 +27,7 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 
 | Slice | Wave | Port | Session | State |
 |---|---|---|---|---|
-| map | 1 | 1541 | `ses_d490c6039ffeIgj4iCBDPBgso9` | first review sent back (13 points, `prompts/map-fix1.md`) |
+| map | 1 | 1541 | `ses_d490c6039ffeIgj4iCBDPBgso9` | merged (2026-12-27) |
 | native | 1 | 1542 | `ses_d490c4d2affe605zAvXCSpOE6Y` | first review sent back (9 points, `prompts/native-fix1.md`) |
 | settings-core | 1 | 1543 | `ses_d490c35c0ffeFVKToGH0kpxshV` | merged (2026-12-27) |
 | feature-keys | 2 | 1544 | | waiting |
