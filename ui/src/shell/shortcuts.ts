@@ -87,12 +87,18 @@ function compute(rawChanges: Record<string, readonly string[]>): {
 
   const claimed: Array<{ id: string; place: CommandPlace; key: string }> = [];
   const effective: EffectiveAll = {};
-  // The user's choice wins: claim the changed keys first.
+  // The user's choice wins: claim the changed keys first. When the saved file
+  // itself has two commands on one key, the first in COMMANDS order wins.
   for (const cmd of CHANGEABLE) {
     if (!(cmd.id in changes)) continue;
-    const keys = changes[cmd.id]!;
-    effective[cmd.id] = { keys, displaced: false };
-    for (const key of keys) claimed.push({ id: cmd.id, place: cmd.place, key });
+    const wanted = changes[cmd.id]!;
+    const kept: string[] = [];
+    for (const key of wanted) {
+      if (claimed.some((c) => c.key === key && placesMeet(c.place, cmd.place))) continue;
+      kept.push(key);
+      claimed.push({ id: cmd.id, place: cmd.place, key });
+    }
+    effective[cmd.id] = { keys: kept, displaced: wanted.length > 0 && kept.length === 0 };
   }
   // Standard keys that the user already gave to another command are displaced.
   for (const cmd of CHANGEABLE) {
@@ -308,8 +314,27 @@ export async function setShortcut(id: string, keys: string | readonly string[]):
   const before = snapshotChanges();
   const after = { ...before };
   after[id] = next;
+  const payload: Record<string, string[] | null> = { [id]: next };
+  const cmd = COMMAND_BY_ID.get(id);
+  if (cmd && !cmd.locked) {
+    for (const key of next) {
+      for (const other of CHANGEABLE) {
+        if (other.id === id || !placesMeet(other.place, cmd.place)) continue;
+        const e = effectiveNow[other.id];
+        if (!e) continue;
+        if (!e.keys.includes(key) && !(e.outside ?? []).includes(key)) continue;
+        // The user already gave this key to another command: take it away in
+        // the same save. A standard key is displaced by compute().
+        if (other.id in after) {
+          const remaining = (after[other.id] ?? []).filter((k) => k !== key);
+          after[other.id] = remaining;
+          payload[other.id] = remaining;
+        }
+      }
+    }
+  }
   replace(compute(after));
-  const r = await safeCall(() => commands.shortcutsSet({ [id]: next }));
+  const r = await safeCall(() => commands.shortcutsSet(payload));
   if (!r.ok) replace(compute(before));
   return r;
 }

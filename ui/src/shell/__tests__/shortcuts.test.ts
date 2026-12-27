@@ -188,6 +188,52 @@ describe("shortcuts store", () => {
   });
 });
 
+
+describe("one key, one command", () => {
+  it("takes a key the user gave another command in the same shortcuts_set call", async () => {
+    await setShortcut("version.save", "mod+alt+v");
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘V");
+    calls.set.length = 0;
+    await setShortcut("export.pdf", "mod+alt+v");
+    expect(calls.set).toHaveLength(1);
+    expect(calls.set[0]).toEqual({ "export.pdf": ["mod+alt+v"], "version.save": [] });
+    expect(SHORTCUTS["export.pdf"]).toBe("⌥⌘V");
+    expect(SHORTCUTS["version.save"]).toBeUndefined();
+    expect(matchCommand(eventFor("mod+alt+v"), "everywhere")).toBe("export.pdf");
+  });
+
+  it("keeps the other keys of a user-given command and stores only the remaining ones", async () => {
+    applyShortcuts({ "version.save": ["mod+alt+v", "mod+alt+w"] });
+    calls.set.length = 0;
+    await setShortcut("export.pdf", "mod+alt+v");
+    expect(calls.set[0]).toEqual({ "export.pdf": ["mod+alt+v"], "version.save": ["mod+alt+w"] });
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘W");
+    expect(matchCommand(eventFor("mod+alt+w"), "everywhere")).toBe("version.save");
+    expect(matchCommand(eventFor("mod+alt+v"), "everywhere")).toBe("export.pdf");
+  });
+
+  it("the saved file with two commands on one key keeps the first in COMMANDS order", () => {
+    // export.pdf comes before version.save in COMMANDS; the file order does not matter.
+    applyShortcuts({ "version.save": ["mod+alt+v"], "export.pdf": ["mod+alt+v"] });
+    expect(SHORTCUTS["export.pdf"]).toBe("⌥⌘V");
+    expect(SHORTCUTS["version.save"]).toBeUndefined();
+    expect(matchCommand(eventFor("mod+alt+v"), "everywhere")).toBe("export.pdf");
+    expect(usedBy("mod+alt+v", "everywhere")?.id).toBe("export.pdf");
+  });
+
+  it("a standard key taken by setShortcut stays displaced and comes back on reset", async () => {
+    calls.set.length = 0;
+    await setShortcut("export.pdf", "mod+k");
+    expect(calls.set[0]).toEqual({ "export.pdf": ["mod+k"] });
+    expect(SHORTCUTS["search.palette"]).toBeUndefined();
+    expect(isDisplaced("search.palette")).toBe(true);
+    expect(matchCommand(eventFor("mod+k"), "everywhere")).toBe("export.pdf");
+    await resetShortcut("export.pdf");
+    expect(SHORTCUTS["search.palette"]).toBe("⌘K");
+    expect(isDisplaced("search.palette")).toBe(false);
+  });
+});
+
 describe("matchCommand", () => {
   it("matches by place: everywhere meets all, editor and notes stay apart", () => {
     // ⌘B is Bold in the editor; no notes command uses it, and nothing global.
