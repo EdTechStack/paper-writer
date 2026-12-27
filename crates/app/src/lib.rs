@@ -173,6 +173,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::latex::latex_set_auto_install,
             commands::latex::latex_remove,
             commands::latex::latex_reveal_log,
+            commands::latex::latex_install_package,
             commands::adopt::adopt_detect,
             commands::adopt::adopt_apply,
             commands::overleaf::overleaf_import_zip,

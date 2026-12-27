@@ -312,6 +312,11 @@ export const commands = {
 	latexRemove: () => typedError<LatexStatus, AppError>(__TAURI_INVOKE("latex_remove")),
 	/**  "Show build log": reveal `<project>/.thesis/build/last.log` in Finder. */
 	latexRevealLog: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_reveal_log", { projectId })),
+	/**
+	 *  Install one TeX package for a project (diagnostic quick fix for a missing
+	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
+	 */
+	latexInstallPackage: (projectId: string, package: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, package })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */
@@ -1849,7 +1854,9 @@ export type FixAction =
 /**  Missing file: let the user pick an existing file to reference instead. */
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
-{ kind: "create-file"; path: string };
+{ kind: "create-file"; path: string } | 
+/**  Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again. */
+{ kind: "install-package"; package: string };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
 

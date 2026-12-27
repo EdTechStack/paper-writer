@@ -22,7 +22,7 @@ use tw_core::citation::{self, StyleChange, StyleFile, StylePlace, StyleUndo};
 use tw_core::project::{EngineKind, Manifest};
 use tw_core::{AppError, AppResult, ProjectId};
 
-use crate::events::{LibraryChangeKind, WriteEvent};
+use crate::events::LibraryChangeKind;
 use crate::services::frontmatter::{read_manifest, template_manifest};
 use crate::services::write::{ByteEdit, EditOrigin, WriteSession};
 use crate::state::AppState;
@@ -748,58 +748,8 @@ async fn ensure_latex_style_ready(
     project_id: ProjectId,
     style: &citation::CitationStyle,
 ) -> AppResult<()> {
-    let Some(biblatex) = &style.biblatex else { return Ok(()) };
-    let Some(package) = &biblatex.package else { return Ok(()) };
-    let session = state.write.get(state, project_id)?;
-    let manifest = read_manifest(session.root())?;
-    let settings = state.settings();
-    let dist = crate::services::latex::resolve_distribution(
-        state.components.components_dir(),
-        &manifest.engine.version,
-        settings.latex.use_system.as_deref(),
-    )
-    .ok_or_else(|| {
-        AppError::invalid(format!(
-            "{} needs the TeX package {package}, but LaTeX is not installed. Install LaTeX first.",
-            style.name
-        ))
-    })?;
-
-    if latex_host::dist::package_installed(&dist, package).await {
-        return Ok(());
-    }
-
-    let notifier = state.notifier();
-    let progress = |done: bool| {
-        notifier.write_event(WriteEvent::PackageProgress(crate::commands::engine::PackageProgressEvent {
-            project_id: project_id.to_string(),
-            spec: package.clone(),
-            downloaded: u64::from(done),
-            total: done.then_some(1),
-            done,
-        }));
-    };
-    progress(false);
-    let result = if matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX)) {
-        Err("offline".to_string())
-    } else {
-        latex_host::dist::tlmgr_install(&dist, std::slice::from_ref(package)).await.map_err(|e| e.to_string())
-    };
-    progress(true);
-    result.map_err(|detail| {
-        let message = if dist.kind == latex_host::dist::DistKind::System {
-            format!(
-                "{} needs the TeX package {package}. Install it in your own TeX installation (tlmgr install {package}).",
-                style.name
-            )
-        } else {
-            format!(
-                "{} needs the TeX package {package}. Connect to the internet and try again.",
-                style.name
-            )
-        };
-        AppError::network(message).with_detail(detail)
-    })
+    let Some(package) = style.biblatex.as_ref().and_then(|b| b.package.as_deref()) else { return Ok(()) };
+    crate::services::latex::ensure_package(state, project_id, package).await
 }
 
 async fn apply_latex(

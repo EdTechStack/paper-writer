@@ -406,6 +406,15 @@ pub fn styles() -> Vec<CitationStyle> {
     ]
 }
 
+/// TeX package that provides the biblatex style `style` (`apa` → `biblatex-apa`).
+/// `None` for the base biblatex styles or an unknown name.
+pub fn biblatex_package_for_style(style: &str) -> Option<String> {
+    styles()
+        .into_iter()
+        .find(|s| s.biblatex.as_ref().is_some_and(|b| b.style == style))
+        .and_then(|s| s.biblatex.and_then(|b| b.package))
+}
+
 /// Find a style by id.
 pub fn style_by_id(id: &str) -> Option<CitationStyle> {
     styles().into_iter().find(|s| s.id == id)
