@@ -111,7 +111,7 @@ describe("04A-tex Document Settings", () => {
     expect(screen.getByText("LuaLaTeX · fonts from your Mac")).toBeInTheDocument();
     expect(screen.getByText("Biber")).toBeInTheDocument();
     expect(screen.getByText("2026 · kept until you change it")).toBeInTheDocument();
-    expect(screen.getByText("Author–year (Hoffmann 2026)")).toBeInTheDocument();
+    expect(screen.getByText("Author and year")).toBeInTheDocument();
   });
 
   it("keeps what was typed while the field has focus, though the saved value comes back trimmed", async () => {

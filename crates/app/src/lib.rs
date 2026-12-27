@@ -244,6 +244,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::research_settings::pdf_cache_clear,
             commands::research_settings::library_rebuild_index,
             commands::citations::citations_styles,
+            commands::citations::citations_picker,
             commands::citations::citations_context,
             commands::citations::citations_set_style,
             commands::citations::citations_undo_style,

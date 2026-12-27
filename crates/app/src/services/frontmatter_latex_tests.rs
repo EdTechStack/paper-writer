@@ -144,10 +144,7 @@ async fn reads_the_latex_thesis_form() {
     assert_eq!(f.typography.body_font, "Libertinus Serif");
     assert_eq!(f.typography.body_size, 11.0);
     assert_eq!(f.typography.citation_style, "authoryear");
-    assert_eq!(
-        f.typography.citation_styles.iter().find(|s| s.id == "authoryear").unwrap().label,
-        "Author–year (Hoffmann 2026)"
-    );
+    assert_eq!(f.typography.citation_styles.iter().find(|s| s.id == "authoryear").unwrap().label, "Author and year");
     // A value with a backslash is shown as code; no macro is invented.
     assert!(field(&f, "supervisor").value == FieldValue::None);
     let latex = f.latex.unwrap();
@@ -246,11 +243,14 @@ async fn citation_context_reads_the_latex_thesis_style_file() {
 }
 
 #[tokio::test]
-async fn document_settings_does_not_offer_new_latex_styles() {
+async fn document_settings_offers_every_latex_style_in_order() {
     let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
     let f = get(&d.state, d.id).await.unwrap();
     let ids: Vec<&str> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
-    assert_eq!(ids, ["authoryear", "numeric", "alphabetic"]);
+    assert_eq!(
+        ids,
+        ["apa", "ieee", "chicago-author-date", "chicago-notes", "mla", "authoryear", "numeric", "alphabetic"]
+    );
 }
 
 #[tokio::test]
@@ -482,7 +482,7 @@ async fn foreign_template_falls_back_to_blank_for_imported_folders() {
 
 #[tokio::test]
 async fn publisher_templates_lock_their_citation_style() {
-    for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "IEEEtran")] {
+    for (template, fixed) in [("acl-paper", "plainnat"), ("ieee-conference", "ieee")] {
         let d = project(template, None, ProjectKind::Paper);
         let f = get(&d.state, d.id).await.unwrap();
         assert!(f.typography.set_by_template, "{template}");
@@ -494,5 +494,11 @@ async fn publisher_templates_lock_their_citation_style() {
         let err = crate::services::citation_style::set_style(&d.state, d.id, "apa").await.unwrap_err();
         assert!(err.message.contains("sets the citation style"), "{}", err.message);
         assert_eq!(read(&d.root, "main.tex"), before, "{template}");
+        let picker = crate::services::citation_style::picker(&d.state, d.id).await.unwrap();
+        assert!(picker.set_by_template, "{template}");
+        assert_eq!(picker.current, fixed, "{template}");
+        assert!(picker.styles.iter().all(|s| s.set_by_template), "{template}");
+        assert_eq!(picker.styles.iter().filter(|s| s.current).count(), 1, "{template}");
+        assert!(picker.own_files.is_empty(), "{template}");
     }
 }

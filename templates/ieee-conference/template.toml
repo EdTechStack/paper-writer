@@ -42,7 +42,7 @@ icon = "calendar"
 target = { command = "date" }
 
 [typography]
-fixed_citation_style = "IEEEtran"
+fixed_citation_style = "ieee"
 
 [scaffold]
 files = ["refs.bib", "figures/.gitkeep"]

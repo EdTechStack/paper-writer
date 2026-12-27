@@ -299,6 +299,33 @@ pub struct StyleUndo {
     pub failed: Vec<StylePlace>,
 }
 
+/// One row of the style picker for a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct PickerStyle {
+    /// Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …).
+    pub id: String,
+    /// Name shown in the picker (CSL title for own files).
+    pub name: String,
+    /// How the style cites in the text.
+    pub kind: CitationKind,
+    /// Is this the document's current style?
+    pub current: bool,
+    /// The template sets the style (ACL, IEEE); the row is read-only.
+    pub set_by_template: bool,
+}
+
+/// What the style picker needs for a document: the styles this document can
+/// use in display order, plus own CSL files (Typst only). Same shape for both engines.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct StylePicker {
+    pub styles: Vec<PickerStyle>,
+    pub own_files: Vec<StyleFile>,
+    /// Current style id.
+    pub current: String,
+    /// The template locks the citation style.
+    pub set_by_template: bool,
+}
+
 /// A style file added to the project (`styles/<name>.csl`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct StyleFile {

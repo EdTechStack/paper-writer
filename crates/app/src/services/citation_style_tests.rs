@@ -379,3 +379,47 @@ async fn latex_style_failed_install_leaves_document_unchanged() {
     assert!(err.message.contains("biblatex-apa"), "plain reason names the package: {}", err.message);
     assert_eq!(session.text("main.tex").await.unwrap().0, before);
 }
+
+#[tokio::test]
+async fn picker_lists_typst_styles_and_own_files_in_order() {
+    let d = demo();
+    let p = picker(&d.state, d.thesis).await.unwrap();
+    let ids: Vec<&str> = p.styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["apa", "ieee", "chicago-author-date", "harvard-cite-them-right", "chicago-notes", "mla"]);
+    assert_eq!(p.current, "ieee");
+    assert!(!p.set_by_template);
+    assert!(p.styles.iter().all(|s| !s.set_by_template));
+    assert_eq!(p.styles.iter().filter(|s| s.current).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ieee"]);
+    assert!(p.own_files.is_empty());
+
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("Universität Bonn 2024.csl");
+    std::fs::write(&path, MLA_CSL).unwrap();
+    let added = add_style_file(&d.state, d.thesis, path.to_str().unwrap()).await.unwrap();
+    set_style(&d.state, d.thesis, &added.id).await.unwrap();
+    let p = picker(&d.state, d.thesis).await.unwrap();
+    assert_eq!(p.current, "styles/universitaet-bonn-2024.csl");
+    assert_eq!(p.own_files.len(), 1);
+    assert_eq!(p.own_files[0].name, "MLA Handbook 9th edition (in-text citations)");
+    let own = p.styles.last().unwrap();
+    assert_eq!(own.id, "styles/universitaet-bonn-2024.csl");
+    assert_eq!(own.name, "MLA Handbook 9th edition (in-text citations)");
+    assert_eq!(own.kind, tw_core::citation::CitationKind::AuthorPage);
+    assert!(own.current);
+}
+
+#[tokio::test]
+async fn picker_lists_latex_styles_in_the_same_shape() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let p = picker(&d.state, id).await.unwrap();
+    let ids: Vec<&str> = p.styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["apa", "ieee", "chicago-author-date", "chicago-notes", "mla", "authoryear", "numeric", "alphabetic"]
+    );
+    assert_eq!(p.current, "numeric");
+    assert!(!p.set_by_template);
+    assert_eq!(p.styles.iter().filter(|s| s.current).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["numeric"]);
+    assert!(p.own_files.is_empty());
+}

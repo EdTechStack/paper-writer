@@ -453,6 +453,8 @@ export const commands = {
 	libraryRebuildIndex: (projectId: string | null) => typedError<number, AppError>(__TAURI_INVOKE("library_rebuild_index", { projectId })),
 	/**  The one list of citation styles (Issue 11). */
 	citationsStyles: () => typedError<CitationStyle[], AppError>(__TAURI_INVOKE("citations_styles")),
+	/**  Everything the style picker needs for this document (same shape for Typst and LaTeX). */
+	citationsPicker: (projectId: string) => typedError<StylePicker, AppError>(__TAURI_INVOKE("citations_picker", { projectId })),
 	/**
 	 *  What an insertion into `path` needs: syntax, bibliography package, csquotes,
 	 *  style, page wording and main language, from the live document text.
@@ -3162,6 +3164,20 @@ export type PerfStats = {
 	engine_running: boolean,
 };
 
+/**  One row of the style picker for a project. */
+export type PickerStyle = {
+	/**  Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …). */
+	id: string,
+	/**  Name shown in the picker (CSL title for own files). */
+	name: string,
+	/**  How the style cites in the text. */
+	kind: CitationKind,
+	/**  Is this the document's current style? */
+	current: boolean,
+	/**  The template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
+};
+
 /**
  *  `window://preview`: the project's preview window opened or closed (main window
  *  switches its right pane default to Folder while it is open).
@@ -3726,6 +3742,19 @@ export type StyleFile = {
 	name: string,
 	/**  Project-relative path (`styles/<name>.csl`). */
 	path: string,
+};
+
+/**
+ *  What the style picker needs for a document: the styles this document can
+ *  use in display order, plus own CSL files (Typst only). Same shape for both engines.
+ */
+export type StylePicker = {
+	styles: PickerStyle[],
+	own_files: StyleFile[],
+	/**  Current style id. */
+	current: string,
+	/**  The template locks the citation style. */
+	set_by_template: boolean,
 };
 
 /**  A page text that could not be rewritten (or restored), for the toast detail list. */

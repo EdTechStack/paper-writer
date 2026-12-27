@@ -133,7 +133,7 @@ export function latexForm(over: Partial<FrontMatterForm> = {}): FrontMatterForm 
       size_options: [10, 11, 12],
       set_by_template: false,
       citation_styles: [
-        { id: "authoryear", label: "Author–year (Hoffmann 2026)" },
+        { id: "authoryear", label: "Author and year" },
         { id: "numeric", label: "Numeric [1]" },
       ],
     },

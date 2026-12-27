@@ -363,6 +363,119 @@ pub async fn document_style(state: &AppState, project_id: ProjectId) -> AppResul
     Ok(DocumentStyle { id, name, engine_style, set_by_template })
 }
 
+/// The style picker for a project: the styles this document can use in
+/// display order, with the current one, the template lock and own CSL files.
+/// The same shape for Typst and LaTeX.
+pub async fn picker(state: &AppState, project_id: ProjectId) -> AppResult<citation::StylePicker> {
+    let session = state.write.get(state, project_id)?;
+    let manifest = read_manifest(session.root())?;
+    let template =
+        template_manifest(state.components.components_dir(), &manifest.template.id, &manifest.template.version)
+            .ok()
+            .map(|(m, _)| m);
+    let style = document_style(state, project_id).await?;
+    let set_by_template = template.as_ref().is_some_and(|t| t.fixed_citation_style().is_some());
+    let fallback_kind = || {
+        template
+            .as_ref()
+            .and_then(|t| t.fixed_citation_style())
+            .map(|fixed| {
+                if fixed == "plainnat" {
+                    citation::CitationKind::AuthorDate
+                } else {
+                    citation::CitationKind::AuthorDate
+                }
+            })
+            .unwrap_or(citation::CitationKind::AuthorDate)
+    };
+    let mut styles: Vec<citation::PickerStyle> = Vec::new();
+    let mut own_files: Vec<StyleFile> = Vec::new();
+    if manifest.engine.kind == EngineKind::Typst {
+        for s in citation::styles().into_iter().filter(|s| s.typst_name.is_some()) {
+            styles.push(citation::PickerStyle {
+                id: s.id.clone(),
+                name: s.name,
+                kind: s.kind,
+                current: s.id == style.id,
+                set_by_template,
+            });
+        }
+        if let Ok(entries) = std::fs::read_dir(session.root().join("styles")) {
+            let mut paths: Vec<std::path::PathBuf> = entries.flatten().map(|e| e.path()).collect();
+            paths.sort();
+            for path in paths {
+                if !path.is_file() {
+                    continue;
+                }
+                let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+                if !name.to_ascii_lowercase().ends_with(".csl") {
+                    continue;
+                }
+                let rel = format!("styles/{name}");
+                if rel == MLA_PATH || is_builtin_style_stem(name.trim_end_matches(".csl")) {
+                    continue;
+                }
+                let text = tw_core::fsutil::read_text(&path).unwrap_or_default();
+                let stem = name.trim_end_matches(".csl");
+                let shown = csl_title(&text).unwrap_or_else(|| stem.to_string());
+                let kind = csl_kind(&text);
+                styles.push(citation::PickerStyle {
+                    id: rel.clone(),
+                    name: shown.clone(),
+                    kind,
+                    current: rel == style.id,
+                    set_by_template: false,
+                });
+                own_files.push(StyleFile { id: rel.clone(), name: shown, path: rel });
+            }
+        }
+    } else {
+        for s in citation::styles().into_iter().filter(|s| s.biblatex.is_some()) {
+            styles.push(citation::PickerStyle {
+                id: s.id.clone(),
+                name: s.name,
+                kind: s.kind,
+                current: s.id == style.id,
+                set_by_template,
+            });
+        }
+    }
+    if !styles.iter().any(|s| s.current) {
+        let row = citation::PickerStyle {
+            id: style.id.clone(),
+            name: style.name.clone(),
+            kind: fallback_kind(),
+            current: true,
+            set_by_template,
+        };
+        if set_by_template {
+            styles.insert(0, row);
+        } else {
+            styles.push(row);
+        }
+    }
+    Ok(citation::StylePicker { styles, own_files, current: style.id, set_by_template })
+}
+
+fn csl_kind(text: &str) -> citation::CitationKind {
+    use citationberg::{CitationFormat, StyleCategory};
+    let Ok(citationberg::Style::Independent(s)) = citationberg::Style::from_xml(text) else {
+        return citation::CitationKind::AuthorDate;
+    };
+    for category in &s.info.category {
+        if let StyleCategory::CitationFormat { format } = category {
+            return match format {
+                CitationFormat::AuthorDate => citation::CitationKind::AuthorDate,
+                CitationFormat::Author => citation::CitationKind::AuthorPage,
+                CitationFormat::Numeric => citation::CitationKind::Numeric,
+                CitationFormat::Label => citation::CitationKind::Label,
+                CitationFormat::Note => citation::CitationKind::Notes,
+            };
+        }
+    }
+    citation::CitationKind::AuthorDate
+}
+
 fn own_or_builtin_name(root: &Path, id: &str) -> String {
     if citation::style_by_id(id).is_some() {
         return citation::style_name(id);

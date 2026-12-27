@@ -441,7 +441,8 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         font_options.insert(0, body_font.clone());
     }
     let size_options = vec![10.0, 11.0, 12.0];
-    let mut styles: Vec<String> = preamble::CITATION_STYLES.iter().map(|s| s.to_string()).collect();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -453,7 +454,7 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
         set_by_template: false,
     }
@@ -503,7 +504,8 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options.push(body_size);
         size_options.sort_by(f64::total_cmp);
     }
-    let mut styles = ty.citation_styles.clone();
+    let mut styles: Vec<String> =
+        tw_core::citation::styles().into_iter().filter(|s| s.biblatex.is_some()).map(|s| s.id).collect();
     if !styles.contains(&citation_style) {
         styles.push(citation_style.clone());
     }
@@ -515,7 +517,7 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         size_options,
         citation_styles: styles
             .iter()
-            .map(|id| CitationStyleOption { id: id.clone(), label: citation_style_label(id) })
+            .map(|id| CitationStyleOption { id: id.clone(), label: latex_style_label(id) })
             .collect(),
         set_by_template: fixed.is_some(),
     }
@@ -878,6 +880,13 @@ fn language_name(code: &str) -> String {
         "de" => "Deutsch".into(),
         other => other.to_uppercase(),
     }
+}
+
+fn latex_style_label(id: &str) -> String {
+    if tw_core::citation::style_by_id(id).is_some() {
+        return tw_core::citation::style_name(id);
+    }
+    citation_style_label(id)
 }
 
 /// Citation style labels for the select (Issue 3 adds more CSL styles).
