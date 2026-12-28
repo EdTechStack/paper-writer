@@ -173,7 +173,7 @@ export function Keyboard(props: KeyboardProps) {
   };
 
   const onKeyDown = (e: KeyboardEvent, key: KeyModel) => {
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === "Enter" || e.code === "Space") {
       e.preventDefault();
       props.onActivateKey(key, e.currentTarget as HTMLButtonElement);
       return;
