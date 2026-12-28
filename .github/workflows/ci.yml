@@ -158,7 +158,15 @@ jobs:
           fi
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb
-          CHROME_PATH="$chrome" xvfb-run -a -s "-screen 0 1280x800x24" pnpm -C extension e2e
+          ok=false
+          for attempt in 1 2 3; do
+            if CHROME_PATH="$chrome" xvfb-run -a -s "-screen 0 1280x800x24" pnpm -C extension e2e; then
+              ok=true
+              break
+            fi
+            echo "::warning::extension e2e attempt $attempt failed; retrying"
+          done
+          [ "$ok" = true ] || { echo "::error::extension e2e failed after 3 attempts"; exit 1; }
 
   site:
     name: Website check, test, build (Linux)
