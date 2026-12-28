@@ -915,6 +915,9 @@ fn german_latex_babel_quotes_decode_or_stay_latex() {
         let c = check_lang(Lang::Latex, "de", &doc, 0, doc.len());
         assert_eq!(c.syntax, BlockSyntax::Latex, "{bad}");
     }
+    // Projects in English and German load the German shorthands too.
+    let doc = r#"Er sagte "`Hallo"' laut."#;
+    assert_eq!(check_lang(Lang::Latex, "en+de", doc, 0, doc.len()).text, "Er sagte „Hallo“ laut.");
     // English LaTeX keeps straight-quote direction; German backtick ligatures still work.
     let doc = r#"He said "hi"."#;
     let c = check_lang(Lang::Latex, "en", doc, 0, doc.len());
@@ -940,6 +943,9 @@ fn typst_needs_records_identifiers_and_field_access_roots() {
     let c = check(Lang::Typst, doc, 0, doc.len());
     assert_eq!(c.syntax, BlockSyntax::Typst);
     assert_eq!(c.needs.commands, ["company", "my", "settings"], "{:?}", c.needs);
+    let doc = "#import \"@preview/cetz:0.3.0\": canvas as board\n#for row in rows [#text(red)[#row] #board()]";
+    let c = check(Lang::Typst, doc, 0, doc.len());
+    assert_eq!(c.needs.commands, ["rows"], "own loop variable, import and colours are no needs");
 }
 
 #[test]

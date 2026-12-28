@@ -25,7 +25,8 @@ import type { EditorContext } from "../write/seams";
 import "./blocks.module.css";
 
 export type FieldRange = { from: number; to: number };
-export type FieldGroup = { name: string; ranges: FieldRange[] };
+/** `marker` is the empty field as it stands in the text (`⟦employee\_id⟧`), `null` with starting text. */
+export type FieldGroup = { name: string; marker: string | null; ranges: FieldRange[] };
 export type FieldSession = { groups: FieldGroup[]; active: number };
 
 /** Set (or clear) the active field session. */
@@ -55,6 +56,7 @@ export const fieldSessionField = StateField.define<FieldSession | null>({
       // An emptied field stays in the walk: Backspace, then typing, still fills it.
       const groups = value.groups.map((g, i) => ({
         name: g.name,
+        marker: g.marker,
         ranges: g.ranges.map((r) => {
           const from = tr.changes.mapPos(r.from, i === active ? -1 : 1);
           return { from, to: Math.max(from, tr.changes.mapPos(r.to, i === active ? 1 : -1)) };
@@ -102,8 +104,8 @@ function overlaps(ranges: readonly FieldRange[], from: number, to: number): bool
   return ranges.some((r) => from < r.to && to > r.from);
 }
 
-function isMarkerText(text: string, name: string): boolean {
-  return text === "" || text === `⟦${name}⟧`;
+function isEmptyField(text: string, group: FieldGroup): boolean {
+  return text === "" || text === group.marker;
 }
 
 function buildDecorations(state: EditorState): DecorationSet {
@@ -124,7 +126,7 @@ function buildDecorations(state: EditorState): DecorationSet {
       for (const r of group.ranges) {
         if (r.from < 0 || r.to > state.doc.length || r.to <= r.from) continue;
         const text = state.sliceDoc(r.from, r.to);
-        const empty = isMarkerText(text, group.name);
+        const empty = isEmptyField(text, group);
         let deco: Decoration;
         if (gi === session.active) {
           const covered = state.selection.ranges.some((sel) => !sel.empty && sel.from <= r.from && sel.to >= r.to);
@@ -170,7 +172,7 @@ function statusOf(state: EditorState): FieldStatus {
   let empty = 0;
   for (const g of session.groups) {
     for (const r of g.ranges) ranges.push(r);
-    if (g.ranges.every((r) => isMarkerText(state.sliceDoc(r.from, r.to), g.name))) empty += 1;
+    if (g.ranges.every((r) => isEmptyField(state.sliceDoc(r.from, r.to), g))) empty += 1;
   }
   for (const m of markers) {
     if (!overlaps(ranges, m.from, m.to)) empty += 1;

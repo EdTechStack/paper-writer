@@ -24,14 +24,9 @@ export type TextSelection = { from: number; to: number };
 export type RenderPart =
   | { kind: "text"; text: string }
   | { kind: "mark"; text: string }
-  | { kind: "field"; name: string; from: number; to: number };
+  | { kind: "field"; name: string; source: string; from: number; to: number };
 
 const marker = (name: string) => `⟦${name}⟧`;
-
-/** Length of one field marker in UTF-16 code units. */
-export function markerLength(name: string): number {
-  return name.length + 2;
-}
 
 /** Literal text and field chips for `text`, with field ranges from Rust. */
 export function renderParts(
@@ -47,7 +42,7 @@ export function renderParts(
     const to = Math.max(from, Math.min(m.to, text.length));
     if (to <= from || m.from < cursor) continue;
     pushText(out, text.slice(cursor, from), cursor, highlight);
-    out.push({ kind: "field", name: m.name, from, to });
+    out.push({ kind: "field", name: m.name, source: text.slice(from, to), from, to });
     cursor = to;
   }
   pushText(out, text.slice(cursor), cursor, highlight);
@@ -69,8 +64,8 @@ function pushText(out: RenderPart[], slice: string, start: number, highlight?: T
 
 /** Wrap `from..to` in a field marker; returns the new text and marker range. */
 export function wrapSelection(text: string, from: number, to: number, name: string) {
-  const next = text.slice(0, from) + marker(name) + text.slice(to);
-  return { text: next, from, to: from + markerLength(name) };
+  const source = marker(name);
+  return { text: text.slice(0, from) + source + text.slice(to), from, to: from + source.length };
 }
 
 /** Replace one marker occurrence with literal words. */
@@ -91,13 +86,15 @@ export function renameMarkers(text: string, markers: readonly BlockMarker[], old
 const isBr = (el: Element) => el.tagName === "BR";
 const isBlock = (el: Element) => el.tagName === "DIV" || el.tagName === "P" || el.tagName === "LI";
 const isChip = (el: Element) => (el as HTMLElement).dataset.markerName !== undefined;
+/** The marker a chip stands for, as written in the text: the name may be escaped (`⟦employee\_id⟧`). */
+const chipSource = (el: HTMLElement) => el.dataset.markerSource ?? marker(el.dataset.markerName!);
 
 /** Length of the source text a DOM node stands for (chip = its marker). */
 function sourceLength(node: Node): number {
   if (node.nodeType === Node.TEXT_NODE) return (node as Text).data.length;
   if (node.nodeType !== Node.ELEMENT_NODE) return 0;
   const el = node as HTMLElement;
-  if (isChip(el)) return markerLength(el.dataset.markerName!);
+  if (isChip(el)) return chipSource(el).length;
   if (isBr(el)) return 1;
   let n = 0;
   for (const c of el.childNodes) n += sourceLength(c);
@@ -122,7 +119,7 @@ export function lengthBefore(root: HTMLElement, target: Node): number | null {
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const el = n as HTMLElement;
     if (isChip(el)) {
-      acc += markerLength(el.dataset.markerName!);
+      acc += chipSource(el).length;
       return;
     }
     if (isBr(el)) {
@@ -196,7 +193,7 @@ function containerLines(container: Node): string[] {
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const el = n as HTMLElement;
     if (isChip(el)) {
-      current += marker(el.dataset.markerName!);
+      current += chipSource(el);
       lastWasBreak = false;
       any = true;
       return;
@@ -267,6 +264,7 @@ function buildEditor(
       btn.className = s.chip ?? "";
       btn.contentEditable = "false";
       btn.dataset.markerName = part.name;
+      btn.dataset.markerSource = part.source;
       btn.setAttribute("aria-label", t("blocks.field.chipLabel", { name: part.name }));
       btn.textContent = part.name;
       const at = { from: part.from, to: part.to };
@@ -275,7 +273,7 @@ function buildEditor(
         e.stopPropagation();
         const before = lengthBefore(editor, btn);
         const from = before ?? at.from;
-        handlers.onChipClick({ name: part.name, from, to: from + markerLength(part.name) });
+        handlers.onChipClick({ name: part.name, from, to: from + part.source.length });
       };
       btn.addEventListener("mousedown", (e) => e.preventDefault());
       btn.addEventListener("click", open);

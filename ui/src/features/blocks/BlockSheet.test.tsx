@@ -21,7 +21,7 @@ import { setManuscriptApi } from "~/features/write/manuscriptApi";
 import { setProjectsForTests } from "~/shell/stores";
 import { seedBlockSheet, BlockSheetHost, needsLine } from "./BlockSheet";
 import { openBlockSheet, type BlockSheetRequest } from "./seams";
-import { renameMarkers, replaceMarkerOccurrence, serializeEditor, wrapSelection } from "./fields";
+import { renameMarkers, replaceMarkerOccurrence, serializeEditor, TextArea, wrapSelection } from "./fields";
 import "~/features/blocks/BlockSheetScreens";
 import { screenCodes } from "~/shell/screens";
 
@@ -728,6 +728,34 @@ describe("quiet line and field text helpers", () => {
     expect(serializeEditor(root)).toBe("foo\n\n");
     root.innerHTML = "<br>";
     expect(serializeEditor(root)).toBe("");
+  });
+
+  it("a chip stands for the marker as written, so escaped names keep every later offset right", () => {
+    const text = String.raw`Staff ⟦employee\_id⟧ from ⟦Date⟧.`;
+    const first = text.indexOf("⟦");
+    const second = text.lastIndexOf("⟦");
+    const clicked = vi.fn();
+    const { container } = render(() => (
+      <TextArea
+        text={text}
+        markers={[
+          { name: "employee_id", from: first, to: text.indexOf("⟧") + 1 },
+          { name: "Date", from: second, to: text.lastIndexOf("⟧") + 1 },
+        ]}
+        syntax="latex"
+        editable
+        revision={0}
+        ariaLabel="Text"
+        onTextChange={() => {}}
+        onSelectionChange={() => {}}
+        onChipClick={clicked}
+      />
+    ));
+    const chips = container.querySelectorAll<HTMLElement>("[data-marker-name]");
+    expect(chips[0]!.textContent).toBe("employee_id");
+    chips[1]!.click();
+    expect(clicked).toHaveBeenCalledWith({ name: "Date", from: second, to: text.lastIndexOf("⟧") + 1 });
+    expect(serializeEditor(container.querySelector<HTMLElement>("[data-block-text]")!)).toBe(text);
   });
 
   it("text helpers keep special characters and rename every marker occurrence", () => {

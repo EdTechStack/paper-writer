@@ -146,6 +146,20 @@ describe("first-line preview", () => {
     ]);
   });
 
+  it("shows an escaped field name as its plain name and leaves other markers as text", () => {
+    const latex = block({
+      id: "l",
+      name: "Staff",
+      text: String.raw`Staff ⟦employee\_id⟧ of ⟦Other⟧.`,
+      fields: [{ name: "employee_id" }],
+    });
+    expect(lineSegments(latex)).toEqual([
+      { kind: "text", text: "Staff " },
+      { kind: "field", name: "employee_id" },
+      { kind: "text", text: " of ⟦Other⟧." },
+    ]);
+  });
+
   it("summarizes import outcomes", () => {
     const outcomes: BlockImportItem[] = [
       { source: "a", outcome: { kind: "imported", file: "a.toml", block: block({ id: "9", name: "A" }) } },

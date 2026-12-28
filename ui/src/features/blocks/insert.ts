@@ -53,7 +53,7 @@ export function buildInsertion(
     } else {
       let group = byName.get(part.name);
       if (!group) {
-        group = { name: part.name, ranges: [] };
+        group = { name: part.name, marker: part.default == null ? part.text : null, ranges: [] };
         byName.set(part.name, group);
         groups.push(group);
       }
@@ -82,6 +82,7 @@ export function insertParts(
   const built = buildInsertion(before, after, placement, parts);
   const groups: FieldGroup[] = built.groups.map((g) => ({
     name: g.name,
+    marker: g.marker,
     ranges: g.ranges.map((r) => ({ from: r.from + from, to: r.to + from })),
   }));
   const session: FieldSession | null = groups.length ? { groups, active: 0 } : null;

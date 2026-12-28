@@ -188,6 +188,17 @@ describe("inserting into CodeMirror", () => {
     expect(view.state.field(fieldSessionField)).toBeNull();
   });
 
+  it("a field with an escaped name counts as empty until it is filled", () => {
+    const view = makeView("");
+    insertParts(view, [text("Staff "), field("employee_id", null, String.raw`⟦employee\_id⟧`), text(".")], "inline");
+    expect(view.state.field(fieldSessionField)!.groups[0]!.marker).toBe(String.raw`⟦employee\_id⟧`);
+    expect(fieldStatus().empty).toBe(1);
+    view.dispatch(view.state.replaceSelection("4711"));
+    expect(docText(view)).toBe("Staff 4711.");
+    expect(fieldStatus().empty).toBe(0);
+    view.destroy();
+  });
+
   it("counts empty fields for the status pill while filling", async () => {
     mockCommands({
       blocks_text_markers: (args) => {

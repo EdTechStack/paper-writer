@@ -130,37 +130,24 @@ export function summaryLine(text: string): string {
 export type LineSegment = { kind: "text"; text: string } | { kind: "field"; name: string };
 
 /**
- * First line split at the block's fields (names come from Rust) so the menu
- * draws each field as an amber chip. Not a marker scanner: only the field
- * names reported by `blocks_list` are looked up.
+ * First line split at the block's fields so the menu draws each as an amber
+ * chip. Only names reported by `blocks_list` count; in Typst and LaTeX blocks
+ * the name in the text may be escaped (`⟦employee\_id⟧`).
  */
 export function lineSegments(block: Block): LineSegment[] {
-  const line = summaryLine(block.text);
-  const names = (block.fields ?? []).map((f) => f.name.trim()).filter(Boolean);
+  const names = new Set((block.fields ?? []).map((f) => f.name.trim()));
   const out: LineSegment[] = [];
-  let rest = line;
-  while (rest) {
-    let best = -1;
-    let bestMarker = "";
-    let bestName = "";
-    for (const name of names) {
-      const marker = `⟦${name}⟧`;
-      const at = rest.indexOf(marker);
-      if (at < 0) continue;
-      if (best < 0 || at < best) {
-        best = at;
-        bestMarker = marker;
-        bestName = name;
-      }
-    }
-    if (best < 0) {
-      out.push({ kind: "text", text: rest });
-      break;
-    }
-    if (best > 0) out.push({ kind: "text", text: rest.slice(0, best) });
-    out.push({ kind: "field", name: bestName });
-    rest = rest.slice(best + bestMarker.length);
+  const line = summaryLine(block.text);
+  let at = 0;
+  for (const m of line.matchAll(/⟦([^⟦⟧]*)⟧/g)) {
+    const raw = m[1]!.trim();
+    const name = names.has(raw) ? raw : raw.replace(/\\(.)/g, "$1");
+    if (!names.has(name)) continue;
+    if (m.index > at) out.push({ kind: "text", text: line.slice(at, m.index) });
+    out.push({ kind: "field", name });
+    at = m.index + m[0].length;
   }
+  if (at < line.length) out.push({ kind: "text", text: line.slice(at) });
   return out;
 }
 
