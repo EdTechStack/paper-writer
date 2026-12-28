@@ -11,6 +11,12 @@ import { holdFreshForScreens, loadOverview, runningCount, startExport } from "./
 import { writeSession } from "~/features/write/session";
 import { whenManuscript } from "~/features/write/manuscriptApi";
 
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const until = async (cond: () => boolean, timeoutMs: number) => {
+  const start = performance.now();
+  while (!cond() && performance.now() - start < timeoutMs) await sleep(16);
+};
+
 const project = (ctx: ScreenContext) => ctx.mainProject?.id ?? "demo";
 const seminar = (ctx: ScreenContext) =>
   ctx.projects.find((p) => p.engine === "latex" && p.kind === "seminar-report" && p.title.includes("Sparse"))?.id ??
@@ -74,8 +80,11 @@ registerScreen("19E", {
     if (!id) return;
     const api = await whenManuscript(id);
     if (api) {
+      const session = writeSession(id);
       api.setPane("preview");
-      api.open("main.typ");
+      api.open(session.info()?.main ?? "start.typ");
+      api.open("start.typ");
+      await until(() => api.openFile() === "start.typ" && api.fileLoaded("start.typ"), 8000);
     }
     const start = performance.now();
     while (

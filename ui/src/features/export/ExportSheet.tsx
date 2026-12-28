@@ -422,6 +422,7 @@ export function EmptyFieldsBody(props: {
   onGoFirst: () => void;
 }) {
   const count = () => props.fields.length;
+  const multipleFiles = () => new Set(props.fields.map((f) => f.path)).size > 1;
   const body = () =>
     count() === 1
       ? t("export.emptyFieldsBodyOne", { fields: fieldNamesList(props.fields) })
@@ -452,7 +453,11 @@ export function EmptyFieldsBody(props: {
               <div class={s.emptyRow} role="listitem">
                 <span class={s.emptyDot} />
                 <span class={s.emptyName}>{f.name}</span>
-                <span class={s.emptyLine}>{t("export.fieldLine", { line: f.line })}</span>
+                <span class={s.emptyLine}>
+                  {multipleFiles()
+                    ? t("export.fieldFileLine", { file: f.path, line: f.line })
+                    : t("export.fieldLine", { line: f.line })}
+                </span>
               </div>
             )}
           </For>

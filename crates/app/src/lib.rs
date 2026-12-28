@@ -323,6 +323,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ComponentsChanged,
             events::BlocksChanged,
             commands::engine::CompileEvent,
+            commands::engine::ProjectWarningsEvent,
             commands::engine::EngineStatusEvent,
             commands::engine::PackageProgressEvent,
             commands::outline::OutlineChanged,
@@ -425,14 +426,13 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         // Shell-area states (00L crash banner, 00M missing folder) must be real
         // before the registry verifies project paths just below.
         tw_demo::states_shell::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo shell state: {e}"))?;
-        tw_demo::unfilled::apply(&paths, &store, cli.screen.as_deref(), cli.scenario.as_deref())
-            .map_err(|e| format!("demo unfilled state: {e}"))?;
         // 6b UI states: XeLaTeX export sheet, imported LaTeX template (cleared otherwise).
         tw_demo::scenarios_6b::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo 6b state: {e}"))?;
         // Issue 12: block menu states (empty / damaged / LaTeX blocks) and the
-        // one-page certificate project for 19C and 19A-none.
+        // one-page certificate project (blank for 19C/19A-none, fields for
+        // 19B*, 19D, 19E and the unfilled-fields scenario).
         tw_demo::blocks::apply_screen(&paths, cli.screen.as_deref()).map_err(|e| format!("demo block state: {e}"))?;
-        tw_demo::blocks::apply_certificate_state(&paths, &store, cli.screen.as_deref())
+        tw_demo::blocks::apply_certificate_state(&paths, &store, cli.screen.as_deref(), cli.scenario.as_deref())
             .map_err(|e| format!("demo certificate project: {e}"))?;
         if let Some(scenario) = cli.scenario.as_deref() {
             services::write::apply_demo_scenario(&paths, scenario).map_err(|e| format!("demo scenario: {e}"))?;

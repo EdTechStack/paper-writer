@@ -37,6 +37,18 @@ pub struct CompileEvent {
     pub engine_label: Option<String>,
 }
 
+/// `engine://project-warnings`: warnings from project checks (empty fields),
+/// separate from compiler diagnostics. Emitted after typing, after a compile
+/// when it changed, and on `write_open`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "engine://project-warnings")]
+pub struct ProjectWarningsEvent {
+    pub project_id: String,
+    /// Edit generation these warnings were computed for.
+    pub seq: u64,
+    pub warnings: Vec<DiagnosticDto>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct PageInfo {
     /// 32-char hex content hash; part of the `twpreview://` URL.

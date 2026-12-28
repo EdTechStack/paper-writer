@@ -30,7 +30,11 @@ pub struct ProjectWarningContext {
     pub root: PathBuf,
     /// Project-relative paths of all files.
     pub files: Vec<String>,
-    /// Current text of every prose file (open buffer or disk), by relative path.
+    /// Files that belong to the document (main file and its includes), in
+    /// document order. Only these are checked for empty fields.
+    pub document_files: Vec<String>,
+    /// Current text of every prose file that contains a field marker (open
+    /// buffer or disk), by relative path.
     pub texts: BTreeMap<String, String>,
     /// The project compiles with LaTeX (else Typst).
     pub latex: bool,
@@ -1501,8 +1505,13 @@ mod tests {
         let at = text.find("⟦Service period⟧").unwrap();
         let mut texts = BTreeMap::new();
         texts.insert("main.typ".to_string(), text.to_string());
-        let ctx =
-            ProjectWarningContext { root: PathBuf::from("/p"), files: vec!["main.typ".into()], texts, latex: false };
+        let ctx = ProjectWarningContext {
+            root: PathBuf::from("/p"),
+            files: vec!["main.typ".into()],
+            document_files: vec!["main.typ".into()],
+            texts,
+            latex: false,
+        };
         let providers: Vec<&dyn ProjectWarningProvider> = vec![&TestUnfilledProvider];
         let out = project_warning_dtos(&providers, &ctx, 7, 0);
         assert_eq!(out.len(), 1);

@@ -40,11 +40,12 @@ pub fn is_field_warning(title: &str) -> bool {
     title.starts_with("Fill in: ")
 }
 
-/// Every field marker in the document's prose files, in file and source order.
-/// Two markers with the same name are two warnings.
+/// Every field marker in the document's text files (main + includes), in
+/// document order. Two markers with the same name are two warnings.
 pub fn warnings_in(ctx: &ProjectWarningContext) -> Vec<ProjectWarning> {
     let mut out = Vec::new();
-    for (path, text) in &ctx.texts {
+    for path in &ctx.document_files {
+        let Some(text) = ctx.texts.get(path) else { continue };
         let Some(lang) = prose_lang(path) else { continue };
         for p in doc_tools::placeholders(lang, text) {
             out.push(ProjectWarning::new(title(&p.name), path.clone(), p.range));
@@ -53,12 +54,13 @@ pub fn warnings_in(ctx: &ProjectWarningContext) -> Vec<ProjectWarning> {
     out
 }
 
-/// Empty fields for the export question: one entry per field name (first place
-/// in the document), with the UTF-16 range to select it in the editor.
+/// Empty fields for the export question, in document order: one entry per field
+/// name (first place in the document), with the UTF-16 range to select it.
 pub fn empty_fields(ctx: &ProjectWarningContext) -> Vec<EmptyField> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for (path, text) in &ctx.texts {
+    for path in &ctx.document_files {
+        let Some(text) = ctx.texts.get(path) else { continue };
         let Some(lang) = prose_lang(path) else { continue };
         for p in doc_tools::placeholders(lang, text) {
             if !seen.insert(p.name.clone()) {
@@ -89,9 +91,11 @@ mod tests {
 
     fn ctx(files: &[(&str, &str)]) -> ProjectWarningContext {
         let texts = files.iter().map(|(p, t)| (p.to_string(), t.to_string())).collect::<BTreeMap<_, _>>();
+        let document_files = files.iter().map(|(p, _)| p.to_string()).collect();
         ProjectWarningContext {
             root: PathBuf::from("/p"),
             files: files.iter().map(|(p, _)| p.to_string()).collect(),
+            document_files,
             texts,
             latex: false,
         }
@@ -168,5 +172,24 @@ mod tests {
         let c = ctx(&[("refs.bib", "⟦Name⟧"), ("custom.sty", "⟦Name⟧"), ("main.typ", "⟦Name⟧")]);
         assert_eq!(warnings_in(&c).len(), 1);
         assert_eq!(empty_fields(&c).len(), 1);
+    }
+
+    #[test]
+    fn only_document_files_count_in_document_order() {
+        let mut c = ctx(&[
+            ("main.typ", "#include \"chapters/b.typ\"\n#include \"chapters/a.typ\"\n"),
+            ("chapters/a.typ", "First in folder, later in document ⟦Later⟧.\n"),
+            ("chapters/b.typ", "Earlier in document ⟦Earlier⟧.\n"),
+            ("notes.typ", "A loose note is not in the document ⟦Loose⟧.\n"),
+        ]);
+        c.document_files = vec!["main.typ".into(), "chapters/b.typ".into(), "chapters/a.typ".into()];
+        let warnings = warnings_in(&c);
+        assert_eq!(names(&warnings), ["Fill in: Earlier", "Fill in: Later"]);
+        assert_eq!(warnings[0].path, "chapters/b.typ");
+        let fields = empty_fields(&c);
+        assert_eq!(
+            fields.iter().map(|f| (f.name.as_str(), f.path.as_str())).collect::<Vec<_>>(),
+            [("Earlier", "chapters/b.typ"), ("Later", "chapters/a.typ")]
+        );
     }
 }

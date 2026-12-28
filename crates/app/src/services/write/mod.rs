@@ -41,7 +41,7 @@ use tw_core::settings::{EditorSettings, LatexSettings, LivePreview};
 use tw_core::{AppError, AppResult, ProjectId};
 
 use crate::commands::engine::{
-    CompileEvent, DiagSeverity, DiagnosticDto, EngineState, EngineStatusEvent, PageInfo, hash_hex,
+    CompileEvent, DiagSeverity, DiagnosticDto, EngineState, EngineStatusEvent, PageInfo, ProjectWarningsEvent, hash_hex,
 };
 use crate::commands::outline::OutlineChanged;
 use crate::commands::write::{ConflictChoice, DocChange, DocSnapshot, WriteSession as WriteSessionDto};
@@ -195,6 +195,8 @@ pub struct WriteSession {
     tx: Mutex<Option<EngineTx>>,
     pub(crate) last_compile: Mutex<Option<CompileResult>>,
     last_event: Mutex<Option<CompileEvent>>,
+    /// Last project-check warnings sent for this session: (seq, warnings).
+    project_warnings: Mutex<(u64, Vec<DiagnosticDto>)>,
     last_ok_at: Mutex<Option<DateTime<Utc>>>,
     last_emitted: AtomicU64,
     pub(crate) pages: Mutex<PageCache>,
@@ -243,6 +245,7 @@ impl WriteSession {
             tx: Mutex::new(None),
             last_compile: Mutex::new(None),
             last_event: Mutex::new(None),
+            project_warnings: Mutex::new((0, Vec::new())),
             last_ok_at: Mutex::new(None),
             last_emitted: AtomicU64::new(0),
             pages: Mutex::default(),
@@ -869,6 +872,9 @@ impl WriteSession {
         tracing::debug!(rev = seq, ok = event.ok, duration_ms = event.duration_ms, "compile finished");
         let ok = event.ok;
         self.notifier.write_event(WriteEvent::Compiled(event));
+        // Files may have changed on disk (History restore, external edit):
+        // refresh project warnings after the compile, only when they changed.
+        self.refresh_project_warnings(false).await;
         if ok
             && self.manifest().map(|m| m.engine.kind == EngineKind::Latex).unwrap_or(false)
             && !templates::thumbnail_path(&self.root).is_file()
@@ -887,7 +893,7 @@ impl WriteSession {
     }
 
     async fn convert_diagnostics(self: &Arc<Self>, r: &CompileResult, seq: u64) -> Vec<DiagnosticDto> {
-        if r.diagnostics.is_empty() && !diagnostics::has_project_warning_providers() {
+        if r.diagnostics.is_empty() {
             return Vec::new();
         }
         let ctx = self.fix_context(r).await;
@@ -953,64 +959,71 @@ impl WriteSession {
                 note: fix.note,
             });
         }
-        if diagnostics::has_project_warning_providers() {
-            let ctx = self.project_warning_context().await;
-            diagnostics::append_project_warnings(&ctx, seq, &mut out);
-        }
+        // Compile events carry compiler diagnostics only. Project warnings
+        // (empty fields) travel on their own event (`refresh_project_warnings`).
         out
     }
 
-    /// Recompute project warnings after typing without waiting for the engine
-    /// (a LaTeX build can take seconds). Emits the last compile result with
-    /// fresh project warnings; compiler diagnostics stay as they were.
-    pub(crate) async fn refresh_project_warnings(self: &Arc<Self>) {
-        if !diagnostics::has_project_warning_providers() {
-            return;
-        }
+    /// Recompute project warnings (after typing, after a compile, or on
+    /// `write_open`) and send `engine://project-warnings` when they changed or
+    /// when `force` is true. Never touches compiler diagnostics or compile revs.
+    pub(crate) async fn refresh_project_warnings(&self, force: bool) -> Vec<DiagnosticDto> {
         let seq = self.current_seq();
         let ctx = self.project_warning_context().await;
         if self.current_seq() != seq {
-            return; // a newer edit queued its own refresh
+            return self.project_warnings.lock().expect("warnings lock").1.clone();
         }
-        let mut event = match self.last_event.lock().expect("event lock").clone() {
-            Some(e) => e,
-            None => return,
-        };
-        event.diagnostics.retain(|d| !crate::services::unfilled::is_field_warning(&d.title));
-        diagnostics::append_project_warnings(&ctx, seq, &mut event.diagnostics);
-        let errors = event.diagnostics.iter().filter(|d| d.severity == DiagSeverity::Error).count() as u32;
-        event.errors = errors;
-        event.warnings = event.diagnostics.len() as u32 - errors;
-        // Keep the previous compile generation: tests and the UI still wait for
-        // the engine's result at `seq`, while this warning snapshot is accepted
-        // because its rev is not older than the last emitted compile.
-        let rev = seq.saturating_sub(1);
-        event.rev = rev;
-        {
-            let mut last = self.last_event.lock().expect("event lock");
-            if last.as_ref().is_some_and(|cur| cur.rev > rev) {
-                return;
+        let mut warnings = Vec::new();
+        diagnostics::append_project_warnings(&ctx, seq, &mut warnings);
+        let changed = {
+            let mut last = self.project_warnings.lock().expect("warnings lock");
+            let changed = !same_project_warnings(&last.1, &warnings);
+            if changed || force {
+                *last = (seq, warnings.clone());
             }
-            *last = Some(event.clone());
+            changed || force
+        };
+        if changed {
+            self.notifier.write_event(WriteEvent::ProjectWarnings(ProjectWarningsEvent {
+                project_id: self.project_id.to_string(),
+                seq,
+                warnings: warnings.clone(),
+            }));
         }
-        self.notifier.write_event(WriteEvent::Compiled(event));
+        warnings
     }
 
     /// Files and current text for project warning providers (slice `unfilled`).
-    /// Only prose files that contain a marker are kept: the scan uses
-    /// `placeholders()` only where a field can be.
+    /// Only files that belong to the document (main + includes, in document
+    /// order) are read; text is kept only where a field marker can be.
     pub(crate) async fn project_warning_context(&self) -> diagnostics::ProjectWarningContext {
         let files = files::walk_files(&self.root);
+        let main = self.manifest().map(|m| m.engine.main).unwrap_or_default();
+        let default_lang = doc_tools::Lang::of_path(&main).unwrap_or(doc_tools::Lang::Typst);
+        let mut document_files = Vec::new();
         let mut texts = BTreeMap::new();
-        for path in files.iter().filter(|p| doc_tools::Lang::is_prose_path(p)) {
-            if let Some(text) = self.text_opt(path).await
-                && text.contains('⟦')
-            {
-                texts.insert(path.clone(), text);
+        let mut seen = HashSet::new();
+        let mut stack = vec![main];
+        while let Some(path) = stack.pop() {
+            if path.is_empty() || !seen.insert(path.clone()) || !files.contains(&path) {
+                continue;
+            }
+            let Some(text) = self.text_opt(&path).await else { continue };
+            document_files.push(path.clone());
+            if text.contains('⟦') {
+                texts.insert(path.clone(), text.clone());
+            }
+            let lang = doc_tools::Lang::of_path(&path).unwrap_or(default_lang);
+            let mut includes = doc_tools::includes(lang, &text);
+            includes.reverse();
+            for include in includes {
+                if let Some(resolved) = resolve_include(&path, &include.path, lang, &files) {
+                    stack.push(resolved);
+                }
             }
         }
         let latex = self.manifest().map(|m| m.engine.kind == EngineKind::Latex).unwrap_or(false);
-        diagnostics::ProjectWarningContext { root: self.root.clone(), files, texts, latex }
+        diagnostics::ProjectWarningContext { root: self.root.clone(), files, document_files, texts, latex }
     }
 
     /// Bibliography keys, labels and fonts for quick fixes (only built when needed).
@@ -1090,6 +1103,65 @@ fn relevant_for_engine(path: &str) -> bool {
     )
 }
 
+/// Resolve an include written in `from` to a project-relative file of `files`.
+/// Relative to the including file; LaTeX allows the `.tex` extension to be left off.
+fn resolve_include(from: &str, raw: &str, lang: doc_tools::Lang, files: &[String]) -> Option<String> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.starts_with('/') {
+        return None;
+    }
+    let mut parts: Vec<&str> = from.split('/').collect();
+    parts.pop();
+    for segment in raw.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            other => parts.push(other),
+        }
+    }
+    let candidate = parts.join("/");
+    let has = |path: &str| files.iter().any(|f| f == path);
+    if has(&candidate) {
+        return Some(candidate);
+    }
+    if lang == doc_tools::Lang::Latex && !candidate.ends_with(".tex") {
+        let with = format!("{candidate}.tex");
+        if has(&with) {
+            return Some(with);
+        }
+    }
+    if lang == doc_tools::Lang::Typst && !candidate.ends_with(".typ") {
+        let with = format!("{candidate}.typ");
+        if has(&with) {
+            return Some(with);
+        }
+    }
+    None
+}
+
+/// Same project warnings, ignoring diagnostic ids (which carry the edit seq).
+fn same_project_warnings(a: &[DiagnosticDto], b: &[DiagnosticDto]) -> bool {
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(x, y)| {
+            x.severity == y.severity
+                && x.title == y.title
+                && x.body == y.body
+                && x.suggestion == y.suggestion
+                && x.message == y.message
+                && x.hints == y.hints
+                && x.path == y.path
+                && x.from == y.from
+                && x.to == y.to
+                && x.line == y.line
+                && x.col == y.col
+                && x.fixes == y.fixes
+                && x.meta == y.meta
+                && x.note == y.note
+        })
+}
+
 /// Debounced saves (500 ms, max 5 s) and `outline://changed` (1 s).
 async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver<TimerMsg>) {
     use tokio::time::Instant;
@@ -1134,7 +1206,7 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
                 }
                 if warnings_at.is_some_and(|t| t <= now) {
                     warnings_at = None;
-                    s.refresh_project_warnings().await;
+                    s.refresh_project_warnings(false).await;
                 }
             }
         }
@@ -1145,6 +1217,8 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
 
 pub async fn open_session(state: &AppState, project_id: ProjectId) -> AppResult<WriteSessionDto> {
     let session = state.write.get(state, project_id)?;
+    // Always send project warnings on write_open (the DTO also carries them).
+    let warnings = session.refresh_project_warnings(true).await;
     let project = tw_core::project::Project::open(session.root())?;
     let manifest = &project.manifest;
     let read_only = project.read_only();
@@ -1183,6 +1257,8 @@ pub async fn open_session(state: &AppState, project_id: ProjectId) -> AppResult<
         engine_installed,
         read_only,
         last_compile: session.last_compile_event(),
+        project_warnings: Some(warnings),
+        project_warnings_seq: Some(session.current_seq()),
         ui_state,
     })
 }

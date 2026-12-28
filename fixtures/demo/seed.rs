@@ -20,7 +20,6 @@ pub mod scenarios_6b;
 pub mod states_keyring;
 pub mod states_recovery;
 pub mod states_shell;
-pub mod unfilled;
 pub mod updater;
 
 use research::DemoLibrary;

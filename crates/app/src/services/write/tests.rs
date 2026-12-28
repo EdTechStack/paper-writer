@@ -13,6 +13,7 @@ use tw_core::settings::{EditorSettings, LivePreview};
 use tw_core::{ErrorKind, ProjectId};
 
 use super::*;
+use crate::commands::engine::ProjectWarningsEvent;
 use crate::commands::write::{ConflictChoice, DocChange};
 use crate::events::{DocExternalKind, FsChanged, VcsStatus, WriteEvent};
 use crate::state::Notifier;
@@ -40,6 +41,17 @@ impl Events {
             .iter()
             .filter_map(|e| match e {
                 WriteEvent::Compiled(c) => Some(c.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+    fn project_warnings(&self) -> Vec<ProjectWarningsEvent> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                WriteEvent::ProjectWarnings(w) => Some(w.clone()),
                 _ => None,
             })
             .collect()
@@ -831,7 +843,7 @@ async fn typst_blank_uses_sections_and_word_count() {
     assert_eq!(o.chapters[1].title, "Second");
 }
 
-/// Issue 12 §3: a newly typed ⟦field⟧ becomes a warning in about 60 ms,
+/// Issue 12 §3: a newly typed ⟦field⟧ becomes a project warning in about 60 ms,
 /// without waiting for an engine compile (LaTeX builds can take seconds).
 #[tokio::test]
 async fn field_warning_follows_typing_without_waiting_for_the_engine() {
@@ -839,26 +851,13 @@ async fn field_warning_follows_typing_without_waiting_for_the_engine() {
     let t = tempfile::tempdir().unwrap();
     project(&t.path().join("p"));
     let (s, ev) = session(t.path(), LivePreview::Pause);
-    *s.last_event.lock().unwrap() = Some(CompileEvent {
-        project_id: s.project_id.to_string(),
-        rev: 0,
-        ok: true,
-        duration_ms: 1,
-        pages: Vec::new(),
-        diagnostics: Vec::new(),
-        errors: 0,
-        warnings: 0,
-        stale: false,
-        built_at: None,
-        engine_label: None,
-    });
     let doc = s.open_doc(INTRO).await.unwrap();
     s.edit(INTRO, doc.rev, vec![ch(0, 0, "⟦Name⟧ ")]).await.unwrap();
     let start = std::time::Instant::now();
     let mut found = false;
     while start.elapsed() < Duration::from_secs(2) {
-        if ev.compiled().iter().any(|c| {
-            c.diagnostics.iter().any(|d| {
+        if ev.project_warnings().iter().any(|w| {
+            w.warnings.iter().any(|d| {
                 d.title == "Fill in: Name"
                     && d.severity == DiagSeverity::Warning
                     && d.fixes.iter().any(|f| f.title == "Select Field")
@@ -870,8 +869,83 @@ async fn field_warning_follows_typing_without_waiting_for_the_engine() {
         tokio::time::sleep(Duration::from_millis(15)).await;
     }
     assert!(found, "field warning did not arrive before any engine compile");
-    let event = s.last_compile_event().unwrap();
-    assert_eq!(event.warnings, 1);
-    assert_eq!(event.errors, 0);
-    assert!(event.diagnostics[0].fixes[0].action.is_some());
+    assert!(ev.compiled().is_empty(), "project warnings never send a fake compile event");
+}
+
+/// The bug from review: a build that started at seq 5 must still reach the UI
+/// after typing moved the session to seq 9; warnings travel on their own event.
+#[tokio::test]
+async fn compile_result_of_seq_5_still_reaches_the_ui_after_typing_to_seq_9() {
+    use std::sync::atomic::Ordering;
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, ev) = session(t.path(), LivePreview::Pause);
+    let baseline = CompileEvent {
+        project_id: s.project_id.to_string(),
+        rev: 5,
+        ok: true,
+        duration_ms: 1,
+        pages: Vec::new(),
+        diagnostics: Vec::new(),
+        errors: 0,
+        warnings: 0,
+        stale: false,
+        built_at: None,
+        engine_label: None,
+    };
+    *s.last_event.lock().unwrap() = Some(baseline.clone());
+    let doc = s.open_doc(INTRO).await.unwrap();
+    s.edit(INTRO, doc.rev, vec![ch(0, 0, "⟦Name⟧ ")]).await.unwrap();
+    s.seq.store(9, Ordering::SeqCst);
+    ev.take();
+    s.refresh_project_warnings(false).await;
+    let events = ev.take();
+    assert!(
+        events.iter().all(|e| !matches!(e, WriteEvent::Compiled(_))),
+        "typing must not push a fake compile result (rev 8) that drops the real rev 5"
+    );
+    let warnings: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            WriteEvent::ProjectWarnings(w) => Some(w.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].seq, 9);
+    assert_eq!(warnings[0].warnings[0].title, "Fill in: Name");
+    assert_eq!(s.last_compile_event().unwrap().rev, 5, "compile rev stays 5");
+
+    // The in-flight build's result for seq 5 arrives afterwards and is still emitted.
+    s.notifier.write_event(WriteEvent::Compiled(baseline));
+    let compiled = ev.compiled();
+    assert_eq!(compiled.last().unwrap().rev, 5, "the result of seq 5 still reaches the UI");
+}
+
+/// Issue 12 §3: project warnings follow main + its includes in document order;
+/// a loose notes.typ with ⟦…⟧ is not part of the document and never asks.
+#[tokio::test]
+async fn project_warning_context_reads_document_files_in_order_only() {
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("p");
+    project(&root);
+    std::fs::write(root.join("chapters/01-intro.typ"), "= Introduction\n\nFirst included file has ⟦First⟧.\n").unwrap();
+    std::fs::write(root.join("chapters/02-method.typ"), "= Method\n\nSecond included file has ⟦Second⟧.\n").unwrap();
+    std::fs::write(root.join("notes.typ"), "A loose note with ⟦Loose⟧.\n").unwrap();
+    let (s, _ev) = session(t.path(), LivePreview::Pause);
+    let ctx = s.project_warning_context().await;
+    assert_eq!(ctx.document_files[0], "main.typ");
+    assert!(ctx.document_files.contains(&"chapters/01-intro.typ".to_string()));
+    assert!(ctx.document_files.contains(&"chapters/02-method.typ".to_string()));
+    assert!(!ctx.document_files.contains(&"notes.typ".to_string()));
+    let pos = |p: &str| ctx.document_files.iter().position(|x| x == p).unwrap();
+    assert!(pos("chapters/01-intro.typ") < pos("chapters/02-method.typ"), "document order");
+    assert!(!ctx.texts.contains_key("notes.typ"), "loose notes.typ is not read for fields");
+    let warnings = crate::services::unfilled::warnings_in(&ctx);
+    let titles: Vec<_> = warnings.iter().map(|w| w.title.as_str()).collect();
+    assert_eq!(titles, ["Fill in: First", "Fill in: Second"]);
+    assert_eq!(warnings[0].path, "chapters/01-intro.typ");
+    assert_eq!(warnings[1].path, "chapters/02-method.typ");
 }

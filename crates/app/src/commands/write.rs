@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 use tw_core::{AppResult, ProjectId};
 
-use crate::commands::engine::CompileEvent;
+use crate::commands::engine::{CompileEvent, DiagnosticDto};
 use crate::services::write as svc;
 use crate::state::AppState;
 
@@ -33,6 +33,14 @@ pub struct WriteSession {
     pub read_only: bool,
     /// Latest compile result, if the engine already compiled this project.
     pub last_compile: Option<CompileEvent>,
+    /// Project warnings (empty fields) for the open document, if computed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub project_warnings: Option<Vec<DiagnosticDto>>,
+    /// Edit generation of `project_warnings`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub project_warnings_seq: Option<u64>,
     /// Opaque UI state blob saved with `write_ui_state_set` (tabs, split ratio,
     /// per-file cursor/scroll). Stored in `.thesis/ui.json`.
     pub ui_state: Option<String>,

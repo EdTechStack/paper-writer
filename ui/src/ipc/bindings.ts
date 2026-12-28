@@ -619,6 +619,7 @@ export const events = {
 	docSaved: makeEvent<DocSaved, DocSaved>("doc://saved"),
 	engineCompiled: makeEvent<CompileEvent, CompileEvent>("engine://compiled"),
 	enginePackageProgress: makeEvent<PackageProgressEvent, PackageProgressEvent>("engine://package-progress"),
+	engineProjectWarnings: makeEvent<ProjectWarningsEvent, ProjectWarningsEvent>("engine://project-warnings"),
 	engineStatus: makeEvent<EngineStatusEvent, EngineStatusEvent>("engine://status"),
 	exportFinished: makeEvent<ExportFinished, ExportFinished>("export://finished"),
 	exportProgress: makeEvent<ExportProgress, ExportProgress>("export://progress"),
@@ -3372,6 +3373,18 @@ export type ProjectSummary = {
 	read_only: boolean,
 };
 
+/**
+ *  `engine://project-warnings`: warnings from project checks (empty fields),
+ *  separate from compiler diagnostics. Emitted after typing, after a compile
+ *  when it changed, and on `write_open`.
+ */
+export type ProjectWarningsEvent = {
+	project_id: string,
+	/**  Edit generation these warnings were computed for. */
+	seq: number,
+	warnings: DiagnosticDto[],
+};
+
 /**  The project registry changed (create/archive/status/thumbnail). UI refetches `projects_list`. */
 export type ProjectsChanged = null;
 
@@ -4065,6 +4078,10 @@ export type WriteSession = {
 	read_only: boolean,
 	/**  Latest compile result, if the engine already compiled this project. */
 	last_compile: CompileEvent | null,
+	/**  Project warnings (empty fields) for the open document, if computed. */
+	project_warnings?: DiagnosticDto[] | null,
+	/**  Edit generation of `project_warnings`. */
+	project_warnings_seq?: number | null,
 	/**
 	 *  Opaque UI state blob saved with `write_ui_state_set` (tabs, split ratio,
 	 *  per-file cursor/scroll). Stored in `.thesis/ui.json`.

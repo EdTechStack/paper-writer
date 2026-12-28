@@ -712,6 +712,7 @@ function Manuscript(props: { projectId: string }) {
           <StatusBar
             status={session.status()}
             compile={session.compile()}
+            projectWarnings={session.projectWarnings?.() ?? []}
             packages={session.packages()}
             words={words()}
             wordsMode={ui.words}

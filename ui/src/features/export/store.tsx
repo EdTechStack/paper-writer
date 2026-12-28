@@ -119,31 +119,29 @@ export async function startExport(
   inline?: (e: AppError) => void,
   confirmEmptyFields = false,
 ): Promise<ExportStart | null> {
-  // The spinner is created outside any component: give it its own root, disposed with the progress state.
-  const { icon, dispose } = createRoot((d) => ({ icon: <Spinner size={28} label={t("export.exportingState")} />, dispose: d }));
-  const toastId = toast.show({ title: t("export.progressStarting"), meta: fileName, tone: "info", icon, duration: null });
-  spinners.set(toastId, dispose);
-  bumpRunning(projectId, 1);
+  // Ask Rust first: an empty-field answer must not show a "starting export" toast.
   const r = await call(commands.exportRun(projectId, options, confirmEmptyFields));
   if (!r.ok) {
-    bumpRunning(projectId, -1);
     if (inline) {
       // The sheet stays open and shows the error over its footer (09S).
-      dropSpinner(toastId);
-      toast.dismiss(toastId);
       inline(r.error);
     } else {
+      const { icon, dispose } = createRoot((d) => ({ icon: <Spinner size={28} label={t("export.exportingState")} />, dispose: d }));
+      const toastId = toast.show({ title: t("export.progressStarting"), meta: fileName, tone: "info", icon, duration: null });
+      spinners.set(toastId, dispose);
       showError(toastId, r.error, () => void startExport(projectId, options, fileName, undefined, confirmEmptyFields));
     }
     return null;
   }
   if (r.data.kind === "empty-fields") {
     // Empty fields: nothing was written or started; the caller shows the question.
-    bumpRunning(projectId, -1);
-    dropSpinner(toastId);
-    toast.dismiss(toastId);
     return r.data;
   }
+  // Started: the spinner is created outside any component, so it gets its own root.
+  const { icon, dispose } = createRoot((d) => ({ icon: <Spinner size={28} label={t("export.exportingState")} />, dispose: d }));
+  const toastId = toast.show({ title: t("export.progressStarting"), meta: fileName, tone: "info", icon, duration: null });
+  spinners.set(toastId, dispose);
+  bumpRunning(projectId, 1);
   const jobId = r.data.job_id;
   const job: Job = { jobId, projectId, fileName, options, toastId, confirmed: confirmEmptyFields };
   jobs.set(job.jobId, job);

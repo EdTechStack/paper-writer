@@ -565,17 +565,17 @@ async fn empty_fields_ask_before_pdf_and_export_anyway_writes_it() {
 
     // Unsaved typing in the open buffer is what gets checked and exported.
     let session = d.state.write.get(&d.state, d.thesis).unwrap();
-    let (text, _) = session.text("abstract.typ").await.unwrap();
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
     let insert = "\n\nCertificate for ⟦Name⟧, again ⟦Name⟧ and ⟦Service period⟧.\n";
     session
         .apply_edits(
-            "abstract.typ",
+            "chapters/02-background.typ",
             vec![crate::services::write::ByteEdit { range: text.len()..text.len(), text: insert.into() }],
             crate::services::write::EditOrigin::FrontMatter,
         )
         .await
         .unwrap();
-    let disk = std::fs::read_to_string(d.thesis_root.join("abstract.typ")).unwrap();
+    let disk = std::fs::read_to_string(d.thesis_root.join("chapters/02-background.typ")).unwrap();
     assert!(!disk.contains("⟦Name⟧"), "the field is only in the open buffer");
 
     let mut pdf = options("submission");
@@ -585,7 +585,7 @@ async fn empty_fields_ask_before_pdf_and_export_anyway_writes_it() {
         panic!("a PDF with empty fields must ask: {asked:?}");
     };
     assert_eq!(fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Name", "Service period"]);
-    assert!(fields.iter().all(|f| f.path == "abstract.typ" && f.line > 0 && f.to > f.from));
+    assert!(fields.iter().all(|f| f.path == "chapters/02-background.typ" && f.line > 0 && f.to > f.from));
     assert_eq!(ExportIndex::load(&d.thesis_root).records.len(), seeded, "nothing was written");
     assert!(
         events
@@ -626,7 +626,7 @@ async fn empty_fields_ask_before_pdf_and_export_anyway_writes_it() {
 }
 
 /// Issue 12 §3 Typst: ⟦ ⟧ prints with the bundled fonts without a missing-letters
-/// warning, and every empty field joins the compile diagnostics as a warning.
+/// warning, and every empty field is a project warning (not a compiler diagnostic).
 #[tokio::test(flavor = "multi_thread")]
 async fn typst_field_markers_print_with_bundled_fonts_and_warn_per_marker() {
     if std::env::var_os("TW_ENGINE_BIN").is_none() || std::env::var_os(components::manager::ENV_MANIFEST).is_none() {
@@ -640,10 +640,10 @@ async fn typst_field_markers_print_with_bundled_fonts_and_warn_per_marker() {
     }
     crate::services::unfilled::register();
     let session = d.state.write.get(&d.state, d.thesis).unwrap();
-    let (text, _) = session.text("abstract.typ").await.unwrap();
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
     session
         .apply_edits(
-            "abstract.typ",
+            "chapters/02-background.typ",
             vec![crate::services::write::ByteEdit {
                 range: text.len()..text.len(),
                 text: "\n\nCertificate for ⟦Name⟧ and ⟦Service period⟧, again ⟦Name⟧.\n".into(),
@@ -660,7 +660,13 @@ async fn typst_field_markers_print_with_bundled_fonts_and_warn_per_marker() {
         "⟦ ⟧ must print with the bundled fonts: {:?}",
         event.diagnostics
     );
-    let fields: Vec<_> = event.diagnostics.iter().filter(|d| d.title.starts_with("Fill in: ")).collect();
+    assert!(
+        event.diagnostics.iter().all(|d| !d.title.starts_with("Fill in: ")),
+        "compile events carry compiler diagnostics only: {:?}",
+        event.diagnostics
+    );
+    let warnings = session.refresh_project_warnings(false).await;
+    let fields: Vec<_> = warnings.iter().filter(|d| d.title.starts_with("Fill in: ")).collect();
     assert_eq!(
         fields.iter().map(|d| d.title.as_str()).collect::<Vec<_>>(),
         ["Fill in: Name", "Fill in: Service period", "Fill in: Name"]
@@ -671,8 +677,8 @@ async fn typst_field_markers_print_with_bundled_fonts_and_warn_per_marker() {
 }
 
 /// Issue 12 §3: the project warning scan stays quick on a 100-page document in
-/// 30 files, and only files that actually contain `⟦` carry text into the
-/// provider (so `placeholders()` parses only what can hold a field).
+/// 30 document files, and only files that actually contain `⟦` carry text into
+/// the provider (so `placeholders()` parses only what can hold a field).
 #[tokio::test]
 async fn project_warning_scan_is_cheap_on_100_pages_in_30_files() {
     let d = demo();
@@ -680,9 +686,12 @@ async fn project_warning_scan_is_cheap_on_100_pages_in_30_files() {
     let body = "The quick brown fox jumps over the lazy dog. ".repeat(150);
     let dir = d.thesis_root.join("chapters/perf");
     std::fs::create_dir_all(&dir).unwrap();
+    let mut includes = String::from("#set page(width: 10cm, height: auto)\n");
     for i in 0..30 {
         std::fs::write(dir.join(format!("page-{i:02}.typ")), format!("= Page {i}\n\n{body}\n")).unwrap();
+        includes.push_str(&format!("#include \"chapters/perf/page-{i:02}.typ\"\n"));
     }
+    std::fs::write(d.thesis_root.join("main.typ"), includes).unwrap();
     let run = |session: std::sync::Arc<crate::services::write::WriteSession>| async move {
         let t = std::time::Instant::now();
         let mut count = 0;

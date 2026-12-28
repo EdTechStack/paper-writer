@@ -24,11 +24,46 @@ const until = async (cond: () => boolean, timeoutMs: number) => {
   while (!cond() && performance.now() - start < timeoutMs) await sleep(16);
 };
 
-const route = (ctx: ScreenContext) => ({
+import { writeSession } from "~/features/write/session";
+
+const certificateProject = (ctx: ScreenContext) => ctx.projects.find((p) => p.title === "Experience Certificate");
+
+/** The one-page certificate project is the board background for 19B* (not 19B-cut). */
+const certRoute = (ctx: ScreenContext) => ({
   kind: "project" as const,
-  projectId: ctx.mainProject?.id ?? "demo",
+  projectId: certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo",
   view: "manuscript" as const,
 });
+
+async function openCertificate(ctx: ScreenContext, select: "paragraph" | "designation" | null) {
+  const cert = certificateProject(ctx);
+  if (!cert) return;
+  const api = await whenManuscript(cert.id);
+  if (!api) return;
+  const session = writeSession(cert.id);
+  api.setPane("preview");
+  api.open(session.info()?.main ?? "start.typ");
+  api.open("start.typ");
+  await until(() => api.openFile() === "start.typ" && api.fileLoaded("start.typ") && !!api.view(), 10000);
+  await sleep(100);
+  const v = api.view();
+  if (!v || !select || v.state.doc.lines < 12) return;
+  if (select === "paragraph") {
+    const from = v.state.doc.line(9).from;
+    const to = v.state.doc.line(12).to;
+    v.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+  } else {
+    const line = v.state.doc.line(10);
+    const at = line.text.indexOf("Assistant Teacher");
+    if (at >= 0) {
+      v.dispatch({
+        selection: { anchor: line.from + at, head: line.from + at + "Assistant Teacher".length },
+        scrollIntoView: true,
+      });
+    }
+  }
+  await sleep(80);
+}
 
 async function seededBlocks(): Promise<Seeded[]> {
   const r = await call(commands.blocksList());
@@ -54,14 +89,15 @@ async function markersOf(syntax: Block["syntax"], text: string): Promise<BlockMa
 }
 
 function idOf(ctx: ScreenContext) {
-  return ctx.mainProject?.id ?? "demo";
+  return certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo";
 }
 
 export function registerBlockSheetScreens() {
   registerScreen("19B", {
     description: "Save as Block: seeded certificate block with fields",
-    route,
+    route: certRoute,
     setup: async (ctx) => {
+      await openCertificate(ctx, "paragraph");
       const seeded = await seededBlocks();
       const cert = seeded.find((s) => (s.block.fields?.length ?? 0) > 0) ?? seeded[0];
       if (!cert) return;
@@ -70,7 +106,7 @@ export function registerBlockSheetScreens() {
         mode: "new",
         check: checkFor(cert.block),
         projectId: idOf(ctx),
-        file: "main.typ",
+        file: "start.typ",
         language: cert.block.language,
       });
     },
@@ -78,8 +114,9 @@ export function registerBlockSheetScreens() {
 
   registerScreen("19B-field", {
     description: "Save as Block: “Assistant Teacher” selected, Name the field popover",
-    route,
+    route: certRoute,
     setup: async (ctx) => {
+      await openCertificate(ctx, "designation");
       const seeded = await seededBlocks();
       const cert = seeded.find((s) => (s.block.fields ?? []).some((f) => !!f.default));
       if (!cert) return;
@@ -100,7 +137,7 @@ export function registerBlockSheetScreens() {
         mode: "new",
         check: checkFor(cert.block, text, fields),
         projectId: idOf(ctx),
-        file: "main.typ",
+        file: "start.typ",
         language: cert.block.language,
       });
     },
@@ -108,8 +145,9 @@ export function registerBlockSheetScreens() {
 
   registerScreen("19B-exists", {
     description: "Save as Block: name already used → Cancel / Replace / Keep Both",
-    route,
+    route: certRoute,
     setup: async (ctx) => {
+      await openCertificate(ctx, "paragraph");
       const seeded = await seededBlocks();
       const cert = seeded.find((s) => (s.block.fields?.length ?? 0) > 0) ?? seeded[0];
       if (!cert) return;
@@ -118,7 +156,7 @@ export function registerBlockSheetScreens() {
         mode: "new",
         check: checkFor(cert.block),
         projectId: idOf(ctx),
-        file: "main.typ",
+        file: "start.typ",
         language: cert.block.language,
       });
     },
@@ -126,8 +164,9 @@ export function registerBlockSheetScreens() {
 
   registerScreen("19B-edit", {
     description: "Edit Block: seeded “Author bio”, editable text",
-    route,
-    setup: async () => {
+    route: certRoute,
+    setup: async (ctx) => {
+      await openCertificate(ctx, null);
       const seeded = await seededBlocks();
       const chosen = seeded.find((s) => s.block.name === "Author bio") ?? seeded[0];
       if (!chosen) return;
@@ -138,7 +177,11 @@ export function registerBlockSheetScreens() {
 
   registerScreen("19B-cut", {
     description: "Save as Block: selection cuts a citation in half → Extend Selection",
-    route,
+    route: (ctx) => ({
+      kind: "project" as const,
+      projectId: ctx.mainProject?.id ?? "demo",
+      view: "manuscript" as const,
+    }),
     setup: async (ctx) => {
       const pid = ctx.mainProject?.id;
       if (!pid) return;
