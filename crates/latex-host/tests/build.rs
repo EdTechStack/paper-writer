@@ -185,6 +185,73 @@ async fn pdflatex_field_definitions_keep_source_line_numbers() {
         .find(|d| d.message.contains("Undefined control sequence"))
         .expect("undefined control sequence diagnostic");
     assert_eq!(err.span.as_ref().map(|s| s.line), Some(6), "line 6 stays line 6: {:?}", result.diagnostics);
+    assert_eq!(
+        err.span.as_ref().map(|s| s.path.as_str()),
+        Some("main.tex"),
+        "a shadow main error maps back to the project file (not .thesis/build/src/main.tex): {:?}",
+        result.diagnostics
+    );
+}
+
+#[tokio::test]
+async fn pdflatex_ignores_a_commented_begin_document_when_shadowing_fields() {
+    let main = "% \\begin{document}\n\\documentclass{article}\n\\begin{document}\nPrinted ⟦Name⟧.\n\\end{document}\n";
+    let Some((_tmp, root, result)) = compile_raw(main).await else { return };
+    assert!(result.ok, "{:?}", result.diagnostics);
+    let shadow = std::fs::read_to_string(root.join(".thesis/build/src/main.tex")).unwrap();
+    assert!(shadow.lines().next().unwrap().starts_with("% \\begin{document}"), "comment untouched");
+    let real = shadow.lines().nth(2).unwrap();
+    assert!(real.starts_with("\\RequirePackage{inputenc}"), "defs go on the real begin line: {real}");
+    let log = std::fs::read_to_string(root.join(".thesis/build/last.log")).unwrap();
+    assert!(!log.contains("Unicode character"), "no Unicode error: {log}");
+    use_dev_pdfium();
+    if let Some(text) = pdf_text(&root.join(".thesis/build/main.pdf")) {
+        assert!(text.contains("[Name]"), "field markers print as brackets: {text:?}");
+    } else {
+        eprintln!("skipping PDF text check: PDFium not available");
+    }
+}
+
+#[tokio::test]
+async fn lualatex_missing_letter_in_an_included_chapter_names_the_chapter() {
+    let Some(dist) = distribution() else {
+        eprintln!("skipping: no TeX (TW_TEX_ROOT)");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("letters-lua");
+    std::fs::create_dir_all(root.join("chapters")).unwrap();
+    std::fs::write(
+        root.join("main.tex"),
+        "\\documentclass{article}\n\\begin{document}\n\\include{chapters/one}\n\\end{document}\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("chapters/one.tex"), "Clean chapter.\n").unwrap();
+    let mut config = LatexConfig::new(Some(dist), spec(LatexCompiler::Lualatex), tmp.path().join("components"));
+    config.full_build_after = Duration::ZERO;
+    let host = Arc::new(LatexHost::new(config));
+    host.start().await.unwrap();
+    host.request(Request::Open(OpenProject { root: root.clone(), main: "main.tex".into(), ..Default::default() }))
+        .await
+        .unwrap();
+    host.request(Request::SetFile {
+        path: "chapters/one.tex".into(),
+        content: Some("Included chapter with 王小明 here.\n".into()),
+    })
+    .await
+    .unwrap();
+    let result = host.compile(1).await.unwrap().unwrap();
+    assert!(result.ok, "{:?}", result.diagnostics);
+    let w = result
+        .diagnostics
+        .iter()
+        .find(|d| d.message.starts_with("Missing letters"))
+        .unwrap_or_else(|| panic!("no missing-letters warning: {:?}", result.diagnostics));
+    let span = w.span.as_ref().expect("first place");
+    assert_eq!(span.path, "chapters/one.tex", "LuaLaTeX gives no file; the chapter must be found: {w:?}");
+    assert_eq!(span.line, 1);
+    let text = "Included chapter with 王小明 here.\n";
+    assert_eq!(&text[span.start as usize..span.end as usize], "王小明");
 }
 
 #[tokio::test]

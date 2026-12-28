@@ -20,19 +20,25 @@ pub fn supports(compiler: LatexCompiler) -> bool {
     matches!(compiler, LatexCompiler::Pdflatex | LatexCompiler::Xelatex)
 }
 
-/// The text before `\begin{document}` of the main file, ignoring commented-out
-/// lines. `None` when the file has no `\begin{document}` (broken project).
-pub fn preamble(text: &str) -> Option<&str> {
+/// Byte offset of the first `\begin{document}` outside a commented-out line.
+/// `None` when the file has none (broken project).
+pub fn begin_document(text: &str) -> Option<usize> {
     let mut offset = 0usize;
     for line in text.split_inclusive('\n') {
         if !line.trim_start().starts_with('%')
             && let Some(at) = line.find("\\begin{document}")
         {
-            return Some(&text[..offset + at]);
+            return Some(offset + at);
         }
         offset += line.len();
     }
     None
+}
+
+/// The text before `\begin{document}` of the main file, ignoring commented-out
+/// lines. `None` when the file has no `\begin{document}` (broken project).
+pub fn preamble(text: &str) -> Option<&str> {
+    text.get(..begin_document(text)?)
 }
 
 /// `\input{…}` / `\include{…}` targets in `text`, in document order. Plain paths

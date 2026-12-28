@@ -21,7 +21,7 @@ use crate::dist::Distribution;
 use crate::log::{self, ParsedLog};
 use crate::shadow;
 
-mod fmt;
+pub(crate) mod fmt;
 
 /// Extra passes after the first one (`Rerun to get cross-references right`).
 pub const MAX_RERUNS: u32 = 5;
@@ -543,7 +543,7 @@ fn project_has_field_marker(root: &Path, overlays: &BTreeMap<String, String>) ->
 /// Shadow copy of a pdfLaTeX main file where `⟦` and `⟧` print as `[` and `]`.
 /// Nothing is added before `\begin{document}` that adds a line or removes one.
 pub fn unicode_fields_shadow(text: &str) -> Option<String> {
-    let at = text.find("\\begin{document}")?;
+    let at = fmt::begin_document(text)?;
     let defs = "\\RequirePackage{inputenc}\
                 \\ifcsname u8:\\detokenize{⟦}\\endcsname\\else\\DeclareUnicodeCharacter{27E6}{[}\\fi\
                 \\ifcsname u8:\\detokenize{⟧}\\endcsname\\else\\DeclareUnicodeCharacter{27E7}{]}\\fi";
@@ -739,5 +739,16 @@ mod tests {
         assert!(shadow.lines().nth(1).unwrap().ends_with("\\begin{document}"));
         assert!(shadow.lines().nth(1).unwrap().starts_with("\\RequirePackage{inputenc}"));
         assert_eq!(unicode_fields_shadow("no document environment"), None);
+    }
+
+    #[test]
+    fn unicode_fields_shadow_ignores_a_commented_begin_document() {
+        let main = "% \\begin{document}\n\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert_eq!(shadow.lines().count(), main.lines().count());
+        assert!(shadow.lines().next().unwrap().starts_with("% \\begin{document}"), "comment untouched");
+        let real = shadow.lines().nth(2).unwrap();
+        assert!(real.starts_with("\\RequirePackage{inputenc}"), "defs go on the real begin line: {real}");
+        assert!(real.ends_with("\\begin{document}"));
     }
 }

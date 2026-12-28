@@ -5,7 +5,9 @@
 //! (first 10) and the first place.
 //!
 //! Walking a page is cached by its content hash (like page text), so typing
-//! only walks the pages that changed.
+//! only walks the pages that changed. The hash leaves source spans out, so the
+//! cache keeps only the span-free count and letters; the first place is found
+//! in the current document on the pages that have missing letters.
 
 use std::sync::Arc;
 
@@ -23,7 +25,7 @@ const MAX_LETTERS: usize = 10;
 const CACHE_SIZE: usize = 512;
 
 /// Where the first missing letter is in the source: span + byte offset inside
-/// the span + byte length of the character.
+/// the span + byte length of the run.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Place {
     span: Span,
@@ -31,13 +33,19 @@ struct Place {
     len: u32,
 }
 
-/// Missing letters of one page (keyed by the page hash).
-#[derive(Default)]
+/// Missing letters of one page without source spans (safe to cache by hash).
+#[derive(Default, Clone)]
 struct PageMissing {
     /// Missing letters (glyphs), not distinct.
     count: u32,
     /// Distinct letters in reading order, up to [`MAX_LETTERS`] + 1.
     letters: Vec<char>,
+}
+
+/// One walk of a page: cached values plus the first places in this document.
+#[derive(Default)]
+struct Scan {
+    info: PageMissing,
     first: Option<Place>,
     first_project: Option<Place>,
 }
@@ -64,7 +72,20 @@ impl MissingCache {
         let mut first: Option<Place> = None;
         let mut first_project: Option<Place> = None;
         for (i, meta) in metas.iter().enumerate() {
-            let page = self.page(doc, i, meta.hash)?;
+            let cached = self.lookup(meta.hash);
+            // Fast path: a page without missing letters needs no walk, even on a cache hit.
+            if cached.as_ref().is_some_and(|page| page.count == 0) {
+                continue;
+            }
+            let scan = extract(doc, i)?;
+            let page = match cached {
+                Some(page) => page,
+                None => {
+                    let page = Arc::new(scan.info.clone());
+                    self.insert(meta.hash, page.clone());
+                    page
+                }
+            };
             count += page.count;
             for &c in &page.letters {
                 if letters.len() < MAX_LETTERS + 1 && !letters.contains(&c) {
@@ -72,10 +93,10 @@ impl MissingCache {
                 }
             }
             if first.is_none() {
-                first = page.first;
+                first = scan.first;
             }
             if first_project.is_none() {
-                first_project = page.first_project;
+                first_project = scan.first_project;
             }
         }
         if count == 0 {
@@ -96,8 +117,8 @@ impl MissingCache {
         })
     }
 
-    /// Cached missing letters of page `page`, or `None` when the page doesn't exist.
-    fn page(&mut self, doc: &Document, page: usize, hash: u128) -> Option<Arc<PageMissing>> {
+    /// Cached span-free missing letters of a page; updates the LRU counters.
+    fn lookup(&mut self, hash: u128) -> Option<Arc<PageMissing>> {
         self.tick += 1;
         let tick = self.tick;
         if let Some((_, value, used)) = self.entries.iter_mut().find(|(h, _, _)| *h == hash) {
@@ -106,14 +127,17 @@ impl MissingCache {
             return Some(value.clone());
         }
         self.misses += 1;
-        let extracted = Arc::new(extract(doc, page)?);
+        None
+    }
+
+    fn insert(&mut self, hash: u128, value: Arc<PageMissing>) {
+        self.tick += 1;
         if self.entries.len() >= CACHE_SIZE
             && let Some(oldest) = (0..self.entries.len()).min_by_key(|&i| self.entries[i].2)
         {
             self.entries.swap_remove(oldest);
         }
-        self.entries.push((hash, extracted.clone(), tick));
-        Some(extracted)
+        self.entries.push((hash, value, self.tick));
     }
 
     /// `(hits, misses)` of the per-page walk (tests).
@@ -130,15 +154,15 @@ impl MissingCache {
     }
 }
 
-/// Walk one page for glyphs without a font.
-fn extract(doc: &Document, page: usize) -> Option<PageMissing> {
+/// Walk one page for glyphs without a font, with places in this document.
+fn extract(doc: &Document, page: usize) -> Option<Scan> {
     let page = doc.pages().get(page)?;
-    let mut out = PageMissing::default();
+    let mut out = Scan::default();
     walk(&page.frame, &mut out);
     Some(out)
 }
 
-fn walk(frame: &Frame, out: &mut PageMissing) {
+fn walk(frame: &Frame, out: &mut Scan) {
     for (_, item) in frame.items() {
         match item {
             FrameItem::Group(group) => walk(&group.frame, out),
@@ -148,7 +172,7 @@ fn walk(frame: &Frame, out: &mut PageMissing) {
     }
 }
 
-fn scan_text(text: &TextItem, out: &mut PageMissing) {
+fn scan_text(text: &TextItem, out: &mut Scan) {
     for g in &text.glyphs {
         if g.id != 0 {
             continue;
@@ -160,9 +184,9 @@ fn scan_text(text: &TextItem, out: &mut PageMissing) {
             if c.is_whitespace() || c.is_control() || typst::text::is_default_ignorable(c) {
                 continue;
             }
-            out.count += 1;
-            if out.letters.len() < MAX_LETTERS + 1 && !out.letters.contains(&c) {
-                out.letters.push(c);
+            out.info.count += 1;
+            if out.info.letters.len() < MAX_LETTERS + 1 && !out.info.letters.contains(&c) {
+                out.info.letters.push(c);
             }
             let place = Place { span: g.span.0, offset: u32::from(g.span.1) + i as u32, len: c.len_utf8() as u32 };
             mark(&mut out.first, place);
