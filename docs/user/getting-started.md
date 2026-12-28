@@ -19,7 +19,7 @@ On Linux, choose the file for your system:
 - **Any Linux system:** download the `.AppImage`, make it executable, and double-click it. On Ubuntu 24.04 and later the AppImage needs `libfuse2t64` (`sudo apt install libfuse2t64`); on Ubuntu 22.04 and Debian 12 it needs `libfuse2` (`sudo apt install libfuse2`).
 
 After that Paper Writer opens from your app menu (or by double-clicking the AppImage). Later
-versions install in place from **Settings › General**; on Linux the system asks for your password (not for the AppImage).
+versions install in place from **Settings › All projects › General**; on Linux the system asks for your password (not for the AppImage).
 
 <aside class="note">
 <span class="note-icon" aria-hidden="true">i</span>
@@ -55,4 +55,4 @@ to check <span class="cite">@abernathy2020selecting</span>.</pre></div>
 
 ## 4. Back up and export
 
-Paper Writer keeps every version on your Mac. Connect GitHub in **Settings › Account** to back up to a private repository. When you are ready, open **Export** and save a print-ready PDF.
+Paper Writer keeps every version on your Mac. Connect GitHub in **Settings › All projects › Account** to back up to a private repository. When you are ready, open **Export** and save a print-ready PDF.

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::Instant;
 
@@ -68,6 +68,8 @@ pub struct AppState {
     pub menu_shortcuts: RwLock<BTreeMap<String, Option<String>>>,
     /// Last `menu_set_shortcuts` call; a stale main-thread rebuild must not win.
     pub menu_keys_seq: AtomicU64,
+    /// A project is open: File › Project Settings… is enabled only then.
+    pub menu_project_open: AtomicBool,
     pub profile: RwLock<Profile>,
     /// `app.db`: project registry (+ later the search index).
     pub store: Arc<Store>,
@@ -146,6 +148,7 @@ impl AppState {
             settings: RwLock::new(settings),
             menu_shortcuts: RwLock::new(menu_shortcuts),
             menu_keys_seq: AtomicU64::new(0),
+            menu_project_open: AtomicBool::new(false),
             profile: RwLock::new(profile),
             store: Arc::new(store),
             github: Arc::new(github),

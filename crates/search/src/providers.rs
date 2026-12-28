@@ -27,6 +27,12 @@ pub static ACTIONS: LazyLock<Vec<ActionRow>> = LazyLock::new(|| {
         ("project.open", "Open Project…".into(), "folder", "import folder"),
         ("project.import-overleaf", "Import from Overleaf…".into(), "import", "overleaf latex zip git"),
         ("settings.open", "Settings".into(), "gear", "preferences options"),
+        (
+            "project.settings",
+            "Project Settings…".into(),
+            "gear",
+            "project settings thesis kind field due date backup writing overrides",
+        ),
         ("go.templates", "Templates".into(), "template", "gallery university münster"),
         ("go.library", "Go to Library…".into(), "library", "papers references"),
         ("go.reading", "Go to Reading…".into(), "reading", "queue read"),

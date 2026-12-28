@@ -19,7 +19,7 @@ describe("COMMANDS", () => {
 
   it("includes every command without a shortcut and the feature keys", () => {
     const byId = (id: string) => COMMAND_BY_ID.get(id);
-    for (const id of ["backup.now", "history.compare-last", "history.restore", "app.check-updates", "help.open", "help.typst-basics", "help.latex-basics", "help.report-bug", "help.discussions", "project.import-overleaf", "library.import-zotero"]) {
+    for (const id of ["backup.now", "history.compare-last", "history.restore", "app.check-updates", "help.open", "help.typst-basics", "help.latex-basics", "help.report-bug", "help.discussions", "project.import-overleaf", "project.settings", "library.import-zotero"]) {
       expect(byId(id), id).toBeDefined();
       expect(byId(id)?.locked, id).toBeUndefined();
     }
@@ -38,6 +38,7 @@ describe("COMMANDS", () => {
     expect(all(byId("history.compare-last")!)).toEqual([]);
     expect(all(byId("history.restore")!)).toEqual([]);
     expect(all(byId("app.check-updates")!)).toEqual([]);
+    expect(all(byId("project.settings")!)).toEqual([]);
   });
 
   it("uses clear short names on the keyboard picture", () => {

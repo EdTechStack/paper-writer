@@ -22,6 +22,7 @@ function bootstrapAt(step: string | null, extra: Partial<Settings["onboarding"]>
     app_version: "0.1.0",
     platform: "macos",
     default_folder: "~/Thesis",
+    default_typst_version: "0.15.1",
     shortcuts: {},
   };
 }

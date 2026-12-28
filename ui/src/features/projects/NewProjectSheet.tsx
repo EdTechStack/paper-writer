@@ -35,6 +35,7 @@ import { ClockSmall } from "~/design/icons";
 import { KIND_LABEL } from "~/lib/format";
 import { router } from "~/shell/router";
 import { bootstrap, refetchProjects } from "~/shell/stores";
+import { settingsDoc } from "~/features/settings/store";
 import { openBackupProjectSheet } from "./backupProjectSheet";
 import { importProjectFolder, pickFolder } from "./actions";
 import { KIND_HINT, LANGUAGE_LABEL, longDate } from "./format";
@@ -120,7 +121,9 @@ function SheetBody(props: { seed: SheetSeed | null; close: () => void }) {
   const [errors, setErrors] = createSignal<FormErrors>({});
   const [serverError, setServerError] = createSignal<string | null>(null);
   const [phase, setPhase] = createSignal<Phase>({ kind: "idle" });
-  const [backupOn, setBackupOn] = createSignal(true);
+  const [backupOn, setBackupOn] = createSignal(
+    (settingsDoc().general ?? settings()?.general)?.new_project_backup ?? true,
+  );
   const [inline, setInline] = createSignal<(SeedInstall & { failed?: string; offline?: boolean }) | null>(
     seed?.install ?? null,
   );
@@ -133,7 +136,7 @@ function SheetBody(props: { seed: SheetSeed | null; close: () => void }) {
   const [form, setForm] = createStore<FormState>({
     title: seed?.title ?? "",
     kind: seed?.kind ?? kindFromProfile(profile()),
-    engine: seed?.engine ?? "typst",
+    engine: seed?.engine ?? (settingsDoc().general ?? settings()?.general)?.new_project_engine ?? "typst",
     field: seed?.field ?? profile().field ?? "",
     due: seed?.due ?? "",
     language: languageFromProfile(profile().writing_language),

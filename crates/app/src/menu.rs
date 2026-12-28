@@ -2,6 +2,7 @@
 //! dispatches the same action as the keyboard shortcut. Ids are the UI action ids.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::Ordering;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Runtime};
@@ -20,6 +21,7 @@ pub const MENU_ITEM_IDS: &[&str] = &[
     "project.new",
     "project.open",
     "project.import-overleaf",
+    "project.settings",
     "library.add-paper",
     "note.new",
     "library.import-zotero",
@@ -233,17 +235,24 @@ pub fn initial_menu_keys(shortcuts: &ShortcutTable) -> BTreeMap<String, Option<S
 }
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let keys = app
-        .try_state::<crate::state::AppState>()
+    let state = app.try_state::<crate::state::AppState>();
+    let keys = state
+        .as_ref()
         .map(|state| state.menu_shortcuts.read().expect("menu shortcuts lock").clone())
         .unwrap_or_else(|| initial_menu_keys(&ShortcutTable::new()));
-    build_with_keys(app, &keys)
+    let project_open = state.map(|state| state.menu_project_open.load(Ordering::SeqCst)).unwrap_or(false);
+    build_with_keys(app, &keys, project_open)
 }
 
-fn build_with_keys<R: Runtime>(app: &AppHandle<R>, keys: &BTreeMap<String, Option<String>>) -> tauri::Result<Menu<R>> {
+fn build_with_keys<R: Runtime>(
+    app: &AppHandle<R>,
+    keys: &BTreeMap<String, Option<String>>,
+    project_open: bool,
+) -> tauri::Result<Menu<R>> {
     let item = |id: &str, label: &str| {
         let accel = keys.get(id).and_then(|k| k.as_deref());
-        MenuItem::with_id(app, id, label, true, accel)
+        let enabled = id != "project.settings" || project_open;
+        MenuItem::with_id(app, id, label, enabled, accel)
     };
 
     let app_menu = Submenu::with_items(
@@ -274,6 +283,7 @@ fn build_with_keys<R: Runtime>(app: &AppHandle<R>, keys: &BTreeMap<String, Optio
             &item("project.new", "New Project…")?,
             &item("project.open", "Open…")?,
             &item("project.import-overleaf", "Import from Overleaf…")?,
+            &item("project.settings", "Project Settings…")?,
             &PredefinedMenuItem::separator(app)?,
             // Issue 3.
             &item("library.add-paper", "Add Paper…")?,

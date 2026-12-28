@@ -12,7 +12,7 @@ while you type.
 
 ## The TeX installation
 
-LaTeX needs a TeX distribution. You have two choices in **Settings › LaTeX**:
+LaTeX needs a TeX distribution. You have two choices in **Settings › All projects › LaTeX**:
 
 - **Managed TeX Live** — install the app's signed component. Missing packages are installed on
   demand (leave **Install missing packages automatically** on). This is the easiest option.

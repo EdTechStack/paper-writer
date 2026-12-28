@@ -16,7 +16,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
-import { Button, ProgressBar, SegmentedControl, Select, Spinner } from "~/components";
+import { Button, ProgressBar, SegmentedControl, Spinner } from "~/components";
 import {
   call,
   commands,
@@ -29,7 +29,6 @@ import {
   type GithubAccount,
   type InstallProgress,
   type Profile,
-  type WritingLanguage,
 } from "~/ipc/client";
 import { KeyringCard, sessionOnly } from "~/features/sync/KeyringNotice";
 import { useScreenReady } from "~/shell/screens";
@@ -119,7 +118,6 @@ function ProfileField(props: {
 
 function ProfileSection() {
   const [degreeError, setDegreeError] = createSignal<string | null>(null);
-  const [langError, setLangError] = createSignal<string | null>(null);
   return (
     <SSection title={t("shell.settings.account.profile")}>
       <ProfileField
@@ -155,35 +153,11 @@ function ProfileSection() {
           />
         }
       />
-      <SRow
-        title={t("shell.settings.account.language")}
-        subtitle="Default language for new projects and spell check."
-        keywords="english german deutsch"
-        error={langError()}
-        control={
-          <Select<WritingLanguage>
-            label={t("shell.settings.account.language")}
-            value={profileDoc().writing_language ?? "english"}
-            onChange={(v) => {
-              setLangError(null);
-              void updateProfile(
-                (p) => ({ ...p, writing_language: v }),
-                (e) => setLangError(errorText(e)),
-              );
-            }}
-            options={[
-              { value: "english", label: "English" },
-              { value: "german", label: "German" },
-              { value: "both", label: "English + German" },
-            ]}
-          />
-        }
-      />
       <ProfileField
         key="email"
         type="email"
         title={t("shell.settings.account.email")}
-        subtitle="Optional. Printed on title pages. Open-access lookups use the Unpaywall email under Library & PDFs."
+        subtitle={t("shell.settings.account.emailHint")}
         placeholder={t("shell.settings.account.emailPlaceholder")}
       />
     </SSection>

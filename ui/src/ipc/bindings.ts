@@ -139,6 +139,11 @@ export const commands = {
 	 *  dropped. Without a menu bar (Windows, Linux) this does nothing.
 	 */
 	menuSetShortcuts: (items: MenuShortcut[]) => typedError<null, AppError>(__TAURI_INVOKE("menu_set_shortcuts", { items })),
+	/**
+	 *  File › Project Settings… is enabled only while a project is open. Rebuilds the Mac menu;
+	 *  no-op elsewhere.
+	 */
+	menuSetProjectOpen: (open: boolean) => typedError<null, AppError>(__TAURI_INVOKE("menu_set_project_open", { open })),
 	keyboardLayout: () => typedError<KeyboardLayout, AppError>(__TAURI_INVOKE("keyboard_layout")),
 	projectSettingsGet: (projectId: string) => typedError<ProjectSettings, AppError>(__TAURI_INVOKE("project_settings_get", { projectId })),
 	/**  Write one setting to the project's `thesis.toml`; returns the settings as they are now. */
@@ -815,6 +820,8 @@ export type Bootstrap = {
 	platform: string,
 	/**  Where new projects go without a choice in Settings, as people read it ("~/Thesis"). */
 	default_folder: string,
+	/**  Typst version a new project starts with (`tw_core::project::DEFAULT_TYPST_VERSION`). */
+	default_typst_version: string,
 };
 
 /**  Cached first-paint data of the last run (write-after-paint, read-next-launch). */

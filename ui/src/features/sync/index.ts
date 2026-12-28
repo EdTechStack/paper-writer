@@ -15,7 +15,7 @@ import { SyncPane } from "./SyncPane";
 import { backupNow, listenSyncEvents } from "./store";
 import "./screens";
 
-registerSettingsPane("sync", SyncPane);
+registerSettingsPane("project-backup", SyncPane);
 registerOverlay("sync-conflict", ConflictSheetHost);
 registerOverlay("open-from-github", OpenFromGithubHost);
 listenSyncEvents();

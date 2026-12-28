@@ -118,7 +118,7 @@ enum Turn {
 }
 
 fn not_installed() -> HostError {
-    HostError::Engine("LaTeX is not installed. Open Settings › LaTeX to install TeX Live.".into())
+    HostError::Engine("LaTeX is not installed. Open Settings › All projects › LaTeX to install TeX Live.".into())
 }
 
 impl LatexHost {
@@ -215,7 +215,7 @@ impl LatexHost {
         let program = dist.tool(self.config.spec.compiler.program());
         if !program.is_file() {
             return Err(HostError::Engine(format!(
-                "{} is missing from {}. Reinstall LaTeX in Settings › LaTeX.",
+                "{} is missing from {}. Reinstall LaTeX in Settings › All projects › LaTeX.",
                 self.config.spec.compiler.program(),
                 dist.bin_dir.display()
             )));
@@ -677,7 +677,7 @@ fn map_build_error(error: BuildError) -> HostError {
             if Path::new(&program).is_file() {
                 HostError::Engine(format!("Could not start TeX: {program}"))
             } else {
-                HostError::Engine(format!("{program} is missing. Reinstall LaTeX in Settings › LaTeX."))
+                HostError::Engine(format!("{program} is missing. Reinstall LaTeX in Settings › All projects › LaTeX."))
             }
         }
         BuildError::Timeout => HostError::Engine("TeX took too long and was stopped.".into()),

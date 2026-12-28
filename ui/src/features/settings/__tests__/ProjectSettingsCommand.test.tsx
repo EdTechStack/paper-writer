@@ -1,0 +1,99 @@
+import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import type { MenuItem } from "~/components/Menu";
+import { clearMocks, mockCommands } from "~/ipc/mock";
+import { router } from "~/shell/router";
+import { dispatch } from "~/shell/actions";
+import { settings } from "~/shell/slots";
+import { COMMAND_BY_ID } from "~/shell/keyboardMap";
+import { appMenuEntries } from "~/shell/menuModel";
+import { setProjectsForTests } from "~/shell/stores";
+import { COUNTS, DEMO, project } from "~/features/projects/__tests__/fixtures";
+import { menuEntries } from "~/features/projects/ProjectsHome";
+import { openProjectSettings } from "~/features/projects/actions";
+import { ProjectSwitcher, switcherRows } from "~/features/projects/ProjectSwitcher";
+import { paletteItemVisible } from "~/features/palette/sections";
+import { backupNotice } from "~/shell/backupNotices";
+import "../index";
+
+afterEach(() => {
+  cleanup();
+  clearMocks();
+  settings.close();
+  router.reset({ kind: "home", filter: "all" });
+});
+
+describe("Project Settings… command (review C12)", () => {
+  it("is a command with no default key, in the File menu and the palette action list", () => {
+    expect(COMMAND_BY_ID.get("project.settings")).toBeDefined();
+    const c = COMMAND_BY_ID.get("project.settings")!;
+    expect(c.defaults).toEqual({ mac: [], windows: [], linux: [] });
+    expect(c.locked).toBeUndefined();
+    expect(paletteItemVisible("action:project.settings", false)).toBe(false);
+    expect(paletteItemVisible("action:project.settings", true)).toBe(true);
+    expect(paletteItemVisible("action:settings.open", false)).toBe(true);
+  });
+
+  it("PC menu greys Project Settings out without an open project and enables it with one", () => {
+    const item = () => {
+      const file = appMenuEntries().find((e): e is MenuItem => "id" in e && e.id === "file")!;
+      return file.submenu!.find((e): e is MenuItem => "id" in e && e.id === "project.settings")!;
+    };
+    router.reset({ kind: "home", filter: "all" });
+    expect(item()).toMatchObject({ id: "project.settings", label: "Project Settings…", disabled: true });
+    router.reset({ kind: "project", projectId: "p1", view: "library" });
+    expect(item()).toMatchObject({ disabled: false });
+  });
+
+  it("opens Settings › Project with the open project, and does nothing without one", () => {
+    dispatch("project.settings");
+    expect(settings.isOpen()).toBe(false);
+    router.reset({ kind: "project", projectId: "p1", view: "library" });
+    dispatch("project.settings");
+    expect(settings.isOpen()).toBe(true);
+    expect(settings.arg()).toBe("project");
+    settings.close();
+  });
+
+  it("All Projects right-click opens the clicked project first, then Settings › Project", () => {
+    const p = project({ id: "p9", title: "Right-click target" });
+    setProjectsForTests([p, ...DEMO], COUNTS);
+    mockCommands({ projects_open: () => null });
+    const entries = menuEntries(p);
+    expect(entries.find((e) => "id" in e && e.id === "project-settings")).toMatchObject({
+      label: "Project Settings…",
+      disabled: false,
+    });
+    openProjectSettings(p);
+    expect(router.current()).toMatchObject({ kind: "project", projectId: "p9" });
+    expect(settings.isOpen()).toBe(true);
+    expect(settings.arg()).toBe("project");
+  });
+
+  it("needs-access notice sends to This project › Backup; an expired sign-in sends to Account", () => {
+    const needs = backupNotice({ project_id: "p1", state: "needs-access", message: null });
+    expect(String(needs?.meta)).toContain("Settings › This project › Backup");
+    (needs?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();
+    expect(settings.arg()).toBe("project-backup");
+    settings.close();
+
+    const failed = backupNotice({ project_id: "p1", state: "failed", message: "reconnect your GitHub account" });
+    (failed?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();
+    expect(settings.arg()).toBe("account");
+  });
+
+  it("switcher lists Project Settings… only with an open project and opens the project page", () => {
+    setProjectsForTests(DEMO, COUNTS);
+    const rows = switcherRows(DEMO, "p1", "", new Date("2026-11-05T13:36:00Z"));
+    expect(rows.map((r) => r.id)).toContain("project-settings");
+    expect(switcherRows(DEMO, null, "", new Date("2026-11-05T13:36:00Z")).map((r) => r.id)).not.toContain("project-settings");
+
+    router.reset({ kind: "project", projectId: "p1", view: "library" });
+    mockCommands({ projects_open: () => null });
+    const close = vi.fn();
+    render(() => <ProjectSwitcher arg={undefined} close={close} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project Settings…" }));
+    expect(close).toHaveBeenCalled();
+    expect(settings.isOpen()).toBe(true);
+    expect(settings.arg()).toBe("project");
+  });
+});

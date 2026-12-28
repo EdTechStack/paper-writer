@@ -15,7 +15,7 @@ export function backupNotice(st: VcsStatus): ToastOptions | null {
       title: t("shell.backup.needsAccessTitle"),
       meta: t("shell.backup.needsAccessMeta"),
       tone: "info",
-      actions: [{ label: t("shell.backup.openSettings"), onClick: () => settings.open("account") }],
+      actions: [{ label: t("shell.backup.openSettings"), onClick: () => settings.open("project-backup") }],
     };
   if (st.state === "failed")
     return {

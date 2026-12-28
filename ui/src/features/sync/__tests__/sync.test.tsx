@@ -59,6 +59,8 @@ describe("10B Sync & Backup", () => {
     expect(await screen.findByText("github.com/lenahoffmann/masters-thesis")).toBeInTheDocument();
     expect(screen.getByText("Backed up 4 min ago")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Back up to GitHub" })).toHaveAttribute("aria-checked", "true");
+    // 20K: the "Only on this Mac" panel never shows together with a working backup.
+    expect(screen.queryByText("Only on this Mac")).toBeNull();
 
     fireEvent.click(screen.getByRole("switch", { name: "Back up to GitHub" }));
     await waitFor(() => expect(calls).toEqual([["backup", false]]));

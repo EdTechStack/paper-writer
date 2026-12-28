@@ -14,6 +14,7 @@ export type EditAction = (typeof EDIT_ACTIONS)[number];
 
 export type ActionId =
   | "settings.open"
+  | "project.settings"
   | "app.check-updates"
   | "project.new"
   | "project.open"
@@ -119,6 +120,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "project.open", label: t("shell.shortcuts.row.open"), short: "Open", group: "general", place: "everywhere", defaults: both(["mod+o"]) },
   { id: "project.import-overleaf", label: t("menu.project.import-overleaf"), short: "Overleaf", group: "general", place: "everywhere", defaults: none() },
   { id: "settings.open", label: t("shell.shortcuts.row.settings"), short: "Settings", group: "general", place: "everywhere", defaults: both(["mod+,"]) },
+  { id: "project.settings", label: t("menu.project.settings"), short: "Project", group: "general", place: "everywhere", defaults: none() },
   { id: "help.shortcuts", label: t("shell.shortcuts.row.shortcuts"), short: "Shortcuts", group: "general", place: "everywhere", defaults: on(["mod+alt+k"], ["alt+k"]) },
   { id: "window.close", label: t("shell.shortcuts.row.close"), short: "Close", group: "general", place: "everywhere", defaults: both(["mod+w"]) },
   { id: "app.check-updates", label: t("menu.app.check-updates"), short: "Updates", group: "general", place: "everywhere", defaults: none() },
@@ -335,6 +337,7 @@ export const ARIA_MOD = isMac ? "Meta" : "Control";
 
 const ACTION_LABEL: Record<string, string> = {
   "settings.open": t("shell.action.settings"),
+  "project.settings": t("menu.project.settings"),
   "project.new": t("shell.action.newProject"),
   "project.open": t("shell.action.openProject"),
   "go.all-projects": t("shell.action.allProjects"),

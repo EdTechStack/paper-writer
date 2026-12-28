@@ -1,4 +1,4 @@
-/* 10A Settings (Paper "Settings Window"): sidebar 220 + content 744. */
+/* Issue 13 Settings (boards 20H–20M): sidebar 220 + content, two groups. */
 .panel {
   display: flex;
   flex: 1;
@@ -11,13 +11,183 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 18px;
+  gap: 16px;
   width: 220px;
   height: 100%;
-  padding: 14px 10px 12px;
+  padding: 12px 8px;
   border-radius: var(--r-card);
   background: var(--c-sidebar);
   box-shadow: var(--sh-sidebar);
+}
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 1px;
+}
+.groupHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 8px 7px;
+}
+.groupTitle {
+  color: var(--c-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.groupTitleProject {
+  color: var(--c-accent-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+.groupSub {
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.navItem {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding-inline: 8px;
+  border-radius: var(--r-item);
+  text-align: left;
+  color: var(--c-text-strong);
+  transition: background-color var(--fade-fast);
+}
+.navItem:hover:not(.navItemSelected) {
+  background: var(--c-fill-hover);
+}
+.navItem:active:not(.navItemSelected) {
+  background: var(--c-fill-pressed);
+}
+.navItem:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.navItemSelected {
+  background: var(--c-bg);
+  box-shadow: var(--sh-item);
+}
+.navItemSelected:focus-visible {
+  box-shadow: var(--sh-focus), var(--sh-item);
+}
+.navIcon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--c-text-3);
+}
+.navItemSelected .navIcon {
+  color: var(--c-accent);
+}
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.navItemSelected .navLabel {
+  font-weight: 500;
+}
+.navCount {
+  flex-shrink: 0;
+  min-width: 16px;
+  text-align: right;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.navDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-accent);
+}
+.navSeparator {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 0 8px;
+  background: var(--c-hairline);
+}
+.noProjectLine {
+  padding-inline: 8px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.navSearchButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-field);
+  background: var(--c-fill-search);
+  color: var(--c-text-3);
+}
+.navSearchButton:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.navGroupIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  color: var(--c-accent);
+}
+/* 20G: narrow window on the shortcuts page — icons only, 56 px. */
+.navIconOnly {
+  align-items: center;
+  gap: 12px;
+  width: 56px;
+  padding: 12px;
+}
+.navIconOnly .navGroup {
+  align-items: center;
+  gap: 2px;
+}
+.navIconOnly .navItem {
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.navIconOnly .navLabel,
+.navIconOnly .navCount,
+.navIconOnly .navDot {
+  display: none;
+}
+.navIconOnly .navSeparator {
+  width: 24px;
+  margin: 0;
+}
+.searchField {
+  transition: box-shadow var(--fade-fast);
+}
+.searchField:focus-within {
+  box-shadow: var(--sh-focus);
+}
+/* 20M: the native clear button shows while a search is typed (component hides it globally). */
+.searchField input::-webkit-search-cancel-button {
+  display: block;
+  width: 14px;
+  height: 14px;
+  -webkit-appearance: searchfield-cancel-button;
+  cursor: pointer;
 }
 .dim {
   opacity: 0.45;
@@ -41,8 +211,8 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 3px;
-  padding: 28px 44px 6px;
+  gap: 4px;
+  padding: 26px 44px 0;
 }
 .title {
   margin: 0;
@@ -58,6 +228,26 @@
   font-size: 13px;
   line-height: 18px;
 }
+.scope {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.scope strong {
+  color: var(--c-text);
+  font-weight: 700;
+}
+.scopeProject strong,
+.scopeProjectStrong {
+  color: var(--c-accent-text);
+  font-weight: 700;
+}
+.scopeIcon {
+  flex-shrink: 0;
+}
 .body {
   display: flex;
   flex-direction: column;
@@ -68,10 +258,81 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.searchBody {
+  gap: 18px;
+  padding-top: 22px;
+}
+/* 20G: under ~1240 px the shortcuts page uses 28 px side padding (keyboard 932 = 1060 − 16 − 56 − 56). */
+.narrowShortcuts .header {
+  padding-inline: 28px;
+}
+.narrowShortcuts .body {
+  padding-inline: 28px;
+}
 .paneBody {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+.paneBodySearch {
+  gap: 0;
+}
+.searchRows {
+  display: flex;
+  flex-direction: column;
+}
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.resultGroup {
+  display: flex;
+  flex-direction: column;
+}
+.resultGroupTitle {
+  padding-bottom: 2px;
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.resultGroupProject {
+  color: var(--c-accent-text);
+}
+.resultSeparator {
+  flex-shrink: 0;
+  height: 1px;
+  background: var(--c-handle);
+}
+.resultPage {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.resultRow {
+  min-height: 68px;
+  border-bottom: 1px solid var(--c-separator);
+}
+.noResults {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+.noResultsTitle {
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.noResultsText {
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
 }
 .paneHeading {
   color: var(--c-text);
@@ -93,6 +354,11 @@
 .row:not(:has(~ .row:not(.hidden))) {
   border-bottom: 0;
 }
+/* Search results keep their hairline: every hit is its own row (20M). */
+.row.resultRow {
+  min-height: 68px;
+  border-bottom: 1px solid var(--c-separator);
+}
 .withLeading {
   display: flex;
   align-items: center;
@@ -107,9 +373,9 @@
   flex-shrink: 0;
   padding-left: 2px;
 }
-/* Rows wrapped for a leading control still separate from their siblings. */
-.withLeading:not(:last-child) .row {
-  border-bottom: 0.5px solid var(--c-separator);
+/* Rows wrapped for a leading control still separate from their visible siblings. */
+.withLeading:has(~ :not(.hidden)) .row {
+  border-bottom: 1px solid var(--c-separator);
 }
 .hidden {
   display: none;
@@ -157,6 +423,22 @@
   display: flex;
   align-items: center;
   gap: 14px;
+}
+.select150 {
+  width: 150px;
+  justify-content: space-between;
+}
+.select180 {
+  width: 180px;
+  justify-content: space-between;
+}
+.select190 {
+  width: 190px;
+  justify-content: space-between;
+}
+/* 20M: search result selects keep the board's compact widths. */
+.resultRow [class*="select190"] {
+  width: 130px;
 }
 .controlsTight {
   display: flex;

@@ -697,7 +697,7 @@ impl WriteSession {
                 if dist.is_none() {
                     self.status(EngineState::NotInstalled, Some("LaTeX is not installed".into()));
                     return Err(AppError::not_found(
-                        "LaTeX is not installed. Open Settings › LaTeX to install TeX Live.",
+                        "LaTeX is not installed. Open Settings › All projects › LaTeX to install TeX Live.",
                     ));
                 }
                 self.status(EngineState::Starting, None);

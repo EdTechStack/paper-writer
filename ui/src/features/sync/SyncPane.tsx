@@ -1,16 +1,18 @@
 /**
- * 10B Settings › Sync & Backup. Back up to GitHub, last backup, repository,
- * what's backed up and the "Only on this Mac" panel when GitHub isn't set up.
+ * Settings › This project › Backup (Issue 13 §4, board 20K): back up to GitHub,
+ * last backup, repository, what's backed up and the "Only on this Mac" panel
+ * when backup is off or not set up. Rows are searchable (`SRow` / `SBlock`), and
+ * the old page name finds the whole page.
  */
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { Button, SettingsRow, Toggle, toast } from "~/components";
+import { Button, Toggle, toast } from "~/components";
 import { CheckCircleFilled, ChevronDown, Laptop } from "~/design/icons";
 import type { SyncSettings } from "~/ipc/client";
 import { t } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
 import { router } from "~/shell/router";
 import { now } from "~/shell/stores";
-import { SRow, SSection } from "~/features/settings/SettingsSearch";
+import { SBlock, SRow, SSection } from "~/features/settings/SettingsSearch";
 import s from "~/features/settings/SettingsPanel.module.css";
 import x from "./SyncPane.module.css";
 import { backupDetail, backupSummary, largeFileNotice } from "./model";
@@ -53,10 +55,7 @@ export function SyncPane() {
       when={projectId()}
       fallback={
         <SSection title={t("sync.pane.backupSection")}>
-          <SRow
-            title={t("sync.pane.openProject")}
-            subtitle={t("sync.pane.openProjectDetail")}
-          />
+          <SRow title={t("sync.pane.openProject")} subtitle={t("sync.pane.openProjectDetail")} />
         </SSection>
       }
     >
@@ -68,6 +67,7 @@ export function SyncPane() {
                 <SRow
                   title={t("sync.pane.unavailable")}
                   subtitle={e().message}
+                  keywords="backup sync unavailable error github"
                   control={
                     <Button variant="link" onClick={() => void loadSyncSettings(id(), true)}>
                       {t("sync.pane.tryAgain")}
@@ -128,9 +128,11 @@ function SyncBody(props: {
     <>
       <SSection title={t("sync.pane.backupSection")}>
         <Show when={repo()}>
-          <SettingsRow
+          <SRow
             title={t("sync.pane.backupToGithub")}
             subtitle={t("sync.pane.backupToGithubDetail")}
+            keywords="backup github sync automatic toggle repository"
+            error={props.errors.auto ?? null}
             control={
               <Toggle
                 size="sm"
@@ -147,18 +149,20 @@ function SyncBody(props: {
               error={props.errors.backup ?? null}
               onBackup={backup}
             />
+            <RepositoryRow settings={st()} error={props.errors.repository ?? null} onChange={openConnect} />
           </Show>
-          <RepositoryRow settings={st()} error={props.errors.repository ?? null} onChange={openConnect} />
         </Show>
-        <SettingsRow
+        <SRow
           title={t("sync.pane.whatsBackedUp")}
           subtitle={t("sync.pane.whatsBackedUpDetail")}
+          keywords="backup what's backed up writing notes highlights papers pdfs"
         />
         <For each={st().status.large_files}>
           {(file) => (
-            <SettingsRow
+            <SRow
               title={largeFileNotice(file)}
               subtitle={t("sync.pane.largeFileDetail")}
+              keywords="large file too big backup upload pdf"
             />
           )}
         </For>
@@ -166,7 +170,17 @@ function SyncBody(props: {
 
       <Advanced projectId={props.projectId} />
 
-      <LocalOnlyPanel error={props.errors.repository ?? null} onSetup={setup} />
+      <Show when={!repo() || !st().backup}>
+        <SSection title={t("sync.pane.localOnlySection")}>
+          <SBlock
+            title={t("sync.pane.localOnlyTitle")}
+            subtitle={t("sync.pane.localOnlyBody")}
+            keywords="only on this mac local only set up sync backup github"
+          >
+            <LocalOnlyPanel error={props.errors.repository ?? null} onSetup={setup} />
+          </SBlock>
+        </SSection>
+      </Show>
 
       <ConnectSheet
         projectId={props.projectId}
@@ -189,25 +203,25 @@ function SyncBody(props: {
 
 function RepositoryRow(props: { settings: SyncSettings; error: string | null; onChange: () => void }) {
   const repo = () => props.settings.repository!;
+  const privateText = () =>
+    repo().private === false ? t("sync.pane.repositoryPublic") : t("sync.pane.repositoryPrivate");
   return (
-    <SettingsRow
+    <SRow
       title={t("sync.pane.repository")}
-      subtitle={
+      subtitle={`${repo().display} · ${privateText()}`}
+      richSubtitle={
         <>
           <button type="button" class={x.repoLink} onClick={() => openRepository(repo().html_url)}>
             {repo().display}
           </button>
           <span>
             {" · "}
-            {repo().private === false ? t("sync.pane.repositoryPublic") : t("sync.pane.repositoryPrivate")}
+            {privateText()}
           </span>
-          <Show when={props.error}>
-            <span class={s.rowError} role="alert">
-              {props.error}
-            </span>
-          </Show>
         </>
       }
+      keywords={`repository github repo remote change ${repo().display}`}
+      error={props.error}
       control={
         <Button variant="link" onClick={props.onChange}>
           {t("sync.pane.change")}
@@ -236,23 +250,12 @@ function StatusRow(props: {
     }
   };
   return (
-    <SettingsRow
-      title={
-        <span class={x.statusTitle}>
-          {icon()}
-          <span>{backupSummary(props.status, now())}</span>
-        </span>
-      }
-      subtitle={
-        <>
-          {backupDetail(props.status)}
-          <Show when={props.error}>
-            <span class={s.rowError} role="alert">
-              {props.error}
-            </span>
-          </Show>
-        </>
-      }
+    <SRow
+      title={backupSummary(props.status, now())}
+      badge={icon()}
+      subtitle={backupDetail(props.status)}
+      keywords="backup status backed up last backup waiting offline failed github"
+      error={props.error}
       control={
         <Button variant="secondary" class={x.rowButton} loading={props.busy} onClick={() => void props.onBackup()}>
           {t("sync.pane.backUpNow")}
@@ -266,23 +269,21 @@ function StatusRow(props: {
 
 function LocalOnlyPanel(props: { error: string | null; onSetup: () => void }) {
   return (
-    <SSection title={t("sync.pane.localOnlySection")}>
-      <div class={x.localOnly}>
-        <Laptop size={18} color="var(--c-text-3)" />
-        <div class={x.localOnlyText}>
-          <div class={x.localOnlyTitle}>{t("sync.pane.localOnlyTitle")}</div>
-          <div class={x.localOnlyBody}>{t("sync.pane.localOnlyBody")}</div>
-          <Show when={props.error}>
-            <span class={s.rowError} role="alert">
-              {props.error}
-            </span>
-          </Show>
-        </div>
-        <Button variant="secondary" class={x.rowButton} onClick={props.onSetup}>
-          {t("sync.pane.setUp")}
-        </Button>
+    <div class={x.localOnly}>
+      <Laptop size={18} color="var(--c-text-3)" />
+      <div class={x.localOnlyText}>
+        <div class={x.localOnlyTitle}>{t("sync.pane.localOnlyTitle")}</div>
+        <div class={x.localOnlyBody}>{t("sync.pane.localOnlyBody")}</div>
+        <Show when={props.error}>
+          <span class={s.rowError} role="alert">
+            {props.error}
+          </span>
+        </Show>
       </div>
-    </SSection>
+      <Button variant="secondary" class={x.rowButton} onClick={props.onSetup}>
+        {t("sync.pane.setUp")}
+      </Button>
+    </div>
   );
 }
 
@@ -290,18 +291,24 @@ function LocalOnlyPanel(props: { error: string | null; onSetup: () => void }) {
 
 function Advanced(props: { projectId: string }) {
   return (
-    <div class={x.advanced}>
-      <div class={x.advancedHead}>
-        <ChevronDown size={10} />
-        <span>{t("sync.pane.advanced")}</span>
+    <SBlock
+      title={t("sync.pane.advanced")}
+      subtitle={t("sync.pane.advancedText")}
+      keywords="advanced project folder show in finder explorer file manager show folder"
+    >
+      <div class={x.advanced}>
+        <div class={x.advancedHead}>
+          <ChevronDown size={10} />
+          <span>{t("sync.pane.advanced")}</span>
+        </div>
+        <div class={x.advancedRow}>
+          <span class={x.advancedText}>{t("sync.pane.advancedText")}</span>
+          <Button variant="link" class={x.link13} onClick={() => revealGitFolder(props.projectId)}>
+            {t("sync.pane.showFolder")}
+          </Button>
+        </div>
       </div>
-      <div class={x.advancedRow}>
-        <span class={x.advancedText}>{t("sync.pane.advancedText")}</span>
-        <Button variant="link" class={x.link13} onClick={() => revealGitFolder(props.projectId)}>
-          {t("sync.pane.showFolder")}
-        </Button>
-      </div>
-    </div>
+    </SBlock>
   );
 }
 
