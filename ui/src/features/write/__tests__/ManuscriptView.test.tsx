@@ -4,6 +4,7 @@ import { createSignal } from "solid-js";
 import { motionIdle, setReducedMotionOverride, tapMotion } from "~/design/motion";
 import type { CompileEvent, DocChange, EngineState, OutlineDto, WriteSession } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
+import { toast } from "~/components";
 import { Toolbar } from "~/shell/Toolbar";
 import { projectNav } from "~/shell/projectNav";
 import { dispatch } from "~/shell/actions";
@@ -375,8 +376,9 @@ describe("Manuscript view", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByPlaceholderText("Search blocks")).toBeNull());
 
-    // Save as Block… without a selection does nothing.
+    // Save as Block… without a selection says what is missing.
     dispatch("block.save");
+    expect(toast.list().at(-1)?.title).toBe("Select some text first");
     expect(check).not.toHaveBeenCalled();
     expect(pendingBlockSheet()).toBeNull();
 

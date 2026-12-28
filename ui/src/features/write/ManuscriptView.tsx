@@ -565,9 +565,12 @@ function Manuscript(props: { projectId: string }) {
   async function saveSelectionAsBlock() {
     const v = view();
     const file = editorFile();
-    if (!v || !file || !canTarget()) return;
-    const sel = v.state.selection.main;
-    if (sel.empty) return;
+    const sel = v?.state.selection.main;
+    // The Edit menu and ⌘K can't grey this out: say what is missing.
+    if (!v || !file || !canTarget() || !sel || sel.empty) {
+      toast.show({ title: t(v && file && canTarget() ? "blocks.menu.selectFirst" : "blocks.menu.openFileFirst"), tone: "info" });
+      return;
+    }
     const check = await checkSelection(props.projectId, file, sel.from, sel.to);
     if (!check) {
       toast.show({ title: t("blocks.action.saveFailed"), tone: "error" });
