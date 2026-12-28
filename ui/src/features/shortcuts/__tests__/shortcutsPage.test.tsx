@@ -100,7 +100,7 @@ describe("keyboard picture and popovers", () => {
   it("is one group with one Tab stop, speaks each key and moves with arrows", async () => {
     setup();
     const { container } = await renderPage();
-    const group = screen.getByRole("group", { name: /Keyboard/ });
+    const group = screen.getByRole("group", { name: /^Keyboard,/ });
     expect(group).toBeInTheDocument();
     const keys = [...container.querySelectorAll<HTMLButtonElement>("[data-key]")];
     expect(keys.length).toBeGreaterThan(40);
@@ -243,7 +243,7 @@ describe("recording", () => {
     await waitFor(() => expect(SHORTCUTS["backup.now"]).toBe("⇧⌘B"));
     expect(changedShortcuts()).toEqual({ "backup.now": ["mod+shift+b"] });
     expect(shortcutsPaused()).toBe(false);
-    expect(announced.polite()).toContain("Saved");
+    await waitFor(() => expect(announced.polite()).toContain("Saved"));
     await waitFor(() => expect(document.activeElement).toBe(rowOf(container, "backup.now")));
   });
 
@@ -251,10 +251,10 @@ describe("recording", () => {
     setup();
     const { container } = await renderPage();
     await startRecording(container, "backup.now");
-    const row = rowOf(container, "backup.now");
-
+    const row = rowOf(container, "backup.now").parentElement!;
     press({ key: "q", code: "KeyQ", metaKey: true });
     await waitFor(() => expect(row.textContent).toContain("macOS uses ⌘Q to quit. Try other keys."));
+    expect(row.textContent).toContain("⌘Q");
     expect(announced.assertive()).toContain("⌘Q");
     expect(shortcutsPaused()).toBe(true);
 
@@ -276,7 +276,7 @@ describe("recording", () => {
     press({ key: "B", code: "KeyB", metaKey: true, shiftKey: true });
     await waitFor(() => expect(SHORTCUTS["backup.now"]).toBe("⇧⌘B"));
     expect(shortcutsPaused()).toBe(false);
-    expect(row.textContent).not.toContain("Try other keys");
+    await waitFor(() => expect(row.textContent).not.toContain("Try other keys"));
   });
 
   it("removes the shortcut with bare Delete and Backspace while recording", async () => {
@@ -337,7 +337,11 @@ describe("recording", () => {
     const { container } = await renderPage();
     await startRecording(container, "backup.now");
     press({ key: "B", code: "KeyB", metaKey: true, shiftKey: true });
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Couldn’t save the shortcut. disk full"));
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("alert").some((el) => el.textContent?.includes("Couldn’t save the shortcut. disk full")),
+      ).toBe(true),
+    );
     expect(SHORTCUTS["backup.now"]).toBe("⌥⌘B");
     expect(changedShortcuts()).toEqual({ "backup.now": ["mod+alt+b"] });
     expect(shortcutsPaused()).toBe(false);
@@ -369,8 +373,8 @@ describe("already used, reset and external changes", () => {
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⌘E"));
     expect(SHORTCUTS["export.pdf"]).toBeUndefined();
     expect(shortcutsPaused()).toBe(false);
-    expect(toast.list().some((t) => t.title === "⌘E now runs Add Paper")).toBe(true);
-    expect(announced.polite()).toContain("now runs Add Paper");
+    await waitFor(() => expect(toast.list().some((t) => t.title === "⌘E now runs Add Paper")).toBe(true));
+    await waitFor(() => expect(announced.polite()).toContain("now runs Add Paper"));
     const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
     fireEvent.click(undo);
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘A"));
@@ -389,6 +393,7 @@ describe("already used, reset and external changes", () => {
     fireEvent.keyDown(document, { key: "Enter" });
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘E"));
     expect(SHORTCUTS["export.pdf"]).toBeUndefined();
+    await waitFor(() => expect(toast.list().some((t) => t.title === "⇧⌘E now runs Add Paper")).toBe(true));
     const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
     fireEvent.click(undo);
     await waitFor(() => expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E"));
@@ -429,7 +434,7 @@ describe("already used, reset and external changes", () => {
     await waitFor(() => expect(changedShortcuts()).toEqual({}));
     expect(SHORTCUTS["backup.now"]).toBeUndefined();
     expect(SHORTCUTS["note.new"]).toBe("⌥⌘N");
-    expect(toast.list().some((t) => t.title === "Standard shortcuts are back")).toBe(true);
+    await waitFor(() => expect(toast.list().some((t) => t.title === "Standard shortcuts are back")).toBe(true));
     const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
     fireEvent.click(undo);
     await waitFor(() =>

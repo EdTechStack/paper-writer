@@ -2,7 +2,7 @@
  * Settings › Keyboard shortcuts (Issue 13 §3, boards 20A–20G): the picture of
  * the user's keyboard, the place filter, the list and the recorder.
  */
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from "solid-js";
 import { Button } from "~/components/Button";
 import { Popover } from "~/components/Popover";
 import { SegmentedControl } from "~/components/SegmentedControl";
@@ -295,7 +295,7 @@ export function ShortcutsPage() {
       recorder = null;
       return;
     }
-    const r = recording();
+    const r = untrack(recording);
     if (!r) return;
     recorder?.stop();
     const session = startRecorder({

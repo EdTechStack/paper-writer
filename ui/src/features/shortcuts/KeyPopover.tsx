@@ -37,6 +37,9 @@ export type KeyPopoverProps = {
 };
 
 export function KeyPopover(props: KeyPopoverProps) {
+  // Keep the anchor element itself: after onClose the component may unmount
+  // before Popover returns focus to it.
+  const anchor = props.anchor;
   const [picking, setPicking] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const [selected, setSelected] = createSignal(0);
@@ -82,7 +85,7 @@ export function KeyPopover(props: KeyPopoverProps) {
     <Popover
       open
       onClose={props.onClose}
-      anchor={props.anchor}
+      anchor={anchor}
       placement="bottom-start"
       offset={8}
       material="plain"
