@@ -1,11 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { setBootstrapForTests } from "~/shell/stores";
 import type { CreateProjectParams, NewProjectPreview, NewProjectPreviewPage, NewProjectPreviewReason } from "~/ipc/client";
 import { bootstrapFixture, LATEX_TEMPLATES, TEMPLATES } from "../../__tests__/fixtures";
 import { choosePreviewPages } from "../PreviewPanel";
-import { closePreview, flowPreview, flowPreviewError, flowPreviewLoading, refreshPreview, resetPreviewForTests, flowPreviewVersion } from "../preview";
-import { ensureNewProject, resetNewProjectForTests, setFlowKind } from "../store";
+import { previewParams } from "../model";
+import {
+  closePreview,
+  flowPreview,
+  flowPreviewError,
+  flowPreviewLoading,
+  flowPreviewVersion,
+  refreshPreview,
+  resetPreviewForTests,
+  schedulePreview,
+  titleOnlyChange,
+} from "../preview";
+import {
+  ensureNewProject,
+  flowAnswers,
+  flowCtx,
+  resetNewProjectForTests,
+  seedNewProject,
+  setFlowKind,
+} from "../store";
 
 const MATCH = { template_id: "uni-ms-thesis", label: "Münster", unofficial: true, disclaimer: "", university: "University of Münster" };
 const FONTS = {
@@ -36,6 +54,20 @@ const ready = (reason: NewProjectPreviewReason): NewProjectPreview => ({
   pages: [page("template", "Template preview")],
   reason,
 });
+
+const ctxOf = () => flowCtx()!;
+const waitFor = async (fn: () => void, ms = 1000) => {
+  const start = performance.now();
+  while (performance.now() - start < ms) {
+    try {
+      fn();
+      return;
+    } catch {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  }
+  fn();
+};
 
 const baseHandlers = {
   templates_list: () => [...TEMPLATES.filter((t) => !t.coming_soon), ...LATEX_TEMPLATES],
@@ -187,5 +219,94 @@ describe("choosePreviewPages", () => {
   });
   it("shows one title page on where", () => {
     expect(choosePreviewPages(pages, "where").main.map((p) => p.key)).toEqual(["title"]);
+  });
+});
+
+describe("preview debounce and close guard", () => {
+  beforeEach(async () => {
+    vi.useRealTimers();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    setBootstrapForTests(bootstrapFixture());
+    mockCommands(baseHandlers);
+    await ensureNewProject();
+  });
+  afterEach(() => {
+    clearMocks();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+  });
+
+  it("a late answer after closePreview does not change state", async () => {
+    let resolveLate: (v: NewProjectPreview) => void = () => {};
+    let closed = false;
+    mockCommands({
+      ...baseHandlers,
+      new_project_preview: () =>
+        new Promise<NewProjectPreview>((resolve) => {
+          resolveLate = resolve;
+        }),
+      new_project_preview_close: () => {
+        closed = true;
+        return null;
+      },
+    });
+    const pending = refreshPreview();
+    await closePreview();
+    resolveLate(live([page("title", "Late")]));
+    await pending;
+    expect(closed).toBe(true);
+    expect(flowPreview()).toBeNull();
+    expect(flowPreviewLoading()).toBe(false);
+    expect(flowPreviewVersion()).toBe(0);
+  });
+
+  it("with no template the loading state ends", async () => {
+    const empty = {
+      templates: [],
+      kinds: [],
+      match: null,
+      caps: {},
+      styles: [],
+      defaultStyleSetting: null,
+      defaultLocation: "~/Thesis",
+      profile: {},
+    };
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    setBootstrapForTests(bootstrapFixture());
+    seedNewProject({ ctx: empty, answers: { templateId: "", templateVariant: null }, step: "kind" });
+    await refreshPreview();
+    expect(flowPreviewLoading()).toBe(false);
+    expect(flowPreviewError()).toBeNull();
+  });
+
+  it("only the title change is debounced; clicks stay immediate", async () => {
+    let sent = 0;
+    mockCommands({
+      ...baseHandlers,
+      new_project_preview: () => {
+        sent++;
+        return live([page("title", "Title page")]);
+      },
+    });
+    const base = JSON.stringify(previewParams(flowAnswers()!, ctxOf()), null, 0);
+    const withTitle = (title: string) =>
+      base.replace('"title":"Title of your thesis"', `"title":"${title}"`);
+    schedulePreview(withTitle("A")); // first key: immediate
+    await waitFor(() => expect(sent).toBe(1));
+    schedulePreview(withTitle("Ab"));
+    schedulePreview(withTitle("Abc"));
+    schedulePreview(withTitle("Abcd"));
+    await new Promise((r) => setTimeout(r, 40));
+    expect(sent).toBe(1); // still typing: no request per letter
+    await new Promise((r) => setTimeout(r, 250));
+    expect(sent).toBe(2);
+    // a click (non-title change) is immediate even right after typing
+    const changed = withTitle("Abcd").replace('"kind":"masters-thesis"', '"kind":"paper"');
+    schedulePreview(changed);
+    await waitFor(() => expect(sent).toBe(3));
+    expect(titleOnlyChange(withTitle("A"), withTitle("Ab"))).toBe(true);
+    expect(titleOnlyChange(withTitle("A"), changed)).toBe(false);
   });
 });

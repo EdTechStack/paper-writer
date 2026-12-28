@@ -139,7 +139,7 @@ function fonts(over: Partial<FontsList> = {}, id = "uni-ms-thesis"): FontsList {
     facts: null,
     ...over,
   };
-  return { ...list, facts: factsFor(id, list) };
+  return { ...list, facts: over.facts !== undefined ? over.facts : factsFor(id, list) };
 }
 
 function makeCtx(opts: { templates?: TemplateInfo[]; cover?: string | null; fontsFor?: Record<string, Partial<FontsList> | null> } = {}): FlowContext {
@@ -459,5 +459,74 @@ describe("prefill, params and labels", () => {
     expect(shortPath("~/Research/2026/Reading Group/Thesis")).toBe("~/Research/…/Thesis");
     expect(weeksUntil("2027-02-14", new Date("2026-11-05T00:00:00Z"))).toBe(14);
     expect(weeksUntil("", new Date())).toBeNull();
+  });
+
+  it("an imported template's own parts, fixed style, abstract languages and sizes work without a built-in table", () => {
+    const imported: TemplateInfo = {
+      ...TEMPLATES[3]!,
+      id: "imported-lab",
+      variant: null,
+      short_name: "Imported Lab",
+      name: "Imported Lab",
+      engine: "latex" as const,
+      kinds: ["paper"],
+      badge: "Imported",
+    };
+    const list = fonts(
+      {
+        typical: ["Libertinus Serif"],
+        families: [],
+        sizes: [10, 12],
+        facts: {
+          engine: "latex",
+          kinds: ["paper"],
+          parts: [
+            { key: "abstract", label: "Abstract", default: true, toggle: true },
+            { key: "toc", label: "Contents", default: true, toggle: false },
+            { key: "dedication", label: "Dedication", default: false, toggle: true },
+            { key: "bibliography", label: "References", default: true, toggle: false },
+          ],
+          always_parts: ["toc", "bibliography"],
+          abstract_languages: ["en", "de"],
+          typical_fonts: ["Libertinus Serif"],
+          default_font: "Libertinus Serif",
+          default_size: 12,
+          fixed_font_reason: null,
+          citation_styles: [],
+          fixed_style: { id: "plainnat", name: "Lab Style", kind: "author-date" },
+          sizes: [10, 12],
+        },
+      },
+      "imported-lab",
+    );
+    const caps = capsFor(imported, list);
+    const ctx: FlowContext = { ...makeCtx({ templates: [imported] }), caps: { [keyOf(imported)]: caps } };
+    const st: AnswersState = {
+      answers: {
+        ...defaultAnswers(ctx, "latex", null),
+        kind: "paper",
+        templateId: "imported-lab",
+        templateVariant: null,
+        engine: "latex",
+      },
+      changed: {},
+    };
+    expect(visibleSteps(st.answers, ctx)).toEqual(["kind", "about", "engine", "template", "fonts", "where"]);
+    expect(answerChips(st, ctx).find((c) => c.key === "cite")?.label).toBe("Lab Style · set by the template");
+    let s2 = togglePart(st, "dedication", true, ctx);
+    expect(s2.answers.parts).toEqual(["abstract", "dedication", "toc", "bibliography"]);
+    s2 = togglePart(s2, "dedication", false, ctx);
+    expect(s2.answers.parts).toBeNull();
+    expect(answerChips(st, ctx).find((c) => c.key === "fonts")?.label).toBe("Libertinus 12 pt");
+    const plainParams = createParams({ ...st.answers, title: "T" }, ctx);
+    expect(plainParams).toMatchObject({ template_id: "imported-lab" });
+    expect("body_font" in plainParams).toBe(false);
+    expect("citation_style" in plainParams).toBe(false);
+    // parts + abstract languages pass through when set
+    const explicit = togglePart(st, "dedication", true, ctx);
+    expect(createParams({ ...explicit.answers, title: "T", abstractGerman: true }, ctx)).toMatchObject({
+      parts: ["abstract", "dedication", "toc", "bibliography"],
+      abstract_languages: ["en", "de"],
+    });
   });
 });

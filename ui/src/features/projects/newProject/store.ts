@@ -159,11 +159,18 @@ async function context(force = false): Promise<FlowContext | null> {
 
 /** Refresh the context without losing answers, then refit and retry dead downloads. */
 export async function refreshContext(): Promise<FlowContext | null> {
+  const before = ctx();
   const c = await context(true);
   if (!c) return null;
   const cur = state();
   if (cur) {
-    setState(refit({ answers: { ...cur.answers }, changed: { ...cur.changed } }, c));
+    const answers = { ...cur.answers };
+    // An untouched field follows the refreshed profile; a typed one stays.
+    const oldField = before?.profile.field ?? "";
+    if (oldField && answers.field === oldField && c.profile.field && c.profile.field !== oldField) {
+      answers.field = c.profile.field;
+    }
+    setState(refit({ answers, changed: { ...cur.changed } }, c));
   }
   retryDeadInstalls();
   return c;

@@ -1,14 +1,20 @@
 /** 18H How do you want to write? — Typst or LaTeX with the same sentence as source. */
 import { Lock } from "~/design/icons";
-import { t } from "~/i18n";
+import { t, type MessageKey } from "~/i18n";
 import type { EngineKind } from "~/ipc/client";
 import { bootstrap } from "~/shell/stores";
 import { installOf, retryInstalled } from "../installs";
 import { flowAnswers, setFlowEngine } from "../store";
 import s from "./steps.module.css";
 
+/** Sample wording follows the project language, same sentence as the preview page. */
+function sampleKey(name: string, lang: string): MessageKey {
+  return `newProject.engine.sample.${name}.${lang === "de" ? "de" : "en"}` as MessageKey;
+}
+
 export function EngineStep() {
   const a = () => flowAnswers()!;
+  const sample = (name: string) => t(sampleKey(name, a().language));
   const texSize = () => {
     const row = bootstrap()?.components.components.find((c) => c.id === "tex");
     return `${Math.round((row?.size || 206 * 1_000_000) / 1_000_000)} MB`;
@@ -103,14 +109,17 @@ export function EngineStep() {
             <span class={s.engineDesc}>{t("newProject.engine.typstSub")}</span>
             <span class={s.sourceBox}>
               <span>
-                <span class={s.synKeyword}>=</span> Office letters
+                <span class={s.synKeyword}>=</span> <span>{sample("title")}</span>
               </span>
               <span>
-                Letters follow a <span class={s.synKeyword}>*fixed*</span> pattern
+                <span>{sample("before")}</span>{" "}
+                <span class={s.synKeyword}>*</span>
+                <span class={s.synKeyword}>{sample("fixed")}</span>
+                <span class={s.synKeyword}>*</span> <span>{sample("after")}</span>
               </span>
               <span>
-                across many offices <span class={s.synRef}>@khan2018</span>
-                <span class={s.synString}>[p. 4]</span>.
+                <span>{sample("cite")}</span>
+                <span class={s.synString}>{sample("page")}</span>.
               </span>
             </span>
             <span class={s.engineFoot}>{typstFoot()}</span>
@@ -135,17 +144,22 @@ export function EngineStep() {
             <span class={s.engineDesc}>{t("newProject.engine.latexSub")}</span>
             <span class={s.sourceBox}>
               <span>
-                <span class={s.synKeyword}>\chapter</span>
-                <span class={s.synString}>{"{Office letters}"}</span>
+                <span class={s.synKeyword}>{"\\chapter"}</span>
+                <span class={s.synString}>{"{"}</span>
+                <span class={s.synString}>{sample("title")}</span>
+                <span class={s.synString}>{"}"}</span>
               </span>
               <span>
-                Letters follow a <span class={s.synKeyword}>\textbf</span>
-                <span class={s.synString}>{"{fixed}"}</span> pattern
+                <span>{sample("before")}</span>{" "}
+                <span class={s.synKeyword}>{"\\textbf"}</span>
+                <span class={s.synString}>{"{"}</span>
+                <span class={s.synString}>{sample("fixed")}</span>
+                <span class={s.synString}>{"}"}</span> <span>{sample("after")}</span>
               </span>
               <span>
-                across many offices <span class={s.synKeyword}>\autocite</span>
-                <span class={s.synString}>[4]</span>
-                <span class={s.synRef}>{"{khan2018}"}</span>.
+                <span class={s.synKeyword}>{"\\autocite"}</span>
+                <span class={s.synString}>{sample("numericPage")}</span>
+                <span class={s.synRef}>{"{"}{sample("key")}{"}"}</span>.
               </span>
             </span>
             <span class={s.engineFoot}>{texFoot()}</span>

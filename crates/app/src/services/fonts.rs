@@ -24,9 +24,7 @@ use tw_core::citation::{CitationKind, styles as citation_styles};
 use tw_core::project::{CreateProjectParams, EngineKind, LatexCompiler, Manifest, code};
 use tw_core::{AppError, AppResult, ProjectId};
 
-use crate::commands::fonts::{
-    FixedStyleFact, FontFamilyInfo, FontFiles, FontsList, TemplateFacts, TemplatePartFact,
-};
+use crate::commands::fonts::{FixedStyleFact, FontFamilyInfo, FontFiles, FontsList, TemplateFacts, TemplatePartFact};
 use crate::state::AppState;
 
 /// Largest font file that may enter a project (Issue 11 §8 fonts).
@@ -462,16 +460,8 @@ pub async fn list(
         let pdflatex = is_pdflatex(manifest.as_ref(), project_manifest.as_ref());
         let fixed = fixed_reason(manifest.as_ref(), project_manifest.as_ref());
         let sizes = body_sizes_for(manifest.as_ref(), pdflatex);
-        let facts = manifest.as_ref().map(|m| template_facts(m, template_variant.as_deref(), pdflatex, &sizes, fixed.clone()));
-        Ok(build_list(
-            &bundled,
-            &project,
-            system_scan().families(allow_variable),
-            &typical,
-            fixed,
-            sizes,
-            facts,
-        ))
+        let facts = manifest.as_ref().map(|m| template_facts(m, template_variant.as_deref(), &sizes, fixed.clone()));
+        Ok(build_list(&bundled, &project, system_scan().families(allow_variable), &typical, fixed, sizes, facts))
     })
     .await
 }
@@ -524,7 +514,6 @@ fn body_sizes_for(manifest: Option<&templates::TemplateManifest>, pdflatex: bool
 pub fn template_facts(
     manifest: &templates::TemplateManifest,
     variant: Option<&str>,
-    pdflatex: bool,
     sizes: &[f64],
     fixed_font_reason: Option<String>,
 ) -> TemplateFacts {
@@ -556,8 +545,10 @@ pub fn template_facts(
         .map(|rows| rows.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
     let default_font = ty.body_font.first().cloned();
+    // Standard LaTeX classes and templates without a size list use the
+    // 10/11/12 pt list; 11 pt is the default whenever it is allowed.
     let default_size = if ty.body_size.is_empty() {
-        pdflatex.then_some(10.0)
+        if sizes.contains(&11.0) { Some(11.0) } else { sizes.first().copied() }
     } else if ty.body_size.contains(&11) {
         Some(11.0)
     } else {
@@ -832,9 +823,8 @@ fn plan_from_installed(
             set_face(&mut faces, role, name.clone());
             continue;
         }
-        let bytes = std::fs::read(&face.path).map_err(|_e| {
-            AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
-        })?;
+        let bytes = std::fs::read(&face.path)
+            .map_err(|_e| AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE))?;
         check_size_and_embed(&bytes, allow_variable)?;
         let ext = face
             .path
@@ -987,15 +977,13 @@ fn direct_sibling_records(
 }
 
 fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_variable: bool) -> AppResult<FontPlan> {
-    let meta = std::fs::metadata(path).map_err(|_e| {
-        AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
-    })?;
+    let meta = std::fs::metadata(path)
+        .map_err(|_e| AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE))?;
     if meta.len() > MAX_FONT_BYTES {
         return Err(AppError::invalid("Font files must be under 20 MB").with_detail(code::FONT_TOO_BIG));
     }
-    let bytes = std::fs::read(path).map_err(|_e| {
-        AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
-    })?;
+    let bytes = std::fs::read(path)
+        .map_err(|_e| AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE))?;
     let parsed = parse_font_bytes(&bytes);
     if parsed.is_empty() {
         return Err(AppError::invalid("This file is not a font").with_detail(code::FONT_NOT_FONT));
@@ -1003,10 +991,12 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
     if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
             "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
-        ).with_detail(code::FONT_VARIABLE_LATEX));
+        )
+        .with_detail(code::FONT_VARIABLE_LATEX));
     }
     if parsed.iter().any(|f| f.restricted) {
-        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF").with_detail(code::FONT_LICENCE));
+        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF")
+            .with_detail(code::FONT_LICENCE));
     }
     let valid: Vec<&ParsedFace> = parsed
         .iter()
@@ -1016,7 +1006,9 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
         if parsed.iter().any(|f| f.family.is_none()) {
             return Err(AppError::invalid("This font has no readable family name").with_detail(code::FONT_NO_FAMILY));
         }
-        return Err(AppError::invalid("This font is an icon or symbol font. Choose a text font.").with_detail(code::FONT_ICON));
+        return Err(
+            AppError::invalid("This font is an icon or symbol font. Choose a text font.").with_detail(code::FONT_ICON)
+        );
     }
     let chosen = valid
         .iter()
@@ -1122,10 +1114,12 @@ fn check_size_and_embed(bytes: &[u8], allow_variable: bool) -> AppResult<()> {
     if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
             "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
-        ).with_detail(code::FONT_VARIABLE_LATEX));
+        )
+        .with_detail(code::FONT_VARIABLE_LATEX));
     }
     if parsed.iter().any(|f| f.restricted) {
-        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF").with_detail(code::FONT_LICENCE));
+        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF")
+            .with_detail(code::FONT_LICENCE));
     }
     Ok(())
 }
@@ -1594,6 +1588,7 @@ mod tests {
             &["TW Test Serif".into(), "Not Installed Typical".into()],
             None,
             templates::body_sizes(),
+            None,
         );
         let serif = list.families.iter().find(|f| f.name == "TW Test Serif").expect("fixture family");
         assert!(serif.typical && serif.bundled && !serif.in_project && !serif.installed);
@@ -1617,7 +1612,8 @@ mod tests {
 
         // No font folders at all: the list still answers with the template's usual families.
         assert!(families_from_records(scan_dirs(&[PathBuf::from("/no/such/font-folder")]), true).is_empty());
-        let bare = build_list(empty(), empty(), empty(), &["Libertinus Serif".into()], None, templates::body_sizes());
+        let bare =
+            build_list(empty(), empty(), empty(), &["Libertinus Serif".into()], None, templates::body_sizes(), None);
         assert_eq!(bare.families.len(), 1);
         assert!(bare.families[0].typical && bare.families[0].files.regular.is_none());
     }
@@ -1639,7 +1635,7 @@ mod tests {
     #[test]
     fn project_fonts_are_marked_and_take_file_priority() {
         let project = families_from_records(scan_dirs(&[fixture_dir()]), true);
-        let list = build_list(empty(), &project, &project, &[], None, templates::body_sizes());
+        let list = build_list(empty(), &project, &project, &[], None, templates::body_sizes(), None);
         let f = list.families.iter().find(|f| f.name == "TW Test Serif").unwrap();
         assert!(f.in_project && f.installed && !f.bundled && !f.typical);
     }
@@ -2091,7 +2087,7 @@ mod tests {
             eprintln!("skipped: TW_ENGINE_BIN not set");
             return;
         };
-        let ours = build_list(empty(), empty(), system_scan().families(true), &[], None, vec![]);
+        let ours = build_list(empty(), empty(), system_scan().families(true), &[], None, vec![], None);
         let missing: Vec<_> = ours
             .families
             .iter()
@@ -2145,7 +2141,7 @@ fixed_citation_style_name = "Lab Style"
 "#,
         )
         .unwrap();
-        let facts = template_facts(&manifest, Some("two-col"), false, &[6.0, 24.0], None);
+        let facts = template_facts(&manifest, Some("two-col"), &[6.0, 11.0, 24.0], None);
         assert_eq!(facts.kinds, [tw_core::project::ProjectKind::Paper]);
         assert_eq!(facts.fixed_style.as_ref().unwrap().id, "plainnat");
         assert_eq!(facts.fixed_style.as_ref().unwrap().name, "Lab Style");

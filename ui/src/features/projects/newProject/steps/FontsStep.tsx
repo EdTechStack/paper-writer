@@ -316,7 +316,7 @@ export function FontsStep() {
   const quickKeys = (e: KeyboardEvent) => {
     const list = quickSizes();
     if (list.length === 0) return;
-    let at = list.findIndex((q) => q === size());
+    const at = list.findIndex((q) => q === size());
     let next: number;
     if (e.key === "ArrowRight" || e.key === "ArrowDown") next = at < 0 ? 0 : (at + 1) % list.length;
     else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = at < 0 ? 0 : (at - 1 + list.length) % list.length;

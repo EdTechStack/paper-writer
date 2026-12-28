@@ -4,16 +4,20 @@ import { registerAction } from "~/shell/actions";
 import { setBootstrapForTests } from "~/shell/stores";
 import { bootstrapFixture, LATEX_TEMPLATES, TEMPLATES } from "../../__tests__/fixtures";
 import { openNewProject } from "../../newProjectRequest";
+import { ensureInstalled, flowInstalls, resetInstallsForTests } from "../installs";
 import {
+  CREATE_CODE,
   ensureNewProject,
   enterNewProject,
   flowAnswers,
   flowBack,
+  flowCtx,
   flowNext,
   flowSource,
   flowStep,
   resetNewProjectForTests,
   setFlowTitle,
+  stepForCreateError,
 } from "../store";
 
 const MATCH = {
@@ -29,6 +33,24 @@ const FONTS = {
   typical: ["New Computer Modern", "Libertinus Serif"],
   fixed: null,
   sizes: [10, 11, 12],
+  facts: {
+    engine: "typst" as const,
+    kinds: ["masters-thesis" as const],
+    parts: [
+      { key: "abstract", label: "Abstract", default: true, toggle: true },
+      { key: "toc", label: "Contents", default: true, toggle: false },
+      { key: "bibliography", label: "References", default: true, toggle: false },
+    ],
+    always_parts: ["toc", "bibliography"],
+    abstract_languages: ["en", "de"],
+    typical_fonts: ["New Computer Modern", "Libertinus Serif"],
+    default_font: "New Computer Modern",
+    default_size: 11,
+    fixed_font_reason: null,
+    citation_styles: ["ieee", "apa"],
+    fixed_style: null,
+    sizes: [10, 11, 12],
+  },
 };
 
 function handlers(created?: unknown[]) {
@@ -55,6 +77,7 @@ describe("new project store", () => {
   afterEach(() => {
     clearMocks();
     resetNewProjectForTests();
+    resetInstallsForTests();
   });
 
   it("loads defaults from profile, the default-engine command and Settings", async () => {
@@ -134,5 +157,78 @@ describe("new project store", () => {
       github: { remote: "https://github.com/lena/when-to-retrieve.git", private: true },
     });
     expect(flowStep()).toBe("about");
+  });
+
+  it("refreshes templates, fonts, profile and Settings at every opening, keeps answers and refits", async () => {
+    let list = [...TEMPLATES.filter((t) => !t.coming_soon), ...LATEX_TEMPLATES];
+    mockCommands({
+      ...handlers(),
+      templates_list: () => list,
+    });
+    await ensureNewProject();
+    setFlowTitle("Keep me");
+    flowNext();
+    expect(flowStep()).toBe("about");
+
+    // a new template list and a changed profile arrive before the next opening
+    list = list.map((tpl) => ({ ...tpl, short_name: `${tpl.short_name} 2` }));
+    setBootstrapForTests(
+      bootstrapFixture({
+        profile: { name: "Lena Hoffmann", field: "History", degree: "master", writing_language: "english" },
+      }),
+    );
+    await ensureNewProject();
+    expect(flowCtx()?.templates[0]?.short_name).toContain(" 2");
+    expect(flowCtx()?.profile.field).toBe("History");
+    expect(flowAnswers()?.title).toBe("Keep me");
+    expect(flowAnswers()?.field).toBe("History");
+    expect(flowStep()).toBe("about");
+  });
+
+  it("tries a failed or offline download again at the next opening", async () => {
+    let plans = 0;
+    mockCommands({
+      ...handlers(),
+      new_project_default_engine: () => "typst",
+      components_plan: () => {
+        plans++;
+        return {
+          items: [
+            {
+              id: "typst-engine",
+              label: "Typst",
+              detail: null,
+              version: "0.15.1",
+              installed_version: null,
+              size: 10,
+              installed_size: 10,
+              bundled: false,
+              state: { phase: "not-installed" },
+            },
+          ],
+          download_size: 10,
+          installed_size: 10,
+          offline: true,
+        };
+      },
+    });
+    await ensureNewProject();
+    await ensureInstalled(["typst-engine"]);
+    expect(flowInstalls()["typst-engine"]?.status).toBe("offline");
+    expect(plans).toBe(1);
+    await ensureNewProject();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(plans).toBeGreaterThanOrEqual(2);
+  });
+
+  it("maps create/preview error codes to the step they belong to", async () => {
+    mockCommands(handlers());
+    await ensureNewProject();
+    const a = flowAnswers()!;
+    const c = flowCtx()!;
+    expect(stepForCreateError(CREATE_CODE.FONT_NOT_FONT, "whatever", a, c)).toBe("fonts");
+    expect(stepForCreateError(CREATE_CODE.STYLE_ENGINE, "whatever", a, c)).toBe("cite");
+    expect(stepForCreateError(CREATE_CODE.PAGE_LIMIT, "whatever", a, c)).toBe("about");
+    expect(stepForCreateError(CREATE_CODE.TEMPLATE_MISSING, "whatever", a, c)).toBe("template");
   });
 });

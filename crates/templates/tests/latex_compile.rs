@@ -174,7 +174,14 @@ fn write_template_previews() {
         return;
     };
     for (id, variant, kind, language) in cases() {
-        let scaffold = scaffold_project(&request(id, variant, kind, language)).unwrap();
+        let mut req = request(id, variant, kind, language);
+        // Neutral sample text on the gallery pictures (never a foreign project title).
+        req.params.title = match language {
+            Language::De => "Titel Ihrer Arbeit",
+            _ => "Title of your thesis",
+        }
+        .into();
+        let scaffold = scaffold_project(&req).unwrap();
         let tmp = tempfile::tempdir().unwrap();
         write(&scaffold, tmp.path());
         compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)

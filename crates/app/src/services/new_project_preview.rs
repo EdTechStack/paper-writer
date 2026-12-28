@@ -172,10 +172,11 @@ impl PreviewState {
     }
 
     async fn render(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
-        let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id).ok_or_else(|| {
-            AppError::not_found(format!("Template {} is not installed", params.template_id))
-                .with_detail(tw_core::project::code::TEMPLATE_MISSING)
-        })?;
+        let (manifest, _) =
+            templates::registry::manifest(&ctx.components_dir, &params.template_id).ok_or_else(|| {
+                AppError::not_found(format!("Template {} is not installed", params.template_id))
+                    .with_detail(tw_core::project::code::TEMPLATE_MISSING)
+            })?;
         // Font planning (folder / system scans) and scaffolding are disk work:
         // keep them off the async thread. A typical font answers without any scan.
         let (components, profile, components_dir, default_style) =
@@ -735,7 +736,7 @@ mod tests {
         let typical_ms = t.elapsed().as_secs_f64() * 1000.0;
         assert!(warm.live);
 
-        let list = crate::services::fonts::list(&state, None, Some("plain-report".into())).await.unwrap();
+        let list = crate::services::fonts::list(&state, None, Some("plain-report".into()), None).await.unwrap();
         let installed = list
             .families
             .iter()

@@ -8,10 +8,23 @@ import { router } from "~/shell/router";
 import { setBootstrapForTests } from "~/shell/stores";
 import { bootstrapFixture, DEMO, COUNTS, LATEX_TEMPLATES, project, TEMPLATES } from "../../__tests__/fixtures";
 import { openNewProject } from "../../newProjectRequest";
-import { resetInstallsForTests, seedInstallsForScreen } from "../installs";
+import {
+  freezeInstalls,
+  resetInstallsForTests,
+  seedInstallsForScreen,
+  setInstallPhaseForTests,
+} from "../installs";
 import { NewProjectView } from "../NewProjectView";
 import { resetPreviewForTests } from "../preview";
-import { enterNewProject, ensureNewProject, flowAnswers, resetNewProjectForTests, seedNewProject } from "../store";
+import {
+  enterNewProject,
+  ensureNewProject,
+  flowAnswers,
+  flowChanged,
+  resetNewProjectForTests,
+  seedNewProject,
+  setFlowBackup,
+} from "../store";
 
 const dialogOpen = vi.fn();
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...args: unknown[]) => dialogOpen(...args) }));
@@ -48,10 +61,11 @@ function fonts() {
       { name: "New Computer Modern", typical: true, bundled: true, in_project: false, installed: false, files: {} },
       { name: "Libertinus Serif", typical: true, bundled: true, in_project: false, installed: false, files: {} },
       { name: "Charter", typical: false, bundled: false, in_project: false, installed: true, files: { regular: "Charter.ttf" }, missing_faces: ["bold", "italic"] },
+      { name: "Georgia", typical: false, bundled: false, in_project: false, installed: true, files: { regular: "Georgia.ttf" } },
     ],
     typical: ["New Computer Modern", "Libertinus Serif"],
     fixed: null,
-    sizes: [10, 11, 12],
+    sizes: [10, 11, 11.5, 12],
     facts: null,
   };
 }
@@ -81,7 +95,7 @@ function fontsFor(templateId: string | null) {
     ...base,
     typical: latex ? ["Libertinus Serif"] : base.typical,
     families: base.families,
-    sizes: latex ? [10, 11, 12] : base.sizes,
+    sizes: base.sizes,
     facts: {
       engine: latex ? ("latex" as const) : ("typst" as const),
       kinds: [] as const,
@@ -103,7 +117,7 @@ function fontsFor(templateId: string | null) {
             ? ["authoryear", "numeric", "alphabetic"]
             : [],
       fixed_style: fixedStyle,
-      sizes: latex ? [10, 11, 12] : base.sizes,
+      sizes: base.sizes,
     },
   };
 }
@@ -140,6 +154,7 @@ function handlers(over: Record<string, unknown> = {}) {
     new_project_default_engine: () => "typst",
     new_project_preview: () => preview(),
     new_project_preview_close: () => null,
+    citations_check_style_file: () => ({ id: "styles/uni.csl", name: "Uni Style", path: "styles/uni.csl" }),
     components_plan: () => ({ items: [], download_size: 0, installed_size: 0, offline: false }),
     components_install: () => null,
     projects_list: () => ({ projects: DEMO, counts: COUNTS }),
@@ -286,6 +301,7 @@ describe("New Project route", () => {
     fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
     pressModEnter();
     await waitFor(() => expect(created).toHaveLength(1));
+    await waitFor(() => expect(flowAnswers()).toBeNull());
     expect(created[0]).toEqual({
       title: "When to Retrieve",
       kind: "masters-thesis",
@@ -420,5 +436,189 @@ describe("New Project route", () => {
     await waitFor(() => expect(sentFonts).toContain("/tmp/bad.ttf"), { timeout: 4000 });
     await waitFor(() => expect(flowAnswers()?.bodyFont ?? null).toBeNull(), { timeout: 4000 });
     expect(screen.getByRole("alert")).toHaveTextContent("This file is not a font. Choose a .ttf or .otf file.");
+  });
+
+  it("an own .csl style is only an answer, checked, stays, and drops to LaTeX with a changed mark", async () => {
+    await mount();
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+    for (const name of ["How do you want to write?", "Which template?", "Which font, which parts?", "How do you cite?"]) {
+      pressEnter();
+      await screen.findByRole("heading", { name });
+    }
+    dialogOpen.mockResolvedValueOnce("/tmp/uni-style.csl");
+    fireEvent.click(screen.getByRole("button", { name: /Add your university’s style file/ }));
+    const ownRow = await screen.findByRole("radio", { name: /Uni Style/ });
+    expect(ownRow).toHaveAttribute("aria-checked", "true");
+    expect(flowAnswers()).toMatchObject({
+      citationStyle: "/tmp/uni-style.csl",
+      ownStyle: { path: "/tmp/uni-style.csl", title: "Uni Style", rel: "styles/uni.csl" },
+    });
+
+    // bad file: clear message, old choice stays
+    mockCommands(
+      handlers({
+        citations_check_style_file: () => {
+          throw { kind: "Invalid", message: "This file is not a CSL style", detail: "csl:not-style" };
+        },
+      }),
+    );
+    dialogOpen.mockResolvedValueOnce("/tmp/bad.csl");
+    fireEvent.click(screen.getByRole("button", { name: /Add your university’s style file/ }));
+    expect(await screen.findByText("This file can’t be used")).toBeInTheDocument();
+    expect(screen.getByText("This is not a style file.")).toBeInTheDocument();
+    expect(flowAnswers()?.ownStyle?.title).toBe("Uni Style");
+
+    // row stays when going back and forward
+    fireEvent.click(screen.getByRole("button", { name: "Uni Münster" }));
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("button", { name: "Uni Style" }));
+    await screen.findByRole("heading", { name: "How do you cite?" });
+    expect(await screen.findByRole("radio", { name: /Uni Style/ })).toHaveAttribute("aria-checked", "true");
+
+    // switching to LaTeX drops it and marks the style changed
+    fireEvent.click(screen.getByRole("button", { name: "Typst" }));
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
+    await waitFor(() => expect(flowAnswers()?.ownStyle ?? null).toBeNull());
+    expect(flowAnswers()?.citationStyle ?? null).toBeNull();
+    expect(flowChanged().citationStyle).toBe(true);
+    expect(screen.getByRole("button", { name: /Author and year/ })).toHaveAttribute("data-changed", "true");
+  });
+
+  it("where: without GitHub or backup off the rows tell the truth", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(screen.queryByText("What is backed up")).toBeNull();
+    expect(screen.queryByText(/the copy on GitHub/)).toBeNull();
+    expect(screen.getByText(/Only you can see the folder on this Mac/)).toBeInTheDocument();
+  });
+
+  it("where: GitHub connected but backup off hides what would be backed up", async () => {
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    setBootstrapForTests(
+      bootstrapFixture({
+        github: { login: "lena", name: "Lena", avatar_url: null, needs_reconnect: false },
+      }),
+    );
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await waitFor(() => expect(flowAnswers()).not.toBeNull());
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    setFlowBackup(false);
+    await waitFor(() => expect(screen.queryByText("What is backed up")).toBeNull());
+    expect(screen.queryByText(/the copy on GitHub/)).toBeNull();
+  });
+
+  it("where: Typst missing with no install state yet does not say all is ready", async () => {
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    freezeInstalls();
+    setBootstrapForTests(
+      bootstrapFixture({
+        github: null,
+        components: { components: [], latest_typst: "0.15.1", typst_ready: false, offline: false },
+      }),
+    );
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await waitFor(() => expect(flowAnswers()).not.toBeNull());
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(screen.queryByText("Everything is installed. Your project opens right away.")).toBeNull();
+  });
+
+  it("size: a typed size the template cannot do is shown as really used with a reason; 11.5 is accepted", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "fonts", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    const input = screen.getByRole("spinbutton", { name: "Body size" });
+    fireEvent.input(input, { target: { value: "11.3" } });
+    expect(flowAnswers()?.bodySize ?? null).toBeNull();
+    fireEvent.blur(input);
+    expect(await screen.findByText("This template allows 10, 11, 11.5 or 12 pt.")).toBeInTheDocument();
+    expect(input).toHaveValue(11);
+    fireEvent.input(input, { target: { value: "11.5" } });
+    expect(flowAnswers()?.bodySize).toBe(11.5);
+    // custom size: no quick choice is checked, but one still has the tab stop
+    expect(screen.getByRole("radio", { name: /^Ag 11 pt$/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("radio", { name: /^Ag 10 pt$/ })).toHaveProperty("tabIndex", 0);
+  });
+
+  it("fonts and quick sizes move by arrow keys and the font list announces its active row", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "fonts", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    const firstFont = screen.getByRole("radio", { name: /New Computer Modern/ });
+    expect(firstFont).toHaveProperty("tabIndex", 0);
+    fireEvent.keyDown(firstFont, { key: "ArrowDown" });
+    await waitFor(() => expect(flowAnswers()?.bodyFont).toBe("Libertinus Serif"));
+    expect(screen.getByRole("radio", { name: /Libertinus Serif/ })).toHaveProperty("tabIndex", 0);
+
+    const quick11 = screen.getByRole("radio", { name: /Ag 11 pt/ });
+    fireEvent.keyDown(quick11, { key: "ArrowRight" });
+    await waitFor(() => expect(flowAnswers()?.bodySize).toBe(12));
+
+    fireEvent.click(screen.getByRole("button", { name: /Choose another font/ }));
+    const search = await screen.findByRole("combobox", { name: "Search fonts" });
+    expect(search).toHaveAttribute("aria-activedescendant", "np-font-opt-0");
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    await waitFor(() => expect(search).toHaveAttribute("aria-activedescendant", "np-font-opt-1"));
+    expect(screen.getByRole("option", { name: "Georgia" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("finishing a download refreshes the context and asks the preview again", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "kind", answers: { title: "" } });
+    let templatesCalls = 0;
+    let previewCalls = 0;
+    mockCommands(
+      handlers({
+        templates_list: () => {
+          templatesCalls++;
+          return templates();
+        },
+        new_project_preview: () => {
+          previewCalls++;
+          return preview();
+        },
+      }),
+    );
+    const templatesBefore = templatesCalls;
+    const previewBefore = previewCalls;
+    setInstallPhaseForTests("typst-engine", { status: "installed", bytes: 0, total: 0 });
+    await waitFor(() => expect(previewCalls).toBeGreaterThan(previewBefore), { timeout: 3000 });
+    expect(templatesCalls).toBeGreaterThan(templatesBefore);
+  });
+
+  it("a prefill without a template keeps the chosen template and does not mark it changed", async () => {
+    await mount();
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "A title" } });
+    pressEnter(); // engine
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    pressEnter(); // template
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("radio", { name: /Plain Report/ }));
+    await waitFor(() => expect(flowAnswers()?.templateId).toBe("plain-report"));
+    openNewProject({ title: "Kept title" });
+    await waitFor(() => expect(flowAnswers()?.title).toBe("Kept title"));
+    expect(flowAnswers()?.templateId).toBe("plain-report");
+    expect(flowChanged().template).toBeFalsy();
   });
 });

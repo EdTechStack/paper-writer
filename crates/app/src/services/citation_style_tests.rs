@@ -462,8 +462,8 @@ async fn latex_thesis_project(
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-            own_style: None,
-})
+        own_style: None,
+    })
     .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
@@ -529,8 +529,8 @@ async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-            own_style: None,
-})
+        own_style: None,
+    })
     .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
@@ -551,4 +551,59 @@ async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
     assert!(err.message.contains("twthesis.sty"), "{}", err.message);
     assert_eq!(std::fs::read_to_string(root.join("twthesis.sty")).unwrap(), modified);
     assert_eq!(std::fs::read_to_string(root.join("settings.tex")).unwrap(), settings_before);
+}
+
+#[tokio::test]
+async fn check_style_file_and_prepare_own_style_share_one_check() {
+    let tmp = tempfile::tempdir().unwrap();
+    let good = tmp.path().join("uni-bonn.csl");
+    std::fs::write(&good, MLA_CSL).unwrap();
+
+    // Check only: title and safe project path, nothing written next to the source.
+    let checked = check_style_file(good.to_str().unwrap()).unwrap();
+    assert_eq!(
+        (checked.id.as_str(), checked.name.as_str(), checked.path.as_str()),
+        ("styles/uni-bonn.csl", "MLA Handbook 9th edition (in-text citations)", "styles/uni-bonn.csl")
+    );
+    assert!(!tmp.path().join("styles").exists());
+
+    // Create/preview preparation returns the bytes for the scaffold and clears the parameter.
+    let mut p = tw_core::project::CreateProjectParams {
+        title: "T".into(),
+        kind: tw_core::project::ProjectKind::MastersThesis,
+        engine: EngineKind::Typst,
+        template_id: "plain-report".into(),
+        template_variant: None,
+        field: None,
+        due: None,
+        language: tw_core::project::Language::En,
+        location: None,
+        github: None,
+        citation_style: Some(good.to_string_lossy().into_owned()),
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
+    };
+    let own = prepare_own_style(&mut p).unwrap().unwrap();
+    assert_eq!(own.path, "styles/uni-bonn.csl");
+    assert_eq!(own.bytes, MLA_CSL.as_bytes());
+    assert_eq!(p.citation_style, None);
+    // A normal style id stays untouched for the scaffold.
+    let mut named = p.clone();
+    named.citation_style = Some("apa".into());
+    assert!(prepare_own_style(&mut named).unwrap().is_none());
+    assert_eq!(named.citation_style.as_deref(), Some("apa"));
+
+    // A built-in file name gets `-own`, a bad file keeps its error code.
+    let builtin_name = tmp.path().join("apa.csl");
+    std::fs::write(&builtin_name, MLA_CSL).unwrap();
+    assert_eq!(check_style_file(builtin_name.to_str().unwrap()).unwrap().id, "styles/apa-own.csl");
+    let bad = tmp.path().join("bad.txt");
+    std::fs::write(&bad, "not csl").unwrap();
+    assert_eq!(check_style_file(bad.to_str().unwrap()).unwrap_err().detail.as_deref(), Some(code::NOT_CSL_FILE));
+    let mut bad_params = p.clone();
+    bad_params.citation_style = Some(bad.to_string_lossy().into_owned());
+    assert_eq!(prepare_own_style(&mut bad_params).unwrap_err().detail.as_deref(), Some(code::NOT_CSL_FILE));
 }

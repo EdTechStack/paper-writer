@@ -182,6 +182,13 @@ export async function installScreenComponents(ids: readonly string[]): Promise<v
   }
 }
 
+/** Test hook: put one download in a state without a channel. */
+export function setInstallPhaseForTests(id: string, phase: InstallPhase): void {
+  frozen = false;
+  started.add(id);
+  patch(id, phase);
+}
+
 /** Test hook: forget the background downloads. */
 export function resetInstallsForTests(): void {
   frozen = false;

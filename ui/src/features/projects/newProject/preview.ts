@@ -97,8 +97,9 @@ export function titleOnlyChange(prevKey: string, nextKey: string): boolean {
     const next = JSON.parse(nextKey) as Record<string, unknown>;
     if (prev.title === next.title) return false;
     const rest = (obj: Record<string, unknown>) => {
-      const { title: _title, ...other } = obj;
-      return JSON.stringify(other);
+      const copy = { ...obj };
+      delete copy.title;
+      return JSON.stringify(copy);
     };
     return rest(prev) === rest(next);
   } catch {

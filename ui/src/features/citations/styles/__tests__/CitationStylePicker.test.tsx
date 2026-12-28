@@ -56,7 +56,7 @@ describe("CitationStylePicker", () => {
     expect(document.querySelector("[data-style-page]")).toHaveAttribute("data-style-page", "apa");
   });
 
-  it("new-project mode only reports the choice and writes nothing (no add row)", () => {
+  it("new-project mode only reports the choice and writes nothing; the add row asks the step to check a file", () => {
     const onSelect = vi.fn();
     const onAddFile = vi.fn();
     render(
@@ -72,11 +72,28 @@ describe("CitationStylePicker", () => {
         />
       ),
     );
-    expect(screen.queryByRole("button", { name: /Add your university/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Add your university/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Add your university/ }));
+    expect(onAddFile).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("radio", { name: /^APA 7th\./ }).getAttribute("aria-label")).toContain("Template default");
     fireEvent.click(screen.getByRole("radio", { name: /^IEEE\./ }));
     expect(onSelect).toHaveBeenCalledWith("ieee");
-    expect(onAddFile).not.toHaveBeenCalled();
+  });
+
+  it("new-project mode without an add handler still hides the add row", () => {
+    render(
+      () => (
+        <CitationStylePicker
+          engine="typst"
+          styles={STYLES}
+          current={null}
+          templateDefault="apa"
+          mode="new-project"
+          onSelect={() => {}}
+        />
+      ),
+    );
+    expect(screen.queryByRole("button", { name: /Add your university/ })).toBeNull();
   });
 
   it("shows the generated page with coloured, underlined parts, references and footnotes", () => {

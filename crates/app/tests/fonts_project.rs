@@ -127,7 +127,7 @@ async fn typst_preview_export_and_diff_use_only_project_font() {
     let face = root.join("fonts/TW-Test-Serif-Regular.ttf");
     assert!(face.is_file(), "font not copied into project: {face:?}");
     assert!(!state.components.font_dirs().iter().any(|d| d.join("TW-Test-Serif-Regular.ttf").is_file()));
-    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None).await.unwrap();
+    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None, None).await.unwrap();
     let family = listed.families.iter().find(|f| f.name == "TW Test Serif").expect("project family listed");
     assert!(family.in_project && !family.bundled, "{family:?}");
     assert_eq!(family.files.regular.as_deref(), Some("TW-Test-Serif-Regular.ttf"));
@@ -331,7 +331,7 @@ async fn typst_variable_font_prints_bold_and_sibling_italic_in_project_only() {
     // The picked variable file brings its static italic sibling; bold comes from the wght axis.
     assert!(root.join("fonts/TW-Test-Movable-Regular.ttf").is_file());
     assert!(root.join("fonts/TW-Test-Movable-Italic.ttf").is_file());
-    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None).await.unwrap();
+    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None, None).await.unwrap();
     let family = listed.families.iter().find(|f| f.name == "TW Test Movable").expect("variable family listed");
     assert_eq!(family.files.regular.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
     assert_eq!(family.files.bold.as_deref(), Some("TW-Test-Movable-Regular.ttf"));
@@ -395,7 +395,7 @@ async fn typst_variable_slnt_axis_really_prints_italic() {
     p.body_font = Some(fixture("TWTestSlant-Variable.ttf").to_string_lossy().into_owned());
     let summary = app_lib::services::projects::create(&state, p).await.unwrap();
     let root = summary.path.clone();
-    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None).await.unwrap();
+    let listed = app_lib::services::fonts::list(&state, Some(summary.id), None, None).await.unwrap();
     let family = listed.families.iter().find(|f| f.name == "TW Test Slant").expect("slnt family listed");
     assert_eq!(family.files.regular.as_deref(), Some("TW-Test-Slant-Regular.ttf"));
     assert_eq!(family.files.italic.as_deref(), Some("TW-Test-Slant-Regular.ttf"), "italic from slnt axis");

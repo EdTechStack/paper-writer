@@ -51,8 +51,8 @@ fn project(template: &str, variant: Option<&str>, kind: ProjectKind) -> Demo {
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-            own_style: None,
-})
+        own_style: None,
+    })
     .unwrap();
     let root = tmp.path().join("sparse-dense");
     for file in &scaffold.files {

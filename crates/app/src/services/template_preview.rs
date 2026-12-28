@@ -57,8 +57,8 @@ pub async fn render(state: &AppState, imported: &templates::Imported) -> AppResu
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-            own_style: None,
-})?;
+        own_style: None,
+    })?;
     let tmp = tempfile::tempdir()
         .map_err(|e| tw_core::AppError::internal("Couldn't create the preview folder").with_detail(e.to_string()))?;
     let root = tmp.path().to_path_buf();
