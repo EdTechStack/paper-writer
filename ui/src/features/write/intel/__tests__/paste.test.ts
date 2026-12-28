@@ -374,6 +374,41 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     expect(await until(() => only.state.doc.toString() === `Khan writes ${SOURCE}`)).toBe(true);
   });
 
+  it("same key in another project but another paper asks first; same paper cites directly", async () => {
+    let targetDoe = "10.1000/b";
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      library_paper: (a) => ({
+        row: { citekey: a.citekey, title: a.projectId === "p2" ? "On Office Letters" : a.projectId === "p1" && targetDoe === "10.1000/b" ? "Another Paper" : "On Office Letters" },
+        doi: a.projectId === "p2" ? "10.1000/a" : targetDoe,
+        arxiv: null,
+        pdf_sha: null,
+      }),
+      citations_context: () => CTX,
+      highlight_create: () => highlight(),
+      highlight_update: () => highlight(),
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p1");
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(document.body.textContent).toContain("This quote is from a paper in another project");
+    expect(view.state.doc.toString()).toBe("Khan writes .");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+
+    // Same paper under the same key (same DOI): no question, cite directly.
+    clearCopiedQuote();
+    toast.clear();
+    targetDoe = "10.1000/a";
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const same = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p1");
+    paste(same, SOURCE);
+    expect(await until(() => same.state.doc.toString().includes("@khan2018"))).toBe(true);
+    expect(same.state.doc.toString()).toBe(`Khan writes ${CITED}.`);
+  });
+
   it("never inserts a key that does not resolve: plain text and why", async () => {
     let contexts = 0;
     mockCommands({

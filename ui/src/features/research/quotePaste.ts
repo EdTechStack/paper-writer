@@ -6,7 +6,7 @@
 import type { EditorView } from "@codemirror/view";
 import { toast } from "~/components";
 import { t } from "~/i18n";
-import { call, commands } from "~/ipc/client";
+import { call, commands, type PaperDetail } from "~/ipc/client";
 import { peekDoc } from "~/features/write/docs";
 import type { CopiedQuote } from "./copiedQuote";
 
@@ -14,6 +14,80 @@ import type { CopiedQuote } from "./copiedQuote";
 export async function keyResolves(projectId: string, citekey: string): Promise<boolean> {
   const r = await call(commands.citeCandidates(projectId));
   return r.ok && r.data.some((c) => c.citekey === citekey);
+}
+
+/** The parts that identify a paper across projects (DOI, arXiv, PDF hash, title). */
+export type PaperIdentity = {
+  doi?: string | null;
+  arxiv?: string | null;
+  pdfSha?: string | null;
+  title?: string | null;
+};
+
+const normDoi = (v: string | null | undefined) =>
+  (v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")
+    .replace(/^doi:\s*/i, "");
+const normArxiv = (v: string | null | undefined) =>
+  (v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^arxiv:\s*/i, "")
+    .replace(/v\d+$/, "");
+const normTitle = (v: string | null | undefined) =>
+  (v ?? "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.,;:]+$/, "");
+
+export function paperIdentity(
+  d: Pick<PaperDetail, "doi" | "arxiv" | "pdf_sha" | "row"> | null | undefined,
+): PaperIdentity {
+  if (!d) return {};
+  return { doi: d.doi, arxiv: d.arxiv, pdfSha: d.pdf_sha, title: d.row?.title };
+}
+
+/** Same paper: DOI, then arXiv id, then PDF hash, then the normalized title. */
+export function samePaper(a: PaperIdentity, b: PaperIdentity): boolean {
+  const doiA = normDoi(a.doi);
+  const doiB = normDoi(b.doi);
+  if (doiA && doiB) return doiA === doiB;
+  const arxivA = normArxiv(a.arxiv);
+  const arxivB = normArxiv(b.arxiv);
+  if (arxivA && arxivB) return arxivA === arxivB;
+  const pdfA = (a.pdfSha ?? "").trim();
+  const pdfB = (b.pdfSha ?? "").trim();
+  if (pdfA && pdfB) return pdfA === pdfB;
+  const titleA = normTitle(a.title);
+  return !!titleA && titleA === normTitle(b.title);
+}
+
+/** Is the target key the same paper as the copied source (another project)? */
+export async function samePaperInProject(
+  source: CopiedQuote,
+  targetProjectId: string,
+  targetCitekey: string,
+): Promise<boolean> {
+  const [s, t] = await Promise.all([
+    call(commands.libraryPaper(source.projectId, source.citekey)),
+    call(commands.libraryPaper(targetProjectId, targetCitekey)),
+  ]);
+  if (!t.ok) return false;
+  const target = paperIdentity(t.data);
+  if (s.ok) return samePaper(paperIdentity(s.data), target);
+  return samePaper({ title: source.paperTitle }, target);
+}
+
+/**
+ * How the copied source resolves in the target project: same paper under its
+ * key, another paper under that key, or no paper with that key.
+ */
+export async function paperInProject(
+  targetProjectId: string,
+  source: CopiedQuote,
+): Promise<"same" | "other" | "missing"> {
+  if (!(await keyResolves(targetProjectId, source.citekey))) return "missing";
+  if (source.projectId === targetProjectId) return "same";
+  return (await samePaperInProject(source, targetProjectId, source.citekey)) ? "same" : "other";
 }
 
 /** Add the source paper to the target project's library. */

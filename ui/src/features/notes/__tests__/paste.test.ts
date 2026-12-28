@@ -211,6 +211,27 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     expect(activeToasts().some((t) => t.title === "Pasted as plain text" && t.meta === "This paper is not in this project’s library.")).toBe(true);
   });
 
+  it("same key in another project but another paper asks first", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      library_paper: (a) => ({
+        row: { citekey: "khan2018", title: a.projectId === "p2" ? "On Office Letters" : "Another Paper" },
+        doi: a.projectId === "p2" ? "10.1000/a" : "10.1000/b",
+        arxiv: null,
+        pdf_sha: null,
+      }),
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(document.body.textContent).toContain("This quote is from a paper in another project");
+    expect(view.state.doc.toString()).toBe("Compare with ");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+  });
+
   it("a paper from another project asks first and adds it to this project's library", async () => {
     let added = 0;
     let inTarget = false;

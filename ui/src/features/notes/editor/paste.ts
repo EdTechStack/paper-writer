@@ -31,6 +31,7 @@ import {
   findInsertedRange,
   insertPlainText,
   keyResolves,
+  paperInProject,
   toastPasteRangeLost,
   toastPlainWithoutCitation,
   trackPlainPasteKey,
@@ -78,10 +79,10 @@ async function insertNoteQuote(
   try {
     let resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
-    const exists = await keyResolves(projectId, resolved.citekey);
+    const status = await paperInProject(projectId, resolved);
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
     let plainReason: string | null = null;
-    if (!exists) {
+    if (status !== "same") {
       if (resolved.projectId === projectId) {
         plainReason = t("research.quote.notInLibrary");
       } else {

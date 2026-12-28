@@ -32,6 +32,7 @@ import {
   consumePlainPaste,
   insertPlainText,
   keyResolves,
+  paperInProject,
   replaceInsertedQuote,
   saveQuoteHighlight,
   toastPasteRangeLost,
@@ -75,10 +76,10 @@ async function insertManuscriptQuote(
   try {
     let resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
-    const exists = await keyResolves(targetProject, resolved.citekey);
+    const status = await paperInProject(targetProject, resolved);
     if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
     let plainReason: string | null = null;
-    if (!exists) {
+    if (status !== "same") {
       if (resolved.projectId === targetProject) {
         plainReason = t("research.quote.notInLibrary");
       } else {
