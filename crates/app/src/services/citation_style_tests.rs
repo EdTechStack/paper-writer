@@ -348,6 +348,33 @@ async fn latex_style_change_and_undo_emit_a_citations_refresh() {
     assert_eq!(citations(&events), 2, "undo must refresh the Citations view");
 }
 
+#[tokio::test]
+async fn biblatex_without_style_is_numeric_and_undo_removes_the_option() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+    let original = session.text("main.tex").await.unwrap().0;
+    let from = original.find("style=numeric,").expect("fixture style option");
+    session
+        .apply_edits(
+            "main.tex",
+            vec![ByteEdit { range: from..from + "style=numeric,".len(), text: String::new() }],
+            EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let without_option = session.text("main.tex").await.unwrap().0;
+    assert!(without_option.contains("\\usepackage[backend=biber,sorting=none]{biblatex}"), "{without_option}");
+    assert!(document_style(&d.state, id).await.unwrap().id == "numeric");
+
+    let change = set_style(&d.state, id, "apa").await.unwrap();
+    assert_eq!(change.old_style, "numeric");
+    let after = session.text("main.tex").await.unwrap().0;
+    assert!(after.contains("style=apa"), "{after}");
+    undo_style(&d.state, id, &change.undo_token).await.unwrap();
+    assert_eq!(session.text("main.tex").await.unwrap().0, without_option, "undo must remove style= again");
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn latex_style_failed_install_leaves_document_unchanged() {

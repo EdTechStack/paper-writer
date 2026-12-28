@@ -86,7 +86,7 @@ struct RawEdit {
 enum ConfigUndo {
     Typst { file: String, old: ConfigValue, new: ConfigValue, schema: Vec<String> },
     LatexSettings { file: String, old: String, new: String },
-    LatexPreamble { file: String, old: String, new: String },
+    LatexPreamble { file: String, old: Option<String>, new: String },
 }
 
 #[derive(Clone)]
@@ -1073,8 +1073,8 @@ async fn apply_latex(
             (old_id, ConfigUndo::LatexSettings { file: settings_path, old: old_raw, new: biblatex.style.clone() })
         } else {
             let main_text = session.text(&main_path).await?.0;
-            let old_raw = latex_tools::preamble::citation_style(&main_text).unwrap_or_else(|| "authoryear".into());
-            let old_id = biblatex_id(&old_raw);
+            let old_raw = latex_tools::preamble::citation_style(&main_text);
+            let old_id = old_raw.as_deref().map(biblatex_id).unwrap_or_else(|| biblatex_id("numeric"));
             (old_id, ConfigUndo::LatexPreamble { file: main_path, old: old_raw, new: biblatex.style.clone() })
         };
 
@@ -1241,8 +1241,16 @@ async fn config_plan(session: &WriteSession, config: &ConfigUndo, forward: bool)
         }
         ConfigUndo::LatexPreamble { file, old, new } => {
             let (text, rev) = session.text(file).await?;
-            let value = if forward { new } else { old };
-            let edits = latex_tools::preamble::set_citation_style(&text, value).map_err(AppError::invalid)?;
+            let edits = if forward {
+                latex_tools::preamble::set_citation_style(&text, new).map_err(AppError::invalid)?
+            } else {
+                match old {
+                    Some(value) => {
+                        latex_tools::preamble::set_citation_style(&text, value).map_err(AppError::invalid)?
+                    }
+                    None => latex_tools::preamble::remove_citation_style(&text).map_err(AppError::invalid)?,
+                }
+            };
             Ok(PlannedConfig {
                 file: file.clone(),
                 rev,

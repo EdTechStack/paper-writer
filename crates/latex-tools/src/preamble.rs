@@ -226,6 +226,32 @@ pub fn set_citation_style(text: &str, style: &str) -> Result<Vec<Edit>, String> 
     Ok(vec![Edit { range: options.clone(), text: items.join(",") }])
 }
 
+/// Remove the biblatex `style=` option again (Undo of a document that had none).
+pub fn remove_citation_style(text: &str) -> Result<Vec<Edit>, String> {
+    let sites = sites(text);
+    let Some(site) = sites.iter().find(|s| s.name == "usepackage" && biblatex(text, s)) else {
+        if sites.iter().any(|s| s.name == "bibliographystyle") {
+            return Err("The citation style comes from \\bibliographystyle; edit it in the source".into());
+        }
+        return Err("There is no biblatex setup to change the citation style".into());
+    };
+    let Some(options) = &site.optional else { return Ok(Vec::new()) };
+    let items: Vec<&str> = text[options.clone()].split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let kept: Vec<&str> =
+        items.iter().copied().filter(|item| item.split_once('=').map(|(k, _)| k.trim()) != Some("style")).collect();
+    if kept.len() == items.len() {
+        return Ok(Vec::new());
+    }
+    if kept.is_empty() {
+        let start = options.start.saturating_sub(1);
+        let end = options.end + 1;
+        if text.as_bytes().get(start) == Some(&b'[') && text.as_bytes().get(options.end) == Some(&b']') {
+            return Ok(vec![Edit { range: start..end, text: String::new() }]);
+        }
+    }
+    Ok(vec![Edit { range: options.clone(), text: kept.join(",") }])
+}
+
 fn is_size(item: &str) -> bool {
     item.strip_suffix("pt").is_some_and(|n| n.parse::<u32>().is_ok())
 }
@@ -407,6 +433,20 @@ mod tests {
         let out = apply_edits(&text, &set_citation_style(&text, "authoryear").unwrap());
         assert!(out.contains("style=authoryear"));
         assert_eq!(citation_style(&out).as_deref(), Some("authoryear"));
+    }
+
+    #[test]
+    fn removes_the_biblatex_style_option_again() {
+        let bare = "\\documentclass{article}\n\\usepackage[backend=biber,sorting=none]{biblatex}\n";
+        let with = apply_edits(bare, &set_citation_style(bare, "apa").unwrap());
+        assert!(with.contains("style=apa"));
+        let back = apply_edits(&with, &remove_citation_style(&with).unwrap());
+        assert_eq!(back, bare);
+        let only = "\\documentclass{article}\n\\usepackage[style=apa]{biblatex}\n";
+        assert_eq!(
+            apply_edits(only, &remove_citation_style(only).unwrap()),
+            "\\documentclass{article}\n\\usepackage{biblatex}\n"
+        );
     }
 
     #[test]
