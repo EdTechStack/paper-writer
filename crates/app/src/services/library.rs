@@ -544,7 +544,7 @@ pub async fn add_to_project_key(
     })
     .await?;
     if added {
-        ctx.lib.mark_fresh(to, &[key.clone()]);
+        ctx.lib.mark_fresh(to, std::slice::from_ref(&key));
         changed(&ctx, to, &ctx_root(state, to)?, Kind::Added, vec![key.clone()], true).await;
     }
     Ok(key)
