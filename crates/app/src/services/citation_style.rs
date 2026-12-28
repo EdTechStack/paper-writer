@@ -31,7 +31,7 @@ use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use templates::config::{ConfigDoc, ConfigValue};
 use templates::latex_config::{self, LatexTarget};
@@ -63,6 +63,32 @@ pub const MAX_CSL_BYTES: usize = 1024 * 1024;
 #[derive(Default)]
 pub struct StyleState {
     undo: Mutex<HashMap<String, UndoRecord>>,
+    gates: Mutex<HashMap<ProjectId, Arc<StyleGate>>>,
+}
+
+#[derive(Default)]
+struct StyleGate {
+    lock: tokio::sync::Mutex<()>,
+    current: Mutex<u64>,
+}
+
+impl StyleGate {
+    fn begin(&self) -> u64 {
+        let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        *current += 1;
+        *current
+    }
+
+    fn is_current(&self, request: u64) -> bool {
+        *self.current.lock().unwrap_or_else(|e| e.into_inner()) == request
+    }
+}
+
+impl StyleState {
+    fn gate(&self, project_id: ProjectId) -> Arc<StyleGate> {
+        let mut gates = self.gates.lock().unwrap_or_else(|e| e.into_inner());
+        gates.entry(project_id).or_default().clone()
+    }
 }
 
 struct UndoSpot {
@@ -130,9 +156,16 @@ struct PlannedConfig {
 
 /// Change the document style and rewrite recognised page texts in all chapters.
 pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<StyleChange> {
-    let applied = apply(state, project_id, style).await?;
+    let gate = state.style.gate(project_id);
+    let request = gate.begin();
+    let slot = gate.lock.lock().await;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
+    let applied = apply(state, project_id, style, &gate, request).await?;
     let token = applied.change.undo_token.clone();
     state.style.undo.lock().expect("style undo lock").insert(token, applied.record);
+    drop(slot);
     Ok(applied.change)
 }
 
@@ -159,6 +192,8 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
     };
     let (config, spots, style_file, raw_file) =
         record.ok_or_else(|| AppError::not_found("This change can no longer be undone"))?;
+    let gate = state.style.gate(project_id);
+    let _slot = gate.lock.lock().await;
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
 
@@ -625,7 +660,13 @@ fn own_or_builtin_name(root: &Path, id: &str) -> String {
 
 // ── Applying a style change ──────────────────────────────────────────────────
 
-async fn apply(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<Applied> {
+async fn apply(
+    state: &AppState,
+    project_id: ProjectId,
+    style: &str,
+    gate: &StyleGate,
+    request: u64,
+) -> AppResult<Applied> {
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
     let manifest = read_manifest(&root)?;
@@ -641,9 +682,12 @@ async fn apply(state: &AppState, project_id: ProjectId, style: &str) -> AppResul
     let token = ulid::Ulid::new().to_string();
     match manifest.engine.kind {
         EngineKind::Typst => {
-            apply_typst(state, project_id, &session, &root, &manifest, template.as_ref(), style, token).await
+            apply_typst(state, project_id, &session, &root, &manifest, template.as_ref(), style, token, gate, request)
+                .await
         }
-        EngineKind::Latex => apply_latex(state, project_id, &session, &manifest, template.as_ref(), style, token).await,
+        EngineKind::Latex => {
+            apply_latex(state, project_id, &session, &manifest, template.as_ref(), style, token, gate, request).await
+        }
     }
 }
 
@@ -741,6 +785,7 @@ fn spots_for(file: &str, before: &str, edits: &[RawEdit]) -> Vec<UndoSpot> {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 async fn apply_typst(
     state: &AppState,
     project_id: ProjectId,
@@ -750,6 +795,8 @@ async fn apply_typst(
     template: Option<&TemplateManifest>,
     style: &str,
     token: String,
+    gate: &StyleGate,
+    request: u64,
 ) -> AppResult<Applied> {
     let (new_id, new_value) = typst_target(root, style)?;
     let (template_text, template_rev) = session.text("template.typ").await?;
@@ -800,6 +847,9 @@ async fn apply_typst(
         }
     }
 
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     // The corrected MLA file lives in the project; remember its previous state
     // so a later failure puts it back too. Never overwrite an edited copy, and
     // remember a newly created file so Undo can remove it again.
@@ -848,6 +898,15 @@ async fn apply_typst(
                 applied = true;
                 break;
             }
+            if !gate.is_current(request) {
+                rollback_files(
+                    session,
+                    &originals,
+                    style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref())),
+                )
+                .await;
+                return Err(AppError::cancelled());
+            }
             let byte_edits: Vec<ByteEdit> =
                 edits.iter().map(|e| ByteEdit { range: e.range.clone(), text: e.text.clone() }).collect();
             match session.apply_edits_at(&file, current_rev, byte_edits, EditOrigin::FrontMatter).await {
@@ -874,6 +933,10 @@ async fn apply_typst(
         }
     }
 
+    if !gate.is_current(request) {
+        rollback_files(session, &originals, style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref()))).await;
+        return Err(AppError::cancelled());
+    }
     // Change the style in template.typ last; retry on a concurrent edit.
     let mut template_rev = template_rev;
     let mut cfg_byte_edits = cfg_byte_edits;
@@ -1074,6 +1137,7 @@ async fn style_file_update(
     Ok(None)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn apply_latex(
     state: &AppState,
     project_id: ProjectId,
@@ -1082,6 +1146,8 @@ async fn apply_latex(
     template: Option<&TemplateManifest>,
     style: &str,
     token: String,
+    gate: &StyleGate,
+    request: u64,
 ) -> AppResult<Applied> {
     let known = citation::style_by_id(style.trim())
         .ok_or_else(|| AppError::invalid("Unknown citation style").with_detail(style.to_string()))?;
@@ -1090,11 +1156,18 @@ async fn apply_latex(
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
     let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
+
+    // Package install can take minutes. Read the old style only after it, right
+    // before the edit; and if a newer choice superseded this one, write nothing.
+    ensure_latex_style_ready(state, project_id, &known).await?;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     let settings_text = session.text_opt(&settings_path).await.unwrap_or_default();
     let (old_id, config) =
         if !settings_text.is_empty() && latex_config::parse(&settings_text).text("citation-style").is_some() {
             let doc = latex_config::parse(&settings_text);
-            let old_raw = doc.text("citation-style").unwrap_or("authoryear").trim().to_string();
+            let old_raw = doc.text("citation-style").unwrap_or("numeric").trim().to_string();
             let old_id = biblatex_id(&old_raw);
             (old_id, ConfigUndo::LatexSettings { file: settings_path, old: old_raw, new: biblatex.style.clone() })
         } else {
@@ -1103,10 +1176,14 @@ async fn apply_latex(
             let old_id = old_raw.as_deref().map(biblatex_id).unwrap_or_else(|| biblatex_id("numeric"));
             (old_id, ConfigUndo::LatexPreamble { file: main_path, old: old_raw, new: biblatex.style.clone() })
         };
-
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     let plan = config_plan(session, &config, true).await?;
     let style_update = style_file_update(session, &known).await?;
-    ensure_latex_style_ready(state, project_id, &known).await?;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
 
     let mut style_orig: Vec<(String, String)> = Vec::new();
     let mut style_undo: Option<FileUndo> = None;
@@ -1157,10 +1234,24 @@ async fn apply_latex(
         }
     }
 
+    if !gate.is_current(request) {
+        rollback_files(session, &style_orig, None).await;
+        if !style_orig.is_empty() {
+            session.save(Some(TWTHESIS_FILE)).await.ok();
+        }
+        return Err(AppError::cancelled());
+    }
     if !plan.edits.is_empty() {
         let mut applied = false;
         let mut last = None;
         for attempt in 0..5 {
+            if !gate.is_current(request) {
+                rollback_files(session, &style_orig, None).await;
+                if !style_orig.is_empty() {
+                    session.save(Some(TWTHESIS_FILE)).await.ok();
+                }
+                return Err(AppError::cancelled());
+            }
             let plan_now = if attempt == 0 { plan.clone() } else { config_plan(session, &config, true).await? };
             if plan_now.edits.is_empty() {
                 applied = true;
