@@ -50,9 +50,12 @@ export function ProblemList(props: ProblemListProps) {
   const rowEls = new Map<string, HTMLElement>();
   const isActive = (d: DiagnosticDto) => (active() ?? rows()[0]?.id) === d.id;
 
+  const targetOf = (d: DiagnosticDto) => (d.path ? { path: d.path, from: d.from, to: d.to } : undefined);
+
   const jump = (d: DiagnosticDto) => {
     const pick = d.fixes.find((f) => f.action?.kind === "select-range");
-    if (pick?.action) void runStandaloneAction(props.projectId, pick.action);
+    props.onClose();
+    if (pick?.action) void runStandaloneAction(props.projectId, pick.action, targetOf(d));
     else props.onJump(d);
   };
 
@@ -121,7 +124,8 @@ export function ProblemList(props: ProblemListProps) {
                           class={s.pill}
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (fix.action) void runStandaloneAction(props.projectId, fix.action);
+                            props.onClose();
+                            if (fix.action) void runStandaloneAction(props.projectId, fix.action, targetOf(d));
                           }}
                         >
                           {fix.title}

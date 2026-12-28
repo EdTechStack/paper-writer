@@ -19,9 +19,10 @@ import { changedOf } from "~/features/history/store";
 import { relativeTime } from "~/features/projects/format";
 import { BlockMenu } from "~/features/blocks/BlockMenu";
 import { blockFieldsExtension, fieldStatus } from "~/features/blocks/insertFields";
+import { runBlockSave } from "~/features/blocks/insertActions";
 import { insertBlockIntoView } from "~/features/blocks/insert";
 import { openBlockSheet } from "~/features/blocks/seams";
-import { checkSelection, documentLanguage, refreshBlocks } from "~/features/blocks/store";
+import { refreshBlocks } from "~/features/blocks/store";
 import { openProjectSetup } from "~/features/projects/actions";
 import { SyncBanners } from "~/features/sync/Banners";
 import { call, commands, events, type Block, type DiagnosticDto, type DocExternal } from "~/ipc/client";
@@ -557,34 +558,6 @@ function Manuscript(props: { projectId: string }) {
   const newChapterLabel = () =>
     topLabel(outline.outline()?.top_level) === "Section" ? t("blocks.menu.newSection") : t("blocks.menu.newChapter");
 
-  function openAddMenu(focusSearch: boolean) {
-    if (!addAnchor()) return;
-    setAddMenu({ focusSearch });
-  }
-
-  async function saveSelectionAsBlock() {
-    const v = view();
-    const file = editorFile();
-    const sel = v?.state.selection.main;
-    // The Edit menu and ⌘K can't grey this out: say what is missing.
-    if (!v || !file || !canTarget() || !sel || sel.empty) {
-      toast.show({ title: t(v && file && canTarget() ? "blocks.menu.selectFirst" : "blocks.menu.openFileFirst"), tone: "info" });
-      return;
-    }
-    const check = await checkSelection(props.projectId, file, sel.from, sel.to);
-    if (!check) {
-      toast.show({ title: t("blocks.action.saveFailed"), tone: "error" });
-      return;
-    }
-    openBlockSheet({
-      mode: "new",
-      check,
-      projectId: props.projectId,
-      file,
-      language: documentLanguage(projectById(props.projectId)?.language ?? "en"),
-    });
-  }
-
   async function insertBlock(_file: string, block: Block): Promise<{ ok: boolean; message?: string }> {
     const v = view();
     const file = editorFile();
@@ -595,8 +568,6 @@ function Manuscript(props: { projectId: string }) {
   }
 
   onMount(() => {
-    onCleanup(registerAction("block.insert", () => openAddMenu(true)));
-    onCleanup(registerAction("block.save", () => void saveSelectionAsBlock()));
     onCleanup(registerEditorExtension("blocks.fields", (ctx) => blockFieldsExtension(ctx)));
     void refreshBlocks();
   });
@@ -654,7 +625,7 @@ function Manuscript(props: { projectId: string }) {
         figureEnabled={canTarget()}
         onNewChapter={(anchor) => newChapter(anchor)}
         onAddFigure={() => void addFigure()}
-        onSaveSelection={() => void saveSelectionAsBlock()}
+        onSaveSelection={() => void runBlockSave()}
         onEditBlock={(file, block) => openBlockSheet({ mode: "edit", block, file })}
         onInsertBlock={insertBlock}
       />

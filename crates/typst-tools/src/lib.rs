@@ -503,8 +503,8 @@ pub fn reorder_includes(main: &str, order: &[&str]) -> Vec<Edit> {
 }
 
 /// Replace the body of the first level-1 heading (keeps label and formatting).
-pub fn rename_first_heading(text: &str, title: &str) -> Vec<Edit> {
-    let Some(h) = headings(text).into_iter().find(|h| h.level == 1) else {
+pub fn rename_first_heading(text: &str, title: &str, level: u8) -> Vec<Edit> {
+    let Some(h) = headings(text).into_iter().find(|h| h.level == level) else {
         return Vec::new();
     };
     let mut new = escape_markup(title.trim());

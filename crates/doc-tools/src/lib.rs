@@ -295,10 +295,11 @@ pub fn reorder_includes(lang: Lang, main: &str, order: &[&str]) -> Vec<Edit> {
     }
 }
 
-/// Replace the body of the first level-1 heading.
-pub fn rename_first_heading(lang: Lang, text: &str, title: &str) -> Vec<Edit> {
+/// Replace the body of the first heading at the document's top level
+/// (`level` 1 = `=`, 2 = `==`; LaTeX keeps its own sectioning rule).
+pub fn rename_first_heading(lang: Lang, text: &str, title: &str, level: u8) -> Vec<Edit> {
     match lang {
-        Lang::Typst => typst_tools::rename_first_heading(text, title).into_iter().map(Edit::from).collect(),
+        Lang::Typst => typst_tools::rename_first_heading(text, title, level).into_iter().map(Edit::from).collect(),
         Lang::Latex => latex_tools::rename_first_heading(text, title).into_iter().map(Edit::from).collect(),
     }
 }

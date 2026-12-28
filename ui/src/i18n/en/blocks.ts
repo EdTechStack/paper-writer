@@ -123,4 +123,5 @@ export const blocks = {
 
   "blocks.action.saveFailed": "Couldn’t save the block",
   "blocks.action.insertFailed": "Couldn’t insert the block",
+  "blocks.action.readOnly": "This project is read-only",
 };
