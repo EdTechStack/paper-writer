@@ -20,7 +20,7 @@
 
   ReadRegStr $2 HKCU "Software\Microsoft\Edge\NativeMessagingHosts\io.github.edtechstack.paperwriter" ""
   StrCpy $2 $2 $1
-  StrCmpI $2 $0 0 edge_keep
+  StrCmp $2 $0 0 edge_keep
     DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\io.github.edtechstack.paperwriter"
   edge_keep:
 

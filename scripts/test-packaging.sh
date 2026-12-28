@@ -59,5 +59,12 @@ hook = (root / "crates/app/windows/nsis-hooks.nsh").read_text()
 assert "NSIS_HOOK_POSTUNINSTALL" in hook
 assert hook.count("NativeMessagingHosts\\io.github.edtechstack.paperwriter") >= 2
 assert "io.github.edtechstack.paperwriter\\" in hook
+assert "StrCmpI" not in hook, "NSIS has no StrCmpI command; use StrCmp (case-insensitive)"
+assert hook.count("StrCmp ") == 2, "both browser keys must check the data folder prefix"
+
+linux = json.loads((root / "crates/app/tauri.linux.conf.json").read_text())
+rpm = linux["bundle"]["linux"]["rpm"]
+assert rpm.get("postRemoveScript") == "linux/rpm-post-remove.sh"
+assert (root / "crates/app" / rpm["postRemoveScript"]).is_file()
 print("packaging checks ok")
 PY

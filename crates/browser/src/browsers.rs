@@ -665,7 +665,8 @@ mod tests {
     #[test]
     fn xdg_config_home_is_respected_like_chrome() {
         let home = Path::new("/home/lena");
-        assert_eq!(config_home(Platform::Linux, home, Some(OsStr::new("/xdg/config"))), Path::new("/xdg/config"));
+        let absolute = if cfg!(windows) { r"C:\xdg\config" } else { "/xdg/config" };
+        assert_eq!(config_home(Platform::Linux, home, Some(OsStr::new(absolute))), Path::new(absolute));
         assert_eq!(
             config_home(Platform::Linux, home, Some(OsStr::new("relative/config"))),
             home.join(".config"),
