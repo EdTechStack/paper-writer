@@ -597,7 +597,7 @@ describe("session: concurrency, page change, closed tabs, helper gone", () => {
     await session.whenIdle();
     const failed = session.state.view;
     expect(failed.kind).toBe("failed");
-    if (failed.kind === "failed") expect(failed.message).toContain("Open Paper Writer");
+    if (failed.kind === "failed") expect(failed.message).toBe("Open Paper Writer once, then try again.");
     expect(session.state.app).toBe("not-found");
     expect(helper.saves).toHaveLength(1);
     const itemId = helper.saves[0]?.request.item as string;
