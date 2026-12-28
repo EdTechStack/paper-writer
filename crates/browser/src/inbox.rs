@@ -81,6 +81,16 @@ fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+/// Request ids sort in the order they were made, also within one millisecond: a save and
+/// its undo must not change places.
+fn next_request_id() -> String {
+    static LAST: std::sync::Mutex<ulid::Ulid> = std::sync::Mutex::new(ulid::Ulid::nil());
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let fresh = ulid::Ulid::new();
+    *last = if fresh > *last { fresh } else { last.increment().unwrap_or(fresh) };
+    last.to_string()
+}
+
 enum RequestRead {
     Ok(InboxRequest),
     Missing,
@@ -153,7 +163,7 @@ impl Inbox {
         let result = (|| {
             write(&dir.join("request.json"), request)?;
             std::fs::create_dir_all(self.folder())?;
-            let id = ulid::Ulid::new().to_string();
+            let id = next_request_id();
             fsutil::rename(&dir, self.folder().join(&id))?;
             Ok(id)
         })();
@@ -399,6 +409,12 @@ mod tests {
         let held = t.join().unwrap().expect("retry after the helper's look succeeds");
         assert!(inbox.app_running());
         drop(held);
+    }
+
+    #[test]
+    fn requests_made_at_once_keep_their_order() {
+        let ids: Vec<String> = (0..2000).map(|_| next_request_id()).collect();
+        assert!(ids.windows(2).all(|w| w[0] < w[1]));
     }
 
     #[test]

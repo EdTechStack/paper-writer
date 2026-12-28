@@ -1785,10 +1785,10 @@ mod tests {
         added.outcome = Some(Outcome::Added);
         inbox.write_result(&added).unwrap();
         inbox.finish(&save_id).unwrap();
+        // The Undo replaced the Save's watcher: its last answer is "waiting", or already the result.
         let save_reply = client.expect(Duration::from_secs(2));
         assert_eq!(save_reply.re, 1);
-        assert_eq!(item_phase(&save_reply), Some(Phase::Done));
-        assert_eq!(item_state(&save_reply).unwrap().outcome, Some(Outcome::Added));
+        assert!(matches!(item_phase(&save_reply), Some(Phase::Done | Phase::Waiting)), "{save_reply:?}");
         assert!(
             client.next(Duration::from_millis(450)).is_none(),
             "the waiting Undo must not take the Save's done/added as its answer"
@@ -1980,8 +1980,10 @@ mod tests {
         inbox.write_result(&ItemState::new(&item, Phase::Done)).unwrap();
         let save_id = inbox.waiting()[0].id.clone();
         inbox.finish(&save_id).unwrap();
+        // The Undo replaced the Save's watcher: its last answer is "waiting", or already the result.
         let reply = client.expect(Duration::from_secs(2));
-        assert!(matches!(reply.body, ReplyBody::Item(ref state) if state.phase == Phase::Done));
+        assert_eq!(reply.re, 1);
+        assert!(matches!(item_phase(&reply), Some(Phase::Done | Phase::Waiting)), "{reply:?}");
         drop(running);
         inbox.finish(&undo_id).unwrap();
         client.close().unwrap();
