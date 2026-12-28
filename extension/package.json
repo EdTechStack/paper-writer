@@ -1,7 +1,6 @@
 {
   "name": "paper-writer-extension",
   "private": true,
-  "version": "0.10.0",
   "description": "Paper Writer browser extension",
   "license": "MIT OR Apache-2.0",
   "type": "module",

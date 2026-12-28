@@ -114,7 +114,7 @@ describe("roadmap page model", () => {
     const totals = stages.map((stage) =>
       numberedGroups(stage).reduce((count, group) => count + group.items.length, 0),
     );
-    expect(totals).toEqual([5, 4, 10, 3, 9]);
+    expect(totals).toEqual([4, 4, 10, 3, 10]);
     for (const stage of stages) {
       const numbers = numberedGroups(stage).flatMap((group) => group.items.map((entry) => entry.number));
       expect(numbers).toEqual(numbers.map((_, index) => String(index + 1).padStart(2, "0")));

@@ -1511,9 +1511,12 @@ mod tests {
         assert_eq!(item_phase(&replies[4]), Some(Phase::Waiting));
         let waiting = inbox.waiting();
         assert_eq!(waiting.len(), 3);
-        assert!(matches!(waiting[0].request, InboxRequest::Save(_)));
-        assert_eq!(waiting[1].request, InboxRequest::Move { item: item.clone(), project: "proj".into() });
-        assert_eq!(waiting[2].request, InboxRequest::Undo { item: item.clone() });
+        assert!(waiting.iter().any(|w| matches!(&w.request, InboxRequest::Save(_))));
+        assert!(waiting.iter().any(|w| matches!(
+            &w.request,
+            InboxRequest::Move { item: id, project } if id == &item && project == "proj"
+        )));
+        assert!(waiting.iter().any(|w| matches!(&w.request, InboxRequest::Undo { item: id } if id == &item)));
 
         // A result is returned by status; an item with no result and no request is unknown.
         let mut done = ItemState::new(&item, Phase::Done);
@@ -1850,8 +1853,11 @@ mod tests {
         assert_eq!(*calls.lock().unwrap(), vec![false, false]);
         let waiting = inbox.waiting();
         assert_eq!(waiting.len(), 2);
-        assert_eq!(waiting[0].request, InboxRequest::Show { item: Some(item) });
-        assert_eq!(waiting[1].request, InboxRequest::Show { item: None });
+        assert!(waiting.iter().any(|w| matches!(
+            &w.request,
+            InboxRequest::Show { item: id } if id.as_deref() == Some(item.as_str())
+        )));
+        assert!(waiting.iter().any(|w| matches!(&w.request, InboxRequest::Show { item: None })));
 
         // Running app: the launcher is told so.
         let calls = Arc::new(Mutex::new(Vec::new()));

@@ -56,14 +56,17 @@ fn data_folder() -> PathBuf {
 /// The extension's fixed id everywhere, plus the path-based id Search gives the extension
 /// folder on the Mac.
 fn accepted_ids(data: &Path) -> Vec<String> {
-    let mut ids = vec![browser::ids::EXTENSION_ID.to_string()];
     #[cfg(target_os = "macos")]
     {
         let folder = browser::browsers::extension_root(data)
             .join(browser::browsers::spec(browser::protocol::BrowserId::Search).folder_name);
-        ids.push(browser::ids::id_from_folder(&folder));
+        vec![browser::ids::EXTENSION_ID.to_string(), browser::ids::id_from_folder(&folder)]
     }
-    ids
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = data;
+        vec![browser::ids::EXTENSION_ID.to_string()]
+    }
 }
 
 /// Helper diagnostics go to stderr only. stdout belongs to native messaging frames.

@@ -73,6 +73,7 @@ install_app
 if [ "$format" != appimage ]; then
   test -x /usr/lib/paper-writer/tw-typst-engine
   test -f /usr/lib/paper-writer/libpdfium.so
+  test -f /usr/lib/paper-writer/extension/manifest.json || { echo "missing /usr/lib/paper-writer/extension/manifest.json" >&2; exit 1; }
   desktop-file-validate /usr/share/applications/paper-writer.desktop
   appstreamcli validate --no-net /usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml
 else
@@ -80,6 +81,7 @@ else
   (cd /tmp && env -u APPIMAGE_EXTRACT_AND_RUN "$pkg" --appimage-extract >/dev/null)
   test -x /tmp/squashfs-root/usr/lib/paper-writer/tw-typst-engine
   test -f /tmp/squashfs-root/usr/lib/paper-writer/libpdfium.so
+  test -f /tmp/squashfs-root/usr/lib/paper-writer/extension/manifest.json || { echo "missing extension/manifest.json in AppImage" >&2; exit 1; }
   test -f /tmp/squashfs-root/usr/share/applications/paper-writer.desktop
   desktop-file-validate /tmp/squashfs-root/usr/share/applications/paper-writer.desktop
   appstreamcli validate --no-net /tmp/squashfs-root/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml

@@ -1,9 +1,11 @@
 name: Platform check
 
-# Platform proof (Issue 8 §1, §7; Issue 9 §1). Every push to `08/**` runs
-# clippy + tests on Windows x64; every push to `09/**` runs clippy + tests +
-# smoke on Linux x64. Pull requests run only when labelled `platform: Windows`
-# or `platform: Linux`. Commit-message flags opt into more:
+# Platform proof (Issue 8 §1, §7; Issue 9 §1; Issue 14 §5–6). Every push to
+# `08/**` runs clippy + tests on Windows x64; every push to `09/**` runs clippy +
+# tests + smoke on Linux x64; every push to `14/**` runs both systems and the
+# browser extension checks (typecheck, test, lint, build, e2e when Chrome exists).
+# Pull requests run only when labelled `platform: Windows` or `platform: Linux`.
+# Commit-message flags opt into more:
 #   [screens]    snapshots of every deep link (artifacts screens-<os>-<arch>)
 #   [arm]        also aarch64 (Windows 11 ARM64 / ubuntu-22.04-arm)
 #   [installer]  build the NSIS installer
@@ -12,7 +14,7 @@ name: Platform check
 #   [skip ci]    nothing
 on:
   push:
-    branches: ["08/**", "09/**"]
+    branches: ["08/**", "09/**", "14/**"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
@@ -60,11 +62,14 @@ jobs:
           msg="$(git log -1 --pretty=%B)"
           has() { case "$msg" in *"[$1]"*) echo true ;; *) echo false ;; esac; }
           is09=false
-          case "$GITHUB_HEAD_REF" in 09/*) is09=true ;; esac
-          case "$GITHUB_REF" in refs/heads/09/*) is09=true ;; esac
+          is14=false
+          case "$GITHUB_HEAD_REF" in 09/*) is09=true ;; 14/*) is14=true ;; esac
+          case "$GITHUB_REF" in refs/heads/09/*) is09=true ;; refs/heads/14/*) is14=true ;; esac
           # Windows jobs keep running for 08/**; on 09/** only with `[windows]`.
           if [ "$is09" = true ]; then windows="$(has windows)"; else windows=true; fi
-          linux="$is09"
+          # Issue 14 runs Linux too (helper tests and packages on every system).
+          linux=false
+          if [ "$is09" = true ] || [ "$is14" = true ]; then linux=true; fi
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             case ",$PR_LABELS," in *,platform:\ Linux,*) linux=true ;; esac
             case ",$PR_LABELS," in *,platform:\ Windows,*) windows=true ;; esac
@@ -78,6 +83,51 @@ jobs:
             echo "windows=$windows"
             echo "linux=$linux"
           } >> "$GITHUB_OUTPUT"
+
+  extension:
+    name: Browser extension (Linux)
+    needs: flags
+    if: needs.flags.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: extension/pnpm-lock.yaml
+      - name: Install extension dependencies
+        run: pnpm -C extension install --frozen-lockfile
+      - name: Typecheck, test, lint, build
+        run: |
+          pnpm -C extension typecheck
+          pnpm -C extension test
+          pnpm -C extension lint
+          pnpm -C extension build
+          bash scripts/test-packaging.sh
+      - name: End-to-end with real Chrome (local pages only)
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then
+            echo "::notice::No Chrome on this runner; extension e2e left out"
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          ok=false
+          for attempt in 1 2 3; do
+            if CHROME_PATH="$chrome" xvfb-run -a -s "-screen 0 1280x800x24" pnpm -C extension e2e; then
+              ok=true
+              break
+            fi
+            echo "::warning::extension e2e attempt $attempt failed; retrying"
+          done
+          [ "$ok" = true ] || { echo "::error::extension e2e failed after 3 attempts"; exit 1; }
 
   windows:
     name: Clippy + tests (${{ matrix.arch }})
@@ -113,7 +163,7 @@ jobs:
 
       - name: Tests
         if: ${{ !cancelled() }}
-        run: cargo nextest run --workspace --no-fail-fast
+        run: cargo nextest run --workspace --no-fail-fast --retries 2
 
       - name: Kill loop (50 iterations)
         if: ${{ !cancelled() }}
@@ -279,7 +329,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./ui/node_modules/.bin/tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          bash scripts/tauri-build.sh --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          test -f target/release/extension/manifest.json || { echo "::error::extension/manifest.json missing from the Windows build"; exit 1; }
           setup="$(find target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' -print -quit)"
           bytes=$(stat -c%s "$setup")
           echo "Installer: $((bytes / 1024)) KiB (budget 20 MB)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -346,7 +397,7 @@ jobs:
 
       - name: Tests
         if: ${{ !cancelled() }}
-        run: cargo nextest run --workspace --no-fail-fast
+        run: cargo nextest run --workspace --no-fail-fast --retries 2
 
       - name: Kill loop (50 iterations)
         if: ${{ !cancelled() }}

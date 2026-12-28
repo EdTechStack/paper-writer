@@ -16,6 +16,7 @@ You can add a paper in several ways:
 - **Paste** a DOI, an arXiv link, a doi.org link, BibTeX text or a PDF from Finder. Press **⌘V** in the library.
 - Click **+ Add Paper** and paste a DOI, arXiv link, DOI link or title. Paper Writer looks it up, finds an open-access PDF when one exists and shows the result before you add it. Press **⌘↩** to add.
 - Use **Import BibTeX file…**, **Choose PDFs…** or **Import from Zotero…** from the Add Paper sheet.
+- Save the paper you are looking at in Chrome, Edge or Search with the browser extension. See [Save papers from your browser](browser.md).
 - Press **⇧⌘A** anywhere to open **Add Paper** quickly.
 
 Metadata is read from the PDF first. DOI and arXiv ids are detected; online lookups to Crossref, arXiv, Unpaywall and Semantic Scholar fill in title, authors, year, venue and pages. Lookups only run when you start an import or fix a paper, never in the background. Offline, the PDF is added with what the file contains and Paper Writer looks it up again later.

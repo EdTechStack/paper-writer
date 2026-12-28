@@ -30,10 +30,25 @@ Run $setup "/S"
 $exe = Join-Path $app "paper-writer.exe"
 Assert (Test-Path $exe) "installed for this user only, in $app"
 Assert (Test-Path (Join-Path $app "pdfium.dll")) "PDFium sits next to the app"
+Assert (Test-Path (Join-Path $app "extension\manifest.json")) "browser extension sits in the app's resources"
 Assert (Test-Path $shortcut) "Start menu entry"
 Assert (Test-Path $uninstallKey) "listed in Settings > Apps"
 $installed = Get-ChildItem $app -Recurse -File | Measure-Object Length -Sum
 Write-Host ("installed size: {0:N1} MB, {1} files" -f ($installed.Sum / 1MB), $installed.Count)
+
+# A connected browser left a registry value into our data folder. Another program's
+# value with the same name must stay.
+$chromeKey = "HKCU:\Software\Google\Chrome\NativeMessagingHosts\io.github.edtechstack.paperwriter"
+$edgeKey = "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\io.github.edtechstack.paperwriter"
+New-Item -Force -Path $chromeKey | Out-Null
+Set-Item -Path $chromeKey -Value (Join-Path $data "browser\io.github.edtechstack.paperwriter.json")
+New-Item -Force -Path $edgeKey | Out-Null
+Set-Item -Path $edgeKey -Value "C:\Program Files\Other\registration.json"
+$registration = Join-Path $data "browser\io.github.edtechstack.paperwriter.json"
+$extensionCopy = Join-Path $data "browser\extension\Paper Writer for Chrome\manifest.json"
+foreach ($file in $registration, $extensionCopy) {
+  New-Item -ItemType File -Force -Path $file -Value "ours" | Out-Null
+}
 
 $env:TW_DEMO_DIR = Join-Path $env:RUNNER_TEMP "installed-smoke"
 # The app has no console of its own, so its words go to files.
@@ -54,6 +69,11 @@ Run (Join-Path $app "uninstall.exe") "/S"
 for ($i = 0; $i -lt 60 -and (Test-Path $exe); $i++) { Start-Sleep -Milliseconds 500 }
 Assert (-not (Test-Path $exe)) "app removed"
 Assert (-not (Test-Path $shortcut)) "Start menu entry removed"
+Assert (-not (Test-Path $chromeKey)) "Chrome registration removed when it points into our data folder"
+Assert (Test-Path $edgeKey) "another program's Edge registration stays"
+Assert (-not (Test-Path $registration)) "browser registration file removed"
+Assert (-not (Test-Path $extensionCopy)) "copied extension removed"
+Remove-Item -Recurse -Force "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\io.github.edtechstack.paperwriter" -ErrorAction SilentlyContinue
 foreach ($file in $project, $settings) {
   Assert ((Get-Content -Raw $file) -eq "mine") "kept: $file"
 }

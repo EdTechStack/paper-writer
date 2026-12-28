@@ -6,6 +6,12 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Save papers from your browser: a browser extension for Chrome, Edge and Search (macOS) saves the
+  paper you are looking at with its PDF and BibTeX, with setup in three steps. It reads the page
+  only while its panel is open and hands papers only to the app on this computer.
+
 ### Security
 
 - Linux: a D-Bus message with an unknown header field can no longer cut the app off from your keyring
