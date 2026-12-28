@@ -4,11 +4,18 @@
  * `project_settings_update`. Every save carries the id of the page that
  * started it, so switching projects mid-save never writes another project and
  * never paints one project's answer over the other.
+ *
+ * Staleness (review fix A2/A3): the cached value shows at once, but every page
+ * mount and every `projects://changed` re-reads Rust. With two saves in flight
+ * an older answer paints nothing; the newest answer paints its data; when the
+ * newest save fails the page re-reads Rust and falls back to the last value
+ * Rust confirmed.
  */
 import { createStore } from "solid-js/store";
 import {
   call,
   commands,
+  events,
   type AppError,
   type ProjectSettingChange,
   type ProjectSettings,
@@ -20,9 +27,15 @@ import { projectById, refetchProjects, type ProjectsState } from "~/shell/stores
 type Entry = { data: ProjectSettings | null; error: AppError | null; loading: boolean };
 
 const [entries, setEntries] = createStore<Record<string, Entry>>({});
-const seq: Record<string, number> = {};
+const confirmed: Record<string, ProjectSettings | null> = {};
+const writeSeq: Record<string, number> = {};
+const readSeq: Record<string, number> = {};
+const pendingWrites: Record<string, number> = {};
 
 export type ProjectSettingsEntry = Entry;
+
+const copy = (p: ProjectSettings | null | undefined): ProjectSettings | null =>
+  p ? { ...p, spell_languages: p.spell_languages ? [...p.spell_languages] : null } : null;
 
 /** The open project (project or reader route); null on All Projects, onboarding, … */
 export function openProjectId(): string | null {
@@ -43,19 +56,28 @@ export function projectSettingsOf(id: string | null | undefined): ProjectSetting
   return id ? (entries[id]?.data ?? null) : null;
 }
 
-/** Load one project's settings (once, unless `force`). */
-export async function loadProjectSettings(id: string | null | undefined, force = false): Promise<ProjectSettings | null> {
+/**
+ * Keep showing the cached value at once, then always re-read Rust. A read
+ * never paints over a save that is in flight or over a newer read.
+ */
+export async function loadProjectSettings(id: string | null | undefined, _force = false): Promise<ProjectSettings | null> {
   if (!id) return null;
   const cur = entries[id];
-  if (!force && cur?.data) return cur.data;
-  if (!force && cur?.loading) return cur.data ?? null;
+  const read = (readSeq[id] = (readSeq[id] ?? 0) + 1);
   setEntries(id, { data: cur?.data ?? null, error: null, loading: true });
   const r = await call(commands.projectSettingsGet(id));
+  const pending = (pendingWrites[id] ?? 0) > 0;
+  const latestRead = (readSeq[id] ?? 0) === read;
   if (r.ok) {
-    setEntries(id, { data: r.data, error: null, loading: false });
+    if (!pending && latestRead) {
+      confirmed[id] = copy(r.data);
+      setEntries(id, { data: copy(r.data), error: null, loading: false });
+    }
     return r.data;
   }
-  setEntries(id, { data: cur?.data ?? null, error: r.error, loading: false });
+  if (!pending && latestRead) {
+    setEntries(id, { data: cur?.data ?? null, error: r.error, loading: false });
+  }
   return cur?.data ?? null;
 }
 
@@ -81,41 +103,79 @@ export function applyProjectChange(prev: ProjectSettings, change: ProjectSetting
 
 /**
  * Save one change of project `projectId` (captured by the caller). The page
- * keeps showing the old value until this returns; on failure the old value
- * comes back and `onError` gets the reason.
+ * shows the optimistic value until this returns; on failure it re-reads Rust
+ * (or the last confirmed value) and `onError` gets the reason.
  */
 export async function updateProjectSetting(
   projectId: string,
   change: ProjectSettingChange,
   onError?: (e: AppError) => void,
 ): Promise<Result<ProjectSettings>> {
-  // Snapshot before the optimistic write: store proxies follow the live object.
-  const prev = entries[projectId]?.data ? { ...entries[projectId]!.data! } : null;
-  const mine = (seq[projectId] = (seq[projectId] ?? 0) + 1);
-  if (prev) setEntries(projectId, "data", applyProjectChange(prev, change));
-  const r = await call(commands.projectSettingsUpdate(projectId, change));
+  const current = entries[projectId]?.data;
+  const mine = (writeSeq[projectId] = (writeSeq[projectId] ?? 0) + 1);
+  pendingWrites[projectId] = (pendingWrites[projectId] ?? 0) + 1;
+  if (current) setEntries(projectId, "data", applyProjectChange(copy(current)!, change));
+  let r: Result<ProjectSettings>;
+  try {
+    r = await call(commands.projectSettingsUpdate(projectId, change));
+  } finally {
+    pendingWrites[projectId] = Math.max(0, (pendingWrites[projectId] ?? 1) - 1);
+  }
+  const latest = () => (writeSeq[projectId] ?? 0) === mine;
   if (r.ok) {
-    if ((seq[projectId] ?? 0) === mine) {
-      setEntries(projectId, { data: r.data, error: null, loading: false });
-    } else {
-      // A newer save is in flight; the server answer for this one is older.
-      void loadProjectSettings(projectId, true);
-    }
-    // Due date, kind and status show on All Projects at once.
-    if (change.setting === "due" || change.setting === "kind" || change.setting === "status") {
-      void refetchProjects();
+    // Only the newest save paints its answer; an older answer paints nothing.
+    if (latest()) {
+      confirmed[projectId] = copy(r.data);
+      setEntries(projectId, { data: copy(r.data), error: null, loading: false });
+      // Due date, kind and status show on All Projects at once.
+      if (change.setting === "due" || change.setting === "kind" || change.setting === "status") {
+        void refetchProjects();
+      }
     }
     return r;
   }
-  if ((seq[projectId] ?? 0) === mine && prev) setEntries(projectId, "data", prev);
   onError?.(r.error);
+  if (latest()) {
+    // The newest save failed: ask Rust what is true now instead of guessing
+    // from an optimistic value that may include another failed save.
+    const fresh = await call(commands.projectSettingsGet(projectId));
+    if (latest()) {
+      if (fresh.ok) {
+        confirmed[projectId] = copy(fresh.data);
+        setEntries(projectId, { data: copy(fresh.data), error: null, loading: false });
+      } else {
+        const fallback = copy(confirmed[projectId] ?? null);
+        setEntries(projectId, { data: fallback, error: fresh.error, loading: false });
+      }
+    }
+  }
   return r;
+}
+
+/** Re-read the open project's settings whenever `projects://changed` fires. */
+export function onProjectsChanged(callback: () => void): () => void {
+  let unlisten: (() => void) | undefined;
+  let stopped = false;
+  void events.projectsChanged
+    .listen(() => callback())
+    .then((un) => {
+      if (stopped) un();
+      else unlisten = un;
+    })
+    .catch(() => {});
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
 }
 
 /** Test hook. */
 export function resetProjectSettingsForTests() {
   for (const key of Object.keys(entries)) setEntries(key, undefined as unknown as Entry);
-  for (const key of Object.keys(seq)) delete seq[key];
+  for (const key of Object.keys(confirmed)) delete confirmed[key];
+  for (const key of Object.keys(writeSeq)) delete writeSeq[key];
+  for (const key of Object.keys(readSeq)) delete readSeq[key];
+  for (const key of Object.keys(pendingWrites)) delete pendingWrites[key];
 }
 
 /** The project summary for a project page (also used for its short name). */

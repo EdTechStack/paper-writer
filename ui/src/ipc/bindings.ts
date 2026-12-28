@@ -815,6 +815,8 @@ export type Bootstrap = {
 	platform: string,
 	/**  Where new projects go without a choice in Settings, as people read it ("~/Thesis"). */
 	default_folder: string,
+	/**  Typst version a new project starts with (`tw_core::project::DEFAULT_TYPST_VERSION`). */
+	default_typst_version: string,
 };
 
 /**  Cached first-paint data of the last run (write-after-paint, read-next-launch). */

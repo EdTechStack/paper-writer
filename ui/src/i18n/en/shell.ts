@@ -494,8 +494,7 @@ export const shell = {
   "shell.settings.newProjects.engine": "Writing engine",
   "shell.settings.newProjects.engineHint": "You can pick the other one in New Project.",
   "shell.settings.newProjects.typstVersion": "Typst version",
-  "shell.settings.newProjects.typstFixed":
-    "New projects use the Typst version that comes with Paper Writer. To pin another version, open a project and change it under This project › Writing.",
+  "shell.settings.newProjects.typstHint": "Comes with Paper Writer. Each project keeps its own.",
   "shell.settings.newProjects.citationStyle": "Citation style",
   "shell.settings.newProjects.backup": "Back up to GitHub",
   "shell.settings.newProjects.backupHint": "Each new project gets its own private repository.",
@@ -550,6 +549,7 @@ export const shell = {
   "shell.settings.writing.latexCompiler": "LaTeX compiler",
   "shell.settings.writing.typstVersion": "Typst version",
   "shell.settings.writing.latexHint": "{compiler}. Set in Document Settings, beside the preview.",
+  "shell.settings.writing.latexHintPlain": "Set in Document Settings, beside the preview.",
   "shell.settings.writing.typstHint": "Pinned, so the PDF never shifts between computers.",
   "shell.settings.writing.change": "Change",
   "shell.settings.backup.unavailable": "Backup isn’t available",

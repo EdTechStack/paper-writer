@@ -3,22 +3,19 @@
  * for a new project. "Existing projects don’t change." Values live where
  * settings-core says: folder, engine and backup in `settings.toml`, writing
  * language in `profile.toml`, citation style in `settings.toml [citations]`,
- * Typst version = the bundled default (constant, read-only).
+ * Typst version = the bundled default from the Rust bootstrap (read-only).
  */
 import { createResource, createSignal, Show } from "solid-js";
-import { Button, Popover, SegmentedControl, Select, Toggle } from "~/components";
+import { Button, SegmentedControl, Select, Toggle } from "~/components";
 import { inTauri, type EngineKind, type Profile, type WritingLanguage } from "~/ipc/client";
 import { defaultFolder } from "~/lib/paths";
+import { bootstrap } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, patchGeneral, profileDoc, settingsDoc, updateProfile, updateSettings } from "../store";
 import { patchCitations, STYLES } from "./Citations";
 import { pickFolder, tildify } from "./General";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
-import p from "./Project.module.css";
-
-/** Mirrors `tw_core::project::DEFAULT_TYPST_VERSION` (settings-core report). */
-export const DEFAULT_TYPST_VERSION = "0.15.1";
 
 async function homeDir(): Promise<string | undefined> {
   if (!inTauri) return undefined;
@@ -28,8 +25,6 @@ async function homeDir(): Promise<string | undefined> {
 
 export function NewProjectsPane() {
   const [home] = createResource(homeDir);
-  const [versionOpen, setVersionOpen] = createSignal(false);
-  let versionTrigger!: HTMLButtonElement;
   const general = () => settingsDoc().general ?? {};
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
   const setError = (key: string, msg: string | null) => setErrors((e) => ({ ...e, [key]: msg }));
@@ -117,35 +112,9 @@ export function NewProjectsPane() {
       />
       <SRow
         title={t("shell.settings.newProjects.typstVersion")}
+        subtitle={t("shell.settings.newProjects.typstHint")}
         keywords="typst version engine compiler default"
-        control={
-          <div class={s.controls}>
-            <span class={s.muted}>{DEFAULT_TYPST_VERSION}</span>
-            <Button
-              ref={(el) => (versionTrigger = el)}
-              variant="link"
-              aria-haspopup="dialog"
-              aria-expanded={versionOpen()}
-              onClick={() => setVersionOpen((v) => !v)}
-            >
-              {t("shell.settings.editor.change")}
-            </Button>
-            <Popover
-              open={versionOpen()}
-              onClose={() => setVersionOpen(false)}
-              anchor={versionTrigger}
-              placement="bottom-end"
-              offset={6}
-              width={300}
-              material="glass"
-              role="dialog"
-              label={t("shell.settings.newProjects.typstVersion")}
-              autoFocus
-            >
-              <p class={p.note}>{t("shell.settings.newProjects.typstFixed")}</p>
-            </Popover>
-          </div>
-        }
+        control={<span class={s.muted}>{bootstrap()?.default_typst_version ?? ""}</span>}
       />
       <SRow
         title={t("shell.settings.newProjects.citationStyle")}

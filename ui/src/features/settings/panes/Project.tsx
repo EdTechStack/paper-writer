@@ -5,11 +5,12 @@
  * and rolls back with an inline error. Kind changes only the label and length
  * hint, never the template or text.
  */
-import { createEffect, createResource, createSignal, on, Show } from "solid-js";
+import { createEffect, createResource, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { Button, Popover, Select } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { inTauri } from "~/ipc/client";
 import { DatePicker } from "~/features/frontmatter/DatePicker";
+import { toLocalIsoDate } from "~/features/frontmatter/model";
 import { revealProject } from "~/features/projects/actions";
 import { KIND_LABEL } from "~/lib/format";
 import { router } from "~/shell/router";
@@ -20,6 +21,7 @@ import { SRow, SSection } from "../SettingsSearch";
 import { errorText } from "../store";
 import {
   loadProjectSettings,
+  onProjectsChanged,
   openProjectId,
   projectSettingsEntry,
   projectSettingsOf,
@@ -71,10 +73,6 @@ async function homeDir(): Promise<string | undefined> {
   return homeDir().catch(() => undefined);
 }
 
-function todayIso(): string {
-  return now().toISOString().slice(0, 10);
-}
-
 export function ProjectPane() {
   const id = () => openProjectId();
   const summary = () => projectSummaryFor(id());
@@ -84,7 +82,15 @@ export function ProjectPane() {
   const broken = () => !data() && !!entry()?.error;
 
   createEffect(on(id, (pid) => void loadProjectSettings(pid), { defer: false }));
-  useScreenReady(() => !id() || readOnly() || !!data() || broken());
+  onMount(() =>
+    onCleanup(
+      onProjectsChanged(() => {
+        const pid = id();
+        if (pid) void loadProjectSettings(pid);
+      }),
+    ),
+  );
+  useScreenReady(() => !id() || readOnly() || broken() || (!!data() && !entry()?.loading));
 
   const [home] = createResource(homeDir);
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
@@ -381,7 +387,7 @@ export function ProjectPane() {
 
 /** The 20I-notes calendar: month grid + "No due date" and "Today". */
 export function DueCalendar(props: { value: string | null; onPick: (iso: string | null) => void }) {
-  const today = todayIso();
+  const today = toLocalIsoDate(now());
   return (
     <div class={p.calWrap}>
       <DatePicker value={props.value ?? ""} today={today} onPick={(iso) => props.onPick(iso)} />

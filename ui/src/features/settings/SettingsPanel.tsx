@@ -219,6 +219,10 @@ export function SettingsPanel(props: SlotContentProps<string>) {
     nav ? [...nav.querySelectorAll<HTMLButtonElement>("button[data-settings-nav]:not(:disabled)")] : [];
 
   const onNavKeyDown = (e: KeyboardEvent) => {
+    // Keys typed in the search field belong to the text (only its ArrowDown
+    // jumps to the first page, handled by bindSearch). The nav only moves
+    // focus when a page button itself has focus.
+    if (!(e.target instanceof HTMLElement) || !e.target.closest("button[data-settings-nav]")) return;
     const items = navItems();
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
     const last = items.length - 1;

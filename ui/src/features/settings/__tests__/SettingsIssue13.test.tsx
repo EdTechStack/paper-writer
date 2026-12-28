@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type {
   ProjectSettingChange,
@@ -13,9 +14,15 @@ import { router } from "~/shell/router";
 import { setBootstrapForTests, setProjectsForTests } from "~/shell/stores";
 import { SettingsPanel } from "../SettingsPanel";
 import { NewProjectsPane } from "../panes/NewProjects";
-import { ProjectPane } from "../panes/Project";
-import { ProjectWritingPane } from "../panes/ProjectWriting";
-import { applyProjectChange, projectSettingsOf, resetProjectSettingsForTests } from "../projectSettings";
+import { DueCalendar, ProjectPane } from "../panes/Project";
+import { ProjectWritingPane, latexCompilerHint, writingPageReady } from "../panes/ProjectWriting";
+import {
+  applyProjectChange,
+  loadProjectSettings,
+  projectSettingsOf,
+  resetProjectSettingsForTests,
+  updateProjectSetting,
+} from "../projectSettings";
 import { resolvePaneId } from "../panes";
 import { resetSettingsStoreForTests } from "../store";
 import "../index";
@@ -89,7 +96,16 @@ type World = {
   failProject?: boolean;
   failProjectGet?: boolean;
   projectUpdate?: (projectId: string, change: ProjectSettingChange, next: ProjectSettings) => Promise<ProjectSettings>;
+  projectGet?: (projectId: string) => unknown;
+  frontmatter?: () => unknown;
+  exportPresets?: Array<{ id: string; name: string }>;
 };
+
+const PRESET_DTOS = [
+  { id: "submission", name: "University submission", description: "", format: "pdf", tag: "PDF/A-2b", is_default: false, diff_against: null },
+  { id: "review", name: "Supervisor review", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
+  { id: "source", name: "Source bundle", description: "", format: "zip", tag: ".zip", is_default: false, diff_against: null },
+];
 
 let world: World;
 
@@ -117,8 +133,9 @@ function install(over: Partial<World> = {}) {
       return world.profile;
     },
     project_settings_get: (a) => {
-      if (world.failProjectGet) throw { kind: "Io", message: "thesis.toml is missing", detail: null };
       const pid = a.projectId as string;
+      if (world.projectGet) return world.projectGet(pid);
+      if (world.failProjectGet) throw { kind: "Io", message: "thesis.toml is missing", detail: null };
       return world.projectSettings[pid] ?? P1;
     },
     project_settings_update: (a) => {
@@ -153,17 +170,24 @@ function install(over: Partial<World> = {}) {
     }),
     pdf_cache_info: () => ({ bytes: 0, files: 0 }),
     sync_settings: () => syncFixture(),
-    frontmatter_get: () => ({
-      template: { id: "plain", name: "Plain", version: "1" },
-      fields: [],
-      front_matter: [],
-      chapter_count: 0,
-      typography: {},
-      parse_error: null,
-      path: "template.typ",
-      rev: 1,
-      latex: { spec: { compiler: "xelatex" }, version: "tex-2026", versions: ["tex-2026"] },
+    export_overview: () => ({
+      project_id: "p1",
+      presets: world.exportPresets ?? PRESET_DTOS,
     }),
+    frontmatter_get: () =>
+      world.frontmatter
+        ? world.frontmatter()
+        : {
+            template: { id: "plain", name: "Plain", version: "1" },
+            fields: [],
+            front_matter: [],
+            chapter_count: 0,
+            typography: {},
+            parse_error: null,
+            path: "template.typ",
+            rev: 1,
+            latex: { spec: { compiler: "xelatex" }, version: "tex-2026", versions: ["tex-2026"] },
+          },
   });
 }
 
@@ -524,6 +548,227 @@ describe("settings search (20M)", () => {
 
     await query(input, "language");
     expect(pages()).toHaveLength(4);
+  });
+});
+
+describe("review fixes A (bugs)", () => {
+  it("A1: search-field arrows stay in the text; ArrowDown goes to the first page once", async () => {
+    seed();
+    install();
+    render(() => <SettingsPanel arg="general" close={() => {}} />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument());
+    const input = screen.getByRole("searchbox", { name: "Search settings" });
+    input.focus();
+    for (const key of ["ArrowLeft", "ArrowRight", "Home", "End", "ArrowUp"]) {
+      fireEvent.keyDown(input, { key });
+      expect(document.activeElement, key).toBe(input);
+    }
+    // Real bubbling event from the input: bindSearch moves to the FIRST page;
+    // the nav handler must ignore it (before the fix it moved once more to New projects).
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "General" }));
+  });
+
+  it("A2: shows cached project values, re-reads on mount and on projects://changed", async () => {
+    seed();
+    install();
+    const first = render(() => <ProjectPane />);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Informatics"));
+    // All Projects / sync / restore changes thesis.toml while the page is open.
+    world.projectSettings.p1 = { ...P1, field: "Physics", status: "submitted" };
+    await emit("projects://changed", null);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Physics"));
+    expect(screen.getByRole("button", { name: /Status: Submitted/ })).toBeInTheDocument();
+    first.unmount();
+
+    // Reopen: show the cached value at once, then always re-read Rust.
+    let release!: (v: ProjectSettings) => void;
+    const pending = new Promise<ProjectSettings>((r) => (release = r));
+    world.projectGet = () => pending;
+    world.projectSettings.p1 = { ...P1, field: "Chemistry", status: "writing" };
+    render(() => <ProjectPane />);
+    expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Physics");
+    release({ ...P1, field: "Chemistry", status: "writing" });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Chemistry"));
+  });
+
+  it("A3: two saves in flight — an older answer paints nothing, the newest paints its data", async () => {
+    seed();
+    let gets = 0;
+    const waiting: Array<{ resolve: (v: ProjectSettings) => void; reject: (e: unknown) => void }> = [];
+    install({
+      projectGet: (pid) => {
+        gets++;
+        return world.projectSettings[pid] ?? P1;
+      },
+    });
+    world.projectUpdate = () => new Promise<ProjectSettings>((resolve, reject) => waiting.push({ resolve, reject }));
+    await loadProjectSettings("p1");
+    expect(gets).toBe(1);
+
+    const older = updateProjectSetting("p1", { setting: "field", value: "First" });
+    await tick();
+    const newest = updateProjectSetting("p1", { setting: "field", value: "Second" });
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Second");
+
+    // Newest answers first, then the older one answers late.
+    waiting[1]!.resolve({ ...P1, field: "Second" });
+    await newest;
+    waiting[0]!.resolve({ ...P1, field: "First" });
+    await older;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Second");
+    expect(gets, "an older answer starts no reload").toBe(1);
+
+    // Other order: older answers first (ignored), newest paints last.
+    const a = updateProjectSetting("p1", { setting: "field", value: "Alpha" });
+    await tick();
+    const b = updateProjectSetting("p1", { setting: "field", value: "Beta" });
+    await tick();
+    waiting[2]!.resolve({ ...P1, field: "Alpha" });
+    await a;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Beta");
+    waiting[3]!.resolve({ ...P1, field: "Beta" });
+    await b;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Beta");
+    expect(gets).toBe(1);
+  });
+
+  it("A3: when the newest save fails, re-read Rust instead of keeping another save's optimistic value", async () => {
+    seed();
+    let gets = 0;
+    const waiting: Array<{ resolve: (v: ProjectSettings) => void; reject: (e: unknown) => void }> = [];
+    install({
+      projectGet: (pid) => {
+        gets++;
+        return world.projectSettings[pid] ?? P1;
+      },
+    });
+    world.projectUpdate = () => new Promise<ProjectSettings>((resolve, reject) => waiting.push({ resolve, reject }));
+    await loadProjectSettings("p1");
+
+    const older = updateProjectSetting("p1", { setting: "field", value: "First" });
+    await tick();
+    const newest = updateProjectSetting("p1", { setting: "field", value: "Second" });
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Second");
+
+    // Older fails first (paints nothing), then the newest fails: re-read Rust.
+    waiting[0]!.reject({ kind: "Io", message: "disk full", detail: null });
+    await older;
+    waiting[1]!.reject({ kind: "Io", message: "disk full", detail: null });
+    await newest;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("Informatics");
+    expect(gets).toBe(2);
+
+    // Newest fails first while the older is still running: Rust now has "FromRust".
+    const c = updateProjectSetting("p1", { setting: "field", value: "Gamma" });
+    await tick();
+    const d = updateProjectSetting("p1", { setting: "field", value: "Delta" });
+    await tick();
+    world.projectSettings.p1 = { ...P1, field: "FromRust" };
+    waiting[3]!.reject({ kind: "Io", message: "disk full", detail: null });
+    await d;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("FromRust");
+    waiting[2]!.resolve({ ...P1, field: "Gamma" });
+    await c;
+    await tick();
+    expect(projectSettingsOf("p1")?.field).toBe("FromRust");
+  });
+
+  it("A4: LaTeX compiler row says no compiler claim while unknown and the ready gate waits for it", async () => {
+    expect(latexCompilerHint(null, (n) => `${n}. Set in Document Settings.`, "Set in Document Settings.")).toBe(
+      "Set in Document Settings.",
+    );
+    expect(latexCompilerHint("xelatex", (n) => `${n}. Set in Document Settings.`, "Set in Document Settings.")).toBe(
+      "XeLaTeX. Set in Document Settings.",
+    );
+    const base = {
+      hasProject: true,
+      readOnly: false,
+      broken: false,
+      hasData: true,
+      loading: false,
+      isLatex: true,
+      compilerLoading: true,
+      overviewLoaded: true,
+    };
+    expect(writingPageReady(base)).toBe(false);
+    expect(writingPageReady({ ...base, compilerLoading: false })).toBe(true);
+
+    seed();
+    router.reset({ kind: "project", projectId: "p2", view: "library" });
+    let release!: (v: unknown) => void;
+    const pending = new Promise((r) => (release = r));
+    install({ frontmatter: () => pending });
+    render(() => <ProjectWritingPane />);
+    expect(await screen.findByText("Set in Document Settings, beside the preview.")).toBeInTheDocument();
+    expect(screen.queryByText(/XeLaTeX/)).toBeNull();
+    release({
+      template: { id: "plain", name: "Plain", version: "1" },
+      fields: [],
+      front_matter: [],
+      chapter_count: 0,
+      typography: {},
+      parse_error: null,
+      path: "template.typ",
+      rev: 1,
+      latex: { spec: { compiler: "lualatex" }, version: "tex-2026", versions: ["tex-2026"] },
+    });
+    expect(await screen.findByText("LuaLaTeX. Set in Document Settings, beside the preview.")).toBeInTheDocument();
+  });
+
+  it("A5: Today uses the local date shortly after midnight in Germany", async () => {
+    const previous = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      setBootstrapForTests(bootstrapFixture({ frozen_now: "2027-03-15T23:30:00Z" }));
+      const picked: Array<string | null> = [];
+      render(() => <DueCalendar value={null} onPick={(iso) => picked.push(iso)} />);
+      fireEvent.click(screen.getByRole("button", { name: "Today" }));
+      expect(picked).toEqual(["2027-03-16"]);
+    } finally {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    }
+  });
+
+  it("A6: New projects shows Rust's bundled Typst version, no Change button, and a plain subtitle", () => {
+    seed();
+    resetSettingsStoreForTests({ ...SETTINGS }, { ...PROFILE });
+    setBootstrapForTests(
+      bootstrapFixture({ settings: { ...SETTINGS }, profile: { ...PROFILE }, default_typst_version: "0.16.2" }),
+    );
+    install();
+    const first = render(() => <NewProjectsPane />);
+    expect(screen.getByText("0.16.2")).toBeInTheDocument();
+    expect(screen.getByText("Comes with Paper Writer. Each project keeps its own.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change…" })).toBeNull();
+    first.unmount();
+  });
+
+  it("A7: Writing uses the project's own preset names and lists all of them", async () => {
+    seed();
+    install({
+      exportPresets: [
+        ...PRESET_DTOS,
+        { id: "dept-copy", name: "Department copy", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
+      ],
+    });
+    world.projectSettings.p1 = { ...P1, default_preset: "dept-copy" };
+    render(() => <ProjectWritingPane />);
+    const trigger = await screen.findByRole("button", { name: "Default export: Department copy" });
+    expect(trigger).toBeInTheDocument();
+    expect(screen.queryByText(/dept-copy/)).toBeNull();
+    fireEvent.click(trigger);
+    expect(await screen.findByRole("menuitemradio", { name: /University submission/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /Supervisor review/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: /Department copy/ })).toBeInTheDocument();
   });
 });
 

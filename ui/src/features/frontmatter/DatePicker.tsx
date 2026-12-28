@@ -1,6 +1,6 @@
 import { createSignal, For, untrack } from "solid-js";
 import { MonthNext, MonthPrev } from "./icons";
-import { monthGrid, parseIsoDate } from "./model";
+import { monthGrid, parseIsoDate, toIsoDate } from "./model";
 import { t } from "~/i18n";
 import s from "./DatePicker.module.css";
 
@@ -27,7 +27,7 @@ export function DatePicker(props: { value: string; today: string; onPick: (iso: 
   const moveCursor = (deltaDays: number) => {
     const c = parseIsoDate(cursor()) ?? start;
     const n = new Date(c.getTime() + deltaDays * 86_400_000);
-    const iso = n.toISOString().slice(0, 10);
+    const iso = toIsoDate(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate());
     setCursor(iso);
     setView({ y: n.getUTCFullYear(), m: n.getUTCMonth() });
     queueMicrotask(() => grid?.querySelector<HTMLButtonElement>(`[data-iso="${iso}"]`)?.focus());

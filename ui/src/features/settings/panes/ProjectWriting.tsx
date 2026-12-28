@@ -5,17 +5,19 @@
  * Change"); afterwards "Only here: … · Use general setting". Overrides write
  * `thesis.toml` only (`project_settings_update`), never `settings.toml`.
  */
-import { createEffect, createResource, createSignal, on, Show } from "solid-js";
+import { createEffect, createResource, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { Button, Popover, Select } from "~/components";
 import { call, commands, type LatexCompiler } from "~/ipc/client";
+import { loadOverview, overviewEntry } from "~/features/export/store";
 import { router } from "~/shell/router";
 import { settings as settingsSlot } from "~/shell/slots";
 import { useScreenReady } from "~/shell/screens";
-import { refetchProjects } from "~/shell/stores";
+import { bootstrap, refetchProjects } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc } from "../store";
 import {
   loadProjectSettings,
+  onProjectsChanged,
   openProjectId,
   projectSettingsEntry,
   projectSettingsOf,
@@ -35,13 +37,27 @@ const COMPILER_LABEL: Record<LatexCompiler, string> = {
   lualatex: "LuaLaTeX",
 };
 
-function presetLabel(id: string): string {
-  return BUILTIN_PRESETS.find((x) => x.value === id)?.label ?? id;
+/** Subtitle of the LaTeX compiler row: no compiler claim when it is unknown. */
+export function latexCompilerHint(compiler: LatexCompiler | null | undefined, hint: (name: string) => string, plain: string): string {
+  const name = compiler ? COMPILER_LABEL[compiler] : null;
+  return name ? hint(name) : plain;
 }
 
-function presetOptions(current: string | null) {
-  const base = BUILTIN_PRESETS.map((x) => ({ value: x.value as string, label: x.label }));
-  return current && !base.some((x) => x.value === current) ? [...base, { value: current, label: current }] : base;
+/** Ready gate of the Writing page: waits for project settings, the LaTeX compiler and presets. */
+export function writingPageReady(s: {
+  hasProject: boolean;
+  readOnly: boolean;
+  broken: boolean;
+  hasData: boolean;
+  loading: boolean;
+  isLatex: boolean;
+  compilerLoading: boolean;
+  overviewLoaded: boolean;
+}): boolean {
+  if (!s.hasProject || s.readOnly || s.broken) return true;
+  if (!s.hasData || s.loading) return false;
+  if (s.isLatex && s.compilerLoading) return false;
+  return s.overviewLoaded;
 }
 
 export function ProjectWritingPane() {
@@ -54,6 +70,15 @@ export function ProjectWritingPane() {
   const isLatex = () => summary()?.engine === "latex";
 
   createEffect(on(id, (pid) => void loadProjectSettings(pid), { defer: false }));
+  createEffect(on(id, (pid) => void (pid && loadOverview(pid)), { defer: false }));
+  onMount(() =>
+    onCleanup(
+      onProjectsChanged(() => {
+        const pid = id();
+        if (pid) void loadProjectSettings(pid);
+      }),
+    ),
+  );
 
   const [compiler] = createResource(
     () => (isLatex() ? id() : null),
@@ -64,8 +89,23 @@ export function ProjectWritingPane() {
       return r.data.latex.spec.compiler;
     },
   );
-  useScreenReady(
-    () => !id() || readOnly() || !!data() || broken() || (isLatex() && compiler.loading),
+  const overviewLoaded = () => {
+    const pid = id();
+    if (!pid) return true;
+    const e = overviewEntry(pid);
+    return !!e && !e.loading;
+  };
+  useScreenReady(() =>
+    writingPageReady({
+      hasProject: !!id(),
+      readOnly: readOnly(),
+      broken: broken(),
+      hasData: !!data(),
+      loading: !!entry()?.loading,
+      isLatex: isLatex(),
+      compilerLoading: compiler.loading,
+      overviewLoaded: overviewLoaded(),
+    }),
   );
 
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
@@ -86,7 +126,27 @@ export function ProjectWritingPane() {
 
   const generalSpell = () => settingsDoc().editor?.spell_languages ?? ["en_US"];
   const generalPreset = () => settingsDoc().export?.default_preset ?? "submission";
-  const typstVersion = () => pinned() ?? summary()?.engine_version ?? "0.15.1";
+  const typstVersion = () =>
+    pinned() ?? (summary()?.engine_version || bootstrap()?.default_typst_version || "");
+
+  // The project's own presets live in its thesis.toml; use their names, not raw ids.
+  const projectPresets = () => {
+    const pid = id();
+    return pid ? (overviewEntry(pid)?.data?.presets ?? []) : [];
+  };
+  const presetLabel = (presetId: string): string => {
+    const own = projectPresets().find((preset) => preset.id === presetId);
+    if (own) return own.name;
+    return BUILTIN_PRESETS.find((preset) => preset.value === presetId)?.label ?? presetId;
+  };
+  const presetOptions = (current: string | null) => {
+    const base = projectPresets().length
+      ? projectPresets().map((preset) => ({ value: preset.id, label: preset.name }))
+      : BUILTIN_PRESETS.map((preset) => ({ value: preset.value as string, label: preset.label }));
+    return current && !base.some((option) => option.value === current)
+      ? [...base, { value: current, label: presetLabel(current) }]
+      : base;
+  };
 
   const change = (key: string, change: Parameters<typeof updateProjectSetting>[1]) => {
     const pid = id();
@@ -278,9 +338,11 @@ export function ProjectWritingPane() {
                 >
                   <SRow
                     title={t("shell.settings.writing.latexCompiler")}
-                    subtitle={t("shell.settings.writing.latexHint", {
-                      compiler: COMPILER_LABEL[(compiler() as LatexCompiler | null) ?? "xelatex"] ?? "LaTeX",
-                    })}
+                    subtitle={latexCompilerHint(
+                      compiler() as LatexCompiler | null | undefined,
+                      (name) => t("shell.settings.writing.latexHint", { compiler: name }),
+                      t("shell.settings.writing.latexHintPlain"),
+                    )}
                     keywords="latex compiler xelatex pdflatex lualatex document settings compiler"
                     control={
                       <Button variant="link" onClick={openDocumentSettings}>
