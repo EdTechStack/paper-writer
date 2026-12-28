@@ -15,8 +15,8 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | connect | 1 | 1552 | **merged** (`ses_d474b6714ffenFmsn7nE4fEOTr`) | `14/connect` |
 | reader | 1 | 1553 | **merged** (reviewed three times, `ses_d476fd1d9ffeKQs8AooNNU3pfZ`) | `14/reader` |
 | panel | 2 | 1554 | running, `ses_d430ddd34ffeq4wE37jhYhJ3Lg` | `14/panel` |
-| app-ui | 2 | 1555 | worktree and prompt ready, starts with the charger | `14/app-ui` |
-| packing | 2 | 1556 | worktree and prompt ready, starts with the charger | `14/packing` |
+| app-ui | 2 | 1555 | running, `ses_d42ffd22affe37v8KrVQO2rheP` | `14/app-ui` |
+| packing | 2 | 1556 | running, `ses_d42ffbebeffehwK76ex4Ao0TPT` | `14/packing` |
 
 **Paused 2026-12-28 02:25 (battery empty), resumed 14:47 with `prompts/resume.md`.** `intake` (round 2) and `connect` (round 1) were stopped in the middle; their work is a WIP commit on
 their branches, checks not run. With the charger: resume both sessions (`launch.sh <run> <slice> <session> <msg>`: "go on where you stopped, your changes are in
