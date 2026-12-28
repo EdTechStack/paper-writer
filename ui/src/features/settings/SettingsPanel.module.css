@@ -351,7 +351,7 @@
 
 /* ── Rows ──────────────────────────────────────────── */
 /* SettingsRow adds the separator; the last *visible* row of a section has none. */
-.row:not(:has(~ .row:not(.hidden))) {
+.row:not(.resultRow):not(:has(~ .row:not(.hidden))) {
   border-bottom: 0;
 }
 /* Search results keep their hairline: every hit is its own row (20M). */

@@ -185,7 +185,11 @@ export function Keyboard(props: KeyboardProps) {
     if (!name) return "";
     // The F row has no room for a name; half-height keys only when it fits (↑ Start).
     if (key.row === 0) return "";
-    if (key.half && Array.from(name).length > 9) return "";
+    if (key.half) {
+      // The key shows its own arrow already: "← File", not "← File ←".
+      const bare = name.replace(/\s*[←→↑↓]$/, "");
+      return Array.from(bare).length > 9 ? "" : bare;
+    }
     return name;
   };
 

@@ -231,6 +231,7 @@ function ShortcutsEditor() {
       });
     };
     const onWindowBlur = () => {
+      if (recording()?.prepared || prompt()?.prepared) return; // a deep link's picture keeps its state
       setHeld({ mods: NO_MODS, codes: [] });
       if (recording()) cancelRecording();
       else if (prompt()) setPromptState(null);

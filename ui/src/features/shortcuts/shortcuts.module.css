@@ -110,7 +110,7 @@
   font-size: 8.5px;
   line-height: 10px;
 }
-.keyLabelSpecial {
+.key .keyLabelSpecial {
   color: var(--c-text-4);
 }
 .keyFree {
@@ -377,7 +377,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: 8px;
+  /* Room for the row fill and the key caps' shadow, which reach past the text edge. */
+  margin: 0 -10px;
+  padding: 0 10px 8px;
 }
 .listLines {
   display: flex;
@@ -438,7 +440,7 @@
   right: 8px;
   bottom: 0;
   left: 8px;
-  height: 0.5px;
+  height: 1px;
   background: var(--c-separator);
   pointer-events: none;
 }
