@@ -48,6 +48,7 @@ import {
   flowDots,
   flowGoToAnswer,
   flowNarrow,
+  flowNarrowPicture,
   flowNext,
   flowReady,
   flowServerError,
@@ -139,7 +140,13 @@ function StepTitle(props: { step: StepId }) {
   };
   return (
     <div class={s.titleBlock}>
-      <h1 id={`np-${props.step}-title`} class={s.title}>
+      {/* The last step has no answer to type: focus rests here, so ↩ creates and does not open a dialog. */}
+      <h1
+        id={`np-${props.step}-title`}
+        class={s.title}
+        tabIndex={props.step === "where" ? -1 : undefined}
+        data-autofocus={props.step === "where" ? "" : undefined}
+      >
         {t(STEP_TITLE_KEY[props.step])}
       </h1>
       <p class={s.subtitle}>{subtitle()}</p>
@@ -197,15 +204,17 @@ export function NewProjectView() {
     if (import.meta.env.DEV && screenCode()) return;
     const tpl = templateOf(a, c);
     if (!tpl) return;
-    const ids = requiredComponents(tpl, bootstrap()?.components.typst_ready ?? true, a.engine, false);
+    const ids = requiredComponents(tpl, bootstrap()?.components.typst_ready ?? true, a.engine, c.latexReady);
     if (ids.length > 0) void ensureInstalled(ids);
   });
 
+  // Memo: only a new step (or the first load) moves the focus, never an answer.
+  const ready = createMemo(flowReady);
   createEffect(
     on(
-      () => [flowStep(), flowReady()] as const,
-      ([step, ready]) => {
-        if (!ready) return;
+      () => [flowStep(), ready()] as const,
+      ([step, isReady]) => {
+        if (!isReady) return;
         const id = setTimeout(() => focusFirstField(step), 0);
         onCleanup(() => clearTimeout(id));
       },
@@ -324,12 +333,11 @@ export function NewProjectView() {
             onCreate={() => void create()}
           />
           <StepTitle step={step} />
-          <Show
-            when={step === "cite"}
-            fallback={<StepBody step={step} />}
-          >
-            <CiteStep />
-          </Show>
+          <div class={s.stepScroll}>
+            <Show when={step === "cite"} fallback={<StepBody step={step} />}>
+              <CiteStep />
+            </Show>
+          </div>
           <Show when={flowServerError()}>
             <div class={s.serverError} role="alert" data-create-error>
               {flowServerError()}
@@ -349,7 +357,7 @@ export function NewProjectView() {
       order={flowSteps()}
       rootData={{ "data-narrow": flowNarrow() ? "1" : undefined }}
       classes={{
-        root: flowNarrow() ? `${s.root!} ${s.narrow!}` : s.root!,
+        root: [s.root, flowNarrow() && s.narrow, flowNarrowPicture() && s.narrowPicture].filter(Boolean).join(" "),
         dragStrip: s.dragStrip!,
         backRow: s.backRow!,
         back: s.back!,

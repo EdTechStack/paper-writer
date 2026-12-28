@@ -10,7 +10,7 @@ use chrono::{DateTime, Utc};
 
 use super::{
     COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITATTRIBUTES, GITIGNORE,
-    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectKind, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
 };
 use crate::{AppError, AppResult, ProjectId, fsutil, product};
 
@@ -68,9 +68,8 @@ impl Project {
             (EngineKind::Typst, _) => return Err(AppError::invalid("A Typst project needs a .typ main file")),
         }
         std::fs::create_dir_all(parent)?;
-        let base = folder_slug(title, params.kind.slug());
-        let root = unique_dir(parent, &base);
-        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(&base).to_string();
+        let root = new_project_dir(parent, title, params.kind);
+        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(params.kind.slug()).to_string();
         let staging = parent.join(format!(".{folder}.creating-{}", std::process::id()));
         if staging.exists() {
             std::fs::remove_dir_all(&staging)?;
@@ -276,6 +275,11 @@ pub fn folder_slug(title: &str, fallback: &str) -> String {
         s
     };
     if s.is_empty() { fallback.to_string() } else { crate::names::portable_slug(s) }
+}
+
+/// The folder a new project gets inside `parent` (New Project shows it before Create).
+pub fn new_project_dir(parent: &Path, title: &str, kind: ProjectKind) -> PathBuf {
+    unique_dir(parent, &folder_slug(title.trim(), kind.slug()))
 }
 
 /// `parent/base`, or `parent/base-2`, `-3`, … if taken.

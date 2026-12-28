@@ -8,9 +8,13 @@ import { router } from "~/shell/router";
 import { setBootstrapForTests } from "~/shell/stores";
 import { bootstrapFixture, DEMO, COUNTS, LATEX_TEMPLATES, project, TEMPLATES } from "../../__tests__/fixtures";
 import { openNewProject } from "../../newProjectRequest";
+import type { Answers, StepId } from "../model";
 import {
+  ensureInstalled,
   freezeInstalls,
+  installOf,
   resetInstallsForTests,
+  retryInstalled,
   seedInstallsForScreen,
   setInstallPhaseForTests,
 } from "../installs";
@@ -620,5 +624,161 @@ describe("New Project route", () => {
     await waitFor(() => expect(flowAnswers()?.title).toBe("Kept title"));
     expect(flowAnswers()?.templateId).toBe("plain-report");
     expect(flowChanged().template).toBeFalsy();
+  });
+
+  const openStep = async (step: StepId, heading: string, answers: Partial<Answers> = {}) => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step, answers: { title: "When to Retrieve", ...answers } });
+    await screen.findByRole("heading", { name: heading });
+  };
+  const componentRow = (id: string, state: unknown) => ({
+    id, label: id, detail: null, version: "1", installed_version: null, size: 10, installed_size: 10, bundled: false, state,
+  });
+  const plan = (row: unknown, over: Record<string, unknown> = {}) => ({
+    items: [row], download_size: 10, installed_size: 10, offline: false, ...over,
+  });
+
+  it("an answer never moves the focus: typing in Page limit stays there", async () => {
+    await openStep("about", "What is it about?");
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Working title" })).toHaveFocus());
+    const limit = screen.getByRole("spinbutton", { name: /Page limit/ });
+    limit.focus();
+    fireEvent.input(limit, { target: { value: "8" } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(limit).toHaveFocus();
+  });
+
+  it("page limit: 0 means none, and the field never shows a number that is not used", async () => {
+    await openStep("about", "What is it about?", { pageLimit: 80 });
+    const limit = screen.getByRole<HTMLInputElement>("spinbutton", { name: /Page limit/ });
+    fireEvent.input(limit, { target: { value: "12345" } });
+    expect(limit.value).toBe("80");
+    fireEvent.input(limit, { target: { value: "0" } });
+    expect(limit.value).toBe("");
+    expect(flowAnswers()?.pageLimit).toBeNull();
+  });
+
+  it("↩ on the focused, chosen card continues; on the last step it creates", async () => {
+    await mount();
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^Master’s thesis/ })).toHaveFocus());
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    await screen.findByRole("heading", { name: "What is it about?" });
+    seedNewProject({ step: "cite", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "How do you cite?" });
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("role", "radio"));
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Where is it kept?" })).toHaveFocus());
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    await waitFor(() => expect(created).toHaveLength(1));
+  });
+
+  it("a second ⌘↩ while the project opens does not create it twice", async () => {
+    let release = () => {};
+    await openStep("where", "Where is it kept?");
+    mockCommands(
+      handlers({ projects_list: () => new Promise((r) => (release = () => r({ projects: DEMO, counts: COUNTS }))) }),
+    );
+    pressModEnter();
+    await waitFor(() => expect(created).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 20));
+    pressModEnter();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(created).toHaveLength(1);
+    release();
+    await waitFor(() => expect(router.current().kind).toBe("project"));
+  });
+
+  it("offline without the downloaded template still creates", async () => {
+    mockCommands(handlers({ templates_list: () => templates().map((tpl) => ({ ...tpl, installed: false })) }));
+    await openStep("where", "Where is it kept?");
+    setInstallPhaseForTests("template:uni-ms-thesis", { status: "offline", bytes: 0, total: 10 });
+    pressModEnter();
+    await waitFor(() => expect(created).toHaveLength(1));
+  });
+
+  it("an own TeX installation starts no LaTeX download", async () => {
+    const asked: string[][] = [];
+    mockCommands(
+      handlers({
+        latex_status: () => ({ managed: null, system: [], use_system: "/Library/TeX/texbin", auto_install: true, disk_bytes: 0, download_bytes: null, pinned_by: [] }),
+        components_plan: (a: unknown) => {
+          asked.push((a as { ids: string[] }).ids);
+          return { items: [], download_size: 0, installed_size: 0, offline: false };
+        },
+      }),
+    );
+    await openStep("where", "Where is it kept?", { engine: "latex", templateId: "latex-thesis", templateVariant: null });
+    expect(await screen.findByText("Everything is installed. Your project opens right away.")).toBeInTheDocument();
+    expect(asked.flat()).not.toContain("tex");
+  });
+
+  it("Try Again after a failed download asks for the download again", async () => {
+    let installsAsked = 0;
+    mockCommands(
+      handlers({
+        components_plan: () => plan(componentRow("tex", { phase: "failed", reason: "Connection lost" })),
+        components_install: () => {
+          installsAsked++;
+          return null;
+        },
+      }),
+    );
+    retryInstalled("tex");
+    await waitFor(() => expect(installsAsked).toBe(1));
+  });
+
+  it("follows a download that another place started until it is installed", async () => {
+    let state: unknown = { phase: "downloading", bytes: 4, total: 10 };
+    mockCommands(handlers({ components_plan: () => plan(componentRow("tex", state)) }));
+    await ensureInstalled(["tex"]);
+    expect(installOf("tex")).toMatchObject({ status: "downloading", bytes: 4, total: 10 });
+    state = { phase: "installed" };
+    await waitFor(() => expect(installOf("tex")?.status).toBe("installed"), { timeout: 3000 });
+  });
+
+  it("a Create error goes away with the next answer or step", async () => {
+    mockCommands(
+      handlers({
+        projects_create: () => {
+          throw { kind: "Invalid", message: "Font is not installed", detail: "new-project:font-not-found" };
+        },
+      }),
+    );
+    await openStep("where", "Where is it kept?");
+    pressModEnter();
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    expect(await screen.findByText("Font is not installed")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "How do you cite?" });
+    expect(screen.queryByText("Font is not installed")).toBeNull();
+  });
+
+  it("the style file buttons work with the keyboard and Choose another file… opens the dialog", async () => {
+    mockCommands(
+      handlers({
+        citations_check_style_file: () => {
+          throw { kind: "Invalid", message: "This file is not a CSL style", detail: "csl:not-style" };
+        },
+      }),
+    );
+    await openStep("cite", "How do you cite?");
+    const add = screen.getByRole("button", { name: /Add your university’s style file/ });
+    // Not prevented = the browser turns the key into a click on the button.
+    expect(fireEvent.keyDown(add, { key: "Enter" })).toBe(true);
+    dialogOpen.mockResolvedValueOnce("/tmp/bad.csl");
+    fireEvent.click(add);
+    const again = await screen.findByRole("button", { name: /Choose another file/ });
+    dialogOpen.mockClear();
+    dialogOpen.mockResolvedValueOnce(null);
+    fireEvent.click(again);
+    await waitFor(() => expect(dialogOpen).toHaveBeenCalledTimes(1));
+  });
+
+  it("where: shows the folder the app will really make", async () => {
+    mockCommands(handlers({ new_project_folder: () => "when-to-retrieve-2" }));
+    await openStep("where", "Where is it kept?");
+    expect(await screen.findByText("~/Thesis/when-to-retrieve-2")).toBeInTheDocument();
   });
 });

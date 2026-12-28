@@ -20,6 +20,8 @@ const [revision, setRevision] = createSignal(0);
 const started = new Set<string>();
 /** Deep links freeze the download card in the state their board shows. */
 let frozen = false;
+/** The boards decide what is installed then, whatever this computer has. */
+export const installsFrozen = () => frozen;
 
 export const flowInstalls = installs;
 /** Bumps when a download finishes (installed) so the preview can ask again. */
@@ -38,15 +40,9 @@ function patch(id: string, phase: InstallPhase) {
   if (finished) setRevision((v) => v + 1);
 }
 
-function statePhase(state: ComponentState): InstallPhase["status"] | null {
-  switch (state.phase) {
-    case "installed":
-      return "installed";
-    case "failed":
-      return "failed";
-    default:
-      return null;
-  }
+/** Somebody else (onboarding, Settings) is already getting this component. */
+function isRunning(state: ComponentState): boolean {
+  return state.phase !== "installed" && state.phase !== "failed" && state.phase !== "not-installed";
 }
 
 /**
@@ -68,6 +64,7 @@ export async function ensureInstalled(ids: readonly string[]): Promise<void> {
     return;
   }
   const need: string[] = [];
+  const running: string[] = [];
   for (const id of todo) {
     const item = plan.data.items.find((row) => row.id === id);
     if (!item) {
@@ -75,15 +72,16 @@ export async function ensureInstalled(ids: readonly string[]): Promise<void> {
       patch(id, { status: "installed", bytes: 0, total: 0 });
       continue;
     }
-    const phase = statePhase(item.state);
-    if (phase === "installed") {
+    if (item.state.phase === "installed") {
       patch(id, { status: "installed", bytes: 0, total: 0 });
       continue;
     }
-    if (phase === "failed") {
-      patch(id, { status: "failed", bytes: 0, total: item.size, reason: item.state.phase === "failed" ? item.state.reason : undefined });
+    if (isRunning(item.state)) {
+      patch(id, runningPhase(item.state, item.size));
+      running.push(id);
       continue;
     }
+    // An earlier failure stays in the plan until the next install: this is that next try.
     if (plan.data.offline || (item.state.phase === "not-installed" && plan.data.download_size === 0)) {
       patch(id, { status: "offline", bytes: 0, total: item.size });
       continue;
@@ -91,8 +89,38 @@ export async function ensureInstalled(ids: readonly string[]): Promise<void> {
     patch(id, { status: "downloading", bytes: 0, total: item.size });
     need.push(id);
   }
-  if (need.length === 0) return;
-  await startInstall(need);
+  if (running.length > 0) void follow(running);
+  if (need.length > 0) await startInstall(need);
+}
+
+function runningPhase(state: ComponentState, size: number): InstallPhase {
+  return state.phase === "downloading"
+    ? { status: "downloading", bytes: state.bytes, total: state.total || size }
+    : { status: "downloading", bytes: 0, total: size };
+}
+
+const FOLLOW_MS = 700;
+
+/** Watch downloads that another place started: their progress does not reach our channel. */
+async function follow(ids: readonly string[]): Promise<void> {
+  let open = [...ids];
+  while (open.length > 0) {
+    await new Promise((r) => setTimeout(r, FOLLOW_MS));
+    open = open.filter((id) => installs()[id]?.status === "downloading");
+    if (frozen || open.length === 0) return;
+    const plan = await call(commands.componentsPlan(open));
+    if (!plan.ok) continue;
+    open = open.filter((id) => {
+      const item = plan.data.items.find((row) => row.id === id);
+      if (item && isRunning(item.state)) {
+        patch(id, runningPhase(item.state, item.size));
+        return true;
+      }
+      if (!item || item.state.phase === "installed") patch(id, { status: "installed", bytes: 0, total: 0 });
+      else patch(id, { status: "failed", bytes: 0, total: item.size, reason: item.state.phase === "failed" ? item.state.reason : undefined });
+      return false;
+    });
+  }
 }
 
 async function startInstall(ids: string[]): Promise<void> {
@@ -122,7 +150,11 @@ async function startInstall(ids: string[]): Promise<void> {
         patch(id, { status: "failed", bytes: cur.bytes, total: cur.total, reason: r.error.message });
       }
     }
+    return;
   }
+  // Started elsewhere between the plan and the install: the install skipped it silently.
+  const left = ids.filter((id) => installs()[id]?.status === "downloading");
+  if (left.length > 0) void follow(left);
 }
 
 /**

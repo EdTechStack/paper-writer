@@ -6,10 +6,12 @@ Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 ## Phase
 Final checks. Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). All nine slices are merged into the lead and tested together, with
 `main` 0.10.0 (`flow` on 2026-12-28 as `773dfa6`). No worker runs, their worktrees are gone. Still to do: the owner's try-out, the pull request.
-Checks 2026-12-28 after the last merge: clippy, typecheck, lint, UI tests (1244) and release build pass. Rust: only
+Checks 2026-12-28 after the last merge: clippy, typecheck, lint, UI tests (1255) and release build pass. Rust: only
 `reexports_a_missing_milestone_pdf_from_its_version` and `export_pdf_pdfa_and_zip_end_to_end` fail, and they fail on `main` too; the timing
 tests that failed under heavy load pass alone. Snapshots of the release build: all 103 screens.
 Review of the merged part (2026-12-28): 16 faults, all fixed by `latex` (`run/msg-latex-5.md`) and `paste` (`run/msg-paste-3.md`) and merged at 11:09.
+Review of the `flow` part (2026-12-28 evening): 15 faults (focus jumped to the title while typing, no buttons in a small window, Try Again did
+nothing, a second project on a double ⌘↩, …), all fixed in the lead with tests.
 The model service failed in the night (23:56 to 05:01): the `flow` worker wrote nothing until it was restarted on 2026-12-28 10:01.
 Pull request for step 1: the owner said no to opening it with their login. Branch `11/insert` is pushed; ask again only at the end.
 

@@ -1,9 +1,11 @@
 //! Issue 11 New Project (flow): default engine, kind data and the live page preview.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use tw_core::AppResult;
-use tw_core::project::{CreateProjectParams, EngineKind, ProjectKindInfo, project_kinds};
+use tw_core::project::{CreateProjectParams, EngineKind, ProjectKind, ProjectKindInfo, project_kinds};
 
 use crate::state::AppState;
 
@@ -63,6 +65,20 @@ pub async fn new_project_kinds() -> AppResult<Vec<ProjectKindInfo>> {
 #[specta::specta]
 pub async fn new_project_default_engine(state: State<'_, AppState>) -> AppResult<EngineKind> {
     Ok(crate::services::projects::default_engine(&state))
+}
+
+/// Name of the folder `projects_create` would make for this title, kind and place.
+#[tauri::command]
+#[specta::specta]
+pub async fn new_project_folder(
+    state: State<'_, AppState>,
+    title: String,
+    kind: ProjectKind,
+    location: Option<PathBuf>,
+) -> AppResult<String> {
+    let parent = crate::services::projects::parent_dir(&state, location.as_deref());
+    let dir = tw_core::project::fs::new_project_dir(&parent, &title, kind);
+    Ok(dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
 /// Live page preview for the choices in `params`. Newest request wins; older ones are cancelled.

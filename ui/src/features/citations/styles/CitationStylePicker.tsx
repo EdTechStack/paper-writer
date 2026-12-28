@@ -164,7 +164,8 @@ export function StyleList(props: StyleListProps) {
     rowEls.get(id)?.focus({ preventScroll: true });
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (props.locked) return;
+    // The file buttons live in the same list and handle their own keys.
+    if (props.locked || !(e.target as HTMLElement).closest('[role="radio"]')) return;
     const list = selectable();
     if (!list.length) return;
     const currentId = pointed() ?? checkedId() ?? list[0]!.id;
@@ -175,6 +176,8 @@ export function StyleList(props: StyleListProps) {
     else if (e.key === "Home") next = list[0];
     else if (e.key === "End") next = list[list.length - 1];
     else if (e.key === "Enter" || e.key === " ") {
+      // New Project: ↩ on the chosen style goes on to the next step (the stage handles it).
+      if (e.key === "Enter" && mode() === "new-project" && currentId === checkedId()) return;
       e.preventDefault();
       choose(rowById(currentId));
       return;

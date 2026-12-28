@@ -89,6 +89,8 @@ export type FlowContext = {
   styles: CitationStyle[];
   defaultStyleSetting: string | null;
   defaultLocation: string;
+  /** A TeX installation is there (the app's own or the user's): nothing to download. */
+  latexReady: boolean;
   profile: Profile;
 };
 

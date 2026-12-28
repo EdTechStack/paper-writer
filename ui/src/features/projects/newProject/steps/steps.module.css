@@ -510,11 +510,8 @@
 /* ── 18I Which template? ─────────────────────────────────────────────────── */
 .templateScroll {
   width: 578px;
-  max-height: 652px;
   margin-left: -6px;
   padding: 34px 10px 10px 6px;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 .templateGrid {
   display: grid;
@@ -1077,8 +1074,16 @@
   margin-top: 16px;
   margin-left: -32px;
 }
+/* The sample page has a fixed size: a short window scrolls it (auto margins centre it when it fits). */
+.citeLive {
+  justify-content: flex-start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
 .citePageWrap {
   display: flex;
+  flex-shrink: 0;
+  margin-block: auto;
   flex-direction: column;
   align-items: center;
   width: 100%;

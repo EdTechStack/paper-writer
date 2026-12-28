@@ -69,13 +69,14 @@
 .stage {
   position: relative;
   display: flex;
-  flex: 1 0 auto;
+  flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .page {
   display: flex;
-  flex: 1 0 auto;
+  flex: 1 1 0;
   width: 100%;
   min-height: 0;
   will-change: transform, opacity;
@@ -93,12 +94,31 @@
   width: 760px;
   height: 100%;
   padding-top: 104px;
+  /* Room for the footer and the dots (72 + 40 + 12), which stay in place. */
+  padding-bottom: 124px;
   padding-left: 96px;
 }
 .questionBody {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   width: 560px;
+  min-height: 0;
+}
+/* A short window scrolls the answers between title and buttons. The side padding keeps focus rings whole. */
+.stepScroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -32px;
+  padding: 0 32px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.stepScroll > * {
+  flex-shrink: 0;
 }
 .titleBlock {
   display: flex;
@@ -113,6 +133,12 @@
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 40px;
+}
+/* Focus rests here on the last step without being a control: no ring. */
+.title:focus,
+.title:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .subtitle {
   margin: 0;
@@ -223,7 +249,8 @@
   line-height: 16px;
 }
 .serverError {
-  margin-top: 16px;
+  flex-shrink: 0;
+  margin-top: 8px;
   padding: 10px 12px;
   border-radius: 10px;
   background: #fff3f2;
@@ -241,21 +268,8 @@
   gap: 8px;
 }
 
-@media (max-width: 1180px) {
-  .question {
-    width: 560px;
-    padding-right: 40px;
-    padding-left: 40px;
-  }
-  .questionBody {
-    width: 480px;
-  }
-  .footer,
-  .progress {
-    left: 40px;
-  }
-}
-.narrow {
+/* Only the 18L-narrow picture: a 1100 px window inside the 1520 px snapshot. */
+.narrowPicture {
   width: 1100px;
   height: 930px;
 }

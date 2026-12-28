@@ -144,6 +144,8 @@ export const commands = {
 	newProjectKinds: () => typedError<ProjectKindInfo[], AppError>(__TAURI_INVOKE("new_project_kinds")),
 	/**  Engine for a new project (G11): last created project, else onboarding, else Typst. */
 	newProjectDefaultEngine: () => typedError<EngineKind, AppError>(__TAURI_INVOKE("new_project_default_engine")),
+	/**  Name of the folder `projects_create` would make for this title, kind and place. */
+	newProjectFolder: (title: string, kind: ProjectKind, location: string | null) => typedError<string, AppError>(__TAURI_INVOKE("new_project_folder", { title, kind, location })),
 	/**  Live page preview for the choices in `params`. Newest request wins; older ones are cancelled. */
 	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */

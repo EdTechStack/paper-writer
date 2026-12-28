@@ -200,13 +200,13 @@ export function AboutStep() {
             placeholder={t("newProject.about.pageLimitNone")}
             value={a().pageLimit ?? ""}
             onInput={(e) => {
-              const raw = e.currentTarget.value.trim();
-              if (raw === "") {
-                setFlowPageLimit(null);
-                return;
-              }
-              const n = Number(raw);
-              if (Number.isInteger(n) && n >= 1 && n <= 9999) setFlowPageLimit(n);
+              const field = e.currentTarget;
+              const n = Number(field.value);
+              if (n === 0) setFlowPageLimit(null); // empty, or 0 = no limit
+              else if (Number.isInteger(n) && n > 0 && n <= 9999) setFlowPageLimit(n);
+              // The field never shows a number that would not be used.
+              const used = String(a().pageLimit ?? "");
+              if (field.value !== used) field.value = used;
             }}
           />
           <div class={s.helper}>{t("newProject.about.pageLimitHelper")}</div>

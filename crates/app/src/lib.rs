@@ -99,6 +99,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             // Issue 11: New Project (flow)
             commands::new_project::new_project_kinds,
             commands::new_project::new_project_default_engine,
+            commands::new_project::new_project_folder,
             commands::new_project::new_project_preview,
             commands::new_project::new_project_preview_close,
             commands::fonts::fonts_list,

@@ -270,6 +270,7 @@ describe("preview debounce and close guard", () => {
       styles: [],
       defaultStyleSetting: null,
       defaultLocation: "~/Thesis",
+    latexReady: false,
       profile: {},
     };
     resetNewProjectForTests();

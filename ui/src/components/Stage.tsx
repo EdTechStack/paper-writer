@@ -21,6 +21,9 @@ export type PageContext = {
 
 export const PageCtx = createContext<PageContext>();
 
+/** An answer that is already chosen: Enter has nothing left to do there, so it continues. */
+const CHOSEN = '[role="radio"][aria-checked="true"]';
+
 /** Elements that handle Enter themselves (don't also trigger the primary action). */
 const OWN_ENTER =
   'button, a[href], textarea, select, [role="radio"], [role="switch"], [role="menuitem"], [role="option"], [contenteditable="true"]';
@@ -106,7 +109,7 @@ export function Stage(props: StageProps) {
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       if (overlayOpen()) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.(OWN_ENTER)) return;
+      if (target?.closest?.(OWN_ENTER) && !target.closest(CHOSEN)) return;
       const page = pages().find((p) => !p.leaving);
       const run = page && primaries.get(page.key);
       if (!run) return;

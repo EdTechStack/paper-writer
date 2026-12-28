@@ -90,6 +90,7 @@ export const newProject = {
   "newProject.template.loading": "Looking for templates…",
   "newProject.template.none": "No template for this kind yet.",
   "newProject.template.downloading": "Downloading the template…",
+  "newProject.template.missing": "This template is not downloaded yet. Go online and try again, or choose another one.",
   "newProject.template.downloadFailed": "Couldn’t download the template ({reason}).",
   "newProject.template.label": "Template",
   "newProject.template.sample.university": "Universität Münster",

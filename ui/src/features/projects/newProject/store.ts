@@ -8,11 +8,11 @@ import { call, commands, type EngineKind, type FontsList, type ProjectKind, type
 import { toast } from "~/components";
 import { t } from "~/i18n";
 import { router } from "~/shell/router";
-import { bootstrap, refetchProjects } from "~/shell/stores";
+import { bootstrap, refetchProjects, refreshBootstrap } from "~/shell/stores";
 import { openBackupProjectSheet } from "../backupProjectSheet";
 import { slugify } from "../newProjectForm";
 import { takeNewProjectPrefill, type NewProjectPrefill } from "../newProjectRequest";
-import { installOf, retryDeadInstalls } from "./installs";
+import { installOf, installsFrozen, retryDeadInstalls } from "./installs";
 import {
   answerChips,
   applyPrefill,
@@ -66,6 +66,8 @@ const [source, setSource] = createSignal<string | null>(null);
 const [narrowScreen, setNarrowScreen] = createSignal(false);
 const [narrowMedia, setNarrowMedia] = createSignal(false);
 export const flowNarrow = () => narrowScreen() || narrowMedia();
+/** The deep link draws a small window inside the snapshot; a real window has its own size. */
+export const flowNarrowPicture = narrowScreen;
 /** Deep link 18M-fonts opens the font list once on mount. */
 const [fontPopoverOpen, setFontPopoverOpen] = createSignal(false);
 export const flowFontPopoverOpen = fontPopoverOpen;
@@ -115,14 +117,15 @@ export const flowTemplate = (): TemplateInfo | undefined => {
 };
 
 async function loadContext(): Promise<FlowContext | null> {
-  const b = bootstrap();
-  const profile = b?.profile ?? {};
-  const [listRes, matchRes, stylesRes, kindsRes] = await Promise.all([
+  const [b, listRes, stylesRes, kindsRes, latexRes] = await Promise.all([
+    refreshBootstrap(),
     call(commands.templatesList()),
-    profile.university ? call(commands.templatesMatchUniversity(profile.university)) : Promise.resolve(null),
     call(commands.citationsStyles()),
     call(commands.newProjectKinds()),
+    call(commands.latexStatus()),
   ]);
+  const profile = b?.profile ?? {};
+  const matchRes = profile.university ? await call(commands.templatesMatchUniversity(profile.university)) : null;
   const templates = (listRes.ok ? listRes.data : []).filter((tpl) => !tpl.coming_soon);
   const fontRes = await Promise.all(
     templates.map((tpl) => call(commands.fontsList(null, tpl.id, tpl.variant))),
@@ -139,7 +142,8 @@ async function loadContext(): Promise<FlowContext | null> {
     caps,
     styles: stylesRes.ok ? stylesRes.data : [],
     defaultStyleSetting: b?.settings?.citations?.default_style ?? null,
-    defaultLocation: b?.default_folder ?? "~/Thesis",
+    defaultLocation: b?.settings?.general?.default_project_location ?? b?.default_folder ?? "~/Thesis",
+    latexReady: !installsFrozen() && latexRes.ok && !!(latexRes.data?.managed || latexRes.data?.use_system),
     profile,
   };
 }
@@ -237,12 +241,13 @@ function update(fn: (s: AnswersState, c: FlowContext) => AnswersState) {
   const c = ctx();
   const cur = state();
   if (!c || !cur) return;
+  // The refused answer may be the one that changes now; Create checks again.
+  setServerError(null);
   setState(fn(cur, c));
 }
 
 export function setFlowTitle(title: string) {
   if (titleErrorMsg()) setTitleError(null);
-  if (serverError()) setServerError(null);
   update((s) => setTitle(s, title));
 }
 export function setFlowTitleError(message: string | null) {
@@ -303,6 +308,7 @@ export function goToFlowStep(id: StepId): boolean {
   const cur = state();
   if (!c || !cur) return false;
   if (!visibleSteps(cur.answers, c).includes(id)) return false;
+  if (id !== step()) setServerError(null);
   setState(clearChangedForStep(cur, id));
   setStep(id);
   return true;
@@ -474,31 +480,18 @@ export async function createProject(): Promise<boolean> {
     setStep("template");
     return false;
   }
-  const tpl = templateOf(cur.answers, c);
-  if (tpl && !tpl.installed) {
-    const st = installOf(`template:${tpl.id}`);
-    if (st && st.status !== "installed" && st.status !== "downloading") {
-      setServerError(
-        st.status === "offline"
-          ? t("newProject.engine.offline")
-          : t("newProject.template.downloadFailed", { reason: st.reason ?? "" }),
-      );
-      setStep("template");
-      return false;
-    }
-  }
+  // A template that is not downloaded is no reason to stop: the app carries its own copy.
   setCreating(true);
   const params = createParams(cur.answers, c);
   const r = await call(commands.projectsCreate(params));
   if (!r.ok) {
     setCreating(false);
-    setServerError(r.error.message);
+    setServerError(r.error.detail === CREATE_CODE.TEMPLATE_MISSING ? t("newProject.template.missing") : r.error.message);
     const target = stepForCreateError(r.error.detail, cur.answers, c);
     if (visibleSteps(cur.answers, c).includes(target)) setStep(target);
     else if (target === "cite") setStep("template");
     return false;
   }
-  setCreating(false);
   const engine = cur.answers.engine;
   const engineState = installOf(engine === "latex" ? "tex" : "typst-engine");
   const engineDeferred = !!engineState && (engineState.status === "failed" || engineState.status === "offline");
@@ -521,5 +514,7 @@ export async function createProject(): Promise<boolean> {
   setSource(null);
   setTitleError(null);
   setServerError(null);
+  // Only now: until the answers are gone a second ⌘↩ would create the project twice.
+  setCreating(false);
   return true;
 }

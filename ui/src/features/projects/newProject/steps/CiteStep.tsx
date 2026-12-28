@@ -135,7 +135,7 @@ export function CiteStep() {
         onSelect={choose}
         onAddFile={() => void addStyleFile()}
         addError={cslErrorState()}
-        onChooseAnother={() => setCslError(null)}
+        onChooseAnother={() => void addStyleFile()}
         label={t("newProject.step.cite.title")}
       />
     </div>
@@ -158,7 +158,7 @@ export function CitePage() {
   });
 
   return (
-    <div class={np.live} data-live-page data-step="cite">
+    <div class={`${np.live} ${s.citeLive}`} data-live-page data-step="cite">
       <div class={s.citePageWrap}>
         <StylePage row={pageRow()} class={s.citeStylePage} />
         <AnswerChips active="cite" />

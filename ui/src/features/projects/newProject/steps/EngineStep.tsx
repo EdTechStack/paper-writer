@@ -4,7 +4,7 @@ import { t, type MessageKey } from "~/i18n";
 import type { EngineKind } from "~/ipc/client";
 import { bootstrap } from "~/shell/stores";
 import { installOf, retryInstalled } from "../installs";
-import { flowAnswers, setFlowEngine } from "../store";
+import { flowAnswers, flowCtx, setFlowEngine } from "../store";
 import s from "./steps.module.css";
 
 /** Sample wording follows the project language, same sentence as the preview page. */
@@ -36,6 +36,7 @@ export function EngineStep() {
   };
 
   const texFoot = () => {
+    if (flowCtx()?.latexReady) return <span>{t("newProject.engine.installed")}</span>;
     const st = texState();
     if (st?.status === "offline") {
       return (

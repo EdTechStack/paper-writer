@@ -1,8 +1,9 @@
 /** 18K Where is it kept? — folder, GitHub backup, what it means, and what is still loading. */
-import { For, Show } from "solid-js";
+import { createResource, For, Show } from "solid-js";
 import { ProgressBar, Spinner, Toggle } from "~/components";
 import { CheckCircleFilled, Cloud, FolderSmall, Lock, RestoreArrow } from "~/design/icons";
 import { t } from "~/i18n";
+import { call, commands } from "~/ipc/client";
 import { joinNative } from "~/lib/paths";
 import { computer } from "~/lib/platform";
 import { bootstrap } from "~/shell/stores";
@@ -28,7 +29,7 @@ function loadingItems(): LoadingItem[] {
   if (!a) return [];
   const tpl = flowTemplate();
   const rows: LoadingItem[] = [];
-  if (a.engine === "latex") {
+  if (a.engine === "latex" && !flowCtx()?.latexReady) {
     rows.push({ id: "tex", title: t("newProject.where.latexDownloading"), bytes: 0, total: 0 });
   }
   if (tpl && !tpl.installed) {
@@ -71,10 +72,16 @@ export function WhereStep() {
   const ctx = () => flowCtx()!;
   const gh = () => bootstrap()?.github ?? null;
   const base = () => prettyPath(a().location ?? ctx().defaultLocation);
-  const fullPath = () => {
-    const title = a().title.trim();
-    return title ? joinNative(base(), title) : base();
-  };
+  // The app names the folder itself (no spaces, free name), so the step shows that name.
+  const [folder] = createResource(
+    () => ({ title: a().title.trim(), location: a().location, kind: a().kind }),
+    async ({ title, location, kind }) => {
+      if (!title) return null;
+      const r = await call(commands.newProjectFolder(title, kind, location));
+      return r.ok ? r.data : null;
+    },
+  );
+  const fullPath = () => (folder.latest ? joinNative(base(), folder.latest) : base());
   const repo = () => slugify(a().title.trim());
   const backupOn = () => !!(gh() && a().backup);
 
@@ -104,7 +111,6 @@ export function WhereStep() {
           <button
             type="button"
             class={s.chooseBtn}
-            data-autofocus
             onClick={() => void chooseFolder()}
           >
             {t("newProject.where.choose")}
