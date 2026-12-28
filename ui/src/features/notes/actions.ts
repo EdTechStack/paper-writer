@@ -15,19 +15,37 @@ export function canQuote(d: NoteDetail | null): boolean {
   return !!d && (!!d.highlight || (!!firstQuote(d.body) && (!!d.item.paper || !!noteQuoteSource(d.body))));
 }
 
-/** PDF page index of the page text written in a note quote ("p. 4", "PDF page 4", "p. 6794"). */
-async function notePageIndex(pid: string, citekey: string, page: string | null): Promise<number> {
-  if (!page) return 0;
-  const pdf = /^PDF pages? (\d+)/i.exec(page);
-  if (pdf) return Math.max(0, Number(pdf[1]) - 1);
+type NotePageRange = { page: number; lastPage?: number };
+
+/**
+ * PDF page range of the page text written in a note quote ("p. 4", "pp. 4–5",
+ * "PDF page 4", "p. 6794"). `null` means the quote has no page at all.
+ */
+async function notePageRange(pid: string, citekey: string, page: string | null): Promise<NotePageRange | null> {
+  if (!page) return null;
+  const pdf = /^PDF pages? (\d+)(?:\s*[–-]\s*(\d+))?/i.exec(page);
+  if (pdf) {
+    const first = Math.max(0, Number(pdf[1]) - 1);
+    const last = pdf[2] ? Math.max(first, Number(pdf[2]) - 1) : first;
+    return last > first ? { page: first, lastPage: last } : { page: first };
+  }
+  const clean = page.replace(/^(pp?\.|S\.)\s*/i, "").trim();
+  const ends = clean.split(/\s*[–—-]\s*/).filter(Boolean);
   const r = await call(commands.libraryPrintedPages(pid, citekey));
   if (r.ok && r.data.labels.length) {
-    const label = page.replace(/^(pp?\.|S\.)\s*/i, "").split(/[–-]/)[0]!.trim();
-    const i = r.data.labels.findIndex((l) => l.trim() === label);
-    if (i >= 0) return i;
+    const find = (label: string) => r.data.labels.findIndex((l) => l.trim() === label);
+    const first = find(ends[0] ?? "");
+    if (first >= 0) {
+      const found = ends.length > 1 ? find(ends[ends.length - 1]!) : first;
+      const last = found > first ? found : first;
+      return last > first ? { page: first, lastPage: last } : { page: first };
+    }
   }
-  const n = /(\d+)/.exec(page);
-  return n ? Math.max(0, Number(n[1]) - 1) : 0;
+  const nums = ends.map((e) => /(\d+)/.exec(e)?.[1]).filter((n): n is string => !!n).map(Number);
+  if (!nums.length) return null;
+  const first = Math.max(0, nums[0]! - 1);
+  const last = Math.max(first, (nums[nums.length - 1] ?? nums[0]!) - 1);
+  return last > first ? { page: first, lastPage: last } : { page: first };
 }
 
 export async function insertQuote(d: NoteDetail): Promise<void> {
@@ -39,8 +57,13 @@ export async function insertQuote(d: NoteDetail): Promise<void> {
       toast.show({ title: t("research.quote.notInLibrary"), tone: "error" });
       return;
     }
-    const page = await notePageIndex(pid, source.citekey, source.page);
-    await quote(pid, { citekey: source.citekey, page, text });
+    const range = await notePageRange(pid, source.citekey, source.page);
+    await quote(pid, {
+      citekey: source.citekey,
+      page: range?.page ?? null,
+      lastPage: range?.lastPage,
+      text,
+    });
     return;
   }
   const h = d.highlight;
@@ -61,7 +84,7 @@ export async function insertQuote(d: NoteDetail): Promise<void> {
     });
     return;
   }
-  await quote(pid, { citekey: paper.citekey, page: h?.page ?? paper.page ?? 0, text });
+  await quote(pid, { citekey: paper.citekey, page: h?.page ?? paper.page ?? null, text });
 }
 
 export async function citeNote(d: NoteDetail): Promise<void> {
