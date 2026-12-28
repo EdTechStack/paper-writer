@@ -18,6 +18,9 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | app-ui | 2 | 1555 | waits for gate 2 | |
 | packing | 2 | 1556 | waits for wave 1 | |
 
+**Paused 2026-12-28 02:25: battery at 4 %, lid closed.** `intake` (round 2) and `connect` (round 1) were stopped in the middle; their work is a WIP commit on
+their branches, checks not run. With the charger: resume both sessions (`launch.sh <run> <slice> <session> <msg>`: "go on where you stopped, your changes are in
+the WIP commit"), then `sup.py`. The computer slept in short pieces from 23:46 on, so the 2 hours before brought little.
 GitHub is not reachable from this Mac since 18:00 (`Could not resolve hostname github.com`): nothing is pushed.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
 `ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
