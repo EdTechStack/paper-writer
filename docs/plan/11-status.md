@@ -7,7 +7,7 @@ Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). Everything except `flow` is merged and tested together, with `main` 0.10.0.
 `flow` is built; review round 2 (`run/msg-flow-2.md`, 21 points) is running since 2026-12-27 23:43. Then: merge, review of the whole branch,
 full checks, snapshots, docs, the owner's try-out.
-Review of the merged part (2026-12-28): 16 faults, fixed by `latex` (`run/msg-latex-5.md`) and `paste` (`run/msg-paste-3.md`), running since 10:02.
+Review of the merged part (2026-12-28): 16 faults, all fixed by `latex` (`run/msg-latex-5.md`) and `paste` (`run/msg-paste-3.md`) and merged at 11:09.
 The model service failed in the night (23:56 to 05:01): the `flow` worker wrote nothing until it was restarted on 2026-12-28 10:01.
 GitHub works again; the lead, `fonts` and `flow` are pushed.
 Pull request for step 1: the owner said no to opening it with their login. Branch `11/insert` is pushed; ask again only at the end.
@@ -27,9 +27,9 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 | styles | 1 | 11/styles | 1511 | ses_d4bf3085bffe3qQgT1psoq4N7y | merged, review fixes go to `latex` | 05c6232 |
 | pages | 1 | 11/pages | 1522 | ses_d4bf309a3ffe40WCYofbRViGhF | merged with round 2 (automatic numbers) | 65103e5 |
 | create | 1 | 11/create | 1513 | ses_d4bf308b3ffeBDV2gw6RJtd9r2 | merged | f682a6e |
-| latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | merged; round 5 (review of the branch) running | 08bab15 |
+| latex | 2 | 11/latex | 1514 | ses_d491c108effeMMFQ30wNSnDDyz | merged with round 5 (review of the branch) | efeb3ab |
 | fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | merged | 46cb532 |
-| paste | 2 | 11/paste | 1515 | ses_d4915a86fffeSePYLOzPUnLXez | merged; round 3 (review of the branch) running | 08bab15 |
+| paste | 2 | 11/paste | 1515 | ses_d4915a86fffeSePYLOzPUnLXez | merged with round 3 (review of the branch) | 1d3c9d7 |
 | picker | 2 | 11/picker | 1516 | ses_d4915e52affeZTobhOhTPFI4JU | merged | b1dc750 |
 | flow | 3 | 11/flow | 1517 | ses_d47847dbdffeFtseOkvVaTR6yu | review round 2 running | fb4a1a8 |
 
