@@ -96,11 +96,19 @@ struct FileUndo {
     new: String,
 }
 
+#[derive(Clone)]
+struct RawFileUndo {
+    file: String,
+    old: Option<Vec<u8>>,
+    new: Vec<u8>,
+}
+
 struct UndoRecord {
     project: ProjectId,
     config: ConfigUndo,
     spots: Vec<UndoSpot>,
     style_file: Option<FileUndo>,
+    raw_file: Option<RawFileUndo>,
 }
 
 /// Outcome of setting the document style plus the config undo record.
@@ -131,7 +139,7 @@ pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> 
 /// Undo a style change on the current text: restores style and every page text
 /// that still matches; never overwrites text typed after the change.
 pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) -> AppResult<StyleUndo> {
-    let record: Option<(ConfigUndo, Vec<UndoSpot>, Option<FileUndo>)> = {
+    let record: Option<(ConfigUndo, Vec<UndoSpot>, Option<FileUndo>, Option<RawFileUndo>)> = {
         let guard = state.style.undo.lock().expect("style undo lock");
         guard.get(token).filter(|r| r.project == project_id).map(|r| {
             let spots = r
@@ -146,10 +154,10 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
                     place: s.place.clone(),
                 })
                 .collect::<Vec<UndoSpot>>();
-            (clone_config(&r.config), spots, r.style_file.clone())
+            (clone_config(&r.config), spots, r.style_file.clone(), r.raw_file.clone())
         })
     };
-    let (config, spots, style_file) =
+    let (config, spots, style_file, raw_file) =
         record.ok_or_else(|| AppError::not_found("This change can no longer be undone"))?;
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
@@ -341,6 +349,20 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
             session.save(Some(file.as_str())).await.ok();
         }
         return Err(last_err.unwrap_or_else(|| AppError::conflict("template.typ can't be updated")));
+    }
+
+    if let Some(raw) = &raw_file {
+        let path = root.join(&raw.file);
+        let current = std::fs::read(&path).ok();
+        if current.as_deref() == Some(raw.new.as_slice()) {
+            match &raw.old {
+                Some(old) => tw_core::fsutil::write_atomic(&path, old)?,
+                None => {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
+        // If the user changed the file after the style change, keep that edit.
     }
 
     failed.sort_by(|a, b| (&a.file, a.line, &a.text).cmp(&(&b.file, b.line, &b.text)));
@@ -779,14 +801,17 @@ async fn apply_typst(
     }
 
     // The corrected MLA file lives in the project; remember its previous state
-    // so a later failure puts it back too.
+    // so a later failure puts it back too. Never overwrite an edited copy, and
+    // remember a newly created file so Undo can remove it again.
+    let mut raw_undo: Option<RawFileUndo> = None;
     let style_file_backup: Option<(std::path::PathBuf, Option<Vec<u8>>)> = if let ConfigValue::Path(p) = &new_value
         && p == MLA_PATH
     {
         let dest = root.join(MLA_PATH);
         let previous = std::fs::read(&dest).ok();
-        if previous.as_deref() != Some(MLA_CSL.as_bytes()) {
+        if previous.is_none() {
             tw_core::fsutil::write_atomic(&dest, MLA_CSL.as_bytes())?;
+            raw_undo = Some(RawFileUndo { file: MLA_PATH.to_string(), old: None, new: MLA_CSL.as_bytes().to_vec() });
         }
         Some((dest, previous))
     } else {
@@ -901,6 +926,7 @@ async fn apply_typst(
             config: ConfigUndo::Typst { file: "template.typ".into(), old: old_value, new: new_value, schema },
             spots,
             style_file: None,
+            raw_file: raw_undo,
         },
     })
 }
@@ -1180,7 +1206,7 @@ async fn apply_latex(
             unrecognised: Vec::new(),
             undo_token: token,
         },
-        record: UndoRecord { project: project_id, config, spots: Vec::new(), style_file: style_undo },
+        record: UndoRecord { project: project_id, config, spots: Vec::new(), style_file: style_undo, raw_file: None },
     })
 }
 

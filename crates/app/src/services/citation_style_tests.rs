@@ -192,6 +192,25 @@ async fn mla_copies_the_corrected_file_and_reads_it_from_template() {
 }
 
 #[tokio::test]
+async fn mla_file_is_restored_by_undo_and_an_edited_copy_is_never_lost() {
+    let d = demo();
+    let mla = d.thesis_root.join(MLA_PATH);
+    let _ = std::fs::remove_file(&mla);
+    let first = set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), MLA_CSL.as_bytes());
+    undo_style(&d.state, d.thesis, &first.undo_token).await.unwrap();
+    assert!(!mla.exists(), "undo removes the MLA file it created");
+
+    let edited = b"my edited MLA style";
+    std::fs::write(&mla, edited).unwrap();
+    set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), edited, "choosing MLA keeps an edited file");
+    set_style(&d.state, d.thesis, "ieee").await.unwrap();
+    set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), edited, "switching away and back keeps the edit");
+}
+
+#[tokio::test]
 async fn own_csl_file_is_checked_then_usable() {
     let d = demo();
     let tmp = tempfile::tempdir().unwrap();
