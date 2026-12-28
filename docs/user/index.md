@@ -21,6 +21,7 @@ New here? Start with [Getting started](getting-started.md).
 - [Library and reader](library-and-reader.md) — add papers, collections, the reader and the queue.
 - [Notes and highlights](notes-and-highlights.md) — highlights, paper notes, notes and quotes.
 - [Importing from Zotero](zotero.md) — Zotero, BibTeX, PDFs and folders.
+- [Save papers from your browser](browser.md) — Chrome, Edge and Search, and which websites work.
 - [Overleaf import and export](overleaf.md) — zip, git, the Set up sheet and the source bundle.
 - [GitHub backup explained](github-backup.md) — what is backed up and how to use a second Mac.
 - [Exporting for submission](exporting.md) — PDF, PDF/A-2b, source bundles and page budgets.
