@@ -15,6 +15,19 @@ pub struct FontFiles {
     pub bold: Option<String>,
     pub italic: Option<String>,
     pub bold_italic: Option<String>,
+    /// Face index inside a `.ttc`/`.otc` collection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub regular_index: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub bold_index: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub italic_index: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub bold_italic_index: Option<u32>,
 }
 
 /// One font family in `fonts_list`.
