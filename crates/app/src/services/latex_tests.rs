@@ -128,7 +128,6 @@ fn tlmgr_network_errors_are_offline() {
     assert!(!tlmgr_error_is_offline("tlmgr install biblatex-apa failed: permission denied", false));
 }
 
-
 #[test]
 fn own_tex_distro_install_message_uses_apt_dnf_hint() {
     let message = own_tex_install_message("biblatex-apa", true);

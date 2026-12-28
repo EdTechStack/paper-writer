@@ -82,10 +82,7 @@ pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, pack
 
 fn own_tex_install_message(package: &str, distro: bool) -> String {
     if distro {
-        format!(
-            "The TeX package {package} could not be installed. {}",
-            latex_host::dist::distro_hint(package)
-        )
+        format!("The TeX package {package} could not be installed. {}", latex_host::dist::distro_hint(package))
     } else {
         format!(
             "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."

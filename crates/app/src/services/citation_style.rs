@@ -172,7 +172,8 @@ pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> 
 /// Undo a style change on the current text: restores style and every page text
 /// that still matches; never overwrites text typed after the change.
 pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) -> AppResult<StyleUndo> {
-    let record: Option<(ConfigUndo, Vec<UndoSpot>, Option<FileUndo>, Option<RawFileUndo>)> = {
+    type UndoSnapshot = (ConfigUndo, Vec<UndoSpot>, Option<FileUndo>, Option<RawFileUndo>);
+    let record: Option<UndoSnapshot> = {
         let guard = state.style.undo.lock().expect("style undo lock");
         guard.get(token).filter(|r| r.project == project_id).map(|r| {
             let spots = r
@@ -784,7 +785,6 @@ fn spots_for(file: &str, before: &str, edits: &[RawEdit]) -> Vec<UndoSpot> {
     spots
 }
 
-#[allow(clippy::too_many_arguments)]
 #[allow(clippy::too_many_arguments)]
 async fn apply_typst(
     state: &AppState,

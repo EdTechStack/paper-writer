@@ -462,9 +462,7 @@ async fn chicago_biblatex_style_name_maps_to_the_picker_id() {
     assert_eq!(f.typography.citation_styles.iter().filter(|s| s.id == "chicago-authordate").count(), 0);
 
     let d = seminar();
-    let f =
-        crate::services::citation_style::set_style(&d.state, d.id, "chicago-author-date").await.map(|_| ()).unwrap();
-    let _ = f;
+    crate::services::citation_style::set_style(&d.state, d.id, "chicago-author-date").await.unwrap();
     let f = get(&d.state, d.id).await.unwrap();
     assert_eq!(f.typography.citation_style, "chicago-author-date");
     assert_eq!(f.typography.citation_styles.iter().filter(|s| s.id == "chicago-authordate").count(), 0);
