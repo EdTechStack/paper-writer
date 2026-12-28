@@ -834,11 +834,24 @@ fn find_contribution_paper(svc: &LibraryService, c: &Contribution, old_key: &str
     Ok(None)
 }
 
-fn undo_failed(state: &AppState, inbox: &Inbox, item: &str, base: Option<ItemState>, message: &str, w: &Waiting) {
-    let mut st = base.unwrap_or_else(|| ItemState::new(item, Phase::Failed));
-    st.item = item.to_string();
-    st.phase = Phase::Failed;
-    st.outcome = None;
+/// Refuse an undo/move. A saved paper stays "done" with its outcome/project/cite
+/// key; only the message says why. Without a saved result it is a failure.
+fn refuse_action(state: &AppState, inbox: &Inbox, item: &str, base: Option<ItemState>, message: &str, w: &Waiting) {
+    let mut st = match base {
+        Some(b) if b.phase == Phase::Done => {
+            let mut s = b;
+            s.item = item.to_string();
+            s
+        }
+        Some(b) => {
+            let mut s = b;
+            s.item = item.to_string();
+            s.phase = Phase::Failed;
+            s.outcome = None;
+            s
+        }
+        None => ItemState::new(item, Phase::Failed),
+    };
     st.message = Some(message.to_string());
     write_state(state, inbox, &st);
     finish(inbox, &w.id);
@@ -852,7 +865,7 @@ async fn process_undo(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str) 
     }
     let base = inbox.result(item);
     let Some(record) = load_record(&data, item) else {
-        undo_failed(state, inbox, item, base, NO_RECORD_MESSAGE, w);
+        refuse_action(state, inbox, item, base, NO_RECORD_MESSAGE, w);
         return;
     };
     let mut actions: Vec<UndoAction> = Vec::new();
@@ -861,11 +874,11 @@ async fn process_undo(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str) 
             continue;
         }
         let Ok(pid) = c.project.parse::<ProjectId>() else {
-            undo_failed(state, inbox, item, base, "The project of this paper was not found.", w);
+            refuse_action(state, inbox, item, base, "The project of this paper was not found.", w);
             return;
         };
         let Some(summary) = project_any(state, pid) else {
-            undo_failed(state, inbox, item, base, "The project of this paper was not found.", w);
+            refuse_action(state, inbox, item, base, "The project of this paper was not found.", w);
             return;
         };
         let root = summary.path.clone();
@@ -875,7 +888,7 @@ async fn process_undo(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str) 
         let paper = blocking(move || Ok(LibraryService::new(&root2).paper(&key2).ok())).await.ok().flatten();
         if let Some(paper) = paper {
             if paper_has_work(state, pid, &root, &paper).await {
-                undo_failed(state, inbox, item, base, WORKED_MESSAGE, w);
+                refuse_action(state, inbox, item, base, WORKED_MESSAGE, w);
                 return;
             }
             if c.paper_added {
@@ -899,7 +912,7 @@ async fn process_undo(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str) 
             .ok()
             .flatten();
             if renamed.is_some() {
-                undo_failed(state, inbox, item, base, RENAMED_MESSAGE, w);
+                refuse_action(state, inbox, item, base, RENAMED_MESSAGE, w);
                 return;
             }
             // Not found at all: nothing left to remove; undo succeeds.
@@ -974,7 +987,8 @@ async fn process_undo(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str) 
 struct MoveCopy {
     key: String,
     created: bool,
-    pdf_added: bool,
+    /// sha16 of a PDF this move gave to an existing target paper.
+    pdf_added: Option<String>,
 }
 
 fn moved_state(item: &str, summary: &ProjectSummary, paper: &PaperFile, outcome: Outcome) -> ItemState {
@@ -1009,13 +1023,11 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
         })
     };
     let Some((from_pid, from_key)) = old else {
-        write_failed(state, inbox, item, None, "Unknown item");
-        finish(inbox, &w.id);
+        refuse_action(state, inbox, item, base, "Unknown item", w);
         return;
     };
     let Some(to_summary) = target.trim().parse::<ProjectId>().ok().and_then(|id| active_project(state, id)) else {
-        write_failed(state, inbox, item, None, "Project not found");
-        finish(inbox, &w.id);
+        refuse_action(state, inbox, item, base, "Project not found", w);
         return;
     };
     if to_summary.id == from_pid {
@@ -1040,8 +1052,7 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
         return;
     }
     let Some(from_summary) = project_any(state, from_pid) else {
-        write_failed(state, inbox, item, None, "Paper not found");
-        finish(inbox, &w.id);
+        refuse_action(state, inbox, item, base, "Paper not found", w);
         return;
     };
     let from_root = from_summary.path.clone();
@@ -1056,8 +1067,7 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
             .ok()
             .flatten();
         let Some(target_paper) = target_paper else {
-            write_failed(state, inbox, item, None, "Paper not found");
-            finish(inbox, &w.id);
+            refuse_action(state, inbox, item, base, "Paper not found", w);
             return;
         };
         let record = ledger.get_or_insert_with(|| ItemRecord {
@@ -1114,17 +1124,17 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
                         })?;
                     }
                 }
-                Ok(MoveCopy { key: citekey, created: true, pdf_added: primary_path.is_some() })
+                Ok(MoveCopy { key: citekey, created: true, pdf_added: None })
             }
             Added::Duplicate { citekey } => {
-                let mut pdf_added = false;
+                let mut pdf_added = None;
                 if let (Some(att), Some(path)) = (&primary, &primary_path) {
                     let target = dst.paper(&citekey)?;
                     if target.primary_pdf().is_none()
-                        && let PdfJoin::Added { .. } =
+                        && let PdfJoin::Added { sha } =
                             dst.add_pdf_to_paper(&citekey, path, att.source_url.clone(), att.file_name.clone())?
                     {
-                        pdf_added = true;
+                        pdf_added = Some(sha);
                     }
                 }
                 Ok(MoveCopy { key: citekey, created: false, pdf_added })
@@ -1134,14 +1144,7 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
     .await;
 
     let Ok(copied) = copied else {
-        write_failed(
-            state,
-            inbox,
-            item,
-            Some(PanelProject { id: from_summary.id.to_string(), title: from_summary.title.clone() }),
-            "Paper not found",
-        );
-        finish(inbox, &w.id);
+        refuse_action(state, inbox, item, base, "Paper not found", w);
         return;
     };
 
@@ -1169,6 +1172,24 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
             record.contributions.retain(|c| !(c.project == from_p && c.citekey == from_key));
         }
     }
+    // A copy we made in the target and a PDF we gave to an existing target are ours
+    // to undo, even when the old paper stays where it was.
+    if copied.created && !remove_source {
+        merge_record_contribution(
+            record,
+            &to_p,
+            &BrowserContribution { citekey: copied.key.clone(), paper_added: true, pdf_added: None },
+        );
+    }
+    if !copied.created
+        && let Some(sha) = copied.pdf_added.clone()
+    {
+        merge_record_contribution(
+            record,
+            &to_p,
+            &BrowserContribution { citekey: copied.key.clone(), paper_added: false, pdf_added: Some(sha) },
+        );
+    }
     record.project = to_p;
     record.citekey = copied.key.clone();
     enrich_record_identities(state, &to_summary.path, record).await;
@@ -1180,7 +1201,7 @@ async fn process_move(state: &AppState, inbox: &Inbox, w: &Waiting, item: &str, 
         if let Err(e) = crate::services::library::papers_added(state, to_summary.id, vec![copied.key.clone()]).await {
             tracing::warn!(error = %e, "browser move: target index update failed");
         }
-    } else if copied.pdf_added {
+    } else if copied.pdf_added.is_some() {
         let ctx = crate::services::library_index::Ctx::from_state(state);
         crate::services::library::changed(
             &ctx,
@@ -2458,6 +2479,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn failed_move_keeps_saved_result_done() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        let id = item();
+        submit(
+            &inbox,
+            save(
+                &id,
+                None,
+                Some(page(
+                    "HARBOR: External State for Frozen Long-Context Models",
+                    &["Yara Northcott"],
+                    Some(2026),
+                    Some("10.5555/2026.4444"),
+                    None,
+                )),
+                None,
+                None,
+            ),
+            None,
+        );
+        run(&d).await;
+        let saved = result(&d, &id);
+        assert_eq!((saved.phase, saved.outcome), (Phase::Done, Some(Outcome::Added)));
+        submit_req(&inbox, InboxRequest::Move { item: id.clone(), project: ulid::Ulid::new().to_string() });
+        run(&d).await;
+        let res = result(&d, &id);
+        assert_eq!(res.phase, Phase::Done, "failed move keeps the saved result");
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.citekey, saved.citekey);
+        assert_eq!(res.project, saved.project);
+        assert_eq!(res.message.as_deref(), Some("Project not found"));
+        assert!(LibraryService::new(&d.root).paper("northcott2026harbor").is_ok());
+
+        // Unknown item with no result is still a failed result.
+        let unknown = item();
+        submit_req(&inbox, InboxRequest::Move { item: unknown.clone(), project: ulid::Ulid::new().to_string() });
+        run(&d).await;
+        assert_eq!(result(&d, &unknown).phase, Phase::Failed);
+    }
+
+    #[tokio::test]
+    async fn opening_two_projects_in_turn_updates_state_json() {
+        let d = demo().await;
+        let inbox = inbox_of(&d);
+        sync_facts(&d.state);
+        eprintln!("DBG before open1");
+        crate::services::projects::open(&d.state, d.id).await.unwrap();
+        eprintln!("DBG after open1");
+        assert_eq!(inbox.facts().project.as_deref(), Some(d.id.to_string().as_str()));
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        eprintln!("DBG before open2");
+        crate::services::projects::open(&d.state, d.seminar).await.unwrap();
+        eprintln!("DBG after open2");
+        let facts = inbox.facts();
+        assert_eq!(facts.project.as_deref(), Some(d.seminar.to_string().as_str()), "project opened last");
+        assert_eq!(facts.projects[0].id, d.seminar.to_string());
+    }
+
+    #[tokio::test]
     async fn state_file_is_written_at_start_and_on_projects_changed_only() {
         let d = demo().await;
         let inbox = inbox_of(&d);
@@ -2535,6 +2616,22 @@ mod tests {
         assert!(LibraryService::new(&d.root).paper("harbor2026copied").is_ok(), "old paper left alone");
         let target = LibraryService::new(&d.seminar_root).paper("harbor2026copied").unwrap();
         assert_eq!(target.attachments.len(), 1);
+        let ledger = load_record(&d.state.paths.data, &id).unwrap();
+        assert!(
+            ledger
+                .contributions
+                .iter()
+                .any(|c| c.project == d.seminar.to_string() && c.citekey == "harbor2026copied" && c.paper_added),
+            "made copy recorded: {:?}",
+            ledger.contributions
+        );
+        // Undo removes both the made copy and the PDF added to the old paper.
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Undone));
+        assert!(LibraryService::new(&d.seminar_root).paper("harbor2026copied").is_err(), "copy undone");
+        let source = LibraryService::new(&d.root).paper("harbor2026copied").unwrap();
+        assert!(source.attachments.is_empty(), "added PDF undone too");
     }
 
     #[tokio::test]
@@ -2605,6 +2702,20 @@ mod tests {
         assert!(LibraryService::new(&d.root).paper("doe2025target").is_err(), "untouched source removed");
         let target = LibraryService::new(&d.seminar_root).paper("target2025manual").unwrap();
         assert_eq!(target.attachments.len(), 1, "existing target got the PDF");
+        let ledger = load_record(&d.state.paths.data, &id).unwrap();
+        assert!(
+            ledger.contributions.iter().any(|c| c.project == d.seminar.to_string()
+                && c.citekey == "target2025manual"
+                && !c.paper_added
+                && c.pdf_added.is_some()),
+            "PDF given to existing target recorded: {:?}",
+            ledger.contributions
+        );
+        submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
+        run(&d).await;
+        assert_eq!(result(&d, &id).outcome, Some(Outcome::Undone));
+        let target = LibraryService::new(&d.seminar_root).paper("target2025manual").unwrap();
+        assert!(target.attachments.is_empty(), "PDF given to target undone; target paper stays");
     }
 
     #[tokio::test]
@@ -2640,8 +2751,10 @@ mod tests {
         submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
         run(&d).await;
         let res = result(&d, &id);
-        assert_eq!(res.phase, Phase::Failed);
-        assert_eq!(res.outcome, None);
+        assert_eq!(res.phase, Phase::Done, "saved result stays done");
+        assert_eq!(res.outcome, Some(Outcome::Added));
+        assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
+        assert_eq!(res.project.as_ref().map(|p| p.id.as_str()), Some(d.id.to_string().as_str()));
         assert_eq!(res.message.as_deref(), Some(WORKED_MESSAGE));
         assert!(LibraryService::new(&d.root).paper("northcott2026harbor").is_ok(), "paper with work kept");
         assert!(load_record(&d.state.paths.data, &id).is_some(), "record kept after refused undo");
@@ -2685,7 +2798,9 @@ mod tests {
         submit_req(&inbox, InboxRequest::Undo { item: id2.clone() });
         run(&d).await;
         let refused = result(&d, &id2);
-        assert_eq!(refused.phase, Phase::Failed);
+        assert_eq!(refused.phase, Phase::Done);
+        assert_eq!(refused.outcome, Some(Outcome::PdfAdded));
+        assert_eq!(refused.citekey.as_deref(), Some("harbor2026pdftrash"));
         assert_eq!(refused.message.as_deref(), Some(WORKED_MESSAGE));
         let svc = LibraryService::new(&d.root);
         let sha = svc.paper("harbor2026pdftrash").unwrap().attachments[0].sha.clone();
@@ -2725,7 +2840,8 @@ mod tests {
         submit_req(&inbox, InboxRequest::Undo { item: id.clone() });
         run(&d).await;
         let res = result(&d, &id);
-        assert_eq!(res.phase, Phase::Failed);
+        assert_eq!(res.phase, Phase::Done);
+        assert_eq!(res.outcome, Some(Outcome::Added));
         assert_eq!(res.message.as_deref(), Some(RENAMED_MESSAGE));
         assert!(LibraryService::new(&d.root).paper("doe2024renamednow").is_ok());
         // Deleted completely: nothing left to remove, so undone.
@@ -2752,9 +2868,18 @@ mod tests {
         submit_req(&inbox, InboxRequest::Undo { item: id2.clone() });
         run(&d).await;
         let res = result(&d, &id2);
-        assert_eq!(res.phase, Phase::Failed);
+        assert_eq!(res.phase, Phase::Done);
+        assert_eq!(res.outcome, Some(Outcome::Added));
         assert_eq!(res.message.as_deref(), Some(NO_RECORD_MESSAGE));
         assert!(LibraryService::new(&d.root).paper("doe2024norecord").is_ok());
+
+        // No saved result at all: only then is it a failed result.
+        let unknown = item();
+        submit_req(&inbox, InboxRequest::Undo { item: unknown.clone() });
+        run(&d).await;
+        let res = result(&d, &unknown);
+        assert_eq!(res.phase, Phase::Failed);
+        assert_eq!(res.message.as_deref(), Some(NO_RECORD_MESSAGE));
     }
 
     #[tokio::test]
@@ -2983,21 +3108,27 @@ mod tests {
 
         let tick_fut = tick(&d.state, true, false);
         tokio::pin!(tick_fut);
-        let mut checked_during = false;
-        tokio::select! {
-            _ = &mut tick_fut => {}
-            _ = tokio::time::sleep(Duration::from_millis(120)) => {
-                checked_during = true;
-                let shows = d.state.browser_inbox.shows.lock().unwrap().len();
-                assert_eq!(shows, 1, "show ran at once while saves were slow");
-                assert_eq!(result(&d, &c).outcome, Some(Outcome::Undone), "undo ran while saves were slow");
-                if let Some(res) = inbox.result(&slow_items[0]) {
-                    assert_ne!(res.phase, Phase::Done, "slow saves are still in flight");
+        let deadline = Instant::now() + Duration::from_millis(300);
+        loop {
+            tokio::select! {
+                _ = &mut tick_fut => panic!("slow saves finished before undo was checked"),
+                _ = tokio::time::sleep(Duration::from_millis(10)) => {
+                    let undone = inbox.result(&c).is_some_and(|r| r.outcome == Some(Outcome::Undone));
+                    if undone {
+                        let shows = d.state.browser_inbox.shows.lock().unwrap().len();
+                        assert_eq!(shows, 1, "show ran at once while saves were slow");
+                        for id in &slow_items {
+                            if let Some(res) = inbox.result(id) {
+                                assert_ne!(res.phase, Phase::Done, "slow saves are still in flight");
+                            }
+                        }
+                        break;
+                    }
+                    assert!(Instant::now() < deadline, "undo did not run while saves were slow");
                 }
-                tokio::time::timeout(Duration::from_secs(10), &mut tick_fut).await.expect("slow saves finished");
             }
         }
-        assert!(checked_during);
+        tokio::time::timeout(Duration::from_secs(10), &mut tick_fut).await.expect("slow saves finished");
         let max = d.state.browser_inbox.max_saves.load(Ordering::SeqCst);
         assert!(max <= 3, "at most 3 saves at once, saw {max}");
         assert_eq!(max, 3, "different items ran together");
