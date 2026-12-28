@@ -19,7 +19,10 @@ m = re.search(r'\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"', cargo, 
 assert m, "workspace version missing from Cargo.toml"
 workspace_version = m.group(1)
 manifest = json.loads((root / "extension/dist/manifest.json").read_text())
-assert manifest.get("version") == workspace_version, f"manifest version {manifest.get('version')} != Cargo {workspace_version}"
+expected_numeric = re.split(r"[-+]", workspace_version, maxsplit=1)[0]
+assert re.fullmatch(r"\d+(?:\.\d+){0,3}", expected_numeric), f"Cargo version {workspace_version} has no Chrome numeric version"
+assert manifest.get("version") == expected_numeric, f"manifest version {manifest.get('version')} != Chrome version {expected_numeric}"
+assert manifest.get("version_name") == workspace_version, f"manifest version_name {manifest.get('version_name')} != Cargo {workspace_version}"
 
 package = json.loads((root / "extension/package.json").read_text())
 assert "version" not in package, "extension/package.json must not carry its own version; the manifest takes Cargo.toml's"

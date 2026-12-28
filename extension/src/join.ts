@@ -39,6 +39,30 @@ function decodeSafe(value: string): string {
   }
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The id must sit on boundaries: before it is not a word character; after it is the end,
+ * `/`, `?`, `#`, `&` or a file ending such as `.pdf` / `.full.pdf` (arXiv may add `v2`).
+ */
+function containsId(target: string, id: string, versioned: boolean, bareSuffix: boolean): boolean {
+  const escaped = escapeRegExp(id.toLowerCase());
+  const version = versioned ? "(?:v\\d+)?" : "";
+  const after = "(?=$|[/?#&]|\\.(?:full(?:\\.pdf)?|pdf)(?:$|[/?#&]))";
+  const pattern = new RegExp(`${escaped}${version}${after}`, "g");
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(target))) {
+    const start = match.index;
+    const before = target[start - 1] ?? "";
+    if (/[a-z0-9_]/.test(before)) continue;
+    if (bareSuffix && /10\.\d{4,9}\/$/.test(target.slice(0, start))) continue;
+    return true;
+  }
+  return false;
+}
+
 export function joinReason(
   article: JoinArticle | null | undefined,
   tab: JoinTab,
@@ -49,10 +73,15 @@ export function joinReason(
   const target = decodeSafe(tab.url).toLowerCase();
   const pii = article.url.match(/\/pii\/([A-Z0-9]+)/i)?.[1] ?? null;
   const doiSuffix = pageData.doi ? pageData.doi.split("/").slice(1).join("/") : null;
-  const ids = [pii, pageData.doi, doiSuffix, pageData.arxiv].filter(
-    (value): value is string => typeof value === "string" && value.length > 5,
-  );
-  if (ids.some((id) => target.includes(id.toLowerCase()))) return "same number in the address";
+  const ids: Array<{ value: string; versioned: boolean; bareSuffix: boolean }> = [
+    { value: pii ?? "", versioned: false, bareSuffix: false },
+    { value: pageData.doi ?? "", versioned: false, bareSuffix: false },
+    { value: doiSuffix ?? "", versioned: false, bareSuffix: true },
+    { value: pageData.arxiv ?? "", versioned: true, bareSuffix: false },
+  ].filter((entry) => entry.value.length > 5);
+  if (ids.some((id) => containsId(target, id.value, id.versioned, id.bareSuffix))) {
+    return "same number in the address";
+  }
   if (pageData.pdf && withoutQuery(pageData.pdf) === withoutQuery(tab.url)) {
     return "the page's own PDF link";
   }

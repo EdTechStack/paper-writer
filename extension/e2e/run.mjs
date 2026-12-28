@@ -414,7 +414,8 @@ async function clickPanelButton(chrome, id) {
 async function main() {
   if (!existsSync(CHROME)) throw new Error(`Chrome not found at ${CHROME} (set CHROME_PATH)`);
   execFileSync(process.execPath, [join(EXT, "scripts", "build.mjs")], { cwd: EXT, stdio: "inherit" });
-  const version = JSON.parse(readFileSync(join(DIST, "manifest.json"), "utf8")).version;
+  const builtManifest = JSON.parse(readFileSync(join(DIST, "manifest.json"), "utf8"));
+  const version = builtManifest.version_name ?? builtManifest.version;
 
   const runDir = mkdtempSync(join(tmpdir(), "pw14-e2e-"));
   const dropPdf = join(runDir, "drop.pdf");
@@ -432,6 +433,15 @@ async function main() {
     mainChrome = new Chrome(runDir, "main", true, version);
     chromes.push(mainChrome);
     await mainChrome.init();
+    await mainChrome.waitLog(
+      (entries) => entries.filter((entry) => entry.type === "hello").length >= 1,
+      "background hello without a click",
+    );
+    await sleep(250);
+    const startupHellos = mainChrome.readLog().filter((entry) => entry.type === "hello");
+    assert(startupHellos.length === 1, `expected one background hello, got ${startupHellos.length}`);
+    assert(startupHellos[0]?.browser === "chrome", `background hello browser was ${startupHellos[0]?.browser}`);
+    logStep("background sends one hello without a click");
     await mainChrome.navigate(`${BASE}/arxiv.html`);
     await mainChrome.triggerAction();
     await mainChrome.waitPanel(

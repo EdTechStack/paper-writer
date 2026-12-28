@@ -192,10 +192,18 @@ fn ensure_can_write(m: &Machine, place: &RegistrationPlace) -> AppResult<()> {
     Ok(())
 }
 
+/// The version that identifies an extension build: `version_name` (prereleases such as
+/// `0.11.0-rc.1`) when present, else Chrome's numeric `version`.
+fn manifest_value_version(value: &serde_json::Value) -> Option<String> {
+    ["version_name", "version"].into_iter().find_map(|key| {
+        value.get(key).and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
+    })
+}
+
 fn manifest_version(dir: &Path) -> Option<String> {
     let bytes = fs::read(dir.join("manifest.json")).ok()?;
     let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    value.get("version")?.as_str().map(str::to_string)
+    manifest_value_version(&value)
 }
 
 fn source_version(source: &Path) -> AppResult<String> {
@@ -211,7 +219,7 @@ fn source_version(source: &Path) -> AppResult<String> {
         AppError::invalid("The browser extension in this copy is damaged. Reinstall Paper Writer and try again.")
             .with_detail(e.to_string())
     })?;
-    value.get("version").and_then(|v| v.as_str()).map(str::to_string).ok_or_else(|| {
+    manifest_value_version(&value).ok_or_else(|| {
         AppError::invalid("The browser extension in this copy is damaged. Reinstall Paper Writer and try again.")
             .with_detail("manifest.json has no version")
     })
@@ -954,6 +962,42 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, ["Paper Writer for Chrome"]);
+    }
+
+    #[test]
+    fn prerelease_versions_use_version_name_and_replace_rc1_with_rc2() {
+        let f = fixture();
+        let m = machine_on(&f, Platform::Linux, now());
+        connect(&m, BrowserId::Chrome).unwrap();
+        let folder = browsers::extension_folder(&m.layout, BrowserId::Chrome);
+
+        let write = |version_name: &str, js: &str| {
+            fs::write(
+                f.source.join("manifest.json"),
+                serde_json::json!({
+                    "manifest_version": 3,
+                    "version": "0.11.0",
+                    "version_name": version_name,
+                })
+                .to_string(),
+            )
+            .unwrap();
+            fs::write(f.source.join("background.js"), js).unwrap();
+        };
+
+        write("0.11.0-rc.1", "v2");
+        refresh(&m).unwrap();
+        assert_eq!(fs::read_to_string(folder.join("background.js")).unwrap(), "v2");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(folder.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(manifest["version_name"], "0.11.0-rc.1");
+
+        write("0.11.0-rc.2", "v3");
+        refresh(&m).unwrap();
+        assert_eq!(fs::read_to_string(folder.join("background.js")).unwrap(), "v3");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(folder.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(manifest["version_name"], "0.11.0-rc.2");
     }
 
     #[test]

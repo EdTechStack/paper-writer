@@ -2,6 +2,7 @@ import { build } from "vite";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { manifestVersions } from "./versions.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -110,10 +111,13 @@ for (const size of iconSizes) {
   icons[String(size)] = `icons/icon${size}.png`;
 }
 
+const appVersionText = appVersion();
+const { version, version_name } = manifestVersions(appVersionText);
 const manifest = {
   manifest_version: 3,
   name: "Paper Writer",
-  version: appVersion(),
+  version,
+  version_name,
   description: "Save the paper you are looking at to Paper Writer.",
   key: extensionKey(),
   minimum_chrome_version: "116",
@@ -129,4 +133,4 @@ const manifest = {
 };
 
 writeFileSync(join(dist, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-console.log(`extension built: ${dist} (version ${manifest.version})`);
+console.log(`extension built: ${dist} (version ${manifest.version_name})`);

@@ -1,10 +1,44 @@
 import { describe, expect, it, vi } from "vitest";
-import { registerBackground, reloadAfterPanel } from "./background";
+import { STARTUP_HELLO_KEY, registerBackground, reloadAfterPanel } from "./background";
 import { PENDING_RELOAD_KEY, RELOAD_KEY } from "./reload";
+import type { Request } from "./protocol";
 import { FakeChrome, FakeConnectedPort } from "./test-helpers";
 
 async function settle(rounds = 6): Promise<void> {
   for (let i = 0; i < rounds; i++) await Promise.resolve();
+}
+
+async function waitUntil(check: () => boolean, timeout = 2000): Promise<void> {
+  const start = Date.now();
+  while (!check()) {
+    if (Date.now() - start > timeout) throw new Error("Timed out waiting");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+function respondNativeHello(chrome: FakeChrome, extensionVersion = "0.10.0"): Request[] {
+  const requests: Request[] = [];
+  chrome.onNativePort = (port) => {
+    port.onPost = (message) => {
+      const request = message as Request;
+      requests.push(request);
+      if (request.body.type === "hello") {
+        port.emit({
+          re: request.seq,
+          body: {
+            type: "hello",
+            protocol: 1,
+            app_version: "0.10.0",
+            extension_version: extensionVersion,
+            app_running: true,
+            projects: [{ id: "p1", title: "Adaptive Retrieval" }],
+            project: "p1",
+          },
+        });
+      }
+    };
+  };
+  return requests;
 }
 
 describe("background icon click", () => {
@@ -87,5 +121,71 @@ describe("background panel port", () => {
     const chrome = new FakeChrome();
     await reloadAfterPanel(chrome.api);
     expect(chrome.reloads).toHaveLength(0);
+  });
+});
+
+describe("background startup hello", () => {
+  it("sends one hello with version_name on worker start, closes the port, and not again in the same browser start", async () => {
+    const chrome = new FakeChrome();
+    chrome.manifestVersion = "0.11.0";
+    chrome.manifestVersionName = "0.11.0-rc.1";
+    const requests = respondNativeHello(chrome, "0.11.0-rc.1");
+    registerBackground(chrome.api);
+    expect(chrome.installedListeners).toHaveLength(1);
+    expect(chrome.startupListeners).toHaveLength(1);
+    await waitUntil(() => chrome.nativePorts.length === 1 && (chrome.nativePorts[0]?.closed ?? false));
+    await settle(20);
+    const hellos = requests.filter((request) => request.body.type === "hello");
+    expect(hellos).toHaveLength(1);
+    expect((hellos[0]?.body as { extension_version?: string }).extension_version).toBe("0.11.0-rc.1");
+    expect(chrome.connectNativeCalls).toBe(1);
+    expect(chrome.nativePorts[0]?.closed).toBe(true);
+    expect(chrome.session.map.get(STARTUP_HELLO_KEY)).toBe(true);
+
+    for (const listener of chrome.installedListeners) listener();
+    for (const listener of chrome.startupListeners) listener();
+    await settle(20);
+    expect(chrome.connectNativeCalls).toBe(1);
+
+    // Service worker starts again in the same browser: the storage.session mark stops it.
+    registerBackground(chrome.api);
+    await settle(20);
+    expect(chrome.connectNativeCalls).toBe(1);
+
+    // A new browser start has a fresh storage.session and sends one hello again.
+    const next = new FakeChrome();
+    respondNativeHello(next);
+    registerBackground(next.api);
+    await waitUntil(() => next.nativePorts.length === 1 && (next.nativePorts[0]?.closed ?? false));
+    expect(next.connectNativeCalls).toBe(1);
+  });
+
+  it("reloads itself from rc.1 to rc.2 after the startup hello", async () => {
+    const chrome = new FakeChrome();
+    chrome.manifestVersion = "0.11.0";
+    chrome.manifestVersionName = "0.11.0-rc.1";
+    respondNativeHello(chrome, "0.11.0-rc.2");
+    registerBackground(chrome.api);
+    await waitUntil(() => chrome.reloads.length === 1);
+    await settle(10);
+    expect(chrome.reloads).toHaveLength(1);
+    expect(chrome.local.map.get(RELOAD_KEY)).toBe("0.11.0-rc.2");
+    expect(chrome.local.map.get(PENDING_RELOAD_KEY)).toBeNull();
+  });
+
+  it("is quiet when the helper is not there", async () => {
+    const chrome = new FakeChrome();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    registerBackground(chrome.api);
+    await waitUntil(() => chrome.session.map.get(STARTUP_HELLO_KEY) === true);
+    await settle(20);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(chrome.connectNativeCalls).toBe(1);
+    expect(chrome.reloads).toHaveLength(0);
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    error.mockRestore();
+    warn.mockRestore();
   });
 });

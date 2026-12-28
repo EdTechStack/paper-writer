@@ -176,4 +176,61 @@ describe("joinReason", () => {
       joinReason(paper, { id: 10, url: "https://example.org/doi/pdf/10.1000/other" }),
     ).toBe("the paper's page was replaced in the same tab");
   });
+
+  it("does not match a DOI prefix inside a longer chapter DOI", () => {
+    const paper = article({
+      url: "https://link.springer.com/chapter/10.1007/978-3-030-58452-8",
+      page: { doi: "10.1007/978-3-030-58452-8", arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(paper, {
+        id: 11,
+        url: "https://example.org/files/10.1007/978-3-030-58452-8_13.pdf",
+      }),
+    ).toBeNull();
+  });
+
+  it("matches a DOI after end, /, ?, #, & and .pdf / .full.pdf", () => {
+    const paper = article({
+      url: "https://link.springer.com/chapter/10.1007/978-3-030-58452-8",
+      page: { doi: "10.1007/978-3-030-58452-8", arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    for (const suffix of ["", "/", "/paper", "?x=1", "#frag", "&x=1", ".pdf", ".full.pdf", ".full"]) {
+      const url = `https://example.org/files/10.1007/978-3-030-58452-8${suffix}`;
+      expect(joinReason(paper, { id: 11, url }), suffix).toBe("same number in the address");
+    }
+  });
+
+  it("needs a boundary before the id and accepts arXiv versions", () => {
+    const paper = article({
+      url: "https://link.springer.com/chapter/10.1007/978-3-030-58452-8",
+      page: { doi: "10.1007/978-3-030-58452-8", arxiv: null, pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(paper, {
+        id: 11,
+        url: "https://example.org/files/x10.1007/978-3-030-58452-8.pdf",
+      }),
+    ).toBeNull();
+    const arxivPaper = article({
+      url: "https://arxiv.org/abs/1706.03762",
+      page: { doi: null, arxiv: "1706.03762", pdf: null },
+      tabId: 10,
+    });
+    expect(
+      joinReason(arxivPaper, {
+        id: 11,
+        url: "https://arxiv.org/pdf/1706.03762v2.pdf",
+      }),
+    ).toBe("same number in the address");
+    expect(
+      joinReason(arxivPaper, {
+        id: 11,
+        url: "https://arxiv.org/pdf/1706.037620.pdf",
+      }),
+    ).toBeNull();
+  });
 });

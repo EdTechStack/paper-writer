@@ -66,6 +66,7 @@ describe("built page functions", () => {
     const manifest = JSON.parse(readFileSync(resolve(process.cwd(), "dist/manifest.json"), "utf8")) as {
       key: string;
       version: string;
+      version_name: string;
       permissions: string[];
     };
     const ids = readFileSync(resolve(process.cwd(), "../crates/browser/src/ids.rs"), "utf8");
@@ -75,7 +76,8 @@ describe("built page functions", () => {
     expect(key).toBeTruthy();
     expect(version).toBeTruthy();
     expect(manifest.key).toBe(key);
-    expect(manifest.version).toBe(version);
+    expect(manifest.version_name).toBe(version);
+    expect(manifest.version).toBe((version ?? "").split(/[-+]/, 1)[0]);
     expect(manifest.permissions).toEqual(
       expect.arrayContaining(["activeTab", "scripting", "sidePanel", "storage", "nativeMessaging"]),
     );

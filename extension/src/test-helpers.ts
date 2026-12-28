@@ -110,6 +110,8 @@ export class FakeStorage implements StorageAreaWithChanges {
 export class FakeConnectedPort implements ChromePort {
   name?: string;
   closed = false;
+  onPost?: (message: unknown, port: FakeConnectedPort) => void;
+  private messageListeners: Array<(message: unknown) => void> = [];
   private disconnectListeners: Array<() => void> = [];
 
   constructor(name?: string) {
@@ -117,7 +119,9 @@ export class FakeConnectedPort implements ChromePort {
   }
 
   onMessage = {
-    addListener: (): void => {},
+    addListener: (listener: (message: unknown) => void): void => {
+      this.messageListeners.push(listener);
+    },
   };
 
   onDisconnect = {
@@ -126,7 +130,14 @@ export class FakeConnectedPort implements ChromePort {
     },
   };
 
-  postMessage(): void {}
+  postMessage(message: unknown): void {
+    if (this.closed) throw new Error("Port closed");
+    this.onPost?.(message, this);
+  }
+
+  emit(message: unknown): void {
+    for (const listener of [...this.messageListeners]) listener(message);
+  }
 
   disconnect(): void {
     if (this.closed) return;
@@ -145,11 +156,17 @@ export class FakeChrome {
   readonly actionListeners: Array<(tab: Tab) => void> = [];
   readonly connectListeners: Array<(port: ChromePort) => void> = [];
   readonly connectedPorts: FakeConnectedPort[] = [];
+  readonly nativePorts: FakeConnectedPort[] = [];
+  readonly installedListeners: Array<() => void> = [];
+  readonly startupListeners: Array<() => void> = [];
+  connectNativeCalls = 0;
+  onNativePort?: (port: FakeConnectedPort) => void;
   readonly activatedListeners: Array<(info: { tabId: number; windowId: number }) => void> = [];
   readonly updatedListeners: Array<
     (tabId: number, change: { status?: string; url?: string; title?: string }, tab: Tab) => void
   > = [];
   manifestVersion = "0.10.0";
+  manifestVersionName: string | undefined;
   lastError: { message?: string } | undefined;
 
   constructor(options: { session?: FakeStorage; tabs?: FakeTab[] } = {}) {
@@ -169,7 +186,14 @@ export class FakeChrome {
     return {
     runtime: {
       connectNative: () => {
-        throw new Error("connectNative not used in session tests");
+        this.connectNativeCalls++;
+        if (!this.onNativePort) {
+          throw new Error("Specified native messaging host not found.");
+        }
+        const port = new FakeConnectedPort("native");
+        this.nativePorts.push(port);
+        this.onNativePort(port);
+        return port;
       },
       connect: (info: { name?: string }) => {
         const port = new FakeConnectedPort(info?.name);
@@ -182,7 +206,20 @@ export class FakeChrome {
           this.connectListeners.push(listener);
         },
       },
-      getManifest: () => ({ version: this.manifestVersion }),
+      onInstalled: {
+        addListener: (listener) => {
+          this.installedListeners.push(listener);
+        },
+      },
+      onStartup: {
+        addListener: (listener) => {
+          this.startupListeners.push(listener);
+        },
+      },
+      getManifest: () => ({
+        version: this.manifestVersion,
+        ...(this.manifestVersionName ? { version_name: this.manifestVersionName } : {}),
+      }),
       reload: () => {
         this.reloads.push(Date.now());
       },
