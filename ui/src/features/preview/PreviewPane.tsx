@@ -13,7 +13,7 @@ import { cx } from "~/components/lib/overlay";
 import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/shortcuts";
+import { matchCommand, SHORTCUTS } from "~/shell/shortcuts";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
 import { relativeTime } from "~/features/projects/format";
@@ -439,17 +439,12 @@ export function PreviewPane(props: PreviewPaneProps) {
       selectPage(current());
       return;
     }
-    if (!mod || !zoomable()) return;
-    if (e.key === "=" || e.key === "+") {
-      e.preventDefault();
-      zoomBy(1);
-    } else if (e.key === "-") {
-      e.preventDefault();
-      zoomBy(-1);
-    } else if (e.key === "0") {
-      e.preventDefault();
-      applyZoom(null);
-    }
+    const id = matchCommand(e, "everywhere");
+    if (!zoomable() || (id !== "view.zoom-in" && id !== "view.zoom-out" && id !== "view.zoom-reset")) return;
+    e.preventDefault();
+    if (id === "view.zoom-in") zoomBy(1);
+    else if (id === "view.zoom-out") zoomBy(-1);
+    else applyZoom(null);
   };
 
   const onScroll = () => {

@@ -22,7 +22,6 @@ import {
   rectangularSelection,
 } from "@codemirror/view";
 import { editorKeys } from "~/lib/editorKeys";
-import { formatKeymap } from "./format";
 import { createSearchPanel } from "./searchPanel";
 
 /** Settings-driven parts (line numbers, wrapping). */
@@ -99,7 +98,6 @@ export function baseExtensions(): Extension {
     flashField,
     EditorState.tabSize.of(2),
     keymap.of([
-      ...formatKeymap,
       ...closeBracketsKeymap,
       ...editorKeys([...defaultKeymap, ...searchKeymap, ...historyKeymap, ...foldKeymap]),
       indentWithTab,

@@ -29,6 +29,7 @@ import {
 import { completionStatus } from "@codemirror/autocomplete";
 import { createEffect, createRoot, untrack } from "solid-js";
 import { call, commands, type CompileEvent, type DiagnosticDto } from "~/ipc/client";
+import { editorKeys } from "~/shell/shortcuts";
 import type { EditorContext } from "../../seams";
 import { writeSession } from "../../session";
 import { DiagnosticCard, type CardActions } from "./card";
@@ -307,12 +308,8 @@ export function diagnosticsExtension(): Extension {
     diagnosticsField,
     diagnosticsFeed,
     clickHandler,
-    Prec.high(
-      keymap.of([
-        { key: "Mod-.", run: applyFirstFix },
-        { key: "Escape", run: dismissCard },
-      ]),
-    ),
+    editorKeys("editor", { "editor.quick-fix": applyFirstFix }),
+    Prec.high(keymap.of([{ key: "Escape", run: dismissCard }])),
     diagnosticsTheme,
   ];
 }

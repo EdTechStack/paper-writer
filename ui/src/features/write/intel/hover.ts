@@ -10,13 +10,13 @@ import {
   EditorView,
   hasHoverTooltips,
   hoverTooltip,
-  keymap,
   ViewPlugin,
   type Tooltip,
 } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
 import { call, commands, type Jump, type TooltipDto } from "~/ipc/client";
 import { primaryKey } from "~/lib/platform";
+import { editorKeys } from "~/shell/shortcuts";
 import { editorNav, type EditorContext } from "../seams";
 import { citeKeyAt, isLibraryKey } from "./citeKey";
 
@@ -135,15 +135,12 @@ export function definitionExtension(ctx: EditorContext, fetch: DefinitionFetch =
         return false;
       },
     }),
-    keymap.of([
-      {
-        key: "F12",
-        run: (view) => {
-          void goToDefinition(view, ctx, view.state.selection.main.head, fetch);
-          return true;
-        },
+    editorKeys("editor", {
+      "editor.definition": (view) => {
+        void goToDefinition(view, ctx, view.state.selection.main.head, fetch);
+        return true;
       },
-    ]),
+    }),
   ];
 }
 

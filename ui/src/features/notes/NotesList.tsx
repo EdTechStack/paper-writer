@@ -235,7 +235,12 @@ export function NotesList(props: NotesListProps) {
                   <div class={s.emptyIcon} aria-hidden="true">
                     <Notes size={18} />
                   </div>
-                  <p class={s.emptyText}>{t("notes.empty")}</p>
+                  <Show
+                    when={SHORTCUTS["reader.note"]?.split(" / ")[0]}
+                    fallback={<p class={s.emptyText}>{t("notes.emptyPlain")}</p>}
+                  >
+                    {(noteKey) => <p class={s.emptyText}>{t("notes.empty", { note: noteKey() })}</p>}
+                  </Show>
                   <Button variant="primary" size={30} icon={<Plus />} onClick={props.onNew}>
                     {t("research.newNote")}
                   </Button>

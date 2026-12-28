@@ -9,7 +9,8 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { cx, IconButton, ZoomValue } from "~/components";
 import bottom from "~/components/BottomBar.module.css";
 import { ChevronLeftSmall, ChevronRightSmall } from "~/design/icons";
-import { isTextTarget } from "~/shell/actions";
+import { matchCommand, withShortcut } from "~/shell/shortcuts";
+import { blockedTarget } from "./keyTarget";
 import s from "./PdfView.module.css";
 
 /** Zoom controls after the divider (reader and 03H pane share this layout). */
@@ -57,10 +58,10 @@ export function Pager(props: PagerProps) {
   onMount(() => {
     if (props.variant !== "reader") return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "g" || e.key === "G") && !e.metaKey && !e.ctrlKey && !e.altKey && !isTextTarget(e.target)) {
-        e.preventDefault();
-        open();
-      }
+      if (blockedTarget(e.target)) return;
+      if (matchCommand(e, "reader") !== "reader.go-to-page") return;
+      e.preventDefault();
+      open();
     };
     window.addEventListener("keydown", onKey);
     onCleanup(() => window.removeEventListener("keydown", onKey));
@@ -88,7 +89,7 @@ export function Pager(props: PagerProps) {
       <Show
         when={editing()}
         fallback={
-          <button type="button" class={s.pagerLabel} title={t("research.goToPageG")} onClick={open}>
+          <button type="button" class={s.pagerLabel} title={withShortcut(t("research.goToPage"), "reader.go-to-page")} onClick={open}>
             {props.page + 1} <span class={s.pagerTotal}>/ {props.count}</span>
           </button>
         }

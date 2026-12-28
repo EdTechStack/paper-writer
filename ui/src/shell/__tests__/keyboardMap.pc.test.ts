@@ -82,6 +82,6 @@ describe("keyboard map on a PC", () => {
     const run = () => true;
     const stock = ["Ctrl-Alt-[", "Mod-Alt-g", "Alt-ArrowLeft", "Alt-ArrowUp", "Mod-y"].map((key) => ({ key, run }));
     expect(editorKeys(stock).map((b) => b.key)).toEqual(["Alt-ArrowUp", "Mod-y", "Ctrl-Shift-z"]);
-    expect(editorKeys(stock, true)).toBe(stock);
+    expect(editorKeys(stock, true)).toEqual(stock);
   });
 });
