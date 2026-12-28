@@ -50,9 +50,12 @@ Two tests fail the same way on `main` (`6b5c899`) when `TW_ENGINE_BIN` and `TW_C
 
 ## Final review (2026-12-28)
 
-Lead `2e8608e`: fmt, clippy, bindings, typecheck, lint clean; UI 1145 pass; Rust 1171 pass, 4 fail. Two of them fail on
-`main` too (`reexports_a_missing_milestone_pdf_from_its_version`, `export_pdf_pdfa_and_zip_end_to_end`); the other two pass
-alone. `markers_with_duplicate_values_and_part_pages` failed in both full runs: check it on `main` in a full run.
+`/code-review high` gave 16 points; all fixed and merged (blocks-core, letters, insert), plus lead fixes for escaped field names
+in the sheet, menu and editor. Checks on the result: fmt, clippy, bindings, typecheck, lint clean; UI 1156 pass; Rust: all pass
+except the two tests that fail on `main` too (`reexports_a_missing_milestone_pdf_from_its_version`,
+`export_pdf_pdfa_and_zip_end_to_end`). `markers_with_duplicate_values_and_part_pages` was our fault: the scan for empty fields
+ran inside the engine loop and held up the next compile; it runs on the session timer now.
 
-`/code-review high` gave 16 points. Orders are written, not sent (Mac on battery):
-`.context/12/run/msg-final-{blocks-core,letters,insert}.md`. Then: merge, all checks, pictures, bundled UI, start the app.
+Pictures of 19A–19E (all states), 03A and 00D compared with the boards; 19A, 19B, 19C, 19E, 03A also with the release UI.
+
+Open: owner's review, push and pull request (only on the owner's word), a components release with the new engine.

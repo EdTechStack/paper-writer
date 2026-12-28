@@ -27,7 +27,7 @@ const CERTIFICATE_START_TYP: &str = "#import \"template.typ\": *\n\nDate: 26 Dec
 
 /// After the insert / for 19D and 19E: the certificate paragraph with its two
 /// empty fields on lines 9 and 10 (`Assistant Teacher` is the default).
-const CERTIFICATE_FIELDS_TYP: &str = "#import \"template.typ\": *\n\n\n\n\n\nTo whom it may concern,\n\nThis is to certify that ⟦Name⟧ served as\nAssistant Teacher at our school from ⟦Service period⟧. During this time, all duties were carried out\nreliably and with great care.\n\nSincerely,\n\nLena Hoffmann\n";
+const CERTIFICATE_FIELDS_TYP: &str = "#import \"template.typ\": *\n\n\n\nDate: 26 December 2026\n\nTo whom it may concern,\n\nThis is to certify that ⟦Name⟧ served as\nAssistant Teacher at our school from ⟦Service period⟧. During this time, all duties were carried out\nreliably and with great care.\n\nSincerely,\n\nLena Hoffmann\n";
 
 /// The two states of the one-page certificate project.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
