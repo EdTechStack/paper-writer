@@ -30,7 +30,8 @@ export async function startupHello(api: ChromeApi): Promise<void> {
       await client.hello();
       answered = true;
     } catch {
-      // The helper is not there: stay quiet.
+      // The helper is not there: stay quiet, and ask again when the worker starts next.
+      await api.storage.session.set({ [STARTUP_HELLO_KEY]: false });
     } finally {
       client.disconnect();
     }

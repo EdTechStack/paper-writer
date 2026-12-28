@@ -173,12 +173,12 @@ describe("background startup hello", () => {
     expect(chrome.local.map.get(PENDING_RELOAD_KEY)).toBeNull();
   });
 
-  it("is quiet when the helper is not there", async () => {
+  it("is quiet when the helper is not there, and asks again at the next worker start", async () => {
     const chrome = new FakeChrome();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     registerBackground(chrome.api);
-    await waitUntil(() => chrome.session.map.get(STARTUP_HELLO_KEY) === true);
+    await waitUntil(() => chrome.session.map.get(STARTUP_HELLO_KEY) === false);
     await settle(20);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(chrome.connectNativeCalls).toBe(1);
