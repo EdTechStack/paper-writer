@@ -34,7 +34,7 @@
   flex-shrink: 0;
   width: 100%;
   height: calc(var(--f-h) + var(--key-h) * 5 + var(--gap) * 5);
-  margin-top: 12px;
+  margin-top: 0;
   font-family: var(--f-ui);
 }
 .keyboardNarrow {
@@ -66,45 +66,51 @@
     background var(--fade-fast),
     box-shadow var(--fade-fast);
 }
-.key[data-row="0"] {
-  top: 0;
-  height: var(--f-h);
-}
-.key[data-row="1"] {
-  top: calc(var(--f-h) + var(--gap));
-  height: var(--key-h);
-}
-.key[data-row="2"] {
-  top: calc(var(--f-h) + var(--gap) + (var(--key-h) + var(--gap)));
-  height: var(--key-h);
-}
-.key[data-row="3"] {
-  top: calc(var(--f-h) + var(--gap) + (var(--key-h) + var(--gap)) * 2);
-  height: var(--key-h);
-}
-.key[data-row="4"] {
-  top: calc(var(--f-h) + var(--gap) + (var(--key-h) + var(--gap)) * 3);
-  height: var(--key-h);
-}
-.key[data-row="5"] {
-  top: calc(var(--f-h) + var(--gap) + (var(--key-h) + var(--gap)) * 4);
-  height: var(--key-h);
-}
-.keyTall {
-  height: calc(var(--key-h) * 2 + var(--gap));
-  z-index: 1;
-}
-.keyHalfTop,
-.keyHalfBottom {
-  height: calc((var(--key-h) - 3px) / 2);
-}
-.keyHalfBottom {
-  top: calc(var(--f-h) + var(--gap) + (var(--key-h) + var(--gap)) * 4 + (var(--key-h) + 3px) / 2);
-}
 .keyFunction .keyLabel {
   font-size: 11px;
   line-height: 15px;
   font-weight: 510;
+}
+.keyIsoEnter .keyLabel,
+.keyIsoEnter .keyName {
+  position: relative;
+  z-index: 1;
+}
+.keyIsoEnter .keyChangedDot {
+  z-index: 2;
+}
+.keyShape {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.key.keyIsoEnter {
+  border-radius: 0;
+  padding-bottom: calc(var(--key-h) + var(--gap));
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.keyHalfTop,
+.keyHalfBottom {
+  flex-direction: row;
+  gap: 3px;
+}
+.keyHalfTop .keyLabel,
+.keyHalfBottom .keyLabel {
+  font-size: 10px;
+  line-height: 12px;
+}
+.keyHalfTop .keyName,
+.keyHalfBottom .keyName {
+  padding-inline: 0;
+  font-size: 8.5px;
+  line-height: 10px;
+}
+.keyLabelSpecial {
   color: var(--c-text-4);
 }
 .keyFree {
@@ -299,8 +305,29 @@
   color: var(--c-text-3);
 }
 .placeFilter {
-  background: var(--c-fill-segmented);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 2px;
+  box-sizing: border-box;
+  gap: 2px;
   border-radius: 8px;
+  background: var(--c-fill-segmented);
+}
+.filterRow .placeFilter > button {
+  flex: 0 0 auto;
+  width: auto;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--c-text);
+}
+.filterRow .placeFilter > button[aria-checked="true"] {
+  font-weight: 590;
+  color: var(--c-text);
 }
 .filterSpacer {
   flex: 1;
@@ -368,7 +395,7 @@
   flex-shrink: 0;
   gap: 8px;
   height: 42px;
-  padding: 0 0 7px 8px;
+  padding: 0 0 7px;
   box-sizing: border-box;
 }
 .sectionDot {
@@ -392,16 +419,31 @@
   flex-shrink: 0;
 }
 .row {
+  position: relative;
   display: flex;
   align-items: center;
   flex-shrink: 0;
   gap: 4px;
   min-height: 34px;
+  margin: 0 -8px;
   padding: 0 8px;
   box-sizing: border-box;
   border-radius: 7px;
   outline: none;
   transition: background var(--fade-fast);
+}
+.row::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 0.5px;
+  background: var(--c-separator);
+  pointer-events: none;
+}
+.rowRecording::after {
+  display: none;
 }
 .row:hover {
   background: var(--c-fill-hover);

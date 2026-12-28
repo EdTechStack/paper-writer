@@ -188,6 +188,8 @@ export type KeyModel = {
   label: string;
   /** Modifier token of this key, for clicking/holding layers. */
   token?: ModToken;
+  /** Physical KeyboardEvent.code of a modifier key (left vs right lighting). */
+  modifierCode?: string;
   /** Always filled gray (system keys: Win/Super, AltGr). */
   system?: boolean;
   /** Small fixed name under the label (System, @ { [ ]). */
@@ -295,23 +297,23 @@ export function buildKeyboard(layout: KeyboardLayout): KeyboardModel {
   // Caps and Shift keys.
   add({ id: "fixed:caps", kind: "special", row: 3, s: 0, units: 1.75, label: isMac ? KEY_SYMBOLS.caps : "Caps", glyph: isMac ? KEY_SYMBOLS.caps : undefined, spoken: "Caps Lock" });
   const shiftLabel = isMac ? MOD_SYMBOLS.shift : "Shift";
-  add({ id: "fixed:lshift", kind: "modifier", token: "shift", row: 4, s: 0, units: ansi ? 2.25 : 1.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
-  add({ id: "fixed:rshift", kind: "modifier", token: "shift", row: 4, s: 12.25, units: 2.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
+  add({ id: "fixed:lshift", kind: "modifier", token: "shift", modifierCode: "ShiftLeft", row: 4, s: 0, units: ansi ? 2.25 : 1.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
+  add({ id: "fixed:rshift", kind: "modifier", token: "shift", modifierCode: "ShiftRight", row: 4, s: 12.25, units: 2.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
 
   if (isMac) {
     add({ id: "fixed:fn", kind: "special", row: 5, s: 0, units: 1, label: "fn", spoken: "Function" });
-    add({ id: "fixed:lctrl", kind: "modifier", token: "ctrl", row: 5, s: 1, units: 1, label: MOD_SYMBOLS.ctrl, glyph: MOD_SYMBOLS.ctrl, spoken: "Control" });
-    add({ id: "fixed:lalt", kind: "modifier", token: "alt", row: 5, s: 2, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
-    add({ id: "fixed:lcmd", kind: "modifier", token: "mod", row: 5, s: 3, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
-    add({ id: "fixed:rcmd", kind: "modifier", token: "mod", row: 5, s: 9.25, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
-    add({ id: "fixed:ralt", kind: "modifier", token: "alt", row: 5, s: 10.5, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
+    add({ id: "fixed:lctrl", kind: "modifier", token: "ctrl", modifierCode: "ControlLeft", row: 5, s: 1, units: 1, label: MOD_SYMBOLS.ctrl, glyph: MOD_SYMBOLS.ctrl, spoken: "Control" });
+    add({ id: "fixed:lalt", kind: "modifier", token: "alt", modifierCode: "AltLeft", row: 5, s: 2, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
+    add({ id: "fixed:lcmd", kind: "modifier", token: "mod", modifierCode: "MetaLeft", row: 5, s: 3, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
+    add({ id: "fixed:rcmd", kind: "modifier", token: "mod", modifierCode: "MetaRight", row: 5, s: 9.25, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
+    add({ id: "fixed:ralt", kind: "modifier", token: "alt", modifierCode: "AltRight", row: 5, s: 10.5, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
   } else {
-    add({ id: "fixed:lctrl", kind: "modifier", token: "mod", row: 5, s: 0, units: 1.25, label: "Ctrl", spoken: "Control" });
+    add({ id: "fixed:lctrl", kind: "modifier", token: "mod", modifierCode: "ControlLeft", row: 5, s: 0, units: 1.25, label: "Ctrl", spoken: "Control" });
     add({ id: "fixed:win", kind: "special", row: 5, s: 1.25, units: 1.25, label: platform === "linux" ? "Super" : "Win", system: true, name: "System", spoken: platform === "linux" ? "Super" : "Windows" });
-    add({ id: "fixed:lalt", kind: "modifier", token: "alt", row: 5, s: 2.5, units: 1.25, label: "Alt", spoken: "Alt" });
+    add({ id: "fixed:lalt", kind: "modifier", token: "alt", modifierCode: "AltLeft", row: 5, s: 2.5, units: 1.25, label: "Alt", spoken: "Alt" });
     add({ id: "fixed:altgr", kind: "special", row: 5, s: 7.75, units: 1.25, label: "AltGr", system: true, name: "@ { [ ]", spoken: "AltGr" });
     add({ id: "fixed:menu", kind: "special", row: 5, s: 9, units: 1.25, label: "≡", glyph: "≡", spoken: "Menu" });
-    add({ id: "fixed:rctrl", kind: "modifier", token: "mod", row: 5, s: 10.25, units: 1.25, label: "Ctrl", spoken: "Control" });
+    add({ id: "fixed:rctrl", kind: "modifier", token: "mod", modifierCode: "ControlRight", row: 5, s: 10.25, units: 1.25, label: "Ctrl", spoken: "Control" });
   }
 
   // Arrow keys: left/right on the lower half, up/down in one column.
@@ -326,6 +328,84 @@ export function buildKeyboard(layout: KeyboardLayout): KeyboardModel {
 
 export function keyById(kb: KeyboardModel, id: string): KeyModel | undefined {
   return kb.byId.get(id);
+}
+
+// ── Geometry: one function for the drawing and its tests ────────────────────
+export type KeyMetrics = {
+  width: number;
+  keyHeight: number;
+  fHeight: number;
+  gap: number;
+  halfGap: number;
+};
+
+export type KeyRect = { left: number; top: number; width: number; height: number };
+export type KeySegment = KeyRect & { row: number };
+export type KeyBox = KeyRect & {
+  shape: "rect" | "isoEnter";
+  segments: KeySegment[];
+  /** Units step (1u + gap), used by the ISO Enter notch. */
+  step: number;
+  /** x offset of the lower ISO Enter part (0.25u). */
+  bottomOffset: number;
+};
+
+export const KEY_METRICS_WIDE: KeyMetrics = { width: 976, keyHeight: 48, fHeight: 28, gap: 6, halfGap: 3 };
+export const KEY_METRICS_NARROW: KeyMetrics = { width: 932, keyHeight: 40, fHeight: 24, gap: 6, halfGap: 3 };
+
+export function keyGeometry(kb: KeyboardModel, metrics: KeyMetrics): Map<string, KeyBox> {
+  const { width, keyHeight, fHeight, gap, halfGap } = metrics;
+  const stepU = (width + gap) / 14.5;
+  const rowTop = (row: number) => (row === 0 ? 0 : fHeight + gap + (row - 1) * (keyHeight + gap));
+  const out = new Map<string, KeyBox>();
+  for (const key of kb.keys) {
+    const left = stepU * key.s;
+    const w = stepU * key.units - gap;
+    if (key.tall) {
+      const top = rowTop(key.row);
+      const h = keyHeight * 2 + gap;
+      const bottomOffset = stepU * 0.25;
+      const segments: KeySegment[] = [
+        { row: key.row, left, top, width: w, height: keyHeight },
+        { row: key.row + 1, left: left + bottomOffset, top: rowTop(key.row + 1), width: w - bottomOffset, height: keyHeight },
+      ];
+      out.set(key.id, { left, top, width: w, height: h, shape: "isoEnter", segments, step: stepU, bottomOffset });
+    } else if (key.half) {
+      const h = (keyHeight - halfGap) / 2;
+      const top = key.half === "top" ? rowTop(key.row) : rowTop(key.row) + (keyHeight + halfGap) / 2;
+      const segments: KeySegment[] = [{ row: key.row, left, top, width: w, height: h }];
+      out.set(key.id, { left, top, width: w, height: h, shape: "rect", segments, step: stepU, bottomOffset: 0 });
+    } else {
+      const h = key.row === 0 ? fHeight : keyHeight;
+      const top = rowTop(key.row);
+      const segments: KeySegment[] = [{ row: key.row, left, top, width: w, height: h }];
+      out.set(key.id, { left, top, width: w, height: h, shape: "rect", segments, step: stepU, bottomOffset: 0 });
+    }
+  }
+  return out;
+}
+
+/** SVG path of the ISO Enter key (top 1u, lower part 0.75u at the right). */
+export function isoEnterPath(width: number, height: number, keyHeight: number, bottomOffset: number): string {
+  const r = Math.min(6, width / 2, keyHeight / 2, height / 2);
+  const ox = Math.min(Math.max(bottomOffset, r + 1), width - r - 1);
+  const b = keyHeight;
+  return [
+    `M${r} 0`,
+    `H${width - r}`,
+    `Q${width} 0 ${width} ${r}`,
+    `V${height - r}`,
+    `Q${width} ${height} ${width - r} ${height}`,
+    `H${ox + r}`,
+    `Q${ox} ${height} ${ox} ${height - r}`,
+    `V${b + r}`,
+    `Q${ox} ${b} ${ox - r} ${b}`,
+    `H${r}`,
+    `Q0 ${b} 0 ${b - r}`,
+    `V${r}`,
+    `Q0 0 ${r} 0`,
+    "Z",
+  ].join(" ");
 }
 
 // ── Placement ───────────────────────────────────────────────────────────────

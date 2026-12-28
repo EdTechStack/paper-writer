@@ -25,6 +25,8 @@ export type ShortcutScreenPreset = {
   query?: string;
   place?: "all" | "everywhere" | "writing" | "reading" | "history";
   layer?: string;
+  /** Physical modifier codes held for prepared recording states (left/right keys). */
+  heldCodes?: string[];
   recording?: RecordingState;
   prompt?: ReplacePromptState;
   scrollTo?: string;

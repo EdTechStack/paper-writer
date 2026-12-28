@@ -403,21 +403,27 @@ export async function resetShortcut(id: string): Promise<Result<Record<string, s
  * Ids that were standard before are sent as `null`, so they stay standard and
  * are not stored as a copy of the standard keys.
  */
-export async function restoreShortcutChanges(before: Record<string, readonly string[]>): Promise<Result<Record<string, string[]>>> {
+export async function restoreShortcutChanges(
+  before: Record<string, readonly string[]>,
+  onlyIds?: readonly string[],
+): Promise<Result<Record<string, string[]>>> {
   const current = snapshotChanges();
   const payload: Record<string, string[] | null> = {};
-  const ids = new Set([...Object.keys(before), ...Object.keys(current)]);
-  const wanted: Record<string, string[]> = {};
+  const next: Record<string, string[]> = {};
+  for (const [id, keys] of Object.entries(current)) next[id] = [...keys];
+  const ids = onlyIds ? [...new Set(onlyIds)] : [...new Set([...Object.keys(before), ...Object.keys(current)])];
   for (const id of ids) {
     if (Object.prototype.hasOwnProperty.call(before, id)) {
       const keys = normalizeKeys(before[id] ?? []);
       payload[id] = keys;
-      wanted[id] = keys;
-    } else {
+      next[id] = keys;
+    } else if (Object.prototype.hasOwnProperty.call(current, id)) {
       payload[id] = null;
+      delete next[id];
     }
   }
-  replace(compute(wanted));
+  if (Object.keys(payload).length === 0) return { ok: true, data: next };
+  replace(compute(next));
   const r = await safeCall(() => commands.shortcutsSet(payload));
   if (!r.ok) rollbackIds(Object.keys(payload), current);
   return r;

@@ -10,10 +10,12 @@ import { toast } from "~/components/Toast";
 import { cx } from "~/components/lib/overlay";
 import { Filter } from "~/design/icons";
 import { t, tn } from "~/i18n";
-import { call, commands, type KeyboardLayout } from "~/ipc/client";
+import { call, commands, type KeyboardLayout, type Result } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
 import { announce } from "~/shell/LiveRegion";
-import { comboLabel, type Command, type ShortcutGroup } from "~/shell/keyboardMap";
+import { SRow } from "~/features/settings";
+import { useSettingsQuery } from "~/features/settings/SettingsSearch";
+import { comboLabel, COMMANDS, type Command, type ShortcutGroup } from "~/shell/keyboardMap";
 import { parseKeyText } from "~/shell/keyText";
 import {
   changedShortcuts,
@@ -49,13 +51,15 @@ import {
   type KeyModel,
   type Mods,
 } from "./keyboardModel";
-import { startRecorder, isModifierEvent, modifierToken, type RecorderSession } from "./recorder";
+import { startRecorder, heldModsFromCodes, isModifierEvent, modifierToken, type RecorderSession } from "./recorder";
+import { settings } from "~/shell/slots";
 import { MOD_SYMBOLS } from "./symbols";
 import {
   GROUP_COLOR_VAR,
   GROUP_ORDER,
   PLACE_FILTERS,
   commandById,
+  commandLabels,
   currentKeyTexts,
   filterCommands,
   freeKeyChoices,
@@ -68,7 +72,7 @@ import {
   refusalText,
   type PlaceFilter,
 } from "./model";
-import { takeShortcutScreenPreset } from "./screenPreset";
+import { prepareShortcutScreen, takeShortcutScreenPreset } from "./screenPreset";
 import type { RecordingState, ReplacePromptState } from "./types";
 import s from "./shortcuts.module.css";
 
@@ -78,7 +82,73 @@ function appErrorText(e: { message?: string } | null | undefined): string {
   return e?.message || "Unknown error";
 }
 
+/** While Settings searches, mount only plain rows; never the live editor or its listeners. */
 export function ShortcutsPage() {
+  const settingsQuery = useSettingsQuery();
+  return (
+    <Show when={!settingsQuery().trim()} fallback={<ShortcutSearchRows query={settingsQuery()} />}>
+      <ShortcutsEditor />
+    </Show>
+  );
+}
+
+function openShortcutsWithFilter(filter?: string) {
+  prepareShortcutScreen(filter ? { query: filter } : {});
+  // Click the Settings sidebar entry so its search clears (old and new Settings).
+  const nav = document.querySelector<HTMLButtonElement>(
+    '[data-settings-nav="shortcuts"], [data-nav-id="settings:shortcuts"]',
+  );
+  if (nav) nav.click();
+  else settings.open("shortcuts");
+}
+
+function ShortcutSearchRows(props: { query: string }) {
+  const commandRows = () => {
+    const lower = props.query.trim().toLowerCase();
+    if (!lower) return [];
+    return COMMANDS.filter((cmd) => cmd.label.toLowerCase().includes(lower)).slice(0, 5);
+  };
+  const keysOf = (cmd: Command) =>
+    commandLabels(cmd).join(" / ") || t("shortcuts.search.noShortcut");
+  const open = (filter?: string) => () => openShortcutsWithFilter(filter);
+  return (
+    <>
+      <SRow
+        title={t("shortcuts.search.pageTitle")}
+        subtitle={t("shortcuts.search.pageSubtitle")}
+        keywords="keyboard shortcut shortcuts keys key hotkey hotkeys"
+        control={
+          <Button
+            variant="link"
+            aria-label={t("shortcuts.search.openName", { name: t("shortcuts.search.pageTitle") })}
+            onClick={open()}
+          >
+            {t("shortcuts.search.open")}
+          </Button>
+        }
+      />
+      <For each={commandRows()}>
+        {(cmd) => (
+          <SRow
+            title={cmd.label}
+            subtitle={keysOf(cmd)}
+            control={
+              <Button
+                variant="link"
+                aria-label={t("shortcuts.search.openName", { name: cmd.label })}
+                onClick={open(cmd.label)}
+              >
+                {t("shortcuts.search.open")}
+              </Button>
+            }
+          />
+        )}
+      </For>
+    </>
+  );
+}
+
+function ShortcutsEditor() {
   const preset = takeShortcutScreenPreset();
   const [query, setQuery] = createSignal(preset?.query ?? "");
   const [place, setPlace] = createSignal<PlaceFilter>(preset?.place ?? "all");
@@ -86,7 +156,11 @@ export function ShortcutsPage() {
   const [layout, setLayout] = createSignal<KeyboardLayout | null>(null);
   const [loaded, setLoaded] = createSignal(false);
   const [sticky, setSticky] = createSignal<Mods>(modsFromKey(preset?.layer ?? "mod"));
-  const [held, setHeld] = createSignal<{ mods: Mods; codes: string[] }>({ mods: NO_MODS, codes: [] });
+  const [held, setHeld] = createSignal<{ mods: Mods; codes: string[] }>(
+    preset?.heldCodes
+      ? { mods: heldModsFromCodes(preset.heldCodes), codes: [...preset.heldCodes] }
+      : { mods: NO_MODS, codes: [] },
+  );
   const [recording, setRecording] = createSignal<RecordingState | null>(preset?.recording ?? null);
   const [prompt, setPromptState] = createSignal<ReplacePromptState | null>(preset?.prompt ?? null);
   const [keyPopover, setKeyPopover] = createSignal<{ keyId: string; anchor: HTMLElement } | null>(null);
@@ -351,6 +425,9 @@ export function ShortcutsPage() {
     const onKey = (e: KeyboardEvent) => {
       if (!prompt()) return;
       if (e.key === "Enter") {
+        // A focused button handles its own Enter (Replace has first focus; Enter on Cancel cancels).
+        const active = document.activeElement as HTMLElement | null;
+        if (active?.tagName === "BUTTON" && !active.hasAttribute("disabled")) return;
         e.preventDefault();
         e.stopPropagation();
         void confirmReplace();
@@ -579,6 +656,7 @@ export function ShortcutsPage() {
       requestFocusRow(cmd.id);
       return;
     }
+    const after = changedShortcuts();
     const otherNow = textsOf(other);
     const keysLabel = keyLabels(p.keys).join(" / ");
     const title = t("shortcuts.toast.replacedTitle", { keys: keysLabel, name: plainLabel(cmd.label) });
@@ -594,15 +672,38 @@ export function ShortcutsPage() {
       tone: "success",
       timestamp: "now",
       duration: 10000,
-      actions: [{ label: t("shortcuts.toast.undo"), onClick: () => void undoReplace(before) }],
+      actions: [
+        { label: t("shortcuts.toast.undo"), onClick: () => void undoReplace(before, after, [cmd.id, other.id]) },
+      ],
     });
     announce(`${title}. ${meta}`, { key: "shortcuts" });
     requestFocusRow(cmd.id);
   }
 
-  async function undoReplace(before: Record<string, string[]>) {
+  function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+    if (!a || !b) return !a && !b;
+    return a.length === b.length && a.every((k, i) => k === b[i]);
+  }
+
+  /** Undo only the commands of this step whose state has not changed since. */
+  async function undoStep(
+    before: Record<string, string[]>,
+    after: Record<string, string[]>,
+    ids: readonly string[],
+  ): Promise<Result<Record<string, string[]>>> {
+    const current = changedShortcuts();
+    const restoreIds = ids.filter((id) => sameKeys(current[id], after[id]));
+    if (restoreIds.length === 0) return { ok: true, data: { ...current } };
+    return restoreShortcutChanges(before, restoreIds);
+  }
+
+  async function undoReplace(
+    before: Record<string, string[]>,
+    after: Record<string, string[]>,
+    ids: readonly string[],
+  ) {
     setErrorMsg(null);
-    const r = await restoreShortcutChanges(before);
+    const r = await undoStep(before, after, ids);
     if (!r.ok) {
       showSaveError(r.error);
       return;
@@ -625,6 +726,7 @@ export function ShortcutsPage() {
       showSaveError(r.error);
       return;
     }
+    const after = changedShortcuts();
     const title = t("shortcuts.toast.resetTitle");
     const meta = tn("shortcuts.toast.resetMeta", count);
     toast.show({
@@ -633,14 +735,20 @@ export function ShortcutsPage() {
       tone: "success",
       timestamp: "now",
       duration: 10000,
-      actions: [{ label: t("shortcuts.toast.undo"), onClick: () => void undoResetAll(before) }],
+      actions: [
+        { label: t("shortcuts.toast.undo"), onClick: () => void undoResetAll(before, after, Object.keys(before)) },
+      ],
     });
     announce(`${title}. ${meta}`, { key: "shortcuts" });
   }
 
-  async function undoResetAll(before: Record<string, string[]>) {
+  async function undoResetAll(
+    before: Record<string, string[]>,
+    after: Record<string, string[]>,
+    ids: readonly string[],
+  ) {
     setErrorMsg(null);
-    const r = await restoreShortcutChanges(before);
+    const r = await undoStep(before, after, ids);
     if (!r.ok) {
       showSaveError(r.error);
       return;
@@ -738,6 +846,7 @@ export function ShortcutsPage() {
           highlightKeyIds={rowHighlightKeys()}
           pressedKeyIds={pressedKeyIds()}
           changedIds={new Set(Object.keys(changes()))}
+          heldCodes={recording() ? held().codes : null}
           hoveredKeyId={hoveredKeyId()}
           activeKeyId={activeKeyId()}
           onActiveKeyId={setActiveKeyId}
@@ -874,6 +983,7 @@ export function ShortcutsPage() {
           changes={changes()}
           revision={revision()}
           recording={recording()}
+          promptOpen={!!prompt()}
           highlightIds={hoveredKeyCommands()}
           scrollToId={scrollToId()}
           scrollSeq={scrollSeq()}

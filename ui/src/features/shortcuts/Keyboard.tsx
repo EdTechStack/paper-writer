@@ -1,9 +1,11 @@
 /** The drawn keyboard (Issue 13 §3, boards 20A–20G): one group, one Tab stop, arrows move. */
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { cx } from "~/components/lib/overlay";
 import { t } from "~/i18n";
 import { GROUP_COLOR_VAR, keyLabels } from "./model";
 import {
+  isoEnterPath,
+  keyGeometry,
   layerCombo,
   layerText,
   modsKey,
@@ -23,6 +25,8 @@ export type KeyboardProps = {
   changedIds: Set<string>;
   hoveredKeyId: string | null;
   activeKeyId: string | null;
+  /** While recording only the physically held modifier codes light up; null = layer shows both sides. */
+  heldCodes: string[] | null;
   onActiveKeyId: (id: string) => void;
   onHoverKey: (id: string | null) => void;
   onActivateKey: (key: KeyModel, el: HTMLButtonElement) => void;
@@ -61,7 +65,16 @@ export function Keyboard(props: KeyboardProps) {
     onCleanup(() => ro.disconnect());
   });
 
-  const step = () => (width() + 6) / 14.5;
+  const keyHeight = () => (props.narrow ? 40 : 48);
+  const geometry = createMemo(() =>
+    keyGeometry(props.kb, {
+      width: width(),
+      keyHeight: keyHeight(),
+      fHeight: props.narrow ? 24 : 28,
+      gap: 6,
+      halfGap: 3,
+    }),
+  );
 
   const ordered = () => [...props.kb.keys].sort((a, b) => a.row - b.row || a.s - b.s);
   const defaultTabId = () => {
@@ -85,11 +98,16 @@ export function Keyboard(props: KeyboardProps) {
     return "free";
   };
 
+  const modifierOn = (key: KeyModel): boolean => {
+    if (key.kind !== "modifier" || !key.token) return false;
+    if (props.heldCodes !== null) return !!key.modifierCode && props.heldCodes.includes(key.modifierCode);
+    return !!props.mods[key.token];
+  };
+
   const spokenCombo = (key: KeyModel) => comboFor(key).spoken;
   const ariaName = (key: KeyModel) => {
     if (key.kind === "modifier" && key.token) {
-      const on = props.mods[key.token];
-      return `${key.spoken}, ${on ? "modifier on" : "modifier"}`;
+      return `${key.spoken}, ${modifierOn(key) ? "modifier on" : "modifier"}`;
     }
     const ent = entriesFor(key);
     const state = stateOf(ent);
@@ -124,7 +142,7 @@ export function Keyboard(props: KeyboardProps) {
   const classFor = (key: KeyModel) => {
     const ent = entriesFor(key);
     const state = stateOf(ent);
-    const activeModifier = key.kind === "modifier" && key.token && props.mods[key.token];
+    const activeModifier = modifierOn(key);
     const pressed = props.pressedKeyIds.has(key.id);
     const highlighted = props.highlightKeyIds.has(key.id) || props.hoveredKeyId === key.id;
     const systemFixed = !!key.system;
@@ -134,7 +152,7 @@ export function Keyboard(props: KeyboardProps) {
       key.row === 0 && s.keyFunction,
       key.half === "top" && s.keyHalfTop,
       key.half === "bottom" && s.keyHalfBottom,
-      key.tall && s.keyTall,
+      key.tall && s.keyIsoEnter,
       key.kind === "modifier" && s.keyModifier,
       pressed && s.keyPressed,
       !pressed && activeModifier && s.keyModifierActive,
@@ -153,15 +171,45 @@ export function Keyboard(props: KeyboardProps) {
   const nameFor = (key: KeyModel): string => {
     const ent = entriesFor(key);
     const pressed = props.pressedKeyIds.has(key.id);
+    let name = "";
     if (pressed) {
       const shown = ent?.shown;
-      if (shown) return shown.command.short;
-      return "";
+      name = shown ? shown.command.short : "";
+    } else if (key.system) {
+      name = key.name ?? "";
+    } else if (key.kind === "modifier") {
+      name = "";
+    } else if (ent?.shown) {
+      name = ent.shown.command.short;
     }
-    if (key.system) return key.name ?? "";
-    if (key.kind === "modifier") return "";
-    if (ent?.shown) return ent.shown.command.short;
-    return "";
+    if (!name) return "";
+    // The F row has no room for a name; half-height keys only when it fits (↑ Start).
+    if (key.row === 0) return "";
+    if (key.half && Array.from(name).length > 9) return "";
+    return name;
+  };
+
+  const isoFill = (key: KeyModel): string => {
+    const ent = entriesFor(key);
+    const state = stateOf(ent);
+    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return "var(--c-accent)";
+    if (key.system || state === "fixed") return "var(--c-key-fixed-fill)";
+    return "var(--c-bg)";
+  };
+  const isoStroke = (key: KeyModel): string => {
+    const ent = entriesFor(key);
+    const state = stateOf(ent);
+    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return "var(--c-accent)";
+    if (key.system || state === "fixed") return "none";
+    if (state === "used") return groupColor(ent) ?? "var(--c-accent)";
+    return "var(--c-key-field-ring)";
+  };
+  const isoStrokeWidth = (key: KeyModel): number => {
+    const ent = entriesFor(key);
+    const state = stateOf(ent);
+    if (isoStroke(key) === "none") return 0;
+    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return 0.5;
+    return state === "used" ? 1.5 : 0.5;
   };
 
   const focusKey = (id: string | null) => {
@@ -208,7 +256,6 @@ export function Keyboard(props: KeyboardProps) {
     if (target) focusKey(target.id);
   };
 
-
   return (
     <div
       ref={root}
@@ -220,14 +267,17 @@ export function Keyboard(props: KeyboardProps) {
       <For each={ordered()}>
         {(key) => {
           const ent = () => entriesFor(key);
-          const activeModifier = () => key.kind === "modifier" && key.token && props.mods[key.token];
+          const activeModifier = () => modifierOn(key);
           const pressed = () => props.pressedKeyIds.has(key.id);
           const label = () => labelFor(key);
           const name = () => nameFor(key);
           const color = () => groupColor(ent());
-          const showLabel = () => {
-            if (key.half && key.id === "fixed:up") return true;
-            return !!label();
+          const box = () => geometry().get(key.id);
+          const specialFree = () => {
+            if (pressed() || activeModifier()) return false;
+            if (key.kind !== "special" && key.kind !== "modifier") return false;
+            if (/^fixed:F/.test(key.id)) return false;
+            return !key.system && stateOf(ent()) === "free";
           };
           return (
             <button
@@ -237,12 +287,15 @@ export function Keyboard(props: KeyboardProps) {
               type="button"
               class={classFor(key)}
               style={{
-                left: `${step() * key.s}px`,
-                width: `${step() * key.units - 6}px`,
+                left: `${box()?.left ?? 0}px`,
+                top: `${box()?.top ?? 0}px`,
+                width: `${box()?.width ?? 0}px`,
+                height: `${box()?.height ?? 0}px`,
                 ...(color() ? { "--group-color": color() } : {}),
               }}
               data-key={key.id}
               data-row={key.row}
+              data-shape={box()?.shape}
               tabIndex={tabId() === key.id ? 0 : -1}
               aria-label={ariaName(key)}
               title={titleFor(key)}
@@ -258,8 +311,34 @@ export function Keyboard(props: KeyboardProps) {
                 props.highlightKeyIds.has(key.id) || props.hoveredKeyId === key.id ? "true" : undefined
               }
             >
-              <Show when={showLabel()}>
-                <span class={cx(s.keyLabel, stateOf(ent()) === "fixed" || key.system ? s.keyLabelFixed : "", pressed() || activeModifier() ? s.keyLabelOn : "", labelClass(label()))}>
+              <Show when={box()?.shape === "isoEnter" && box()}>
+                {(b) => (
+                  <svg
+                    class={s.keyShape}
+                    viewBox={`0 0 ${b().width} ${b().height}`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d={isoEnterPath(b().width, b().height, keyHeight(), b().bottomOffset)}
+                      fill={isoFill(key)}
+                      stroke={isoStroke(key)}
+                      stroke-width={isoStrokeWidth(key)}
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                )}
+              </Show>
+              <Show when={label()}>
+                <span
+                  class={cx(
+                    s.keyLabel,
+                    stateOf(ent()) === "fixed" || key.system ? s.keyLabelFixed : "",
+                    specialFree() ? s.keyLabelSpecial : "",
+                    pressed() || activeModifier() ? s.keyLabelOn : "",
+                    labelClass(label()),
+                  )}
+                >
                   {label()}
                 </span>
               </Show>

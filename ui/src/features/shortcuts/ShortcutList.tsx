@@ -26,6 +26,8 @@ export type ShortcutListProps = {
   changes: Record<string, string[]>;
   revision: number;
   recording: RecordingState | null;
+  /** The "Replace it?" card is open: hide the recording hint behind it. */
+  promptOpen?: boolean;
   highlightIds: Set<string>;
   scrollToId: string | null;
   scrollSeq: number;
@@ -65,7 +67,7 @@ export function ShortcutList(props: ShortcutListProps) {
   };
 
   return (
-    <div class={s.listScroller} ref={scroller}>
+    <div class={cx(s.listScroller, "scroll-fade-bottom")} ref={scroller}>
       <Show
         when={props.groups.length > 0}
         fallback={
@@ -220,12 +222,12 @@ export function ShortcutList(props: ShortcutListProps) {
                             </div>
                           )}
                         </Show>
-                        <Show when={rec()}>
+                        <Show when={rec() && !props.promptOpen}>
                           <div class={s.recHint}>
                             {t("shortcuts.record.hint", { delete: KEY_LABELS.delete })}
                           </div>
                         </Show>
-                        <Show when={rec() && !rec()!.display && !rec()!.refusal}>
+                        <Show when={rec() && !props.promptOpen && !rec()!.display && !rec()!.refusal}>
                           <div class={s.recSystemHint}>
                             {t("shortcuts.record.systemHint", {
                               system: isMac

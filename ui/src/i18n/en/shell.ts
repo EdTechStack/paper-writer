@@ -866,4 +866,9 @@ export const shell = {
   "shortcuts.empty.hint": "Filter by a command’s name or by its keys, like “{quickOpen}”.",
   "shortcuts.empty.clear": "Clear filter",
   "shortcuts.saveFailed": "Couldn’t save the shortcut. {message}",
+  "shortcuts.search.pageTitle": "Keyboard shortcuts",
+  "shortcuts.search.pageSubtitle": "Change any shortcut on the picture of your keyboard.",
+  "shortcuts.search.noShortcut": "No shortcut",
+  "shortcuts.search.open": "Open",
+  "shortcuts.search.openName": "Open {name}",
 } as const;

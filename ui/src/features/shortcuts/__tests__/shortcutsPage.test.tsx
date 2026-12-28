@@ -9,6 +9,7 @@ import {
   changedShortcuts,
   matchShortcut,
   resetShortcutsForTests,
+  setShortcut,
   shortcutsPaused,
 } from "~/shell/shortcuts";
 import { ShortcutsPage } from "../ShortcutsPage";
@@ -74,8 +75,36 @@ async function startRecording(container: HTMLElement, id: string) {
   await tick();
 }
 
+async function waitToast(title: string, meta?: string) {
+  await waitFor(() =>
+    expect(
+      toast.list().some((t) => !t.leaving && t.title === title && (meta === undefined || t.meta === meta)),
+    ).toBe(true),
+  );
+}
+const undoToast = (title: string, meta?: string): HTMLElement => {
+  const cards = [...document.querySelectorAll<HTMLElement>('[role="status"]')].filter(
+    (c) =>
+      (c.textContent ?? "").includes(title) &&
+      (meta === undefined || (c.textContent ?? "").includes(meta)) &&
+      !!c.querySelector("button"),
+  );
+  const card = cards.at(-1);
+  if (!card) throw new Error(`no toast card for ${title}`);
+  return within(card).getByRole("button", { name: "Undo" });
+};
 const press = (init: Partial<KeyboardEventInit> & { key: string; code: string }) =>
   fireEvent.keyDown(window, init);
+
+/** Simulate a real Enter key press on the focused element (buttons activate themselves). */
+function pressEnter() {
+  const active = document.activeElement as HTMLElement | null;
+  const target: EventTarget = active && active !== document.body ? active : document;
+  const ev = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true });
+  target.dispatchEvent(ev);
+  if (!ev.defaultPrevented && active?.tagName === "BUTTON") fireEvent.click(active);
+  return ev;
+}
 
 beforeEach(() => {
   writes.length = 0;
@@ -198,6 +227,27 @@ describe("keyboard picture and popovers", () => {
     expect(within(dialog).getByText("Note on a highlight")).toBeInTheDocument();
     expect(within(dialog).queryByText("Search everything")).toBeNull();
     expect(within(dialog).queryByText("Open Quickly…")).toBeNull();
+  });
+
+  it("lights only the modifier keys really held while recording; both sides for the shown layer when idle", async () => {
+    setup();
+    const { container } = await renderPage();
+    expect(keyOf(container, "fixed:lcmd")).toHaveAttribute("data-active-modifier", "true");
+    expect(keyOf(container, "fixed:rcmd")).toHaveAttribute("data-active-modifier", "true");
+
+    await startRecording(container, "backup.now");
+    expect(keyOf(container, "fixed:lcmd")).not.toHaveAttribute("data-active-modifier");
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await waitFor(() => expect(keyOf(container, "fixed:lshift")).toHaveAttribute("data-active-modifier", "true"));
+    expect(keyOf(container, "fixed:rshift")).not.toHaveAttribute("data-active-modifier");
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaLeft" });
+    await waitFor(() => expect(keyOf(container, "fixed:lcmd")).toHaveAttribute("data-active-modifier", "true"));
+    expect(keyOf(container, "fixed:rcmd")).not.toHaveAttribute("data-active-modifier");
+
+    fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(shortcutsPaused()).toBe(false));
+    expect(keyOf(container, "fixed:lcmd")).toHaveAttribute("data-active-modifier", "true");
+    expect(keyOf(container, "fixed:rcmd")).toHaveAttribute("data-active-modifier", "true");
   });
 
   it("holding a modifier shows its layer and focus asks the layout again", async () => {
@@ -387,14 +437,13 @@ describe("already used, reset and external changes", () => {
 
     press({ key: "e", code: "KeyE", metaKey: true });
     await screen.findByRole("dialog", { name: /⌘E is used by Export PDF/ });
-    fireEvent.keyDown(document, { key: "Enter" });
+    pressEnter();
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⌘E"));
     expect(SHORTCUTS["export.pdf"]).toBeUndefined();
     expect(shortcutsPaused()).toBe(false);
-    await waitFor(() => expect(toast.list().some((t) => t.title === "⌘E now runs Add Paper")).toBe(true));
+    await waitToast("⌘E now runs Add Paper", "Export PDF has no shortcut");
     await waitFor(() => expect(announced.polite()).toContain("now runs Add Paper"));
-    const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
-    fireEvent.click(undo);
+    fireEvent.click(undoToast("⌘E now runs Add Paper", "Export PDF has no shortcut"));
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘A"));
     expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
     expect(changedShortcuts()).toEqual({ "export.pdf": ["mod+e"] });
@@ -408,15 +457,35 @@ describe("already used, reset and external changes", () => {
     press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true });
     await screen.findByRole("dialog", { name: /⌘E is used by Export PDF/ });
     // The prompt heading shows the key label; replacing a standard key.
-    fireEvent.keyDown(document, { key: "Enter" });
+    expect(document.activeElement).toHaveTextContent("Replace");
+    pressEnter();
     await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘E"));
     expect(SHORTCUTS["export.pdf"]).toBeUndefined();
-    await waitFor(() => expect(toast.list().some((t) => t.title === "⇧⌘E now runs Add Paper")).toBe(true));
-    const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
-    fireEvent.click(undo);
+    await waitToast("⇧⌘E now runs Add Paper", "Export PDF has no shortcut");
+    fireEvent.click(undoToast("⇧⌘E now runs Add Paper", "Export PDF has no shortcut"));
     await waitFor(() => expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E"));
     expect(changedShortcuts()).toEqual({});
     expect(writes.at(-1)).toEqual({ "library.add-paper": null });
+  });
+
+  it("Enter on the focused Cancel button cancels; Replace has the first focus", async () => {
+    setup();
+    const { container } = await renderPage();
+    await startRecording(container, "library.add-paper");
+    press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true });
+    const prompt = await screen.findByRole("dialog", { name: /Export PDF/ });
+    const replace = within(prompt).getByRole("button", { name: "Replace" });
+    expect(document.activeElement).toBe(replace);
+
+    const cancel = within(prompt).getByRole("button", { name: "Cancel" });
+    cancel.focus();
+    expect(document.activeElement).toBe(cancel);
+    pressEnter();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changedShortcuts()).toEqual({});
+    expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘A");
+    expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+    expect(shortcutsPaused()).toBe(false);
   });
 
   it("Cancel in the replace prompt ends recording and keeps the old keys", async () => {
@@ -430,6 +499,55 @@ describe("already used, reset and external changes", () => {
     expect(shortcutsPaused()).toBe(false);
     expect(changedShortcuts()).toEqual({});
     expect(SHORTCUTS["export.pdf"]).toBe("⇧⌘E");
+  });
+
+  it("Undo after replace keeps a newer change to another command", async () => {
+    setup();
+    applyShortcuts({ "export.pdf": ["mod+e"] });
+    const { container } = await renderPage();
+    await startRecording(container, "library.add-paper");
+    press({ key: "e", code: "KeyE", metaKey: true });
+    await screen.findByRole("dialog", { name: /Export PDF/ });
+    pressEnter();
+    await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⌘E"));
+    await waitToast("⌘E now runs Add Paper", "Export PDF has no shortcut");
+
+    await setShortcut("version.save", ["mod+alt+s"]);
+    await waitFor(() => expect(changedShortcuts()["version.save"]).toEqual(["mod+alt+s"]));
+
+    fireEvent.click(undoToast("⌘E now runs Add Paper", "Export PDF has no shortcut"));
+    await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘A"));
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    expect(SHORTCUTS["version.save"]).toBe("⌥⌘S");
+    expect(changedShortcuts()).toEqual({
+      "export.pdf": ["mod+e"],
+      "version.save": ["mod+alt+s"],
+    });
+  });
+
+  it("Undo after Reset all keeps newer changes and later edits of reset commands", async () => {
+    setup();
+    applyShortcuts({ "export.pdf": ["mod+e"], "backup.now": ["mod+shift+b"], "note.new": [] });
+    await renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Reset all…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Reset all shortcuts?" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Reset 3 shortcuts" }));
+    await waitFor(() => expect(changedShortcuts()).toEqual({}));
+    await waitToast("Standard shortcuts are back", "3 shortcuts reset");
+
+    await setShortcut("export.pdf", ["mod+alt+e"]);
+    await setShortcut("version.save", ["mod+alt+s"]);
+    await waitFor(() => expect(changedShortcuts()["version.save"]).toEqual(["mod+alt+s"]));
+
+    fireEvent.click(undoToast("Standard shortcuts are back", "3 shortcuts reset"));
+    await waitFor(() => expect(changedShortcuts()["backup.now"]).toEqual(["mod+shift+b"]));
+    expect(changedShortcuts()).toEqual({
+      "export.pdf": ["mod+alt+e"],
+      "backup.now": ["mod+shift+b"],
+      "note.new": [],
+      "version.save": ["mod+alt+s"],
+    });
+    expect(SHORTCUTS["export.pdf"]).toBe("⌥⌘E");
   });
 
   it("resets one changed command and resets all with a count and Undo", async () => {
@@ -452,9 +570,8 @@ describe("already used, reset and external changes", () => {
     await waitFor(() => expect(changedShortcuts()).toEqual({}));
     expect(SHORTCUTS["backup.now"]).toBeUndefined();
     expect(SHORTCUTS["note.new"]).toBe("⌥⌘N");
-    await waitFor(() => expect(toast.list().some((t) => t.title === "Standard shortcuts are back")).toBe(true));
-    const undo = (await screen.findAllByRole("button", { name: "Undo" })).at(-1)!;
-    fireEvent.click(undo);
+    await waitToast("Standard shortcuts are back", "2 shortcuts reset");
+    fireEvent.click(undoToast("Standard shortcuts are back", "2 shortcuts reset"));
     await waitFor(() =>
       expect(changedShortcuts()).toEqual({ "backup.now": ["mod+shift+b"], "note.new": [] }),
     );

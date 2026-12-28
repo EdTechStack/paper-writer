@@ -34,6 +34,7 @@ registerScreen("20B", {
   setup: () =>
     open({
       layer: "mod+shift",
+      heldCodes: ["ShiftLeft", "MetaLeft"],
       recording: {
         commandId: "backup.now",
         display: label(["mod+shift+b"]),
@@ -53,6 +54,7 @@ registerScreen("20C", {
     open(
       {
         layer: "mod",
+        heldCodes: ["MetaLeft"],
         recording: {
           commandId: "library.add-paper",
           display: label(["mod+e"]),

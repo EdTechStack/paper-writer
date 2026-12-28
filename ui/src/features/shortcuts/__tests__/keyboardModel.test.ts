@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { COMMANDS } from "~/shell/keyboardMap";
 import { parseKeyText } from "~/shell/keyText";
+import type { KeyboardLayout } from "~/ipc/client";
 import {
+  KEY_METRICS_NARROW,
+  KEY_METRICS_WIDE,
   buildKeyboard,
+  keyGeometry,
   keyTextForLayerKey,
   layerCombo,
   makeMods,
@@ -30,7 +34,56 @@ function expectPlacement(kb: KeyboardModel, text: string, keyId: string, mods: s
   expect(modsKeyText(p!.mods), text).toBe(mods);
 }
 
+function expectTiling(layout: KeyboardLayout) {
+  const kb = buildKeyboard(layout);
+  for (const metrics of [KEY_METRICS_WIDE, KEY_METRICS_NARROW]) {
+    const boxes = keyGeometry(kb, metrics);
+    const segments: Array<{ id: string; row: number; left: number; top: number; width: number; height: number }> = [];
+    for (const [id, box] of boxes) {
+      for (const s of box.segments) segments.push({ id, ...s });
+    }
+    // No two key rectangles share an area.
+    for (let i = 0; i < segments.length; i++) {
+      for (let j = i + 1; j < segments.length; j++) {
+        const a = segments[i]!;
+        const b = segments[j]!;
+        const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+        const h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+        expect(w > 0.01 && h > 0.01, `${layout.shape} ${a.id} overlaps ${b.id} (${w.toFixed(2)} × ${h.toFixed(2)})`).toBe(false);
+      }
+    }
+    // Every main row tiles the full keyboard width with no hole.
+    for (const row of [0, 1, 2, 3, 4]) {
+      const rowSegs = segments.filter((s) => s.row === row).sort((a, b) => a.left - b.left);
+      expect(rowSegs.length, `${layout.shape} row ${row}`).toBeGreaterThan(0);
+      expect(rowSegs[0]!.left, `${layout.shape} row ${row} start`).toBeCloseTo(0, 5);
+      for (let i = 1; i < rowSegs.length; i++) {
+        const gap = rowSegs[i]!.left - (rowSegs[i - 1]!.left + rowSegs[i - 1]!.width);
+        expect(gap, `${layout.shape} row ${row} gap after ${rowSegs[i - 1]!.id}`).toBeCloseTo(metrics.gap, 5);
+      }
+      const last = rowSegs[rowSegs.length - 1]!;
+      expect(last.left + last.width, `${layout.shape} row ${row} end`).toBeCloseTo(metrics.width, 5);
+    }
+    expect(boxes.get("fixed:up")?.shape).toBe("rect");
+    const up = boxes.get("fixed:up")!;
+    const down = boxes.get("fixed:down")!;
+    expect(up.top + up.height).toBeLessThanOrEqual(down.top);
+    expect(up.height).toBeCloseTo(metrics.keyHeight / 2 - metrics.halfGap / 2, 5);
+    if (layout.shape === "iso") {
+      const ret = boxes.get("fixed:return")!;
+      expect(ret.shape).toBe("isoEnter");
+      expect(ret.height).toBeCloseTo(metrics.keyHeight * 2 + metrics.gap, 5);
+    }
+  }
+}
+
 describe("keyboard picture placement", () => {
+  it("draws ANSI and ISO with no overlapping keys and no row holes (Mac)", () => {
+    for (const layout of [US_ANSI, DE_ISO, FR_ISO, { ...US_ANSI, shape: "ansi" as const }]) {
+      expectTiling(layout);
+    }
+  });
+
   const layoutSets = [
     ["US Mac", US_ANSI],
     ["German Mac", DE_ISO],
