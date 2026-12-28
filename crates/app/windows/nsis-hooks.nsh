@@ -14,7 +14,7 @@
 
   ReadRegStr $2 HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.edtechstack.paperwriter" ""
   StrCpy $2 $2 $1
-  StrCmpI $2 $0 0 chrome_keep
+  StrCmp $2 $0 0 chrome_keep
     DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\io.github.edtechstack.paperwriter"
   chrome_keep:
 
