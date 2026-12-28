@@ -36,15 +36,15 @@ export function downloadItems(): DownloadItem[] {
       id: "windows",
       label: platforms.windows.label,
       href: platforms.windows.href,
-      note: platforms.windows.status,
-      tone: "muted",
+      note: "Download \u203A",
+      tone: "link",
     },
     {
       id: "linux",
       label: platforms.linux.label,
       href: platforms.linux.href,
-      note: platforms.linux.status,
-      tone: "muted",
+      note: "Download \u203A",
+      tone: "link",
     },
     {
       id: "source",
@@ -72,9 +72,9 @@ export function downloadItems(): DownloadItem[] {
 
 export function downloadSpecs(): DownloadSpec[] {
   return [
-    { id: "requires", label: "Requires", value: product.macosMinimumLabel },
-    { id: "runsOn", label: "Runs on", value: product.macArch },
-    { id: "download", label: "Download", value: `${product.downloadMb} MB, updates itself` },
+    { id: "requires", label: "Requires", value: "macOS 14, Windows 11 or Linux" },
+    { id: "runsOn", label: "Runs on", value: "Apple silicon, x64 and ARM64" },
+    { id: "download", label: "Download", value: `From ${platforms.windows.downloadMb} MB, updates itself` },
     { id: "license", label: "License", value: product.license },
   ];
 }

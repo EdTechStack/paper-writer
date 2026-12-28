@@ -1,6 +1,5 @@
 ---
 /** Roadmap page body (board node a2V0X). Content from ROADMAP.md, styles from roadmap.jsx. */
-import { platforms } from "~/data/platforms";
 import { product } from "~/data/product";
 import { renderInline, type Roadmap } from "~/lib/roadmap";
 import { cardTag, laterStages, numberedGroups, stageBackground, worksCards, worksStage } from "./page";
@@ -21,10 +20,10 @@ const roadmapFileUrl = `${product.repoUrl}/blob/main/ROADMAP.md`;
     <h1 id="roadmap-hero-title" class={styles.heroTitle}>One app. Every desk.</h1>
   </div>
   <div class={styles.heroSubWrap}>
-    <p class={styles.heroSub}>Paper Writer is built in the open. Mac is here today. This is what comes next.</p>
+    <p class={styles.heroSub}>Paper Writer is built in the open. Mac, Windows and Linux are here today. This is what comes next.</p>
   </div>
   <div class={styles.actions}>
-    <a class={styles.buttonPrimary} href={platforms.mac.href}>{platforms.mac.cta}</a>
+    <a class={styles.buttonPrimary} href={`${import.meta.env.BASE_URL.replace(/\/$/, "")}/#downloads`}>Download</a>
     <a class={styles.buttonOutline} href={product.repoUrl}>Follow on GitHub</a>
   </div>
 </section>

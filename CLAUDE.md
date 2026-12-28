@@ -78,7 +78,7 @@ Parallel worktrees: give each its own port, e.g. `TW_DEV_PORT=1431 scripts/snap.
   `scrub_appimage_env()` removes everything that leads into the AppImage from the app after the webview starts (GTK
   settings schemas and pixbuf loaders are pre-warmed first for the native file dialog; helpers only get the base
   env). Keyring is the Secret
-  Service via pure-Rust D-Bus (`crates/github` + `keyring`); without a keyring the sign-in is session-only and the
+  Service via pure-Rust D-Bus (`crates/github` + `tw_core::keychain::entry`); without a keyring the sign-in is session-only and the
   quiet notice follows board 17B (`ui/src/features/settings/panes/Account.tsx`, `docs/user/linux-keyring.md`).
   Reveal uses `FileManager1.ShowItems` with `xdg-open` fallback; Trash uses the freedesktop trash.
 - **Graphics**: `crates/app/src/graphics.rs` picks the WebKitGTK environment before the webview starts (DMA-BUF off,

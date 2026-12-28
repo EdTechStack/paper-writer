@@ -12,12 +12,13 @@ export const product = {
   releasesUrl: "https://github.com/EdTechStack/paper-writer/releases",
   /** Stable asset name uploaded by release-app.yml (downloads slice). */
   macDownloadUrl: "https://github.com/EdTechStack/paper-writer/releases/latest/download/PaperWriter-mac.dmg",
+  /** Linux asset names carry the version, so this is pinned to a published release (the app updates itself). */
+  linuxDownloadBase: "https://github.com/EdTechStack/paper-writer/releases/download/v0.10.0/PaperWriter_0.10.0_",
   license: "MIT or Apache 2.0",
   macosMinimum: "14.0",
-  macosMinimumLabel: "macOS 14 Sonoma or later",
   macArch: "Apple silicon and Intel",
-  /** Universal DMG size, rounded (v0.9.0-rc.2: 34,458 KiB). The release gate is 40 MB. */
-  downloadMb: 34,
+  /** Universal DMG size, rounded (v0.10.0: 35,798 KiB). The release gate is 40 MB. */
+  downloadMb: 35,
   /** Typical incremental Typst compile shown in the app status bar (demo thesis). */
   compileMs: 38,
   /** Impressum (German law). */

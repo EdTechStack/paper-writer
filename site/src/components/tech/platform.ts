@@ -48,5 +48,5 @@ export function platformCell(platform: Platform): PlatformCell {
   };
 }
 
-/** Ordered platform cells for the "Mac today. Windows and Linux next." tile. */
+/** Ordered platform cells for the "Mac, Windows and Linux." tile. */
 export const platformCells: PlatformCell[] = platformOrder.map((id) => platformCell(platforms[id]));

@@ -2,7 +2,6 @@
 /** Docs page frame (board node a2V6U) and fine-print frame (no sidebars). */
 import "~/styles/tokens.css";
 import Search from "~/components/Search/Search";
-import { product } from "~/data/product";
 import {
   docsNav,
   editUrl,
@@ -44,7 +43,7 @@ const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 const group = groupFor(slug);
 const { prev, next } = neighbors(slug);
 const extras = extraCardsFor(slug);
-const macos = `macOS ${Number(product.macosMinimum)} or later`;
+const systems = "Mac, Windows and Linux";
 const feedbackYes = feedbackUrl(title, slug, "Yes");
 const feedbackNo = feedbackUrl(title, slug, "No");
 const editHref = editUrl(slug);
@@ -122,7 +121,7 @@ const cardHref = (item: DocsNavItem) => `${base}docs/${item.slug}/`;
 
           <div class={styles.meta} data-pagefind-ignore>
             <span>{readingTime}</span>
-            <span>{macos}</span>
+            <span>{systems}</span>
             <a href={editHref} target="_blank" rel="noopener noreferrer">Edit this page on GitHub</a>
           </div>
 

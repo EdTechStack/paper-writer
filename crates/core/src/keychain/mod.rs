@@ -16,6 +16,21 @@ fn error(detail: impl Into<String>) -> AppError {
     AppError::internal(format!("{} error", crate::words::KEY_STORE)).with_detail(detail.into())
 }
 
+/// The item in the system's store. Each call opens the store anew: on Linux the keyring may
+/// start, stop or be replaced while the app runs.
+pub fn entry(service: &str, account: &str) -> keyring_core::Result<keyring_core::Entry> {
+    use keyring_core::api::CredentialStoreApi;
+
+    #[cfg(target_os = "macos")]
+    use apple_native_keyring_store::keychain::Store;
+    #[cfg(windows)]
+    use windows_native_keyring_store::Store;
+    #[cfg(target_os = "linux")]
+    use zbus_secret_service_keyring_store::Store;
+
+    Store::new()?.build(service, account, None)
+}
+
 /// Service and account names go inside double quotes on the `security -i` line.
 fn check_name(name: &str) -> AppResult<()> {
     if name.is_empty() || name.chars().any(|c| c == '"' || c == '\\' || c.is_control()) {

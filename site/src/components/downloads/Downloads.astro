@@ -1,6 +1,7 @@
 ---
 /** Downloads, Specs and Guides (board node a2U6F). Facts from data seams only. */
 import Search from "~/components/Search/Search.tsx";
+import { otherDownloads } from "~/data/platforms";
 import { downloadItems, downloadSpecs } from "./content";
 import styles from "./Downloads.module.css";
 
@@ -67,6 +68,10 @@ const specs = downloadSpecs();
       ))
     }
   </div>
+
+  <p class={styles.others}>
+    Also for {otherDownloads.map((d, i) => <>{i > 0 && " · "}<a href={d.href}>{d.label}</a></>)}
+  </p>
 
   <div class={styles.searchSpecs}>
     <div class={styles.field}>
