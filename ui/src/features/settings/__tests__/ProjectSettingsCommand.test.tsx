@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import type { MenuItem } from "~/components/Menu";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { router } from "~/shell/router";
@@ -13,14 +13,33 @@ import { openProjectSettings } from "~/features/projects/actions";
 import { ProjectSwitcher, switcherRows } from "~/features/projects/ProjectSwitcher";
 import { paletteItemVisible } from "~/features/palette/sections";
 import { backupNotice } from "~/shell/backupNotices";
+import type { AdoptDetection } from "~/ipc/client";
+import { adoptRequest, closeAdoptSheet } from "~/features/adopt/request";
 import "../index";
 
 afterEach(() => {
   cleanup();
   clearMocks();
   settings.close();
+  closeAdoptSheet();
   router.reset({ kind: "home", filter: "all" });
 });
+
+const DETECTION: AdoptDetection = {
+  path: "/tmp/lena/Thesis/foreign-latex",
+  path_display: "~/Thesis/foreign-latex",
+  registered: null,
+  title: "Foreign LaTeX",
+  kind: "masters-thesis",
+  main_candidates: ["main.tex"],
+  main: "main.tex",
+  compiler: "pdflatex",
+  compiler_reason: "magic-comment",
+  bibliography: "biber",
+  chapters: ["ch1.tex"],
+  bib_files: ["refs.bib"],
+  bib_entries: 1,
+};
 
 describe("Project Settings… command (review C12)", () => {
   it("is a command with no default key, in the File menu and the palette action list", () => {
@@ -67,6 +86,30 @@ describe("Project Settings… command (review C12)", () => {
     expect(router.current()).toMatchObject({ kind: "project", projectId: "p9" });
     expect(settings.isOpen()).toBe(true);
     expect(settings.arg()).toBe("project");
+  });
+
+  it("a read-only project opens the Set up sheet from All Projects, the command and the switcher", async () => {
+    const p = project({ id: "p9", title: "Foreign LaTeX", path: DETECTION.path, engine: "latex", read_only: true });
+    setProjectsForTests([p, ...DEMO], COUNTS);
+    mockCommands({ adopt_detect: () => DETECTION, projects_open: () => null });
+
+    openProjectSettings(p);
+    await waitFor(() => expect(adoptRequest()?.detection.path).toBe(DETECTION.path));
+    expect(settings.isOpen()).toBe(false);
+    closeAdoptSheet();
+
+    router.reset({ kind: "project", projectId: p.id, view: "library" });
+    dispatch("project.settings");
+    await waitFor(() => expect(adoptRequest()?.detection.path).toBe(DETECTION.path));
+    expect(settings.isOpen()).toBe(false);
+    closeAdoptSheet();
+
+    const close = vi.fn();
+    render(() => <ProjectSwitcher arg={undefined} close={close} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Project Settings…" }));
+    await waitFor(() => expect(adoptRequest()?.detection.path).toBe(DETECTION.path));
+    expect(close).toHaveBeenCalled();
+    expect(settings.isOpen()).toBe(false);
   });
 
   it("needs-access notice sends to This project › Backup; an expired sign-in sends to Account", () => {

@@ -70,9 +70,16 @@ export function openProjectDirect(id: string) {
   });
 }
 
-/** "Project Settings…" from All Projects: open that project first, then Settings › Project. */
-export function openProjectSettings(p: Pick<ProjectSummary, "id" | "missing">) {
+/**
+ * "Project Settings…" from All Projects: open that project first, then Settings › Project.
+ * A project that still needs LaTeX setup (`read_only`) shows the Set up sheet instead.
+ */
+export function openProjectSettings(p: Pick<ProjectSummary, "id" | "path" | "missing" | "read_only">) {
   if (p.missing) return;
+  if (p.read_only) {
+    void openProjectSetup(p.id, p.path);
+    return;
+  }
   openProjectDirect(p.id);
   settingsSlot.open("project");
 }
