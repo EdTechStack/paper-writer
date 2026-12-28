@@ -239,7 +239,12 @@ fn new_projects_start_with_the_language_spell_override() {
     );
     assert_eq!(writing_for_new_project(Language::En, &general).spell_languages, None);
     assert_eq!(writing_for_new_project(Language::De, &["de_DE".into()]).spell_languages, Some(vec!["de_DE".into()]));
+    assert_eq!(writing_for_new_project(Language::EnDe, &["de_DE".into()]).spell_languages, Some(vec!["en_US".into(), "de_DE".into()]));
     assert_eq!(writing_for_new_project(Language::En, &["de_DE".into()]).spell_languages, Some(vec!["en_US".into()]));
+    // Spelling is off for all projects: a new project does not turn it back on.
+    assert_eq!(writing_for_new_project(Language::En, &[]).spell_languages, None);
+    assert_eq!(writing_for_new_project(Language::De, &[]).spell_languages, None);
+    assert_eq!(writing_for_new_project(Language::EnDe, &[]).spell_languages, None);
 }
 
 async fn install_dicts(state: &AppState) {

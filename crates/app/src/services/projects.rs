@@ -337,15 +337,21 @@ pub async fn import_folder(state: &AppState, path: PathBuf) -> AppResult<Project
     Ok(summary)
 }
 
-/// Spell-check languages a new project starts with (Issue 13 §4):
-/// German → German only; English + German → both; English → the general setting
-/// when it already includes English, else an explicit English override.
+/// Spell-check languages a new project starts with (Issue 13 §4): when the
+/// general list is empty (spelling is off for all projects), every language
+/// starts off (`None`). Otherwise German → German only; English + German →
+/// both; English → inherit the general setting when it already includes
+/// English, else an explicit English override.
 pub(crate) fn writing_for_new_project(language: Language, general: &[String]) -> WritingConfig {
-    let languages = match language {
-        Language::De => Some(vec!["de_DE".to_string()]),
-        Language::EnDe => Some(vec!["en_US".to_string(), "de_DE".to_string()]),
-        Language::En if general.iter().any(|l| l == "en_US") => None,
-        Language::En => Some(vec!["en_US".to_string()]),
+    let languages = if general.is_empty() {
+        None
+    } else {
+        match language {
+            Language::De => Some(vec!["de_DE".to_string()]),
+            Language::EnDe => Some(vec!["en_US".to_string(), "de_DE".to_string()]),
+            Language::En if general.iter().any(|l| l == "en_US") => None,
+            Language::En => Some(vec!["en_US".to_string()]),
+        }
     };
     WritingConfig { spell_languages: languages, ..Default::default() }
 }
