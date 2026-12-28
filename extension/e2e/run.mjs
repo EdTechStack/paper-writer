@@ -601,11 +601,11 @@ async function main() {
         missingState.view.message.includes("Open Paper Writer"),
       "helper missing keeps the read page and gives a clear message",
     );
-    const appText = await missingChrome.evaluate(
+    const appLink = await missingChrome.evaluate(
       missingChrome.panelSession,
-      `document.getElementById("app").textContent`,
+      `document.querySelector(".panel") ? document.querySelector(".panel").dataset.app : ""`,
     );
-    assert(String(appText).toLowerCase().includes("not found"), "app text should say not found");
+    assert(appLink === "not-found", "panel should say app not found");
     logStep("helper missing shows app not found");
     await missingChrome.close();
 
