@@ -2525,14 +2525,10 @@ mod tests {
         let d = demo().await;
         let inbox = inbox_of(&d);
         sync_facts(&d.state);
-        eprintln!("DBG before open1");
         crate::services::projects::open(&d.state, d.id).await.unwrap();
-        eprintln!("DBG after open1");
         assert_eq!(inbox.facts().project.as_deref(), Some(d.id.to_string().as_str()));
         tokio::time::sleep(Duration::from_millis(1100)).await;
-        eprintln!("DBG before open2");
         crate::services::projects::open(&d.state, d.seminar).await.unwrap();
-        eprintln!("DBG after open2");
         let facts = inbox.facts();
         assert_eq!(facts.project.as_deref(), Some(d.seminar.to_string().as_str()), "project opened last");
         assert_eq!(facts.projects[0].id, d.seminar.to_string());
