@@ -12,6 +12,8 @@ on another Mac.
 
 Backup is optional. **Only on this Mac** is a valid choice forever.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Connect GitHub
 
 Paper Writer uses a GitHub App, not a personal access token.

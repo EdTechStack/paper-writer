@@ -8,6 +8,8 @@ readingTime: 4
 
 Paper Writer can read a Zotero library directly. Nothing in Zotero is changed or deleted; PDFs are copied into the project.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Import from Zotero
 
 1. Open the **Library** and choose **Import from Zotero…**, or use the **Bring your papers** step during onboarding.

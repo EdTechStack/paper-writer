@@ -6,6 +6,41 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Your own shortcuts: change any shortcut on a picture of your keyboard, under
+  Settings › All projects › Keyboard shortcuts. Used keys, free keys and fixed keys are shown;
+  keys in use ask before replacing; one shortcut or all go back to standard; the menu bar and
+  every hint follow at once.
+- Settings now has two groups: All projects (on this computer) and This project. Every page says
+  whether it changes all projects or only this one.
+- This project pages: Project (kind, field, due date, page limit, status, folder), Writing
+  (spell-check languages, Typst version, default export) and Backup. A project can override the
+  spell-check languages and default export of all projects.
+- New projects page for the defaults of new projects: folder, writing language, engine, Typst
+  version, citation style and backup.
+- New command Project Settings… (File menu, ⌘K, project menu, switcher).
+
+### Changed
+
+- Settings pages moved: Library & PDFs is now Citations & library; Sync & Backup is now
+  This project › Backup; citation autocomplete and cite-key display are on Editor only; writing
+  language and default citation style are on New projects; Typst version is on New projects as the
+  default and on This project › Writing for one project.
+- Keyboard shortcuts is now a page of Settings instead of a separate sheet; Help › Keyboard
+  shortcuts, ⌥⌘K and Alt+K open it. The list shows fixed keys, and search finds commands by name
+  or keys.
+- ⌘[ and ⌘] mean Back and Forward everywhere, also in the editor.
+- The ⌘K list shows the keys of your computer on Windows and Linux instead of Mac symbols.
+
+### Fixed
+
+- One key no longer does two things: in the editor ⌘[ goes Back only, and Tab and ⇧Tab change the
+  indent.
+- One unreadable value in `settings.toml` no longer resets all other settings to default.
+- Account › Email now says the email is printed on title pages; Unpaywall uses the separate email
+  under Citations & library.
+
 ### Security
 
 - Linux: a D-Bus message with an unknown header field can no longer cut the app off from your keyring

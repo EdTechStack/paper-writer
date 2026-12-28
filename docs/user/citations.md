@@ -8,6 +8,8 @@ readingTime: 4
 
 Paper Writer keeps your citations tied to your library. Each paper has a cite key, `refs.bib` stays in sync automatically, and the **Citations** view shows what is missing before you submit.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Cite a paper
 
 In **Manuscript**, type `@` and the first letters of an author, title or key. A list of papers from your library appears.

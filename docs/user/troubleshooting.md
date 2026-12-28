@@ -9,6 +9,8 @@ readingTime: 4
 Start with the plain-language message in the app. Error rows explain what failed and usually offer a
 retry. This page covers the problems that need more than a click.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## macOS will not open the app
 
 Paper Writer is ad-hoc signed, so macOS blocks the first launch.

@@ -27,7 +27,6 @@ Being built right now, in the open. Follow every step on GitHub.
 title: Faster every day.
 Small things that save time on every page you write.
 
-- **Your own shortcuts** — Change any shortcut and see every combination on an on-screen keyboard.
 - **Quote with the citation** — Mark a sentence in a paper and paste it into your text with the correct citation already attached.
 - **Templates for your university** — Ready-made templates for the largest German universities and the biggest publishers, plus a simple way for students and faculties to request their own.
 - **Import from the browser** — A browser extension that sends the paper you are looking at straight into your library.
@@ -84,5 +83,6 @@ Every milestone was reviewed screen by screen before it shipped. The full change
 - **LaTeX as a second engine** — pdfLaTeX, XeLaTeX and LuaLaTeX, installed only when a project needs them. [shipped]
 - **Overleaf import and export** — Bring a project in from a zip or a git link, review it, and send it back. [shipped]
 - **Open source and the first Mac release** — The full source under MIT or Apache 2.0, with in-app updates. [shipped]
+- **Your own shortcuts and clearer Settings** — Change any shortcut on a picture of your keyboard, and see in Settings what changes all projects or only this one. [shipped]
 - **Windows** — A native Windows 11 app for x64 and Arm. A per-user installer, no admin rights needed. [shipped]
 - **Linux** — AppImage, .deb and .rpm, at home in GNOME and KDE on Wayland and X11. [shipped]
