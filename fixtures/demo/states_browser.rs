@@ -243,7 +243,8 @@ mod tests {
 
         apply(&paths, Some("21C.disk")).unwrap();
         let all = connections(&paths);
-        assert!(all.move_app_first, "app runs from the disk image");
+        // A disk image is a Mac state (the board); the seam file is still written everywhere.
+        assert_eq!(all.move_app_first, Platform::current() == Platform::Macos);
         assert!(!all.browsers.is_empty(), "rows stay visible, buttons off");
 
         apply(&paths, Some("21C")).unwrap();

@@ -14,7 +14,6 @@ import {
   connections,
   closeSheet,
   loadError,
-  loadConnections,
   sheet,
   type SheetState,
 } from "./store";
@@ -349,6 +348,3 @@ function SetupSheetContent(props: { state: SheetState; open: boolean }) {
     </div>
   );
 }
-
-// Keep `loadConnections` available for deep links that mount the overlay alone.
-export { loadConnections };

@@ -96,7 +96,7 @@ describe("21C Settings section", () => {
     expect(await screen.findByRole("heading", { name: "Set up Chrome" })).toBeInTheDocument();
   });
 
-  it("Connect calls browser_connect and the sheet turns connected through BrowserChanged", async () => {
+  it("Connect calls browser_connect and opens the setup sheet", async () => {
     const calls = setup();
     render(() => (
       <>

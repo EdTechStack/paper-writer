@@ -120,6 +120,16 @@ describe("21D Set up Chrome", () => {
     }
   });
 
+
+  it("closes with Escape", async () => {
+    setup();
+    render(() => <SetupSheetHost />);
+    openSheet("chrome");
+    await screen.findByRole("heading", { name: "Set up Chrome" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(sheet()).toBeNull());
+  });
+
   it("shows the help list immediately on the 21D.waiting deep link", async () => {
     setup();
     render(() => <SetupSheetHost />);
