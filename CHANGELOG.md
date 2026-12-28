@@ -26,6 +26,11 @@ All notable changes to Paper Writer are documented here. The format follows
 - The style buttons in Document Settings are gone. "Citation style" opens the list with examples.
 - The citation picker shows its keys: with page, as a quote, and in the sentence.
 
+### Security
+
+- Linux: a D-Bus message with an unknown header field can no longer cut the app off from your keyring
+  (RUSTSEC-2026-0724).
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

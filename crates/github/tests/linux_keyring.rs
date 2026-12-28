@@ -25,6 +25,34 @@ fn real_secret_service_store_read_delete() {
     assert_eq!(store.get(&login).unwrap(), None);
 }
 
+/// 0.10.0 saved items with two more attributes; an update must not sign anyone out.
+#[test]
+fn items_saved_by_0_10_0_are_found_updated_and_removed() {
+    use secret_service::{EncryptionType, blocking::SecretService};
+    use std::collections::HashMap;
+
+    if std::env::var_os("TW_KEYRING_TEST").is_none() {
+        return;
+    }
+    let (service, account) = ("Paper Writer Test", format!("old-item-{}", std::process::id()));
+    let keyring = SecretService::connect(EncryptionType::Plain).unwrap();
+    let attributes = HashMap::from([
+        ("service", service),
+        ("username", account.as_str()),
+        ("target", "default"),
+        ("application", "rust-keyring"),
+    ]);
+    let collection = keyring.get_default_collection().unwrap();
+    collection.create_item("old", attributes.clone(), b"from-0.10.0", true, "text/plain").unwrap();
+
+    assert_eq!(tw_core::keychain::read(service, &account).unwrap().as_deref(), Some("from-0.10.0"));
+    tw_core::keychain::write(service, &account, "renewed").unwrap();
+    assert_eq!(tw_core::keychain::read(service, &account).unwrap().as_deref(), Some("renewed"));
+    assert_eq!(keyring.search_items(attributes.clone()).unwrap().unlocked.len(), 1, "no second item");
+    tw_core::keychain::delete(service, &account).unwrap();
+    assert!(keyring.search_items(attributes).unwrap().unlocked.is_empty());
+}
+
 #[test]
 fn locked_keyring_keeps_the_session_in_memory_only() {
     if std::env::var_os("TW_KEYRING_LOCKED_TEST").is_none() {

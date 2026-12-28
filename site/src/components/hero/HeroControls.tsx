@@ -252,13 +252,7 @@ export default function HeroControls(props: HeroControlsProps) {
   });
 
   const p = () => platforms[platform()];
-  const specs = () => {
-    if (platform() === "mac") {
-      const major = product.macosMinimum.split(".")[0];
-      return `macOS ${major} or later · ${product.macArch}`;
-    }
-    return `${p().label} — ${p().status}`;
-  };
+  const specs = () => `${p().requires} · ${p().runsOn}`;
 
   return (
     <div class={styles.bar} ref={barEl} data-hero-bar>

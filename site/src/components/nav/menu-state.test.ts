@@ -139,17 +139,16 @@ describe("platform popover", () => {
     expect(mac.cta).toBe("Download for Mac");
     expect(mac.href).toMatch(/releases\/latest\/download\/PaperWriter-mac\.dmg$/);
     // One line, like the Windows/Linux card, so the popover keeps its size across platforms.
-    expect(mac.meta).toBe("macOS 14 or later · 34 MB");
+    expect(mac.meta).toBe("macOS 14 or later · 35 MB");
   });
 
-  it("Windows and Linux point to their roadmap entries instead", () => {
+  it("Windows and Linux download too", () => {
     for (const id of ["windows", "linux"] as const) {
       const card = platformCard(id);
-      expect(card.download).toBe(false);
-      expect(card.cta).toBe("See the roadmap");
-      expect(card.href).toBe(`/paper-writer/roadmap/#${id}`);
-      expect(card.eyebrow).toBe("IN PROGRESS");
-      expect(card.meta).toBe("Follow along on the roadmap.");
+      expect(card.download).toBe(true);
+      expect(card.eyebrow).toBe("AVAILABLE NOW");
+      expect(card.href).toMatch(/\/releases\/.+\.(exe|AppImage)$/);
     }
+    expect(platformCard("windows").meta).toBe("Windows 11 · 13 MB");
   });
 });

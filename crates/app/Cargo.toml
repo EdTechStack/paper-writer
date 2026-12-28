@@ -79,7 +79,7 @@ trash = "5"
 biblatex = "0.12"
 citationberg = "=0.7.0"
 git2.workspace = true
-keyring.workspace = true
+keyring-core.workspace = true
 ulid.workspace = true
 dirs.workspace = true
 zstd.workspace = true
