@@ -154,7 +154,11 @@ export function SettingsPanel(props: SlotContentProps<string>) {
     ),
   );
 
-  onMount(() => void loadSettings());
+  onMount(() => {
+    void loadSettings();
+    // Deep links with a query (20M) show the search field focused, with its ring and clear button.
+    if (query()) queueMicrotask(() => searchInput?.focus());
+  });
   useScreenReady(settingsLoaded);
 
   // 17C deep links open General scrolled to its end (Graphics row in view).
@@ -392,6 +396,7 @@ export function SettingsPanel(props: SlotContentProps<string>) {
             }
           >
             <SearchField
+              class={s.searchField}
               placeholder={t("shell.settings.search")}
               value={query()}
               onInput={setQuery}

@@ -24,7 +24,8 @@ import {
   updateProjectSetting,
 } from "../projectSettings";
 import { resolvePaneId } from "../panes";
-import { resetSettingsStoreForTests } from "../store";
+import { requestSettingsSearch, resetSettingsStoreForTests } from "../store";
+import { SRow, SSection } from "../SettingsSearch";
 import "../index";
 import "~/features/sync/index";
 
@@ -769,6 +770,31 @@ describe("review fixes A (bugs)", () => {
     expect(await screen.findByRole("menuitemradio", { name: /University submission/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Supervisor review/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Department copy/ })).toBeInTheDocument();
+  });
+});
+
+describe("review fixes B (looks and structure)", () => {
+  it("B8: rows without a leading control are direct siblings, not one wrapper each", () => {
+    render(() => (
+      <SSection title="Section">
+        <SRow title="First" />
+        <SRow title="Second" leading={<span>lead</span>} />
+      </SSection>
+    ));
+    const rows = document.querySelector<HTMLElement>('[class*="_rows_"]')!;
+    expect(rows.children).toHaveLength(2);
+    expect(rows.children[0]!.className).toContain("_row_");
+    expect(rows.children[1]!.className).toContain("_withLeading_");
+  });
+
+  it("B11: a deep-linked search focuses the field so its ring and clear button show", async () => {
+    seed();
+    install();
+    requestSettingsSearch("language");
+    render(() => <SettingsPanel arg="editor" close={() => {}} />);
+    const input = await screen.findByRole("searchbox", { name: "Search settings" });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input).toHaveValue("language");
   });
 });
 

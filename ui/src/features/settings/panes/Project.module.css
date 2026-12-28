@@ -6,29 +6,46 @@
 .field180 {
   width: 180px;
   height: 28px;
-  padding-inline: 10px;
+  padding: 0 10px;
   border-radius: 7px;
+  box-sizing: border-box;
   box-shadow: var(--sh-select);
+  line-height: 26px;
+}
+.field180:focus {
+  box-shadow: var(--sh-field-focus);
 }
 .limitField {
   width: 62px;
   height: 28px;
-  padding-inline: 10px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 7px;
+  outline: none;
+  background: var(--c-bg);
   box-shadow: var(--sh-select);
+  box-sizing: border-box;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 28px;
   font-variant-numeric: tabular-nums;
+}
+.limitField:focus {
+  box-shadow: var(--sh-field-focus);
 }
 .dateField.dateField {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 196px;
+  width: 180px;
   height: 28px;
-  padding-inline: 10px;
+  padding: 0 10px;
   border-radius: 7px;
   background: var(--c-bg);
   box-shadow: var(--sh-select);
+  box-sizing: border-box;
   color: var(--c-text);
   font-size: 13px;
   font-weight: 400;
@@ -40,6 +57,14 @@
   color: var(--c-text-3);
   font-size: 13px;
   line-height: 18px;
+}
+/* Button wraps its children in one label span: let the text and icon reach both edges. */
+.dateField > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
 }
 .dateField:focus-visible {
   box-shadow: var(--sh-focus), var(--sh-select);
@@ -74,6 +99,11 @@
   display: flex;
   align-items: center;
   gap: 14px;
+}
+.linkArrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .onlyHere {
   color: var(--c-accent-text);

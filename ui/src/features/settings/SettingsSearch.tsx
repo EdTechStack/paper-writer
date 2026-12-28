@@ -220,35 +220,42 @@ export function SRow(props: SRowProps) {
     );
   };
 
-  return (
-    <div class={props.leading ? s.withLeading : undefined}>
-      <Show when={props.leading}>
-        <span class={s.leading}>{props.leading}</span>
-      </Show>
-      <SettingsRow
-        class={cx(
-          s.row,
-          !visible() && s.hidden,
-          searching() && s.resultRow,
-          props.rowClass,
-        )}
-        title={
-          <>
-            <Show when={searching()}>
-              <span class={s.resultPage} data-result-page={pane.label}>
-                {pane.label}
-              </span>
-            </Show>
-            <span class={s.badge}>{props.badge}</span>
-            <span class={props.tone === "danger" ? s.dangerTitle : undefined}>
-              <Hl text={props.title} indices={match()?.title} />
+  const row = () => (
+    <SettingsRow
+      class={cx(
+        s.row,
+        !visible() && s.hidden,
+        searching() && s.resultRow,
+        props.rowClass,
+      )}
+      title={
+        <>
+          <Show when={searching()}>
+            <span class={s.resultPage} data-result-page={pane.label}>
+              {pane.label}
             </span>
-          </>
-        }
-        subtitle={subtitle()}
-        control={props.control}
-      />
-    </div>
+          </Show>
+          <span class={s.badge}>{props.badge}</span>
+          <span class={props.tone === "danger" ? s.dangerTitle : undefined}>
+            <Hl text={props.title} indices={match()?.title} />
+          </span>
+        </>
+      }
+      subtitle={subtitle()}
+      control={props.control}
+    />
+  );
+
+  // Only rows with a leading control need a wrapper. Without it, the
+  // SettingsRow is a real sibling in `.rows` / `.searchRows`, so the last
+  // VISIBLE row can drop its bottom line.
+  return (
+    <Show when={props.leading} fallback={row()}>
+      <div class={cx(s.withLeading, !visible() && s.hidden)}>
+        <span class={s.leading}>{props.leading}</span>
+        {row()}
+      </div>
+    </Show>
   );
 }
 

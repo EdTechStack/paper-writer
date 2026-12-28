@@ -93,7 +93,7 @@ export function SpellSelect(props: {
         ref={trigger}
         type="button"
         class={cx(selectCss.trigger, selectCss.popup)}
-        style={props.width ? { width: `${props.width}px` } : undefined}
+        style={{ "justify-content": "space-between", ...(props.width ? { width: `${props.width}px` } : {}) }}
         aria-haspopup="menu"
         aria-expanded={open()}
         aria-label={props.ariaLabel ?? `${props.label}: ${spellLabel(props.active, status())}`}

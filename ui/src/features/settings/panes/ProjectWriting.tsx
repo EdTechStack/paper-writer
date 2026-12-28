@@ -7,6 +7,7 @@
  */
 import { createEffect, createResource, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { Button, Popover, Select } from "~/components";
+import { ChevronRightSmall } from "~/design/icons";
 import { call, commands, type LatexCompiler } from "~/ipc/client";
 import { loadOverview, overviewEntry } from "~/features/export/store";
 import { router } from "~/shell/router";
@@ -278,7 +279,7 @@ export function ProjectWritingPane() {
                             {t("shell.settings.writing.useGeneral")}
                           </Button>
                           <Select
-                            class={p.select190}
+                            class={s.select190}
                             label={t("shell.settings.writing.defaultExport")}
                             value={preset()}
                             options={presetOptions(preset())}
@@ -346,7 +347,10 @@ export function ProjectWritingPane() {
                     keywords="latex compiler xelatex pdflatex lualatex document settings compiler"
                     control={
                       <Button variant="link" onClick={openDocumentSettings}>
-                        {t("shell.settings.project.openDocumentSettings")}
+                        <span class={p.linkArrow}>
+                          {t("shell.settings.project.openDocumentSettings")}
+                          <ChevronRightSmall size={10} />
+                        </span>
                       </Button>
                     }
                   />

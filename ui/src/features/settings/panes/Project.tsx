@@ -8,6 +8,7 @@
 import { createEffect, createResource, createSignal, on, onCleanup, onMount, Show } from "solid-js";
 import { Button, Popover, Select } from "~/components";
 import { cx } from "~/components/lib/overlay";
+import { ChevronRightSmall } from "~/design/icons";
 import { inTauri } from "~/ipc/client";
 import { DatePicker } from "~/features/frontmatter/DatePicker";
 import { toLocalIsoDate } from "~/features/frontmatter/model";
@@ -202,7 +203,7 @@ export function ProjectPane() {
                   error={errors().kind}
                   control={
                     <Select
-                      class={p.select180}
+                      class={s.select180}
                       label={t("shell.settings.project.kind")}
                       value={d().kind}
                       options={(Object.keys(KIND_LABEL) as Array<keyof typeof KIND_LABEL>).map((k) => ({
@@ -314,7 +315,7 @@ export function ProjectPane() {
                   control={
                     <div class={s.controlsTight}>
                       <input
-                        class={cx(s.field, p.limitField)}
+                        class={p.limitField}
                         type="text"
                         inputmode="numeric"
                         aria-label={t("shell.settings.project.pageLimit")}
@@ -342,7 +343,7 @@ export function ProjectPane() {
                   error={errors().status}
                   control={
                     <Select
-                      class={p.select180}
+                      class={s.select180}
                       label={t("shell.settings.project.status")}
                       value={d().status}
                       options={[
@@ -372,7 +373,10 @@ export function ProjectPane() {
                   keywords="document settings look parts citation style template title page typography"
                   control={
                     <Button variant="link" onClick={openDocumentSettings}>
-                      {t("shell.settings.project.openDocumentSettings")}
+                      <span class={p.linkArrow}>
+                        {t("shell.settings.project.openDocumentSettings")}
+                        <ChevronRightSmall size={10} />
+                      </span>
                     </Button>
                   }
                 />

@@ -81,6 +81,7 @@ export function NewProjectsPane() {
         error={errors().language}
         control={
           <Select<WritingLanguage>
+            class={s.select150}
             label={t("shell.settings.newProjects.language")}
             value={profileDoc().writing_language ?? "english"}
             onChange={(v) => void changeProfile("language", { writing_language: v })}
@@ -122,6 +123,7 @@ export function NewProjectsPane() {
         error={errors().style}
         control={
           <Select
+            class={s.select150}
             label={t("shell.settings.newProjects.citationStyle")}
             value={settingsDoc().citations?.default_style ?? "ieee"}
             options={STYLES.map((o) => ({ value: o.value as string, label: o.label }))}
