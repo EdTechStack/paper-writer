@@ -1,5 +1,4 @@
 /** 18H How do you want to write? — Typst or LaTeX with the same sentence as source. */
-import { For } from "solid-js";
 import { Lock } from "~/design/icons";
 import { t } from "~/i18n";
 import type { EngineKind } from "~/ipc/client";
@@ -7,13 +6,6 @@ import { bootstrap } from "~/shell/stores";
 import { installOf, retryInstalled } from "../installs";
 import { flowAnswers, setFlowEngine } from "../store";
 import s from "./steps.module.css";
-
-const TYPST_SOURCE = ["= Office letters", "Letters follow a *fixed* pattern", "across many offices @khan2018[p. 4]."];
-const LATEX_SOURCE = [
-  "\\chapter{Office letters}",
-  "Letters follow a \\textbf{fixed} pattern",
-  "across many offices \\autocite[4]{khan2018}.",
-];
 
 export function EngineStep() {
   const a = () => flowAnswers()!;
@@ -110,7 +102,16 @@ export function EngineStep() {
             </span>
             <span class={s.engineDesc}>{t("newProject.engine.typstSub")}</span>
             <span class={s.sourceBox}>
-              <For each={TYPST_SOURCE}>{(line) => <span>{line}</span>}</For>
+              <span>
+                <span class={s.synKeyword}>=</span> Office letters
+              </span>
+              <span>
+                Letters follow a <span class={s.synKeyword}>*fixed*</span> pattern
+              </span>
+              <span>
+                across many offices <span class={s.synRef}>@khan2018</span>
+                <span class={s.synString}>[p. 4]</span>.
+              </span>
             </span>
             <span class={s.engineFoot}>{typstFoot()}</span>
           </span>
@@ -133,7 +134,19 @@ export function EngineStep() {
             </span>
             <span class={s.engineDesc}>{t("newProject.engine.latexSub")}</span>
             <span class={s.sourceBox}>
-              <For each={LATEX_SOURCE}>{(line) => <span>{line}</span>}</For>
+              <span>
+                <span class={s.synKeyword}>\chapter</span>
+                <span class={s.synString}>{"{Office letters}"}</span>
+              </span>
+              <span>
+                Letters follow a <span class={s.synKeyword}>\textbf</span>
+                <span class={s.synString}>{"{fixed}"}</span> pattern
+              </span>
+              <span>
+                across many offices <span class={s.synKeyword}>\autocite</span>
+                <span class={s.synString}>[4]</span>
+                <span class={s.synRef}>{"{khan2018}"}</span>.
+              </span>
             </span>
             <span class={s.engineFoot}>{texFoot()}</span>
           </span>

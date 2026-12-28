@@ -19,6 +19,20 @@ pub struct NewProjectPreviewPage {
     pub image: String,
 }
 
+/// Why a preview is the ready-made template picture instead of a live page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "kebab-case")]
+pub enum NewProjectPreviewReason {
+    /// LaTeX uses the ready-made template picture.
+    Latex,
+    /// The template is not installed yet.
+    TemplateMissing,
+    /// The Typst compiler is not installed yet.
+    EngineMissing,
+    /// The live page did not compile.
+    Failed,
+}
+
 /// `new_project_preview`: pages as pictures for the current choices.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 pub struct NewProjectPreview {
@@ -27,10 +41,10 @@ pub struct NewProjectPreview {
     /// The pages use sample text, not the user's text.
     pub sample: bool,
     pub pages: Vec<NewProjectPreviewPage>,
-    /// Why the picture is ready-made (LaTeX, engine not installed, …).
+    /// Why the picture is ready-made (LaTeX, template/engine missing, failed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
-    pub reason: Option<String>,
+    pub reason: Option<NewProjectPreviewReason>,
     /// Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[specta(optional)]

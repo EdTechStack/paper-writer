@@ -18,6 +18,7 @@ import type {
   ProjectKind,
   ProjectKindInfo,
   TemplateInfo,
+  TemplatePartFact,
   UniversityMatch,
   WritingLanguage,
 } from "~/ipc/client";
@@ -26,19 +27,16 @@ import { KIND_SENTENCE } from "../format";
 import { defaultTemplate, kindFromProfile, prettyPath, templateKey } from "../newProjectForm";
 import type { NewProjectPrefill } from "../newProjectRequest";
 
-export const SAMPLE_TITLE = "Title of your thesis";
+export const SAMPLE_TITLES: Record<LanguageCode, string> = {
+  en: "Title of your thesis",
+  de: "Titel Ihrer Arbeit",
+};
+export const sampleTitle = (language: LanguageCode) => SAMPLE_TITLES[language];
 
 export type LanguageCode = "en" | "de";
 
-export const ALL_PARTS = [
-  "abstract",
-  "list-of-figures",
-  "list-of-tables",
-  "appendix",
-  "declaration",
-  "acknowledgements",
-] as const;
-export type PartKey = (typeof ALL_PARTS)[number];
+/** Part keys are data from the template (`front_matter`), never a fixed list. */
+export type PartKey = string;
 
 export const STEPS = ["kind", "about", "engine", "template", "fonts", "cite", "where"] as const;
 export type StepId = (typeof STEPS)[number];
@@ -55,111 +53,28 @@ export const STEP_TITLE_KEY = {
 
 export type FixedStyle = { id: string; name: string; kind: CitationKind };
 
-export type TemplateMeta = {
-  parts: readonly PartKey[];
-  defaultParts: readonly PartKey[];
-  /** Parts that are always on and ride along when `parts` is set explicitly. */
-  alwaysParts: readonly string[];
-  defaultStyle: string | null;
-  fixedStyle: FixedStyle | null;
-  /** The template's abstract supports `abstract-languages` (German second abstract). */
-  abstracts: boolean;
-  /** Display-only default when the template fixes its font (pdfLaTeX classes). */
-  defaultFont?: string;
-  defaultSize?: number;
-};
-
-const ALL_PART_KEYS: readonly PartKey[] = ALL_PARTS;
-
-/**
- * Built-in template facts the commands do not expose (parts, defaults, fixed
- * style, abstract languages). Imported templates fall back to no parts, no
- * fixed style, no abstract languages.
- */
-const WITH_TOC: readonly string[] = ["toc", "bibliography"];
-
-export const TEMPLATE_META: Record<string, TemplateMeta> = {
-  "uni-ms-thesis": {
-    parts: ALL_PART_KEYS,
-    defaultParts: ["abstract", "declaration"],
-    alwaysParts: WITH_TOC,
-    defaultStyle: "ieee",
-    fixedStyle: null,
-    abstracts: true,
-  },
-  "plain-report": {
-    parts: ["abstract", "list-of-figures", "list-of-tables", "appendix"],
-    defaultParts: ["abstract"],
-    alwaysParts: WITH_TOC,
-    defaultStyle: "ieee",
-    fixedStyle: null,
-    abstracts: false,
-  },
-  "latex-thesis": {
-    parts: ALL_PART_KEYS,
-    defaultParts: ["abstract", "declaration"],
-    alwaysParts: WITH_TOC,
-    defaultStyle: "authoryear",
-    fixedStyle: null,
-    abstracts: false,
-  },
-  "latex-blank": {
-    parts: [],
-    defaultParts: [],
-    alwaysParts: [],
-    defaultStyle: null,
-    // The blank LaTeX class writes no citation style and has no style slot.
-    fixedStyle: { id: "__none__", name: "No citations", kind: "numeric" },
-    abstracts: false,
-    defaultFont: "Latin Modern Roman",
-    defaultSize: 10,
-  },
-  "acl-paper": {
-    parts: [],
-    defaultParts: [],
-    alwaysParts: [],
-    defaultStyle: null,
-    fixedStyle: { id: "plainnat", name: "ACL", kind: "author-date" },
-    abstracts: false,
-    defaultFont: "Libertinus Serif",
-    defaultSize: 10,
-  },
-  "ieee-conference": {
-    parts: [],
-    defaultParts: [],
-    alwaysParts: [],
-    defaultStyle: null,
-    fixedStyle: { id: "ieee", name: "IEEE", kind: "numeric" },
-    abstracts: false,
-    defaultFont: "Libertinus Serif",
-    defaultSize: 10,
-  },
-};
-
-export const metaFor = (templateId: string): TemplateMeta =>
-  TEMPLATE_META[templateId] ?? {
-    parts: [],
-    defaultParts: [],
-    alwaysParts: [],
-    defaultStyle: null,
-    fixedStyle: null,
-    abstracts: false,
-  };
-
 export type TemplateCaps = {
   key: string;
   id: string;
   variant: string | null;
   engine: EngineKind;
   kinds: ProjectKind[];
-  parts: readonly PartKey[];
-  defaultParts: readonly PartKey[];
+  /** All `front_matter` facts from the template manifest, in template order. */
+  parts: readonly TemplatePartFact[];
+  /** Parts offered as switches on 18M (generated slots like toc excluded). */
+  toggleParts: readonly TemplatePartFact[];
+  /** Always-on parts that ride along when `parts` is set explicitly. */
   alwaysParts: readonly string[];
   fixedStyle: FixedStyle | null;
   defaultFont: string | null;
   defaultSize: number | null;
   defaultStyle: string | null;
+  citationStyles: readonly string[];
+  /** No free style choice: the template fixes it, or has no style slot. */
+  styleLocked: boolean;
+  /** The template's abstract supports English and German (second abstract). */
   abstracts: boolean;
+  abstractLanguages: string[];
   fixedFontReason: string | null;
   typicalFonts: string[];
   fonts: FontFamilyInfo[];
@@ -175,6 +90,15 @@ export type FlowContext = {
   defaultStyleSetting: string | null;
   defaultLocation: string;
   profile: Profile;
+};
+
+export type OwnStyleAnswer = {
+  /** Absolute path of the picked `.csl` file (nothing is written before Create). */
+  path: string;
+  /** Title from the CSL file (`<info><title>`). */
+  title: string;
+  /** Project-relative destination `styles/<stem>.csl`. */
+  rel: string;
 };
 
 export type Answers = {
@@ -194,8 +118,10 @@ export type Answers = {
   bodySize: number | null;
   /** `null` = the template's default parts. Explicit switched-on part keys otherwise. */
   parts: string[] | null;
-  /** `null` = the default style (Settings › Citations, else the template's). */
+  /** `null` = the default style, a style id, or an own `.csl` path. */
   citationStyle: string | null;
+  /** Title/path of the own `.csl` file when `citationStyle` is that file. */
+  ownStyle: OwnStyleAnswer | null;
   /** `null` = the settings default folder. */
   location: string | null;
   backup: boolean;
@@ -210,26 +136,64 @@ export type AnswersState = { answers: Answers; changed: Changed };
 /** Key of a template row (`id:variant`). */
 export const keyOf = (tpl: Pick<TemplateInfo, "id" | "variant">) => templateKey(tpl);
 
+/** Places in the template facts table (`front_matter` entry) by key. */
+export function partFact(caps: TemplateCaps | undefined, key: string): TemplatePartFact | undefined {
+  return caps?.parts.find((p) => p.key === key);
+}
+
+const KNOWN_PART_KEYS = new Set([
+  "abstract",
+  "list-of-figures",
+  "list-of-tables",
+  "appendix",
+  "declaration",
+  "acknowledgements",
+]);
+
+/** Part label by key through t(); unknown imported parts use the manifest label. */
+export function partLabel(caps: TemplateCaps | undefined, key: string): string {
+  if (KNOWN_PART_KEYS.has(key)) return t(`newProject.fonts.part.${key}` as never);
+  return partFact(caps, key)?.label ?? key;
+}
+
+/** Part description by key through t(); unknown imported parts stay quiet. */
+export function partDesc(_caps: TemplateCaps | undefined, key: string): string {
+  if (KNOWN_PART_KEYS.has(key)) return t(`newProject.fonts.part.${key}.desc` as never);
+  return "";
+}
+
+export function isOwnStylePath(value: string): boolean {
+  return value.includes("/") || value.includes("\\") || /\.csl$/i.test(value);
+}
+
 export function capsFor(tpl: TemplateInfo, fonts: FontsList | null): TemplateCaps {
-  const meta = metaFor(tpl.id);
+  const facts = fonts?.facts ?? null;
+  const parts = facts?.parts ?? [];
+  const citationStyles = facts?.citation_styles ?? [];
+  const fixedStyle = facts?.fixed_style ?? null;
+  const abstractLanguages = facts?.abstract_languages ?? [];
+  const sizes = (facts?.sizes ?? fonts?.sizes ?? []).filter((n): n is number => typeof n === "number");
   return {
     key: keyOf(tpl),
     id: tpl.id,
     variant: tpl.variant ?? null,
     engine: tpl.engine,
     kinds: tpl.kinds,
-    parts: meta.parts,
-    defaultParts: meta.defaultParts,
-    alwaysParts: meta.alwaysParts,
-    fixedStyle: meta.fixedStyle,
-    defaultFont: meta.defaultFont ?? null,
-    defaultSize: meta.defaultSize ?? null,
-    defaultStyle: meta.defaultStyle,
-    abstracts: meta.abstracts,
-    fixedFontReason: fonts?.fixed ?? null,
-    typicalFonts: fonts?.typical ?? [],
+    parts,
+    toggleParts: parts.filter((p) => p.toggle),
+    alwaysParts: facts?.always_parts ?? [],
+    fixedStyle,
+    defaultFont: facts?.default_font ?? null,
+    defaultSize: facts?.default_size ?? null,
+    defaultStyle: citationStyles[0] ?? null,
+    citationStyles,
+    styleLocked: !!fixedStyle || citationStyles.length === 0,
+    abstracts: abstractLanguages.includes("en") && abstractLanguages.includes("de"),
+    abstractLanguages,
+    fixedFontReason: facts?.fixed_font_reason ?? fonts?.fixed ?? null,
+    typicalFonts: facts?.typical_fonts ?? fonts?.typical ?? [],
     fonts: fonts?.families ?? [],
-    sizes: (fonts?.sizes ?? []).filter((n): n is number => typeof n === "number"),
+    sizes,
   };
 }
 
@@ -278,6 +242,7 @@ export function shortFontName(font: string | null | undefined): string {
 export function defaultStyleId(caps: TemplateCaps | undefined, ctx: FlowContext, engine: EngineKind): string | null {
   if (!caps) return null;
   if (caps.fixedStyle) return caps.fixedStyle.id;
+  if (caps.styleLocked) return null;
   const allowed = stylesForEngine(ctx.styles, engine);
   const setting = ctx.defaultStyleSetting;
   if (setting && allowed.some((s) => s.id === setting)) return setting;
@@ -346,6 +311,7 @@ export function defaultAnswers(ctx: FlowContext, engine: EngineKind, prefill?: N
     bodySize: null,
     parts: null,
     citationStyle: null,
+    ownStyle: null,
     location: null,
     backup: true,
     github: prefill?.github ?? null,
@@ -364,7 +330,12 @@ export function applyPrefill(
   const engine = prefill.engine ?? a.engine ?? defaultEngine;
   const answers: Answers = { ...a, kind, engine };
   const changed: Changed = { ...state.changed };
-  const tpl = pickTemplate(ctx, kind, engine, prefill);
+  const current = templateOf(a, ctx);
+  const tpl = prefill.templateId
+    ? pickTemplate(ctx, kind, engine, prefill)
+    : current && current.engine === engine && current.kinds.includes(kind)
+      ? current
+      : pickTemplate(ctx, kind, engine, prefill);
   if (tpl) {
     const same = tpl.id === a.templateId && (tpl.variant ?? null) === a.templateVariant && tpl.engine === a.engine;
     const asked = !!prefill.templateId && prefill.templateId === tpl.id;
@@ -387,8 +358,24 @@ export function applyPrefill(
 export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers };
   const changed: Changed = { ...state.changed };
-  const caps = capsOf(answers, ctx);
-  if (!caps) return { answers, changed };
+  let caps = capsOf(answers, ctx);
+  const tpl = templateOf(answers, ctx);
+  if (!tpl || tpl.engine !== answers.engine || !tpl.kinds.includes(answers.kind)) {
+    const next = defaultTemplate(ctx.templates, answers.kind, ctx.match, answers.engine);
+    if (next) {
+      answers.templateId = next.id;
+      answers.templateVariant = next.variant ?? null;
+      if (next.id !== tpl?.id || (next.variant ?? null) !== (tpl?.variant ?? null)) {
+        changed.template = true;
+      }
+      caps = ctx.caps[keyOf(next)];
+    }
+  }
+  if (!caps) {
+    answers.citationStyle = null;
+    answers.ownStyle = null;
+    return { answers, changed };
+  }
 
   if (answers.abstractGerman && !(caps.abstracts && answers.language === "en")) {
     answers.abstractGerman = false;
@@ -402,22 +389,36 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
     changed.bodySize = true;
   }
   if (answers.parts != null) {
-    const fits = answers.parts.every(
-      (p) => (caps.parts as readonly string[]).includes(p) || caps.alwaysParts.includes(p),
-    );
+    const toggleKeys = new Set(caps.toggleParts.map((p) => p.key));
+    const fits = answers.parts.every((p) => toggleKeys.has(p) || caps.alwaysParts.includes(p));
     if (!fits) {
       answers.parts = null;
       changed.parts = true;
     }
   }
-  if (caps.fixedStyle) {
+  if (caps.styleLocked) {
     answers.citationStyle = null;
+    answers.ownStyle = null;
   } else if (answers.citationStyle != null) {
-    const allowed = stylesForEngine(ctx.styles, answers.engine);
-    if (!allowed.some((s) => s.id === answers.citationStyle)) {
-      answers.citationStyle = null;
-      changed.citationStyle = true;
+    const own = answers.ownStyle;
+    if (own) {
+      if (answers.engine !== "typst") {
+        answers.citationStyle = null;
+        answers.ownStyle = null;
+        changed.citationStyle = true;
+      } else {
+        answers.citationStyle = own.path;
+      }
+    } else {
+      const allowed = stylesForEngine(ctx.styles, answers.engine);
+      if (!allowed.some((s) => s.id === answers.citationStyle)) {
+        answers.citationStyle = null;
+        answers.ownStyle = null;
+        changed.citationStyle = true;
+      }
     }
+  } else {
+    answers.ownStyle = null;
   }
   return {
     answers: {
@@ -428,9 +429,9 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
   };
 }
 
-/** Toggle parts in board order followed by the template's always-on parts. */
+/** Toggle parts in template order followed by the template's always-on parts. */
 const fullParts = (parts: readonly string[], caps: TemplateCaps): string[] => [
-  ...ALL_PARTS.filter((p) => caps.parts.includes(p) && parts.includes(p)),
+  ...caps.toggleParts.map((p) => p.key).filter((key) => parts.includes(key)),
   ...caps.alwaysParts,
 ];
 
@@ -487,19 +488,21 @@ export function changeBodySize(state: AnswersState, value: number | null, ctx: F
 export function effectiveParts(answers: Answers, ctx: FlowContext): PartKey[] {
   const caps = capsOf(answers, ctx);
   if (!caps) return [];
+  const defaultKeys = caps.toggleParts.filter((p) => p.default).map((p) => p.key);
   return answers.parts
-    ? caps.parts.filter((p) => answers.parts!.includes(p))
-    : [...caps.defaultParts];
+    ? caps.toggleParts.map((p) => p.key).filter((key) => answers.parts!.includes(key))
+    : defaultKeys;
 }
 
 export function togglePart(state: AnswersState, key: PartKey, on: boolean, ctx: FlowContext): AnswersState {
   const caps = capsOf(state.answers, ctx);
-  if (!caps || !caps.parts.includes(key)) return state;
+  if (!caps || !caps.toggleParts.some((p) => p.key === key)) return state;
   const next = new Set(effectiveParts(state.answers, ctx));
   if (on) next.add(key);
   else next.delete(key);
-  const list = ALL_PARTS.filter((p) => next.has(p) && caps.parts.includes(p));
-  const defaults = ALL_PARTS.filter((p) => caps.defaultParts.includes(p));
+  const order = caps.toggleParts.map((p) => p.key);
+  const list = order.filter((k) => next.has(k));
+  const defaults = caps.toggleParts.filter((p) => p.default).map((p) => p.key);
   const sameAsDefault = list.length === defaults.length && list.every((p, i) => p === defaults[i]);
   return {
     answers: {
@@ -512,12 +515,35 @@ export function togglePart(state: AnswersState, key: PartKey, on: boolean, ctx: 
 
 export function changeCitationStyle(state: AnswersState, value: string | null, ctx: FlowContext): AnswersState {
   const caps = capsOf(state.answers, ctx);
-  if (!caps || caps.fixedStyle) return state;
+  if (!caps || caps.styleLocked) return state;
   if (value !== null) {
     const allowed = stylesForEngine(ctx.styles, state.answers.engine);
     if (!allowed.some((s) => s.id === value)) return state;
   }
-  return { answers: { ...state.answers, citationStyle: value }, changed: { ...state.changed, citationStyle: false } };
+  return {
+    answers: { ...state.answers, citationStyle: value, ownStyle: null },
+    changed: { ...state.changed, citationStyle: false },
+  };
+}
+
+/** Pick an own .csl file: only an answer until Create (Typst only). */
+export function changeOwnStyle(
+  state: AnswersState,
+  file: OwnStyleAnswer | null,
+  ctx: FlowContext,
+): AnswersState {
+  const caps = capsOf(state.answers, ctx);
+  if (!caps || caps.styleLocked || state.answers.engine !== "typst") return state;
+  if (file === null) {
+    return {
+      answers: { ...state.answers, citationStyle: null, ownStyle: null },
+      changed: { ...state.changed, citationStyle: false },
+    };
+  }
+  return {
+    answers: { ...state.answers, citationStyle: file.path, ownStyle: file },
+    changed: { ...state.changed, citationStyle: false },
+  };
 }
 
 export function setTitle(state: AnswersState, title: string): AnswersState {
@@ -569,7 +595,7 @@ export function clearChangedForStep(state: AnswersState, step: StepId): AnswersS
 export function visibleSteps(answers: Answers, ctx: FlowContext | null): StepId[] {
   if (!ctx) return [...STEPS];
   const caps = capsOf(answers, ctx);
-  return STEPS.filter((s) => !(s === "cite" && !!caps?.fixedStyle));
+  return STEPS.filter((s) => !(s === "cite" && !!caps?.styleLocked));
 }
 
 export function nextStep(step: StepId, answers: Answers, ctx: FlowContext | null): StepId | null {
@@ -634,7 +660,7 @@ export function answerChips(state: AnswersState, ctx: FlowContext): AnswerChip[]
     label: tpl?.short_name ?? tpl?.name ?? a.templateId,
     changed: !!state.changed.template,
   });
-  const font = shortFontName(a.bodyFont ?? defaultFontName(caps)) || "—";
+  const font = shortFontName(a.bodyFont ?? defaultFontName(caps)) || t("newProject.fonts.templateFont");
   const size = a.bodySize ?? defaultBodySize(caps);
   chips.push({
     step: "fonts",
@@ -648,6 +674,20 @@ export function answerChips(state: AnswersState, ctx: FlowContext): AnswerChip[]
       key: "cite",
       label: t("newProject.answer.setByTemplate", { name: caps.fixedStyle.name }),
       changed: false,
+    });
+  } else if (caps?.styleLocked) {
+    chips.push({
+      step: "cite",
+      key: "cite",
+      label: t("newProject.answer.noStyle"),
+      changed: false,
+    });
+  } else if (a.ownStyle && a.citationStyle === a.ownStyle.path) {
+    chips.push({
+      step: "cite",
+      key: "cite",
+      label: a.ownStyle.title,
+      changed: !!state.changed.citationStyle,
     });
   } else {
     const id = a.citationStyle ?? defaultStyleId(caps, ctx, a.engine);
@@ -714,7 +754,9 @@ export function createParams(answers: Answers, ctx: FlowContext): CreateProjectP
     github: answers.backup ? answers.github : null,
   };
   const extra: Partial<CreateProjectParams> = {};
-  if (answers.citationStyle != null && !caps?.fixedStyle) extra.citation_style = answers.citationStyle;
+  if (answers.citationStyle != null && !caps?.styleLocked) {
+    extra.citation_style = answers.ownStyle?.path ?? answers.citationStyle;
+  }
   if (answers.bodyFont != null) extra.body_font = answers.bodyFont;
   if (answers.bodySize != null) extra.body_size = answers.bodySize;
   if (answers.parts != null) extra.parts = answers.parts;
@@ -728,7 +770,7 @@ export function previewParams(answers: Answers, ctx: FlowContext): CreateProject
   if (!templateOf(answers, ctx)) return null;
   const withTitle: Answers = {
     ...answers,
-    title: answers.title.trim() || SAMPLE_TITLE,
+    title: answers.title.trim() || sampleTitle(answers.language),
     github: null,
   };
   return createParams(withTitle, ctx);

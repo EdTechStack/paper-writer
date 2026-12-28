@@ -1,17 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { setBootstrapForTests } from "~/shell/stores";
-import type { CreateProjectParams, NewProjectPreview, NewProjectPreviewPage } from "~/ipc/client";
+import type { CreateProjectParams, NewProjectPreview, NewProjectPreviewPage, NewProjectPreviewReason } from "~/ipc/client";
 import { bootstrapFixture, LATEX_TEMPLATES, TEMPLATES } from "../../__tests__/fixtures";
 import { choosePreviewPages } from "../PreviewPanel";
 import { closePreview, flowPreview, flowPreviewError, flowPreviewLoading, refreshPreview, resetPreviewForTests, flowPreviewVersion } from "../preview";
 import { ensureNewProject, resetNewProjectForTests, setFlowKind } from "../store";
 
 const MATCH = { template_id: "uni-ms-thesis", label: "Münster", unofficial: true, disclaimer: "", university: "University of Münster" };
-const FONTS = { families: [], typical: ["New Computer Modern"], fixed: null, sizes: [10, 11, 12] };
+const FONTS = {
+  families: [],
+  typical: ["New Computer Modern"],
+  fixed: null,
+  sizes: [10, 11, 12],
+  facts: {
+    engine: "typst" as const,
+    kinds: ["masters-thesis" as const],
+    parts: [{ key: "abstract", label: "Abstract", default: true, toggle: true }],
+    always_parts: ["toc", "bibliography"],
+    abstract_languages: [],
+    typical_fonts: ["New Computer Modern"],
+    default_font: "New Computer Modern",
+    default_size: 11,
+    fixed_font_reason: null,
+    citation_styles: ["ieee", "apa"],
+    fixed_style: null,
+    sizes: [10, 11, 12],
+  },
+};
 const page = (key: string, label: string): NewProjectPreviewPage => ({ key, label, image: `data:image/png;base64,${key}` });
 const live = (pages: NewProjectPreviewPage[]): NewProjectPreview => ({ live: true, sample: true, pages });
-const ready = (reason: string): NewProjectPreview => ({
+const ready = (reason: NewProjectPreviewReason): NewProjectPreview => ({
   live: false,
   sample: true,
   pages: [page("template", "Template preview")],
@@ -106,10 +125,10 @@ describe("preview lifecycle", () => {
   it("returns the ready-made picture and its reason for LaTeX or a missing template", async () => {
     mockCommands({
       ...baseHandlers,
-      new_project_preview: () => ready("LaTeX uses a ready-made template picture"),
+      new_project_preview: () => ready("latex"),
     });
     await refreshPreview();
-    expect(flowPreview()).toMatchObject({ live: false, reason: "LaTeX uses a ready-made template picture" });
+    expect(flowPreview()).toMatchObject({ live: false, reason: "latex" });
   });
 
   it("closes the warm engine when the route is left", async () => {

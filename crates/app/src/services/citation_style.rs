@@ -360,6 +360,28 @@ pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str)
     if manifest.engine.kind != EngineKind::Typst {
         return Err(AppError::invalid("Own CSL style files work in Typst projects only").with_detail(code::TYPST_ONLY));
     }
+    let file = read_csl_file(path)?;
+    let rel = format!("styles/{}.csl", file.stem);
+    let dest = session.root().join(&rel);
+    if dest.exists() && std::fs::read(&dest).ok().as_deref() != Some(file.bytes.as_slice()) {
+        return Err(AppError::invalid("A style with this name already exists").with_detail(code::EXISTS));
+    }
+    tw_core::fsutil::write_atomic(&dest, &file.bytes)?;
+    Ok(StyleFile { id: rel.clone(), name: file.title, path: rel })
+}
+
+/// A checked own `.csl` file, before it is written anywhere.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CslFile {
+    pub bytes: Vec<u8>,
+    pub title: String,
+    /// Safe file stem (`foo-own` when it would shadow a built-in style).
+    pub stem: String,
+}
+
+/// One check for an own `.csl` file: size, extension, UTF-8, CSL validity,
+/// safe name and built-in stems. Used by Add style file, check and Create.
+pub fn read_csl_file(path: &str) -> AppResult<CslFile> {
     let source = Path::new(path);
     let meta = std::fs::metadata(source)
         .map_err(|_| AppError::not_found("The style file was not found").with_detail(code::UNREADABLE))?;
@@ -391,14 +413,28 @@ pub async fn add_style_file(state: &AppState, project_id: ProjectId, path: &str)
     if is_builtin_style_stem(&stem) {
         stem = format!("{stem}-own");
     }
-    let rel = format!("styles/{stem}.csl");
-    let dest = session.root().join(&rel);
-    if dest.exists() && std::fs::read(&dest).ok().as_deref() != Some(bytes.as_slice()) {
-        return Err(AppError::invalid("A style with this name already exists").with_detail(code::EXISTS));
+    let title = csl_title(&text).unwrap_or_else(|| original_stem.to_string());
+    Ok(CslFile { bytes, title, stem })
+}
+
+/// Check an own `.csl` file for New Project without writing anything.
+pub fn check_style_file(path: &str) -> AppResult<StyleFile> {
+    let file = read_csl_file(path)?;
+    let rel = format!("styles/{}.csl", file.stem);
+    Ok(StyleFile { id: rel.clone(), name: file.title, path: rel })
+}
+
+/// New Project Create/Preview: an absolute `.csl` path answer becomes a
+/// validated scaffold file; only the scratch/project folder gets the file.
+pub fn prepare_own_style(params: &mut tw_core::project::CreateProjectParams) -> AppResult<Option<templates::OwnStyle>> {
+    let Some(raw) = params.citation_style.clone() else { return Ok(None) };
+    let trimmed = raw.trim();
+    if !Path::new(trimmed).is_absolute() {
+        return Ok(None);
     }
-    tw_core::fsutil::write_atomic(&dest, &bytes)?;
-    let shown = csl_title(&text).unwrap_or_else(|| original_stem.to_string());
-    Ok(StyleFile { id: rel.clone(), name: shown, path: rel })
+    let file = read_csl_file(trimmed)?;
+    params.citation_style = None;
+    Ok(Some(templates::OwnStyle { path: format!("styles/{}.csl", file.stem), bytes: file.bytes }))
 }
 
 /// Is `stem` the id or path stem of a built-in style?

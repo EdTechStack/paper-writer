@@ -51,7 +51,8 @@ fn make_project(state: &AppState, language: Language, style: &str) -> (tw_core::
         },
         components_dir: state.paths.components.clone(),
         citation_style: None,
-    })
+            own_style: None,
+})
     .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),

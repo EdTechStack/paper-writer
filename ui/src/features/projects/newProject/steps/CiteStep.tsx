@@ -1,12 +1,12 @@
 /** 18J How do you cite? — the citation style picker itself; choosing here writes nothing until Create. */
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import { commands } from "~/ipc/client";
+import { createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { call, commands } from "~/ipc/client";
 import { t } from "~/i18n";
 import { StyleList, StylePage } from "~/features/citations/styles/CitationStylePicker";
-import { buildGroups, TEMPLATE_DEFAULT } from "~/features/citations/styles/model";
+import { buildGroups, cslError, TEMPLATE_DEFAULT, type CslError } from "~/features/citations/styles/model";
 import { AnswerChips, PreviewHint } from "../PreviewPanel";
 import { defaultStyleId, type Answers, type FlowContext, type TemplateCaps } from "../model";
-import { flowAnswers, flowCaps, flowCtx, setFlowCitationStyle } from "../store";
+import { flowAnswers, flowCaps, flowCtx, setFlowCitationStyle, setFlowOwnStyle } from "../store";
 import s from "./steps.module.css";
 import np from "../NewProject.module.css";
 
@@ -15,9 +15,11 @@ const [hintStyle, setHintStyle] = createSignal<string | null>(null);
 
 function citeGroups(engine: "typst" | "latex", ctx: FlowContext, caps: TemplateCaps | undefined, a: Answers, hint: string | null) {
   const fixed = caps?.fixedStyle ?? null;
-  const current = fixed ? fixed.id : (a.citationStyle ?? defaultStyleId(caps, ctx, engine) ?? null);
+  const own = a.ownStyle && a.citationStyle === a.ownStyle.path ? a.ownStyle : null;
+  const current = fixed ? fixed.id : (own ? own.path : (a.citationStyle ?? defaultStyleId(caps, ctx, engine) ?? null));
   return {
     fixed,
+    own,
     groups: buildGroups({
       engine,
       styles: ctx.styles,
@@ -26,6 +28,7 @@ function citeGroups(engine: "typst" | "latex", ctx: FlowContext, caps: TemplateC
       templateDefault: defaultStyleId(caps, ctx, engine),
       locked: !!fixed,
       hintStyle: hint,
+      ownFiles: own ? [{ id: own.path, name: own.title, path: own.rel }] : [],
       mode: "new-project",
     }),
   };
@@ -37,6 +40,17 @@ export function CiteStep() {
   const ctx = () => flowCtx()!;
   const caps = () => flowCaps();
   const fixed = () => caps()?.fixedStyle ?? null;
+  const [cslErrorState, setCslError] = createSignal<CslError | null>(null);
+
+  onMount(() => {
+    setPointed(null);
+    setHintStyle(null);
+    setCslError(null);
+  });
+  onCleanup(() => {
+    setPointed(null);
+    setHintStyle(null);
+  });
 
   createEffect(() => {
     const field = a().field;
@@ -72,8 +86,41 @@ export function CiteStep() {
 
   const choose = (id: string) => {
     if (fixed()) return;
+    const own = a().ownStyle;
+    if (own && id === own.path) {
+      setFlowOwnStyle(own);
+      setCslError(null);
+      return;
+    }
     const def = defaultStyleId(caps(), ctx(), a().engine);
     setFlowCitationStyle(id === def ? null : id);
+    setCslError(null);
+  };
+
+  const addStyleFile = async () => {
+    const picked = await (async () => {
+      try {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        return (await open({
+          multiple: false,
+          directory: false,
+          filters: [{ name: "CSL style", extensions: ["csl"] }],
+        })) as string | string[] | null;
+      } catch {
+        return null;
+      }
+    })();
+    const path = Array.isArray(picked) ? picked[0] : picked;
+    if (!path) return;
+    const name = path.split(/[\\/]/).pop() ?? path;
+    const r = await call(commands.citationsCheckStyleFile(path));
+    if (!r.ok) {
+      setCslError(cslError(r.error, name));
+      return;
+    }
+    setCslError(null);
+    setFlowOwnStyle({ path, title: r.data.name, rel: r.data.path });
+    setPointed(null);
   };
 
   return (
@@ -86,6 +133,9 @@ export function CiteStep() {
         pointed={pointed()}
         onPoint={(id) => setPointed(id)}
         onSelect={choose}
+        onAddFile={() => void addStyleFile()}
+        addError={cslErrorState()}
+        onChooseAnother={() => setCslError(null)}
         label={t("newProject.step.cite.title")}
       />
     </div>

@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
+use tw_core::citation::CitationKind;
+use tw_core::project::{EngineKind, ProjectKind};
 use tw_core::{AppResult, ProjectId};
 
 use crate::state::AppState;
@@ -36,7 +38,53 @@ pub struct FontFamilyInfo {
     pub missing_faces: Vec<String>,
 }
 
-/// `fonts_list`: families, the fixed-font reason (if any) and sizes allowed.
+/// One `[[front_matter]]` entry of a template (Issue 11 §8, New Project 18M).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct TemplatePartFact {
+    pub key: String,
+    /// Template label ("Abstract", "List of figures", …).
+    pub label: String,
+    /// On by default for a new project.
+    pub default: bool,
+    /// Offered as a switch on the New Project fonts page (generated slots like
+    /// `toc` and `bibliography` are not switched there).
+    pub toggle: bool,
+}
+
+/// A citation style the template fixes (ACL, IEEE, …).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct FixedStyleFact {
+    /// Picker id (`plainnat`, `ieee`, …).
+    pub id: String,
+    /// Plain name ("ACL", "IEEE").
+    pub name: String,
+    pub kind: CitationKind,
+}
+
+/// Facts a template + variant gives New Project, read from its `TemplateManifest`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
+pub struct TemplateFacts {
+    pub engine: EngineKind,
+    pub kinds: Vec<ProjectKind>,
+    pub parts: Vec<TemplatePartFact>,
+    /// Always-on parts (`toc`, `bibliography`) that ride along when parts are set.
+    pub always_parts: Vec<String>,
+    /// Languages the abstract supports (`en`, `de`; empty = no second abstract).
+    pub abstract_languages: Vec<String>,
+    pub typical_fonts: Vec<String>,
+    pub default_font: Option<String>,
+    pub default_size: Option<f64>,
+    /// Plain reason when the template fixes its font (pdfLaTeX or fixed font).
+    pub fixed_font_reason: Option<String>,
+    /// Styles the template prints well, in display order (first = template default).
+    pub citation_styles: Vec<String>,
+    pub fixed_style: Option<FixedStyleFact>,
+    /// Body sizes the template allows in pt.
+    pub sizes: Vec<f64>,
+}
+
+/// `fonts_list`: families, the fixed-font reason (if any), sizes allowed and the
+/// template facts for New Project.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct FontsList {
     pub families: Vec<FontFamilyInfo>,
@@ -46,15 +94,19 @@ pub struct FontsList {
     pub fixed: Option<String>,
     /// Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class).
     pub sizes: Vec<f64>,
+    /// Template facts (parts, styles, abstract languages, defaults) when known.
+    pub facts: Option<TemplateFacts>,
 }
 
-/// Font families for New Project (`template_id`) or Document Settings (`project_id`).
+/// Font families for New Project (`template_id`, optional `template_variant`) or
+/// Document Settings (`project_id`).
 #[tauri::command]
 #[specta::specta]
 pub async fn fonts_list(
     state: State<'_, AppState>,
     project_id: Option<ProjectId>,
     template_id: Option<String>,
+    template_variant: Option<String>,
 ) -> AppResult<FontsList> {
-    crate::services::fonts::list(&state, project_id, template_id).await
+    crate::services::fonts::list(&state, project_id, template_id, template_variant).await
 }

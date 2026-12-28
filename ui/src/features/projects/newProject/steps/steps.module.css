@@ -33,7 +33,6 @@
 .kindCard:focus-visible,
 .langCard:focus-visible,
 .engineCard:focus-visible,
-.templateCard:focus-visible,
 .fontCard:focus-visible,
 .chooseCard:focus-visible,
 .quickSize:focus-visible,
@@ -472,6 +471,15 @@
   line-height: 19px;
   white-space: pre-wrap;
 }
+.synKeyword {
+  color: var(--c-syn-keyword);
+}
+.synString {
+  color: var(--c-syn-string);
+}
+.synRef {
+  color: var(--c-syn-ref);
+}
 .engineFoot {
   color: var(--c-text-3);
   font-size: 12.5px;
@@ -501,10 +509,10 @@
 
 /* ── 18I Which template? ─────────────────────────────────────────────────── */
 .templateScroll {
-  width: 570px;
-  max-height: 646px;
-  padding-top: 28px;
-  padding-right: 8px;
+  width: 578px;
+  max-height: 652px;
+  margin-left: -6px;
+  padding: 34px 10px 10px 6px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -519,8 +527,17 @@
   display: flex;
   flex-direction: column;
   width: 176px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   text-align: left;
   cursor: pointer;
+}
+.templateCard:focus-visible {
+  outline: none;
+}
+.templateCard:focus-visible .templatePreview {
+  box-shadow: var(--sh-focus);
 }
 .templatePreview {
   position: relative;
@@ -921,6 +938,12 @@
   font-size: 12px;
   line-height: 16px;
 }
+.sizeNotice {
+  padding-top: 6px;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
 .partsBlock {
   display: flex;
   flex-direction: column;
@@ -1051,7 +1074,7 @@
 .citeListWrap {
   width: 600px;
   margin-top: 16px;
-  margin-left: -20px;
+  margin-left: -32px;
 }
 .citePageWrap {
   display: flex;

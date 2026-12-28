@@ -248,6 +248,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::citations::citations_context,
             commands::citations::citations_set_style,
             commands::citations::citations_undo_style,
+            commands::citations::citations_check_style_file,
             commands::citations::citations_add_style_file,
             commands::citations::citations_hint,
             commands::citations::citations_list,

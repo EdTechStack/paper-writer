@@ -1,7 +1,7 @@
 /** Deep links for New Project: 18F–18M and the 18L states. */
 import { registerScreen } from "~/shell/screens";
 import { freezeInstalls, installScreenComponents, seedInstallsForScreen, type InstallPhase } from "./installs";
-import { prepareNewProjectForScreens, seedNewProject, setFlowNarrowForScreen } from "./store";
+import { prepareNewProjectForScreens, seedNewProject, setFlowFontPopoverForScreen, setFlowNarrowForScreen } from "./store";
 import type { Answers, Changed, StepId } from "./model";
 
 const LIVE_TYPST = ["typst-engine", "fonts-thesis", "styles-csl", "template:uni-ms-thesis"];
@@ -98,6 +98,15 @@ registerScreen("18M", {
         parts: ["abstract", "list-of-figures", "declaration"],
       },
     }),
+});
+
+registerScreen("18M-fonts", {
+  description: "New Project — Which font, which parts? with the font list open",
+  route: NEW_PROJECT_ROUTE,
+  setup: async () => {
+    setFlowFontPopoverForScreen(true);
+    await seedLiveTypst({ step: "fonts", answers: { title: "When to Retrieve" } });
+  },
 });
 
 registerScreen("18J", {

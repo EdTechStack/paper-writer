@@ -145,6 +145,7 @@ export function TemplateStep() {
         `[data-template="${keyOf(next!)}"]`,
       );
       el?.focus();
+      el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     });
   };
 

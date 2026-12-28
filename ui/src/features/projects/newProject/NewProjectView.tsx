@@ -22,7 +22,14 @@ import {
 import { requiredComponents } from "../newProjectForm";
 import { ensureInstalled } from "./installs";
 import { PreviewPanel } from "./PreviewPanel";
-import { closePreview, flowPreview, flowPreviewError, flowPreviewLoading, refreshPreview } from "./preview";
+import {
+  closePreview,
+  flowPreview,
+  flowPreviewError,
+  flowPreviewLoading,
+  refreshPreview,
+  schedulePreview,
+} from "./preview";
 import { AboutStep } from "./steps/AboutStep";
 import { CitePage, CiteStep } from "./steps/CiteStep";
 import { EngineStep } from "./steps/EngineStep";
@@ -30,6 +37,7 @@ import { FontsStep } from "./steps/FontsStep";
 import { KindStep } from "./steps/KindStep";
 import { TemplateStep } from "./steps/TemplateStep";
 import { WhereStatus, WhereStep } from "./steps/WhereStep";
+import { flowInstallRevision } from "./installs";
 import {
   createProject,
   ensureNewProject,
@@ -47,6 +55,7 @@ import {
   flowStep,
   flowSteps,
   flowTitleError,
+  refreshContext,
   setFlowNarrowMedia,
 } from "./store";
 import s from "./NewProject.module.css";
@@ -161,9 +170,21 @@ export function NewProjectView() {
     on(
       paramsKey,
       (key) => {
-        if (key) void refreshPreview();
+        if (key) schedulePreview(key);
       },
       { defer: false },
+    ),
+  );
+
+  // When a template or engine download finishes, refresh the context and ask the page again.
+  createEffect(
+    on(
+      flowInstallRevision,
+      () => {
+        if (!flowReady()) return;
+        void refreshContext().then(() => refreshPreview());
+      },
+      { defer: true },
     ),
   );
 

@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use chrono::{Datelike, NaiveDate};
 use latex_tools::escape_text;
 use tw_core::profile::{Degree, Profile};
-use tw_core::project::{BibTool, CreateProjectParams, EngineKind, Language, LatexCompiler, LatexSpec, ProjectKind};
+use tw_core::project::{
+    BibTool, CreateProjectParams, EngineKind, Language, LatexCompiler, LatexSpec, ProjectKind, code,
+};
 use tw_core::{AppError, AppResult};
 
 use crate::package::{Field, LatexTemplate, TemplateManifest, tw_package_spec};
@@ -53,6 +55,14 @@ pub fn validate_body_size(size: f64) -> AppResult<()> {
     Ok(())
 }
 
+/// A validated own `.csl` style file (app checks size, UTF-8, CSL and name).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnStyle {
+    /// Project-relative destination (`styles/<stem>.csl`).
+    pub path: String,
+    pub bytes: Vec<u8>,
+}
+
 /// Everything needed to materialize a new project's files from a template.
 #[derive(Debug, Clone)]
 pub struct ScaffoldRequest {
@@ -62,6 +72,8 @@ pub struct ScaffoldRequest {
     pub components_dir: PathBuf,
     /// Preferred citation style from Settings (Issue 11 G2); `None` = template default.
     pub citation_style: Option<String>,
+    /// Own `.csl` file picked in New Project (already validated by the app).
+    pub own_style: Option<OwnStyle>,
 }
 
 /// The requested style, only when the template has a citation-style slot and
@@ -114,17 +126,22 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
     let variant = match &p.template_variant {
         Some(v) if manifest.variants.iter().any(|x| &x.id == v) => Some(v.clone()),
         Some(v) if !manifest.variants.is_empty() => {
-            return Err(AppError::invalid(format!("Template {} has no variant {v}", manifest.id)));
+            return Err(
+                AppError::invalid(format!("Template {} has no variant {v}", manifest.id)).with_detail(code::VARIANT)
+            );
         }
         _ => manifest.variant_for(p.kind).map(|v| v.id.clone()),
     };
     let lang = lang_code(p.language);
     if manifest.is_latex() != (p.engine == EngineKind::Latex) {
-        return Err(AppError::invalid(format!(
-            "{} is a {} template",
-            manifest.name,
-            if manifest.is_latex() { "LaTeX" } else { "Typst" }
-        )));
+        return Err(
+            AppError::invalid(format!(
+                "{} is a {} template",
+                manifest.name,
+                if manifest.is_latex() { "LaTeX" } else { "Typst" }
+            ))
+            .with_detail(code::TEMPLATE),
+        );
     }
     let opts = resolve_options(req, &manifest, lang)?;
     if manifest.is_latex() {
@@ -155,6 +172,10 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
     };
     apply_typst_options(&mut config, &manifest, &opts, lang, &mut files, &source);
     use_project_style_file(&mut config, &mut files);
+    if let Some(own) = &req.own_style {
+        set(&mut config, "citation-style", Value::Code(format!("path({})", typst_string(&own.path))));
+        files.push(ScaffoldFile { path: own.path.clone().into(), contents: own.bytes.clone() });
+    }
     if manifest.has_part_sides() {
         // Document parts in the template's default reading order, right after `front-matter`.
         let layout = crate::parts::normalize(&manifest, &[], &[]);
@@ -197,33 +218,55 @@ struct Options {
 fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &str) -> AppResult<Options> {
     let p = &req.params;
     if p.page_limit == Some(0) {
-        return Err(AppError::invalid("Page limit must be at least 1"));
+        return Err(AppError::invalid("Page limit must be at least 1").with_detail(code::PAGE_LIMIT));
     }
     let ty = manifest.typography.clone().unwrap_or_default();
     let has_style = !ty.citation_styles.is_empty();
+
+    if req.own_style.is_some() {
+        if manifest.is_latex() {
+            return Err(AppError::invalid("Own CSL style files work in Typst projects only")
+                .with_detail(code::STYLE_ENGINE));
+        }
+        if manifest.fixed_citation_style().is_some() || !has_style {
+            return Err(
+                AppError::invalid(format!("{} sets its citation style; it can't be changed", manifest.name))
+                    .with_detail(code::TEMPLATE_FIXED_STYLE),
+            );
+        }
+        if p.citation_style.is_some() {
+            return Err(AppError::invalid("Choose one citation style").with_detail(code::STYLE));
+        }
+    }
 
     let citation_style = match p.citation_style.as_deref() {
         Some(raw) => {
             let id = raw.trim();
             if id.is_empty() {
-                return Err(AppError::invalid("Citation style can't be empty"));
+                return Err(AppError::invalid("Citation style can't be empty").with_detail(code::STYLE));
             }
             if manifest.fixed_citation_style().is_some() || !has_style {
-                return Err(AppError::invalid(format!(
-                    "{} sets its citation style; it can't be changed",
-                    manifest.name
-                )));
+                return Err(
+                    AppError::invalid(format!("{} sets its citation style; it can't be changed", manifest.name))
+                        .with_detail(code::TEMPLATE_FIXED_STYLE),
+                );
             }
             let style = tw_core::citation::style_by_id(id)
-                .ok_or_else(|| AppError::invalid(format!("Unknown citation style: {id}")))?;
+                .ok_or_else(|| AppError::invalid(format!("Unknown citation style: {id}")).with_detail(code::STYLE_UNKNOWN))?;
             if manifest.is_latex() {
                 let Some(biblatex) = style.biblatex else {
-                    return Err(AppError::invalid(format!("{} can't use {} with LaTeX", manifest.name, style.name)));
+                    return Err(
+                        AppError::invalid(format!("{} can't use {} with LaTeX", manifest.name, style.name))
+                            .with_detail(code::STYLE_ENGINE),
+                    );
                 };
                 Some(biblatex.style)
             } else {
                 let Some(typst) = style.typst_name else {
-                    return Err(AppError::invalid(format!("{} can't use {} with Typst", manifest.name, style.name)));
+                    return Err(
+                        AppError::invalid(format!("{} can't use {} with Typst", manifest.name, style.name))
+                            .with_detail(code::STYLE_ENGINE),
+                    );
                 };
                 Some(typst)
             }
@@ -235,10 +278,13 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
         Some(raw) => {
             let font = raw.trim();
             if font.is_empty() {
-                return Err(AppError::invalid("Body font can't be empty"));
+                return Err(AppError::invalid("Body font can't be empty").with_detail(code::FONT));
             }
             if ty.body_font.is_empty() {
-                return Err(AppError::invalid(format!("{} doesn't support choosing a body font", manifest.name)));
+                return Err(
+                    AppError::invalid(format!("{} doesn't support choosing a body font", manifest.name))
+                        .with_detail(code::FONT_UNSUPPORTED),
+                );
             }
             Some(font.to_string())
         }
@@ -247,9 +293,12 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
 
     let body_size = match p.body_size {
         Some(size) => {
-            validate_body_size(size)?;
+            validate_body_size(size).map_err(|e| e.with_detail(code::SIZE))?;
             if ty.body_size.is_empty() {
-                return Err(AppError::invalid(format!("{} doesn't support choosing a body size", manifest.name)));
+                return Err(
+                    AppError::invalid(format!("{} doesn't support choosing a body size", manifest.name))
+                        .with_detail(code::SIZE_UNSUPPORTED),
+                );
             }
             Some(size)
         }
@@ -261,7 +310,9 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
             let mut keys = Vec::new();
             let has_requested = requested.iter().any(|p| !p.trim().is_empty());
             if has_requested && manifest.front_matter.is_empty() {
-                return Err(AppError::invalid(format!("{} has no document parts", manifest.name)));
+                return Err(
+                    AppError::invalid(format!("{} has no document parts", manifest.name)).with_detail(code::PARTS)
+                );
             }
             for raw in requested {
                 let key = raw.trim();
@@ -272,7 +323,10 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
                     .front_matter
                     .iter()
                     .find(|i| i.key == key)
-                    .ok_or_else(|| AppError::invalid(format!("{} has no document part {key}", manifest.name)))?;
+                    .ok_or_else(|| {
+                        AppError::invalid(format!("{} has no document part {key}", manifest.name))
+                            .with_detail(code::PART_UNKNOWN)
+                    })?;
                 if !keys.iter().any(|k| k == &item.key) {
                     keys.push(item.key.clone());
                 }
@@ -301,18 +355,24 @@ fn resolve_options(req: &ScaffoldRequest, manifest: &TemplateManifest, lang: &st
             }
         }
         if unique.is_empty() {
-            return Err(AppError::invalid("Pick at least one abstract language"));
+            return Err(AppError::invalid("Pick at least one abstract language").with_detail(code::ABSTRACT_LANGUAGES));
         }
         if supported_languages.is_empty() {
             if unique.len() == 1 && unique[0] == lang {
                 None
             } else {
-                return Err(AppError::invalid(format!("{} doesn't support abstract languages", manifest.name)));
+                return Err(
+                    AppError::invalid(format!("{} doesn't support abstract languages", manifest.name))
+                        .with_detail(code::ABSTRACT_LANGUAGES),
+                );
             }
         } else {
             for l in &unique {
                 if !supported_languages.contains(l) {
-                    return Err(AppError::invalid(format!("{} doesn't support abstract language {l}", manifest.name)));
+                    return Err(
+                        AppError::invalid(format!("{} doesn't support abstract language {l}", manifest.name))
+                            .with_detail(code::ABSTRACT_LANGUAGE_UNSUPPORTED),
+                    );
                 }
             }
             if unique.len() == 1 && unique[0] == lang { None } else { Some(unique) }
@@ -739,7 +799,7 @@ impl Source {
         if embedded::get(&format!("{id}/template.toml")).is_some() {
             return Ok(Self::Embedded(id.to_string()));
         }
-        Err(AppError::not_found(format!("Template {id} is not installed")))
+        Err(AppError::not_found(format!("Template {id} is not installed")).with_detail(code::TEMPLATE_MISSING))
     }
 
     fn read(&self, rel: &str) -> Option<Vec<u8>> {
@@ -1016,8 +1076,9 @@ mod tests {
             },
             components_dir: PathBuf::from("/nonexistent-components"),
             citation_style: None,
+            own_style: None,
         }
-    }
+}
 
     fn file<'a>(s: &'a Scaffold, path: &str) -> &'a str {
         let f = s.files.iter().find(|f| f.path == Path::new(path)).unwrap_or_else(|| panic!("{path} missing"));

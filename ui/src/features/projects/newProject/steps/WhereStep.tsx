@@ -49,15 +49,11 @@ export function WhereStatus() {
   const allReady = () => {
     const a = flowAnswers();
     if (!a) return false;
-    const tpl = flowTemplate();
-    const items = loadingItems();
-    if (items.some((it) => stateOf(it.id)?.status === "downloading")) return false;
-    if (items.some((it) => {
-      const st = stateOf(it.id);
-      return st && st.status !== "installed";
-    })) return false;
-    if (a.engine === "latex" && stateOf("tex")?.status !== "installed") return false;
-    if (tpl && !tpl.installed && stateOf(`template:${tpl.id}`)?.status !== "installed") return false;
+    // Same list as the download cards: every needed item must have an installed state.
+    if (!loadingItems().every((it) => stateOf(it.id)?.status === "installed")) return false;
+    if (flowTemplate() && !flowTemplate()!.installed && stateOf(`template:${flowTemplate()!.id}`)?.status !== "installed") {
+      return false;
+    }
     return true;
   };
   return (
@@ -80,9 +76,10 @@ export function WhereStep() {
     return title ? joinNative(base(), title) : base();
   };
   const repo = () => slugify(a().title.trim());
+  const backupOn = () => !!(gh() && a().backup);
 
   const chooseFolder = async () => {
-    const path = await pickFolder("Choose where to save the project");
+    const path = await pickFolder(t("newProject.where.chooseTitle"));
     if (path) setFlowLocation(path);
   };
 
@@ -120,7 +117,7 @@ export function WhereStep() {
           <span class={s.backupText}>
             <span class={s.backupTitle}>{t("newProject.where.backup")}</span>
             <Show
-              when={gh() && a().backup}
+              when={backupOn()}
               fallback={
                 <span class={s.backupSub}>
                   {t("newProject.where.backupOff", { computer })}
@@ -153,18 +150,24 @@ export function WhereStep() {
           </span>
           <span class={s.infoText}>
             <span class={s.infoTitle}>{t("newProject.where.private")}</span>
-            <span class={s.infoBody}>{t("newProject.where.privateBody")}</span>
+            <span class={s.infoBody}>
+              {backupOn()
+                ? t("newProject.where.privateBody")
+                : t("newProject.where.privateBodyLocal")}
+            </span>
           </span>
         </div>
-        <div class={s.infoRow}>
-          <span class={s.infoIcon} aria-hidden="true">
-            <Cloud size={14} color="var(--c-accent)" />
-          </span>
-          <span class={s.infoText}>
-            <span class={s.infoTitle}>{t("newProject.where.backedUp")}</span>
-            <span class={s.infoBody}>{t("newProject.where.backedUpBody")}</span>
-          </span>
-        </div>
+        <Show when={backupOn()}>
+          <div class={s.infoRow}>
+            <span class={s.infoIcon} aria-hidden="true">
+              <Cloud size={14} color="var(--c-accent)" />
+            </span>
+            <span class={s.infoText}>
+              <span class={s.infoTitle}>{t("newProject.where.backedUp")}</span>
+              <span class={s.infoBody}>{t("newProject.where.backedUpBody")}</span>
+            </span>
+          </div>
+        </Show>
         <div class={s.infoRow}>
           <span class={s.infoIcon} aria-hidden="true">
             <RestoreArrow size={14} color="var(--c-accent)" />

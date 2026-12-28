@@ -11,16 +11,20 @@ import { flowAnswers, flowCtx } from "./store";
 const [preview, setPreview] = createSignal<NewProjectPreview | null>(null);
 const [loading, setLoading] = createSignal(false);
 const [error, setError] = createSignal<string | null>(null);
+const [errorDetail, setErrorDetail] = createSignal<string | null>(null);
 /** Bumps whenever a new picture is shown (measures click → new page). */
 const [version, setVersion] = createSignal(0);
 
 export const flowPreview = preview;
 export const flowPreviewLoading = loading;
 export const flowPreviewError = error;
+export const flowPreviewErrorDetail = errorDetail;
 export const flowPreviewVersion = version;
 
 let seq = 0;
 let active = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let lastKey: string | null = null;
 
 /** Preload the page images so the swap never shows an empty box. */
 function preload(src: string): Promise<void> {
@@ -60,7 +64,11 @@ export async function refreshPreview(): Promise<void> {
   if (!c || !a) return;
   const params = previewParams(a, c);
   if (!params) {
+    seq++;
     setPreview(null);
+    setLoading(false);
+    setError(null);
+    setErrorDetail(null);
     return;
   }
   active = true;
@@ -73,16 +81,65 @@ export async function refreshPreview(): Promise<void> {
     if (mine !== seq) return;
     setPreview(r.data);
     setError(null);
+    setErrorDetail(null);
     setVersion((v) => v + 1);
   } else if (r.error.kind !== "Cancelled") {
     setError(r.error.message);
+    setErrorDetail(r.error.detail ?? null);
   }
   if (mine === seq) setLoading(false);
+}
+
+/** True when two preview payloads differ only in the title (debounce typing). */
+export function titleOnlyChange(prevKey: string, nextKey: string): boolean {
+  try {
+    const prev = JSON.parse(prevKey) as Record<string, unknown>;
+    const next = JSON.parse(nextKey) as Record<string, unknown>;
+    if (prev.title === next.title) return false;
+    const rest = (obj: Record<string, unknown>) => {
+      const { title: _title, ...other } = obj;
+      return JSON.stringify(other);
+    };
+    return rest(prev) === rest(next);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Follow an answer change: immediate for clicks, a short debounce while the
+ * title is typed so one letter never sends one request.
+ */
+export function schedulePreview(key: string | null): void {
+  if (timer) {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  if (!key) {
+    lastKey = key;
+    return;
+  }
+  const prev = lastKey;
+  lastKey = key;
+  const delay = prev !== null && titleOnlyChange(prev, key) ? 180 : 0;
+  if (delay === 0) {
+    void refreshPreview();
+  } else {
+    timer = setTimeout(() => {
+      timer = undefined;
+      void refreshPreview();
+    }, delay);
+  }
 }
 
 /** Leaving the route: stop the warm engine and remove the scratch folder. */
 export async function closePreview(): Promise<void> {
   seq++;
+  if (timer) {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  lastKey = null;
   setLoading(false);
   if (!active) return;
   active = false;
@@ -93,8 +150,14 @@ export async function closePreview(): Promise<void> {
 export function resetPreviewForTests(): void {
   seq++;
   active = false;
+  if (timer) {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  lastKey = null;
   setPreview(null);
   setLoading(false);
   setError(null);
+  setErrorDetail(null);
   setVersion(0);
 }

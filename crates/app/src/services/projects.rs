@@ -77,7 +77,14 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
             Some(manifest) => crate::services::fonts::plan_for_create(&components, manifest, &mut p2)?,
             None => None,
         };
-        let req = ScaffoldRequest { params: p2.clone(), profile, components_dir, citation_style: default_style };
+        let own_style = crate::services::citation_style::prepare_own_style(&mut p2)?;
+        let req = ScaffoldRequest {
+            params: p2.clone(),
+            profile,
+            components_dir,
+            citation_style: default_style,
+            own_style,
+        };
         // The template decides main file and `[engine.latex]` (compiler, bibliography tool).
         let mut scaffold = scaffold_project(&req)?;
         if let (Some(plan), Some(manifest)) = (&font, &manifest) {

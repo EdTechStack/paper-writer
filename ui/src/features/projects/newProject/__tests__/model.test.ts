@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CitationStyle, FontsList, TemplateInfo } from "~/ipc/client";
+import type { CitationStyle, FontsList, TemplateFacts, TemplateInfo } from "~/ipc/client";
 import { LATEX_TEMPLATES, TEMPLATES } from "../../__tests__/fixtures";
 import {
   answerChips,
@@ -17,6 +17,7 @@ import {
   defaultStyleId,
   keyOf,
   previewParams,
+  sampleTitle,
   setAbstractGerman,
   setLanguage,
   shortFontName,
@@ -47,8 +48,85 @@ const STYLES: CitationStyle[] = [
   { id: "mla", name: "MLA 9", typst_name: "mla", biblatex: { style: "mla", package: "biblatex-mla" }, kind: "author-page", page_wording: "bare" },
 ];
 
-function fonts(over: Partial<FontsList> = {}): FontsList {
-  return {
+const PART = (key: string, label: string, def: boolean, toggle = true) => ({ key, label, default: def, toggle });
+const ALL_PARTS_FACTS = [
+  PART("abstract", "Abstract", true),
+  PART("toc", "Contents", true, false),
+  PART("list-of-figures", "List of figures", false),
+  PART("list-of-tables", "List of tables", false),
+  PART("acknowledgements", "Acknowledgements", false),
+  PART("bibliography", "References", true, false),
+  PART("appendix", "Appendix", false),
+  PART("declaration", "Declaration of academic integrity", true),
+];
+
+function factsFor(id: string, list: FontsList): TemplateFacts {
+  const fixedFont = list.fixed;
+  const base: TemplateFacts = {
+    engine: id === "latex-thesis" || id === "acl-paper" || id === "ieee-conference" || id === "latex-blank" ? "latex" : "typst",
+    kinds: ["masters-thesis"],
+    parts: [],
+    always_parts: [],
+    abstract_languages: [],
+    typical_fonts: list.typical,
+    default_font: list.typical[0] ?? null,
+    default_size: list.sizes.includes(11) ? 11 : (list.sizes[0] ?? 11),
+    fixed_font_reason: fixedFont,
+    citation_styles: [],
+    fixed_style: null,
+    sizes: list.sizes.filter((n): n is number => typeof n === "number"),
+  };
+  if (id === "uni-ms-thesis") {
+    return {
+      ...base,
+      parts: ALL_PARTS_FACTS,
+      always_parts: ["toc", "bibliography"],
+      abstract_languages: ["en", "de"],
+      citation_styles: ["ieee", "apa", "chicago-author-date"],
+    };
+  }
+  if (id === "plain-report") {
+    return {
+      ...base,
+      parts: ALL_PARTS_FACTS.filter((p) => ["abstract", "toc", "list-of-figures", "list-of-tables", "bibliography", "appendix"].includes(p.key)),
+      always_parts: ["toc", "bibliography"],
+      citation_styles: ["ieee", "apa", "chicago-author-date"],
+    };
+  }
+  if (id === "latex-thesis") {
+    return {
+      ...base,
+      parts: ALL_PARTS_FACTS,
+      always_parts: ["toc", "bibliography"],
+      citation_styles: ["authoryear", "numeric", "alphabetic"],
+    };
+  }
+  if (id === "acl-paper") {
+    return {
+      ...base,
+      default_font: null,
+      default_size: 10,
+      fixed_style: { id: "plainnat", name: "ACL", kind: "author-date" },
+      fixed_font_reason: fixedFont ?? "pdfLaTeX",
+    };
+  }
+  if (id === "latex-blank") {
+    return { ...base, default_font: null, default_size: 10, fixed_font_reason: fixedFont ?? "fixed font" };
+  }
+  if (id === "ieee-conference") {
+    return {
+      ...base,
+      default_font: null,
+      default_size: 10,
+      fixed_style: { id: "ieee", name: "IEEE", kind: "numeric" },
+      fixed_font_reason: fixedFont ?? "pdfLaTeX",
+    };
+  }
+  return base;
+}
+
+function fonts(over: Partial<FontsList> = {}, id = "uni-ms-thesis"): FontsList {
+  const list: FontsList = {
     families: [
       { name: "New Computer Modern", typical: true, bundled: true, in_project: false, installed: false, files: { regular: null, bold: null, italic: null, bold_italic: null }, missing_faces: [] },
       { name: "New Computer Modern Sans", typical: true, bundled: true, in_project: false, installed: false, files: { regular: null, bold: null, italic: null, bold_italic: null } },
@@ -58,8 +136,10 @@ function fonts(over: Partial<FontsList> = {}): FontsList {
     typical: ["New Computer Modern", "New Computer Modern Sans", "Libertinus Serif"],
     fixed: null,
     sizes: [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 14, 16, 18, 20, 22, 24],
+    facts: null,
     ...over,
   };
+  return { ...list, facts: factsFor(id, list) };
 }
 
 function makeCtx(opts: { templates?: TemplateInfo[]; cover?: string | null; fontsFor?: Record<string, Partial<FontsList> | null> } = {}): FlowContext {
@@ -69,7 +149,7 @@ function makeCtx(opts: { templates?: TemplateInfo[]; cover?: string | null; font
   const caps: Record<string, TemplateCaps> = {};
   for (const tpl of templates) {
     const f = opts.fontsFor?.[tpl.id];
-    const list = f === null ? null : fonts(f ?? {});
+    const list = f === null ? null : fonts(f ?? {}, tpl.id);
     caps[keyOf(tpl)] = capsFor(tpl, list);
   }
   return {
@@ -202,8 +282,9 @@ describe("changing an earlier answer keeps what still fits", () => {
     const plain = changeTemplate(st, ctx.templates.find((t) => t.id === "plain-report")!, ctx);
     expect(plain.answers.parts).toEqual(["abstract", "list-of-figures", "toc", "bibliography"]);
     expect(plain.changed.parts).toBeFalsy(); // every chosen part fits plain-report
-    // ACL has no parts at all
-    const acl = changeTemplate(plain, ctx.templates.find((t) => t.id === "acl-paper")!, ctx);
+    // ACL has no parts at all (paper kind, LaTeX engine)
+    const paper = changeKind(plain, "paper", ctx);
+    const acl = changeTemplate(paper, ctx.templates.find((t) => t.id === "acl-paper")!, ctx);
     expect(acl.answers.parts).toBeNull();
     expect(acl.changed.parts).toBe(true);
     expect(answerChips(acl, ctx).find((c) => c.key === "fonts")?.changed).toBe(true);
@@ -220,7 +301,7 @@ describe("changing an earlier answer keeps what still fits", () => {
         ...ctx.caps,
         "latex-thesis:": capsFor(
           ctx.templates.find((tpl) => tpl.id === "latex-thesis")!,
-          fonts({ typical: ["Libertinus Serif", "Latin Modern Roman"], families: [], sizes: [10, 11, 12] }),
+          fonts({ typical: ["Libertinus Serif", "Latin Modern Roman"], families: [], sizes: [10, 11, 12] }, "latex-thesis"),
         ),
       },
     };
@@ -259,6 +340,7 @@ describe("changing an earlier answer keeps what still fits", () => {
     expect(st.answers.bodyFont).toBe("/Users/lena/Fonts/Charter.ttf");
     st = changeTemplate(st, ctx.templates.find((t) => t.id === "plain-report")!, ctx);
     expect(st.answers.bodyFont).toBe("/Users/lena/Fonts/Charter.ttf");
+    st = changeKind(st, "paper", ctx);
     st = changeTemplate(st, ctx.templates.find((t) => t.id === "acl-paper")!, ctx);
     expect(st.answers.bodyFont).toBeNull();
     expect(st.changed.bodyFont).toBe(true);
@@ -269,6 +351,7 @@ describe("changing an earlier answer keeps what still fits", () => {
     let st = fresh(ctx);
     st = changeCitationStyle(st, "ieee", ctx);
     expect(visibleSteps(st.answers, ctx)).toHaveLength(7);
+    st = changeKind(st, "paper", ctx);
     st = changeTemplate(st, ctx.templates.find((t) => t.id === "acl-paper")!, ctx);
     expect(visibleSteps(st.answers, ctx)).toEqual(["kind", "about", "engine", "template", "fonts", "where"]);
     expect(st.answers.citationStyle).toBeNull();
@@ -346,6 +429,8 @@ describe("prefill, params and labels", () => {
     const st = fresh(ctx);
     expect(previewParams(st.answers, ctx)?.title).toBe("Title of your thesis");
     expect(previewParams({ ...st.answers, title: "When to Retrieve" }, ctx)?.title).toBe("When to Retrieve");
+    expect(previewParams({ ...st.answers, language: "de" }, ctx)?.title).toBe("Titel Ihrer Arbeit");
+    expect(sampleTitle("en")).toBe("Title of your thesis");
   });
 
   it("validates the title and template", () => {

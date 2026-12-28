@@ -5,6 +5,14 @@
   align-items: center;
   flex-shrink: 0;
 }
+.bothTitle {
+  padding-bottom: 14px;
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
 .mainPages {
   display: flex;
   align-items: flex-start;

@@ -67,18 +67,24 @@ export function choosePreviewPages(
 
 type ReadyKind = "latex" | "missing" | "engine" | "failed";
 
-function readyKind(pv: NewProjectPreview, engine: string): ReadyKind {
-  const reason = (pv.reason ?? "").toLowerCase();
-  if (reason.includes("not installed yet")) return "missing";
-  if (reason.includes("fail")) return "failed";
-  if (engine === "latex" || reason.includes("latex")) return "latex";
-  return "engine";
+/** Ready-made reason comes from the typed backend code, never from English words. */
+function readyKind(pv: NewProjectPreview): ReadyKind {
+  switch (pv.reason) {
+    case "latex":
+      return "latex";
+    case "template-missing":
+      return "missing";
+    case "failed":
+      return "failed";
+    default:
+      return "engine";
+  }
 }
 
 export function ReadyMadeCaption() {
   const pv = () => flowPreview();
   const tpl = () => flowTemplate();
-  const kind = () => (pv() && !pv()!.live ? readyKind(pv()!, tpl()?.engine ?? "typst") : null);
+  const kind = () => (pv() && !pv()!.live ? readyKind(pv()!) : null);
   const name = () => tpl()?.short_name || tpl()?.name || "";
   const why = () => {
     switch (kind()) {
@@ -186,6 +192,9 @@ export function PreviewPanel(props: { step?: StepId; status?: import("solid-js")
         }
       >
         <div class={`${p.pageArea} ${sizeClass()}`} classList={{ [p.ready!]: ready() }}>
+          <Show when={step() === "engine"}>
+            <div class={p.bothTitle}>{t("newProject.engine.bothPage")}</div>
+          </Show>
           <div class={p.mainPages}>
             <For each={chosen().main}>
               {(page) => (
@@ -211,7 +220,11 @@ export function PreviewPanel(props: { step?: StepId; status?: import("solid-js")
                       draggable={false}
                       data-small-page-key={page.key}
                     />
-                    <div class={p.smallLabel}>{page.label}</div>
+                    <div class={p.smallLabel}>
+                      {page.key === "declaration"
+                        ? t("newProject.fonts.part.declaration")
+                        : page.label}
+                    </div>
                   </div>
                 )}
               </For>

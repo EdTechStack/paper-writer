@@ -148,8 +148,11 @@ export const commands = {
 	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
 	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
-	/**  Font families for New Project (`template_id`) or Document Settings (`project_id`). */
-	fontsList: (projectId: string | null, templateId: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId })),
+	/**
+	 *  Font families for New Project (`template_id`, optional `template_variant`) or
+	 *  Document Settings (`project_id`).
+	 */
+	fontsList: (projectId: string | null, templateId: string | null, templateVariant: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId, templateVariant })),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -467,6 +470,8 @@ export const commands = {
 	citationsSetStyle: (projectId: string, style: string) => typedError<StyleChange, AppError>(__TAURI_INVOKE("citations_set_style", { projectId, style })),
 	/**  Undo a style change on the current text (never overwrites later typing). */
 	citationsUndoStyle: (projectId: string, token: string) => typedError<StyleUndo, AppError>(__TAURI_INVOKE("citations_undo_style", { projectId, token })),
+	/**  Check an own `.csl` file for New Project; nothing is written. */
+	citationsCheckStyleFile: (path: string) => typedError<StyleFile, AppError>(__TAURI_INVOKE("citations_check_style_file", { path })),
 	/**  Add an own `.csl` style file to the project (`styles/<name>.csl`). */
 	citationsAddStyleFile: (projectId: string, path: string) => typedError<StyleFile, AppError>(__TAURI_INVOKE("citations_add_style_file", { projectId, path })),
 	/**  Suggested citation style for a field of study (`None` = no hint). */
@@ -1863,6 +1868,15 @@ export type FixAction =
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
 
+/**  A citation style the template fixes (ACL, IEEE, …). */
+export type FixedStyleFact = {
+	/**  Picker id (`plainnat`, `ieee`, …). */
+	id: string,
+	/**  Plain name ("ACL", "IEEE"). */
+	name: string,
+	kind: CitationKind,
+};
+
 /**  One font family in `fonts_list`. */
 export type FontFamilyInfo = {
 	name: string,
@@ -1890,7 +1904,10 @@ export type FontFiles = {
 	bold_italic: string | null,
 };
 
-/**  `fonts_list`: families, the fixed-font reason (if any) and sizes allowed. */
+/**
+ *  `fonts_list`: families, the fixed-font reason (if any), sizes allowed and the
+ *  template facts for New Project.
+ */
 export type FontsList = {
 	families: FontFamilyInfo[],
 	/**  Template's usual families in template order. */
@@ -1899,6 +1916,8 @@ export type FontsList = {
 	fixed: string | null,
 	/**  Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class). */
 	sizes: (number | null)[],
+	/**  Template facts (parts, styles, abstract languages, defaults) when known. */
+	facts: TemplateFacts | null,
 };
 
 export type FormField = {
@@ -2579,8 +2598,8 @@ export type NewProjectPreview = {
 	/**  The pages use sample text, not the user's text. */
 	sample: boolean,
 	pages: NewProjectPreviewPage[],
-	/**  Why the picture is ready-made (LaTeX, engine not installed, …). */
-	reason?: string | null,
+	/**  Why the picture is ready-made (LaTeX, template/engine missing, failed). */
+	reason?: NewProjectPreviewReason | null,
 	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
 	missing_faces?: string[],
 };
@@ -2597,6 +2616,17 @@ export type NewProjectPreviewPage = {
 	/**  `data:image/png;base64,…` */
 	image: string,
 };
+
+/**  Why a preview is the ready-made template picture instead of a live page. */
+export type NewProjectPreviewReason = 
+/**  LaTeX uses the ready-made template picture. */
+"latex" | 
+/**  The template is not installed yet. */
+"template-missing" | 
+/**  The Typst compiler is not installed yet. */
+"engine-missing" | 
+/**  The live page did not compile. */
+"failed";
 
 export type NoteBucket = "pinned" | "this-week" | "earlier";
 
@@ -3888,6 +3918,27 @@ export type TemplateBadge = {
 	update_available: string | null,
 };
 
+/**  Facts a template + variant gives New Project, read from its `TemplateManifest`. */
+export type TemplateFacts = {
+	engine: EngineKind,
+	kinds: ProjectKind[],
+	parts: TemplatePartFact[],
+	/**  Always-on parts (`toc`, `bibliography`) that ride along when parts are set. */
+	always_parts: string[],
+	/**  Languages the abstract supports (`en`, `de`; empty = no second abstract). */
+	abstract_languages: string[],
+	typical_fonts: string[],
+	default_font: string | null,
+	default_size: number | null,
+	/**  Plain reason when the template fixes its font (pdfLaTeX or fixed font). */
+	fixed_font_reason: string | null,
+	/**  Styles the template prints well, in display order (first = template default). */
+	citation_styles: string[],
+	fixed_style: FixedStyleFact | null,
+	/**  Body sizes the template allows in pt. */
+	sizes: (number | null)[],
+};
+
 /**  One gallery card (00D) = one template variant. */
 export type TemplateInfo = {
 	id: string,
@@ -3923,6 +3974,20 @@ export type TemplateOption = {
 	name: string,
 	unofficial: boolean,
 	current: boolean,
+};
+
+/**  One `[[front_matter]]` entry of a template (Issue 11 §8, New Project 18M). */
+export type TemplatePartFact = {
+	key: string,
+	/**  Template label ("Abstract", "List of figures", …). */
+	label: string,
+	/**  On by default for a new project. */
+	default: boolean,
+	/**
+	 *  Offered as a switch on the New Project fonts page (generated slots like
+	 *  `toc` and `bibliography` are not switched there).
+	 */
+	toggle: boolean,
 };
 
 export type TexDistributionDto = {

@@ -90,7 +90,8 @@ fn create_project(
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-    })
+            own_style: None,
+})
     .unwrap_or_else(|e| panic!("{template} {kind:?}: scaffold failed: {e}"));
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect::<Vec<_>>(),

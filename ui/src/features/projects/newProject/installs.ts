@@ -16,18 +16,26 @@ export type InstallPhase = {
 };
 
 const [installs, setInstalls] = createSignal<Record<string, InstallPhase>>({});
+const [revision, setRevision] = createSignal(0);
 const started = new Set<string>();
 /** Deep links freeze the download card in the state their board shows. */
 let frozen = false;
 
 export const flowInstalls = installs;
+/** Bumps when a download finishes (installed) so the preview can ask again. */
+export const flowInstallRevision = revision;
 
 export function installOf(id: string): InstallPhase | undefined {
   return installs()[id];
 }
 
 function patch(id: string, phase: InstallPhase) {
-  setInstalls((cur) => ({ ...cur, [id]: phase }));
+  let finished = false;
+  setInstalls((cur) => {
+    finished = phase.status === "installed" && cur[id]?.status !== "installed";
+    return { ...cur, [id]: phase };
+  });
+  if (finished) setRevision((v) => v + 1);
 }
 
 function statePhase(state: ComponentState): InstallPhase["status"] | null {
@@ -117,6 +125,25 @@ async function startInstall(ids: string[]): Promise<void> {
   }
 }
 
+/**
+ * At every opening: try failed or offline downloads again. A failure stays
+ * visible until it is retried; this is that retry.
+ */
+export function retryDeadInstalls(): void {
+  if (frozen) return;
+  const dead = Object.entries(installs())
+    .filter(([, st]) => st.status === "failed" || st.status === "offline")
+    .map(([id]) => id);
+  if (dead.length === 0) return;
+  const next = { ...installs() };
+  for (const id of dead) {
+    delete next[id];
+    started.delete(id);
+  }
+  setInstalls(next);
+  void ensureInstalled(dead);
+}
+
 /** Retry one failed/offline component. */
 export function retryInstalled(id: string): void {
   started.delete(id);
@@ -160,4 +187,5 @@ export function resetInstallsForTests(): void {
   frozen = false;
   setInstalls({});
   started.clear();
+  setRevision(0);
 }

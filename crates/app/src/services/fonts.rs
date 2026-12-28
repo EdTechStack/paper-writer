@@ -20,10 +20,13 @@ use std::time::UNIX_EPOCH;
 use components::ComponentsManager;
 use fontdb::{Database, Source, Stretch, Style as DbStyle};
 use ttf_parser::{Face, Permissions, PlatformId, Style as TtfStyle};
-use tw_core::project::{CreateProjectParams, EngineKind, LatexCompiler, Manifest};
+use tw_core::citation::{CitationKind, styles as citation_styles};
+use tw_core::project::{CreateProjectParams, EngineKind, LatexCompiler, Manifest, code};
 use tw_core::{AppError, AppResult, ProjectId};
 
-use crate::commands::fonts::{FontFamilyInfo, FontFiles, FontsList};
+use crate::commands::fonts::{
+    FixedStyleFact, FontFamilyInfo, FontFiles, FontsList, TemplateFacts, TemplatePartFact,
+};
 use crate::state::AppState;
 
 /// Largest font file that may enter a project (Issue 11 §8 fonts).
@@ -422,6 +425,7 @@ pub async fn list(
     state: &AppState,
     project_id: Option<ProjectId>,
     template_id: Option<String>,
+    template_variant: Option<String>,
 ) -> AppResult<FontsList> {
     let components = state.components.clone();
     let root = match project_id {
@@ -435,16 +439,16 @@ pub async fn list(
             Some((id, version)) => (Some(id), Some(version)),
             None => (template_id, None),
         };
-        let manifest = template_id.and_then(|id| {
+        let manifest = template_id.as_deref().and_then(|id| {
             if let Some(version) = template_version.as_deref() {
-                let path = templates::template_dir(components.components_dir(), &id, version).join("template.toml");
+                let path = templates::template_dir(components.components_dir(), id, version).join("template.toml");
                 if let Ok(text) = std::fs::read_to_string(path)
                     && let Ok(manifest) = templates::TemplateManifest::parse(&text)
                 {
                     return Some(manifest);
                 }
             }
-            templates::registry::manifest(components.components_dir(), &id).map(|(m, _)| m)
+            templates::registry::manifest(components.components_dir(), id).map(|(m, _)| m)
         });
         let engine = project_manifest.as_ref().map(|m| m.engine.kind).or_else(|| manifest.as_ref().map(|m| m.engine));
         let allow_variable = engine != Some(EngineKind::Latex);
@@ -457,13 +461,17 @@ pub async fn list(
             manifest.as_ref().and_then(|m| m.typography.as_ref()).map(|t| t.body_font.clone()).unwrap_or_default();
         let pdflatex = is_pdflatex(manifest.as_ref(), project_manifest.as_ref());
         let fixed = fixed_reason(manifest.as_ref(), project_manifest.as_ref());
-        let variable_size = !pdflatex
-            && match manifest.as_ref() {
-                None => true,
-                Some(m) => m.typography.as_ref().is_some_and(|t| !t.body_size.is_empty()),
-            };
-        let sizes = if variable_size { templates::body_sizes() } else { STANDARD_LATEX_SIZES.to_vec() };
-        Ok(build_list(&bundled, &project, system_scan().families(allow_variable), &typical, fixed, sizes))
+        let sizes = body_sizes_for(manifest.as_ref(), pdflatex);
+        let facts = manifest.as_ref().map(|m| template_facts(m, template_variant.as_deref(), pdflatex, &sizes, fixed.clone()));
+        Ok(build_list(
+            &bundled,
+            &project,
+            system_scan().families(allow_variable),
+            &typical,
+            fixed,
+            sizes,
+            facts,
+        ))
     })
     .await
 }
@@ -502,6 +510,109 @@ fn files_of(record: &FamilyRecord) -> FontFiles {
     }
 }
 
+/// Body sizes the template allows (6–24 pt half steps, or a standard LaTeX class list).
+fn body_sizes_for(manifest: Option<&templates::TemplateManifest>, pdflatex: bool) -> Vec<f64> {
+    let variable_size = !pdflatex
+        && match manifest {
+            None => true,
+            Some(m) => m.typography.as_ref().is_some_and(|t| !t.body_size.is_empty()),
+        };
+    if variable_size { templates::body_sizes() } else { STANDARD_LATEX_SIZES.to_vec() }
+}
+
+/// New Project facts read from a template manifest (Issue 11 §8, 18F–18M).
+pub fn template_facts(
+    manifest: &templates::TemplateManifest,
+    variant: Option<&str>,
+    pdflatex: bool,
+    sizes: &[f64],
+    fixed_font_reason: Option<String>,
+) -> TemplateFacts {
+    let ty = manifest.typography.clone().unwrap_or_default();
+    let toggle = |key: &str| key != "toc" && key != "bibliography";
+    let parts = manifest
+        .front_matter
+        .iter()
+        .map(|item| TemplatePartFact {
+            key: item.key.clone(),
+            label: item.label.clone(),
+            default: item.default,
+            toggle: toggle(&item.key),
+        })
+        .collect();
+    let always_parts = manifest
+        .front_matter
+        .iter()
+        .filter(|item| !toggle(&item.key) && item.default)
+        .map(|item| item.key.clone())
+        .collect();
+    let abstract_languages = manifest
+        .front_matter
+        .iter()
+        .find(|item| item.key == "abstract")
+        .and_then(|item| item.options.as_ref())
+        .and_then(|options| options.get("languages"))
+        .and_then(|value| value.as_array())
+        .map(|rows| rows.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let default_font = ty.body_font.first().cloned();
+    let default_size = if ty.body_size.is_empty() {
+        pdflatex.then_some(10.0)
+    } else if ty.body_size.contains(&11) {
+        Some(11.0)
+    } else {
+        ty.body_size.first().map(|n| *n as f64)
+    };
+    let fixed_style = manifest.fixed_citation_style().map(|raw| {
+        let known = citation_styles().into_iter().find(|s| {
+            s.id == raw || s.biblatex.as_ref().is_some_and(|b| b.style == raw) || s.typst_name.as_deref() == Some(raw)
+        });
+        let id = known.as_ref().map(|s| s.id.clone()).unwrap_or_else(|| raw.to_string());
+        let name = manifest
+            .fixed_citation_style_name()
+            .map(str::to_string)
+            .or_else(|| known.as_ref().map(|s| s.name.clone()))
+            .unwrap_or_else(|| raw.to_string());
+        let kind = known.as_ref().map(|s| s.kind).unwrap_or(CitationKind::AuthorDate);
+        FixedStyleFact { id, name, kind }
+    });
+    let kinds = match variant {
+        Some(v) => manifest
+            .variants
+            .iter()
+            .find(|x| x.id == v)
+            .map(|x| x.kinds.clone())
+            .filter(|k| !k.is_empty())
+            .unwrap_or_else(|| manifest.kinds.clone()),
+        None if manifest.kinds.is_empty() => {
+            let mut out = Vec::new();
+            for v in &manifest.variants {
+                for kind in &v.kinds {
+                    if !out.contains(kind) {
+                        out.push(*kind);
+                    }
+                }
+            }
+            out
+        }
+        None => manifest.kinds.clone(),
+    };
+    TemplateFacts {
+        engine: manifest.engine,
+        kinds,
+        parts,
+        always_parts,
+        abstract_languages,
+        typical_fonts: ty.body_font.clone(),
+        default_font,
+        default_size,
+        fixed_font_reason,
+        citation_styles: ty.citation_styles.clone(),
+        fixed_style,
+        sizes: sizes.to_vec(),
+    }
+}
+
 fn build_list(
     bundled: &BTreeMap<String, FamilyRecord>,
     project: &BTreeMap<String, FamilyRecord>,
@@ -509,6 +620,7 @@ fn build_list(
     typical: &[String],
     fixed: Option<String>,
     sizes: Vec<f64>,
+    facts: Option<TemplateFacts>,
 ) -> FontsList {
     let mut names: BTreeSet<String> = BTreeSet::new();
     names.extend(typical.iter().cloned());
@@ -542,7 +654,7 @@ fn build_list(
         };
         rank(a).cmp(&rank(b))
     });
-    FontsList { families, typical: typical.to_vec(), fixed, sizes }
+    FontsList { families, typical: typical.to_vec(), fixed, sizes, facts }
 }
 
 // ── Planning a font for a project ────────────────────────────────────────────
@@ -654,7 +766,7 @@ fn plan_body_font<'a>(
 ) -> AppResult<FontPlan> {
     let raw = raw.trim();
     if raw.is_empty() {
-        return Err(AppError::invalid("Body font can't be empty"));
+        return Err(AppError::invalid("Body font can't be empty").with_detail(code::FONT));
     }
     let path = Path::new(raw);
     let ext = path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase());
@@ -663,10 +775,10 @@ fn plan_body_font<'a>(
         || ext.as_deref().is_some_and(|e| matches!(e, "ttf" | "otf" | "ttc" | "otc"));
     if looks_like_path {
         if !matches!(ext.as_deref(), Some("ttf" | "otf" | "ttc")) {
-            return Err(AppError::invalid("Choose a .ttf, .otf or .ttc font file").with_detail(raw));
+            return Err(AppError::invalid("Choose a .ttf, .otf or .ttc font file").with_detail(code::FONT_BAD_EXT));
         }
         if !path.is_file() {
-            return Err(AppError::invalid("Font file not found").with_detail(raw));
+            return Err(AppError::invalid("Font file not found").with_detail(code::FONT_NOT_FOUND));
         }
         return plan_from_file(project_root, path, ext.as_deref().unwrap_or("ttf"), allow_variable);
     }
@@ -700,7 +812,7 @@ fn plan_body_font<'a>(
         return plan_from_installed(project_root, &name, &record, allow_variable);
     }
     Err(AppError::invalid(format!("Font {raw} isn't installed. Choose a font from the list or a font file."))
-        .with_detail(raw))
+        .with_detail(code::FONT_NOT_FOUND))
 }
 
 fn plan_from_installed(
@@ -720,8 +832,8 @@ fn plan_from_installed(
             set_face(&mut faces, role, name.clone());
             continue;
         }
-        let bytes = std::fs::read(&face.path).map_err(|e| {
-            AppError::invalid("Could not read the font file").with_detail(format!("{}: {e}", face.path.display()))
+        let bytes = std::fs::read(&face.path).map_err(|_e| {
+            AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
         })?;
         check_size_and_embed(&bytes, allow_variable)?;
         let ext = face
@@ -731,7 +843,7 @@ fn plan_from_installed(
             .map(|e| e.to_ascii_lowercase())
             .unwrap_or_else(|| "ttf".into());
         if !matches!(ext.as_str(), "ttf" | "otf" | "ttc" | "otc") {
-            return Err(AppError::invalid("Choose a .ttf, .otf or .ttc font file"));
+            return Err(AppError::invalid("Choose a .ttf, .otf or .ttc font file").with_detail(code::FONT_BAD_EXT));
         }
         let stem = format!("{}-{}", safe_stem(family), role.suffix());
         let target = allocate_name(dir.as_deref(), &stem, &ext, &bytes, &mut reserved);
@@ -740,7 +852,7 @@ fn plan_from_installed(
         set_face(&mut faces, role, target);
     }
     if faces.regular.is_none() {
-        return Err(AppError::invalid(format!("{family} has no regular font face")));
+        return Err(AppError::invalid(format!("{family} has no regular font face")).with_detail(code::FONT_NO_REGULAR));
     }
     Ok(make_plan(family.to_string(), faces, files))
 }
@@ -875,26 +987,26 @@ fn direct_sibling_records(
 }
 
 fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_variable: bool) -> AppResult<FontPlan> {
-    let meta = std::fs::metadata(path).map_err(|e| {
-        AppError::invalid("Could not read the font file").with_detail(format!("{}: {e}", path.display()))
+    let meta = std::fs::metadata(path).map_err(|_e| {
+        AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
     })?;
     if meta.len() > MAX_FONT_BYTES {
-        return Err(AppError::invalid("Font files must be under 20 MB"));
+        return Err(AppError::invalid("Font files must be under 20 MB").with_detail(code::FONT_TOO_BIG));
     }
-    let bytes = std::fs::read(path).map_err(|e| {
-        AppError::invalid("Could not read the font file").with_detail(format!("{}: {e}", path.display()))
+    let bytes = std::fs::read(path).map_err(|_e| {
+        AppError::invalid("Could not read the font file").with_detail(code::FONT_UNREADABLE)
     })?;
     let parsed = parse_font_bytes(&bytes);
     if parsed.is_empty() {
-        return Err(AppError::invalid("This file is not a font"));
+        return Err(AppError::invalid("This file is not a font").with_detail(code::FONT_NOT_FONT));
     }
     if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
             "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
-        ));
+        ).with_detail(code::FONT_VARIABLE_LATEX));
     }
     if parsed.iter().any(|f| f.restricted) {
-        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF"));
+        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF").with_detail(code::FONT_LICENCE));
     }
     let valid: Vec<&ParsedFace> = parsed
         .iter()
@@ -902,9 +1014,9 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
         .collect();
     if valid.is_empty() {
         if parsed.iter().any(|f| f.family.is_none()) {
-            return Err(AppError::invalid("This font has no readable family name"));
+            return Err(AppError::invalid("This font has no readable family name").with_detail(code::FONT_NO_FAMILY));
         }
-        return Err(AppError::invalid("This font is an icon or symbol font. Choose a text font."));
+        return Err(AppError::invalid("This font is an icon or symbol font. Choose a text font.").with_detail(code::FONT_ICON));
     }
     let chosen = valid
         .iter()
@@ -1001,19 +1113,19 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
 
 fn check_size_and_embed(bytes: &[u8], allow_variable: bool) -> AppResult<()> {
     if bytes.len() as u64 > MAX_FONT_BYTES {
-        return Err(AppError::invalid("Font files must be under 20 MB"));
+        return Err(AppError::invalid("Font files must be under 20 MB").with_detail(code::FONT_TOO_BIG));
     }
     let parsed = parse_font_bytes(bytes);
     if parsed.is_empty() {
-        return Err(AppError::invalid("This file is not a font"));
+        return Err(AppError::invalid("This file is not a font").with_detail(code::FONT_NOT_FONT));
     }
     if !allow_variable && parsed.iter().any(|f| f.variable) {
         return Err(AppError::invalid(
             "This is a variable font. LaTeX can't use its bold and italic; choose a font with separate files.",
-        ));
+        ).with_detail(code::FONT_VARIABLE_LATEX));
     }
     if parsed.iter().any(|f| f.restricted) {
-        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF"));
+        return Err(AppError::invalid("This font's licence doesn't allow embedding it in a PDF").with_detail(code::FONT_LICENCE));
     }
     Ok(())
 }
@@ -1932,10 +2044,10 @@ mod tests {
     async fn fonts_list_is_cached_and_answers_typical_and_fixed() {
         let d = crate::services::frontmatter::tests::demo();
         let first_at = Instant::now();
-        let first = list(&d.state, None, Some("plain-report".into())).await.unwrap();
+        let first = list(&d.state, None, Some("plain-report".into()), None).await.unwrap();
         let first_ms = first_at.elapsed().as_secs_f64() * 1000.0;
         let second_at = Instant::now();
-        let second = list(&d.state, None, Some("plain-report".into())).await.unwrap();
+        let second = list(&d.state, None, Some("plain-report".into()), None).await.unwrap();
         let second_ms = second_at.elapsed().as_secs_f64() * 1000.0;
         assert_eq!(first, second);
         assert_eq!(first.typical, ["Libertinus Serif", "New Computer Modern"]);
@@ -1943,7 +2055,7 @@ mod tests {
         assert_eq!((first.sizes.first(), first.sizes.last()), (Some(&6.0), Some(&24.0)));
         let typical = first.families.iter().find(|f| f.name == "Libertinus Serif").unwrap();
         assert!(typical.typical);
-        let acl = list(&d.state, None, Some("acl-paper".into())).await.unwrap();
+        let acl = list(&d.state, None, Some("acl-paper".into()), None).await.unwrap();
         assert!(acl.fixed.as_deref().unwrap().contains("pdfLaTeX"));
         assert_eq!(acl.sizes, [10.0, 11.0, 12.0]);
         eprintln!("fonts_list: {first_ms:.1} ms cold, {second_ms:.1} ms warm ({} families)", first.families.len());
@@ -1994,6 +2106,54 @@ mod tests {
             missing.len()
         );
         assert!(missing.is_empty(), "engine does not know: {missing:?}");
+    }
+
+    #[test]
+    fn template_facts_read_parts_fixed_style_and_abstract_languages() {
+        let manifest = templates::TemplateManifest::parse(
+            r#"
+schema = 1
+id = "imported-lab"
+version = "1.0.0"
+name = "Imported Lab"
+engine = "latex"
+kinds = ["paper"]
+[[variants]]
+id = "two-col"
+name = "Two columns"
+kinds = ["paper"]
+[[front_matter]]
+key = "abstract"
+label = "Abstract"
+default = true
+options = { languages = ["en", "de"] }
+[[front_matter]]
+key = "toc"
+label = "Contents"
+default = true
+[[front_matter]]
+key = "dedication"
+label = "Dedication"
+default = false
+[[front_matter]]
+key = "bibliography"
+label = "References"
+default = true
+[typography]
+fixed_citation_style = "plainnat"
+fixed_citation_style_name = "Lab Style"
+"#,
+        )
+        .unwrap();
+        let facts = template_facts(&manifest, Some("two-col"), false, &[6.0, 24.0], None);
+        assert_eq!(facts.kinds, [tw_core::project::ProjectKind::Paper]);
+        assert_eq!(facts.fixed_style.as_ref().unwrap().id, "plainnat");
+        assert_eq!(facts.fixed_style.as_ref().unwrap().name, "Lab Style");
+        assert_eq!(facts.abstract_languages, ["en", "de"]);
+        let toggles: Vec<_> = facts.parts.iter().filter(|p| p.toggle).map(|p| p.key.as_str()).collect();
+        assert_eq!(toggles, ["abstract", "dedication"]);
+        assert_eq!(facts.always_parts, ["toc", "bibliography"]);
+        assert_eq!(facts.default_size, Some(11.0));
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

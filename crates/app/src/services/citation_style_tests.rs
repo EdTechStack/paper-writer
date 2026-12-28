@@ -462,7 +462,8 @@ async fn latex_thesis_project(
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-    })
+            own_style: None,
+})
     .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),
@@ -528,7 +529,8 @@ async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
         profile: state.profile(),
         components_dir: state.paths.components.clone(),
         citation_style: None,
-    })
+            own_style: None,
+})
     .unwrap();
     let files = ProjectFiles {
         files: scaffold.files.into_iter().map(|f| (f.path, f.contents)).collect(),

@@ -52,6 +52,59 @@ function fonts() {
     typical: ["New Computer Modern", "Libertinus Serif"],
     fixed: null,
     sizes: [10, 11, 12],
+    facts: null,
+  };
+}
+
+const PARTS = [
+  { key: "abstract", label: "Abstract", default: true, toggle: true },
+  { key: "toc", label: "Contents", default: true, toggle: false },
+  { key: "list-of-figures", label: "List of figures", default: false, toggle: true },
+  { key: "list-of-tables", label: "List of tables", default: false, toggle: true },
+  { key: "acknowledgements", label: "Acknowledgements", default: false, toggle: true },
+  { key: "bibliography", label: "References", default: true, toggle: false },
+  { key: "appendix", label: "Appendix", default: false, toggle: true },
+  { key: "declaration", label: "Declaration of academic integrity", default: true, toggle: true },
+];
+
+function fontsFor(templateId: string | null) {
+  const base = fonts();
+  const latex = templateId === "latex-thesis" || templateId === "acl-paper" || templateId === "ieee-conference" || templateId === "latex-blank";
+  const fixedStyle =
+    templateId === "acl-paper"
+      ? { id: "plainnat", name: "ACL", kind: "author-date" as const }
+      : templateId === "ieee-conference"
+        ? { id: "ieee", name: "IEEE", kind: "numeric" as const }
+        : null;
+  const hasParts = ["uni-ms-thesis", "plain-report", "latex-thesis"].includes(templateId ?? "");
+  return {
+    ...base,
+    typical: latex ? ["Libertinus Serif"] : base.typical,
+    families: base.families,
+    sizes: latex ? [10, 11, 12] : base.sizes,
+    facts: {
+      engine: latex ? ("latex" as const) : ("typst" as const),
+      kinds: [] as const,
+      parts: hasParts
+        ? templateId === "plain-report"
+          ? PARTS.filter((p) => ["abstract", "toc", "list-of-figures", "list-of-tables", "bibliography", "appendix"].includes(p.key))
+          : PARTS
+        : [],
+      always_parts: hasParts ? ["toc", "bibliography"] : [],
+      abstract_languages: templateId === "uni-ms-thesis" ? ["en", "de"] : [],
+      typical_fonts: latex ? ["Libertinus Serif"] : base.typical,
+      default_font: latex ? null : base.typical[0]!,
+      default_size: fixedStyle ? 10 : 11,
+      fixed_font_reason: fixedStyle ? "pdfLaTeX" : null,
+      citation_styles:
+        templateId === "uni-ms-thesis" || templateId === "plain-report"
+          ? ["ieee", "apa", "chicago-author-date"]
+          : templateId === "latex-thesis"
+            ? ["authoryear", "numeric", "alphabetic"]
+            : [],
+      fixed_style: fixedStyle,
+      sizes: latex ? [10, 11, 12] : base.sizes,
+    },
   };
 }
 
@@ -83,7 +136,7 @@ function handlers(over: Record<string, unknown> = {}) {
     citations_styles: () => STYLES,
     citations_hint: () => "ieee",
     new_project_kinds: () => KINDS,
-    fonts_list: () => fonts(),
+    fonts_list: (a: unknown) => fontsFor((a as { templateId?: string | null }).templateId ?? null),
     new_project_default_engine: () => "typst",
     new_project_preview: () => preview(),
     new_project_preview_close: () => null,
@@ -310,7 +363,7 @@ describe("New Project route", () => {
           live: false,
           sample: true,
           pages: [{ key: "template", label: "Template preview", image: "data:image/png;base64,t" }],
-          reason: "LaTeX uses a ready-made template picture",
+          reason: "latex",
         }),
       }),
     );
@@ -354,7 +407,7 @@ describe("New Project route", () => {
           const p = (a as { params: CreateProjectParams }).params;
           sentFonts.push(p.body_font ?? null);
           if (p.body_font && p.body_font.endsWith(".ttf")) {
-            throw { kind: "Invalid", message: "This file is not a font", detail: null };
+            throw { kind: "Invalid", message: "This file is not a font", detail: "new-project:font-not-a-font" };
           }
           return preview();
         },
