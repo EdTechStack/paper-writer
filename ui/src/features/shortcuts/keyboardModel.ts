@@ -7,6 +7,7 @@ import { isMac, platform } from "~/lib/platform";
 import { comboLabel, type Command } from "~/shell/keyboardMap";
 import { parseKeyText } from "~/shell/keyText";
 import { currentKeyTexts, setOptionCharLookup } from "./model";
+import { KEY_SYMBOLS, MOD_SYMBOLS } from "./symbols";
 
 export type ModToken = "mod" | "ctrl" | "alt" | "shift";
 export type Mods = Record<ModToken, boolean>;
@@ -39,7 +40,7 @@ export function isEmptyMods(m: Mods): boolean {
 
 /** "⌘", "⇧⌘" on the Mac; "Ctrl", "Ctrl+Shift" elsewhere. */
 export function modsSymbols(m: Mods): string {
-  if (isMac) return `${m.ctrl ? "⌃" : ""}${m.alt ? "⌥" : ""}${m.shift ? "⇧" : ""}${m.mod ? "⌘" : ""}`;
+  if (isMac) return `${m.ctrl ? MOD_SYMBOLS.ctrl : ""}${m.alt ? MOD_SYMBOLS.alt : ""}${m.shift ? MOD_SYMBOLS.shift : ""}${m.mod ? MOD_SYMBOLS.mod : ""}`;
   const out: string[] = [];
   if (m.mod) out.push("Ctrl");
   if (m.alt) out.push("Alt");
@@ -280,11 +281,11 @@ export function buildKeyboard(layout: KeyboardLayout): KeyboardModel {
   }
 
   // Backspace.
-  add({ id: "fixed:bksp", kind: "special", row: 1, s: 13, units: 1.5, label: "⌫", glyph: "⌫", spoken: "Backspace" });
+  add({ id: "fixed:bksp", kind: "special", row: 1, s: 13, units: 1.5, label: KEY_SYMBOLS.bksp, glyph: KEY_SYMBOLS.bksp, spoken: "Backspace" });
 
   // Tab and Return.
-  add({ id: "fixed:tab", kind: "special", row: 2, s: 0, units: 1.5, label: isMac ? "⇥" : "Tab", glyph: isMac ? "⇥" : undefined, spoken: "Tab" });
-  const enterLabel = isMac ? "↩" : "↵";
+  add({ id: "fixed:tab", kind: "special", row: 2, s: 0, units: 1.5, label: isMac ? KEY_SYMBOLS.tab : "Tab", glyph: isMac ? KEY_SYMBOLS.tab : undefined, spoken: "Tab" });
+  const enterLabel = isMac ? KEY_SYMBOLS.enter : "↵";
   if (ansi) {
     add({ id: "fixed:return", kind: "special", row: 3, s: 12.75, units: 1.75, label: enterLabel, glyph: enterLabel, spoken: "Return" });
   } else {
@@ -292,18 +293,18 @@ export function buildKeyboard(layout: KeyboardLayout): KeyboardModel {
   }
 
   // Caps and Shift keys.
-  add({ id: "fixed:caps", kind: "special", row: 3, s: 0, units: 1.75, label: isMac ? "⇪" : "Caps", glyph: isMac ? "⇪" : undefined, spoken: "Caps Lock" });
-  const shiftLabel = isMac ? "⇧" : "Shift";
-  add({ id: "fixed:lshift", kind: "modifier", token: "shift", row: 4, s: 0, units: ansi ? 2.25 : 1.25, label: shiftLabel, glyph: isMac ? "⇧" : undefined, spoken: "Shift" });
-  add({ id: "fixed:rshift", kind: "modifier", token: "shift", row: 4, s: 12.25, units: 2.25, label: shiftLabel, glyph: isMac ? "⇧" : undefined, spoken: "Shift" });
+  add({ id: "fixed:caps", kind: "special", row: 3, s: 0, units: 1.75, label: isMac ? KEY_SYMBOLS.caps : "Caps", glyph: isMac ? KEY_SYMBOLS.caps : undefined, spoken: "Caps Lock" });
+  const shiftLabel = isMac ? MOD_SYMBOLS.shift : "Shift";
+  add({ id: "fixed:lshift", kind: "modifier", token: "shift", row: 4, s: 0, units: ansi ? 2.25 : 1.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
+  add({ id: "fixed:rshift", kind: "modifier", token: "shift", row: 4, s: 12.25, units: 2.25, label: shiftLabel, glyph: isMac ? MOD_SYMBOLS.shift : undefined, spoken: "Shift" });
 
   if (isMac) {
     add({ id: "fixed:fn", kind: "special", row: 5, s: 0, units: 1, label: "fn", spoken: "Function" });
-    add({ id: "fixed:lctrl", kind: "modifier", token: "ctrl", row: 5, s: 1, units: 1, label: "⌃", glyph: "⌃", spoken: "Control" });
-    add({ id: "fixed:lalt", kind: "modifier", token: "alt", row: 5, s: 2, units: 1, label: "⌥", glyph: "⌥", spoken: "Option" });
-    add({ id: "fixed:lcmd", kind: "modifier", token: "mod", row: 5, s: 3, units: 1.25, label: "⌘", glyph: "⌘", spoken: "Command" });
-    add({ id: "fixed:rcmd", kind: "modifier", token: "mod", row: 5, s: 9.25, units: 1.25, label: "⌘", glyph: "⌘", spoken: "Command" });
-    add({ id: "fixed:ralt", kind: "modifier", token: "alt", row: 5, s: 10.5, units: 1, label: "⌥", glyph: "⌥", spoken: "Option" });
+    add({ id: "fixed:lctrl", kind: "modifier", token: "ctrl", row: 5, s: 1, units: 1, label: MOD_SYMBOLS.ctrl, glyph: MOD_SYMBOLS.ctrl, spoken: "Control" });
+    add({ id: "fixed:lalt", kind: "modifier", token: "alt", row: 5, s: 2, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
+    add({ id: "fixed:lcmd", kind: "modifier", token: "mod", row: 5, s: 3, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
+    add({ id: "fixed:rcmd", kind: "modifier", token: "mod", row: 5, s: 9.25, units: 1.25, label: MOD_SYMBOLS.mod, glyph: MOD_SYMBOLS.mod, spoken: "Command" });
+    add({ id: "fixed:ralt", kind: "modifier", token: "alt", row: 5, s: 10.5, units: 1, label: MOD_SYMBOLS.alt, glyph: MOD_SYMBOLS.alt, spoken: "Option" });
   } else {
     add({ id: "fixed:lctrl", kind: "modifier", token: "mod", row: 5, s: 0, units: 1.25, label: "Ctrl", spoken: "Control" });
     add({ id: "fixed:win", kind: "special", row: 5, s: 1.25, units: 1.25, label: platform === "linux" ? "Super" : "Win", system: true, name: "System", spoken: platform === "linux" ? "Super" : "Windows" });
@@ -444,6 +445,7 @@ export function resolveKeyText(text: string, kb: KeyboardModel): Placement | nul
 }
 
 export function placementReason(text: string, _kb: KeyboardModel): string {
+  void _kb;
   const combo = parseKeyText(text);
   if (!combo) return "Unreadable key text";
   if (combo.key !== undefined) return `This keyboard doesn’t print “${combo.key}”`;

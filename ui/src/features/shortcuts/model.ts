@@ -15,6 +15,7 @@ import {
 } from "~/shell/keyboardMap";
 import { parseKeyText } from "~/shell/keyText";
 import { checkKeys, effectiveTexts, isDisplaced, usedBy } from "~/shell/shortcuts";
+import { KEY_SYMBOLS, MOD_SYMBOLS } from "./symbols";
 
 export const GROUP_ORDER: readonly ShortcutGroup[] = ["general", "navigation", "writing", "research", "history"];
 
@@ -132,19 +133,19 @@ export function displacedText(cmd: Command): string | null {
 
 // ── Search ───────────────────────────────────────────────────────────────────
 const MOD_SYNONYMS: Record<string, "mod" | "ctrl" | "alt" | "shift"> = {
-  "⌘": "mod",
+  [MOD_SYMBOLS.mod]: "mod",
   cmd: "mod",
   command: "mod",
   mod: "mod",
   ctrl: "mod",
   control: "mod",
   strg: "mod",
-  "⌃": "ctrl",
-  "⌥": "alt",
+  [MOD_SYMBOLS.ctrl]: "ctrl",
+  [MOD_SYMBOLS.alt]: "alt",
   alt: "alt",
   option: "alt",
   opt: "alt",
-  "⇧": "shift",
+  [MOD_SYMBOLS.shift]: "shift",
   shift: "shift",
 };
 
@@ -170,10 +171,10 @@ const CODE_KEY_WORDS: Record<string, string[]> = {
   ArrowRight: ["right", "→"],
   ArrowUp: ["up", "↑"],
   ArrowDown: ["down", "↓"],
-  Enter: ["enter", "return", "↩"],
-  Tab: ["tab", "⇥"],
+  Enter: ["enter", "return", KEY_SYMBOLS.enter],
+  Tab: ["tab", KEY_SYMBOLS.tab],
   Space: ["space"],
-  Backspace: ["backspace", "delete", "⌫"],
+  Backspace: ["backspace", "delete", KEY_SYMBOLS.bksp],
   Delete: ["delete", "del"],
   Escape: ["escape", "esc"],
   PageUp: ["pageup", "page up"],
@@ -331,13 +332,13 @@ export function refusalText(result: RefusalLike, layout?: { keys: Array<{ code: 
       return t("shortcuts.refused.plainLetter", {
         keys: label,
         letter,
-        mods: isMac ? "⌘ or ⌃" : "Ctrl or Alt",
+        mods: isMac ? `${MOD_SYMBOLS.mod} or ${MOD_SYMBOLS.ctrl}` : "Ctrl or Alt",
       });
     }
     case "alt-editor": {
       const combo = parseKeyText(key);
       const ch = optionCharForText(key, layout) ?? "a character";
-      const add = isMac ? "⌘" : "Ctrl";
+      const add = isMac ? MOD_SYMBOLS.mod : "Ctrl";
       if (combo) {
         // The sentence shows the Option modifier; key text drops it for signs.
         const shown = isMac ? comboLabel(combo) : label;

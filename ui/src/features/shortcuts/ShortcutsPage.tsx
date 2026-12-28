@@ -50,6 +50,7 @@ import {
   type Mods,
 } from "./keyboardModel";
 import { startRecorder, isModifierEvent, modifierToken, type RecorderSession } from "./recorder";
+import { MOD_SYMBOLS } from "./symbols";
 import {
   GROUP_COLOR_VAR,
   GROUP_ORDER,
@@ -811,7 +812,9 @@ export function ShortcutsPage() {
                     {changedCount() > 0
                       ? t("shortcuts.status.changed")
                       : t("shortcuts.hold", {
-                          mods: isMac ? "⌘ ⌥ ⇧ ⌃" : "Ctrl, Alt or Shift",
+                          mods: isMac
+                            ? `${MOD_SYMBOLS.mod} ${MOD_SYMBOLS.alt} ${MOD_SYMBOLS.shift} ${MOD_SYMBOLS.ctrl}`
+                            : "Ctrl, Alt or Shift",
                         })}
                   </span>
                 </Show>

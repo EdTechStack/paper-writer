@@ -311,8 +311,8 @@ describe("recording", () => {
 
   it("cancels on Esc, click elsewhere, window blur, hidden page and unmount; pause always ends", async () => {
     setup();
-    let view = await renderPage();
-    let container = view.container;
+    const view = await renderPage();
+    const container = view.container;
     await startRecording(container, "backup.now");
     expect(shortcutsPaused()).toBe(true);
     fireEvent.keyDown(window, { key: "Escape", code: "Escape" });

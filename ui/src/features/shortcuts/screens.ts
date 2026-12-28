@@ -111,10 +111,58 @@ registerScreen("20F", {
   setup: () => open({ query: "zettel" }),
 });
 
+/** Snapshot window is always 1520×930; 20G shows the 1100×720 narrow window state. */
+function prepareNarrowScreen() {
+  if (typeof window === "undefined") return;
+  const original = window.matchMedia?.bind(window);
+  if (original) {
+    window.matchMedia = ((media: string) => {
+      if (media.includes("1239")) {
+        return {
+          matches: true,
+          media,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList;
+      }
+      return original(media);
+    }) as typeof window.matchMedia;
+  }
+  const style = document.createElement("style");
+  style.id = "shortcuts-20g-window";
+  style.textContent = `
+    html, body {
+      background-color: #DCE4FA;
+      background-image: radial-gradient(ellipse 60% 70% at 15% 20%, #A9BEF4 0%, #00000000 70%),
+        radial-gradient(ellipse 55% 60% at 90% 95%, #9DB3F0 0%, #00000000 70%),
+        linear-gradient(160deg, #C9D6F8 0%, #E9EDFB 55%, #D5DEF9 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #root {
+      flex-shrink: 0;
+      width: 1100px;
+      height: 720px;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 0 0 0.5px #0000001f, 0 30px 80px #283c8238, 0 8px 24px #283c821a;
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 registerScreen("20G", {
   description: "Settings › Keyboard shortcuts — narrow window (20G)",
   route,
-  setup: () => open({ narrow: true }),
+  setup: () => {
+    prepareNarrowScreen();
+    open({ narrow: true });
+  },
 });
 
 registerScreen("16D", {

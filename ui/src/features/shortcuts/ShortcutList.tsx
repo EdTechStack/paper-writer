@@ -7,6 +7,7 @@ import { SearchLarge } from "~/design/icons";
 import { t } from "~/i18n";
 import { isLinux, isMac } from "~/lib/platform";
 import { KEY_LABELS } from "~/shell/shortcuts";
+import { KEY_SYMBOLS, MOD_SYMBOLS } from "./symbols";
 import type { Command, ShortcutGroup } from "~/shell/keyboardMap";
 import {
   GROUP_COLOR_VAR,
@@ -227,7 +228,11 @@ export function ShortcutList(props: ShortcutListProps) {
                         <Show when={rec() && !rec()!.display && !rec()!.refusal}>
                           <div class={s.recSystemHint}>
                             {t("shortcuts.record.systemHint", {
-                              system: isMac ? "⌘⇥ or ⌘Space" : isLinux ? "Alt+Tab or Super" : "Alt+Tab or Win",
+                              system: isMac
+                                ? `${MOD_SYMBOLS.mod}${KEY_SYMBOLS.tab} or ${MOD_SYMBOLS.mod}Space`
+                                : isLinux
+                                  ? "Alt+Tab or Super"
+                                  : "Alt+Tab or Win",
                             })}
                           </div>
                         </Show>
