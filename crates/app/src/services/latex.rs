@@ -60,25 +60,65 @@ pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, pack
             .map_err(|e| e.to_string())
     };
     progress(true);
-    let offline = matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX));
+    let demo_offline = matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX));
     result.map_err(|detail| {
         let own_tex = dist.kind == latex_host::dist::DistKind::System;
+        let offline = tlmgr_error_is_offline(&detail, demo_offline);
         let message = if own_tex {
-            format!(
-                "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
-            )
+            own_tex_install_message(package, dist.is_distro())
         } else {
             format!("The TeX package {package} could not be installed. Connect to the internet and try again.")
         };
         let code = if own_tex {
             crate::services::citation_style::code::OWN_TEX
-        } else if offline || detail == "offline" {
+        } else if offline {
             crate::services::citation_style::code::OFFLINE
         } else {
             crate::services::citation_style::code::INSTALL_FAILED
         };
         AppError::network(message).with_detail(code)
     })
+}
+
+fn own_tex_install_message(package: &str, distro: bool) -> String {
+    if distro {
+        format!("The TeX package {package} could not be installed. {}", latex_host::dist::distro_hint(package))
+    } else {
+        format!(
+            "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
+        )
+    }
+}
+
+fn tlmgr_error_is_offline(detail: &str, demo: bool) -> bool {
+    if demo || detail.trim() == "offline" {
+        return true;
+    }
+    let lower = detail.to_ascii_lowercase();
+    [
+        "could not resolve",
+        "unable to resolve",
+        "temporary failure in name resolution",
+        "failed to connect",
+        "could not connect",
+        "cannot connect",
+        "connection refused",
+        "connection timed out",
+        "timed out",
+        "network is unreachable",
+        "network down",
+        "network error",
+        "no route to host",
+        "failed to download",
+        "could not download",
+        "unable to download",
+        "download of",
+        "ssl connect error",
+        "tls handshake",
+        "proxy connect",
+    ]
+    .iter()
+    .any(|pattern| lower.contains(pattern))
 }
 
 fn dto(source: TexSource, d: &latex_host::dist::Distribution) -> TexDistributionDto {

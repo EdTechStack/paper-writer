@@ -192,6 +192,25 @@ async fn mla_copies_the_corrected_file_and_reads_it_from_template() {
 }
 
 #[tokio::test]
+async fn mla_file_is_restored_by_undo_and_an_edited_copy_is_never_lost() {
+    let d = demo();
+    let mla = d.thesis_root.join(MLA_PATH);
+    let _ = std::fs::remove_file(&mla);
+    let first = set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), MLA_CSL.as_bytes());
+    undo_style(&d.state, d.thesis, &first.undo_token).await.unwrap();
+    assert!(!mla.exists(), "undo removes the MLA file it created");
+
+    let edited = b"my edited MLA style";
+    std::fs::write(&mla, edited).unwrap();
+    set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), edited, "choosing MLA keeps an edited file");
+    set_style(&d.state, d.thesis, "ieee").await.unwrap();
+    set_style(&d.state, d.thesis, "mla").await.unwrap();
+    assert_eq!(std::fs::read(&mla).unwrap(), edited, "switching away and back keeps the edit");
+}
+
+#[tokio::test]
 async fn own_csl_file_is_checked_then_usable() {
     let d = demo();
     let tmp = tempfile::tempdir().unwrap();
@@ -346,6 +365,116 @@ async fn latex_style_change_and_undo_emit_a_citations_refresh() {
     assert_eq!(citations(&events), 1, "style change must refresh the Citations view");
     undo_style(&d.state, id, &change.undo_token).await.unwrap();
     assert_eq!(citations(&events), 2, "undo must refresh the Citations view");
+}
+
+#[cfg(unix)]
+fn fake_slow_package_tex(root: &Path, marker: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let arch = if cfg!(target_os = "macos") {
+        "universal-darwin"
+    } else if cfg!(target_arch = "aarch64") {
+        "aarch64-linux"
+    } else {
+        "x86_64-linux"
+    };
+    let bin = root.join("bin").join(arch);
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(tw_core::process::tool(&bin, "pdflatex"), b"#!/bin/sh\n").unwrap();
+    std::fs::write(root.join("release-texlive.txt"), "TeX Live version 2026\n").unwrap();
+    let tlmgr = bin.join("tlmgr");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$1\" = \"info\" ]; then\n  echo started > \"{}\"\n  sleep 0.6\n  echo biblatex-apa\n  exit 0\nfi\nexit 1\n",
+        marker.to_string_lossy()
+    );
+    std::fs::write(&tlmgr, script).unwrap();
+    std::fs::set_permissions(&tlmgr, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn concurrent_latex_style_changes_serialize_and_cancel_the_older() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let marker = tmp.path().join("started");
+    fake_slow_package_tex(tmp.path(), &marker);
+    crate::services::latex::use_system(&d.state, Some(tmp.path().to_string_lossy().to_string())).await.unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+
+    let first = set_style(&d.state, id, "apa");
+    let second = async {
+        while !marker.exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        set_style(&d.state, id, "authoryear").await
+    };
+    let (first, second) = tokio::join!(first, second);
+    assert!(matches!(&first, Err(e) if e.kind == tw_core::ErrorKind::Cancelled), "{first:?}");
+    let second = second.unwrap();
+    assert_eq!(second.new_style, "authoryear");
+    let main = session.text("main.tex").await.unwrap().0;
+    assert!(main.contains("style=authoryear"), "{main}");
+    assert!(!main.contains("style=apa"), "{main}");
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn latex_style_reads_the_old_style_after_the_package_install() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let marker = tmp.path().join("started");
+    fake_slow_package_tex(tmp.path(), &marker);
+    crate::services::latex::use_system(&d.state, Some(tmp.path().to_string_lossy().to_string())).await.unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+
+    let apply = set_style(&d.state, id, "apa");
+    let edit = async {
+        while !marker.exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let (text, _) = session.text("main.tex").await.unwrap();
+        let at = text.find("style=numeric").unwrap();
+        session
+            .apply_edits(
+                "main.tex",
+                vec![ByteEdit { range: at..at + "style=numeric".len(), text: "style=chicago-authordate".into() }],
+                EditOrigin::FrontMatter,
+            )
+            .await
+            .unwrap();
+    };
+    let (change, _) = tokio::join!(apply, edit);
+    let change = change.unwrap();
+    assert_eq!(change.old_style, "chicago-author-date");
+    assert!(session.text("main.tex").await.unwrap().0.contains("style=apa"));
+}
+
+#[tokio::test]
+async fn biblatex_without_style_is_numeric_and_undo_removes_the_option() {
+    let d = demo();
+    let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let session = d.state.write.get(&d.state, id).unwrap();
+    let original = session.text("main.tex").await.unwrap().0;
+    let from = original.find("style=numeric,").expect("fixture style option");
+    session
+        .apply_edits(
+            "main.tex",
+            vec![ByteEdit { range: from..from + "style=numeric,".len(), text: String::new() }],
+            EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let without_option = session.text("main.tex").await.unwrap().0;
+    assert!(without_option.contains("\\usepackage[backend=biber,sorting=none]{biblatex}"), "{without_option}");
+    assert!(document_style(&d.state, id).await.unwrap().id == "numeric");
+
+    let change = set_style(&d.state, id, "apa").await.unwrap();
+    assert_eq!(change.old_style, "numeric");
+    let after = session.text("main.tex").await.unwrap().0;
+    assert!(after.contains("style=apa"), "{after}");
+    undo_style(&d.state, id, &change.undo_token).await.unwrap();
+    assert_eq!(session.text("main.tex").await.unwrap().0, without_option, "undo must remove style= again");
 }
 
 #[cfg(unix)]

@@ -453,6 +453,22 @@ async fn foreign_typography_reads_and_patches_the_preamble() {
 }
 
 #[tokio::test]
+async fn chicago_biblatex_style_name_maps_to_the_picker_id() {
+    let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    let f = set_typography(&d.state, d.id, None, None, Some("chicago-author-date".into())).await.unwrap();
+    assert_eq!(f.typography.citation_style, "chicago-author-date");
+    let row = f.typography.citation_styles.iter().find(|s| s.id == "chicago-author-date").unwrap();
+    assert_eq!(row.label, "Chicago author-date");
+    assert_eq!(f.typography.citation_styles.iter().filter(|s| s.id == "chicago-authordate").count(), 0);
+
+    let d = seminar();
+    crate::services::citation_style::set_style(&d.state, d.id, "chicago-author-date").await.unwrap();
+    let f = get(&d.state, d.id).await.unwrap();
+    assert_eq!(f.typography.citation_style, "chicago-author-date");
+    assert_eq!(f.typography.citation_styles.iter().filter(|s| s.id == "chicago-authordate").count(), 0);
+}
+
+#[tokio::test]
 async fn outline_lists_the_abstract_of_the_latex_thesis_and_foreign_docs() {
     let thesis = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
     let session = thesis.state.write.get(&thesis.state, thesis.id).unwrap();

@@ -31,7 +31,7 @@ use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use templates::config::{ConfigDoc, ConfigValue};
 use templates::latex_config::{self, LatexTarget};
@@ -63,6 +63,32 @@ pub const MAX_CSL_BYTES: usize = 1024 * 1024;
 #[derive(Default)]
 pub struct StyleState {
     undo: Mutex<HashMap<String, UndoRecord>>,
+    gates: Mutex<HashMap<ProjectId, Arc<StyleGate>>>,
+}
+
+#[derive(Default)]
+struct StyleGate {
+    lock: tokio::sync::Mutex<()>,
+    current: Mutex<u64>,
+}
+
+impl StyleGate {
+    fn begin(&self) -> u64 {
+        let mut current = self.current.lock().unwrap_or_else(|e| e.into_inner());
+        *current += 1;
+        *current
+    }
+
+    fn is_current(&self, request: u64) -> bool {
+        *self.current.lock().unwrap_or_else(|e| e.into_inner()) == request
+    }
+}
+
+impl StyleState {
+    fn gate(&self, project_id: ProjectId) -> Arc<StyleGate> {
+        let mut gates = self.gates.lock().unwrap_or_else(|e| e.into_inner());
+        gates.entry(project_id).or_default().clone()
+    }
 }
 
 struct UndoSpot {
@@ -86,7 +112,7 @@ struct RawEdit {
 enum ConfigUndo {
     Typst { file: String, old: ConfigValue, new: ConfigValue, schema: Vec<String> },
     LatexSettings { file: String, old: String, new: String },
-    LatexPreamble { file: String, old: String, new: String },
+    LatexPreamble { file: String, old: Option<String>, new: String },
 }
 
 #[derive(Clone)]
@@ -96,11 +122,19 @@ struct FileUndo {
     new: String,
 }
 
+#[derive(Clone)]
+struct RawFileUndo {
+    file: String,
+    old: Option<Vec<u8>>,
+    new: Vec<u8>,
+}
+
 struct UndoRecord {
     project: ProjectId,
     config: ConfigUndo,
     spots: Vec<UndoSpot>,
     style_file: Option<FileUndo>,
+    raw_file: Option<RawFileUndo>,
 }
 
 /// Outcome of setting the document style plus the config undo record.
@@ -122,16 +156,24 @@ struct PlannedConfig {
 
 /// Change the document style and rewrite recognised page texts in all chapters.
 pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<StyleChange> {
-    let applied = apply(state, project_id, style).await?;
+    let gate = state.style.gate(project_id);
+    let request = gate.begin();
+    let slot = gate.lock.lock().await;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
+    let applied = apply(state, project_id, style, &gate, request).await?;
     let token = applied.change.undo_token.clone();
     state.style.undo.lock().expect("style undo lock").insert(token, applied.record);
+    drop(slot);
     Ok(applied.change)
 }
 
 /// Undo a style change on the current text: restores style and every page text
 /// that still matches; never overwrites text typed after the change.
 pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) -> AppResult<StyleUndo> {
-    let record: Option<(ConfigUndo, Vec<UndoSpot>, Option<FileUndo>)> = {
+    type UndoSnapshot = (ConfigUndo, Vec<UndoSpot>, Option<FileUndo>, Option<RawFileUndo>);
+    let record: Option<UndoSnapshot> = {
         let guard = state.style.undo.lock().expect("style undo lock");
         guard.get(token).filter(|r| r.project == project_id).map(|r| {
             let spots = r
@@ -146,11 +188,13 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
                     place: s.place.clone(),
                 })
                 .collect::<Vec<UndoSpot>>();
-            (clone_config(&r.config), spots, r.style_file.clone())
+            (clone_config(&r.config), spots, r.style_file.clone(), r.raw_file.clone())
         })
     };
-    let (config, spots, style_file) =
+    let (config, spots, style_file, raw_file) =
         record.ok_or_else(|| AppError::not_found("This change can no longer be undone"))?;
+    let gate = state.style.gate(project_id);
+    let _slot = gate.lock.lock().await;
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
 
@@ -341,6 +385,20 @@ pub async fn undo_style(state: &AppState, project_id: ProjectId, token: &str) ->
             session.save(Some(file.as_str())).await.ok();
         }
         return Err(last_err.unwrap_or_else(|| AppError::conflict("template.typ can't be updated")));
+    }
+
+    if let Some(raw) = &raw_file {
+        let path = root.join(&raw.file);
+        let current = std::fs::read(&path).ok();
+        if current.as_deref() == Some(raw.new.as_slice()) {
+            match &raw.old {
+                Some(old) => tw_core::fsutil::write_atomic(&path, old)?,
+                None => {
+                    let _ = std::fs::remove_file(&path);
+                }
+            }
+        }
+        // If the user changed the file after the style change, keep that edit.
     }
 
     failed.sort_by(|a, b| (&a.file, a.line, &a.text).cmp(&(&b.file, b.line, &b.text)));
@@ -603,7 +661,13 @@ fn own_or_builtin_name(root: &Path, id: &str) -> String {
 
 // ── Applying a style change ──────────────────────────────────────────────────
 
-async fn apply(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<Applied> {
+async fn apply(
+    state: &AppState,
+    project_id: ProjectId,
+    style: &str,
+    gate: &StyleGate,
+    request: u64,
+) -> AppResult<Applied> {
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
     let manifest = read_manifest(&root)?;
@@ -619,9 +683,12 @@ async fn apply(state: &AppState, project_id: ProjectId, style: &str) -> AppResul
     let token = ulid::Ulid::new().to_string();
     match manifest.engine.kind {
         EngineKind::Typst => {
-            apply_typst(state, project_id, &session, &root, &manifest, template.as_ref(), style, token).await
+            apply_typst(state, project_id, &session, &root, &manifest, template.as_ref(), style, token, gate, request)
+                .await
         }
-        EngineKind::Latex => apply_latex(state, project_id, &session, &manifest, template.as_ref(), style, token).await,
+        EngineKind::Latex => {
+            apply_latex(state, project_id, &session, &manifest, template.as_ref(), style, token, gate, request).await
+        }
     }
 }
 
@@ -728,6 +795,8 @@ async fn apply_typst(
     template: Option<&TemplateManifest>,
     style: &str,
     token: String,
+    gate: &StyleGate,
+    request: u64,
 ) -> AppResult<Applied> {
     let (new_id, new_value) = typst_target(root, style)?;
     let (template_text, template_rev) = session.text("template.typ").await?;
@@ -778,15 +847,21 @@ async fn apply_typst(
         }
     }
 
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     // The corrected MLA file lives in the project; remember its previous state
-    // so a later failure puts it back too.
+    // so a later failure puts it back too. Never overwrite an edited copy, and
+    // remember a newly created file so Undo can remove it again.
+    let mut raw_undo: Option<RawFileUndo> = None;
     let style_file_backup: Option<(std::path::PathBuf, Option<Vec<u8>>)> = if let ConfigValue::Path(p) = &new_value
         && p == MLA_PATH
     {
         let dest = root.join(MLA_PATH);
         let previous = std::fs::read(&dest).ok();
-        if previous.as_deref() != Some(MLA_CSL.as_bytes()) {
+        if previous.is_none() {
             tw_core::fsutil::write_atomic(&dest, MLA_CSL.as_bytes())?;
+            raw_undo = Some(RawFileUndo { file: MLA_PATH.to_string(), old: None, new: MLA_CSL.as_bytes().to_vec() });
         }
         Some((dest, previous))
     } else {
@@ -823,6 +898,15 @@ async fn apply_typst(
                 applied = true;
                 break;
             }
+            if !gate.is_current(request) {
+                rollback_files(
+                    session,
+                    &originals,
+                    style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref())),
+                )
+                .await;
+                return Err(AppError::cancelled());
+            }
             let byte_edits: Vec<ByteEdit> =
                 edits.iter().map(|e| ByteEdit { range: e.range.clone(), text: e.text.clone() }).collect();
             match session.apply_edits_at(&file, current_rev, byte_edits, EditOrigin::FrontMatter).await {
@@ -849,6 +933,10 @@ async fn apply_typst(
         }
     }
 
+    if !gate.is_current(request) {
+        rollback_files(session, &originals, style_file_backup.as_ref().map(|(p, b)| (p.as_path(), b.as_deref()))).await;
+        return Err(AppError::cancelled());
+    }
     // Change the style in template.typ last; retry on a concurrent edit.
     let mut template_rev = template_rev;
     let mut cfg_byte_edits = cfg_byte_edits;
@@ -901,6 +989,7 @@ async fn apply_typst(
             config: ConfigUndo::Typst { file: "template.typ".into(), old: old_value, new: new_value, schema },
             spots,
             style_file: None,
+            raw_file: raw_undo,
         },
     })
 }
@@ -1048,6 +1137,7 @@ async fn style_file_update(
     Ok(None)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn apply_latex(
     state: &AppState,
     project_id: ProjectId,
@@ -1056,6 +1146,8 @@ async fn apply_latex(
     template: Option<&TemplateManifest>,
     style: &str,
     token: String,
+    gate: &StyleGate,
+    request: u64,
 ) -> AppResult<Applied> {
     let known = citation::style_by_id(style.trim())
         .ok_or_else(|| AppError::invalid("Unknown citation style").with_detail(style.to_string()))?;
@@ -1064,23 +1156,34 @@ async fn apply_latex(
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
     let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
+
+    // Package install can take minutes. Read the old style only after it, right
+    // before the edit; and if a newer choice superseded this one, write nothing.
+    ensure_latex_style_ready(state, project_id, &known).await?;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     let settings_text = session.text_opt(&settings_path).await.unwrap_or_default();
     let (old_id, config) =
         if !settings_text.is_empty() && latex_config::parse(&settings_text).text("citation-style").is_some() {
             let doc = latex_config::parse(&settings_text);
-            let old_raw = doc.text("citation-style").unwrap_or("authoryear").trim().to_string();
+            let old_raw = doc.text("citation-style").unwrap_or("numeric").trim().to_string();
             let old_id = biblatex_id(&old_raw);
             (old_id, ConfigUndo::LatexSettings { file: settings_path, old: old_raw, new: biblatex.style.clone() })
         } else {
             let main_text = session.text(&main_path).await?.0;
-            let old_raw = latex_tools::preamble::citation_style(&main_text).unwrap_or_else(|| "authoryear".into());
-            let old_id = biblatex_id(&old_raw);
+            let old_raw = latex_tools::preamble::citation_style(&main_text);
+            let old_id = old_raw.as_deref().map(biblatex_id).unwrap_or_else(|| biblatex_id("numeric"));
             (old_id, ConfigUndo::LatexPreamble { file: main_path, old: old_raw, new: biblatex.style.clone() })
         };
-
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
     let plan = config_plan(session, &config, true).await?;
     let style_update = style_file_update(session, &known).await?;
-    ensure_latex_style_ready(state, project_id, &known).await?;
+    if !gate.is_current(request) {
+        return Err(AppError::cancelled());
+    }
 
     let mut style_orig: Vec<(String, String)> = Vec::new();
     let mut style_undo: Option<FileUndo> = None;
@@ -1131,10 +1234,24 @@ async fn apply_latex(
         }
     }
 
+    if !gate.is_current(request) {
+        rollback_files(session, &style_orig, None).await;
+        if !style_orig.is_empty() {
+            session.save(Some(TWTHESIS_FILE)).await.ok();
+        }
+        return Err(AppError::cancelled());
+    }
     if !plan.edits.is_empty() {
         let mut applied = false;
         let mut last = None;
         for attempt in 0..5 {
+            if !gate.is_current(request) {
+                rollback_files(session, &style_orig, None).await;
+                if !style_orig.is_empty() {
+                    session.save(Some(TWTHESIS_FILE)).await.ok();
+                }
+                return Err(AppError::cancelled());
+            }
             let plan_now = if attempt == 0 { plan.clone() } else { config_plan(session, &config, true).await? };
             if plan_now.edits.is_empty() {
                 applied = true;
@@ -1180,12 +1297,12 @@ async fn apply_latex(
             unrecognised: Vec::new(),
             undo_token: token,
         },
-        record: UndoRecord { project: project_id, config, spots: Vec::new(), style_file: style_undo },
+        record: UndoRecord { project: project_id, config, spots: Vec::new(), style_file: style_undo, raw_file: None },
     })
 }
 
 /// Map a biblatex `style=` value back to the canonical style id (`chicago-authordate` → `chicago-author-date`).
-fn biblatex_id(raw: &str) -> String {
+pub(crate) fn biblatex_id(raw: &str) -> String {
     if let Some(s) =
         citation::styles().into_iter().find(|s| s.biblatex.as_ref().is_some_and(|b| b.style == raw) || s.id == raw)
     {
@@ -1241,8 +1358,16 @@ async fn config_plan(session: &WriteSession, config: &ConfigUndo, forward: bool)
         }
         ConfigUndo::LatexPreamble { file, old, new } => {
             let (text, rev) = session.text(file).await?;
-            let value = if forward { new } else { old };
-            let edits = latex_tools::preamble::set_citation_style(&text, value).map_err(AppError::invalid)?;
+            let edits = if forward {
+                latex_tools::preamble::set_citation_style(&text, new).map_err(AppError::invalid)?
+            } else {
+                match old {
+                    Some(value) => {
+                        latex_tools::preamble::set_citation_style(&text, value).map_err(AppError::invalid)?
+                    }
+                    None => latex_tools::preamble::remove_citation_style(&text).map_err(AppError::invalid)?,
+                }
+            };
             Ok(PlannedConfig {
                 file: file.clone(),
                 rev,

@@ -109,6 +109,7 @@ struct FaceRecord {
     weight: u16,
     stretch: Stretch,
     path: PathBuf,
+    index: u32,
     variable: bool,
     axes: FontAxes,
 }
@@ -297,6 +298,7 @@ fn scan_db(db: &Database) -> Vec<FaceRecord> {
             weight: face.weight.0,
             stretch: face.stretch,
             path,
+            index: face.index,
             variable: axes.variable(),
             axes,
         });
@@ -492,13 +494,20 @@ fn fixed_reason(manifest: Option<&templates::TemplateManifest>, project: Option<
 }
 
 fn files_of(record: &FamilyRecord) -> FontFiles {
-    let name =
-        |role: FontRole| record.face(role).and_then(|f| f.path.file_name()).map(|n| n.to_string_lossy().into_owned());
+    let face = |role: FontRole| {
+        record.face(role).map(|f| (f.path.file_name().map(|n| n.to_string_lossy().into_owned()), f.index))
+    };
+    let (regular, bold, italic, bold_italic) =
+        (face(FontRole::Regular), face(FontRole::Bold), face(FontRole::Italic), face(FontRole::BoldItalic));
     FontFiles {
-        regular: name(FontRole::Regular),
-        bold: name(FontRole::Bold),
-        italic: name(FontRole::Italic),
-        bold_italic: name(FontRole::BoldItalic),
+        regular: regular.as_ref().and_then(|f| f.0.clone()),
+        bold: bold.as_ref().and_then(|f| f.0.clone()),
+        italic: italic.as_ref().and_then(|f| f.0.clone()),
+        bold_italic: bold_italic.as_ref().and_then(|f| f.0.clone()),
+        regular_index: regular.map(|f| f.1),
+        bold_index: bold.map(|f| f.1),
+        italic_index: italic.map(|f| f.1),
+        bold_italic_index: bold_italic.map(|f| f.1),
     }
 }
 
@@ -717,7 +726,7 @@ fn plan_from_installed(
     for role in FontRole::ALL {
         let Some(face) = record.face(role) else { continue };
         if let Some(name) = by_path.get(&face.path) {
-            set_face(&mut faces, role, name.clone());
+            set_face(&mut faces, role, name.clone(), face.index);
             continue;
         }
         let bytes = std::fs::read(&face.path).map_err(|e| {
@@ -737,7 +746,7 @@ fn plan_from_installed(
         let target = allocate_name(dir.as_deref(), &stem, &ext, &bytes, &mut reserved);
         by_path.insert(face.path.clone(), target.clone());
         files.push((target.clone(), bytes));
-        set_face(&mut faces, role, target);
+        set_face(&mut faces, role, target, face.index);
     }
     if faces.regular.is_none() {
         return Err(AppError::invalid(format!("{family} has no regular font face")));
@@ -811,6 +820,7 @@ fn face_record(face: &ParsedFace, family: &str, path: &Path, allow_variable: boo
         weight: face.weight,
         stretch: Stretch::Normal,
         path: path.to_path_buf(),
+        index: face.index,
         variable: face.variable,
         axes: face.axes.clone(),
     })
@@ -930,7 +940,7 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
         for role in FontRole::ALL {
             let Some(face) = record.face(role) else { continue };
             if let Some(name) = by_path.get(&face.path) {
-                set_face(&mut faces, role, name.clone());
+                set_face(&mut faces, role, name.clone(), face.index);
                 continue;
             }
             let face_bytes = if face.path == path {
@@ -962,7 +972,7 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
                 picked_target = Some(target.clone());
             }
             files.push((target.clone(), face_bytes));
-            set_face(&mut faces, role, target);
+            set_face(&mut faces, role, target, face.index);
         }
     }
     if faces.regular.is_none() {
@@ -989,11 +999,17 @@ fn plan_from_file(project_root: Option<&Path>, path: &Path, ext: &str, allow_var
         }
         for (i, role) in FontRole::ALL.into_iter().enumerate() {
             if picked_roles[i] {
-                set_face(&mut faces, role, target.clone());
+                let index = valid
+                    .iter()
+                    .find(|f| f.family.as_deref() == Some(family.as_str()) && role_of_parsed(f, role))
+                    .map(|f| f.index)
+                    .unwrap_or(chosen.index);
+                set_face(&mut faces, role, target.clone(), index);
             }
         }
         if faces.regular.is_none() {
             faces.regular = Some(target);
+            faces.regular_index = Some(chosen.index);
         }
     }
     Ok(make_plan(family, faces, files))
@@ -1018,12 +1034,25 @@ fn check_size_and_embed(bytes: &[u8], allow_variable: bool) -> AppResult<()> {
     Ok(())
 }
 
-fn set_face(faces: &mut FontFiles, role: FontRole, name: String) {
+fn set_face(faces: &mut FontFiles, role: FontRole, name: String, index: u32) {
+    let index = Some(index);
     match role {
-        FontRole::Regular => faces.regular = Some(name),
-        FontRole::Bold => faces.bold = Some(name),
-        FontRole::Italic => faces.italic = Some(name),
-        FontRole::BoldItalic => faces.bold_italic = Some(name),
+        FontRole::Regular => {
+            faces.regular = Some(name);
+            faces.regular_index = index;
+        }
+        FontRole::Bold => {
+            faces.bold = Some(name);
+            faces.bold_index = index;
+        }
+        FontRole::Italic => {
+            faces.italic = Some(name);
+            faces.italic_index = index;
+        }
+        FontRole::BoldItalic => {
+            faces.bold_italic = Some(name);
+            faces.bold_italic_index = index;
+        }
     }
 }
 
@@ -1165,11 +1194,18 @@ pub fn set_latex_font_faces(text: &str, family: &str, faces: &FontFiles) -> Stri
         set(&mut text, key, value.unwrap_or(""), true);
     }
     if let Some(regular) = faces.regular.as_deref() {
+        let is_collection = |name: &str| {
+            let lower = name.to_ascii_lowercase();
+            lower.ends_with(".ttc") || lower.ends_with(".otc")
+        };
         let mut opts = "Path=./fonts/".to_string();
-        for (role, value) in [
-            (FontRole::Bold, faces.bold.as_deref()),
-            (FontRole::Italic, faces.italic.as_deref()),
-            (FontRole::BoldItalic, faces.bold_italic.as_deref()),
+        if is_collection(regular) {
+            opts.push_str(&format!(", FontIndex={}", faces.regular_index.unwrap_or(0)));
+        }
+        for (role, value, index) in [
+            (FontRole::Bold, faces.bold.as_deref(), faces.bold_index),
+            (FontRole::Italic, faces.italic.as_deref(), faces.italic_index),
+            (FontRole::BoldItalic, faces.bold_italic.as_deref(), faces.bold_italic_index),
         ] {
             if let Some(value) = value {
                 let key = match role {
@@ -1179,6 +1215,15 @@ pub fn set_latex_font_faces(text: &str, family: &str, faces: &FontFiles) -> Stri
                     FontRole::Regular => continue,
                 };
                 opts.push_str(&format!(", {key}={value}"));
+                if is_collection(value) {
+                    let feature = match role {
+                        FontRole::Bold => "BoldFeatures",
+                        FontRole::Italic => "ItalicFeatures",
+                        FontRole::BoldItalic => "BoldItalicFeatures",
+                        FontRole::Regular => continue,
+                    };
+                    opts.push_str(&format!(", {feature}={{FontIndex={}}}", index.unwrap_or(0)));
+                }
             }
         }
         if !text.ends_with('\n') {
@@ -1210,6 +1255,7 @@ fn strip_font_block(text: &str) -> String {
 
 struct ParsedFace {
     family: Option<String>,
+    index: u32,
     style: DbStyle,
     weight: u16,
     restricted: bool,
@@ -1234,6 +1280,7 @@ fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
         let axes = FontAxes::of(&face);
         out.push(ParsedFace {
             family: typst_family_name(&face),
+            index,
             style,
             weight: face.weight().to_number(),
             restricted,
@@ -1594,6 +1641,30 @@ mod tests {
     }
 
     #[test]
+    fn ttc_latex_font_faces_use_each_face_index() {
+        let tmp = tempfile::tempdir().unwrap();
+        let plan = plan_body_font(
+            &[],
+            Some(tmp.path()),
+            &[],
+            fixture("TWTestCollectionAll.ttc").to_str().unwrap(),
+            false,
+            || empty(),
+        )
+        .unwrap();
+        assert_eq!(plan.faces.regular_index, Some(0));
+        assert_eq!(plan.faces.bold_index, Some(1));
+        assert_eq!(plan.faces.italic_index, Some(2));
+        assert_eq!(plan.faces.bold_italic_index, Some(3));
+        let with = set_latex_font_faces("", "TW Test Collection All", &plan.faces);
+        assert!(with.contains("FontIndex=0"), "main face index missing: {with}");
+        assert!(with.contains("BoldFeatures={FontIndex=1}"), "bold face index missing: {with}");
+        assert!(with.contains("ItalicFeatures={FontIndex=2}"), "italic face index missing: {with}");
+        assert!(with.contains("BoldItalicFeatures={FontIndex=3}"), "bold italic face index missing: {with}");
+        assert!(with.contains("BoldFont=TW-Test-Collection-All-Regular.ttc"), "{with}");
+    }
+
+    #[test]
     fn picked_ttc_copies_one_file() {
         let tmp = tempfile::tempdir().unwrap();
         let plan =
@@ -1680,8 +1751,7 @@ mod tests {
         let faces = FontFiles {
             regular: Some("TW-Test-Serif-Regular.ttf".into()),
             bold: Some("TW-Test-Serif-Bold.ttf".into()),
-            italic: None,
-            bold_italic: None,
+            ..Default::default()
         };
         let with = set_latex_font_faces(text, "TW Test Serif", &faces);
         assert!(with.contains("\\twset{body-font-family}{TW Test Serif}"), "{with}");

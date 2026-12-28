@@ -257,6 +257,54 @@ async fn lualatex_project_font_compiles_outside_the_app_and_embeds() {
     assert!(contains_font(&pdf, "TWTest"), "project font not embedded with OSFONTDIR");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lualatex_ttc_collection_uses_bold_face_index() {
+    let Some(dist) = latex_host::dist::from_env() else {
+        eprintln!("skipped: set TW_TEX_ROOT");
+        return;
+    };
+    let (_tmp, state) = app_state();
+    let mut p = params("latex-thesis", EngineKind::Latex);
+    p.template_variant = Some("master".into());
+    p.body_font = Some(fixture("TWTestCollectionAll.ttc").to_string_lossy().into_owned());
+    let summary = app_lib::services::projects::create(&state, p).await.unwrap();
+    let root = summary.path.clone();
+    let settings = std::fs::read_to_string(root.join("settings.tex")).unwrap();
+    assert!(settings.contains("FontIndex=0"), "{settings}");
+    assert!(settings.contains("BoldFeatures={FontIndex=1}"), "{settings}");
+    assert!(settings.contains("BoldFont=TW-Test-Collection-All-Regular.ttc"), "{settings}");
+    assert!(settings.contains("ItalicFeatures={FontIndex=2}"), "{settings}");
+    assert!(settings.contains("BoldItalicFeatures={FontIndex=3}"), "{settings}");
+    let chapter = root.join("chapters/01-introduction.tex");
+    let mut text = std::fs::read_to_string(&chapter).unwrap();
+    text.push_str(
+        "\n\n\\textbf{Bold face check}, \\emph{italic face check} and \\textbf{\\emph{bold italic check}}.\n",
+    );
+    std::fs::write(&chapter, text).unwrap();
+
+    let manifest = tw_core::project::read_manifest(&root).unwrap();
+    let spec = manifest.engine.latex.unwrap();
+    let main = manifest.engine.main.clone();
+    let font_dirs = app_lib::services::fonts::project_font_dirs(&state.components, &root);
+    let runner = latex_host::build::Runner::new(
+        dist,
+        root,
+        main,
+        spec,
+        Arc::new(Mutex::new(None)),
+        Arc::new(AtomicBool::new(false)),
+        Duration::from_secs(180),
+        font_dirs,
+    );
+    let outcome = runner.run(latex_host::build::Mode::Full).await.unwrap();
+    assert!(!outcome.parsed.fatal, "LaTeX failed: {:#?}", outcome.parsed);
+    let pdf = std::fs::read(outcome.pdf.expect("no PDF")).unwrap();
+    assert!(contains_font(&pdf, "TWTestCollectionAll-Regular"), "regular face missing");
+    assert!(contains_font(&pdf, "TWTestCollectionAll-Bold"), "bold face missing (wrong TTC index?)");
+    assert!(contains_font(&pdf, "TWTestCollectionAll-Italic"), "italic face missing (wrong TTC index?)");
+    assert!(contains_font(&pdf, "TWTestCollectionAll-BoldItalic"), "bold italic face missing (wrong TTC index?)");
+}
+
 /// Compile one Typst document with only the project's `fonts/` folder and
 /// return the preview PNG, the exported PDF bytes and the PDF's first page PNG.
 async fn typst_variant(

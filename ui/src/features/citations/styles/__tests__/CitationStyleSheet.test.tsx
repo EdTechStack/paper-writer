@@ -498,6 +498,31 @@ describe("CitationStyleSheet over Document Settings", () => {
     await waitFor(() => expect(lastToast()?.title).toBe("Style is back to Chicago author-date"));
   });
 
+  it("Linux distribution TeX: card and Copy Command use the distro hint", async () => {
+    setProjectsForTests([project("latex")], null);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const hint =
+      "Ubuntu or Debian: sudo apt install texlive-bibtex-extra. Fedora: sudo dnf install texlive-biblatex-apa.";
+    baseMocks({
+      frontmatter_get: () => form("authoryear"),
+      citations_hint: () => null,
+      citations_picker: () => pickerFor("latex", "authoryear"),
+      citations_set_style: () => {
+        throw { kind: "Network", message: hint, detail: "csl:own-tex" };
+      },
+    });
+    mountHost();
+    openCitationStyleSheet({ kind: "document", projectId: "p1" });
+    fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("APA could not be installed");
+    expect(alert).toHaveTextContent("sudo apt install texlive-bibtex-extra");
+    expect(alert).not.toHaveTextContent("tlmgr install");
+    fireEvent.click(screen.getByRole("button", { name: "Copy Command" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(hint));
+  });
+
   it("own TeX installation: plain card with Copy Command, chosen by code", async () => {
     setProjectsForTests([project("latex")], null);
     baseMocks({

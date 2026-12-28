@@ -114,3 +114,25 @@ async fn reveal_log_reports_a_missing_build() {
     assert_eq!(err.kind, tw_core::ErrorKind::NotFound);
     assert!(err.message.contains("build log"));
 }
+
+#[test]
+fn tlmgr_network_errors_are_offline() {
+    for detail in [
+        "TLDownload::download_file: download of https://mirror.ctan.org failed: Could not resolve host: mirror.ctan.org",
+        "tlmgr install biblatex-apa failed: curl: (6) Could not resolve host: mirror.ctan.org",
+        "Cannot connect to mirror.ctan.org: Network is unreachable",
+        "Connection timed out while downloading package",
+    ] {
+        assert!(tlmgr_error_is_offline(detail, false), "{detail}");
+    }
+    assert!(!tlmgr_error_is_offline("tlmgr install biblatex-apa failed: permission denied", false));
+}
+
+#[test]
+fn own_tex_distro_install_message_uses_apt_dnf_hint() {
+    let message = own_tex_install_message("biblatex-apa", true);
+    assert!(message.contains("sudo apt install texlive-bibtex-extra"), "{message}");
+    assert!(message.contains("sudo dnf install texlive-biblatex-apa"), "{message}");
+    assert!(!message.contains("tlmgr install"), "{message}");
+    assert!(own_tex_install_message("biblatex-apa", false).contains("tlmgr install biblatex-apa"));
+}

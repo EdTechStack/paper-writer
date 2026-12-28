@@ -1890,6 +1890,11 @@ export type FontFiles = {
 	bold: string | null,
 	italic: string | null,
 	bold_italic: string | null,
+	/**  Face index inside a `.ttc`/`.otc` collection. */
+	regular_index?: number | null,
+	bold_index?: number | null,
+	italic_index?: number | null,
+	bold_italic_index?: number | null,
 };
 
 /**  `fonts_list`: families, the fixed-font reason (if any) and sizes allowed. */
