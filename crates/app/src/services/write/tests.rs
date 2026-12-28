@@ -841,6 +841,14 @@ async fn typst_blank_uses_sections_and_word_count() {
     let o = s.outline().await.unwrap();
     assert_eq!(o.chapters.len(), 2);
     assert_eq!(o.chapters[1].title, "Second");
+
+    // Renaming a section in a Blank Typst document renames its `==` heading too.
+    let renamed = s.rename_chapter(&created.file, "Renamed Section").await.unwrap();
+    assert_eq!(renamed.chapters[1].file, "chapters/02-renamed-section.typ");
+    assert_eq!(renamed.chapters[1].title, "Renamed Section");
+    let content = std::fs::read_to_string(project.root.join("chapters/02-renamed-section.typ")).unwrap();
+    assert!(content.starts_with("== Renamed Section <ch:second>"), "{content}");
+    assert!(!project.root.join(&created.file).exists());
 }
 
 /// Issue 12 §3: a newly typed ⟦field⟧ becomes a project warning in about 60 ms,

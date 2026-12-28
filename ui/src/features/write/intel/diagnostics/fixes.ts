@@ -12,8 +12,12 @@
 import type { EditorView } from "@codemirror/view";
 import { call, commands, type FileEdit, type FixAction, type QuickFix } from "~/ipc/client";
 import { loadSettings } from "~/features/settings/store";
+import { manuscriptApi } from "../../manuscriptApi";
 import { peekDoc } from "../../docs";
-import { editorNav } from "../../seams";
+import { editorNav, openFile } from "../../seams";
+
+/** The problem a stand-alone action belongs to (lets choose-file jump there first). */
+export type FixTarget = { path: string; from: number; to: number };
 
 export type FixHost = {
   projectId: string;
@@ -104,12 +108,45 @@ async function runAction(host: FixHost, action: FixAction): Promise<void> {
   await performAction(host.projectId, action, host);
 }
 
-/** Run an action from a view-less surface (the problem list). */
-export async function runStandaloneAction(projectId: string, action: FixAction): Promise<void> {
-  await performAction(projectId, action);
+/** Put focus back into the live editor of `projectId` (after a problem-list action). */
+export function focusLiveEditor(projectId: string): boolean {
+  const api = manuscriptApi();
+  if (api && api.projectId === projectId) {
+    const v = api.view();
+    if (v) {
+      v.focus();
+      return true;
+    }
+  }
+  const f = openFile();
+  if (f && f.projectId === projectId) {
+    const v = peekDoc(projectId, f.path)?.view;
+    if (v) {
+      v.focus();
+      return true;
+    }
+  }
+  return false;
 }
 
-async function performAction(projectId: string, action: FixAction, host?: FixHost): Promise<void> {
+function anchorAt(view: EditorView, from: number): DOMRect | null {
+  try {
+    const c = view.coordsAtPos(from);
+    return c ? new DOMRect(c.left, c.top, Math.max(1, c.right - c.left), c.bottom - c.top) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Run an action from a view-less surface (the problem list). */
+export async function runStandaloneAction(projectId: string, action: FixAction, target?: FixTarget): Promise<void> {
+  await performAction(projectId, action, undefined, target);
+  // The chooser menu and the Add Paper sheet own focus themselves; everything
+  // else goes back to the editor once the problem list has closed.
+  if (action.kind !== "choose-file" && action.kind !== "add-reference") focusLiveEditor(projectId);
+}
+
+async function performAction(projectId: string, action: FixAction, host?: FixHost, target?: FixTarget): Promise<void> {
   switch (action.kind) {
     case "open-file": {
       await editorNav.open({ path: action.path, offset: action.offset ?? undefined, center: true });
@@ -120,9 +157,28 @@ async function performAction(projectId: string, action: FixAction, host?: FixHos
       if (r.ok || r.error.kind === "Conflict") await editorNav.open({ path: action.path, offset: 0 });
       return;
     }
-    case "choose-file":
-      if (host) chooseFile?.(host, action.path);
+    case "choose-file": {
+      if (host) {
+        chooseFile?.(host, action.path);
+        return;
+      }
+      if (!target || !chooseFile) return;
+      // Jump to the problem first, then hand the chooser the live editor view.
+      await editorNav.open({ path: target.path, offset: target.from, center: true, flash: true });
+      const view = await viewFor(projectId, target.path, 0);
+      if (!view) return;
+      chooseFile(
+        {
+          projectId,
+          path: target.path,
+          view,
+          range: { from: target.from, to: target.to },
+          anchor: () => anchorAt(view, target.from),
+        },
+        action.path,
+      );
       return;
+    }
     case "add-reference":
       addReference?.(projectId, action.key);
       return;

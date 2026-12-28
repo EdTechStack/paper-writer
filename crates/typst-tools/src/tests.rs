@@ -140,15 +140,22 @@ fn reorder_keeps_comments_and_unlisted() {
 
 #[test]
 fn rename_first_heading_keeps_label() {
-    let out = apply_edits(CH3, &rename_first_heading(CH3, "Retrieval *Methods* #1"));
+    let out = apply_edits(CH3, &rename_first_heading(CH3, "Retrieval *Methods* #1", 1));
     assert!(out.contains("= Retrieval \\*Methods\\* \\#1 <ch:retrieval>\n"), "{}", &out[..80]);
     assert_eq!(headings(&out)[0].text, "Retrieval *Methods* #1");
     assert_eq!(headings(&out)[0].label.as_deref(), Some("ch:retrieval"));
 
     let t = "== Sub\n= <lbl>\n";
-    let out = apply_edits(t, &rename_first_heading(t, "New"));
+    let out = apply_edits(t, &rename_first_heading(t, "New", 1));
     assert_eq!(out, "== Sub\n= New <lbl>\n");
-    assert!(rename_first_heading("no headings", "x").is_empty());
+    assert!(rename_first_heading("no headings", "x", 1).is_empty());
+
+    // Blank Typst: top-level headings are sections (`==`), not `=`.
+    let sections = "#import \"t\": *\n\n== Second <ch:second>\n\nBody.\n";
+    let out = apply_edits(sections, &rename_first_heading(sections, "Renamed Section", 2));
+    assert!(out.contains("== Renamed Section <ch:second>\n"), "{out}");
+    assert_eq!(headings(&out)[0].level, 2);
+    assert!(rename_first_heading(sections, "Renamed Section", 1).is_empty());
 }
 
 // ── Property tests: apply → reparse → expected ──────────────────────────────
@@ -234,7 +241,7 @@ proptest! {
     #[test]
     fn prop_rename_heading(title in "[ -~]{0,40}", label in proptest::option::of("[a-z]{1,8}")) {
         let src = format!("#import \"x\": *\n\n= Old title{}\n\nBody text.\n", label.as_ref().map(|l| format!(" <{l}>")).unwrap_or_default());
-        let out = apply_edits(&src, &rename_first_heading(&src, &title));
+        let out = apply_edits(&src, &rename_first_heading(&src, &title, 1));
         let h = &headings(&out)[0];
         let want = title.split_whitespace().collect::<Vec<_>>().join(" ");
         prop_assert_eq!(&h.text, &want);

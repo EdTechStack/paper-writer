@@ -189,9 +189,11 @@ impl WriteSession {
         let manifest = self.manifest()?;
         Self::chapter_index(&manifest, file)?;
         let lang = lang_of(file);
-        // 1. Heading (AST edit, keeps the label).
+        let main_text = self.text_opt(&manifest.engine.main).await.unwrap_or_default();
+        let top_level = self.top_heading_level(&manifest, lang, &main_text);
+        // 1. Heading at the document's top level (AST edit, keeps the label).
         let (text, _) = self.text(file).await?;
-        let edits = doc_tools::rename_first_heading(lang, &text, title);
+        let edits = doc_tools::rename_first_heading(lang, &text, title, top_level);
         if !edits.is_empty() {
             self.apply_edits(file, edits, EditOrigin::Outline).await?;
         }

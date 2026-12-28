@@ -92,7 +92,7 @@ fn typst_include_edits() {
 
 #[test]
 fn typst_heading_rename_text_escape_prose() {
-    let edits = rename_first_heading(Lang::Typst, TYPST, "Introduction");
+    let edits = rename_first_heading(Lang::Typst, TYPST, "Introduction", 1);
     let text = apply_edits(TYPST, &edits);
     assert!(text.starts_with("= Introduction <ch:intro>"), "{text}");
 
@@ -172,7 +172,7 @@ fn latex_include_edits() {
 
 #[test]
 fn latex_heading_rename_text_escape_prose() {
-    let edits = rename_first_heading(Lang::Latex, LATEX, "Introduction");
+    let edits = rename_first_heading(Lang::Latex, LATEX, "Introduction", 1);
     assert!(apply_edits(LATEX, &edits).contains("\\section{Introduction}"));
     assert_eq!(plain_text(Lang::Latex, "Hello \\emph{world}"), "Hello world");
     assert_eq!(escape_text(Lang::Latex, "50% & more"), "50\\% \\& more");
