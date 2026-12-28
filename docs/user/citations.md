@@ -8,6 +8,8 @@ readingTime: 4
 
 Paper Writer keeps your citations tied to your library. Each paper has a cite key, `refs.bib` stays in sync automatically, and the **Citations** view shows what is missing before you submit.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Cite a paper
 
 In **Manuscript**, type `@` and the first letters of an author, title or key. A list of papers from your library appears.
@@ -27,7 +29,7 @@ New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernath
 
 Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
 
-You can change the default pattern and keep refs.bib in sync in **Settings › All projects › Citations & library**. **Citation autocomplete** and **Show cite key under paper titles** are under **Settings › All projects › Editor**. The citation style for new projects is under **Settings › All projects › New projects**.
+You can change the default pattern and keep refs.bib in sync in **Settings › Citations & library**. **Citation autocomplete** and **Show cite key under paper titles** are under **Settings › Editor**. The citation style for new projects is under **Settings › New projects**.
 
 ## refs.bib stays in sync
 

@@ -3,13 +3,13 @@ import { Button } from "~/components/Button";
 import { Popover } from "~/components/Popover";
 import { t } from "~/i18n";
 import type { Command } from "~/shell/keyboardMap";
-import { plainLabel } from "./model";
+import { joinNames } from "./model";
 import s from "./shortcuts.module.css";
 
 export type ReplacePromptProps = {
   anchor: HTMLElement;
   command: Command;
-  other: Command;
+  others: Command[];
   keysLabel: string;
   willLoseAll: boolean;
   onReplace: () => void;
@@ -18,15 +18,18 @@ export type ReplacePromptProps = {
 };
 
 export function ReplacePrompt(props: ReplacePromptProps) {
+  const names = () => joinNames(props.others.map((other) => other.label));
   const title = () =>
     t("shortcuts.replace.title", {
       keys: props.keysLabel,
-      name: plainLabel(props.other.label),
+      name: names(),
     });
-  const body = () =>
-    props.willLoseAll
-      ? t("shortcuts.replace.bodyNoShortcut", { name: plainLabel(props.other.label) })
-      : t("shortcuts.replace.bodyLose", { name: plainLabel(props.other.label) });
+  const body = () => {
+    if (!props.willLoseAll) return t("shortcuts.replace.bodyLose", { name: names() });
+    return props.others.length > 1
+      ? t("shortcuts.replace.bodyNoShortcutMany", { names: names() })
+      : t("shortcuts.replace.bodyNoShortcut", { name: names() });
+  };
 
   return (
     <Popover

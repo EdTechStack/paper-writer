@@ -9,7 +9,9 @@ import { settings } from "~/shell/slots";
 import { registerAction } from "~/shell/actions";
 import { setProjectNav } from "~/shell/projectNav";
 import { router } from "~/shell/router";
+import { projectById } from "~/shell/stores";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
+import { openProjectSetup } from "~/features/projects/actions";
 import { AccountPane } from "./panes/Account";
 import { GeneralPane } from "./panes/General";
 import { NewProjectsPane } from "./panes/NewProjects";
@@ -42,7 +44,11 @@ export { SPane, SRow, SSection, SBlock } from "./SettingsSearch";
 settings.register(SettingsPanel);
 // Issue 13: "Project Settings…" works only while a project is open; without one it does nothing.
 registerAction("project.settings", () => {
-  if (openProjectId()) settings.open("project");
+  const pid = openProjectId();
+  if (!pid) return;
+  const p = projectById(pid);
+  if (p?.read_only) void openProjectSetup(p.id, p.path);
+  else settings.open("project");
 });
 // The Mac File menu greys the item out on All Projects (the PC menu and ⌘K do the same in UI).
 createRoot(() => {

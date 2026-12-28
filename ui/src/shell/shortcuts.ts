@@ -31,6 +31,7 @@ type Effective = {
 type EffectiveAll = Record<string, Effective>;
 
 const platformKey: Platform = platform;
+const PLACES: readonly CommandPlace[] = ["everywhere", "editor", "notes", "reader", "history"];
 
 /** True inside the Tauri webview (checked at call time: tests install their mock later). */
 const hasTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -165,6 +166,7 @@ const [displacedStore, setDisplacedStore] = createStore<Record<string, boolean>>
 export const SHORTCUTS: Record<string, string | undefined> = labelsStore;
 
 let effectiveNow: EffectiveAll = first.effective;
+let matchIndex = buildIndex(first.effective);
 const listeners = new Set<() => void>();
 export function onShortcutChange(fn: () => void): () => void {
   listeners.add(fn);
@@ -180,6 +182,41 @@ export function effectiveKeys(id: string): readonly string[] {
 export function effectiveTexts(id: string): readonly string[] {
   const e = effectiveNow[id];
   return e ? [...e.keys, ...(e.outside ?? [])] : [];
+}
+
+// ── Match index (built only when the store changes) ──────────────────────────
+type MatchEntry = { id: string; combo: ParsedCombo; order: number; outside: boolean };
+type PlaceIndex = { chars: Map<string, MatchEntry[]>; codes: Map<string, MatchEntry[]> };
+
+function addEntry(map: Map<string, MatchEntry[]>, trigger: string, entry: MatchEntry) {
+  const list = map.get(trigger);
+  if (list) list.push(entry);
+  else map.set(trigger, [entry]);
+}
+
+function buildIndex(effective: EffectiveAll): Record<CommandPlace, PlaceIndex> {
+  const out = {} as Record<CommandPlace, PlaceIndex>;
+  for (const place of PLACES) out[place] = { chars: new Map(), codes: new Map() };
+  let order = 0;
+  for (const cmd of CHANGEABLE) {
+    const eff = effective[cmd.id];
+    if (!eff || eff.displaced) continue;
+    const combos: Array<[ParsedCombo, boolean]> = [
+      ...eff.combos.map((combo) => [combo, false] as [ParsedCombo, boolean]),
+      ...eff.outsideCombos.map((combo) => [combo, true] as [ParsedCombo, boolean]),
+    ];
+    for (const [combo, outside] of combos) {
+      order++;
+      const entry: MatchEntry = { id: cmd.id, combo, order, outside };
+      for (const place of PLACES) {
+        if (!runsAt(cmd.place, place)) continue;
+        const index = out[place];
+        if (combo.code !== undefined) addEntry(index.codes, combo.code, entry);
+        if (combo.key !== undefined) addEntry(index.chars, combo.key, entry);
+      }
+    }
+  }
+  return out;
 }
 
 function primary(id: string): string | undefined {
@@ -293,6 +330,7 @@ function syncMenu() {
 
 function replace(next: ReturnType<typeof compute>) {
   effectiveNow = next.effective;
+  matchIndex = buildIndex(next.effective);
   setChangesStore(produce((cur) => {
     for (const k of Object.keys(cur)) delete cur[k];
     for (const [k, v] of Object.entries(next.changes)) cur[k] = [...v];
@@ -450,18 +488,24 @@ export function isDisplaced(id: string): boolean {
   return !!displacedStore[id];
 }
 
-/** The changeable command using these keys in a place that meets `place`. */
-export function usedBy(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command | undefined {
+/** Every changeable command using these keys in a place that meets `place`, in COMMANDS order. */
+export function usedByAll(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command[] {
   const wanted = normalizeKeys(asArray(keys));
-  if (!wanted.length) return undefined;
+  if (!wanted.length) return [];
+  const out: Command[] = [];
   for (const cmd of CHANGEABLE) {
     if (cmd.id === exceptId || !placesMeet(cmd.place, place)) continue;
     const e = effectiveNow[cmd.id];
     if (!e) continue;
     const own = [...e.keys, ...(e.outside ?? [])];
-    if (wanted.some((k) => own.includes(k))) return cmd;
+    if (wanted.some((k) => own.includes(k))) out.push(cmd);
   }
-  return undefined;
+  return out;
+}
+
+/** The first changeable command using these keys in a place that meets `place`. */
+export function usedBy(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command | undefined {
+  return usedByAll(keys, place, exceptId)[0];
 }
 
 export type RefusalReason =
@@ -621,21 +665,32 @@ function comboMatches(c: NonNullable<ReturnType<typeof parseKeyText>>, e: KeyLik
 export function matchCommand(e: KeyLike, place: CommandPlace): Command["id"] | undefined {
   if (pausedDepth > 0 || e.defaultPrevented) return undefined;
   if (isAltGr(e)) return undefined;
+  const index = matchIndex[place];
   const char = producedChar(e);
-  for (const cmd of CHANGEABLE) {
-    if (!runsAt(cmd.place, place)) continue;
-    const eff = effectiveNow[cmd.id];
-    if (!eff || eff.displaced) continue;
-    for (const combo of eff.combos) {
-      if (comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
-    }
-    if (eff.outsideCombos.length && !isTextTarget(e.target)) {
-      for (const combo of eff.outsideCombos) {
-        if (comboMatches(combo, e, char, cmd.exactCtrl)) return cmd.id;
+  const byChar = char !== undefined ? index.chars.get(char) : undefined;
+  const byCode = e.code !== undefined ? index.codes.get(e.code) : undefined;
+  if (!byChar && !byCode) return undefined;
+  let best: MatchEntry | undefined;
+  let targetChecked = false;
+  let textTarget = false;
+  const consider = (list: readonly MatchEntry[] | undefined) => {
+    if (!list) return;
+    for (const entry of list) {
+      if (best && entry.order >= best.order) continue;
+      if (entry.outside) {
+        if (!targetChecked) {
+          targetChecked = true;
+          textTarget = isTextTarget(e.target);
+        }
+        if (textTarget) continue;
       }
+      const cmd = COMMAND_BY_ID.get(entry.id);
+      if (cmd && comboMatches(entry.combo, e, char, cmd.exactCtrl)) best = entry;
     }
-  }
-  return undefined;
+  };
+  consider(byChar);
+  consider(byCode);
+  return best?.id;
 }
 
 /** The old global matcher: the command a keydown triggers in the shell (or anywhere global). */

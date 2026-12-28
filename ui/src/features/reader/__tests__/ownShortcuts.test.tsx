@@ -6,7 +6,7 @@ import { clearMocks, mockCommands } from "~/ipc/mock";
 import { COMMAND_BY_ID } from "~/shell/keyboardMap";
 import { isMac } from "~/lib/platform";
 import { pauseShortcuts, resetShortcut, resetShortcutsForTests, setShortcut, SHORTCUTS } from "~/shell/shortcuts";
-import { installKeyboard } from "~/shell/actions";
+import { dispatch, hasHandler, installKeyboard } from "~/shell/actions";
 import { router } from "~/shell/router";
 import { activeReader, openPapers, saveView } from "../api";
 import { stepZoom } from "../geometry";
@@ -410,6 +410,85 @@ describe("reader shortcuts from the map", () => {
     pressKey(document.body, "mod+=");
     expect(state().zoom()).toBe(1);
     resume();
+    r.unmount();
+  });
+
+  it("pill fixed keys (Backspace, Delete, Esc) need the plain key; own shortcuts keep modifiers", async () => {
+    mockCommands({ shortcuts_set: () => ({}), menu_set_shortcuts: () => null });
+    const quote = vi.fn();
+    const remove = vi.fn(async () => true);
+    const [list] = createSignal<HighlightDto[]>([highlight()]);
+    const state = createReaderState({ page: 0, tool: "highlight" });
+    state.setSelected("h1");
+    const store = {
+      highlights: () => ({ data: list(), loading: false, error: null }),
+      updateHighlight: async () => highlight(),
+      deleteHighlight: remove,
+      createHighlight: async () => null,
+    } as unknown as PaperStore;
+    const r = render(() => (
+      <PdfView store={store} doc={doc()} state={state} variant="reader" initialPage={0} quoteLabel="Quote" onQuote={quote} />
+    ));
+    // With Command, Control or Option held, Backspace/Delete/Esc do nothing.
+    for (const mod of isMac ? ["mod+backspace", "ctrl+delete", "alt+escape"] : ["mod+backspace", "alt+delete", "mod+escape"]) {
+      const e = pressKey(document.body, mod);
+      expect(e.defaultPrevented, mod).toBe(false);
+    }
+    expect(remove).not.toHaveBeenCalled();
+    expect(state.selected()).toBe("h1");
+    // The plain keys still work.
+    pressKey(document.body, "backspace");
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(state.selected()).toBeNull();
+    state.setSelected("h1");
+    pressKey(document.body, "escape");
+    expect(state.selected()).toBeNull();
+    // A user shortcut with modifiers still runs.
+    state.setSelected("h1");
+    await setShortcut("reader.note", FREE);
+    const e = pressKey(document.body, FREE);
+    expect(e.defaultPrevented).toBe(true);
+    expect(state.editing()).toBe("h1");
+    await resetShortcut("reader.note");
+    r.unmount();
+  });
+
+  it("ReaderView: zoom actions are registered only while the paper shows", async () => {
+    mockCommands({
+      shortcuts_set: () => ({}),
+      menu_set_shortcuts: () => null,
+      reader_open: (a) => ({ ...doc(), citekey: a.citekey, pages: [], page_count: 0 }),
+      library_paper: (a) => paperDetail(a.citekey as string),
+      highlights_list: () => [],
+      reading_progress: () => null,
+      outline_get: () => ({ total_words: 0, parts_before: [], parts_after: [], top_level: 1, chapters: [] }),
+    });
+    saveView("k1", { page: 0, zoom: 1 });
+    openPapers("p1", ["k1"]);
+    router.navigate({ kind: "reader", projectId: "p1", citekey: "k1", mode: "highlights" }, { replace: true });
+    const r = render(() => <ReaderView route={router.current()} />);
+    await vi.waitFor(() => expect(activeReader?.citekey).toBe("k1"));
+    const state = () => activeReader!.state;
+    await vi.waitFor(() => expect(state().page()).toBe(0));
+    expect(state().zoom()).toBe(1);
+    expect(hasHandler("view.zoom-in")).toBe(false);
+    expect(hasHandler("view.zoom-out")).toBe(false);
+    expect(hasHandler("view.zoom-reset")).toBe(false);
+    dispatch("view.zoom-in");
+    pressKey(document.body, "mod+=");
+    expect(state().zoom()).toBe(1);
+
+    router.navigate({ kind: "reader", projectId: "p1", citekey: "k1", mode: "paper" }, { replace: true });
+    await vi.waitFor(() => expect(hasHandler("view.zoom-in")).toBe(true));
+    dispatch("view.zoom-in");
+    expect(state().zoom()).toBe(stepZoom(1, 1));
+
+    router.navigate({ kind: "reader", projectId: "p1", citekey: "k1", mode: "highlights" }, { replace: true });
+    await vi.waitFor(() => expect(hasHandler("view.zoom-in")).toBe(false));
+    const zoomed = state().zoom();
+    dispatch("view.zoom-out");
+    pressKey(document.body, "mod+-");
+    expect(state().zoom()).toBe(zoomed);
     r.unmount();
   });
 

@@ -66,7 +66,7 @@ registerScreen("20C", {
           commandId: "library.add-paper",
           keys: ["mod+e"],
           keysLabel: label(["mod+e"]),
-          otherId: "export.pdf",
+          otherIds: ["export.pdf"],
           fromRecording: true,
           anchor: null,
           prepared: true,

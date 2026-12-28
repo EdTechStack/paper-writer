@@ -286,6 +286,13 @@ export function plainLabel(label: string): string {
   return label.replace(/…$/, "");
 }
 
+/** "Bold", "Bold and Note", "Bold, Note and Quote". */
+export function joinNames(labels: readonly string[]): string {
+  const names = labels.map(plainLabel);
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 export function commandById(id: string): Command | undefined {
   return COMMAND_BY_ID.get(id);
 }

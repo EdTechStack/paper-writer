@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { COMMANDS } from "~/shell/keyboardMap";
-import { parseKeyText } from "~/shell/keyText";
+import { keyTextOf, parseKeyText } from "~/shell/keyText";
 import type { KeyboardLayout } from "~/ipc/client";
 import {
   KEY_METRICS_NARROW,
   KEY_METRICS_WIDE,
+  altTableFor,
   buildKeyboard,
   keyGeometry,
   keyTextForLayerKey,
@@ -12,6 +13,7 @@ import {
   makeMods,
   placementReason,
   resolveKeyText,
+  type KeyModel,
   type KeyboardModel,
   type Mods,
 } from "../keyboardModel";
@@ -26,6 +28,48 @@ import {
 import { DE_ISO, FR_ISO, US_ANSI } from "./testLayouts";
 
 const modsKeyText = (m: Mods) => ["mod", "ctrl", "alt", "shift"].filter((t) => m[t as keyof Mods]).join("+");
+
+/** The key a real press produces for this drawn key at this layer (layout sign + Option layer). */
+function layerEventKey(key: KeyModel, mods: Mods, kb: KeyboardModel): { key: string; code: string } {
+  if (key.code === "Space") return { key: " ", code: "Space" };
+  if (key.layoutKey) {
+    const lk = key.layoutKey;
+    let ch = mods.shift ? lk.shifted : lk.label;
+    const entry = altTableFor(kb.family)[lk.code];
+    if (mods.alt && entry) {
+      if (mods.shift && entry.altShift) ch = entry.altShift;
+      else if (entry.alt) ch = entry.alt;
+    }
+    return { key: ch, code: lk.code };
+  }
+  const id = key.id;
+  if (id.startsWith("fixed:F")) {
+    const f = id.slice("fixed:".length);
+    return { key: f, code: f };
+  }
+  const named: Record<string, string> = {
+    "fixed:esc": "Escape",
+    "fixed:tab": "Tab",
+    "fixed:return": "Enter",
+    "fixed:bksp": "Backspace",
+    "fixed:del": "Delete",
+    "fixed:left": "ArrowLeft",
+    "fixed:right": "ArrowRight",
+    "fixed:up": "ArrowUp",
+    "fixed:down": "ArrowDown",
+  };
+  if (named[id]) return { key: named[id], code: named[id] };
+  if (key.kind === "modifier") {
+    const code = key.modifierCode ?? "ShiftLeft";
+    return { key: code.replace(/(Left|Right)$/, ""), code };
+  }
+  if (id === "fixed:caps") return { key: "CapsLock", code: "CapsLock" };
+  if (id === "fixed:fn") return { key: "Fn", code: "Fn" };
+  if (id === "fixed:win") return { key: "Meta", code: "MetaLeft" };
+  if (id === "fixed:altgr") return { key: "AltGraph", code: "AltRight" };
+  if (id === "fixed:menu") return { key: "ContextMenu", code: "ContextMenu" };
+  return { key: "Power", code: "Power" };
+}
 
 function expectPlacement(kb: KeyboardModel, text: string, keyId: string, mods: string) {
   const p = resolveKeyText(text, kb);
@@ -167,6 +211,35 @@ describe("keyboard picture placement", () => {
     expect(placementReason("mod+home", kb)).toMatch(/Home/);
     expect(resolveKeyText("mod+ü", kb)).toBeNull();
     expect(placementReason("mod+ü", kb)).toMatch(/print/);
+  });
+
+  it("the layer key text equals keyTextOf for every drawn key and every modifier layer", () => {
+    const layers: Mods[] = [];
+    for (const mod of [false, true])
+      for (const ctrl of [false, true])
+        for (const alt of [false, true])
+          for (const shift of [false, true]) layers.push(makeMods({ mod, ctrl, alt, shift }));
+    for (const layout of [US_ANSI, DE_ISO, FR_ISO]) {
+      const kb = buildKeyboard(layout);
+      for (const key of kb.keys) {
+        for (const mods of layers) {
+          const ev = layerEventKey(key, mods, kb);
+          const expected = keyTextOf({
+            key: ev.key,
+            code: ev.code,
+            metaKey: mods.mod,
+            ctrlKey: mods.ctrl,
+            altKey: mods.alt,
+            shiftKey: mods.shift,
+            getModifierState: () => false,
+          });
+          expect(
+            keyTextForLayerKey(key, mods, kb),
+            `${layout.shape} ${key.id} ${modsKeyText(mods) || "none"} key=${JSON.stringify(ev.key)}`,
+          ).toBe(expected);
+        }
+      }
+    }
   });
 
   it("builds the layer key text and the printed sign back from the layout", () => {

@@ -750,6 +750,35 @@ mod mac {
         with_source(None, layout_from_source).flatten()
     }
 
+    /// Physical key (virtual key code), Shift and Option needed to type `ch` on this keyboard.
+    pub(super) fn char_key(ch: char) -> Option<(u16, bool, bool)> {
+        let target = ch.to_string();
+        with_source(None, |source| unsafe {
+            let data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData);
+            if data.is_null() {
+                return None;
+            }
+            let bytes = CFDataGetBytePtr(data);
+            if bytes.is_null() {
+                return None;
+            }
+            let layout = bytes.cast::<UCKeyboardLayout>();
+            let kbd_type = LMGetKbdType();
+            for code in key_codes(KeyboardShape::Iso) {
+                let Some(vk) = super::mac_virtual_code(code) else { continue };
+                for (mask, shift, option) in
+                    [(0u32, false, false), (0x02, true, false), (0x08, false, true), (0x0A, true, true)]
+                {
+                    if translate(layout, vk, mask, kbd_type) == target {
+                        return Some((vk, shift, option));
+                    }
+                }
+            }
+            None
+        })
+        .flatten()
+    }
+
     #[cfg(test)]
     pub(super) fn layout_by_id(id: &str) -> Option<KeyboardLayout> {
         with_source(Some(id), layout_from_source).flatten()
@@ -907,6 +936,12 @@ fn system_layout() -> KeyboardLayout {
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn system_layout() -> KeyboardLayout {
     fallback_layout()
+}
+
+/// Physical key, Shift and Option that type `ch` on this Mac's current layout (test hook).
+#[cfg(target_os = "macos")]
+pub(crate) fn system_char_key(ch: char) -> Option<(u16, bool, bool)> {
+    mac::char_key(ch)
 }
 
 /// The real layout of this computer, asked on the main thread. Falls back to US labels.
@@ -1137,6 +1172,16 @@ mod tests {
         assert_eq!(label(&layout, "KeyZ"), Some(("y", "Y")));
         assert_eq!(label(&layout, "BracketLeft"), Some(("ü", "Ü")));
         assert_eq!(label(&layout, "Equal").map(|(a, _)| a), Some("´"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_char_key_finds_printable_keys_of_the_system_layout() {
+        for ch in ['a', 'z', '1', ','] {
+            assert!(mac::char_key(ch).is_some(), "no physical key for {ch}");
+        }
+        // Letters follow the printed sign on a QWERTZ layout too: both y and z exist.
+        assert!(mac::char_key('y').is_some() && mac::char_key('z').is_some());
     }
 
     #[cfg(target_os = "macos")]

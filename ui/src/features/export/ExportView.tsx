@@ -22,7 +22,7 @@ import type { Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { now, projectById } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
-import { SHORTCUTS } from "~/shell/shortcuts";
+import { SHORTCUTS, withShortcut } from "~/shell/shortcuts";
 import {
   budgetFill,
   budgetMeta,
@@ -137,6 +137,12 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
     ),
   );
 
+  const exportButtonLabel = () => {
+    const format = selected()?.format;
+    const base = exportLabel(format);
+    return format === "pdf" || format === "pdf-a" ? withShortcut(base, "export.pdf") : base;
+  };
+
   const exportNow = () => {
     const p = selected();
     if (!p || blocked(p)) return;
@@ -210,6 +216,7 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
             </Show>
           </span>
           <Button
+            label={exportButtonLabel()}
             icon={runningCount(props.projectId) > 0 ? <Spinner size={12} tone="onAccent" /> : <ExportSmall />}
             disabled={!selected() || !!blocked(selected())}
             onClick={exportNow}

@@ -14,6 +14,7 @@ import { router } from "~/shell/router";
 import { setBootstrapForTests, setProjectsForTests } from "~/shell/stores";
 import { SettingsPanel } from "../SettingsPanel";
 import { NewProjectsPane } from "../panes/NewProjects";
+import { EditorPane } from "../panes/Editor";
 import { DueCalendar, ProjectPane } from "../panes/Project";
 import { ProjectWritingPane, latexCompilerHint, writingPageReady } from "../panes/ProjectWriting";
 import {
@@ -330,6 +331,40 @@ describe("This project pages (20I–20K)", () => {
     expect(projectSettingsOf("p2")?.field).toBe("Design");
     expect(projectSettingsOf("p1")?.status).toBe("submitted");
     expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Design");
+  });
+
+  it("New projects warns about a cloud folder and explains the default folder", async () => {
+    const settings: Settings = {
+      ...structuredClone(SETTINGS),
+      general: { ...structuredClone(SETTINGS.general), default_project_location: "/Users/lena/Dropbox/Thesis" },
+    };
+    resetSettingsStoreForTests(structuredClone(settings), { ...PROFILE });
+    resetProjectSettingsForTests();
+    setBootstrapForTests(bootstrapFixture({ settings: structuredClone(settings), profile: { ...PROFILE } }));
+    setProjectsForTests([projA, projB], COUNTS);
+    install({ settings: structuredClone(settings) });
+    const first = render(() => <NewProjectsPane />);
+    expect(
+      await screen.findByText("This folder is in Dropbox. Live sync can damage the version history of your projects."),
+    ).toBeInTheDocument();
+    first.unmount();
+
+    seed();
+    install();
+    const second = render(() => <NewProjectsPane />);
+    expect(await screen.findByText("New projects are created in ~/Thesis.")).toBeInTheDocument();
+    expect(screen.getByText("Used for new projects. Each project can override it in Document Settings.")).toBeInTheDocument();
+    second.unmount();
+  });
+
+  it("Editor restores the wrap, live preview and spell-check hints", async () => {
+    seed();
+    install();
+    const first = render(() => <EditorPane />);
+    expect(await screen.findByText("Soft-wraps at the pane edge — the .typ source is never changed.")).toBeInTheDocument();
+    expect(screen.getByText("When the PDF preview recompiles.")).toBeInTheDocument();
+    expect(screen.getByText("Skips math, code and cite keys.")).toBeInTheDocument();
+    first.unmount();
   });
 
   it("a general page never calls the project command and a project page never calls settings_update", async () => {

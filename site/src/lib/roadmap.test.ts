@@ -225,11 +225,17 @@ describe("parseRoadmap · real ROADMAP.md", () => {
     ]);
     expect(
       roadmap.stages.map((stage) => stage.groups.reduce((count, group) => count + group.items.length, 0)),
-    ).toEqual([1, 5, 4, 10, 3, 9]);
+    ).toEqual([2, 4, 4, 10, 3, 9]);
 
     const works = roadmap.stages[0]!;
-    expect(works.groups[0]!.items.map((item) => item.name)).toEqual(["Finishing touches"]);
-    expect(works.groups[0]!.items.map((item) => item.id)).toEqual(["finishing-touches"]);
+    expect(works.groups[0]!.items.map((item) => item.name)).toEqual([
+      "Finishing touches",
+      "Your own shortcuts and clearer Settings",
+    ]);
+    expect(works.groups[0]!.items.map((item) => item.id)).toEqual([
+      "finishing-touches",
+      "your-own-shortcuts-and-clearer-settings",
+    ]);
     expect(works.groups[0]!.items.every((item) => item.tag === "in progress")).toBe(true);
 
     const ai = roadmap.stages[3]!;

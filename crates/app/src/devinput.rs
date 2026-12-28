@@ -37,9 +37,10 @@ pub fn drag(app: &AppHandle, points: Vec<[f64; 2]>, alt: bool) -> Result<(), Str
     Ok(())
 }
 
-/// One real key press (macOS `NSEvent`) posted to the main window through
-/// `NSApplication::sendEvent`, so the menu behaves like a user's keyboard. The text is
-/// either a key chord (`mod+e`, `mod+shift+e`, `alt+left`) or plain typed characters.
+/// One real key press (a CoreGraphics keyboard event turned into `NSEvent`) posted to the
+/// main window through `NSApplication::sendEvent`, so the menu and WebKit behave like a
+/// user's keyboard on the current layout. The text is either a key chord (`mod+e`,
+/// `mod+shift+e`, `alt+left`) or plain typed characters.
 pub fn key(app: &AppHandle, text: &str) -> Result<(), String> {
     let window = app.get_webview_window("main").ok_or("no main window")?;
     let (tx, rx) = std::sync::mpsc::channel();
@@ -227,9 +228,22 @@ fn post(_wv: &tauri::webview::PlatformWebview, _p: [f64; 2], _phase: Phase, _alt
 }
 
 #[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGEventCreateKeyboardEvent(
+        source: *mut std::ffi::c_void,
+        virtual_key: u16,
+        key_down: bool,
+    ) -> *mut std::ffi::c_void;
+    fn CGEventSetFlags(event: *mut std::ffi::c_void, flags: u64);
+    fn CGEventKeyboardSetUnicodeString(event: *mut std::ffi::c_void, length: usize, string: *const u16);
+    fn CFRelease(value: *const std::ffi::c_void);
+}
+
+#[cfg(target_os = "macos")]
 fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), String> {
-    use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSView, NSWindow};
-    use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
+    use objc2::rc::Retained;
+    use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSView, NSWindow};
     use objc2_web_kit::WKWebView;
     use tw_core::settings::{KeyToken, parse_key_text};
 
@@ -260,13 +274,35 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
         }
     }
 
+    /// The virtual key code on this Mac's layout, plus the modifiers the layout needs to
+    /// type the character (Shift, Option). The system layout decides: ABC-QWERTZ puts `/` on
+    /// Shift+7 and `[` on Option+5, not on the US keys.
+    fn layout_key(c: char) -> Option<(u16, NSEventModifierFlags)> {
+        let (vk, shift, option) = crate::keyboard_layout::system_char_key(c)?;
+        let mut flags = NSEventModifierFlags::empty();
+        if shift {
+            flags |= NSEventModifierFlags::Shift;
+        }
+        if option {
+            flags |= NSEventModifierFlags::Option;
+        }
+        Some((vk, flags))
+    }
+
     fn parse_press(text: &str) -> Result<(String, String, u16, NSEventModifierFlags), String> {
         let chord = match parse_key_text(text) {
             Ok(chord) => chord,
             Err(e) if text.contains('+') => return Err(e),
             Err(_) => {
+                let mut flags = NSEventModifierFlags::empty();
+                if let Some(c) = text.chars().next().filter(|_| text.chars().count() == 1)
+                    && let Some((vk, extra)) = layout_key(c)
+                {
+                    flags |= extra;
+                    return Ok((text.to_string(), text.to_string(), vk, flags));
+                }
                 let code = key_code(text).ok_or_else(|| format!("no key code for `{text}`"))?;
-                return Ok((text.to_string(), text.to_string(), code, NSEventModifierFlags::empty()));
+                return Ok((text.to_string(), text.to_string(), code, flags));
             }
         };
         let mut flags = NSEventModifierFlags::empty();
@@ -284,9 +320,35 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
         }
         let (chars, code) = match &chord.key {
             KeyToken::Char(c) => {
-                let c = if chord.mods.shift { shifted_char(*c) } else { *c };
+                // Digits follow the physical key (never the shifted sign); letters and signs
+                // follow what the layout prints.
+                let original = *c;
+                let layout = if original.is_ascii_digit() {
+                    None
+                } else {
+                    let lookup = if original.is_ascii_alphabetic() {
+                        original.to_ascii_lowercase()
+                    } else if chord.mods.shift {
+                        shifted_char(original)
+                    } else {
+                        original
+                    };
+                    let found = layout_key(lookup);
+                    if let Some((_, extra)) = found {
+                        flags |= extra;
+                    }
+                    found
+                };
+                let c = if chord.mods.shift { shifted_char(original) } else { original };
                 let c = if chord.mods.shift && c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c };
-                let code = key_code(&c.to_string()).or_else(|| key_code(&c.to_ascii_lowercase().to_string()));
+                let code = if original.is_ascii_digit() {
+                    key_code(&original.to_string())
+                } else {
+                    layout
+                        .map(|(vk, _)| vk)
+                        .or_else(|| key_code(&c.to_string()))
+                        .or_else(|| key_code(&c.to_ascii_lowercase().to_string()))
+                };
                 (c.to_string(), code)
             }
             KeyToken::Named(name) => {
@@ -305,12 +367,11 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
         Ok((chars.clone(), chars, code, flags))
     }
 
-    let (chars, ignoring, code, flags) = parse_press(text)?;
+    let (chars, _ignoring, code, flags) = parse_press(text)?;
     unsafe {
         let wk: &WKWebView = &*(wv.inner() as *const WKWebView);
         let window: &NSWindow = &*(wv.ns_window() as *const NSWindow);
-        let view: &NSView = wk;
-        let _ = view;
+        let _: &NSView = wk;
         let mtm = objc2::MainThreadMarker::new().ok_or("not on the main thread")?;
         let nsapp = NSApplication::sharedApplication(mtm);
         if !window.isKeyWindow() {
@@ -318,22 +379,21 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
             nsapp.activateIgnoringOtherApps(true);
             window.makeKeyAndOrderFront(None);
         }
-        let chars = NSString::from_str(&chars);
-        let ignoring = NSString::from_str(&ignoring);
-        for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
-            let ev = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
-                kind,
-                NSPoint::new(0.0, 0.0),
-                flags,
-                NSProcessInfo::processInfo().systemUptime(),
-                window.windowNumber(),
-                None,
-                &chars,
-                &ignoring,
-                false,
-                code,
-            )
-            .ok_or("NSEvent creation failed")?;
+        // Build the event from CoreGraphics so it carries the real characters, ignoring modifiers
+        // and flag bits a hardware key sends (menu key equivalents match it like a user's key).
+        for key_down in [true, false] {
+            let cg = CGEventCreateKeyboardEvent(std::ptr::null_mut(), code, key_down);
+            if cg.is_null() {
+                return Err("CGEvent creation failed".into());
+            }
+            CGEventSetFlags(cg, flags.bits() as u64);
+            if !chars.is_empty() {
+                let utf16: Vec<u16> = chars.encode_utf16().collect();
+                CGEventKeyboardSetUnicodeString(cg, utf16.len(), utf16.as_ptr());
+            }
+            let ev: Option<Retained<NSEvent>> = objc2::msg_send![objc2::class!(NSEvent), eventWithCGEvent: cg];
+            CFRelease(cg);
+            let ev = ev.ok_or("NSEvent creation failed")?;
             nsapp.sendEvent(&ev);
         }
     }

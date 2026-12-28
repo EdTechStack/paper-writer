@@ -6,8 +6,8 @@ import { Check, Doc, DocumentSettings, GridMenu, Plus } from "~/design/icons";
 import type { ProjectSummary } from "~/ipc/client";
 import { SHORTCUTS } from "~/shell/shortcuts";
 import { router } from "~/shell/router";
-import { now, projects } from "~/shell/stores";
-import { openProject } from "./actions";
+import { now, projectById, projects } from "~/shell/stores";
+import { openProject, openProjectSetup } from "./actions";
 import { switcherMeta, switcherTitle } from "./format";
 import { openNewProject } from "./newProjectRequest";
 import s from "./ProjectSwitcher.module.css";
@@ -60,7 +60,10 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
   const choose = (id: string) => {
     props.close();
     if (id === "project-settings") {
-      if (currentId()) settingsSlot.open("project");
+      const pid = currentId();
+      const p = pid ? projectById(pid) : undefined;
+      if (p?.read_only) void openProjectSetup(p.id, p.path);
+      else if (pid) settingsSlot.open("project");
     } else if (id === "all-projects") router.navigate({ kind: "home", filter: "all" });
     else if (id === "new-project") openNewProject();
     else {

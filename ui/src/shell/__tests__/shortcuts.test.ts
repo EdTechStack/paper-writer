@@ -1,5 +1,6 @@
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
+import { dispatch, registerAction } from "../actions";
 import { COMMAND_BY_ID, COMMANDS, type Command } from "../keyboardMap";
 import { parseKeyText } from "../keyText";
 import {
@@ -18,6 +19,7 @@ import {
   SHORTCUTS,
   shortcutsPaused,
   usedBy,
+  usedByAll,
   withShortcut,
 } from "../shortcuts";
 
@@ -229,8 +231,62 @@ describe("shortcuts store", () => {
       else expect(SHORTCUTS[cmd.id], cmd.id).toBeUndefined();
     }
   });
+
+  it("keeps every other setting and good entry of a broken [shortcuts] table", () => {
+    applyShortcuts({
+      "export.pdf": ["mod+e"],
+      "version.save": "not a list" as unknown as string[],
+      "go.reading": ["not+a+key"],
+      "future.command": ["mod+j"],
+      "note.new": 7 as unknown as string[],
+      "search.palette": [],
+    });
+    expect(SHORTCUTS["export.pdf"]).toBe("⌘E");
+    expect(SHORTCUTS["search.palette"]).toBeUndefined();
+    expect(SHORTCUTS["version.save"]).toBe("⌘S");
+    expect(SHORTCUTS["go.reading"]).toBe("⌘2");
+    expect(SHORTCUTS["note.new"]).toBe("⌥⌘N");
+    expect(matchCommand(eventFor("mod+e"), "everywhere")).toBe("export.pdf");
+    expect(matchCommand(eventFor("mod+j"), "everywhere")).toBeUndefined();
+  });
 });
 
+describe("every command through matchCommand and dispatch", () => {
+  it("runs every changeable command once through matchCommand and dispatch, old key does nothing, reset restores", async () => {
+    const free = "mod+alt+f9";
+    for (const cmd of changeable) {
+      const oldKey = (cmd.defaults.mac ?? [])[0];
+      const oldEvent = oldKey ? eventFor(oldKey) : undefined;
+      const oldLabel = SHORTCUTS[cmd.id];
+      await setShortcut(cmd.id, free);
+      const newEvent = eventFor(free);
+      expect(matchCommand(newEvent, cmd.place), cmd.id).toBe(cmd.id);
+      if (oldEvent) expect(matchCommand(oldEvent, cmd.place), `${cmd.id} old key`).not.toBe(cmd.id);
+      let calls = 0;
+      const off = registerAction(cmd.id as never, () => {
+        calls++;
+      });
+      const id = matchCommand(newEvent, cmd.place);
+      expect(id, cmd.id).toBe(cmd.id);
+      dispatch(id!);
+      expect(calls, `${cmd.id} dispatched once`).toBe(1);
+      if (oldEvent) {
+        const oldId = matchCommand(oldEvent, cmd.place);
+        if (oldId) dispatch(oldId);
+        expect(calls, `${cmd.id} old key dispatched nothing`).toBe(1);
+      }
+      await resetShortcut(cmd.id);
+      expect(SHORTCUTS[cmd.id], `${cmd.id} reset label`).toBe(oldLabel);
+      if (oldEvent) {
+        expect(matchCommand(oldEvent, cmd.place), `${cmd.id} old key after reset`).toBe(cmd.id);
+        const idAfter = matchCommand(oldEvent, cmd.place);
+        if (idAfter) dispatch(idAfter);
+        expect(calls, `${cmd.id} old key ran after reset`).toBe(2);
+      }
+      off();
+    }
+  });
+});
 
 describe("menu calls", () => {
   it("main window sends the whole menu once per different list", () => {
@@ -380,6 +436,16 @@ describe("usedBy", () => {
     expect(usedBy("g", "reader")?.id).toBe("reader.go-to-page");
     expect(usedBy("g", "history")).toBeUndefined();
     expect(usedBy("mod+e", "everywhere")).toBeUndefined();
+  });
+});
+
+describe("usedByAll", () => {
+  it("lists every command that uses the key in a meeting place, in COMMANDS order", () => {
+    applyShortcuts({ "editor.bold": ["mod+alt+p"], "reader.note": ["mod+alt+p"] });
+    expect(usedByAll("mod+alt+p", "everywhere").map((c) => c.id)).toEqual(["editor.bold", "reader.note"]);
+    expect(usedByAll("mod+alt+p", "editor").map((c) => c.id)).toEqual(["editor.bold"]);
+    expect(usedByAll("mod+alt+p", "history")).toEqual([]);
+    expect(usedBy("mod+alt+p", "everywhere")?.id).toBe("editor.bold");
   });
 });
 

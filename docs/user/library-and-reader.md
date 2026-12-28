@@ -8,6 +8,8 @@ readingTime: 5
 
 The **Library** holds every paper in a project. Open a paper in the **Reader** to read it, highlight passages and write notes beside the page.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Add papers
 
 You can add a paper in several ways:

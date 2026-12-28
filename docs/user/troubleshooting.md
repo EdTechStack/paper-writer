@@ -9,6 +9,8 @@ readingTime: 4
 Start with the plain-language message in the app. Error rows explain what failed and usually offer a
 retry. This page covers the problems that need more than a click.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## macOS will not open the app
 
 Paper Writer is ad-hoc signed, so macOS blocks the first launch.
@@ -78,7 +80,7 @@ already have.
 
 ## Linux: the window is blank or flickers
 
-Turn on **Settings › All projects › General › Use safe graphics mode** and restart Paper Writer. The app also turns
+Turn on **Settings › General › Use safe graphics mode** and restart Paper Writer. The app also turns
 it on by itself when it detects a graphics driver that cannot draw the window. On Wayland or X11,
 the logs folder above shows what was chosen.
 
@@ -90,7 +92,7 @@ The Typst engine, fonts, citation styles and templates download on first use.
 - An interrupted download resumes; it does not start over.
 - Every component is checked with SHA-256 and a minisign signature before it is installed. A failed
   check is reported and the old version stays.
-- In **Settings › All projects › Account** you can see what is installed and use **Free up space** to remove unused
+- In **Settings › Account** you can see what is installed and use **Free up space** to remove unused
   engine versions.
 
 If you are offline, writing in an already installed project still works. New components need the
@@ -108,7 +110,7 @@ network once.
 
 ## LaTeX problems
 
-- **LaTeX not installed** — open **Settings › All projects › LaTeX**, install the managed TeX Live component, or
+- **LaTeX not installed** — open **Settings › LaTeX**, install the managed TeX Live component, or
   choose your own installation.
 - **Missing package** — with managed TeX Live, leave **Install missing packages automatically** on.
   The first build after a new package needs the network.
@@ -139,7 +141,7 @@ The app rebuilds them on the next launch or first open. Do **not** delete projec
 
 ## Updates
 
-**Settings › All projects › General** shows the update state and a **Check Now** button. If a download is ready,
+**Settings › General** shows the update state and a **Check Now** button. If a download is ready,
 **Restart to Update** installs it. Updates never interrupt writing. When the updater is not
 configured in a development build, the row stays quiet instead of showing an error.
 
