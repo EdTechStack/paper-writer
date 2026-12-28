@@ -2,7 +2,7 @@
 
 use browser::connect::{BrowserConnection, BrowserConnections, BrowserId};
 use serde::{Deserialize, Serialize};
-use tauri::State;
+use tauri::{Manager, State};
 use tauri_specta::Event;
 use tw_core::{AppError, AppResult};
 
@@ -23,8 +23,7 @@ pub struct BrowserShowPaper {
     pub citekey: Option<String>,
 }
 
-fn changed(app: &tauri::AppHandle, state: &AppState) {
-    let list = svc::connections(app, state);
+fn changed(app: &tauri::AppHandle, list: BrowserConnections) {
     crate::probe::event("browser://changed");
     if let Err(e) = BrowserChanged(list).emit(app) {
         tracing::warn!("emit browser://changed failed: {e}");
@@ -34,8 +33,13 @@ fn changed(app: &tauri::AppHandle, state: &AppState) {
 /// Installed browsers and whether they are connected.
 #[tauri::command]
 #[specta::specta]
-pub async fn browser_connections(app: tauri::AppHandle, state: State<'_, AppState>) -> AppResult<BrowserConnections> {
-    Ok(svc::connections(&app, &state))
+pub async fn browser_connections(app: tauri::AppHandle, _state: State<'_, AppState>) -> AppResult<BrowserConnections> {
+    let app_for_work = app.clone();
+    crate::services::blocking(move || {
+        let state = app_for_work.state::<AppState>();
+        Ok(svc::connections(&app_for_work, &state))
+    })
+    .await
 }
 
 /// Write the browser's registration and the extension folder (nothing is written before this).
@@ -43,11 +47,18 @@ pub async fn browser_connections(app: tauri::AppHandle, state: State<'_, AppStat
 #[specta::specta]
 pub async fn browser_connect(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
+    _state: State<'_, AppState>,
     browser: BrowserId,
 ) -> AppResult<BrowserConnection> {
-    let connection = svc::connect(&app, &state, browser)?;
-    changed(&app, &state);
+    let app_for_work = app.clone();
+    let (connection, list) = crate::services::blocking(move || {
+        let state = app_for_work.state::<AppState>();
+        let connection = svc::connect(&app_for_work, &state, browser)?;
+        let list = svc::connections(&app_for_work, &state);
+        Ok((connection, list))
+    })
+    .await?;
+    changed(&app, list);
     Ok(connection)
 }
 
@@ -55,11 +66,18 @@ pub async fn browser_connect(
 #[specta::specta]
 pub async fn browser_disconnect(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
+    _state: State<'_, AppState>,
     browser: BrowserId,
 ) -> AppResult<BrowserConnection> {
-    let connection = svc::disconnect(&app, &state, browser)?;
-    changed(&app, &state);
+    let app_for_work = app.clone();
+    let (connection, list) = crate::services::blocking(move || {
+        let state = app_for_work.state::<AppState>();
+        let connection = svc::disconnect(&app_for_work, &state, browser)?;
+        let list = svc::connections(&app_for_work, &state);
+        Ok((connection, list))
+    })
+    .await?;
+    changed(&app, list);
     Ok(connection)
 }
 

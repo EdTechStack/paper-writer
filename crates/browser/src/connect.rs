@@ -77,21 +77,43 @@ pub struct Machine {
     pub source: PathBuf,
     pub system: Box<dyn System>,
     pub now: DateTime<Utc>,
+    /// Whether the program's volume is read-only (`statfs` `MNT_RDONLY` on macOS).
+    /// A parameter so the rule can be tested on every computer.
+    pub read_only_volume: bool,
 }
 
-/// A path below `/Volumes/` (disk image) or `/AppTranslocation/` (quarantined app).
-pub fn is_disk_image_path(path: &Path) -> bool {
+/// `/AppTranslocation/` (quarantined app) or a read-only volume (mounted disk image).
+/// A writable `/Volumes/` folder is an ordinary external drive and is allowed.
+pub fn needs_move_first(path: &Path, read_only_volume: bool) -> bool {
     let s = path.to_string_lossy().replace('\\', "/");
-    s.starts_with("/Volumes/")
-        || s.starts_with("/private/Volumes/")
-        || s.starts_with("/AppTranslocation/")
-        || s.contains("/AppTranslocation/")
+    s.starts_with("/AppTranslocation/") || s.contains("/AppTranslocation/") || read_only_volume
 }
 
-/// The app runs from the disk image: connecting and refreshing must wait until it is moved.
+/// Whether the volume holding `path` is mounted read-only. Only macOS uses this rule;
+/// elsewhere the answer is always `false`.
+#[cfg(target_os = "macos")]
+pub fn volume_is_read_only(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+
+    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return false;
+    };
+    let mut fs: libc::statfs = unsafe { std::mem::zeroed() };
+    // SAFETY: `c_path` is a valid C string and `fs` is a valid buffer for statfs.
+    let ok = unsafe { libc::statfs(c_path.as_ptr(), &mut fs) } == 0;
+    ok && (fs.f_flags & libc::MNT_RDONLY as u32) != 0
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn volume_is_read_only(_path: &Path) -> bool {
+    false
+}
+
+/// The app runs from a read-only volume or a translocated path: wait until it is moved.
 pub fn move_app_first(m: &Machine) -> bool {
     m.layout.platform == Platform::Macos
-        && (is_disk_image_path(&m.exe) || m.appimage.as_ref().is_some_and(|p| is_disk_image_path(p)))
+        && (needs_move_first(&m.exe, m.read_only_volume)
+            || m.appimage.as_ref().is_some_and(|p| needs_move_first(p, m.read_only_volume)))
 }
 
 /// Program path written into the registration. AppImage: `$APPIMAGE` (the mount path
@@ -104,10 +126,16 @@ pub fn program_path(m: &Machine) -> AppResult<PathBuf> {
     if path.as_os_str().is_empty() {
         return Err(AppError::internal("Could not find the Paper Writer program"));
     }
-    if is_disk_image_path(&path) {
+    if m.layout.platform == Platform::Macos && needs_move_first(&path, m.read_only_volume) {
         return Err(AppError::invalid("Move Paper Writer to Applications first"));
     }
     Ok(path)
+}
+
+/// A developer build outside a demo must not point the user's browser at `target/debug`.
+/// Connecting by a click stays possible; only the start-up refresh is skipped.
+pub fn refresh_allowed(debug_build: bool, demo: bool) -> bool {
+    !debug_build || demo
 }
 
 fn registration_ours(reg: &Registration) -> bool {
@@ -305,6 +333,13 @@ pub fn connect(m: &Machine, id: BrowserId) -> AppResult<BrowserConnection> {
     install_extension(&folder, &m.source, &version)?;
     let reg = registration_for(m, id)?;
     write_registration(m, &place, &reg)?;
+    // Set up again on a silent browser: forget the old hello, so the row shows
+    // "waiting" and turns to "connected" with the next hello.
+    match fs::remove_file(seen_file(&m.layout.data, id)) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e.into()),
+    }
     Ok(connection(m, id))
 }
 
@@ -416,7 +451,7 @@ pub fn connections(m: &Machine) -> BrowserConnections {
 }
 
 /// Every start: for connected browsers only, refresh the program path and replace the
-/// extension folder when its version differs. Never from a disk image or translocated app.
+/// extension folder when its version differs. Never from a read-only volume or translocated app.
 pub fn refresh(m: &Machine) -> AppResult<()> {
     if move_app_first(m) {
         tracing::info!("app runs from a disk image; browser connections were not refreshed");
@@ -537,7 +572,15 @@ mod tests {
         appimage: Option<PathBuf>,
         now: DateTime<Utc>,
     ) -> Machine {
-        Machine { layout, exe, appimage, source: f.source.clone(), system: Box::new(f.fake.clone()), now }
+        Machine {
+            layout,
+            exe,
+            appimage,
+            source: f.source.clone(),
+            system: Box::new(f.fake.clone()),
+            now,
+            read_only_volume: false,
+        }
     }
 
     fn machine_on(f: &Fixture, platform: Platform, now: DateTime<Utc>) -> Machine {
@@ -766,16 +809,34 @@ mod tests {
     }
 
     #[test]
-    fn a_disk_image_or_translocated_app_never_registers() {
+    fn only_a_read_only_volume_or_translocation_needs_moving_first() {
+        assert!(needs_move_first(
+            Path::new("/Volumes/Paper Writer/Paper Writer.app/Contents/MacOS/paper-writer"),
+            true
+        ));
+        assert!(needs_move_first(
+            Path::new("/private/var/folders/x/d/AppTranslocation/ABC/d/Paper Writer.app/Contents/MacOS/paper-writer"),
+            false
+        ));
+        assert!(
+            !needs_move_first(Path::new("/Volumes/Backup/Paper Writer.app/Contents/MacOS/paper-writer"), false),
+            "a writable external drive is not a disk image"
+        );
+        assert!(!needs_move_first(Path::new("/Applications/Paper Writer.app/Contents/MacOS/paper-writer"), false));
+    }
+
+    #[test]
+    fn a_read_only_volume_or_translocated_app_never_registers() {
         let f = fixture();
         let layout = layout_for(Platform::Macos, &f.root);
-        for exe in [
-            PathBuf::from("/Volumes/Paper Writer/Paper Writer.app/Contents/MacOS/paper-writer"),
-            PathBuf::from(
-                "/private/var/folders/x/d/AppTranslocation/ABC/d/Paper Writer.app/Contents/MacOS/paper-writer",
-            ),
-        ] {
-            let m = machine_with(&f, layout.clone(), exe, None, now());
+        let disk_image = PathBuf::from("/Volumes/Paper Writer/Paper Writer.app/Contents/MacOS/paper-writer");
+        let mut read_only = machine_with(&f, layout.clone(), disk_image, None, now());
+        read_only.read_only_volume = true;
+        let translocated = PathBuf::from(
+            "/private/var/folders/x/d/AppTranslocation/ABC/d/Paper Writer.app/Contents/MacOS/paper-writer",
+        );
+        let translocated = machine_with(&f, layout.clone(), translocated, None, now());
+        for m in [read_only, translocated] {
             assert!(move_app_first(&m));
             assert!(connections(&m).move_app_first);
             let err = connect(&m, BrowserId::Chrome).unwrap_err();
@@ -788,18 +849,83 @@ mod tests {
         connect(&good, BrowserId::Chrome).unwrap();
         let place = browsers::registration_place(&good.layout, BrowserId::Chrome).unwrap();
         let bytes = fs::read(place.file()).unwrap();
-        let bad = machine_with(
+        let mut bad = machine_with(
             &f,
             good.layout.clone(),
             PathBuf::from("/Volumes/Paper Writer/Paper Writer.app/Contents/MacOS/paper-writer"),
             None,
             now(),
         );
+        bad.read_only_volume = true;
         refresh(&bad).unwrap();
         assert_eq!(fs::read(place.file()).unwrap(), bytes);
-        assert!(is_disk_image_path(Path::new("/Volumes/X/Y")));
-        assert!(!is_disk_image_path(Path::new("/Applications/X")));
-        assert!(!is_disk_image_path(Path::new("/System/Volumes/Preboot/Apps/X")));
+    }
+
+    #[test]
+    fn a_writable_external_drive_can_connect() {
+        let f = fixture();
+        let layout = layout_for(Platform::Macos, &f.root);
+        let external = PathBuf::from("/Volumes/Backup/Paper Writer.app/Contents/MacOS/paper-writer");
+        let m = machine_with(&f, layout.clone(), external.clone(), None, now());
+        assert!(!move_app_first(&m));
+        assert!(!connections(&m).move_app_first);
+        let conn = connect(&m, BrowserId::Chrome).unwrap();
+        assert_eq!(conn.state, BrowserState::Waiting);
+        let place = browsers::registration_place(&layout, BrowserId::Chrome).unwrap();
+        let reg: Registration = serde_json::from_slice(&fs::read(place.file()).unwrap()).unwrap();
+        assert_eq!(reg.path, external.to_string_lossy());
+    }
+
+    #[test]
+    fn demo_connections_are_the_same_on_every_computer() {
+        for platform in [Platform::Macos, Platform::Windows, Platform::Linux] {
+            let f = fixture();
+            let layout = layout_for(platform, &f.root);
+            let m = Machine {
+                layout: layout.clone(),
+                exe: exe_for(platform, &f.root),
+                appimage: None,
+                source: f.source.clone(),
+                system: Box::new(crate::browsers::DemoSystem::new(&layout.data)),
+                now: now(),
+                read_only_volume: false,
+            };
+            let list = connections(&m);
+            let ids: Vec<BrowserId> = list.browsers.iter().map(|b| b.id).collect();
+            let expected: &[BrowserId] = if platform == Platform::Macos {
+                &[BrowserId::Chrome, BrowserId::Edge, BrowserId::Search]
+            } else {
+                &[BrowserId::Chrome, BrowserId::Edge]
+            };
+            assert_eq!(ids, expected);
+            assert!(list.browsers.iter().all(|b| b.state == BrowserState::NotConnected));
+        }
+    }
+
+    #[test]
+    fn connecting_again_clears_the_old_hello_and_waits() {
+        let f = fixture();
+        let mut m = machine_on(&f, Platform::Macos, now());
+        connect(&m, BrowserId::Chrome).unwrap();
+        let inbox = Inbox::new(&m.layout.data);
+        inbox.write_seen(&Seen { browser: BrowserId::Chrome, extension_version: "0.10.0".into(), at: now() }).unwrap();
+        assert_eq!(connection(&m, BrowserId::Chrome).state, BrowserState::Connected);
+
+        let conn = connect(&m, BrowserId::Chrome).unwrap();
+        assert_eq!(conn.state, BrowserState::Waiting, "set up again forgets the old hello");
+        assert!(inbox.seen(BrowserId::Chrome).is_none());
+
+        m.now = now() + chrono::Duration::minutes(5);
+        inbox.write_seen(&Seen { browser: BrowserId::Chrome, extension_version: "0.10.0".into(), at: m.now }).unwrap();
+        assert_eq!(connection(&m, BrowserId::Chrome).state, BrowserState::Connected);
+    }
+
+    #[test]
+    fn a_developer_build_outside_a_demo_does_not_refresh_at_start() {
+        assert!(!refresh_allowed(true, false));
+        assert!(refresh_allowed(true, true));
+        assert!(refresh_allowed(false, false));
+        assert!(refresh_allowed(false, true));
     }
 
     #[test]
@@ -845,6 +971,7 @@ mod tests {
             source: f.root.join("missing"),
             system: Box::new(f.fake.clone()),
             now: now(),
+            read_only_volume: false,
         };
         let err = refresh(&bad).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
@@ -860,6 +987,7 @@ mod tests {
             source: other.root.join("missing"),
             system: Box::new(other.fake.clone()),
             now: now(),
+            read_only_volume: false,
         };
         let err = connect(&bad, BrowserId::Chrome).unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);

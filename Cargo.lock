@@ -613,6 +613,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "dunce",
+ "libc",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -621,6 +622,7 @@ dependencies = [
  "tracing",
  "tw-core",
  "ulid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

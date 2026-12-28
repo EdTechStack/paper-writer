@@ -96,15 +96,11 @@ const PDF_MAGIC: &[u8; 5] = b"%PDF-";
 /// Version of the extension this app brings: from the extension folder's `manifest.json`,
 /// else the app version.
 pub fn extension_version(data: &Path, app_version: &str) -> String {
-    let base = data.join("browser").join("extension");
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(&base)
+    let base = crate::browsers::extension_root(data);
+    let mut dirs: Vec<PathBuf> = crate::browsers::ORDER
         .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.is_dir() && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("Paper Writer for "))
-        })
+        .map(|id| base.join(crate::browsers::spec(id).folder_name))
+        .filter(|p| p.is_dir())
         .collect();
     dirs.sort();
     for dir in dirs {
@@ -130,19 +126,11 @@ fn manifest_version(dir: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-fn browser_name(browser: BrowserId) -> &'static str {
-    match browser {
-        BrowserId::Chrome => "Chrome",
-        BrowserId::Edge => "Edge",
-        BrowserId::Search => "Search",
-    }
-}
-
 /// Version for the browser named in `hello`, falling back to `fallback` when that folder has no
 /// manifest (one browser can lag behind another during an update).
 pub fn extension_version_for(data: &Path, browser: Option<BrowserId>, fallback: &str) -> String {
     if let Some(browser) = browser {
-        let dir = data.join("browser").join("extension").join(format!("Paper Writer for {}", browser_name(browser)));
+        let dir = crate::browsers::extension_root(data).join(crate::browsers::spec(browser).folder_name);
         if let Some(version) = manifest_version(&dir) {
             return version;
         }

@@ -4,10 +4,10 @@
 //! Every root and the platform are parameters, so the macOS, Windows and Linux
 //! layouts can be tested on any computer. `cfg` sits only at the OS seam.
 
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use crate::protocol::BrowserId;
 
@@ -363,49 +363,219 @@ fn windows_installed(id: BrowserId) -> Option<PathBuf> {
     windows_app_path(id, query_registry)
 }
 
-fn registry_command(args: &[&str]) -> io::Result<std::process::Output> {
-    let mut cmd = Command::new("reg");
-    cmd.args(args);
-    tw_core::process::clean_env(&mut cmd, &[]);
-    tw_core::process::isolate(&mut cmd);
-    cmd.output()
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hive {
+    CurrentUser,
+    LocalMachine,
 }
 
-fn parse_reg_sz(output: &str) -> Option<String> {
-    for line in output.lines() {
-        if let Some((_, rest)) = line.split_once("REG_SZ") {
-            let value = rest.trim();
-            if !value.is_empty() {
-                return Some(value.to_string());
-            }
+#[cfg(any(windows, test))]
+fn split_hive(key: &str) -> Option<(Hive, &str)> {
+    if let Some(rest) = key.strip_prefix(r"HKCU\") {
+        Some((Hive::CurrentUser, rest))
+    } else if let Some(rest) = key.strip_prefix(r"HKLM\") {
+        Some((Hive::LocalMachine, rest))
+    } else {
+        None
+    }
+}
+
+#[cfg(any(windows, test))]
+fn decode_registry_sz(bytes: &[u8]) -> Option<String> {
+    let units: Vec<u16> =
+        bytes.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|unit| *unit != 0).collect();
+    let text = String::from_utf16(&units).ok()?;
+    (!text.is_empty()).then_some(text)
+}
+
+/// The real Windows registry, through the Win32 API (UTF-16; never a console process).
+#[cfg(windows)]
+mod registry {
+    use std::io;
+    use std::ptr;
+
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_WOW64_64KEY, KEY_WRITE,
+        REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW, RegDeleteKeyExW, RegOpenKeyExW,
+        RegQueryValueExW, RegSetValueExW,
+    };
+
+    use super::{Hive, decode_registry_sz, split_hive};
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn hive_handle(hive: Hive) -> HKEY {
+        match hive {
+            Hive::CurrentUser => HKEY_CURRENT_USER,
+            Hive::LocalMachine => HKEY_LOCAL_MACHINE,
         }
     }
-    None
+
+    pub fn get(key: &str) -> Option<String> {
+        let (hive, subkey) = split_hive(key)?;
+        let subkey = wide(subkey);
+        let mut hkey: HKEY = ptr::null_mut();
+        // SAFETY: `subkey` is a valid NUL-terminated UTF-16 string; the key is closed below.
+        let status = unsafe { RegOpenKeyExW(hive_handle(hive), subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut hkey) };
+        if status != ERROR_SUCCESS {
+            return None;
+        }
+        let mut kind: u32 = 0;
+        let mut size: u32 = 0;
+        // SAFETY: valid open key; the first call asks for the byte length only.
+        let status = unsafe { RegQueryValueExW(hkey, ptr::null(), ptr::null(), &mut kind, ptr::null_mut(), &mut size) };
+        let result = (|| {
+            if status != ERROR_SUCCESS || size == 0 || size > 1024 * 1024 {
+                return None;
+            }
+            let mut bytes = vec![0u8; size as usize];
+            // SAFETY: buffer holds `size` bytes; `size` is updated by the API.
+            let status =
+                unsafe { RegQueryValueExW(hkey, ptr::null(), ptr::null(), &mut kind, bytes.as_mut_ptr(), &mut size) };
+            if status != ERROR_SUCCESS {
+                return None;
+            }
+            bytes.truncate(size as usize);
+            decode_registry_sz(&bytes)
+        })();
+        // SAFETY: `hkey` was opened successfully above.
+        unsafe { RegCloseKey(hkey) };
+        result
+    }
+
+    pub fn set(key: &str, value: &str) -> io::Result<()> {
+        let Some((hive, subkey)) = split_hive(key) else {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "unsupported registry key"));
+        };
+        let subkey = wide(subkey);
+        let mut hkey: HKEY = ptr::null_mut();
+        // SAFETY: pointers are valid for the call; null security attributes use the process default.
+        let status = unsafe {
+            RegCreateKeyExW(
+                hive_handle(hive),
+                subkey.as_ptr(),
+                0,
+                ptr::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_WRITE | KEY_WOW64_64KEY,
+                ptr::null(),
+                &mut hkey,
+                ptr::null_mut(),
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return Err(io::Error::other(format!("could not open the registry key ({status})")));
+        }
+        let value = wide(value);
+        let bytes = value.len() * 2;
+        // SAFETY: `hkey` is open; the value buffer is valid UTF-16 for `bytes` bytes.
+        let status = unsafe { RegSetValueExW(hkey, ptr::null(), 0, REG_SZ, value.as_ptr().cast(), bytes as u32) };
+        // SAFETY: `hkey` was opened successfully above.
+        unsafe { RegCloseKey(hkey) };
+        if status != ERROR_SUCCESS {
+            return Err(io::Error::other(format!("could not write the registry value ({status})")));
+        }
+        Ok(())
+    }
+
+    pub fn delete(key: &str) -> io::Result<()> {
+        let Some((hive, subkey)) = split_hive(key) else {
+            return Ok(());
+        };
+        let subkey = wide(subkey);
+        // SAFETY: `subkey` is a valid NUL-terminated UTF-16 string.
+        let status = unsafe { RegDeleteKeyExW(hive_handle(hive), subkey.as_ptr(), KEY_WOW64_64KEY, 0) };
+        if status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND {
+            Ok(())
+        } else {
+            Err(io::Error::other(format!("could not remove the registry key ({status})")))
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod registry {
+    use std::io;
+
+    pub fn get(_key: &str) -> Option<String> {
+        None
+    }
+    pub fn set(_key: &str, _value: &str) -> io::Result<()> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "the Windows registry is not available here"))
+    }
+    pub fn delete(_key: &str) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 fn query_registry(key: &str) -> Option<String> {
-    let out = registry_command(&["query", key, "/ve"]).ok()?;
-    out.status.success().then(|| parse_reg_sz(&String::from_utf8_lossy(&out.stdout))).flatten()
+    registry::get(key)
 }
 
 fn set_registry(key: &str, value: &str) -> io::Result<()> {
-    let out = registry_command(&["add", key, "/ve", "/d", value, "/f"])?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!("reg add failed: {}", String::from_utf8_lossy(&out.stderr).trim())))
-    }
+    registry::set(key, value)
 }
 
 fn delete_registry(key: &str) -> io::Result<()> {
-    if query_registry(key).is_none() {
-        return Ok(());
+    registry::delete(key)
+}
+
+/// Demo worlds have their own system: all supported browsers are installed and the
+/// Windows registry is a file under the demo root, so nothing reads or writes the real
+/// computer and every picture is the same.
+#[derive(Debug, Clone)]
+pub struct DemoSystem {
+    registry_file: PathBuf,
+}
+
+impl DemoSystem {
+    pub fn new(data: &Path) -> Self {
+        DemoSystem { registry_file: data.join("browser").join("demo-registry.json") }
     }
-    let out = registry_command(&["delete", key, "/f"])?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        Err(io::Error::other(format!("reg delete failed: {}", String::from_utf8_lossy(&out.stderr).trim())))
+
+    fn load(&self) -> HashMap<String, String> {
+        std::fs::read(&self.registry_file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    fn save(&self, map: &HashMap<String, String>) -> io::Result<()> {
+        if map.is_empty() {
+            return match std::fs::remove_file(&self.registry_file) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(e),
+            };
+        }
+        let bytes = serde_json::to_vec_pretty(map).map_err(io::Error::other)?;
+        tw_core::fsutil::write_atomic(&self.registry_file, &bytes)
+    }
+}
+
+impl System for DemoSystem {
+    fn installed(&self, id: BrowserId, layout: &Layout) -> Option<PathBuf> {
+        supported(layout.platform, id).then(|| PathBuf::from(format!("/demo/{}", spec(id).name)))
+    }
+
+    fn registry_get(&self, key: &str) -> Option<String> {
+        self.load().get(key).cloned()
+    }
+
+    fn registry_set(&self, key: &str, value: &str) -> io::Result<()> {
+        let mut map = self.load();
+        map.insert(key.to_string(), value.to_string());
+        self.save(&map)
+    }
+
+    fn registry_delete(&self, key: &str) -> io::Result<()> {
+        let mut map = self.load();
+        map.remove(key);
+        self.save(&map)
     }
 }
 
@@ -564,10 +734,9 @@ mod tests {
 
     #[test]
     fn windows_detection_reads_app_paths_current_user_first() {
+        let chrome_path = r#""C:\Users\Jürgen\AppData\Local\Google\Chrome\Application\chrome.exe""#;
         let value = |key: &str| match key {
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" => {
-                Some(r#""C:\Users\lena\AppData\Local\Google\Chrome\Application\chrome.exe""#.to_string())
-            }
+            r"HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe" => Some(chrome_path.to_string()),
             r"HKLM\Software\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe" => {
                 Some(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe".to_string())
             }
@@ -575,7 +744,7 @@ mod tests {
         };
         assert_eq!(
             windows_app_path(BrowserId::Chrome, value),
-            Some(PathBuf::from(r"C:\Users\lena\AppData\Local\Google\Chrome\Application\chrome.exe"))
+            Some(PathBuf::from(r"C:\Users\Jürgen\AppData\Local\Google\Chrome\Application\chrome.exe"))
         );
         assert_eq!(
             windows_app_path(BrowserId::Edge, value),
@@ -585,12 +754,39 @@ mod tests {
     }
 
     #[test]
-    fn registry_output_is_parsed_as_a_path() {
-        let out = "\r\nHKEY_CURRENT_USER\\Software\\Google\\Chrome\\NativeMessagingHosts\\io.github.edtechstack.paperwriter\r\n    (Default)    REG_SZ    C:\\Users\\lena\\AppData\\Local\\Paper Writer\\browser\\io.github.edtechstack.paperwriter.json\r\n\r\n";
-        assert_eq!(
-            parse_reg_sz(out).as_deref(),
-            Some(r"C:\Users\lena\AppData\Local\Paper Writer\browser\io.github.edtechstack.paperwriter.json")
-        );
-        assert_eq!(parse_reg_sz("no value"), None);
+    fn registry_values_keep_unicode_paths() {
+        let path = r"C:\Users\Jürgen\AppData\Local\Paper Writer\browser\io.github.edtechstack.paperwriter.json";
+        let mut bytes: Vec<u8> = path.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        bytes.extend([0, 0]);
+        assert_eq!(decode_registry_sz(&bytes).as_deref(), Some(path));
+        assert_eq!(decode_registry_sz(&[0, 0]), None);
+        assert_eq!(split_hive(r"HKCU\Software\Google\Chrome"), Some((Hive::CurrentUser, r"Software\Google\Chrome")));
+        assert_eq!(split_hive(r"HKLM\Software\Microsoft"), Some((Hive::LocalMachine, r"Software\Microsoft")));
+        assert_eq!(split_hive(r"Other\Key"), None);
+    }
+
+    #[test]
+    fn demo_system_has_supported_browsers_and_its_registry_under_the_demo_root() {
+        for platform in [Platform::Macos, Platform::Windows, Platform::Linux] {
+            let tmp = tempfile::tempdir().unwrap();
+            let root = tmp.path();
+            let layout = layout(platform, root);
+            let system = DemoSystem::new(&layout.data);
+            for id in ORDER {
+                assert_eq!(system.installed(id, &layout).is_some(), supported(platform, id), "{platform:?} {id:?}");
+            }
+            let key = r"HKCU\Software\Google\Chrome\NativeMessagingHosts\io.github.edtechstack.paperwriter";
+            assert_eq!(system.registry_get(key), None);
+            system.registry_set(key, r"C:\Users\Jürgen\Paper Writer\host.json").unwrap();
+            let file = layout.data.join("browser/demo-registry.json");
+            assert!(file.is_file(), "demo registry lives under the demo root");
+            assert_eq!(
+                DemoSystem::new(&layout.data).registry_get(key).as_deref(),
+                Some(r"C:\Users\Jürgen\Paper Writer\host.json")
+            );
+            system.registry_delete(key).unwrap();
+            assert_eq!(system.registry_get(key), None);
+            assert!(!file.exists(), "empty demo registry is removed");
+        }
     }
 }

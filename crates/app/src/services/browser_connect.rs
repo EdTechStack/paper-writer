@@ -1,11 +1,12 @@
 //! Issue 14, slice `connect`: build a [`browser::connect::Machine`] from the app's
 //! paths, run the connection work, and watch `seen/` for the extension's hello.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
 
-use browser::browsers::{self, Layout, LocalSystem, Platform, System};
+use browser::browsers::{self, DemoSystem, Layout, LocalSystem, Platform, System};
 use browser::connect::{self, BrowserConnection, BrowserConnections, BrowserId, Machine};
 use browser::inbox::Inbox;
 use tauri::Manager;
@@ -56,13 +57,19 @@ fn extension_source(app: &tauri::AppHandle) -> PathBuf {
     app.path().resource_dir().map(|dir| dir.join("extension")).unwrap_or_else(|_| PathBuf::from("extension"))
 }
 
+fn system(state: &AppState) -> Box<dyn System> {
+    if state.cli.demo { Box::new(DemoSystem::new(&state.paths.data)) } else { Box::new(LocalSystem) }
+}
+
 fn machine(app: &tauri::AppHandle, state: &AppState) -> Machine {
+    let exe = std::env::current_exe().unwrap_or_default();
     Machine {
         layout: layout(state),
-        exe: std::env::current_exe().unwrap_or_default(),
+        read_only_volume: connect::volume_is_read_only(&exe),
+        exe,
         appimage: std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()).map(PathBuf::from),
         source: extension_source(app),
-        system: Box::new(LocalSystem),
+        system: system(state),
         now: state.now(),
     }
 }
@@ -96,25 +103,46 @@ pub fn folder(state: &AppState, browser: BrowserId) -> AppResult<PathBuf> {
     Ok(folder)
 }
 
-/// "Try it with this paper": open an arXiv page in that browser.
-pub fn try_page(state: &AppState, browser: BrowserId) -> AppResult<()> {
-    let layout = layout(state);
-    if !browsers::supported(layout.platform, browser) {
+#[derive(Debug, PartialEq, Eq)]
+struct LaunchPlan {
+    program: PathBuf,
+    args: Vec<OsString>,
+}
+
+fn try_plan(
+    demo: bool,
+    platform: Platform,
+    browser: BrowserId,
+    installed: Option<PathBuf>,
+) -> AppResult<Option<LaunchPlan>> {
+    if demo {
+        return Ok(None);
+    }
+    if !browsers::supported(platform, browser) {
         return Err(AppError::invalid(format!("{} is not supported on this computer", browsers::spec(browser).name)));
     }
-    let system = LocalSystem;
-    let installed = system
-        .installed(browser, &layout)
-        .ok_or_else(|| AppError::not_found(format!("{} is not installed", browsers::spec(browser).name)))?;
-    let mut cmd = Command::new(if layout.platform == Platform::Macos {
-        PathBuf::from("/usr/bin/open")
+    let installed =
+        installed.ok_or_else(|| AppError::not_found(format!("{} is not installed", browsers::spec(browser).name)))?;
+    let plan = if platform == Platform::Macos {
+        LaunchPlan {
+            program: PathBuf::from("/usr/bin/open"),
+            args: vec![OsString::from("-a"), installed.into_os_string(), OsString::from(connect::TRY_URL)],
+        }
     } else {
-        installed.clone()
-    });
-    if layout.platform == Platform::Macos {
-        cmd.arg("-a").arg(&installed);
-    }
-    cmd.arg(connect::TRY_URL);
+        LaunchPlan { program: installed, args: vec![OsString::from(connect::TRY_URL)] }
+    };
+    Ok(Some(plan))
+}
+
+/// "Try it with this paper": open an arXiv page in that browser. Demo runs open nothing.
+pub fn try_page(state: &AppState, browser: BrowserId) -> AppResult<()> {
+    let layout = layout(state);
+    let installed = if state.cli.demo { None } else { system(state).installed(browser, &layout) };
+    let Some(plan) = try_plan(state.cli.demo, layout.platform, browser, installed)? else {
+        return Ok(());
+    };
+    let mut cmd = Command::new(plan.program);
+    cmd.args(plan.args);
     cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
     tw_core::process::clean_env(&mut cmd, &["PATH"]);
     tw_core::process::launch_detached(&mut cmd).map_err(|e| {
@@ -123,10 +151,13 @@ pub fn try_page(state: &AppState, browser: BrowserId) -> AppResult<()> {
 }
 
 /// After the first paint: refresh connected browsers and start watching `seen/`.
+/// A developer build outside a demo does not refresh (it would register `target/debug`).
 pub fn startup(app: &tauri::AppHandle, state: &AppState) {
-    let machine = machine(app, state);
-    if let Err(e) = connect::refresh(&machine) {
-        tracing::warn!(error = %e, "browser connections were not refreshed");
+    if connect::refresh_allowed(cfg!(debug_assertions), state.cli.demo) {
+        let machine = machine(app, state);
+        if let Err(e) = connect::refresh(&machine) {
+            tracing::warn!(error = %e, "browser connections were not refreshed");
+        }
     }
     start_watcher(app, state);
 }
@@ -155,5 +186,30 @@ fn start_watcher(app: &tauri::AppHandle, state: &AppState) {
     }) {
         Ok(watcher) => *guard = Some(watcher),
         Err(e) => tracing::warn!(error = %e, "could not watch the browser seen folder"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_try_opens_nothing_and_real_try_plans_the_browser() {
+        let chrome = PathBuf::from("/Applications/Google Chrome.app");
+        assert!(try_plan(true, Platform::Macos, BrowserId::Chrome, Some(chrome.clone())).unwrap().is_none());
+
+        let plan = try_plan(false, Platform::Macos, BrowserId::Chrome, Some(chrome.clone())).unwrap().unwrap();
+        assert_eq!(plan.program, Path::new("/usr/bin/open"));
+        assert_eq!(plan.args, vec![OsString::from("-a"), chrome.into_os_string(), OsString::from(connect::TRY_URL)]);
+
+        let edge = PathBuf::from("/usr/bin/microsoft-edge");
+        let plan = try_plan(false, Platform::Linux, BrowserId::Edge, Some(edge.clone())).unwrap().unwrap();
+        assert_eq!(plan.program, edge);
+        assert_eq!(plan.args, vec![OsString::from(connect::TRY_URL)]);
+
+        let err = try_plan(false, Platform::Linux, BrowserId::Search, Some(PathBuf::from("/x"))).unwrap_err();
+        assert_eq!(err.kind, tw_core::ErrorKind::Invalid);
+        let err = try_plan(false, Platform::Macos, BrowserId::Chrome, None).unwrap_err();
+        assert_eq!(err.kind, tw_core::ErrorKind::NotFound);
     }
 }
