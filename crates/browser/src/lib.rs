@@ -3,6 +3,7 @@
 //!
 //! No Tauri and no database in here: the helper must start fast and touch nothing else.
 
+pub mod browsers;
 pub mod connect;
 pub mod host;
 pub mod ids;

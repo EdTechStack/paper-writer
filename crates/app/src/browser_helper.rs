@@ -59,7 +59,8 @@ fn accepted_ids(data: &Path) -> Vec<String> {
     let mut ids = vec![browser::ids::EXTENSION_ID.to_string()];
     #[cfg(target_os = "macos")]
     {
-        let folder = data.join("browser").join("extension").join("Paper Writer for Search");
+        let folder = browser::browsers::extension_root(data)
+            .join(browser::browsers::spec(browser::protocol::BrowserId::Search).folder_name);
         ids.push(browser::ids::id_from_folder(&folder));
     }
     ids
@@ -145,7 +146,8 @@ mod tests {
         assert_eq!(ids[0], browser::ids::EXTENSION_ID);
         #[cfg(target_os = "macos")]
         {
-            let folder = dir.path().join("browser").join("extension").join("Paper Writer for Search");
+            let folder = browser::browsers::extension_root(dir.path())
+                .join(browser::browsers::spec(browser::protocol::BrowserId::Search).folder_name);
             assert_eq!(ids.len(), 2);
             assert_eq!(ids[1], browser::ids::id_from_folder(&folder));
         }
