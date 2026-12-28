@@ -11,12 +11,12 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
 | helper | 1 | 1550 | **merged** (reviewed twice, `ses_d476fb5d3ffe38v8t6yw1uCQXj`) | `14/helper` |
-| intake | 1 | 1551 | review round 2 (`prompts/intake-fix2.md`), `ses_d476fa5c9ffeJi63MQ1wly1uOJ` | `14/intake` |
-| connect | 1 | 1552 | review round 1 (`prompts/connect-fix1.md`), `ses_d474b6714ffenFmsn7nE4fEOTr` | `14/connect` |
+| intake | 1 | 1551 | **merged** (`ses_d476fa5c9ffeJi63MQ1wly1uOJ`) | `14/intake` |
+| connect | 1 | 1552 | **merged** (`ses_d474b6714ffenFmsn7nE4fEOTr`) | `14/connect` |
 | reader | 1 | 1553 | **merged** (reviewed three times, `ses_d476fd1d9ffeKQs8AooNNU3pfZ`) | `14/reader` |
-| panel | 2 | 1554 | running | `14/panel` |
-| app-ui | 2 | 1555 | waits for `connect` and `intake` | |
-| packing | 2 | 1556 | waits for `connect` | |
+| panel | 2 | 1554 | running, `ses_d430ddd34ffeq4wE37jhYhJ3Lg` | `14/panel` |
+| app-ui | 2 | 1555 | worktree and prompt ready, starts with the charger | `14/app-ui` |
+| packing | 2 | 1556 | worktree and prompt ready, starts with the charger | `14/packing` |
 
 **Paused 2026-12-28 02:25 (battery empty), resumed 14:47 with `prompts/resume.md`.** `intake` (round 2) and `connect` (round 1) were stopped in the middle; their work is a WIP commit on
 their branches, checks not run. With the charger: resume both sessions (`launch.sh <run> <slice> <session> <msg>`: "go on where you stopped, your changes are in
