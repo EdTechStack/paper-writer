@@ -444,7 +444,9 @@ fn foreign_typography(main: &str, compiler: tw_core::project::LatexCompiler, eng
     let pdftex = compiler == tw_core::project::LatexCompiler::Pdflatex;
     let body_font = preamble::body_font(main, pdftex).unwrap_or_else(|| "Computer Modern".into());
     let body_size = preamble::body_size(main).unwrap_or(10) as f64;
-    let citation_style = preamble::citation_style(main).unwrap_or_else(|| "numeric".into());
+    let citation_style = crate::services::citation_style::biblatex_id(
+        &preamble::citation_style(main).unwrap_or_else(|| "numeric".into()),
+    );
     let mut font_options = if pdftex {
         preamble::font_labels()
     } else if engine_fonts.is_empty() {
@@ -513,11 +515,13 @@ fn latex_typography(t: &TemplateManifest, doc: &LatexDoc) -> Typography {
         })
         .unwrap_or_else(|| ty.body_size.first().copied().unwrap_or(11) as f64);
     let fixed = t.fixed_citation_style();
-    let citation_style = fixed
-        .map(str::to_string)
-        .or_else(|| doc.text("citation-style").map(str::to_string))
-        .or_else(|| ty.citation_styles.first().cloned())
-        .unwrap_or_else(|| "authoryear".into());
+    let citation_style = crate::services::citation_style::biblatex_id(
+        &fixed
+            .map(str::to_string)
+            .or_else(|| doc.text("citation-style").map(str::to_string))
+            .or_else(|| ty.citation_styles.first().cloned())
+            .unwrap_or_else(|| "authoryear".into()),
+    );
     let mut font_options = ty.body_font.clone();
     if !font_options.contains(&body_font) {
         font_options.insert(0, body_font.clone());

@@ -1185,7 +1185,7 @@ async fn apply_latex(
 }
 
 /// Map a biblatex `style=` value back to the canonical style id (`chicago-authordate` → `chicago-author-date`).
-fn biblatex_id(raw: &str) -> String {
+pub(crate) fn biblatex_id(raw: &str) -> String {
     if let Some(s) =
         citation::styles().into_iter().find(|s| s.biblatex.as_ref().is_some_and(|b| b.style == raw) || s.id == raw)
     {
