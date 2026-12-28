@@ -10,7 +10,6 @@ import {
   resetShortcutsForTests,
   setShortcut,
   SHORTCUTS,
-  shortcutGroups,
   withShortcut,
 } from "../shortcuts";
 
@@ -68,10 +67,10 @@ describe("shortcut labels in mounted components", () => {
       expect(text).not.toContain("undefined");
       expect(text).not.toContain("()");
     }
-    // No empty key or dash-only row in the old sheet either.
-    for (const row of shortcutGroups().flatMap((g) => g.rows)) {
-      expect(row.keys.every((k) => k === "–" || k.trim() !== ""), row.id).toBe(true);
-      expect(row.keys, row.id).not.toEqual(["–"]);
+    // No empty label is left for any changeable command.
+    for (const cmd of COMMANDS.filter((c) => !c.locked)) {
+      const label = SHORTCUTS[cmd.id];
+      expect(label === undefined || label.trim() !== "", cmd.id).toBe(true);
     }
     // The PC menu (and any menu built from appMenuEntries) has no "undefined" text.
     for (const group of appMenuEntries()) {

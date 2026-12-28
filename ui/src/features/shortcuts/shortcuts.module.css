@@ -1,0 +1,916 @@
+/* Settings › Keyboard shortcuts (boards 20A–20G). Tokens only. */
+
+:global(div:has(> [data-shortcuts-page])) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* ── Keyboard ─────────────────────────────────────────── */
+.keyboard {
+  --f-h: 28px;
+  --key-h: 48px;
+  --gap: 6px;
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  height: calc(var(--f-h) + var(--key-h) * 5 + var(--gap) * 5);
+  margin-top: 0;
+  font-family: var(--f-ui);
+}
+.keyboardNarrow {
+  --f-h: 24px;
+  --key-h: 40px;
+}
+.keyboardDimmed {
+  opacity: 0.35;
+}
+
+.key {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--c-bg);
+  color: var(--c-key-free-text);
+  font-family: var(--f-ui);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background var(--fade-fast),
+    box-shadow var(--fade-fast);
+}
+.keyFunction .keyLabel {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 510;
+}
+.keyIsoEnter .keyLabel,
+.keyIsoEnter .keyName {
+  position: relative;
+  z-index: 1;
+}
+.keyIsoEnter .keyChangedDot {
+  z-index: 2;
+}
+.keyShape {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.key.keyIsoEnter {
+  border-radius: 0;
+  padding-bottom: calc(var(--key-h) + var(--gap));
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.keyHalfTop,
+.keyHalfBottom {
+  flex-direction: row;
+  gap: 3px;
+}
+.keyHalfTop .keyLabel,
+.keyHalfBottom .keyLabel {
+  font-size: 10px;
+  line-height: 12px;
+}
+.keyHalfTop .keyName,
+.keyHalfBottom .keyName {
+  padding-inline: 0;
+  font-size: 8.5px;
+  line-height: 10px;
+}
+.keyLabelSpecial {
+  color: var(--c-text-4);
+}
+.keyFree {
+  box-shadow: var(--sh-kbd);
+}
+.keyUsed {
+  box-shadow:
+    inset 0 0 0 1.5px var(--group-color),
+    var(--sh-kbd);
+}
+.keyFixed {
+  background: var(--c-key-fixed-fill);
+  box-shadow: none;
+}
+.keyModifierActive,
+.keyPressed {
+  background: var(--c-accent);
+  box-shadow: var(--sh-key-pressed);
+}
+.keyHighlight {
+  outline: 2px solid var(--c-accent-ring-soft);
+  outline-offset: 1px;
+  z-index: 3;
+}
+.key:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+  z-index: 4;
+}
+.keyFilteredOut {
+  opacity: 0.45;
+}
+.keyLabel {
+  font-size: 12.5px;
+  line-height: 15px;
+  font-weight: 510;
+  color: inherit;
+  white-space: nowrap;
+}
+.keyLabelSmall {
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.keyLabelFixed {
+  color: var(--c-key-fixed-text);
+}
+.keyLabelOn {
+  color: var(--c-on-accent);
+}
+.keyName {
+  max-width: 100%;
+  padding-inline: 2px;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 590;
+  color: var(--c-text-3);
+  text-align: center;
+  white-space: nowrap;
+}
+.keyNameMid {
+  font-size: 9.5px;
+}
+.keyNameLong {
+  font-size: 9px;
+}
+.keyNameLonger {
+  font-size: 8.5px;
+}
+.keyNameFixed {
+  color: var(--c-key-fixed-name);
+}
+.keyNameOn {
+  color: var(--c-on-accent);
+}
+.keyChangedDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-accent);
+}
+
+/* ── Legend ───────────────────────────────────────────── */
+.legend {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 36px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.legendGroups {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 14px;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.legendSwatch {
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--swatch);
+  flex-shrink: 0;
+}
+.legendSwatchFixed {
+  background: var(--c-key-fixed-swatch);
+  box-shadow: none;
+}
+.legendLabel {
+  color: var(--c-text-2);
+}
+.legendStatus {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.statusStrong {
+  font-size: 11.5px;
+  line-height: 14px;
+  font-weight: 590;
+  color: var(--c-text);
+}
+.statusDot {
+  color: var(--c-text-3);
+}
+.statusHint {
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--c-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Filter and reset row ─────────────────────────────── */
+.filterRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 6px 0 10px;
+}
+.filterField {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 340px;
+  height: 32px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-key-field);
+  transition: box-shadow var(--fade-fast);
+}
+.filterField:focus-within {
+  box-shadow: var(--sh-field-focus);
+}
+.filterIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.filterField input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+}
+.filterField input::placeholder {
+  color: var(--c-text-3);
+}
+.placeFilter {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 2px;
+  box-sizing: border-box;
+  gap: 2px;
+  border-radius: 8px;
+  background: var(--c-fill-segmented);
+}
+.filterRow .placeFilter > button {
+  flex: 0 0 auto;
+  width: auto;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--c-text);
+}
+.filterRow .placeFilter > button[aria-checked="true"] {
+  font-weight: 590;
+  color: var(--c-text);
+}
+.filterSpacer {
+  flex: 1;
+  min-width: 0;
+}
+.changedCount {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+.resetAll {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--c-accent-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.resetAll:hover {
+  text-decoration: underline;
+}
+.resetAllDisabled {
+  color: var(--c-key-disabled);
+  cursor: default;
+  text-decoration: none;
+}
+.errorBanner {
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--c-danger-soft);
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── List ─────────────────────────────────────────────── */
+.listScroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+.listLines {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.sectionHeader {
+  display: flex;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 8px;
+  height: 42px;
+  padding: 0 0 7px;
+  box-sizing: border-box;
+}
+.sectionDot {
+  width: 8px;
+  height: 8px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+  background: var(--dot);
+  flex-shrink: 0;
+}
+.sectionTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.rowWrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  min-height: 34px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  outline: none;
+  transition: background var(--fade-fast);
+}
+.row::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 0.5px;
+  background: var(--c-separator);
+  pointer-events: none;
+}
+.rowRecording::after {
+  display: none;
+}
+.row:hover {
+  background: var(--c-fill-hover);
+}
+.row:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.rowHighlight {
+  background: var(--c-accent-wash);
+}
+.rowRecording {
+  background: var(--c-accent-soft);
+}
+.rowLabelWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.rowTitleLine {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.rowLabel {
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+}
+.rowLabelFixed {
+  color: var(--c-text-3);
+}
+.rowSub {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+  padding-bottom: 4px;
+}
+.changedDot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  flex-shrink: 0;
+}
+.newBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--c-accent-soft);
+  color: var(--c-accent-text);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 590;
+}
+.rowTrailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.resetLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent-text);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.resetLink:hover {
+  text-decoration: underline;
+}
+.capButton {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.capButton:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.capRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  height: 20px;
+  min-width: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd);
+  color: var(--c-key-free-text);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 510;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.capFixed {
+  color: var(--c-key-fixed-name);
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+}
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px dashed var(--c-accent-ring-soft);
+  border-radius: 5px;
+  background: var(--c-bg);
+  color: var(--c-accent-text);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.addButton:hover {
+  background: var(--c-accent-soft);
+}
+.addButton:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+.recField {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 28px;
+  min-width: 96px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 7px;
+  background: var(--c-bg);
+  box-shadow:
+    0 0 0 1.5px var(--c-accent),
+    0 0 0 4px var(--c-accent-ring-soft);
+}
+.recFieldRefused {
+  box-shadow:
+    0 0 0 1.5px var(--c-danger),
+    0 0 0 4px var(--c-danger-soft);
+}
+.recText {
+  color: var(--c-text);
+  font-size: 12.5px;
+  font-weight: 510;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.recPlaceholder {
+  color: var(--c-accent-text);
+}
+.recFieldRefused .recText {
+  color: var(--c-danger-text);
+}
+.recCaret {
+  display: inline-block;
+  width: 1px;
+  height: 13px;
+  margin-left: 2px;
+  background: var(--c-accent);
+  animation: shortcutCaret 1s step-end infinite;
+}
+.recFieldRefused .recCaret {
+  background: var(--c-danger);
+}
+@keyframes shortcutCaret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.refusalLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 4px;
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.refusalIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--c-danger-text);
+  border-radius: var(--r-pill);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+.recHint {
+  align-self: flex-end;
+  padding: 2px 8px 0;
+  color: var(--c-accent-text);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+.recSystemHint {
+  align-self: flex-end;
+  padding: 2px 8px 6px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.recHint + .recSystemHint {
+  padding-top: 0;
+}
+.emptyList {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 240px;
+  padding: 24px;
+  text-align: center;
+}
+.emptyIcon {
+  color: var(--c-text-4);
+}
+.emptyTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 590;
+}
+.emptyHint {
+  margin: 0 0 4px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+/* ── Key popover ──────────────────────────────────────── */
+.popBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 8px 4px;
+}
+.popHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.popCombo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-kbd);
+  color: var(--c-key-free-text);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 510;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+}
+.popWhere {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.popCommands {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.popCommandBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.popCommand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+.groupDot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.popCommandLabel {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+}
+.popActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.popText {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.popReason {
+  margin: 0;
+  color: var(--c-danger-text);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pickerSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-key-field);
+}
+.pickerSearch:focus-within {
+  box-shadow: var(--sh-field-focus);
+}
+.pickerIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.pickerSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+}
+.pickerList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.pickerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.pickerRowSelected {
+  background: var(--c-accent);
+  color: var(--c-on-accent);
+}
+.pickerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pickerKeys {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+.pickerRowSelected .pickerKeys {
+  color: var(--c-on-accent);
+  opacity: 0.85;
+}
+
+/* ── Replace prompt and reset confirmation ────────────── */
+.replaceCard,
+.confirmCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 4px;
+}
+.replaceTitle,
+.confirmTitle {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 590;
+}
+.replaceBody,
+.confirmBody {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+}
+.replaceActions,
+.confirmActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recCaret {
+    animation: none;
+  }
+}

@@ -85,6 +85,32 @@ pub async fn menu_set_shortcuts(app: tauri::AppHandle, items: Vec<MenuShortcut>)
     set_menu_shortcuts(&app, items).await
 }
 
+/// Build the Mac menu again on the main thread, unless a newer change (`menu_keys_seq`) is waiting to do it.
+#[cfg(target_os = "macos")]
+async fn rebuild_menu(app: &tauri::AppHandle, seq: u64) -> AppResult<()> {
+    use tauri::Manager;
+    let main_app = app.clone();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let state = main_app.state::<AppState>();
+        if state.menu_keys_seq.load(Ordering::SeqCst) != seq {
+            let _ = tx.send(Ok(()));
+            return;
+        }
+        let result = match crate::menu::build(&main_app) {
+            Ok(menu) => main_app
+                .set_menu(menu)
+                .map(|_| ())
+                .map_err(|e| AppError::internal("Could not rebuild the menu").with_detail(e.to_string())),
+            Err(e) => Err(AppError::internal("Could not build the menu").with_detail(e.to_string())),
+        };
+        let _ = tx.send(result);
+    })
+    .map_err(|e| AppError::internal("Could not reach the main thread").with_detail(e.to_string()))?;
+    rx.await.map_err(|e| AppError::internal("The menu rebuild was dropped").with_detail(e.to_string()))??;
+    Ok(())
+}
+
 /// File › Project Settings… is enabled only while a project is open. Rebuilds the Mac menu;
 /// no-op elsewhere.
 #[tauri::command]
@@ -98,25 +124,7 @@ pub async fn menu_set_project_open(app: tauri::AppHandle, open: bool) -> AppResu
             return Ok(());
         }
         let seq = state.menu_keys_seq.fetch_add(1, Ordering::SeqCst) + 1;
-        let main_app = app.clone();
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        app.run_on_main_thread(move || {
-            let state = main_app.state::<AppState>();
-            if state.menu_keys_seq.load(Ordering::SeqCst) != seq {
-                let _ = tx.send(Ok(()));
-                return;
-            }
-            let result = match crate::menu::build(&main_app) {
-                Ok(menu) => main_app
-                    .set_menu(menu)
-                    .map(|_| ())
-                    .map_err(|e| AppError::internal("Could not rebuild the menu").with_detail(e.to_string())),
-                Err(e) => Err(AppError::internal("Could not build the menu").with_detail(e.to_string())),
-            };
-            let _ = tx.send(result);
-        })
-        .map_err(|e| AppError::internal("Could not reach the main thread").with_detail(e.to_string()))?;
-        rx.await.map_err(|e| AppError::internal("The menu rebuild was dropped").with_detail(e.to_string()))??;
+        rebuild_menu(&app, seq).await?;
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -139,26 +147,7 @@ pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuSh
             *keys = update.keys;
             state.menu_keys_seq.fetch_add(1, Ordering::SeqCst) + 1
         };
-        let main_app = app.clone();
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        app.run_on_main_thread(move || {
-            let state = main_app.state::<AppState>();
-            if state.menu_keys_seq.load(Ordering::SeqCst) != seq {
-                // A newer call is already waiting: it builds the last menu.
-                let _ = tx.send(Ok(()));
-                return;
-            }
-            let result = match crate::menu::build(&main_app) {
-                Ok(menu) => main_app
-                    .set_menu(menu)
-                    .map(|_| ())
-                    .map_err(|e| AppError::internal("Could not rebuild the menu").with_detail(e.to_string())),
-                Err(e) => Err(AppError::internal("Could not build the menu").with_detail(e.to_string())),
-            };
-            let _ = tx.send(result);
-        })
-        .map_err(|e| AppError::internal("Could not reach the main thread").with_detail(e.to_string()))?;
-        rx.await.map_err(|e| AppError::internal("The menu rebuild was dropped").with_detail(e.to_string()))??;
+        rebuild_menu(app, seq).await?;
     }
 
     #[cfg(not(target_os = "macos"))]

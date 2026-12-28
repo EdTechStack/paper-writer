@@ -277,6 +277,22 @@
   --c-code-block: #f7f8fa; /* BIBTEX block */
   --c-bib-type: #a23ea8; /* @inproceedings */
   --c-bib-number: #b25e00; /* {2020} */
+
+  /* ── Issue 13: Keyboard shortcuts (boards 20A–20G) ─────────── */
+  --c-key-general: var(--c-accent); /* #2F6BEB */
+  --c-key-navigation: var(--c-syn-label); /* #2E8A7A */
+  --c-key-writing: var(--c-syn-keyword); /* #B04A9B */
+  --c-key-research: #f08c00;
+  --c-key-history: #2bae4f;
+  --c-key-fixed-fill: #ecedf0;
+  --c-key-fixed-text: #8e8e93;
+  --c-key-fixed-name: #77777c;
+  --c-key-fixed-swatch: #e2e3e7;
+  --c-key-free-text: #3a3a3c;
+  --c-key-disabled: #a1a1a6;
+  --c-key-field-ring: #00000029;
+  --sh-key-pressed: inset 0 1px 2px #1d1d1f40;
+  --sh-key-field: 0 0 0 1px #00000029;
 }
 [data-chrome="pc"] {
   --chrome-trailing: calc(146px / var(--ui-zoom, 1)); /* the buttons do not grow with the UI zoom */
