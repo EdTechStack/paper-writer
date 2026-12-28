@@ -73,7 +73,7 @@ async function insertManuscriptQuote(
 ) {
   const targetProject = ctx.projectId;
   try {
-    let resolved = (await resolveCopiedQuote(source)) ?? source;
+    const resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
     let citekey = resolved.citekey;
     const status = await paperInProject(targetProject, resolved);

@@ -76,7 +76,7 @@ async function insertNoteQuote(
   tracked: TrackedPasteRange,
 ) {
   try {
-    let resolved = (await resolveCopiedQuote(source)) ?? source;
+    const resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
     let citekey = resolved.citekey;
     const status = await paperInProject(projectId, resolved);
