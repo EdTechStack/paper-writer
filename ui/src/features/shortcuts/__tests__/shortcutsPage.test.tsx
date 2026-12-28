@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ToastHost, toast } from "~/components/Toast";
 import { clearMocks, mockCommands, type Handlers } from "~/ipc/mock";
 import { LiveRegion, announce, announced } from "~/shell/LiveRegion";
@@ -200,6 +200,24 @@ describe("keyboard picture and popovers", () => {
     expect(within(dialog).queryByText("Open Quickly…")).toBeNull();
   });
 
+  it("holding a modifier shows its layer and focus asks the layout again", async () => {
+    let layoutCalls = 0;
+    setup({
+      keyboard_layout: () => {
+        layoutCalls++;
+        return DE_ISO;
+      },
+    });
+    await renderPage();
+    const baseCalls = layoutCalls;
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await waitFor(() => expect(screen.getByRole("group", { name: "Keyboard, ⇧ + key" })).toBeInTheDocument());
+    fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft" });
+    await waitFor(() => expect(screen.getByRole("group", { name: "Keyboard, ⌘ + key" })).toBeInTheDocument());
+    fireEvent.focus(window);
+    await waitFor(() => expect(layoutCalls).toBeGreaterThan(baseCalls));
+  });
+
   it("pointing at a key lights its row and pointing at a row lights its keys and modifiers", async () => {
     setup();
     const { container } = await renderPage();
@@ -230,7 +248,7 @@ describe("recording", () => {
     await startRecording(container, "backup.now");
     expect(shortcutsPaused()).toBe(true);
     expect(announced.polite()).toContain("Recording");
-    expect(matchShortcut({ code: "KeyK", key: "k", metaKey: true })).toBeUndefined();
+    expect(matchShortcut({ code: "KeyK", key: "k", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false })).toBeUndefined();
     expect(rowOf(container, "backup.now").textContent).toContain("Press the new keys…");
 
     fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });

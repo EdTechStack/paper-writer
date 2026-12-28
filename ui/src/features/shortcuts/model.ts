@@ -14,7 +14,7 @@ import {
   type ShortcutGroup,
 } from "~/shell/keyboardMap";
 import { parseKeyText } from "~/shell/keyText";
-import { effectiveTexts, isDisplaced, usedBy } from "~/shell/shortcuts";
+import { checkKeys, effectiveTexts, isDisplaced, usedBy } from "~/shell/shortcuts";
 
 export const GROUP_ORDER: readonly ShortcutGroup[] = ["general", "navigation", "writing", "research", "history"];
 
@@ -365,6 +365,38 @@ export function refusalReasonForFreeKey(reason: string): string {
     default:
       return t("shortcuts.refused.invalid");
   }
+}
+
+export type FreeKeyChoices = { candidates: Command[]; reason: string | null };
+
+/** Commands that may take a free key in this layer, or why none may. */
+export function freeKeyChoices(
+  comboText: string | null,
+  mods: { mod?: boolean; alt?: boolean } = {},
+): FreeKeyChoices {
+  if (!comboText) {
+    const reason =
+      !isMac && mods.mod && mods.alt
+        ? refusalReasonForFreeKey("altgr")
+        : refusalReasonForFreeKey("invalid");
+    return { candidates: [], reason };
+  }
+  const allowed: Command[] = [];
+  const failures: string[] = [];
+  for (const cmd of changeableCommands()) {
+    const res = checkKeys(cmd.id, [comboText]);
+    if (res.ok) allowed.push(cmd);
+    else failures.push(res.reason);
+  }
+  const candidates = sortForPicker(allowed);
+  let reason: string | null = null;
+  if (candidates.length === 0) {
+    if (failures.includes("altgr")) reason = refusalReasonForFreeKey("altgr");
+    else if (failures.includes("alt-editor")) reason = refusalReasonForFreeKey("freeAltEditor");
+    else if (failures.includes("plain-letter")) reason = refusalReasonForFreeKey("freePlainLetter");
+    else reason = refusalReasonForFreeKey("invalid");
+  }
+  return { candidates, reason };
 }
 
 // The next two helpers are filled in by `keyboard.ts` without an import cycle.

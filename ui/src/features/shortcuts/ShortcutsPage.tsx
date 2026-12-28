@@ -54,10 +54,10 @@ import {
   GROUP_COLOR_VAR,
   GROUP_ORDER,
   PLACE_FILTERS,
-  changeableCommands,
   commandById,
   currentKeyTexts,
   filterCommands,
+  freeKeyChoices,
   groupCommands,
   groupLabel,
   keyLabels,
@@ -65,7 +65,6 @@ import {
   plainLabel,
   refusalReasonForFreeKey,
   refusalText,
-  sortForPicker,
   type PlaceFilter,
 } from "./model";
 import { takeShortcutScreenPreset } from "./screenPreset";
@@ -696,28 +695,9 @@ export function ShortcutsPage() {
     let candidates: Command[] = [];
     let reason: string | null = null;
     if (state === "free") {
-      const text = combo.text;
-      if (!text) {
-        reason =
-          !isMac && mods.mod && mods.alt
-            ? refusalReasonForFreeKey("altgr")
-            : refusalReasonForFreeKey("invalid");
-      } else {
-        const allowed: Command[] = [];
-        const failures: string[] = [];
-        for (const cmd of changeableCommands()) {
-          const res = checkKeys(cmd.id, [text]);
-          if (res.ok) allowed.push(cmd);
-          else failures.push(res.reason);
-        }
-        candidates = sortForPicker(allowed);
-        if (candidates.length === 0) {
-          if (failures.includes("altgr")) reason = refusalReasonForFreeKey("altgr");
-          else if (failures.includes("alt-editor")) reason = refusalReasonForFreeKey("freeAltEditor");
-          else if (failures.includes("plain-letter")) reason = refusalReasonForFreeKey("freePlainLetter");
-          else reason = refusalReasonForFreeKey("invalid");
-        }
-      }
+      const info = freeKeyChoices(combo.text, mods);
+      candidates = info.candidates;
+      reason = info.reason;
     }
     const fixedName = key.system
       ? (key.name ?? key.label)

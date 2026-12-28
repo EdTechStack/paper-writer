@@ -83,5 +83,8 @@ describe("keyboard picture placement on Windows and Linux", () => {
     expect(model.refusalText({ reason: "altgr", key: "mod+alt+q" })).toBe(
       "Ctrl+Alt is AltGr, which types @ { [ ] }. Try Ctrl+Shift.",
     );
+    const altgr = model.freeKeyChoices(null, { mod: true, alt: true });
+    expect(altgr.candidates).toEqual([]);
+    expect(altgr.reason).toBe("Ctrl+Alt is AltGr, which types @ { [ ] }. Try Ctrl+Shift.");
   });
 });

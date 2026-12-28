@@ -818,6 +818,8 @@ export const shell = {
   "shortcuts.popover.label": "Key {keys}",
   "shortcuts.record.placeholder": "Press the new keys…",
   "shortcuts.record.hint": "Let go to keep these keys. Esc cancels, {delete} removes.",
+  "shortcuts.record.systemHint":
+    "Some keys ({system}) are taken by the system before the app sees them. If nothing appears, pick other keys.",
   "shortcuts.record.field": "New shortcut keys for {name}",
   "shortcuts.record.start": "Recording “{name}”. Press the new keys.",
   "shortcuts.record.cancel": "Recording cancelled.",

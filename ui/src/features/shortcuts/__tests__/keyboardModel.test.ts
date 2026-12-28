@@ -11,7 +11,14 @@ import {
   type KeyboardModel,
   type Mods,
 } from "../keyboardModel";
-import { commandMatchesQuery, filterCommands, refusalText, groupCommands, sortForPicker } from "../model";
+import {
+  commandMatchesQuery,
+  filterCommands,
+  freeKeyChoices,
+  refusalText,
+  groupCommands,
+  sortForPicker,
+} from "../model";
 import { DE_ISO, FR_ISO, US_ANSI } from "./testLayouts";
 
 const modsKeyText = (m: Mods) => ["mod", "ctrl", "alt", "shift"].filter((t) => m[t as keyof Mods]).join("+");
@@ -167,6 +174,21 @@ describe("shortcut list model", () => {
     );
     expect(sorted.findIndex((c) => c.id === "export.pdf")).toBe(sorted.length - 1);
     expect(sorted[sorted.length - 1]!.id).toBe("export.pdf");
+  });
+
+  it("free keys offer only commands that may take them, or a reason", () => {
+    const single = freeKeyChoices("e", {});
+    expect(single.reason).toBeNull();
+    expect(single.candidates.length).toBeGreaterThan(0);
+    for (const cmd of single.candidates) expect(["reader", "history"]).toContain(cmd.place);
+    expect(single.candidates.some((c) => c.id === "reader.note")).toBe(true);
+    expect(single.candidates.some((c) => c.id === "search.palette")).toBe(false);
+    const fkey = freeKeyChoices("f7", {});
+    expect(fkey.reason).toBeNull();
+    expect(fkey.candidates.some((c) => c.id === "export.pdf")).toBe(true);
+    const none = freeKeyChoices(null, { mod: true, alt: true });
+    expect(none.candidates).toEqual([]);
+    expect(none.reason).toBeTruthy();
   });
 
   it("writes a reason for every refusal", () => {

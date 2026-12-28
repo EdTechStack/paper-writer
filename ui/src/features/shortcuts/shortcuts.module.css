@@ -499,7 +499,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 0;
   height: 20px;
   min-width: 22px;
   padding: 0 6px;
@@ -622,10 +622,20 @@
 }
 .recHint {
   align-self: flex-end;
-  padding: 2px 8px 6px;
+  padding: 2px 8px 0;
   color: var(--c-accent-text);
   font-size: 11.5px;
   line-height: 14px;
+}
+.recSystemHint {
+  align-self: flex-end;
+  padding: 2px 8px 6px;
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+.recHint + .recSystemHint {
+  padding-top: 0;
 }
 .emptyList {
   display: flex;

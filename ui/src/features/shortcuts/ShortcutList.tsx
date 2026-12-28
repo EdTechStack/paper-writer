@@ -5,6 +5,7 @@ import { KeyText } from "~/components/Kbd";
 import { Button } from "~/components/Button";
 import { SearchLarge } from "~/design/icons";
 import { t } from "~/i18n";
+import { isLinux, isMac } from "~/lib/platform";
 import { KEY_LABELS } from "~/shell/shortcuts";
 import type { Command, ShortcutGroup } from "~/shell/keyboardMap";
 import {
@@ -221,6 +222,13 @@ export function ShortcutList(props: ShortcutListProps) {
                         <Show when={rec()}>
                           <div class={s.recHint}>
                             {t("shortcuts.record.hint", { delete: KEY_LABELS.delete })}
+                          </div>
+                        </Show>
+                        <Show when={rec() && !rec()!.display && !rec()!.refusal}>
+                          <div class={s.recSystemHint}>
+                            {t("shortcuts.record.systemHint", {
+                              system: isMac ? "⌘⇥ or ⌘Space" : isLinux ? "Alt+Tab or Super" : "Alt+Tab or Win",
+                            })}
                           </div>
                         </Show>
                       </div>
