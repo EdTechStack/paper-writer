@@ -464,10 +464,10 @@ export function EmptyFieldsBody(props: {
         </div>
       </div>
       <footer class={s.footer}>
-        <div class={s.footerText} />
         <Button variant="secondary" size={30} onClick={props.onCancel}>
           {t("write.prompt.cancel")}
         </Button>
+        <div class={s.footerText} />
         <Button variant="secondary" size={30} onClick={props.onAnyway}>
           {t("export.exportAnyway")}
         </Button>

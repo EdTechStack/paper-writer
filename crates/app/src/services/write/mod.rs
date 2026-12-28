@@ -1003,7 +1003,7 @@ impl WriteSession {
         let mut document_files = Vec::new();
         let mut texts = BTreeMap::new();
         let mut seen = HashSet::new();
-        let mut stack = vec![main];
+        let mut stack = vec![main.clone()];
         while let Some(path) = stack.pop() {
             if path.is_empty() || !seen.insert(path.clone()) || !files.contains(&path) {
                 continue;
@@ -1017,7 +1017,7 @@ impl WriteSession {
             let mut includes = doc_tools::includes(lang, &text);
             includes.reverse();
             for include in includes {
-                if let Some(resolved) = resolve_include(&path, &include.path, lang, &files) {
+                if let Some(resolved) = resolve_include(&main, &path, &include.path, lang, &files) {
                     stack.push(resolved);
                 }
             }
@@ -1103,42 +1103,41 @@ fn relevant_for_engine(path: &str) -> bool {
     )
 }
 
-/// Resolve an include written in `from` to a project-relative file of `files`.
-/// Relative to the including file; LaTeX allows the `.tex` extension to be left off.
-fn resolve_include(from: &str, raw: &str, lang: doc_tools::Lang, files: &[String]) -> Option<String> {
+/// Project file an include in `from` points to. Typst paths are relative to the
+/// including file, or to the project with a leading `/`. LaTeX paths are relative
+/// to the main file (`subfiles` and `import` also allow the including file), and
+/// may leave the `.tex` extension off.
+fn resolve_include(main: &str, from: &str, raw: &str, lang: doc_tools::Lang, files: &[String]) -> Option<String> {
     let raw = raw.trim();
-    if raw.is_empty() || raw.starts_with('/') {
-        return None;
+    let find = |base: &str, target: &str| {
+        let path = join_relative(base, target)?;
+        let with_ext = format!("{path}.tex");
+        files.iter().find(|f| **f == path || (lang == doc_tools::Lang::Latex && **f == with_ext)).cloned()
+    };
+    match lang {
+        doc_tools::Lang::Typst => match raw.strip_prefix('/') {
+            Some(target) => find("", target),
+            None => find(from, raw),
+        },
+        doc_tools::Lang::Latex if raw.starts_with('/') => None,
+        doc_tools::Lang::Latex => find(main, raw).or_else(|| find(from, raw)),
     }
-    let mut parts: Vec<&str> = from.split('/').collect();
+}
+
+/// `target` relative to the folder of `base`; `None` when it leaves the project.
+fn join_relative(base: &str, target: &str) -> Option<String> {
+    let mut parts: Vec<&str> = base.split('/').collect();
     parts.pop();
-    for segment in raw.split('/') {
+    for segment in target.split('/') {
         match segment {
             "" | "." => {}
             ".." => {
-                parts.pop();
+                parts.pop()?;
             }
             other => parts.push(other),
         }
     }
-    let candidate = parts.join("/");
-    let has = |path: &str| files.iter().any(|f| f == path);
-    if has(&candidate) {
-        return Some(candidate);
-    }
-    if lang == doc_tools::Lang::Latex && !candidate.ends_with(".tex") {
-        let with = format!("{candidate}.tex");
-        if has(&with) {
-            return Some(with);
-        }
-    }
-    if lang == doc_tools::Lang::Typst && !candidate.ends_with(".typ") {
-        let with = format!("{candidate}.typ");
-        if has(&with) {
-            return Some(with);
-        }
-    }
-    None
+    Some(parts.join("/"))
 }
 
 /// Same project warnings, ignoring diagnostic ids (which carry the edit seq).

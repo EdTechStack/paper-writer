@@ -949,3 +949,21 @@ async fn project_warning_context_reads_document_files_in_order_only() {
     assert_eq!(warnings[0].path, "chapters/01-intro.typ");
     assert_eq!(warnings[1].path, "chapters/02-method.typ");
 }
+
+#[test]
+fn includes_resolve_like_the_engines_do() {
+    use doc_tools::Lang::{Latex, Typst};
+    let files: Vec<String> =
+        ["main.typ", "chapters/a.typ", "chapters/b.typ", "paper/main.tex", "paper/ch/one.tex", "paper/ch/two.tex"]
+            .map(String::from)
+            .to_vec();
+    let typst = |from: &str, raw: &str| resolve_include("main.typ", from, raw, Typst, &files);
+    assert_eq!(typst("main.typ", "chapters/a.typ").as_deref(), Some("chapters/a.typ"));
+    assert_eq!(typst("chapters/a.typ", "b.typ").as_deref(), Some("chapters/b.typ"));
+    assert_eq!(typst("chapters/a.typ", "/chapters/b.typ").as_deref(), Some("chapters/b.typ"));
+    assert_eq!(typst("main.typ", "../main.typ"), None, "never outside the project");
+    let latex = |from: &str, raw: &str| resolve_include("paper/main.tex", from, raw, Latex, &files);
+    assert_eq!(latex("paper/main.tex", "ch/one").as_deref(), Some("paper/ch/one.tex"));
+    assert_eq!(latex("paper/ch/one.tex", "ch/two").as_deref(), Some("paper/ch/two.tex"), "relative to the main file");
+    assert_eq!(latex("paper/ch/one.tex", "two.tex").as_deref(), Some("paper/ch/two.tex"), "subfiles and import");
+}
