@@ -211,11 +211,24 @@ impl Inbox {
 
     // ── App ──
 
+    /// Try to take the app lock without ever blocking: a helper holds a shared lock
+    /// for an instant when it looks, so retry a few times briefly, then fail.
     pub fn hold(&self) -> io::Result<Running> {
         std::fs::create_dir_all(&self.root)?;
         let lock = File::options().create(true).truncate(false).write(true).open(self.root.join("app.lock"))?;
-        lock.lock()?;
-        Ok(Running { _lock: lock })
+        for attempt in 0..6 {
+            match lock.try_lock() {
+                Ok(()) => return Ok(Running { _lock: lock }),
+                Err(TryLockError::WouldBlock) if attempt < 5 => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(TryLockError::WouldBlock) => {
+                    return Err(io::Error::new(io::ErrorKind::WouldBlock, "another Paper Writer is running"));
+                }
+                Err(TryLockError::Error(e)) => return Err(e),
+            }
+        }
+        unreachable!("the loop returns")
     }
 
     /// Requests in the order they arrived. Unreadable ones are removed.
@@ -321,6 +334,31 @@ mod tests {
         assert!(inbox.app_running());
         drop(held);
         assert!(!inbox.app_running());
+    }
+
+    #[test]
+    fn hold_never_blocks_and_retries_a_shared_look_briefly() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let first = inbox.hold().unwrap();
+        let started = std::time::Instant::now();
+        let err = inbox.hold().unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::WouldBlock, "{err}");
+        assert!(started.elapsed() < Duration::from_secs(1), "hold blocked for {:?}", started.elapsed());
+        drop(first);
+
+        // A helper looking for an instant (shared lock) must not make the app hang either.
+        let look = File::open(inbox.root().join("app.lock")).unwrap();
+        look.lock_shared().unwrap();
+        let t = std::thread::spawn({
+            let root = dir.path().to_path_buf();
+            move || Inbox::new(&root).hold()
+        });
+        std::thread::sleep(Duration::from_millis(25));
+        drop(look);
+        let held = t.join().unwrap().expect("retry after the helper's look succeeds");
+        assert!(inbox.app_running());
+        drop(held);
     }
 
     #[test]

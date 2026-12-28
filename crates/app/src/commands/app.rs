@@ -187,6 +187,7 @@ async fn collect_cache(state: &AppState) -> Option<BootstrapCache> {
 /// After the first paint: refresh the component manifest and thumbnails (one 3 s
 /// idle wake, not a polling timer).
 pub fn spawn_deferred_startup(app: tauri::AppHandle) {
+    crate::services::browser_inbox::start(&app);
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(3)).await;
         let state = app.state::<AppState>();

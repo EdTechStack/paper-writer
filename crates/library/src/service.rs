@@ -18,6 +18,7 @@ use tw_core::{AppError, AppResult, fsutil, names};
 
 use crate::bib::{self, REFS_BIB};
 use crate::citekey::{self, CitekeyInput};
+use crate::import::resolve::is_pdf_file;
 use crate::model::{Attachment, Highlight, PaperFile, ReadingState, pdf_rel_path};
 
 /// Collection dot colors (sidebar): the design's three blues, four muted blues and a
@@ -49,6 +50,15 @@ pub enum Added {
     Duplicate {
         citekey: String,
     },
+}
+
+/// Outcome of [`LibraryService::add_pdf_to_paper`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PdfJoin {
+    /// The paper had no PDF; this file is now its primary PDF.
+    Added { sha: String },
+    /// The paper already has a PDF; nothing was replaced.
+    AlreadyHasPdf,
 }
 
 /// Outcome of [`LibraryService::sync_bib`].
@@ -218,6 +228,37 @@ impl LibraryService {
         paper.schema = crate::model::PAPER_SCHEMA;
         self.save(&paper)?;
         Ok(Added::Added { citekey: paper.citekey })
+    }
+
+    /// Add a PDF to an existing paper that has none. A paper that already has a PDF
+    /// keeps it (nothing is replaced). `file_name` is shown in the reader only and
+    /// defaults to the file's own name; `source_url` records where it came from.
+    pub fn add_pdf_to_paper(
+        &self,
+        citekey: &str,
+        pdf: &Path,
+        source_url: Option<String>,
+        file_name: Option<String>,
+    ) -> AppResult<PdfJoin> {
+        if !is_pdf_file(pdf) {
+            return Err(AppError::invalid("This file is not a PDF"));
+        }
+        let mut paper = self.paper(citekey)?;
+        if paper.primary_pdf().is_some() {
+            return Ok(PdfJoin::AlreadyHasPdf);
+        }
+        let sha = self.store_pdf(pdf)?;
+        let pages = pdf::PdfEngine::global().info(&self.pdf_path(&sha)).map(|i| i.page_count).unwrap_or(0);
+        paper.attachments.push(Attachment {
+            sha: sha.clone(),
+            pages,
+            primary: true,
+            source_url,
+            file_name: file_name.filter(|n| !n.trim().is_empty()).or_else(|| Some(file_name_of(pdf))),
+            ..Default::default()
+        });
+        self.save(&paper)?;
+        Ok(PdfJoin::Added { sha })
     }
 
     /// Existing paper with this DOI / arXiv id / PDF sha16, if any (dedupe before resolving).
