@@ -3,6 +3,7 @@ import { toast } from "~/components/Toast";
 import { clearMocks, mockCommands, type Handlers } from "~/ipc/mock";
 import type { ExportOptions, ExportRecordDto, ProjectSummary } from "~/ipc/client";
 import { resetSettingsStoreForTests } from "~/features/settings/store";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { setProjectsForTests } from "~/shell/stores";
 import { ExportSheetHost, openExportSheet } from "../ExportSheet";
 import { ExportView } from "../ExportView";
@@ -211,9 +212,12 @@ describe("export page (09A)", () => {
     expect(screen.getByText("6 pages over the limit")).toBeInTheDocument();
     expect(screen.getByRole("meter").firstElementChild!.getAttribute("data-tone")).toBe("danger");
     expect(screen.getByText("Thesis_v24.pdf", { selector: "b" })).toBeInTheDocument();
+    const pdfButton = screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` });
+    expect(pdfButton).toHaveAttribute("title", `Export PDF (${SHORTCUTS["export.pdf"]})`);
 
     fireEvent.click(screen.getByRole("radio", { name: /Source bundle/ }));
-    expect(screen.getByRole("button", { name: "Export ZIP" })).toBeInTheDocument();
+    const zipButton = screen.getByRole("button", { name: "Export ZIP" });
+    expect(zipButton).toHaveAttribute("title", "Export ZIP");
     expect(screen.getByText("Thesis_v24-source.zip")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Export ZIP" }));
     await waitFor(() => expect(runs).toHaveLength(1));
@@ -246,7 +250,8 @@ describe("export page (09A)", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Supervisor review/ }));
     expect(screen.getByRole("button", { name: "Changes since v22" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Save as milestone" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    const pdfKey = SHORTCUTS["export.pdf"]!;
+    fireEvent.click(screen.getByRole("button", { name: `Export PDF (${pdfKey})` }));
 
     await waitFor(() => expect(runs).toHaveLength(1));
     expect(runs[0]!.options).toMatchObject({
@@ -359,6 +364,7 @@ describe("export page · no exports yet (09S)", () => {
     expect(await screen.findByText("No exports yet")).toBeInTheDocument();
     expect(screen.getByText("Your exported PDFs show up here, each with the version it was built from.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export PDF…" })).toBeInTheDocument();
+    expect(screen.getByText(SHORTCUTS["export.pdf"]!)).toBeInTheDocument();
     expect(screen.getByRole("meter")).toBeInTheDocument();
   });
 });

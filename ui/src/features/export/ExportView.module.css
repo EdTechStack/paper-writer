@@ -19,7 +19,7 @@
   align-items: center;
   gap: 10px;
 }
-.shortcutKey {
+.emptyShortcut {
   font-family: var(--f-ui);
   font-variant-numeric: tabular-nums;
   font-size: 10.5px;
@@ -333,11 +333,6 @@
   gap: 16px;
   padding-top: 20px;
   padding-left: 14px;
-}
-.actionEnd {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
 }
 .saves {
   min-width: 0;
