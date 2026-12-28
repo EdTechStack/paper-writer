@@ -30,7 +30,8 @@ All notable changes to Paper Writer are documented here. The format follows
 - Keyboard shortcuts is now a page of Settings instead of a separate sheet; Help › Keyboard
   shortcuts, ⌥⌘K and Alt+K open it. The list shows fixed keys, and search finds commands by name
   or keys.
-- Tab and ⇧Tab indent now, on the Mac ⌘[ and ⌘] no longer do.
+- On the Mac, ⌘[ and ⌘] always go Back and Forward, also in the editor. Tab and ⇧Tab change the
+  indent there.
 - The ⌘K list shows the keys of your computer on Windows and Linux instead of Mac symbols.
 
 ### Fixed

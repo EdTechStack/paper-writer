@@ -55,11 +55,7 @@ export function NewProjectsPane() {
     <SSection title={t("shell.settings.newProjects.startingAnswers")}>
       <SRow
         title={t("shell.settings.newProjects.folder")}
-        subtitle={
-          cloud()
-            ? t("shell.settings.general.cloudHint", { service: cloud()! })
-            : `New projects are created in ${location()}.`
-        }
+        subtitle={cloud() ? `${location()} · ${t("shell.settings.general.cloudHint", { service: cloud()! })}` : location()}
         keywords="folder directory location path where save thesis"
         error={errors().location}
         control={
@@ -124,7 +120,6 @@ export function NewProjectsPane() {
       />
       <SRow
         title={t("shell.settings.newProjects.citationStyle")}
-        subtitle={t("shell.settings.newProjects.citationStyleHint")}
         keywords="citation style csl ieee apa chicago bibliography"
         error={errors().style}
         control={

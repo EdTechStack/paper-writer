@@ -186,7 +186,7 @@ function SpellRow(props: {
   return (
     <SRow
       title={t("shell.settings.editor.spellCheckLanguages")}
-      subtitle={t("shell.settings.editor.spellCheckHint")}
+      subtitle={t("shell.settings.editor.spellCheckProjectHint")}
       keywords="spell check spell-check languages spelling dictionary language english german"
       error={props.error ?? installError()}
       detail={

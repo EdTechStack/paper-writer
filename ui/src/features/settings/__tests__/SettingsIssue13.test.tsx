@@ -333,7 +333,7 @@ describe("This project pages (20I–20K)", () => {
     expect(screen.getByRole("textbox", { name: "Field of study" })).toHaveValue("Design");
   });
 
-  it("New projects warns about a cloud folder and explains the default folder", async () => {
+  it("New projects warns about a cloud folder and shows the default folder", async () => {
     const settings: Settings = {
       ...structuredClone(SETTINGS),
       general: { ...structuredClone(SETTINGS.general), default_project_location: "/Users/lena/Dropbox/Thesis" },
@@ -345,25 +345,26 @@ describe("This project pages (20I–20K)", () => {
     install({ settings: structuredClone(settings) });
     const first = render(() => <NewProjectsPane />);
     expect(
-      await screen.findByText("This folder is in Dropbox. Live sync can damage the version history of your projects."),
+      await screen.findByText(
+        "/Users/lena/Dropbox/Thesis · This folder is in Dropbox. Live sync can damage the version history of your projects.",
+      ),
     ).toBeInTheDocument();
     first.unmount();
 
     seed();
     install();
     const second = render(() => <NewProjectsPane />);
-    expect(await screen.findByText("New projects are created in ~/Thesis.")).toBeInTheDocument();
-    expect(screen.getByText("Used for new projects. Each project can override it in Document Settings.")).toBeInTheDocument();
+    expect(await screen.findByText("~/Thesis")).toBeInTheDocument();
     second.unmount();
   });
 
-  it("Editor restores the wrap, live preview and spell-check hints", async () => {
+  it("Editor explains wrap, live preview and spell-check languages", async () => {
     seed();
     install();
     const first = render(() => <EditorPane />);
     expect(await screen.findByText("Soft-wraps at the pane edge — the .typ source is never changed.")).toBeInTheDocument();
     expect(screen.getByText("When the PDF preview recompiles.")).toBeInTheDocument();
-    expect(screen.getByText("Skips math, code and cite keys.")).toBeInTheDocument();
+    expect(screen.getByText("A project can have its own.")).toBeInTheDocument();
     first.unmount();
   });
 
