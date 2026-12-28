@@ -89,7 +89,8 @@ General: calm, native macOS feel, the app's tokens, plain words, no technical te
 7. **21G Library — Two small links.** The empty library and the Add Paper sheet's footer, each with one quiet link "Save from your browser".
 8. **21H Extension icon.** From the app icon `@_`: 128, 48, 32, 16 px, on light and dark browser toolbars; 16 px must be readable.
 
-**Boards made 2026-12-27, waiting for the owner (gate 2).** Row at y 24600, page "Full Design". PNGs: `/Users/juliusluckefahr/conductor/workspaces/paper-writer/bangalore/.context/14/design/<code>.png`,
+**Boards approved by the owner on 2026-12-28 (gate 2), with one change of words: "BibTeX" instead of "Entry"** everywhere the user reads it ("BibTeX and PDF found on
+this page", "Saved without BibTeX", "with its PDF and BibTeX", "Already in your library. Its BibTeX was not changed."). The boards still show the old word. Icon: white tile as drawn. Row at y 24600, page "Full Design". PNGs: `/Users/juliusluckefahr/conductor/workspaces/paper-writer/bangalore/.context/14/design/<code>.png`,
 side frames `-states`, `-left`, `-right`, `-sheet`; small icons `ext-16/32/48/128.svg`.
 | Code | Title | Node | Slice |
 |---|---|---|---|
