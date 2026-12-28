@@ -67,7 +67,7 @@ export function item(overrides: Partial<ItemState> = {}): ItemState {
     phase: "done",
     outcome: "added",
     project: PROJECTS[0] ?? null,
-    citekey: "@vaswani2017attention",
+    citekey: "vaswani2017attention",
     title: TITLE,
     authors_short: "Vaswani, Shazeer, Parmar, et al.",
     year: 2017,
@@ -100,7 +100,7 @@ const LIU = {
 
 function liuItem(overrides: Partial<ItemState> = {}): ItemState {
   return item({
-    citekey: "@liu2024lost",
+    citekey: "liu2024lost",
     title: LIU.title,
     authors_short: "Liu, Lin, Hewitt, et al.",
     year: 2024,
@@ -118,7 +118,7 @@ const longItem = item({
   title: longTitle,
   authors_short: "Aad, Abajyan, Abbott, et al. (30 authors)",
   year: 2012,
-  citekey: "@aad2012observationnewparticle",
+  citekey: "aad2012observationnewparticle",
   project: PROJECTS[1] ?? null,
 });
 const longFound = foundPaper({

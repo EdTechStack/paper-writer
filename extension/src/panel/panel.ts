@@ -971,7 +971,7 @@ export function createPanel(host: HTMLElement, actions: PanelActions): PanelCont
     }
     rowCite.hidden = derived.details.cite === null;
     if (derived.details.cite !== null) {
-      citeKey.textContent = derived.details.cite;
+      citeKey.textContent = `@${derived.details.cite}`;
     } else {
       citeKey.textContent = "";
     }
@@ -1280,7 +1280,7 @@ export function createPanel(host: HTMLElement, actions: PanelActions): PanelCont
   showBtn.addEventListener("click", () => actions.show());
 
   copyBtn.addEventListener("click", () => {
-    const text = citeKey.textContent ?? "";
+    const text = (citeKey.textContent ?? "").replace(/^@/, "");
     if (!text) return;
     try {
       void navigator.clipboard?.writeText(text).catch(() => {});
