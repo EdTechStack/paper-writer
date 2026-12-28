@@ -9,6 +9,8 @@ use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::Deserialize;
+
 use crate::protocol::BrowserId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -557,8 +559,38 @@ impl DemoSystem {
     }
 }
 
+/// Demo worlds fake the computer (every supported browser installed) and keep
+/// registrations under the demo root. The two states that fake cannot draw —
+/// "no supported browser" and "Move Paper Writer first" — need one small, loud
+/// seam: `<data>/browser/demo-world.json`. Demo mode only; never read elsewhere.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub struct DemoWorld {
+    #[serde(default)]
+    pub no_browsers: bool,
+    #[serde(default)]
+    pub move_app_first: bool,
+}
+
+/// The demo seam file (`<data>/browser/demo-world.json`).
+pub fn demo_world_path(data: &Path) -> PathBuf {
+    data.join("browser").join("demo-world.json")
+}
+
+/// What the demo world asks the fake system to hide. Missing or broken file = normal demo.
+pub fn demo_world(data: &Path) -> DemoWorld {
+    std::fs::read(demo_world_path(data)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
 impl System for DemoSystem {
     fn installed(&self, id: BrowserId, layout: &Layout) -> Option<PathBuf> {
+        let world = self.registry_file.with_file_name("demo-world.json");
+        if std::fs::read(&world)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<DemoWorld>(&b).ok())
+            .is_some_and(|w| w.no_browsers)
+        {
+            return None;
+        }
         supported(layout.platform, id).then(|| PathBuf::from(format!("/demo/{}", spec(id).name)))
     }
 
@@ -788,5 +820,24 @@ mod tests {
             assert_eq!(system.registry_get(key), None);
             assert!(!file.exists(), "empty demo registry is removed");
         }
+    }
+    #[test]
+    fn demo_world_seam_hides_browsers_only_when_asked() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        assert_eq!(demo_world(&data), DemoWorld::default());
+        let system = DemoSystem::new(&data);
+        let layout = layout(Platform::Macos, tmp.path());
+        assert!(system.installed(BrowserId::Chrome, &layout).is_some());
+
+        std::fs::create_dir_all(data.join("browser")).unwrap();
+        std::fs::write(demo_world_path(&data), r#"{"no_browsers":true}"#).unwrap();
+        assert!(demo_world(&data).no_browsers);
+        for id in ORDER {
+            assert_eq!(system.installed(id, &layout), None, "{id:?}");
+        }
+        std::fs::write(demo_world_path(&data), r#"{"move_app_first":true}"#).unwrap();
+        assert!(demo_world(&data).move_app_first);
+        assert!(system.installed(BrowserId::Chrome, &layout).is_some());
     }
 }

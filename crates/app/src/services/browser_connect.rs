@@ -62,10 +62,17 @@ fn system(state: &AppState) -> Box<dyn System> {
 }
 
 fn machine(app: &tauri::AppHandle, state: &AppState) -> Machine {
-    let exe = std::env::current_exe().unwrap_or_default();
+    let mut exe = std::env::current_exe().unwrap_or_default();
+    let mut read_only_volume = connect::volume_is_read_only(&exe);
+    if state.cli.demo && browsers::demo_world(&state.paths.data).move_app_first {
+        // Demo seam (loud on purpose): the fake system cannot be a disk image, so the
+        // board state "app runs from the disk image" points at a translocated app path.
+        exe = PathBuf::from("/AppTranslocation/demo/Paper Writer.app/Contents/MacOS/paper-writer");
+        read_only_volume = false;
+    }
     Machine {
         layout: layout(state),
-        read_only_volume: connect::volume_is_read_only(&exe),
+        read_only_volume,
         exe,
         appimage: std::env::var_os("APPIMAGE").filter(|v| !v.is_empty()).map(PathBuf::from),
         source: extension_source(app),

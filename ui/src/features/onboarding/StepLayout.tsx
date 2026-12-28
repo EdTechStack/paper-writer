@@ -32,6 +32,8 @@ export type StepLayoutProps = {
   below?: JSX.Element;
   /** Extra class on the content column. */
   contentClass?: string;
+  /** With the browser card (21F) the step needs 40 px less air to keep the progress dots. */
+  compact?: boolean;
 };
 
 /**
@@ -58,7 +60,7 @@ export function StepLayout(props: StepLayoutProps) {
   };
 
   return (
-    <div class={props.mark === 96 ? s.stageHero : s.stage}>
+    <div class={props.mark === 96 ? s.stageHero : `${s.stage} ${props.compact ? s.compact : ""}`}>
       <div class={s.markSlot}>{mark()}</div>
       <div class={s.titleBlock}>
         <h1 class={s.title}>{props.title}</h1>
