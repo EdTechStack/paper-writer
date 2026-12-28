@@ -18,3 +18,4 @@ __pycache__/
 /crates/app/resources/linux/
 /extension/dist/
 /extension/node_modules/
+/extension/dev/states.html

@@ -177,4 +177,13 @@ describe("21D.edge and 21E", () => {
     expect(screen.getByRole("button", { name: "Show in Finder" })).toBeInTheDocument();
     expect(screen.getByText("Waiting for Search…")).toBeInTheDocument();
   });
+
+  it("Search has its own help after a minute, without Developer mode", async () => {
+    setup(connections([connection("search", { state: "waiting" })]));
+    render(() => <SetupSheetHost />);
+    openSheet("search", null, { waitHelp: true });
+    expect(await screen.findByText("Still waiting for Search. Check these:")).toBeInTheDocument();
+    expect(screen.getByText(/You chose the whole folder “Paper Writer for Search”/)).toBeInTheDocument();
+    expect(screen.queryByText("Developer mode is switched on.")).toBeNull();
+  });
 });

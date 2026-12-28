@@ -16,11 +16,3 @@ export function lastUsedWhen(iso: string | null, now: Date): string {
   if (days < 7) return WEEKDAYS[d.getDay()]!;
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
-
-/** Weekday of the last sign of life ("Monday"), or null when there is none. */
-export function silentSince(iso: string | null): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return WEEKDAYS[d.getDay()]!;
-}

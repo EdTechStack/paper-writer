@@ -9,7 +9,7 @@ import type { BrowserConnection, BrowserId } from "~/ipc/client";
 import { t } from "~/i18n";
 import { now } from "~/shell/stores";
 import { BrowserGlyph, CheckSmall, DotsGlyph, SpinnerRing, WarningCircle } from "./icons";
-import { lastUsedWhen, silentSince } from "./format";
+import { lastUsedWhen } from "./format";
 import {
   busy,
   clearNotices,
@@ -66,9 +66,10 @@ function Row(props: { browser: BrowserConnection; menuFor: BrowserId | null; set
           </Show>
           <Show when={b().state === "silent"}>
             <span class={s.warn}>
-              {silentSince(b().last_seen)
-                ? t("browser.status.silentSince", { name: b().name, when: silentSince(b().last_seen)! })
-                : t("browser.status.silentLong", { name: b().name })}
+              {t(b().id === "search" ? "browser.status.silentSearch" : "browser.status.silent", {
+                name: b().name,
+                when: lastUsedWhen(b().last_seen, now()),
+              })}
             </span>
           </Show>
           <Show when={b().state === "not-connected"}>
@@ -145,7 +146,8 @@ export function BrowserSection() {
   const [menuFor, setMenuFor] = createSignal<BrowserId | null>(null);
 
   onMount(() => {
-    void loadConnections();
+    // A browser installed since the last look shows up when Settings opens again.
+    void loadConnections(true);
     const initial = consumeRowMenu();
     if (initial) setMenuFor(initial);
   });

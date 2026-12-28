@@ -3,7 +3,9 @@
 ; its own registration JSON under %LOCALAPPDATA%\io.github.edtechstack.paperwriter\browser.
 ; Mac and Linux registrations are files and stay harmless after uninstall; the user
 ; guide explains how to remove them. On Windows we clean up after ourselves.
+; An update runs the old uninstaller with /UPDATE first: the connection must survive that.
 !macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
   SetRegView 64
   Push $0
   Push $1
@@ -31,4 +33,5 @@
   Pop $2
   Pop $1
   Pop $0
+  ${EndIf}
 !macroend

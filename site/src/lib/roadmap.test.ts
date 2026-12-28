@@ -225,7 +225,7 @@ describe("parseRoadmap · real ROADMAP.md", () => {
     ]);
     expect(
       roadmap.stages.map((stage) => stage.groups.reduce((count, group) => count + group.items.length, 0)),
-    ).toEqual([1, 4, 4, 10, 3, 10]);
+    ).toEqual([1, 5, 4, 10, 3, 9]);
 
     const works = roadmap.stages[0]!;
     expect(works.groups[0]!.items.map((item) => item.name)).toEqual(["Finishing touches"]);

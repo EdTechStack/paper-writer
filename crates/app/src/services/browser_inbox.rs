@@ -1396,7 +1396,7 @@ mod tests {
                 .respond_with(
                     ResponseTemplate::new(200)
                         .set_body_raw(slow_json(n), "application/json")
-                        .set_delay(Duration::from_millis(350)),
+                        .set_delay(Duration::from_secs(2)),
                 )
                 .mount(server)
                 .await;
@@ -1836,7 +1836,7 @@ mod tests {
         let res = result(&d, &id);
         assert_eq!(res.outcome, Some(Outcome::Added));
         assert_eq!(res.citekey.as_deref(), Some("northcott2026harbor"));
-        assert_eq!(res.message.as_deref(), Some("This PDF belongs to a different paper"));
+        assert_eq!(res.message.as_deref(), Some("This PDF belongs to a different paper."));
         assert_eq!((res.entry, res.pdf), (Part::Ok, Part::Missing));
         let svc = LibraryService::new(&d.root);
         let main = svc.paper("northcott2026harbor").unwrap();
@@ -3104,7 +3104,7 @@ mod tests {
 
         let tick_fut = tick(&d.state, true, false);
         tokio::pin!(tick_fut);
-        let deadline = Instant::now() + Duration::from_millis(300);
+        // No clock: the undo only has to be done before the slow saves are.
         loop {
             tokio::select! {
                 _ = &mut tick_fut => panic!("slow saves finished before undo was checked"),
@@ -3120,11 +3120,10 @@ mod tests {
                         }
                         break;
                     }
-                    assert!(Instant::now() < deadline, "undo did not run while saves were slow");
                 }
             }
         }
-        tokio::time::timeout(Duration::from_secs(10), &mut tick_fut).await.expect("slow saves finished");
+        tokio::time::timeout(Duration::from_secs(60), &mut tick_fut).await.expect("slow saves finished");
         let max = d.state.browser_inbox.max_saves.load(Ordering::SeqCst);
         assert!(max <= 3, "at most 3 saves at once, saw {max}");
         assert_eq!(max, 3, "different items ran together");

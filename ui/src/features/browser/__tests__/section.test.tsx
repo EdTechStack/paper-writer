@@ -90,7 +90,7 @@ describe("21C Settings section", () => {
         <SetupSheetHost />
       </>
     ));
-    expect(await screen.findByText("Nothing from Chrome since Monday. Is Developer mode still on?")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing from Chrome since 19 Oct. Is Developer mode still on?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Set up again" }));
     await waitFor(() => expect(calls.find((c) => c.cmd === "browser_connect")?.args.browser).toBe("chrome"));
     expect(await screen.findByRole("heading", { name: "Set up Chrome" })).toBeInTheDocument();

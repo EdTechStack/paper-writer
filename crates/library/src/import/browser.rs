@@ -28,7 +28,7 @@ use crate::model::{Author, PaperFile};
 use crate::service::{Added, LibraryService, PdfJoin, file_name_of, normalize_arxiv, normalize_doi};
 
 pub const CHECK_DETAILS: &str = "Check details";
-pub const DIFFERENT_PAPER: &str = "This PDF belongs to a different paper";
+pub const DIFFERENT_PAPER: &str = "This PDF belongs to a different paper.";
 pub const COULD_NOT_DOWNLOAD: &str = "Couldn't download the PDF";
 pub const NOTHING_TO_SAVE: &str = "No paper found to save";
 pub const ENTRY_NOT_CHANGED: &str = "Already in your library. Its BibTeX was not changed.";

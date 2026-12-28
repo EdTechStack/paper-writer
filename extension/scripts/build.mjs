@@ -73,21 +73,12 @@ await build({
   },
 });
 
-// 4. Design tokens and fonts, copied from ui/src/design and ui/public/fonts.
-const designDir = join(repoRoot, "ui/src/design");
+// 4. The fonts the panel uses, from ui/public/fonts (tokens and typography are in the CSS bundle).
 const publicFonts = join(repoRoot, "ui/public/fonts");
-mkdirSync(join(dist, "design"), { recursive: true });
 mkdirSync(join(dist, "fonts"), { recursive: true });
-for (const name of ["tokens.css", "typography.css"]) {
-  const source = join(designDir, name);
-  if (!existsSync(source)) throw new Error(`Missing design file: ${source}`);
-  copyFileSync(source, join(dist, "design", name));
-}
 for (const name of [
   "DMSans.woff2",
-  "DMSans-Italic.woff2",
   "JetBrainsMono-Regular.woff2",
-  "JetBrainsMono-Bold.woff2",
   "LICENSE-DMSans.txt",
   "LICENSE-JetBrainsMono.txt",
   "VERSIONS.txt",

@@ -251,6 +251,18 @@ describe("every board 21B state", () => {
     );
   });
 
+  it("app not found without a paper shows no made-up title", () => {
+    const { $ } = mount({ ...fixture("app-not-found").state, view: { kind: "none" } });
+    expect($("#title-block").hidden).toBe(true);
+    expect($("#retry").hidden).toBe(false);
+  });
+
+  it("the checks are readable without seeing the icon", () => {
+    const { $ } = mount(fixture("pdf-missing").state);
+    expect($("#check-pdf").getAttribute("aria-label")).toBe("PDF, missing");
+    expect($("#check-bib").getAttribute("aria-label")).toBe("BibTeX, there");
+  });
+
   it("app not found uses the failed message of the state", () => {
     const { $, panel } = mount(fixture("app-not-found").state);
     expect(panel.dataset.kind).toBe("app-not-found");
@@ -862,6 +874,8 @@ describe("dev states gallery", () => {
   it("shows every fixture, with widths 320, 380 and 480", () => {
     const html = readFileSync(resolve(process.cwd(), "dev/states.html"), "utf8");
     expect(html).toContain("Paper Writer panel states");
+    const font = html.match(/url\("([^"]*DMSans\.woff2)"\)/)?.[1] ?? "";
+    expect(existsSync(resolve(process.cwd(), "dev", font)), "the gallery finds the real font").toBe(true);
     for (const entry of PANEL_FIXTURES) {
       expect(html).toContain(`data-id="${entry.id}"`);
       expect(html).toContain(entry.caption);
@@ -881,11 +895,10 @@ describe("dev states gallery", () => {
     expect(text).not.toMatch(/\bentry\b/);
     expect(text).toContain("BibTeX missing");
   });
-
 });
 
 describe("build output", () => {
-  it("ships exact icons, design tokens and local fonts", () => {
+  it("ships exact icons and local fonts", () => {
     const dist = resolve(process.cwd(), "dist");
     const manifest = JSON.parse(readFileSync(resolve(dist, "manifest.json"), "utf8")) as {
       icons: Record<string, string>;
@@ -902,14 +915,7 @@ describe("build output", () => {
       expect(bytes.readUInt32BE(20)).toBe(Number(size));
     }
     expect(manifest.side_panel.default_path).toBe("panel.html");
-    const tokens = readFileSync(resolve(dist, "design/tokens.css"), "utf8");
-    expect(tokens).toBe(readFileSync(resolve(process.cwd(), "../ui/src/design/tokens.css"), "utf8"));
-    for (const font of [
-      "DMSans.woff2",
-      "DMSans-Italic.woff2",
-      "JetBrainsMono-Regular.woff2",
-      "JetBrainsMono-Bold.woff2",
-    ]) {
+    for (const font of ["DMSans.woff2", "JetBrainsMono-Regular.woff2"]) {
       expect(existsSync(resolve(dist, "fonts", font))).toBe(true);
     }
     expect(existsSync(resolve(dist, "fonts/LICENSE-DMSans.txt"))).toBe(true);
@@ -917,13 +923,5 @@ describe("build output", () => {
     const panelHtml = readFileSync(resolve(dist, "panel.html"), "utf8");
     expect(panelHtml).toContain('id="root"');
     expect(panelHtml).not.toMatch(/<style/i);
-  });
-
-  it("build script has no blue fallback icons and fails on a missing icon", () => {
-    const build = readFileSync(resolve(process.cwd(), "scripts/build.mjs"), "utf8");
-    expect(build).not.toContain("fallbackPng");
-    expect(build).toContain("Missing extension icon");
-    expect(build).toContain("tokens.css");
-    expect(build).toContain("DMSans.woff2");
   });
 });

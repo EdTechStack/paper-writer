@@ -59,6 +59,7 @@ hook = (root / "crates/app/windows/nsis-hooks.nsh").read_text()
 assert "NSIS_HOOK_POSTUNINSTALL" in hook
 assert hook.count("NativeMessagingHosts\\io.github.edtechstack.paperwriter") >= 2
 assert "io.github.edtechstack.paperwriter\\" in hook
+assert "$UpdateMode <> 1" in hook, "an update must not remove the browser connection"
 assert "StrCmpI" not in hook, "NSIS has no StrCmpI command; use StrCmp (case-insensitive)"
 assert hook.count("StrCmp ") == 2, "both browser keys must check the data folder prefix"
 

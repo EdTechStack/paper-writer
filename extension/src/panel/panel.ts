@@ -252,6 +252,7 @@ function derivePanel(state: PanelState): Derived {
     const statusText = "Paper Writer isn’t answering";
     return {
       ...derived,
+      showTitle: paper !== null,
       status: { icon: "warn", tone: "warning", text: statusText },
       bodyLine: body,
       details: { project: false, projectTitle: "", cite: null },
@@ -826,6 +827,10 @@ export function createPanel(host: HTMLElement, actions: PanelActions): PanelCont
     labelEl.textContent = check.label;
     metaEl.textContent = check.meta;
     metaEl.hidden = check.meta === "";
+    // The icon alone says it to the eye; this says it to a screen reader.
+    const spoken = { ok: "there", wait: "on its way", no: "missing" }[check.state];
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", [check.label, spoken, check.meta].filter(Boolean).join(", "));
   }
 
   function syncButton(
@@ -1250,9 +1255,6 @@ export function createPanel(host: HTMLElement, actions: PanelActions): PanelCont
 
   fieldInput.addEventListener("input", () => {
     fieldDirty = fieldInput.value.trim() !== "";
-    if (fieldDirty && lastState && lastState.view.kind === "none") {
-      // The compact field of the empty page is already open; leave its height alone.
-    }
   });
 
   fieldInput.addEventListener("keydown", (event) => {
@@ -1286,10 +1288,12 @@ export function createPanel(host: HTMLElement, actions: PanelActions): PanelCont
       // clipboard not available
     }
     copyBtn.setAttribute("aria-label", "Copied cite key");
+    copyBtn.replaceChildren(createIcon("check-ok"));
     if (copiedTimer !== null) clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => {
       copiedTimer = null;
       copyBtn.setAttribute("aria-label", "Copy cite key");
+      copyBtn.replaceChildren(createIcon("copy"));
     }, 1200);
   });
 

@@ -66,8 +66,8 @@ function css() {
   return files
     .map((file) => readFileSync(file, "utf8"))
     .join("\n")
-    .replaceAll("url(\"/fonts/", "url(\"../ui/public/fonts/")
-    .replaceAll("url('/fonts/", "url('../ui/public/fonts/");
+    .replaceAll("url(\"/fonts/", "url(\"../../ui/public/fonts/")
+    .replaceAll("url('/fonts/", "url('../../ui/public/fonts/");
 }
 
 const cards = fixtures

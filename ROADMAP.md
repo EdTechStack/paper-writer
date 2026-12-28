@@ -30,6 +30,7 @@ Small things that save time on every page you write.
 - **Your own shortcuts** — Change any shortcut and see every combination on an on-screen keyboard.
 - **Quote with the citation** — Mark a sentence in a paper and paste it into your text with the correct citation already attached.
 - **Templates for your university** — Ready-made templates for the largest German universities and the biggest publishers, plus a simple way for students and faculties to request their own.
+- **Import from the browser** — A browser extension that sends the paper you are looking at straight into your library.
 - **Your PDFs in your backup** — Keep full PDFs in your GitHub backup with Git LFS, so a new Mac has everything.
 
 ## Exploring
@@ -85,4 +86,3 @@ Every milestone was reviewed screen by screen before it shipped. The full change
 - **Open source and the first Mac release** — The full source under MIT or Apache 2.0, with in-app updates. [shipped]
 - **Windows** — A native Windows 11 app for x64 and Arm. A per-user installer, no admin rights needed. [shipped]
 - **Linux** — AppImage, .deb and .rpm, at home in GNOME and KDE on Wayland and X11. [shipped]
-- **Import from the browser** — Save the paper you are looking at in Chrome, Edge or Search with its PDF and BibTeX. [shipped]

@@ -67,7 +67,7 @@ function FolderChip(props: { folder: string }) {
   );
 }
 
-function HelpList(props: { name: string }) {
+function HelpList(props: { browser: BrowserId; name: string; folder: string }) {
   return (
     <div class={s.help} role="status">
       <div class={s.helpHead}>
@@ -76,12 +76,16 @@ function HelpList(props: { name: string }) {
       </div>
       <ul class={s.helpList}>
         <For
-          each={[
-            t("browser.sheet.helpDevmode"),
-            t("browser.sheet.helpFolder"),
-            t("browser.sheet.helpListed"),
-            t("browser.sheet.helpLoadUnpacked"),
-          ]}
+          each={
+            props.browser === "search"
+              ? [t("browser.sheet.helpSearchFolder", { folder: props.folder }), t("browser.sheet.helpSearchListed")]
+              : [
+                  t("browser.sheet.helpDevmode"),
+                  t("browser.sheet.helpFolder"),
+                  t("browser.sheet.helpListed"),
+                  t("browser.sheet.helpLoadUnpacked"),
+                ]
+          }
         >
           {(line) => (
             <li class={s.helpItem}>
@@ -328,7 +332,7 @@ function SetupSheetContent(props: { state: SheetState; open: boolean }) {
           when={!help()}
           fallback={
             <div class={s.footerHelp}>
-              <HelpList name={meta().name} />
+              <HelpList browser={browser()} name={meta().name} folder={meta().folder} />
               <button type="button" class={`${s.pill} ${s.finishHelp}`} onClick={closeSheet}>
                 {t("browser.sheet.finishLater")}
               </button>
