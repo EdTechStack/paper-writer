@@ -160,6 +160,18 @@ pub async fn library_add_to_project(
     svc::add_to_project(&state, from_project, citekeys, to_project).await
 }
 
+/// Add one paper to another project; returns the cite key it has there (added or existing duplicate).
+#[tauri::command]
+#[specta::specta]
+pub async fn library_add_to_project_key(
+    state: State<'_, AppState>,
+    from_project: ProjectId,
+    citekey: String,
+    to_project: ProjectId,
+) -> AppResult<String> {
+    svc::add_to_project_key(&state, from_project, citekey, to_project).await
+}
+
 /// Merge duplicates (`merge` is folded into `keep`; its citations are rewritten).
 #[tauri::command]
 #[specta::specta]

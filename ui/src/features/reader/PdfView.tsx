@@ -10,12 +10,11 @@ import { t } from "~/i18n";
  * change; margin notes follow through `state.emitScroll` (one transform).
  */
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
-import { createPresence } from "~/components";
+import { createPresence, toast } from "~/components";
 import type { AnimationPlaybackControls } from "motion";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import {
-  citationContextMissingToast,
   citationPages,
   citationText,
   citeTarget,
@@ -24,6 +23,7 @@ import {
   projectTitle,
   rememberCopiedQuote,
   shortAuthorYear,
+  type CopiedQuoteInput,
 } from "~/features/research";
 import { isTextTarget } from "~/shell/actions";
 import type { HighlightColor, HighlightDto, ReaderDoc, TextLayer } from "~/ipc/client";
@@ -629,41 +629,66 @@ export function PdfView(props: PdfViewProps) {
     });
   }
 
-  /** ⌘C on a selected area highlight: copy its citation only. */
-  async function copyAreaHighlight(h: HighlightDto) {
+  /** Prepared citation of the selected area highlight (made when it is selected). */
+  type PreparedArea = { id: string; clipboard: string; input: CopiedQuoteInput };
+  let preparedArea: PreparedArea | null = null;
+  let areaSeq = 0;
+
+  async function prepareAreaCopy(h: HighlightDto): Promise<PreparedArea | null> {
     const detail = props.store.detail().data;
     const target = await citeTarget(props.store.projectId);
     const context = target ? await loadCitationContext(props.store.projectId, target.path) : null;
-    if (!context) {
-      // Never put an unresolved @key on the clipboard (wrong syntax in LaTeX).
-      citationContextMissingToast();
-      return;
-    }
+    if (!context) return null;
     const pages = await citationPages(props.store.projectId, h.citekey, h.page);
     const text = citationText({ context, keys: [h.citekey], pages, quote: null });
-    try {
-      await navigator.clipboard?.writeText(text);
-    } catch {
+    return {
+      id: h.id,
+      clipboard: text,
+      input: {
+        projectId: props.store.projectId,
+        citekey: props.doc.citekey,
+        text: "",
+        clipboard: text,
+        page: h.page,
+        lastPage: h.page,
+        rects: h.rects,
+        section: h.section,
+        prefix: "",
+        suffix: "",
+        color: h.color,
+        highlightId: h.id,
+        area: true,
+        paperTitle: detail?.row.title ?? props.doc.citekey,
+        paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
+        sourceProjectTitle: projectTitle(props.store.projectId),
+      },
+    };
+  }
+
+  function copyFailed() {
+    toast.show({ title: t("research.quote.copyFailed"), tone: "error" });
+  }
+
+  /** Write the citation at once (inside the key gesture); remember the source only on success. */
+  function copyAreaHighlight(h: HighlightDto) {
+    const p = preparedArea;
+    if (!p || p.id !== h.id) {
+      copyFailed();
       return;
     }
-    rememberCopiedQuote({
-      projectId: props.store.projectId,
-      citekey: props.doc.citekey,
-      text: "",
-      clipboard: text,
-      page: h.page,
-      lastPage: h.page,
-      rects: h.rects,
-      section: h.section,
-      prefix: "",
-      suffix: "",
-      color: h.color,
-      highlightId: h.id,
-      area: true,
-      paperTitle: detail?.row.title ?? props.doc.citekey,
-      paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
-      sourceProjectTitle: projectTitle(props.store.projectId),
-    });
+    try {
+      const write = navigator.clipboard?.writeText(p.clipboard);
+      if (!write) {
+        copyFailed();
+        return;
+      }
+      void Promise.resolve(write).then(
+        () => rememberCopiedQuote(p.input),
+        () => copyFailed(),
+      );
+    } catch {
+      copyFailed();
+    }
   }
 
   /** The selection's rects on its first page, in pt; `lastPage` remembers a two-page range. */
@@ -820,10 +845,24 @@ export function PdfView(props: PdfViewProps) {
       const h = (props.store.highlights().data ?? []).find((x) => x.id === p.id);
       if (!h || h.kind !== "area") return;
       e.preventDefault();
-      void copyAreaHighlight(h);
+      copyAreaHighlight(h);
     };
     window.addEventListener("keydown", onKey, true);
     onCleanup(() => window.removeEventListener("keydown", onKey, true));
+  });
+
+  // Area highlights get their citation when selected, so ⌘C writes the clipboard at once.
+  createEffect(() => {
+    const id = st.selected();
+    const list = props.store.highlights().data ?? [];
+    const h = id ? list.find((x) => x.id === id) : null;
+    const seq = ++areaSeq;
+    preparedArea = null;
+    if (!h || h.kind !== "area") return;
+    void prepareAreaCopy(h).then((p) => {
+      if (seq !== areaSeq) return;
+      if (p && p.id === h.id) preparedArea = p;
+    });
   });
 
   // Selecting a card in the margin shows its pill too.

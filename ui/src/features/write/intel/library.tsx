@@ -109,10 +109,13 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
   const r = await call(commands.highlightsList(ctx.projectId, key));
   const highlights = r.ok ? r.data.filter((h) => h.text.trim()) : [];
   if (!highlights.length) {
-    // Nothing to quote: cite instead (same as ↩).
+    // Nothing to quote: cite instead (same as ↩, replacing only the typed key).
     view.dispatch({ changes: { from, to, insert: row.apply }, selection: { anchor: from + row.apply.length } });
     return;
   }
+  // Inside `\autocite{…}` the quote replaces the whole command, not only the key.
+  const quoteFrom = row.quoteRange?.from ?? from;
+  const quoteTo = row.quoteRange?.to ?? to;
   // Read the live context and printed pages before the picker opens, so choosing a highlight inserts synchronously.
   const [context, printed] = await Promise.all([
     citationContext(ctx.projectId, ctx.path()),
@@ -120,7 +123,7 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
   ]);
   if (!context) return;
   const labels = printed.ok ? printed.data.labels : null;
-  const c = view.coordsAtPos(from);
+  const c = view.coordsAtPos(quoteFrom);
   if (!hostMounted) {
     hostMounted = true;
     const el = document.createElement("div");
@@ -133,8 +136,8 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
     context,
     labels,
     citekey: key,
-    from,
-    to,
+    from: quoteFrom,
+    to: quoteTo,
     rect: c ? { x: c.left, y: c.top, width: 1, height: c.bottom - c.top } : { x: 0, y: 0, width: 0, height: 0 },
     highlights,
   });

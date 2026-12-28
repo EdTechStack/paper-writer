@@ -90,14 +90,34 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     const ev = paste(view, SOURCE);
     expect(ev.defaultPrevented).toBe(true);
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
-    expect(view.state.doc.toString()).toBe(`Compare with ${FORMATTED}`);
-    expect(view.state.selection.main.head).toBe(`Compare with ${FORMATTED}`.length);
+    expect(view.state.doc.toString()).toBe(`Compare with \n${FORMATTED}\n\n`);
+    expect(view.state.selection.main.head).toBe(`Compare with \n${FORMATTED}\n\n`.length);
     const t = activeToasts().find((x) => x.title === "Quoted from Khan 2018, p. 4");
     expect(t).toBeTruthy();
     expect(t?.actions?.[0]?.label).toBe("Paste as plain text");
 
     undo(view);
     expect(view.state.doc.toString()).toBe("Compare with ");
+  });
+
+  it("keeps the quote block on its own lines mid-line and leaves a blank line after", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+    });
+    rememberCopiedQuote(base());
+    const mid = editor("Intro more", 6);
+    paste(mid, SOURCE);
+    expect(await until(() => mid.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(mid.state.doc.toString()).toBe(`Intro \n${FORMATTED}\n\nmore`);
+
+    clearCopiedQuote();
+    toast.clear();
+    rememberCopiedQuote(base());
+    const start = editor("Intro\n", 6);
+    paste(start, SOURCE);
+    expect(await until(() => start.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(start.state.doc.toString()).toBe(`Intro\n${FORMATTED}\n\n`);
   });
 
   it("replaces the pasted quote with plain text from the toast action", async () => {
@@ -163,7 +183,7 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     view.dispatch({ changes: { from: 0, insert: "First. " } });
     release!();
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
-    expect(view.state.doc.toString()).toBe(`First. Compare with ${FORMATTED}`);
+    expect(view.state.doc.toString()).toBe(`First. Compare with \n${FORMATTED}\n\n`);
 
     // Switched note while waiting: old view destroyed, nothing inserted there.
     clearCopiedQuote();
@@ -191,18 +211,40 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     expect(activeToasts().some((t) => t.title === "Pasted as plain text" && t.meta === "This paper is not in this project’s library.")).toBe(true);
   });
 
+  it("same key in another project but another paper asks first", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      library_paper: (a) => ({
+        row: { citekey: "khan2018", title: a.projectId === "p2" ? "On Office Letters" : "Another Paper" },
+        doi: a.projectId === "p2" ? "10.1000/a" : "10.1000/b",
+        arxiv: null,
+        pdf_sha: null,
+      }),
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(document.body.textContent).toContain("This quote is from a paper in another project");
+    expect(view.state.doc.toString()).toBe("Compare with ");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 120));
+  });
+
   it("a paper from another project asks first and adds it to this project's library", async () => {
     let added = 0;
     let inTarget = false;
     mockCommands({
       library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
       cite_candidates: () => (inTarget ? [{ citekey: "khan2018" }] : []),
-      library_add_to_project: (a) => {
+      library_add_to_project_key: (a) => {
         expect(a.fromProject).toBe("p2");
         expect(a.toProject).toBe("p1");
+        expect(a.citekey).toBe("khan2018");
         inTarget = true;
         added++;
-        return 1;
+        return "khan2018";
       },
     });
     rememberCopiedQuote(base({ projectId: "p2" }));
@@ -217,6 +259,24 @@ describe("quote paste in notes (Issue 11 §4)", () => {
       .click();
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
     expect(added).toBe(1);
+  });
+
+  it("uses the key returned by add when the paper exists under another key", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [],
+      library_add_to_project_key: () => "khan2018book",
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!
+      .click();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018book, p. 4"))).toBe(true);
+    expect(view.state.doc.toString()).toContain("> — @khan2018book, p. 4");
   });
 
   it("receives the source from the main window's event in the Notes window", async () => {

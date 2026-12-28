@@ -21,6 +21,18 @@ const AT_OR_COMMAND = /(?:^|[^\w@])@[\w:.-]*$|\\(?:[A-Za-z]*cite[A-Za-z]*\*?)(?:
 
 const LIMIT = 5;
 
+/** The whole `\autocite[..]{…}` around `offset`, for replacing it with a quote. */
+export function citeCommandRange(doc: string, offset: number): { from: number; to: number } | null {
+  const re = /\\([A-Za-z]*cite[A-Za-z]*\*?)(?:\[[^\]]*\])*\{[^}]*\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(doc))) {
+    const from = m.index;
+    const to = from + m[0].length;
+    if (offset > from && offset <= to) return { from, to };
+  }
+  return null;
+}
+
 /** Footnotes: plain BibTeX has no command for a name in the sentence (Issue 11 §6). */
 const hasProseForm = (context: CiteContext) =>
   context.bib_package === "biblatex" || context.bib_package === "natbib";
@@ -137,7 +149,12 @@ export function createLatexCitesProvider(
       }
       if (req.signal.aborted) return null;
       const live = context ?? fallbackCiteContext(req.path);
-      if (command) return latexCitationResponse(command.from, command.query, list, live, true);
+      if (command) {
+        const response = latexCitationResponse(command.from, command.query, list, live, true);
+        const range = doc ? citeCommandRange(doc, req.offset) : null;
+        if (response && range) for (const row of response.rows) row.quoteRange = range;
+        return response;
+      }
       const from = req.offset - (at!.length + 1);
       return latexCitationResponse(from, at!, list, live, false);
     },

@@ -30,7 +30,7 @@ import {
   consumePlainPaste,
   findInsertedRange,
   insertPlainText,
-  keyResolves,
+  paperInProject,
   toastPasteRangeLost,
   toastPlainWithoutCitation,
   trackPlainPasteKey,
@@ -76,12 +76,13 @@ async function insertNoteQuote(
   tracked: TrackedPasteRange,
 ) {
   try {
-    let resolved = (await resolveCopiedQuote(source)) ?? source;
+    const resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
-    const exists = await keyResolves(projectId, resolved.citekey);
+    let citekey = resolved.citekey;
+    const status = await paperInProject(projectId, resolved);
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
     let plainReason: string | null = null;
-    if (!exists) {
+    if (status !== "same") {
       if (resolved.projectId === projectId) {
         plainReason = t("research.quote.notInLibrary");
       } else {
@@ -94,11 +95,8 @@ async function insertNoteQuote(
         }
         const added = await addPaperToProject(resolved, projectId);
         if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
-        if (!added || !(await keyResolves(projectId, resolved.citekey))) {
-          plainReason = t("research.quote.reasonAddFailed");
-        } else {
-          resolved = (await resolveCopiedQuote(resolved)) ?? resolved;
-        }
+        if (!added) plainReason = t("research.quote.reasonAddFailed");
+        else citekey = added;
       }
     }
     if (plainReason) {
@@ -107,7 +105,11 @@ async function insertNoteQuote(
       toastPlainWithoutCitation(plainReason);
       return;
     }
-    const inserted = noteQuoteMarkdown(resolved);
+    const block = noteQuoteMarkdown(resolved, citekey);
+    // The block needs its own lines: break first when mid-line, leave a blank line after.
+    const atFrom = Math.min(tracked.from, view.state.doc.length);
+    const line = view.state.doc.lineAt(atFrom);
+    const inserted = `${atFrom > line.from ? "\n" : ""}${block}\n\n`;
     const at = insertPlainText(view, tracked.from, tracked.to, inserted);
     toast.show({
       title: quoteToastTitle(resolved),

@@ -150,8 +150,14 @@ describe("citationText (Issue 11 §1)", () => {
     const blockWithQuotes = words(39) + ' "kept"';
     expect(citationText({ context: typst("en"), keys: ["k"], quote: blockWithQuotes })).toContain('"kept"');
     const latexBlock = citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: blockWithQuotes });
-    expect(latexBlock).toBe(`\\begin{quote}\n${blockWithQuotes}~\\autocite[4]{k}\n\\end{quote}`);
+    expect(latexBlock).toBe(`\\begin{quote}\n${words(39)} \`\`kept''~\\autocite[4]{k}\n\\end{quote}`);
     expect(latexBlock).not.toContain("\\enquote");
+    expect(latexBlock).not.toContain('"');
+    // German babel treats a straight " as a shorthand; use TeX quote ligatures in block quotes.
+    const germanLong = words(39) + ' the "archive" word';
+    const germanBlock = citationText({ context: biblatex("de"), keys: ["k"], pages: page, quote: germanLong });
+    expect(germanBlock).toBe(`\\begin{quote}\n${words(39)} the \`\`archive'' word~\\autocite[4]{k}\n\\end{quote}`);
+    expect(germanBlock).not.toContain('"');
     // German and French double quotes become single marks too; English “…” still works.
     expect(citationText({ context: typst("de"), keys: ["k"], quote: "„Hallo“ und «Welt» und “Hi”" })).toBe(
       '"‚Hallo‘ und ‹Welt› und ‘Hi’" @k',

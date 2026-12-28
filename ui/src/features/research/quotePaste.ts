@@ -6,7 +6,7 @@
 import type { EditorView } from "@codemirror/view";
 import { toast } from "~/components";
 import { t } from "~/i18n";
-import { call, commands } from "~/ipc/client";
+import { call, commands, type PaperDetail } from "~/ipc/client";
 import { peekDoc } from "~/features/write/docs";
 import type { CopiedQuote } from "./copiedQuote";
 
@@ -16,10 +16,84 @@ export async function keyResolves(projectId: string, citekey: string): Promise<b
   return r.ok && r.data.some((c) => c.citekey === citekey);
 }
 
-/** Add the source paper to the target project's library. */
-export async function addPaperToProject(source: CopiedQuote, targetProjectId: string): Promise<boolean> {
-  const r = await call(commands.libraryAddToProject(source.projectId, [source.citekey], targetProjectId));
-  return r.ok;
+/** The parts that identify a paper across projects (DOI, arXiv, PDF hash, title). */
+export type PaperIdentity = {
+  doi?: string | null;
+  arxiv?: string | null;
+  pdfSha?: string | null;
+  title?: string | null;
+};
+
+const normDoi = (v: string | null | undefined) =>
+  (v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")
+    .replace(/^doi:\s*/i, "");
+const normArxiv = (v: string | null | undefined) =>
+  (v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^arxiv:\s*/i, "")
+    .replace(/v\d+$/, "");
+const normTitle = (v: string | null | undefined) =>
+  (v ?? "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.,;:]+$/, "");
+
+export function paperIdentity(
+  d: Pick<PaperDetail, "doi" | "arxiv" | "pdf_sha" | "row"> | null | undefined,
+): PaperIdentity {
+  if (!d) return {};
+  return { doi: d.doi, arxiv: d.arxiv, pdfSha: d.pdf_sha, title: d.row?.title };
+}
+
+/** Same paper: DOI, then arXiv id, then PDF hash, then the normalized title. */
+export function samePaper(a: PaperIdentity, b: PaperIdentity): boolean {
+  const doiA = normDoi(a.doi);
+  const doiB = normDoi(b.doi);
+  if (doiA && doiB) return doiA === doiB;
+  const arxivA = normArxiv(a.arxiv);
+  const arxivB = normArxiv(b.arxiv);
+  if (arxivA && arxivB) return arxivA === arxivB;
+  const pdfA = (a.pdfSha ?? "").trim();
+  const pdfB = (b.pdfSha ?? "").trim();
+  if (pdfA && pdfB) return pdfA === pdfB;
+  const titleA = normTitle(a.title);
+  return !!titleA && titleA === normTitle(b.title);
+}
+
+/** Is the target key the same paper as the copied source (another project)? */
+export async function samePaperInProject(
+  source: CopiedQuote,
+  targetProjectId: string,
+  targetCitekey: string,
+): Promise<boolean> {
+  const [s, t] = await Promise.all([
+    call(commands.libraryPaper(source.projectId, source.citekey)),
+    call(commands.libraryPaper(targetProjectId, targetCitekey)),
+  ]);
+  if (!t.ok) return false;
+  const target = paperIdentity(t.data);
+  if (s.ok) return samePaper(paperIdentity(s.data), target);
+  return samePaper({ title: source.paperTitle }, target);
+}
+
+/**
+ * How the copied source resolves in the target project: same paper under its
+ * key, another paper under that key, or no paper with that key.
+ */
+export async function paperInProject(
+  targetProjectId: string,
+  source: CopiedQuote,
+): Promise<"same" | "other" | "missing"> {
+  if (!(await keyResolves(targetProjectId, source.citekey))) return "missing";
+  if (source.projectId === targetProjectId) return "same";
+  return (await samePaperInProject(source, targetProjectId, source.citekey)) ? "same" : "other";
+}
+
+/** Add the source paper to the target project's library; returns its key there (added or existing). */
+export async function addPaperToProject(source: CopiedQuote, targetProjectId: string): Promise<string | null> {
+  const r = await call(commands.libraryAddToProjectKey(source.projectId, source.citekey, targetProjectId));
+  return r.ok && r.data ? r.data : null;
 }
 
 /** The highlight this copy already created / copied, per target project. */
@@ -49,12 +123,13 @@ export async function saveQuoteHighlight(
   path: string,
   inserted: string,
   line: number,
+  targetCitekey = source.citekey,
 ): Promise<boolean> {
   const usedIn = { file: path, quote: { exact: inserted.slice(0, 80), prefix: "", suffix: "" }, line_hint: line };
   const existing = highlightIn(source, targetProjectId);
   if (existing) {
     const r = await call(
-      commands.highlightUpdate(targetProjectId, source.citekey, existing, {
+      commands.highlightUpdate(targetProjectId, targetCitekey, existing, {
         color: null,
         note: null,
         add_used_in: usedIn,
@@ -62,7 +137,7 @@ export async function saveQuoteHighlight(
     );
     return r.ok;
   }
-  const created = await call(commands.highlightCreate(targetProjectId, source.citekey, {
+  const created = await call(commands.highlightCreate(targetProjectId, targetCitekey, {
     page: source.page,
     color: source.color,
     kind: source.area ? "area" : "text",
@@ -76,7 +151,7 @@ export async function saveQuoteHighlight(
   if (!created.ok) return false;
   rememberHighlight(source, targetProjectId, created.data.id);
   const upd = await call(
-    commands.highlightUpdate(targetProjectId, source.citekey, created.data.id, {
+    commands.highlightUpdate(targetProjectId, targetCitekey, created.data.id, {
       color: null,
       note: null,
       add_used_in: usedIn,

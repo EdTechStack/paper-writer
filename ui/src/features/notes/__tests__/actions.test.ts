@@ -66,6 +66,73 @@ describe("Insert quote from a pasted note quote (Issue 11 §4)", () => {
     expect(replaced[0]!.text).not.toContain("Khan 2018");
   });
 
+  it("cites without a page when the note quote has no page", async () => {
+    const replaced: Array<{ text: string }> = [];
+    mockCommands({
+      library_printed_pages: (a) => {
+        throw new Error(`no page lookup expected: ${a.citekey}`);
+      },
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      outline_get: () => ({
+        total_words: 0,
+        parts_before: [],
+        parts_after: [],
+        top_level: 1,
+        chapters: [
+          { file: "chapters/01-introduction.typ", title: "Introduction", number: 1, target_words: null, words: 0, done: false, sections: [], missing: false },
+        ],
+      }),
+      citations_context: () => ({
+        syntax: "typst",
+        bib_package: null,
+        csquotes: false,
+        style: "apa",
+        page_wording: "labelled",
+        language: "en",
+      }),
+      doc_replace_text: (a) => {
+        replaced.push({ text: a.text as string });
+        return { path: a.path, from: 0, to: 1, line: 1, rev: 1 };
+      },
+    });
+    await insertQuote(detail("> “Quote.”\n>\n> — @khan2018\n"));
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]!.text).toBe('"Quote." @khan2018');
+    expect(replaced[0]!.text).not.toContain("p.");
+  });
+
+  it("keeps both ends of a printed page range", async () => {
+    const replaced: Array<{ text: string }> = [];
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["i", "ii", "4455", "4456"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+      outline_get: () => ({
+        total_words: 0,
+        parts_before: [],
+        parts_after: [],
+        top_level: 1,
+        chapters: [
+          { file: "chapters/01-introduction.typ", title: "Introduction", number: 1, target_words: null, words: 0, done: false, sections: [], missing: false },
+        ],
+      }),
+      citations_context: () => ({
+        syntax: "typst",
+        bib_package: null,
+        csquotes: false,
+        style: "apa",
+        page_wording: "labelled",
+        language: "en",
+      }),
+      doc_replace_text: (a) => {
+        replaced.push({ text: a.text as string });
+        return { path: a.path, from: 0, to: 1, line: 1, rev: 1 };
+      },
+    });
+    await insertQuote(detail("> “Quote.”\n>\n> — @khan2018, pp. 4455–4456\n"));
+    expect(replaced).toHaveLength(1);
+    expect(replaced[0]!.text).toBe('"Quote." @khan2018[pp. 4455–4456]');
+  });
+
   it("never inserts a key that is not in this project's library", async () => {
     let replaced = 0;
     mockCommands({

@@ -497,6 +497,59 @@ pub async fn add_to_project(state: &AppState, from: ProjectId, citekeys: Vec<Str
     Ok(n)
 }
 
+/// Add one paper to another project; returns its cite key there (newly added or
+/// the existing duplicate under whichever key that project already has).
+pub async fn add_to_project_key(
+    state: &AppState,
+    from: ProjectId,
+    citekey: String,
+    to: ProjectId,
+) -> AppResult<String> {
+    if from == to {
+        let (_, root) = open(state, from).await?;
+        return with_svc(&root, move |s| Ok(s.paper(&citekey)?.citekey)).await;
+    }
+    let (_, from_root) = open(state, from).await?;
+    let (ctx, to_root) = open(state, to).await?;
+    let pattern = pattern(state);
+    let now = state.now();
+    let (key, added) = blocking(move || {
+        let src = LibraryService::new(&from_root);
+        let dst = LibraryService::new(&to_root);
+        let mut p = src.paper(&citekey)?;
+        let pdf = p.primary_pdf().map(|a| src.pdf_path(&a.sha)).filter(|p| p.is_file());
+        let others: Vec<_> = p.attachments.iter().filter(|a| !a.primary).cloned().collect();
+        // Collections are per project; the reading state travels with the paper.
+        p.collections.clear();
+        p.reading.queue_position = None;
+        p.added = now;
+        // PDFs are re-added (cloned) below; `add_paper_with` records the primary one.
+        p.attachments.clear();
+        match dst.add_paper_with(p, pdf.as_deref(), &pattern)? {
+            library::service::Added::Added { citekey } => {
+                for a in others {
+                    let path = src.pdf_path(&a.sha);
+                    if path.is_file() {
+                        dst.store_pdf(&path)?;
+                        dst.update(&citekey, |p| {
+                            p.attachments.push(a.clone());
+                            Ok(())
+                        })?;
+                    }
+                }
+                Ok((citekey, true))
+            }
+            library::service::Added::Duplicate { citekey } => Ok((citekey, false)),
+        }
+    })
+    .await?;
+    if added {
+        ctx.lib.mark_fresh(to, std::slice::from_ref(&key));
+        changed(&ctx, to, &ctx_root(state, to)?, Kind::Added, vec![key.clone()], true).await;
+    }
+    Ok(key)
+}
+
 fn ctx_root(state: &AppState, project: ProjectId) -> AppResult<PathBuf> {
     Ok(state.store.require_project(project)?.path)
 }

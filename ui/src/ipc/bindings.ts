@@ -412,6 +412,8 @@ export const commands = {
 	libraryExportBibtex: (projectId: string, citekeys: string[]) => typedError<string, AppError>(__TAURI_INVOKE("library_export_bibtex", { projectId, citekeys })),
 	/**  All Papers "Add to project…" (PDFs are cloned, not copied). Returns the number added. */
 	libraryAddToProject: (fromProject: string, citekeys: string[], toProject: string) => typedError<number, AppError>(__TAURI_INVOKE("library_add_to_project", { fromProject, citekeys, toProject })),
+	/**  Add one paper to another project; returns the cite key it has there (added or existing duplicate). */
+	libraryAddToProjectKey: (fromProject: string, citekey: string, toProject: string) => typedError<string, AppError>(__TAURI_INVOKE("library_add_to_project_key", { fromProject, citekey, toProject })),
 	/**  Merge duplicates (`merge` is folded into `keep`; its citations are rewritten). */
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
 	/**  §5: printed label of every PDF page and where the labels come from. */

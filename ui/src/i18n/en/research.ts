@@ -129,6 +129,7 @@ export const research = {
   "research.quote.docChangedMeta": "The open document changed.",
   "research.quote.anotherProject": "another project",
   "research.quote.areaHighlight": "Area highlight",
+  "research.quote.copyFailed": "Couldn’t copy the citation",
   "research.quote.pdfPage": "PDF page {page}",
   "research.quote.pdfPages": "PDF pages {from}–{to}",
   "research.itemsSelected": "items selected",

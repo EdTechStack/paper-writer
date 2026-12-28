@@ -157,7 +157,14 @@ export async function cite(projectId: string, keys: readonly string[], page?: nu
   });
 }
 
-export type QuotableHighlight = { id?: string; citekey: string; page: number; lastPage?: number; text: string };
+export type QuotableHighlight = {
+  id?: string;
+  citekey: string;
+  /** First PDF page (0-based); `null` = cite without a page. */
+  page?: number | null;
+  lastPage?: number;
+  text: string;
+};
 
 /**
  * Quote a highlight at the last cursor and record the manuscript anchor on the
@@ -165,7 +172,8 @@ export type QuotableHighlight = { id?: string; citekey: string; page: number; la
  * quote) nothing is recorded on the paper.
  */
 export async function quote(projectId: string, h: QuotableHighlight): Promise<Inserted | null> {
-  const pages = await citationPages(projectId, h.citekey, h.page, h.lastPage ?? h.page);
+  const pages =
+    h.page == null ? null : await citationPages(projectId, h.citekey, h.page, h.lastPage ?? h.page);
   const built = await citationFor(projectId, {
     keys: [h.citekey],
     pages,
