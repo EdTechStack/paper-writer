@@ -21,9 +21,33 @@ pub const CERTIFICATE_BODY_FILE: &str = "start.typ";
 /// Id of the seeded "Experience certificate" block.
 pub const CERTIFICATE_BLOCK_ID: &str = "01JC8ZK6Q3MZ2T5YH0A1B2C3D6";
 
-/// Before the insert: lines 1–10 with an empty line 7 where the block goes.
+/// Before the insert: an empty line 9 where the block goes (fields land on 9/10).
 /// The title comes from the Blank Typst template (config.title), not a heading.
-const CERTIFICATE_START_TYP: &str = "#import \"template.typ\": *\n\nDate: 26 December 2026\n\nTo whom it may concern,\n\n\n\nSincerely,\nLena Hoffmann\n";
+const CERTIFICATE_START_TYP: &str = "#import \"template.typ\": *\n\nDate: 26 December 2026\n\nTo whom it may concern,\n\n\n\n\n\nSincerely,\nLena Hoffmann\n";
+
+/// After the insert / for 19D and 19E: the certificate paragraph with its two
+/// empty fields on lines 9 and 10 (`Assistant Teacher` is the default).
+const CERTIFICATE_FIELDS_TYP: &str = "#import \"template.typ\": *\n\n\n\n\n\nTo whom it may concern,\n\nThis is to certify that ⟦Name⟧ served as\nAssistant Teacher at our school from ⟦Service period⟧. During this time, all duties were carried out\nreliably and with great care.\n\nSincerely,\n\nLena Hoffmann\n";
+
+/// The two states of the one-page certificate project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CertificateState {
+    /// Blank page before the block is inserted (19A-none, 19C).
+    Blank,
+    /// Certificate paragraph already inserted with two empty fields (19B*, 19D, 19E).
+    Fields,
+}
+
+fn certificate_state(screen: Option<&str>, scenario: Option<&str>) -> Option<CertificateState> {
+    if scenario == Some(crate::SCENARIO_UNFILLED_FIELDS) {
+        return Some(CertificateState::Fields);
+    }
+    match screen? {
+        "19A-none" | "19C" => Some(CertificateState::Blank),
+        "19B" | "19B-field" | "19B-exists" | "19B-edit" | "19D" | "19E" => Some(CertificateState::Fields),
+        _ => None,
+    }
+}
 
 const CERTIFICATE_TEMPLATE_TYP: &str = "// Template settings for this project: one `config` dictionary.\n// Edited by Document Settings (or by hand); `main.typ` applies it.\n// Template: Blank Typst 1.0.0\n#import \"@tw/typst-blank:1.0.0\": thesis\n\n#let config = (\n  kind: \"Paper\",\n  lang: \"en\",\n  title: \"Experience Certificate\",\n  subtitle: none,\n  author: \"Lena Hoffmann\",\n  email: \"l.hoffmann@uni-muenster.de\",\n  university: \"University of Münster\",\n  submission: datetime(year: 2026, month: 12, day: 26),\n  abstract: none,\n  front-matter: (:),\n  body-font: auto,\n  body-size: 11,\n  citation-style: \"ieee\",\n)\n";
 
@@ -193,25 +217,38 @@ pub fn apply_screen(paths: &Paths, screen: Option<&str>) -> AppResult<()> {
     Ok(())
 }
 
-/// State of the one-page certificate project (only 19C and 19A-none use it).
-pub fn apply_certificate_state(paths: &Paths, store: &Store, screen: Option<&str>) -> AppResult<()> {
+/// State of the one-page certificate project. The same project serves the
+/// blank insert screens (19C, 19A-none), the board's Save as Block screens
+/// (19B*) and the unfilled-field screens (19D, 19E). Every call rewrites the
+/// files for the requested state, so switching screens in one demo folder
+/// always gives the right content.
+pub fn apply_certificate_state(
+    paths: &Paths,
+    store: &Store,
+    screen: Option<&str>,
+    scenario: Option<&str>,
+) -> AppResult<()> {
     let root = paths.projects_default.join(CERTIFICATE_PROJECT_FOLDER);
     let id: tw_core::ProjectId = CERTIFICATE_PROJECT_ID.parse()?;
-    let needed = matches!(screen, Some("19C") | Some("19A-none"));
-    if !needed {
+    let Some(state) = certificate_state(screen, scenario) else {
         store.remove_project(id)?;
         if root.exists() {
             std::fs::remove_dir_all(&root)?;
         }
         return Ok(());
-    }
+    };
     if root.exists() {
         std::fs::remove_dir_all(&root)?;
     }
+    let _ = store.remove_project(id);
     std::fs::create_dir_all(&root)?;
     write(&root, "template.typ", CERTIFICATE_TEMPLATE_TYP)?;
     write(&root, "main.typ", CERTIFICATE_MAIN_TYP)?;
-    write(&root, CERTIFICATE_BODY_FILE, CERTIFICATE_START_TYP)?;
+    let body = match state {
+        CertificateState::Blank => CERTIFICATE_START_TYP,
+        CertificateState::Fields => CERTIFICATE_FIELDS_TYP,
+    };
+    write(&root, CERTIFICATE_BODY_FILE, body)?;
     write(&root, "refs.bib", CERTIFICATE_REFS_BIB)?;
     let now: DateTime<Utc> = "2026-11-05T09:30:00Z".parse().expect("valid time");
     let manifest = Manifest {
@@ -318,21 +355,47 @@ mod tests {
     }
 
     #[test]
-    fn certificate_project_exists_only_for_19c_and_19a_none() {
+    fn certificate_project_has_two_states_and_switches_every_time() {
         let tmp = tempfile::tempdir().unwrap();
         let paths = Paths::under(tmp.path());
         paths.ensure().unwrap();
         let store = Store::open(&paths.db()).unwrap();
-        apply_certificate_state(&paths, &store, Some("19C")).unwrap();
         let root = paths.projects_default.join(CERTIFICATE_PROJECT_FOLDER);
+        let body = || std::fs::read_to_string(root.join(CERTIFICATE_BODY_FILE)).unwrap();
+
+        // Fields state (19D/19E): two fields on lines 9 and 10, included start.typ.
+        apply_certificate_state(&paths, &store, Some("19D"), None).unwrap();
         assert!(root.join(MANIFEST_FILE).is_file());
         let manifest = Project::open(&root).unwrap().manifest;
         assert_eq!(manifest.title, "Experience Certificate");
         assert_eq!(manifest.template.id, "typst-blank");
         assert_eq!(manifest.short_title.as_deref(), Some("One-page document"));
         assert!(store.require_project(CERTIFICATE_PROJECT_ID.parse().unwrap()).is_ok());
-        assert!(root.join(CERTIFICATE_BODY_FILE).is_file());
-        apply_certificate_state(&paths, &store, Some("19A")).unwrap();
+        let lines: Vec<String> = body().lines().map(str::to_string).collect();
+        assert!(lines[8].contains("⟦Name⟧"), "{:?}", lines[8]);
+        assert!(lines[9].contains("⟦Service period⟧"), "{:?}", lines[9]);
+        let fields: Vec<_> = typst_tools::placeholders(&body()).into_iter().map(|p| p.name).collect();
+        assert_eq!(fields, ["Name", "Service period"]);
+
+        // Same folder switched to 19C: blank state, no fields.
+        apply_certificate_state(&paths, &store, Some("19C"), None).unwrap();
+        assert!(typst_tools::placeholders(&body()).is_empty());
+        assert!(body().contains("Date: 26 December 2026"));
+        assert!(store.require_project(CERTIFICATE_PROJECT_ID.parse().unwrap()).is_ok());
+
+        // 19B screens use the same project (fields state), except 19B-cut.
+        apply_certificate_state(&paths, &store, Some("19B"), None).unwrap();
+        assert!(body().contains("⟦Service period⟧"));
+        apply_certificate_state(&paths, &store, Some("19B-cut"), None).unwrap();
+        assert!(!root.exists());
+        assert!(store.require_project(CERTIFICATE_PROJECT_ID.parse().unwrap()).is_err());
+
+        // Scenario and 19E also get the fields state, even after removal.
+        apply_certificate_state(&paths, &store, None, Some("unfilled-fields")).unwrap();
+        assert!(body().contains("⟦Name⟧"));
+        apply_certificate_state(&paths, &store, Some("19E"), None).unwrap();
+        assert!(body().contains("⟦Service period⟧"));
+        apply_certificate_state(&paths, &store, Some("19A"), None).unwrap();
         assert!(!root.exists());
         assert!(store.require_project(CERTIFICATE_PROJECT_ID.parse().unwrap()).is_err());
     }

@@ -375,6 +375,7 @@ export const write = {
   "export.exportAnyway": "Export Anyway",
   "export.goToFirstField": "Go to First Field",
   "export.fieldLine": "Line {line}",
+  "export.fieldFileLine": "{file} · Line {line}",
   "export.more.zipDrafts": "Includes drafts and comments",
   "export.more.zipNoDrafts": "Drafts and comments left out",
   "export.more.pages": "Pages: {pages}, front matter in {numbering}",

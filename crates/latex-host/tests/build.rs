@@ -133,6 +133,27 @@ async fn lua_latex_three_chapters_biblatex() {
     }
 }
 
+async fn compile_raw(main: &str) -> Option<(tempfile::TempDir, PathBuf, engine_host::CompileResult)> {
+    let Some(dist) = distribution() else {
+        eprintln!("skipping: no TeX (TW_TEX_ROOT)");
+        return None;
+    };
+    let _ = tracing_subscriber::fmt().with_test_writer().try_init();
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("p");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("main.tex"), main).unwrap();
+    let mut config = LatexConfig::new(Some(dist), spec(LatexCompiler::Pdflatex), tmp.path().join("components"));
+    config.full_build_after = Duration::ZERO;
+    let host = Arc::new(LatexHost::new(config));
+    host.start().await.unwrap();
+    host.request(Request::Open(OpenProject { root: root.clone(), main: "main.tex".into(), ..Default::default() }))
+        .await
+        .unwrap();
+    let result = host.compile(1).await.unwrap().unwrap();
+    Some((tmp, root, result))
+}
+
 #[tokio::test]
 async fn pdflatex_prints_field_markers_as_brackets_without_a_missing_letters_warning() {
     let overlay = "\\chapter{Results}\\label{ch:results}\nCertificate for ⟦Name⟧ from ⟦Service period⟧.\n";
@@ -151,6 +172,43 @@ async fn pdflatex_prints_field_markers_as_brackets_without_a_missing_letters_war
     } else {
         eprintln!("skipping PDF text check: PDFium not available");
     }
+}
+
+#[tokio::test]
+async fn pdflatex_field_definitions_keep_source_line_numbers() {
+    let main = "\\documentclass{article}\n\\begin{document}\nLine three.\nLine four with ⟦Name⟧.\nLine five.\n\\undefinedmacro\n\\end{document}\n";
+    let Some((_tmp, _root, result)) = compile_raw(main).await else { return };
+    assert!(!result.ok, "the undefined macro is an error");
+    let err = result
+        .diagnostics
+        .iter()
+        .find(|d| d.message.contains("Undefined control sequence"))
+        .expect("undefined control sequence diagnostic");
+    assert_eq!(err.span.as_ref().map(|s| s.line), Some(6), "line 6 stays line 6: {:?}", result.diagnostics);
+}
+
+#[tokio::test]
+async fn pdflatex_keeps_the_users_own_field_bracket_definition() {
+    let main = "\\documentclass{article}\n\\usepackage{inputenc}\n\\DeclareUnicodeCharacter{27E6}{L}\n\\DeclareUnicodeCharacter{27E7}{R}\n\\begin{document}\nUser brackets ⟦x⟧.\n\\end{document}\n";
+    let Some((_tmp, root, result)) = compile_raw(main).await else { return };
+    assert!(result.ok, "{:?}", result.diagnostics);
+    let log = std::fs::read_to_string(root.join(".thesis/build/last.log")).unwrap();
+    assert!(!log.contains("Unicode character"), "no Unicode error: {log}");
+    use_dev_pdfium();
+    if let Some(text) = pdf_text(&root.join(".thesis/build/main.pdf")) {
+        assert!(text.contains("LxR"), "the writer's own definition wins: {text:?}");
+        assert!(!text.contains("[x]"), "our fallback must not override it: {text:?}");
+    } else {
+        eprintln!("skipping PDF text check: PDFium not available");
+    }
+}
+
+#[tokio::test]
+async fn pdflatex_without_field_markers_leaves_the_main_file_alone() {
+    let main = "\\documentclass{article}\n\\begin{document}\nNo fields here.\n\\end{document}\n";
+    let Some((_tmp, root, result)) = compile_raw(main).await else { return };
+    assert!(result.ok, "{:?}", result.diagnostics);
+    assert!(!root.join(".thesis/build/src/main.tex").exists(), "no shadow copy is needed without ⟦");
 }
 
 #[tokio::test]

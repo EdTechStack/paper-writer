@@ -187,7 +187,9 @@ describe("export sheet (06A)", () => {
         link_color: "screen",
       },
     });
-    expect(toast.list().at(-1)!.meta).toBe("When to Retrieve.pdf");
+    await waitFor(() =>
+      expect(toast.list().some((t) => t.title === "Exporting…" && t.meta === "When to Retrieve.pdf")).toBe(true),
+    );
   });
 
   it("renders Cancel as a shared secondary button", async () => {
@@ -392,6 +394,7 @@ describe("export · fields still empty (19E)", () => {
     render(() => <ExportSheetHost />);
     await openExportSheet("p1");
     await tick();
+    const toastsBefore = toast.list().length;
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
     expect(screen.getByText("In the PDF they would read ⟦Name⟧ and ⟦Service period⟧.")).toBeInTheDocument();
@@ -401,6 +404,7 @@ describe("export · fields still empty (19E)", () => {
     expect(screen.getByText("Line 10")).toBeInTheDocument();
     expect(confirms).toEqual([false]);
     expect(runningCount("p1")).toBe(0);
+    expect(toast.list().length).toBe(toastsBefore);
 
     fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
     await waitFor(() => expect(runs).toHaveLength(2));
@@ -453,6 +457,24 @@ describe("export · fields still empty (19E)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
     await waitFor(() => expect(confirms).toEqual([false, true]));
     expect(runs).toHaveLength(2);
+  });
+
+  it("names the file beside the line when the fields are in more than one file", async () => {
+    mocks({
+      export_run: () => ({
+        kind: "empty-fields",
+        fields: [
+          { name: "Name", path: "start.typ", from: 1, to: 9, line: 9 },
+          { name: "Service period", path: "chapters/end.typ", from: 4, to: 22, line: 4 },
+        ],
+      }),
+    });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1", { pressExport: true });
+    await tick();
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(screen.getByText("start.typ · Line 9")).toBeInTheDocument();
+    expect(screen.getByText("chapters/end.typ · Line 4")).toBeInTheDocument();
   });
 
   it("opens directly on the question for the 19E deep link", async () => {

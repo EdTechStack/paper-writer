@@ -6,6 +6,7 @@ import { render, screen } from "@solidjs/testing-library";
 import { readFileSync } from "node:fs";
 import bottom from "~/components/BottomBar.module.css";
 import { PagePill } from "~/features/preview/PagePill";
+import type { CompileEvent, DiagnosticDto } from "~/ipc/client";
 import { StatusBar } from "../StatusBar";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -37,6 +38,76 @@ describe("Write bottom bars (05a rule 7)", () => {
     unmount();
   });
 
+
+  it("joins project warnings with compiler warnings in the status pill", () => {
+    const compile: CompileEvent = {
+      project_id: "p1",
+      rev: 1,
+      ok: true,
+      duration_ms: 38,
+      pages: [],
+      diagnostics: [],
+      errors: 0,
+      warnings: 0,
+      stale: false,
+      built_at: null,
+    };
+    const warning = (over: Partial<DiagnosticDto>): DiagnosticDto => ({
+      id: "w",
+      severity: "warning",
+      title: "Fill in: Name",
+      body: null,
+      suggestion: null,
+      message: "Fill in: Name",
+      hints: [],
+      path: "start.typ",
+      from: 0,
+      to: 8,
+      line: 9,
+      col: 1,
+      fixes: [],
+      meta: null,
+      note: null,
+      ...over,
+    });
+    const bar = (projectWarnings: DiagnosticDto[], c = compile) => (
+      <StatusBar
+        status="idle"
+        compile={c}
+        projectWarnings={projectWarnings}
+        packages={[]}
+        words={{ chapter: 56, total: 56 }}
+        wordsMode="chapter"
+        onToggleWords={() => {}}
+        cursor={{ line: 9, col: 1 }}
+        currentPath="start.typ"
+        onJumpToError={() => {}}
+        onOpenDiagnostics={() => {}}
+      />
+    );
+    const fields = render(() =>
+      bar([
+        warning({ id: "f1", path: "start.typ", line: 9 }),
+        warning({ id: "f2", title: "Fill in: Service period", message: "Fill in: Service period", line: 10 }),
+      ]),
+    );
+    expect(screen.getByText("Compiled in 38 ms")).toBeInTheDocument();
+    expect(screen.getByText("2 fields to fill")).toBeInTheDocument();
+    fields.unmount();
+
+    const mixed = render(() =>
+      bar(
+        [
+          warning({ id: "f2", title: "Fill in: Service period", message: "Fill in: Service period", line: 10 }),
+          warning({ id: "c1", title: "3 letters can't be printed", message: "Missing letters: 3 letters (王小明)", line: 9 }),
+        ],
+        { ...compile, warnings: 1 },
+      ),
+    );
+    expect(screen.getByText("2 warnings · line 9")).toBeInTheDocument();
+    expect(screen.queryByText("Compiled in 38 ms")).toBeNull();
+    mixed.unmount();
+  });
   it("status bar and page pill compose the shared BottomBar line", () => {
     const { unmount } = render(() => (
       <StatusBar

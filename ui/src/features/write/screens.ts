@@ -375,10 +375,11 @@ export function registerWriteScreens() {
       if (!pid) return;
       const api = await whenManuscript(pid);
       if (!api) return;
-      api.setPane("preview");
-      api.open("main.typ");
       const session = writeSession(pid);
-      await until(() => api.openFile() === "main.typ" && api.fileLoaded("main.typ") && !!api.view(), 8000);
+      api.setPane("preview");
+      api.open(session.info()?.main ?? "start.typ");
+      api.open("start.typ");
+      await until(() => api.openFile() === "start.typ" && api.fileLoaded("start.typ") && !!api.view(), 8000);
       await sleep(100);
       await until(() => !!session.compile(), 8000);
       const view = api.view();
@@ -387,7 +388,7 @@ export function registerWriteScreens() {
       const name = text.indexOf("⟦Name⟧");
       if (name >= 0) view.dispatch({ changes: { from: name, to: name + "⟦Name⟧".length, insert: "王小明" } });
       const line9 = view.state.doc.line(9);
-      api.reveal({ path: "main.typ", offset: Math.min(line9.from + 28, line9.to), center: false });
+      api.reveal({ path: "start.typ", offset: Math.min(line9.from + 28, line9.to), center: false });
       await until(() => {
         const ds = writeSession(pid).diagnostics();
         return (
@@ -523,7 +524,7 @@ export function registerWriteScreens() {
       if (!v || v.state.doc.lines < 7) return;
       const beforeRev = writeSession(cert.id).compile()?.rev ?? 0;
       v.focus();
-      v.dispatch({ selection: { anchor: v.state.doc.line(7).from }, scrollIntoView: true });
+      v.dispatch({ selection: { anchor: v.state.doc.line(9).from }, scrollIntoView: true });
       await sleep(80);
       const listed = await call(commands.blocksList());
       const entry = listed.ok

@@ -21,6 +21,7 @@ import {
   type DiagnosticDto,
   type EngineState,
   type PackageProgressEvent,
+  type ProjectWarningsEvent,
   type WriteSession as WriteSessionDto,
 } from "~/ipc/client";
 
@@ -29,11 +30,14 @@ export type WriteSessionStore = {
   /** `write_open` result (`undefined` while loading). */
   info: Accessor<WriteSessionDto | undefined>;
   error: Accessor<AppError | null>;
-  /** Latest `engine://compiled` for this project. */
+  /** Latest `engine://compiled` for this project (compiler diagnostics only). */
   compile: Accessor<CompileEvent | null>;
+  /** Latest `engine://project-warnings` for this project (empty fields). */
+  projectWarnings?: Accessor<DiagnosticDto[]>;
   status: Accessor<EngineState>;
   /** Package downloads in progress (status bar). */
   packages: Accessor<PackageProgressEvent[]>;
+  /** Compiler diagnostics joined with project warnings. */
   diagnostics: Accessor<DiagnosticDto[]>;
   /** Re-run `write_open` (after installing the engine, pinning a version…). */
   reload: () => Promise<void>;
@@ -88,8 +92,10 @@ function create(projectId: string, follow = false): WriteSessionStore {
   const [info, setInfo] = createSignal<WriteSessionDto>();
   const [error, setError] = createSignal<AppError | null>(null);
   const [compile, setCompile] = createSignal<CompileEvent | null>(null);
+  const [projectWarnings, setProjectWarnings] = createSignal<DiagnosticDto[]>([]);
   const [status, setStatus] = createSignal<EngineState>("starting");
   const [packages, setPackages] = createSignal<PackageProgressEvent[]>([]);
+  let warningsSeq = -1;
 
   const applyCompile = (e: CompileEvent) => {
     const prev = compile();
@@ -97,10 +103,18 @@ function create(projectId: string, follow = false): WriteSessionStore {
     if (prev && e.rev < prev.rev) return;
     setCompile(e);
   };
+  const applyProjectWarnings = (e: ProjectWarningsEvent) => {
+    if (e.seq < warningsSeq) return;
+    warningsSeq = e.seq;
+    setProjectWarnings(e.warnings);
+  };
 
   if (inTauri) {
     void events.engineCompiled.listen((e) => {
       if (e.payload.project_id === projectId) applyCompile(e.payload);
+    });
+    void events.engineProjectWarnings.listen((e) => {
+      if (e.payload.project_id === projectId) applyProjectWarnings(e.payload);
     });
     void events.engineStatus.listen((e) => {
       if (e.payload.project_id === projectId) setStatus(e.payload.state);
@@ -126,6 +140,10 @@ function create(projectId: string, follow = false): WriteSessionStore {
     setError(null);
     setInfo(r.data);
     if (r.data.last_compile) applyCompile(r.data.last_compile);
+    if (r.data.project_warnings) {
+      warningsSeq = r.data.project_warnings_seq ?? 0;
+      setProjectWarnings(r.data.project_warnings);
+    }
     if (!r.data.engine_installed) setStatus("not-installed");
   };
   void reload();
@@ -142,9 +160,10 @@ function create(projectId: string, follow = false): WriteSessionStore {
     info,
     error,
     compile,
+    projectWarnings,
     status,
     packages,
-    diagnostics: () => compile()?.diagnostics ?? [],
+    diagnostics: () => [...(compile()?.diagnostics ?? []), ...projectWarnings()],
     reload,
   };
 }

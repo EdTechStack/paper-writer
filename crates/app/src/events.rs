@@ -112,6 +112,7 @@ pub struct DocSaved {
 #[derive(Debug, Clone)]
 pub enum WriteEvent {
     Compiled(crate::commands::engine::CompileEvent),
+    ProjectWarnings(crate::commands::engine::ProjectWarningsEvent),
     EngineStatus(crate::commands::engine::EngineStatusEvent),
     PackageProgress(crate::commands::engine::PackageProgressEvent),
     OutlineChanged(crate::commands::outline::OutlineChanged),

@@ -19,6 +19,8 @@ import s from "./StatusBar.module.css";
 export type StatusBarProps = {
   status: EngineState;
   compile: CompileEvent | null;
+  /** Project warnings from `engine://project-warnings` (empty fields). */
+  projectWarnings?: DiagnosticDto[];
   packages: PackageProgressEvent[];
   /** Words of the current chapter / of all chapters (null = unknown). */
   words: { chapter: number | null; total: number | null };
@@ -59,7 +61,8 @@ export function StatusBar(props: StatusBarProps) {
       props.currentPath,
       props.latex ? (props.compile?.engine_label ?? null) : null,
     );
-  const summary = () => warningSummary(props.compile?.diagnostics ?? [], props.compile?.warnings ?? 0);
+  const summary = () =>
+    warningSummary([...(props.compile?.diagnostics ?? []), ...(props.projectWarnings ?? [])], props.compile?.warnings ?? 0);
   const pkg = () => packageLabel(props.packages, props.latex);
   /** LaTeX package install replaces the compile state (03M). */
   const installing = () => (props.latex ? pkg() : null);

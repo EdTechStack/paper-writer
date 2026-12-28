@@ -38,6 +38,7 @@ impl<R: Runtime> Notifier for TauriNotifier<R> {
         let h = &self.0;
         crate::probe::event(match &event {
             WriteEvent::Compiled(_) => "engine://compiled",
+            WriteEvent::ProjectWarnings(_) => "engine://project-warnings",
             WriteEvent::EngineStatus(_) => "engine://status",
             WriteEvent::PackageProgress(_) => "engine://package-progress",
             WriteEvent::OutlineChanged(_) => "outline://changed",
@@ -49,6 +50,7 @@ impl<R: Runtime> Notifier for TauriNotifier<R> {
         });
         let r = match event {
             WriteEvent::Compiled(e) => e.emit(h),
+            WriteEvent::ProjectWarnings(e) => e.emit(h),
             WriteEvent::EngineStatus(e) => e.emit(h),
             WriteEvent::PackageProgress(e) => e.emit(h),
             WriteEvent::OutlineChanged(e) => e.emit(h),

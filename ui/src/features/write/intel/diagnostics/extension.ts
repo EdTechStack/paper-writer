@@ -44,7 +44,6 @@ import {
   type DiagEntry,
 } from "./model";
 import { diagnosticsTheme } from "./theme";
-import { isFieldWarning } from "./summary";
 
 /** The editor this extension instance lives in (projectId, path). */
 export const intelContext = Facet.define<EditorContext, EditorContext | null>({
@@ -73,9 +72,7 @@ export const toggleDetailsEffect = StateEffect.define<string>();
 function nextCard(state: EditorState, s: DiagState): DiagState {
   if (s.typing || completionStatus(state) !== null) return s.card ? { ...s, card: null } : s;
   const sel = state.selection.main;
-  // Empty fields have only the amber marker: no underline and no inline card.
-  const marked = s.entries.filter((e) => !isFieldWarning(e.dto));
-  const at = sel.empty || state.selection.ranges.length === 1 ? entryAt(marked, sel.head) : null;
+  const at = sel.empty || state.selection.ranges.length === 1 ? entryAt(s.entries, sel.head) : null;
   let dismissed = s.dismissed;
   if (dismissed && at?.dto.id !== dismissed) dismissed = null;
   if (!at || at.dto.id === dismissed)
@@ -144,7 +141,6 @@ function buildDecorations(state: EditorState, s: DiagState): DecorationSet {
   const doc = state.doc;
   const errorLines = new Set<number>();
   for (const e of s.entries) {
-    if (isFieldWarning(e.dto)) continue;
     const u = underlineRange(doc, e.from, e.to);
     if (u) ranges.push(markDeco[e.dto.severity].range(u[0], u[1]));
     if (e.dto.severity === "error") {
@@ -154,8 +150,7 @@ function buildDecorations(state: EditorState, s: DiagState): DecorationSet {
     }
   }
   for (const n of errorLines) ranges.push(errorLineDeco.range(doc.line(n).from));
-  const card =
-    s.card && s.entries.find((e) => e.dto.id === s.card!.id && !isFieldWarning(e.dto));
+  const card = s.card && s.entries.find((e) => e.dto.id === s.card!.id);
   if (card) {
     const line = doc.lineAt(card.to);
     const u = underlineRange(doc, card.from, card.to);
