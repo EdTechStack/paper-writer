@@ -154,7 +154,8 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
     else state.setZoom(1);
   };
 
-  // Actions while mounted: find, close paper, and the reader's own zoom.
+  // Actions while mounted: find and close paper. Zoom is registered only while
+  // the paper shows, so menu, ⌘K and keys never change a hidden paper in Highlights.
   onMount(() => {
     const offs = [
       registerAction("search.contextual", () => {
@@ -162,6 +163,12 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
         state.setFind((f) => ({ ...f, open: true }));
       }),
       registerAction("window.close", closeCurrentPaper),
+    ];
+    onCleanup(() => offs.forEach((o) => o()));
+  });
+  createEffect(() => {
+    if (props.mode() !== "paper") return;
+    const offs = [
       registerAction("view.zoom-in", () => zoomCommand("view.zoom-in")),
       registerAction("view.zoom-out", () => zoomCommand("view.zoom-out")),
       registerAction("view.zoom-reset", () => zoomCommand("view.zoom-reset")),
