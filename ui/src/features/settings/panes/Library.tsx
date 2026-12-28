@@ -9,6 +9,7 @@ import { Button, Select, Spinner, toast, Toggle } from "~/components";
 import { call, commands, type LibrarySettings, type MetadataSources, type Settings } from "~/ipc/client";
 import { dispatch } from "~/shell/actions";
 import { SRow, SSection } from "../SettingsSearch";
+import { BrowserSection } from "~/features/browser/BrowserSection";
 import { errorText, profileDoc, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
@@ -83,6 +84,7 @@ export function LibraryPane() {
 
   return (
     <>
+      <BrowserSection />
       <SSection title={t("shell.settings.library.pdfsSection")}>
         <SRow
           title={t("shell.settings.library.openAccess")}

@@ -14,6 +14,7 @@ import { useScreenReady } from "~/shell/screens";
 import { computer } from "~/lib/platform";
 import type { StepProps } from "../steps";
 import { StepLayout } from "../StepLayout";
+import { BrowserCard } from "~/features/browser/BrowserCard";
 import { isFixture, setOnboarding } from "../state";
 import ui from "./shared.module.css";
 import { t } from "~/i18n";
@@ -172,6 +173,7 @@ export function BringYourPapers(props: StepProps) {
   return (
     <StepLayout
       mark={40}
+      compact
       title={t("shell.onboarding.papers.title")}
       subtitle={
         <>
@@ -203,6 +205,7 @@ export function BringYourPapers(props: StepProps) {
         onChange={(v) => setChoice(v)}
         class={s.cards}
       />
+      <BrowserCard />
     </StepLayout>
   );
 }

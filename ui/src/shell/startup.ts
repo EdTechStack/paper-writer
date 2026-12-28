@@ -45,6 +45,7 @@ export function featuresReady(): Promise<unknown> {
       import("~/features/folder"),
       import("~/features/preview/register"),
       import("~/features/frontmatter"),
+      import("~/features/browser"),
       import("~/features/library"),
       import("~/features/citations"),
       import("~/features/reader"),

@@ -1,0 +1,110 @@
+/* 21F card: same 600 column as the onboarding radio cards. */
+.card {
+  display: flex;
+  gap: 14px;
+  width: 600px;
+  margin-top: 18px;
+  padding: 16px 20px 16px 18px;
+  border-radius: 14px;
+  background: var(--c-bg);
+  box-shadow: 0 0 0 1px var(--c-separator);
+  box-sizing: border-box;
+}
+.doneMark {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--c-success);
+  color: var(--c-bg);
+}
+.emptyMark {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--c-text-5);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.title {
+  color: var(--c-text);
+  font-size: 15px;
+  line-height: 20px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: var(--c-success-soft);
+  color: var(--c-success-text);
+  font-size: 11px;
+  line-height: 14px;
+}
+.desc {
+  color: var(--c-text-2);
+  font-size: 13.5px;
+  line-height: 19px;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.metaCheck {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--c-accent);
+}
+.links {
+  display: flex;
+  gap: 16px;
+  padding-top: 4px;
+}
+.link {
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--f-ui);
+  font-size: 12.5px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.link:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus);
+}
+.error {
+  padding-top: 4px;
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
