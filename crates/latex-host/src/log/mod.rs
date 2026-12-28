@@ -389,18 +389,35 @@ fn dedup_key(_file: &Option<String>, line: Option<u32>, message: &str) -> String
     format!("{}:{m}", line.unwrap_or(0))
 }
 
-/// `(./chapters/01.tex` → `chapters/01.tex`.
+/// `(./chapters/01.tex` → `chapters/01.tex`; an absolute `.tex` path (LuaLaTeX
+/// opens included files through `TEXINPUTS`, e.g. the shadow tree) is kept
+/// absolute and mapped back by the host. System `.cls`/`.sty` files are ignored
+/// so they never steal the location of document diagnostics.
 fn opened_file(line: &str) -> Option<String> {
-    let mut rest = line;
-    while let Some(at) = rest.find("(./") {
-        let start = at + 3;
-        let tail = &rest[start..];
-        let end = tail.find(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '[').unwrap_or(tail.len());
+    let mut from = 0usize;
+    while let Some(rel) = line[from..].find('(') {
+        let at = from + rel;
+        let mut start = at + 1;
+        let quoted = line[start..].starts_with('"');
+        if quoted {
+            start += 1;
+        }
+        let tail = &line[start..];
+        let end = if quoted {
+            tail.find('"').unwrap_or(tail.len())
+        } else {
+            tail.find(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '[').unwrap_or(tail.len())
+        };
         let path = &tail[..end];
-        if path.ends_with(".tex") || path.ends_with(".sty") || path.ends_with(".cls") {
+        let is_tex = path.ends_with(".tex");
+        let project = path.starts_with("./") || (std::path::Path::new(path).is_absolute() && is_tex);
+        if project && (is_tex || path.ends_with(".sty") || path.ends_with(".cls")) {
             return Some(clean_path(path));
         }
-        rest = &rest[start..];
+        from = at + 1;
+        if from >= line.len() {
+            break;
+        }
     }
     None
 }
@@ -790,6 +807,23 @@ mod tests {
         assert_eq!(d.severity, Severity::Warning);
         assert_eq!(d.message, "Missing letters: 3 letters (王小)");
         assert_eq!(d.detail.len(), 3, "the distinct raw lines stay in Details");
+    }
+
+    #[test]
+    fn absolute_opened_files_are_tracked_for_missing_characters() {
+        let log = "This is LuaHBTeX\n\
+                   (/tmp/proj/.thesis/build/src/chapters/one.tex)\n\
+                   Missing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n";
+        let p = parse(log);
+        let w = p.diagnostics.iter().find(|d| d.message.starts_with("Missing letters")).expect("warning");
+        assert_eq!(w.file.as_deref(), Some("/tmp/proj/.thesis/build/src/chapters/one.tex"));
+        // System class files are absolute too and must not steal the location.
+        let log = "(./main.tex\n\
+                   (/usr/share/texlive/article.cls\n\
+                   Missing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n";
+        let p = parse(log);
+        let w = p.diagnostics.iter().find(|d| d.message.starts_with("Missing letters")).expect("warning");
+        assert_eq!(w.file.as_deref(), Some("main.tex"));
     }
 
     #[test]

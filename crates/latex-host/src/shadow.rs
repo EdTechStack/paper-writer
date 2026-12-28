@@ -43,6 +43,71 @@ pub fn write_overlays(shadow_dir: &Path, overlays: &BTreeMap<String, String>) ->
     Ok(())
 }
 
+/// `project_relative` path of a TeX log/SyncTeX input: relative entries are
+/// already project-relative; absolute ones below `<root>/.thesis/build/src`
+/// (the shadow tree) or `<root>` are mapped back. `None` for files outside the
+/// project (e.g. system packages).
+pub fn project_relative(raw: &str, root: &Path) -> Option<String> {
+    let path = Path::new(raw);
+    if !path.is_absolute() {
+        let rel = normalize_relative(path)?;
+        // TeX run with the project root as cwd names the shadow main and its
+        // includes as `.thesis/build/src/…`.
+        if let Some(rest) = rel.strip_prefix(".thesis/build/src/") {
+            return normalize_relative(Path::new(rest));
+        }
+        return Some(rel);
+    }
+    let shadow = root.join(".thesis").join("build").join("src");
+    if let Some(rel) = strip_prefix_normalized(path, &shadow) {
+        return Some(rel);
+    }
+    if let Some(rel) = strip_prefix_normalized(path, root) {
+        return Some(rel);
+    }
+    if let (Ok(base), Ok(canon)) = (dunce::canonicalize(root), dunce::canonicalize(path)) {
+        let shadow = base.join(".thesis").join("build").join("src");
+        if let Some(rel) = strip_prefix_normalized(&canon, &shadow) {
+            return Some(rel);
+        }
+        if let Some(rel) = strip_prefix_normalized(&canon, &base) {
+            return Some(rel);
+        }
+    }
+    None
+}
+
+fn strip_prefix_normalized(path: &Path, prefix: &Path) -> Option<String> {
+    let path = normalize_path(path)?;
+    let prefix = normalize_path(prefix)?;
+    let rel = path.strip_prefix(prefix).ok()?;
+    normalize_relative(rel)
+}
+
+fn normalize_path(path: &Path) -> Option<PathBuf> {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::Prefix(p) => out.push(p.as_os_str()),
+            Component::RootDir => out.push(std::path::MAIN_SEPARATOR.to_string()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    return None;
+                }
+            }
+            Component::Normal(part) => out.push(part),
+        }
+    }
+    Some(out)
+}
+
+pub(crate) fn normalize_relative(path: &Path) -> Option<String> {
+    let p = normalize_path(path)?;
+    let rel = p.strip_prefix(std::path::MAIN_SEPARATOR.to_string()).unwrap_or(&p);
+    (!rel.as_os_str().is_empty()).then(|| rel.to_string_lossy().replace('\\', "/"))
+}
+
 /// `\include{chapters/02}` makes TeX write `chapters/02.aux` below the output
 /// directory; those directories must exist before the run (TeX does not create them).
 pub fn include_dirs(main_text: &str) -> Vec<PathBuf> {

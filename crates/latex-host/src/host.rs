@@ -549,7 +549,7 @@ impl LatexHost {
             .diagnostics
             .iter()
             .filter(|d| build::keep(d, self.config.layout_warnings))
-            .map(|d| to_diagnostic(&root, &overlays, d))
+            .map(|d| to_diagnostic(&root, &overlays, &runner.main, d))
             .collect();
         if !outcome.parsed.fatal && outcome.pdf.is_none() {
             diagnostics.push(Diagnostic {
@@ -690,19 +690,60 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
 }
 
 /// Project-relative path for a file named by the TeX log (TeX often writes an
-/// absolute path for `\include`d files; diagnostics and overlays use relative).
+/// absolute path for `\include`d files or the shadow main; diagnostics and
+/// overlays use project-relative paths).
 fn project_relative(root: &Path, file: &str) -> String {
-    let rel = |base: &Path, p: &Path| p.strip_prefix(base).ok().map(|r| r.to_string_lossy().replace('\\', "/"));
-    let path = Path::new(file);
-    if let Some(r) = rel(root, path) {
-        return r;
+    crate::shadow::project_relative(file, root).unwrap_or_else(|| file.trim_start_matches("./").replace('\\', "/"))
+}
+
+fn project_text(root: &Path, overlays: &BTreeMap<String, String>, rel: &str) -> Option<String> {
+    overlays.get(rel).cloned().or_else(|| tw_core::fsutil::read_text(root.join(rel)).ok())
+}
+
+/// Where `letters` first appear in `main` or a file it includes (in document
+/// order), as `(relative path, text, from, to)`. Used when TeX named a file
+/// that does not contain the letters (LuaLaTeX names no file at all).
+fn find_letters_in_includes(
+    root: &Path,
+    overlays: &BTreeMap<String, String>,
+    main: &str,
+    letters: &str,
+) -> Option<(String, String, usize, usize)> {
+    let main_rel = project_relative(root, main);
+    let main_text = project_text(root, overlays, &main_rel)?;
+    let mut visited = std::collections::HashSet::from([main_rel.clone()]);
+    find_letters_in_file(root, overlays, &main_rel, &main_text, letters, &mut visited, 0)
+}
+
+fn find_letters_in_file(
+    root: &Path,
+    overlays: &BTreeMap<String, String>,
+    path: &str,
+    text: &str,
+    letters: &str,
+    visited: &mut std::collections::HashSet<String>,
+    depth: u32,
+) -> Option<(String, String, usize, usize)> {
+    if let Some((from, to)) = first_run(text, 0, letters) {
+        return Some((path.to_string(), text.to_string(), from, to));
     }
-    if let (Ok(base), Ok(canon)) = (dunce::canonicalize(root), dunce::canonicalize(path))
-        && let Some(r) = rel(&base, &canon)
-    {
-        return r;
+    if depth >= 8 {
+        return None;
     }
-    file.trim_start_matches("./").replace('\\', "/")
+    for input in build::fmt::inputs(text) {
+        for candidate in [input.clone(), format!("{input}.tex")] {
+            let Some(rel) = crate::shadow::safe_relative(&candidate) else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            if !visited.insert(rel.clone()) {
+                continue;
+            }
+            let Some(child) = project_text(root, overlays, &rel) else { continue };
+            if let Some(hit) = find_letters_in_file(root, overlays, &rel, &child, letters, visited, depth + 1) {
+                return Some(hit);
+            }
+        }
+    }
+    None
 }
 
 /// The first run of `letters` in `text` at or after byte `from`.
@@ -713,21 +754,27 @@ fn first_run(text: &str, from: usize, letters: &str) -> Option<(usize, usize)> {
     Some((from + start, from + start + len))
 }
 
-fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
+fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, main: &str, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
-    if let Some(file) = &d.file {
-        let file = project_relative(root, file);
-        if let Some(text) = overlays.get(&file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(&file)).ok()) {
+    if let Some(raw_file) = &d.file {
+        let named = project_relative(root, raw_file);
+        if let Some(text) = project_text(root, overlays, &named) {
             let (mut start, mut end) = build::line_span(&text, d.line.unwrap_or(0));
             let mut line = d.line.unwrap_or(0).max(1);
+            let mut path = named.clone();
             // TeX names a line at best (LuaLaTeX not even that): find the letters.
-            if let Some(letters) = log::missing_letters(&d.message)
-                && let Some((from, to)) = first_run(&text, start as usize, letters)
-            {
-                line += text[start as usize..from].matches('\n').count() as u32;
-                (start, end) = (from as u32, to as u32);
+            if let Some(letters) = log::missing_letters(&d.message) {
+                if let Some((from, to)) = first_run(&text, start as usize, letters) {
+                    line += text[start as usize..from].matches('\n').count() as u32;
+                    (start, end) = (from as u32, to as u32);
+                } else if let Some((hit, hit_text, from, to)) = find_letters_in_includes(root, overlays, main, letters)
+                {
+                    path = hit;
+                    line = hit_text[..from].matches('\n').count() as u32 + 1;
+                    (start, end) = (from as u32, to as u32);
+                }
             }
-            span = Some(SourceRange { path: file, package: None, start, end, line, col: 0 });
+            span = Some(SourceRange { path, package: None, start, end, line, col: 0 });
         }
     }
     Diagnostic { severity: d.severity, message: d.message.clone(), hints: d.detail.clone(), span, trace: Vec::new() }
@@ -782,10 +829,53 @@ mod tests {
                 detail: Vec::new(),
                 layout: false,
             };
-            let span = to_diagnostic(Path::new("/nowhere"), &overlays, &d).span.unwrap();
+            let span = to_diagnostic(Path::new("/nowhere"), &overlays, "a.tex", &d).span.unwrap();
             assert_eq!(&text[span.start as usize..span.end as usize], "王小明");
             assert_eq!(span.line, 3, "{line:?}");
         }
+    }
+
+    #[test]
+    fn shadow_paths_map_back_to_project_files() {
+        let root = Path::new("/project");
+        let text = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n";
+        let overlays = BTreeMap::from([("main.tex".to_string(), text.to_string())]);
+        let d = log::LogDiagnostic {
+            severity: engine_host::protocol::Severity::Error,
+            file: Some("/project/.thesis/build/src/main.tex".into()),
+            line: Some(3),
+            message: "Undefined control sequence".into(),
+            detail: Vec::new(),
+            layout: false,
+        };
+        let span = to_diagnostic(root, &overlays, "main.tex", &d).span.expect("span");
+        assert_eq!(span.path, "main.tex", "a shadow main maps to the project file");
+    }
+
+    #[test]
+    fn missing_letters_search_included_files_when_they_are_not_in_the_named_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("chapters")).unwrap();
+        std::fs::write(
+            tmp.path().join("main.tex"),
+            "\\documentclass{article}\n\\begin{document}\n\\include{chapters/one}\n\\end{document}\n",
+        )
+        .unwrap();
+        let chapter = "\\section{One}\n\nThis is 王小明 here.\n";
+        std::fs::write(tmp.path().join("chapters/one.tex"), chapter).unwrap();
+        let overlays = BTreeMap::new();
+        let d = log::LogDiagnostic {
+            severity: engine_host::protocol::Severity::Warning,
+            file: Some("main.tex".into()),
+            line: None,
+            message: "Missing letters: 3 letters (王小明)".into(),
+            detail: Vec::new(),
+            layout: false,
+        };
+        let span = to_diagnostic(tmp.path(), &overlays, "main.tex", &d).span.expect("span in the included chapter");
+        assert_eq!(span.path, "chapters/one.tex");
+        assert_eq!(span.line, 3);
+        assert_eq!(&chapter[span.start as usize..span.end as usize], "王小明");
     }
 
     #[cfg(unix)]

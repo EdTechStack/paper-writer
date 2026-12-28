@@ -117,6 +117,41 @@ fn one_warning_spans_pages_and_keeps_reading_order() {
 }
 
 #[test]
+fn warning_range_stays_on_the_name_after_edit_elsewhere() {
+    big_stack(|| {
+        let text = "#set text(font: \"DM Sans 9pt\")\n= One\n\nThis is to certify that 王小明 served.\n";
+        let dir = project(text);
+        let mut engine = open_engine(dir.path(), false);
+        let first = compile(&mut engine);
+        assert!(first.ok, "{:?}", first.diagnostics);
+        let first_w = missing(&first);
+        assert_eq!(first_w.len(), 1, "{:?}", first.diagnostics);
+        let span = first_w[0].span.as_ref().expect("first place");
+        assert_eq!(&text[span.start as usize..span.end as usize], "王小明");
+
+        // An empty expression before the name renders nothing (same page hash) but
+        // adds source bytes and nodes inside the paragraph.
+        let added = "#[]";
+        let at = text.find('王').unwrap() as u32;
+        let after = format!("{}{}{}", &text[..at as usize], added, &text[at as usize..]);
+        engine.handle(Request::SetFile { path: "main.typ".into(), content: Some(text.to_string()) });
+        engine.handle(Request::Update {
+            path: "main.typ".into(),
+            edits: vec![TextEdit { start: at, end: at, text: added.into() }],
+        });
+        let edited = compile(&mut engine);
+        assert!(edited.ok, "{:?}", edited.diagnostics);
+        assert_eq!(edited.pages[0].hash, first.pages[0].hash, "page looks the same");
+        let w = missing(&edited);
+        assert_eq!(w.len(), 1, "{:?}", edited.diagnostics);
+        let span = w[0].span.as_ref().expect("first place after the edit");
+        assert_eq!(span.path, "main.typ");
+        assert_eq!(span.line, 4);
+        assert_eq!(&after[span.start as usize..span.end as usize], "王小明", "warning must still mark the name");
+    });
+}
+
+#[test]
 fn page_walk_is_cached_by_page_hash() {
     big_stack(|| {
         let dir = letter_project("王\n#pagebreak()\nLena\n");
