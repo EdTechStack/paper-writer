@@ -1,7 +1,8 @@
 /**
- * Settings › General (Issue 1 §7.5): default project location, open last
- * project on launch, launch quote, UI language (English only in v1), app icon
- * (Issue 6c) and "Reset onboarding". Every change is optimistic with rollback + inline error.
+ * Settings › All projects › General (Issue 1 §7.5 + Issue 13): updates, launch
+ * quote, UI language (English only in v1), app icon (Issue 6c), open last
+ * project on launch and "Reset onboarding". Every change is optimistic with
+ * rollback + inline error. The default folder moved to New projects.
  */
 import { createSignal, onMount, Show } from "solid-js";
 import { Button, Select, Toggle } from "~/components";

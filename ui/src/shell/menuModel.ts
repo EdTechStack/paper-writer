@@ -6,6 +6,7 @@ import type { MenuEntry } from "~/components/Menu";
 import { t } from "~/i18n";
 import { hasHandler } from "./actions";
 import type { ActionId } from "./keyboardMap";
+import { router } from "./router";
 import { KEY_LABELS, SHORTCUTS } from "./shortcuts";
 
 type MenuId = "file" | "edit" | "view" | "go" | "window" | "help";
@@ -13,7 +14,7 @@ type Line = ActionId | "—";
 
 export const APP_MENU: Readonly<Record<MenuId, readonly Line[]>> = {
   file: [
-    "project.new", "project.open", "project.import-overleaf", "—",
+    "project.new", "project.open", "project.import-overleaf", "project.settings", "—",
     "library.add-paper", "note.new", "library.import-zotero", "—",
     "version.save", "history.compare-last", "history.restore", "backup.now", "export.pdf", "—",
     "settings.open", "—",
@@ -56,13 +57,18 @@ const SYSTEM_KEYS: Partial<Record<ActionId, string>> = {
   "app.quit": "Alt+F4",
 };
 
+function projectOpen(): boolean {
+  const r = router.current();
+  return r.kind === "project" || r.kind === "reader";
+}
+
 function entry(line: Line): MenuEntry {
   if (line === "—") return { kind: "separator" };
   return {
     id: line,
     label: t(`menu.${line}`),
     shortcut: SYSTEM_KEYS[line] ?? SHORTCUTS[line]?.split(" / ")[0],
-    disabled: !hasHandler(line),
+    disabled: !hasHandler(line) || (line === "project.settings" && !projectOpen()),
   };
 }
 

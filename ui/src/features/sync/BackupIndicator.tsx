@@ -1,8 +1,8 @@
 /**
  * Sidebar footer cloud (Issue 4 §4.1 / 10B): grey when idle, accent while
  * backing up, orange when it failed, crossed out for "Only on this Mac".
- * Tooltip has the details; click opens Sync & Backup (or the conflict review
- * when changes from another device are waiting).
+ * Tooltip has the details; click opens This project › Backup (or the conflict
+ * review when changes from another device are waiting).
  */
 import { createEffect, onCleanup, Show } from "solid-js";
 import { Cloud, CloudOff } from "~/design/icons";

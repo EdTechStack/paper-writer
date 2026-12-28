@@ -453,7 +453,7 @@ describe("pauseShortcuts", () => {
 
 describe("defaults", () => {
   it("has a command for every old menu id", () => {
-    for (const id of ["settings.open", "app.check-updates", "project.new", "project.open", "project.import-overleaf", "version.save", "history.compare-last", "history.restore", "backup.now", "export.pdf", "search.palette", "search.contextual", "view.toggle-sidebar", "view.toggle-inspector", "view.zoom-in", "view.zoom-out", "view.zoom-reset", "view.fullscreen", "nav.back", "nav.forward", "go.all-projects", "go.file-back", "go.file-forward", "go.quick-open", "view.preview-window", "app.about", "help.open", "help.shortcuts", "help.typst-basics", "help.latex-basics", "help.report-bug", "help.discussions", "window.close", "window.minimize", "window.maximize", "app.quit", "note.new", "library.add-paper", "library.import-zotero"]) {
+    for (const id of ["settings.open", "project.settings", "app.check-updates", "project.new", "project.open", "project.import-overleaf", "version.save", "history.compare-last", "history.restore", "backup.now", "export.pdf", "search.palette", "search.contextual", "view.toggle-sidebar", "view.toggle-inspector", "view.zoom-in", "view.zoom-out", "view.zoom-reset", "view.fullscreen", "nav.back", "nav.forward", "go.all-projects", "go.file-back", "go.file-forward", "go.quick-open", "view.preview-window", "app.about", "help.open", "help.shortcuts", "help.typst-basics", "help.latex-basics", "help.report-bug", "help.discussions", "window.close", "window.minimize", "window.maximize", "app.quit", "note.new", "library.add-paper", "library.import-zotero"]) {
       expect(COMMAND_BY_ID.get(id), id).toBeDefined();
     }
   });

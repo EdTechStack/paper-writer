@@ -3,8 +3,12 @@
  * settings slot, the panes, and the deep links. Imported once for its side
  * effects (see `main.tsx`).
  */
+import { createEffect, createRoot } from "solid-js";
+import { call, commands, type SafeGraphicsAuto } from "~/ipc/client";
 import { settings } from "~/shell/slots";
+import { registerAction } from "~/shell/actions";
 import { setProjectNav } from "~/shell/projectNav";
+import { router } from "~/shell/router";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { AccountPane } from "./panes/Account";
 import { GeneralPane } from "./panes/General";
@@ -17,9 +21,9 @@ import { ProjectPane } from "./panes/Project";
 import { ProjectWritingPane } from "./panes/ProjectWriting";
 import { registerSettingsPane, setPlaceholderNotes, type PaneId } from "./panes";
 import { SettingsPanel } from "./SettingsPanel";
-import type { SafeGraphicsAuto } from "~/ipc/client";
 import {
   loadProjectSettings,
+  openProjectId,
   updateProjectSetting,
 } from "./projectSettings";
 import {
@@ -36,6 +40,21 @@ export { resolvePaneId } from "./panes";
 export { SPane, SRow, SSection, SBlock } from "./SettingsSearch";
 
 settings.register(SettingsPanel);
+// Issue 13: "Project Settings…" works only while a project is open; without one it does nothing.
+registerAction("project.settings", () => {
+  if (openProjectId()) settings.open("project");
+});
+// The Mac File menu greys the item out on All Projects (the PC menu and ⌘K do the same in UI).
+createRoot(() => {
+  let last: boolean | null = null;
+  createEffect(() => {
+    const r = router.current();
+    const open = r.kind === "project" || r.kind === "reader";
+    if (open === last) return;
+    last = open;
+    void call(commands.menuSetProjectOpen(open));
+  });
+});
 registerSettingsPane("general", GeneralPane);
 registerSettingsPane("new-projects", NewProjectsPane);
 registerSettingsPane("editor", EditorPane);

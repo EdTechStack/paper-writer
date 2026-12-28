@@ -100,7 +100,9 @@ pub async fn github_projects(state: &AppState) -> AppResult<RemoteProjectList> {
             None if state.github.is_connected() => {
                 Ok(RemoteProjectList { projects: vec![], fetched_at: None, stale: false })
             }
-            None => Err(AppError::auth("Connect GitHub in Settings › Account to open projects from GitHub")),
+            None => {
+                Err(AppError::auth("Connect GitHub in Settings › All projects › Account to open projects from GitHub"))
+            }
         };
     }
     match state.github.own_theses().await {
@@ -153,7 +155,7 @@ pub async fn open_remote(
     let creds = if state.github.is_connected() {
         Some(vcs::Credentials::github_token(state.github.access_token().await?))
     } else {
-        return Err(AppError::auth("Connect GitHub in Settings › Account to download this project"));
+        return Err(AppError::auth("Connect GitHub in Settings › All projects › Account to download this project"));
     };
     let dest = target_dir(&state.paths.projects_default, &name);
     let store = state.store.clone();

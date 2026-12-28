@@ -17,6 +17,7 @@ import {
   importProjectFolder,
   locateProject,
   openProject,
+  openProjectSettings,
   removeProject,
   revealProject,
   setArchived,
@@ -425,6 +426,7 @@ export function menuEntries(p: ProjectSummary): MenuEntry[] {
   const archived = p.archived || p.status === "archived";
   return [
     { id: "open", label: "Open", disabled: p.missing },
+    { id: "project-settings", label: t("menu.project.settings"), disabled: p.missing },
     { id: "reveal", label: t("folder.reveal"), disabled: p.missing },
     { kind: "separator" },
     { id: "submitted", label: p.status === "submitted" ? "Mark as Writing" : "Mark as Submitted", disabled: archived },
@@ -436,6 +438,7 @@ export function menuEntries(p: ProjectSummary): MenuEntry[] {
 
 function runMenu(id: string, p: ProjectSummary) {
   if (id === "open") openProject(p);
+  else if (id === "project-settings") openProjectSettings(p);
   else if (id === "reveal") revealProject(p.id);
   else if (id === "submitted") void toggleSubmitted(p);
   else if (id === "archive") void setArchived(p, !(p.archived || p.status === "archived"));

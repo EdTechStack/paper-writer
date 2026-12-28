@@ -55,9 +55,9 @@ export const shell = {
   // ── Background backups (`vcs://status`) ──────────────────────────────────
   "shell.backup.needsAccessTitle": "Backup needs access to a GitHub repository",
   "shell.backup.needsAccessMeta": {
-    mac: "Your project is saved on this Mac. Finish in Settings › All projects › Account.",
-    windows: "Your project is saved on this PC. Finish in Settings › All projects › Account.",
-    linux: "Your project is saved on this computer. Finish in Settings › All projects › Account.",
+    mac: "Your project is saved on this Mac. Finish in Settings › This project › Backup.",
+    windows: "Your project is saved on this PC. Finish in Settings › This project › Backup.",
+    linux: "Your project is saved on this computer. Finish in Settings › This project › Backup.",
   },
   "shell.backup.failedTitle": "Couldn’t back up to GitHub",
   "shell.backup.openSettings": "Open Settings",

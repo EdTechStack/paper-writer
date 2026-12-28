@@ -85,6 +85,47 @@ pub async fn menu_set_shortcuts(app: tauri::AppHandle, items: Vec<MenuShortcut>)
     set_menu_shortcuts(&app, items).await
 }
 
+/// File › Project Settings… is enabled only while a project is open. Rebuilds the Mac menu;
+/// no-op elsewhere.
+#[tauri::command]
+#[specta::specta]
+pub async fn menu_set_project_open(app: tauri::AppHandle, open: bool) -> AppResult<()> {
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        let state = app.state::<AppState>();
+        if state.menu_project_open.swap(open, Ordering::SeqCst) == open {
+            return Ok(());
+        }
+        let seq = state.menu_keys_seq.fetch_add(1, Ordering::SeqCst) + 1;
+        let main_app = app.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let state = main_app.state::<AppState>();
+            if state.menu_keys_seq.load(Ordering::SeqCst) != seq {
+                let _ = tx.send(Ok(()));
+                return;
+            }
+            let result = match crate::menu::build(&main_app) {
+                Ok(menu) => main_app
+                    .set_menu(menu)
+                    .map(|_| ())
+                    .map_err(|e| AppError::internal("Could not rebuild the menu").with_detail(e.to_string())),
+                Err(e) => Err(AppError::internal("Could not build the menu").with_detail(e.to_string())),
+            };
+            let _ = tx.send(result);
+        })
+        .map_err(|e| AppError::internal("Could not reach the main thread").with_detail(e.to_string()))?;
+        rx.await.map_err(|e| AppError::internal("The menu rebuild was dropped").with_detail(e.to_string()))??;
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, open);
+    }
+    Ok(())
+}
+
 /// Shared by the command and the real-app proof/test hooks.
 pub(crate) async fn set_menu_shortcuts(app: &tauri::AppHandle, items: Vec<MenuShortcut>) -> AppResult<()> {
     let update = crate::menu::parse_menu_shortcuts(&items);

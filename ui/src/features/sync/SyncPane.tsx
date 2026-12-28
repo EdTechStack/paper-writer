@@ -1,8 +1,8 @@
 /**
- * Settings › This project › Backup (Issue 13 §4, board 20K; 0.9.0's "Sync &
- * Backup", same function): back up to GitHub, last backup, repository, what's
- * backed up and the "Only on this Mac" panel when GitHub isn't set up. Rows are
- * searchable (`SRow` / `SBlock`), and the old page name finds the whole page.
+ * Settings › This project › Backup (Issue 13 §4, board 20K): back up to GitHub,
+ * last backup, repository, what's backed up and the "Only on this Mac" panel
+ * when backup is off or not set up. Rows are searchable (`SRow` / `SBlock`), and
+ * the old page name finds the whole page.
  */
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { Button, Toggle, toast } from "~/components";

@@ -1641,7 +1641,7 @@ async fn switch_template_in(
         return Ok(SwitchTemplateResult { lost_fields, applied: false });
     }
     let Some(version) = installed else {
-        return Err(AppError::not_found(format!("Install {} first (Settings › Components)", new_t.name)));
+        return Err(AppError::not_found(format!("Install {} first (Settings › All projects › Account)", new_t.name)));
     };
 
     // Fresh config for the new template, then the old values by key.

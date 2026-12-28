@@ -44,6 +44,7 @@ mod tests {
             "project.new",
             "go.all-projects",
             "settings.open",
+            "project.settings",
             "go.library",
             "go.export",
             "version.save",

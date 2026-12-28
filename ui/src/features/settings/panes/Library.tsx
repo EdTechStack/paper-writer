@@ -1,8 +1,9 @@
 /**
- * Settings › Library & PDFs (Issue 3 §10): open-access PDFs, metadata sources,
- * Unpaywall email, Import from Zotero…, Rebuild search index, PDF cache size +
- * limit + Clear. Settings rows persist via `updateSettings`; the maintenance rows
- * call `library_rebuild_index` / `pdf_cache_info` / `pdf_cache_clear`.
+ * Settings › All projects › Citations & library, library half (Issue 3 §10):
+ * open-access PDFs, metadata sources, Unpaywall email, Import from Zotero…,
+ * Rebuild search index, PDF cache size + limit + Clear. Settings rows persist
+ * via `updateSettings`; the maintenance rows call `library_rebuild_index` /
+ * `pdf_cache_info` / `pdf_cache_clear`.
  */
 import { createResource, createSignal, Show, untrack } from "solid-js";
 import { Button, Select, Spinner, toast, Toggle } from "~/components";

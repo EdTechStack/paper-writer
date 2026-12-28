@@ -91,6 +91,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::shortcuts::shortcuts_get,
             commands::shortcuts::shortcuts_set,
             commands::shortcuts::menu_set_shortcuts,
+            commands::shortcuts::menu_set_project_open,
             keyboard_layout::keyboard_layout,
             commands::project_settings::project_settings_get,
             commands::project_settings::project_settings_update,

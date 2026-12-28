@@ -16,7 +16,14 @@ import { useScreenReady } from "~/shell/screens";
 import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 import { Matched, paletteIcon } from "./Highlight";
 import { createPaletteSearch, currentProjectId, defaultSearch, type SearchFn } from "./search";
-import { groupItems, paletteSection, runPaletteItem, type PaletteRowProps } from "./sections";
+import {
+  groupItems,
+  paletteHasOpenProject,
+  paletteItemVisible,
+  paletteSection,
+  runPaletteItem,
+  type PaletteRowProps,
+} from "./sections";
 import s from "./CommandPalette.module.css";
 
 const [initialQuery, setInitialQuery] = createSignal("");
@@ -80,9 +87,13 @@ export function CommandPalette(props: SlotContentProps<undefined>) {
   });
 
   const groups = createMemo(() => {
-    const all = groupItems(search.results()?.items ?? []);
+    const open = paletteHasOpenProject();
+    const all = groupItems(search.results()?.items ?? []).map((g) => ({
+      ...g,
+      items: g.items.filter((item) => paletteItemVisible(item.id, open)),
+    }));
     const f = filter();
-    return f ? all.filter((g) => g.section === f) : all;
+    return (f ? all.filter((g) => g.section === f) : all).filter((g) => g.items.length > 0);
   });
   /** The Tab scope also scopes the backend query (up to 50 rows of one section). */
   const setFilter = (f: PaletteSection | null) => {

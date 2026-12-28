@@ -60,7 +60,7 @@ export function projectSettingsOf(id: string | null | undefined): ProjectSetting
  * Keep showing the cached value at once, then always re-read Rust. A read
  * never paints over a save that is in flight or over a newer read.
  */
-export async function loadProjectSettings(id: string | null | undefined, _force = false): Promise<ProjectSettings | null> {
+export async function loadProjectSettings(id: string | null | undefined): Promise<ProjectSettings | null> {
   if (!id) return null;
   const cur = entries[id];
   const read = (readSeq[id] = (readSeq[id] ?? 0) + 1);
