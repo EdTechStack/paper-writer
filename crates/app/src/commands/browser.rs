@@ -30,12 +30,17 @@ fn changed(app: &tauri::AppHandle, list: BrowserConnections) {
     }
 }
 
+/// File work for browser commands runs on the blocking pool, never on an async worker.
+async fn off_async<T: Send + 'static>(f: impl FnOnce() -> AppResult<T> + Send + 'static) -> AppResult<T> {
+    crate::services::blocking(f).await
+}
+
 /// Installed browsers and whether they are connected.
 #[tauri::command]
 #[specta::specta]
 pub async fn browser_connections(app: tauri::AppHandle, _state: State<'_, AppState>) -> AppResult<BrowserConnections> {
     let app_for_work = app.clone();
-    crate::services::blocking(move || {
+    off_async(move || {
         let state = app_for_work.state::<AppState>();
         Ok(svc::connections(&app_for_work, &state))
     })
@@ -51,7 +56,7 @@ pub async fn browser_connect(
     browser: BrowserId,
 ) -> AppResult<BrowserConnection> {
     let app_for_work = app.clone();
-    let (connection, list) = crate::services::blocking(move || {
+    let (connection, list) = off_async(move || {
         let state = app_for_work.state::<AppState>();
         let connection = svc::connect(&app_for_work, &state, browser)?;
         let list = svc::connections(&app_for_work, &state);
@@ -70,7 +75,7 @@ pub async fn browser_disconnect(
     browser: BrowserId,
 ) -> AppResult<BrowserConnection> {
     let app_for_work = app.clone();
-    let (connection, list) = crate::services::blocking(move || {
+    let (connection, list) = off_async(move || {
         let state = app_for_work.state::<AppState>();
         let connection = svc::disconnect(&app_for_work, &state, browser)?;
         let list = svc::connections(&app_for_work, &state);
@@ -136,4 +141,16 @@ pub async fn browser_show_folder(state: State<'_, AppState>, browser: BrowserId)
 #[specta::specta]
 pub async fn browser_try(state: State<'_, AppState>, browser: BrowserId) -> AppResult<()> {
     svc::try_page(&state, browser)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn browser_file_work_runs_on_the_blocking_pool() {
+        let caller = std::thread::current().id();
+        let worker = off_async(|| Ok(std::thread::current().id())).await.unwrap();
+        assert_ne!(worker, caller, "file work must not run on the async worker");
+    }
 }
