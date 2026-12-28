@@ -16,7 +16,7 @@ Typst engine needs a components release then.
 | blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
 | insert | 2 | merged (bb4ed07), reviewed | `12/insert` |
 | save-sheet | 2 | merged, review fixes too | `12/save-sheet` |
-| unfilled | 2 | merged (ad29534); review fixes not sent yet: `.context/12/run/msg-unfilled.md` | `12/unfilled` |
+| unfilled | 2 | merged, review round merged too (2e8608e) | `12/unfilled` |
 
 ## Owner decisions
 2026-12-26, gate 1: all three steps in this run; blocks on this computer; fields start empty unless "Start with this text"; name "Block"; no
@@ -47,3 +47,12 @@ Two tests fail the same way on `main` (`6b5c899`) when `TW_ENGINE_BIN` and `TW_C
 - `reexports_a_missing_milestone_pdf_from_its_version`: demo version v22 cites `ballard2020twotower`, which its document does not have.
 - `export_pdf_pdfa_and_zip_end_to_end`: the file is called `Thesis.pdf`, expected `Thesis_v24.pdf`. Not clear yet: demo data or a real fault.
 `main` for comparison: worktree `.context/tmp/12-base-main`.
+
+## Final review (2026-12-28)
+
+Lead `2e8608e`: fmt, clippy, bindings, typecheck, lint clean; UI 1145 pass; Rust 1171 pass, 4 fail. Two of them fail on
+`main` too (`reexports_a_missing_milestone_pdf_from_its_version`, `export_pdf_pdfa_and_zip_end_to_end`); the other two pass
+alone. `markers_with_duplicate_values_and_part_pages` failed in both full runs: check it on `main` in a full run.
+
+`/code-review high` gave 16 points. Orders are written, not sent (Mac on battery):
+`.context/12/run/msg-final-{blocks-core,letters,insert}.md`. Then: merge, all checks, pictures, bundled UI, start the app.
