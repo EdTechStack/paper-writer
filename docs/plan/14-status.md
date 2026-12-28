@@ -19,6 +19,9 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | packing | 2 | 1556 | **merged** 2026-12-28, CI green on Windows and Linux | `14/packing` |
 
 All slices are joined (2026-12-28). Now: checks of the whole, real runs, `/code-review`, hand over. The lead branch is not pushed (ask first).
+ Checked 2026-12-28 on the joined code: clippy, 1196 Rust tests, 1081 UI, 189 extension, 192 site tests; the whole chain with real parts:
+`.context/14/spike/full.mjs` (Chrome) and `search_full.py` (hidden Search copy) with helper and app in a demo world. `/code-review high`: 18 findings; two fixed by the lead,
+the rest with `reader` (`prompts/reader-fix3.md`) and `intake` (`prompts/intake-fix3.md`, target `target-intake`). Then: merge both, run everything again, release `hello` time, `snap --bundled`.
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
 AppImage: 42 KiB under its 100 MB limit before the panel fonts (about 100 KB) came in: check the size in CI, raise the limit or save space.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
