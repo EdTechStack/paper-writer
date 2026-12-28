@@ -374,6 +374,23 @@ pub(crate) fn perl_in(dirs: &[&str]) -> Option<PathBuf> {
 /// How to get `tex_package` from the system's package manager. Fedora has one package per
 /// TeX package; Debian and Ubuntu ship them in groups, most of them in `texlive-latex-extra`.
 pub fn distro_hint(tex_package: &str) -> String {
+    let [debian, fedora] = distro_commands(tex_package);
+    format!("Ubuntu or Debian: {debian}. Fedora: {fedora}.")
+}
+
+/// The one command for this computer's distribution, when it uses apt or dnf.
+pub fn distro_command(tex_package: &str) -> Option<String> {
+    let [debian, fedora] = distro_commands(tex_package);
+    if Path::new("/usr/bin/apt").exists() {
+        Some(debian)
+    } else if Path::new("/usr/bin/dnf").exists() {
+        Some(fedora)
+    } else {
+        None
+    }
+}
+
+fn distro_commands(tex_package: &str) -> [String; 2] {
     let debian = match tex_package {
         "algorithm2e" | "algorithmicx" | "algorithms" | "algpseudocode" | "siunitx" | "physics" | "mhchem" => {
             "texlive-science"
@@ -386,10 +403,8 @@ pub fn distro_hint(tex_package: &str) -> String {
         "libertine" | "newpx" | "newtx" | "xcharter" | "ebgaramond" => "texlive-fonts-extra",
         _ => "texlive-latex-extra",
     };
-    format!(
-        "Ubuntu or Debian: sudo apt install {debian}. Fedora: sudo dnf install texlive-{}.",
-        if tex_package == "tikz" { "pgf" } else { tex_package }
-    )
+    let fedora = if tex_package == "tikz" { "pgf" } else { tex_package };
+    [format!("sudo apt install {debian}"), format!("sudo dnf install texlive-{fedora}")]
 }
 
 /// Install `packages` into `dist` with `tlmgr` against the pinned HTTPS mirror.

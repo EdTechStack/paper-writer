@@ -131,8 +131,12 @@ fn tlmgr_network_errors_are_offline() {
 #[test]
 fn own_tex_distro_install_message_uses_apt_dnf_hint() {
     let message = own_tex_install_message("biblatex-apa", true);
-    assert!(message.contains("sudo apt install texlive-bibtex-extra"), "{message}");
-    assert!(message.contains("sudo dnf install texlive-biblatex-apa"), "{message}");
+    // One command on a computer with apt or dnf, both elsewhere.
+    let commands = ["sudo apt install texlive-bibtex-extra", "sudo dnf install texlive-biblatex-apa"];
+    match latex_host::dist::distro_command("biblatex-apa") {
+        Some(command) => assert!(commands.contains(&command.as_str()) && message.ends_with(&command), "{message}"),
+        None => assert!(commands.iter().all(|c| message.contains(c)), "{message}"),
+    }
     assert!(!message.contains("tlmgr install"), "{message}");
     assert!(own_tex_install_message("biblatex-apa", false).contains("tlmgr install biblatex-apa"));
 }

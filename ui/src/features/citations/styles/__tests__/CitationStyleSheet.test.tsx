@@ -502,14 +502,13 @@ describe("CitationStyleSheet over Document Settings", () => {
     setProjectsForTests([project("latex")], null);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    const hint =
-      "Ubuntu or Debian: sudo apt install texlive-bibtex-extra. Fedora: sudo dnf install texlive-biblatex-apa.";
+    const command = "sudo apt install texlive-bibtex-extra";
     baseMocks({
       frontmatter_get: () => form("authoryear"),
       citations_hint: () => null,
       citations_picker: () => pickerFor("latex", "authoryear"),
       citations_set_style: () => {
-        throw { kind: "Network", message: hint, detail: "csl:own-tex" };
+        throw { kind: "Network", message: `Install it with: ${command}`, detail: "csl:own-tex" };
       },
     });
     mountHost();
@@ -520,7 +519,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     expect(alert).toHaveTextContent("sudo apt install texlive-bibtex-extra");
     expect(alert).not.toHaveTextContent("tlmgr install");
     fireEvent.click(screen.getByRole("button", { name: "Copy Command" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(hint));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(command));
   });
 
   it("own TeX installation: plain card with Copy Command, chosen by code", async () => {

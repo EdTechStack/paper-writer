@@ -383,7 +383,7 @@ fn fake_slow_package_tex(root: &Path, marker: &Path) {
     std::fs::write(root.join("release-texlive.txt"), "TeX Live version 2026\n").unwrap();
     let tlmgr = bin.join("tlmgr");
     let script = format!(
-        "#!/bin/sh\nif [ \"$1\" = \"info\" ]; then\n  echo started > \"{}\"\n  sleep 0.6\n  echo biblatex-apa\n  exit 0\nfi\nexit 1\n",
+        "#!/bin/sh\nif [ \"$1\" = \"info\" ]; then\n  echo started > \"{0}\"\n  i=0\n  while [ ! -e \"{0}.go\" ] && [ $i -lt 90 ]; do sleep 0.1; i=$((i+1)); done\n  echo biblatex-apa\n  exit 0\nfi\nexit 1\n",
         marker.to_string_lossy()
     );
     std::fs::write(&tlmgr, script).unwrap();
@@ -406,7 +406,10 @@ async fn concurrent_latex_style_changes_serialize_and_cancel_the_older() {
         while !marker.exists() {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
-        set_style(&d.state, id, "authoryear").await
+        // The newer choice applies while the older one still installs its package.
+        let done = set_style(&d.state, id, "authoryear").await;
+        std::fs::write(marker.with_extension("go"), "").unwrap();
+        done
     };
     let (first, second) = tokio::join!(first, second);
     assert!(matches!(&first, Err(e) if e.kind == tw_core::ErrorKind::Cancelled), "{first:?}");
@@ -443,6 +446,7 @@ async fn latex_style_reads_the_old_style_after_the_package_install() {
             )
             .await
             .unwrap();
+        std::fs::write(marker.with_extension("go"), "").unwrap();
     };
     let (change, _) = tokio::join!(apply, edit);
     let change = change.unwrap();

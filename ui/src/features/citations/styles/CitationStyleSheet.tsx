@@ -65,14 +65,8 @@ type Source = {
 
 type UndoInfo = { oldStyle: string; newStyle: string; oldName: string; newName: string };
 
-/** A Linux distribution's apt/dnf command, when the backend sends its hint. */
-function distroCommand(message: string): string | null {
-  for (const marker of ["Ubuntu or Debian:", "Fedora:"]) {
-    const at = message.indexOf(marker);
-    if (at >= 0) return message.slice(at).trim();
-  }
-  return null;
-}
+/** The apt/dnf command in the backend's message: only the part that runs in a terminal. */
+const distroCommand = (message: string) => /sudo (?:apt|dnf) install [\w.-]*\w/.exec(message)?.[0] ?? null;
 
 const splitName = (id: string) => id.split(/[\\/]/).pop() ?? id;
 const cslFileName = (path: string) => splitName(path);
@@ -312,8 +306,7 @@ export function CitationStyleSheetHost() {
           body: t("citations.picker.installFailedOffline", { current: currentName }),
         });
       } else if (error.detail === CSL_CODE.ownTex) {
-        const distroHint = distroCommand(error.message);
-        const command = distroHint ?? t("citations.picker.installCommand", { package: packageName });
+        const command = distroCommand(error.message) ?? t("citations.picker.installCommand", { package: packageName });
         setInstallError({
           kind: "own-tex",
           title,

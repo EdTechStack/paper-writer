@@ -158,6 +158,8 @@ struct PlannedConfig {
 pub async fn set_style(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<StyleChange> {
     let gate = state.style.gate(project_id);
     let request = gate.begin();
+    // Installing a package can take minutes: do it before the lock, so a newer choice applies at once.
+    prepare(state, project_id, style).await?;
     let slot = gate.lock.lock().await;
     if !gate.is_current(request) {
         return Err(AppError::cancelled());
@@ -661,16 +663,9 @@ fn own_or_builtin_name(root: &Path, id: &str) -> String {
 
 // ── Applying a style change ──────────────────────────────────────────────────
 
-async fn apply(
-    state: &AppState,
-    project_id: ProjectId,
-    style: &str,
-    gate: &StyleGate,
-    request: u64,
-) -> AppResult<Applied> {
-    let session = state.write.get(state, project_id)?;
-    let root = session.root().to_path_buf();
-    let manifest = read_manifest(&root)?;
+/// The project's manifest and template; an error when the template sets the style itself.
+fn changeable_project(state: &AppState, root: &Path) -> AppResult<(Manifest, Option<TemplateManifest>)> {
+    let manifest = read_manifest(root)?;
     let template =
         template_manifest(state.components.components_dir(), &manifest.template.id, &manifest.template.version)
             .ok()
@@ -680,6 +675,29 @@ async fn apply(
     {
         return Err(AppError::invalid(format!("{} sets the citation style; it can't be changed.", t.name)));
     }
+    Ok((manifest, template))
+}
+
+/// Install what the style needs. Writes nothing to the project.
+async fn prepare(state: &AppState, project_id: ProjectId, style: &str) -> AppResult<()> {
+    let session = state.write.get(state, project_id)?;
+    let (manifest, _) = changeable_project(state, session.root())?;
+    match manifest.engine.kind {
+        EngineKind::Typst => Ok(()),
+        EngineKind::Latex => ensure_latex_style_ready(state, project_id, &latex_style(style)?).await,
+    }
+}
+
+async fn apply(
+    state: &AppState,
+    project_id: ProjectId,
+    style: &str,
+    gate: &StyleGate,
+    request: u64,
+) -> AppResult<Applied> {
+    let session = state.write.get(state, project_id)?;
+    let root = session.root().to_path_buf();
+    let (manifest, template) = changeable_project(state, &root)?;
     let token = ulid::Ulid::new().to_string();
     match manifest.engine.kind {
         EngineKind::Typst => {
@@ -1070,6 +1088,11 @@ fn ordered_doc_files(root: &Path, manifest: &Manifest) -> Vec<String> {
 
 /// Install the style's TeX package before any edit, with the existing progress
 /// line. Offline or failed → plain error; the document stays unchanged.
+fn latex_style(style: &str) -> AppResult<citation::CitationStyle> {
+    citation::style_by_id(style.trim())
+        .ok_or_else(|| AppError::invalid("Unknown citation style").with_detail(style.to_string()))
+}
+
 async fn ensure_latex_style_ready(
     state: &AppState,
     project_id: ProjectId,
@@ -1149,20 +1172,13 @@ async fn apply_latex(
     gate: &StyleGate,
     request: u64,
 ) -> AppResult<Applied> {
-    let known = citation::style_by_id(style.trim())
-        .ok_or_else(|| AppError::invalid("Unknown citation style").with_detail(style.to_string()))?;
+    let known = latex_style(style)?;
     let biblatex =
         known.biblatex.clone().ok_or_else(|| AppError::invalid(format!("{} is not available in LaTeX", known.name)))?;
     let main_path =
         if manifest.engine.main.ends_with(".tex") { manifest.engine.main.clone() } else { "main.tex".into() };
     let settings_path = template.as_ref().map(|t| t.latex().settings).unwrap_or_else(|| "settings.tex".into());
 
-    // Package install can take minutes. Read the old style only after it, right
-    // before the edit; and if a newer choice superseded this one, write nothing.
-    ensure_latex_style_ready(state, project_id, &known).await?;
-    if !gate.is_current(request) {
-        return Err(AppError::cancelled());
-    }
     let settings_text = session.text_opt(&settings_path).await.unwrap_or_default();
     let (old_id, config) =
         if !settings_text.is_empty() && latex_config::parse(&settings_text).text("citation-style").is_some() {
