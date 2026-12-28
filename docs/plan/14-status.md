@@ -14,14 +14,13 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | intake | 1 | 1551 | **merged** (`ses_d476fa5c9ffeJi63MQ1wly1uOJ`) | `14/intake` |
 | connect | 1 | 1552 | **merged** (`ses_d474b6714ffenFmsn7nE4fEOTr`) | `14/connect` |
 | reader | 1 | 1553 | **merged** (reviewed three times, `ses_d476fd1d9ffeKQs8AooNNU3pfZ`) | `14/reader` |
-| panel | 2 | 1554 | running, `ses_d430ddd34ffeq4wE37jhYhJ3Lg` | `14/panel` |
-| app-ui | 2 | 1555 | running, `ses_d42ffd22affe37v8KrVQO2rheP` | `14/app-ui` |
-| packing | 2 | 1556 | running, `ses_d42ffbebeffehwK76ex4Ao0TPT` | `14/packing` |
+| panel | 2 | 1554 | **merged** 2026-12-28, small fixes by the lead | `14/panel` |
+| app-ui | 2 | 1555 | **merged** 2026-12-28, small fixes by the lead | `14/app-ui` |
+| packing | 2 | 1556 | **merged** 2026-12-28, CI green on Windows and Linux | `14/packing` |
 
-**Paused 2026-12-28 02:25 (battery empty), resumed 14:47 with `prompts/resume.md`.** `intake` (round 2) and `connect` (round 1) were stopped in the middle; their work is a WIP commit on
-their branches, checks not run. With the charger: resume both sessions (`launch.sh <run> <slice> <session> <msg>`: "go on where you stopped, your changes are in
-the WIP commit"), then `sup.py`. The computer slept in short pieces from 23:46 on, so the 2 hours before brought little.
-GitHub was not reachable on 2026-12-27; it is again since 2026-12-28 14:46. Pushed: `14/helper`, `14/reader`. The lead branch is not pushed (ask first).
+All slices are joined (2026-12-28). Now: checks of the whole, real runs, `/code-review`, hand over. The lead branch is not pushed (ask first).
+**At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
+AppImage: 42 KiB under its 100 MB limit before the panel fonts (about 100 KB) came in: check the size in CI, raise the limit or save space.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
 `ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
 the time limit of the cache, on a busy Mac). Not part of this issue: tell the owner at the end.
