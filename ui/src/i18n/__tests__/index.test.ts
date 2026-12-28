@@ -70,10 +70,10 @@ describe("t()", () => {
 
 describe("tn()", () => {
   it("picks one/other and injects {count}", () => {
-    expect(tn("shell.shortcuts.results", 1)).toBe("1 shortcut");
-    expect(tn("shell.shortcuts.results", 0)).toBe("0 shortcuts");
-    expect(tn("shell.shortcuts.results", 12)).toBe("12 shortcuts");
-    expect(tn("shell.shortcuts.results", 3, { count: "3" })).toBe("3 shortcuts");
+    expect(tn("shortcuts.confirm.button", 1)).toBe("Reset 1 shortcut");
+    expect(tn("shortcuts.confirm.button", 0)).toBe("Reset 0 shortcuts");
+    expect(tn("shortcuts.confirm.button", 12)).toBe("Reset 12 shortcuts");
+    expect(tn("shortcuts.confirm.button", 3, { count: "3" })).toBe("Reset 3 shortcuts");
   });
 
   it("rejects a plain (non-plural) key", () => {

@@ -228,6 +228,35 @@ show_launch_quote = false
     }
 
     #[test]
+    fn broken_shortcuts_file_starts_app_and_good_entries_survive() {
+        let (_tmp, paths) = settings_file(
+            r#"
+[general]
+show_launch_quote = false
+
+[shortcuts]
+"export.pdf" = ["mod+e"]
+"version.save" = "not a list"
+"go.reading" = ["not+a+key"]
+"future.command" = ["mod+j"]
+"note.new" = ["mod+e"]
+"#,
+        );
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
+        assert!(!state.settings().general.show_launch_quote, "other settings stay");
+        let readable = readable_shortcuts(&state.settings().shortcuts);
+        assert_eq!(readable.get("export.pdf").unwrap(), &vec!["mod+e".to_string()]);
+        assert_eq!(readable.get("note.new").unwrap(), &vec!["mod+e".to_string()]);
+        assert_eq!(readable.get("future.command").unwrap(), &vec!["mod+j".to_string()]);
+        assert!(!readable.contains_key("version.save"), "wrong type ignored");
+        assert!(!readable.contains_key("go.reading"), "bad key ignored");
+        let table = &state.settings().shortcuts;
+        assert!(table.contains_key("version.save"), "wrong type stays in the file");
+        assert!(table.contains_key("go.reading"), "bad key stays in the file");
+    }
+
+    #[test]
     fn fifty_parallel_shortcuts_set_and_settings_update_calls_lose_nothing() {
         let tmp = tempfile::tempdir().unwrap();
         let paths = tw_core::Paths::under(tmp.path());
