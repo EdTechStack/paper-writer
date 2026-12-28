@@ -90,7 +90,7 @@ jobs:
           target_dir="${CARGO_TARGET_DIR:-target}"
           bundles="$target_dir/${{ matrix.target }}/release/bundle"
           app="$(find "$bundles/macos" -maxdepth 1 -name '*.app' -print -quit)"
-          test -f "$app/Contents/Resources/extension/manifest.json" || { echo "::error::browser extension missing from the Mac app"; exit 1; }
+          bash scripts/check-mac-app.sh "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           dylib="$app/Contents/Frameworks/libpdfium.dylib"
           test -f "$dylib"

@@ -12,19 +12,21 @@ It works with **Chrome** and **Edge** on macOS, Windows and Linux, and with **Se
 
 ## Set up Chrome or Edge
 
-1. In Paper Writer, open **Settings › Library & PDFs** and click **Connect** next to Chrome or Edge.
-2. In the sheet, follow the three steps:
-   - **Open the extensions page.** Copy the address (`chrome://extensions` or `edge://extensions`) and paste it into the browser's address bar.
-   - **Switch on Developer mode.** Chrome and Edge need this for extensions that do not come from their store.
-   - **Drag this folder onto the page.** Click **Show in Finder** (Explorer on Windows, Files on Linux) and drag the folder **Paper Writer for Chrome** or **Paper Writer for Edge** onto the page.
-3. Wait for "Chrome is connected" or "Edge is connected" in Paper Writer.
-4. Pin the Paper Writer icon to the toolbar. Then open any paper page and click the icon.
+In Paper Writer, open **Settings › Library & PDFs** and click **Connect** next to Chrome or Edge. Paper Writer opens a sheet with three steps.
+
+1. **Open the extensions page.** Paste `chrome://extensions` (Chrome) or `edge://extensions` (Edge) into the browser's address bar.
+2. **Switch on Developer mode.** Chrome and Edge need this for extensions that do not come from their store.
+3. **Drag this folder onto the page.** Click **Show in Finder** (Explorer on Windows, Files on Linux) and drag the folder **Paper Writer for Chrome** or **Paper Writer for Edge** onto the page.
+
+Wait for "Chrome is connected" or "Edge is connected" in Paper Writer. Pin the Paper Writer icon to the toolbar. Then open any paper page and click the icon.
 
 ## Set up Search (macOS only)
 
-1. In Search, open **Settings**, then **Extensions**, and click **Load Unpacked**.
-2. In Paper Writer, click **Connect** next to Search and then **Show in Finder**.
-3. Drag the folder **Paper Writer for Search** into the window that opened, then click **Load Extension**.
+In Paper Writer, click **Connect** next to Search. The sheet has three steps for Search:
+
+1. **Open Search's settings, then Extensions.**
+2. **Click Load Unpacked.** In Paper Writer, click **Show in Finder**.
+3. **Choose this folder.** Drag **Paper Writer for Search** into the window that opened, then click **Load Extension**.
 
 Search reads Chromium's helper folder. Paper Writer writes the registration for Search there.
 

@@ -315,7 +315,7 @@ jobs:
         run: |
           dmg=$(find target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
           app=$(find target/release/bundle/macos -maxdepth 1 -name '*.app' -print -quit)
-          test -f "$app/Contents/Resources/extension/manifest.json" || { echo "::error::browser extension missing from the Mac app"; exit 1; }
+          bash scripts/check-mac-app.sh "$app"
           bin=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -print -quit)
           dmg_bytes=$(stat -f%z "$dmg")
           bin_bytes=$(stat -f%z "$bin")

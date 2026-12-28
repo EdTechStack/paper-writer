@@ -6,5 +6,5 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-"$root/scripts/build-extension.sh"
-exec ./ui/node_modules/.bin/tauri build --config "$root/crates/app/tauri.extension.conf.json" "$@"
+bash "$root/scripts/build-extension.sh"
+exec ./ui/node_modules/.bin/tauri build --config crates/app/tauri.extension.conf.json "$@"

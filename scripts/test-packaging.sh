@@ -45,8 +45,9 @@ for path in routes:
 checks = {
     "scripts/test-installer.ps1": ['extension\\manifest.json', "NativeMessagingHosts"],
     "scripts/linux/test-package-container.sh": ["extension/manifest.json"],
-    ".github/workflows/ci.yml": ["Resources/extension/manifest.json"],
-    ".github/workflows/release-app.yml": ["Resources/extension/manifest.json", "target/release/extension/manifest.json"],
+    "scripts/check-mac-app.sh": ["Resources/extension/manifest.json"],
+    ".github/workflows/ci.yml": ["scripts/check-mac-app.sh"],
+    ".github/workflows/release-app.yml": ["scripts/check-mac-app.sh", "target/release/extension/manifest.json"],
     ".github/workflows/platform-check.yml": ["target/release/extension/manifest.json"],
 }
 for path, needles in checks.items():
