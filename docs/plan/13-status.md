@@ -5,7 +5,7 @@ Designs: `tel-aviv/.context/13/design`.
 
 ## Phase
 Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Gate 2 passed (2026-12-27): the owner approved 20A–20M; Navigation keys are teal, "Writing language" moves to New projects.
-`main` with 0.10.0 is merged in, the contract is committed. Wave 1 is running.
+`main` with 0.10.0 is merged in, the contract is committed. Waves 1 and 2 are merged; wave 3 (`finish`) runs.
 
 ## Baseline
 `.context/13/baseline`: 136 of 138 screens of `main`. `03E-tex` and `03M` timed out while the Mac was busy: take them again before the review.
@@ -33,7 +33,7 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 | feature-keys | 2 | 1544 | `ses_d475eaaf9ffedWBnciKMKWtg2f` | merged (2026-12-27) |
 | settings-ui | 2 | 1545 | `ses_d476b7ec1ffe5QA3WCO3rP6ds4` | merged (2026-12-28) |
 | keyboard-ui | 2 | 1546 | `ses_d4736488affeJDeywETF7BPFQy` | merged (2026-12-28) |
-| finish | 3 | 1547 | | waiting |
+| finish | 3 | 1547 | (log) | running since 2026-12-28 15:20 |
 
 ## Notes for later slices
 - `settings-ui`: New Project ignores `GeneralSettings.new_project_engine` and `new_project_backup` today (`NewProjectSheet` has them fixed); the page
