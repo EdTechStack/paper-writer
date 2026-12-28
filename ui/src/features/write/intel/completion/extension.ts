@@ -151,11 +151,18 @@ export function isGroupedOpen(state: EditorState): boolean {
 export function applyAlternative(view: EditorView, key: "alt" | "mod" | "shift"): boolean {
   if (completionStatus(view.state) !== "active") return false;
   const c = selectedCompletion(view.state) as TwCompletion | null;
-  const text = c?.row?.alternatives?.[key];
   if (!c) return false;
-  // Plain BibTeX has no prose command: ⇧↩ does nothing, not a newline.
-  if (text === undefined) return key === "shift";
+  const text = c.row.alternatives?.[key];
   const head = view.state.selection.main.head;
+  // A provider can own ⌘↩ even when the row has no alternative text (LaTeX inside `\autocite{}`).
+  if (text === undefined) {
+    if (key === "mod" && c.meta.provider.onAlternative?.(key, c.row, { view, from: c.meta.from, to: head })) {
+      closeCompletion(view);
+      return true;
+    }
+    // Plain BibTeX has no prose command: ⇧↩ does nothing, not a newline.
+    return key === "shift";
+  }
   closeCompletion(view);
   if (c.meta.provider.onAlternative?.(key, c.row, { view, from: c.meta.from, to: head })) return true;
   if (text.includes("${")) {
