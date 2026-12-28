@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Checks that the browser extension is wired into every package path and uses the
+# app's version. Run in CI after scripts/build-extension.sh.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+
+[ -f extension/dist/manifest.json ] || { echo "::error::extension/dist/manifest.json missing; run scripts/build-extension.sh" >&2; exit 1; }
+
+python3 - <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+root = Path(".")
+cargo = (root / "Cargo.toml").read_text()
+m = re.search(r'\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"', cargo, re.M)
+assert m, "workspace version missing from Cargo.toml"
+workspace_version = m.group(1)
+manifest = json.loads((root / "extension/dist/manifest.json").read_text())
+assert manifest.get("version") == workspace_version, f"manifest version {manifest.get('version')} != Cargo {workspace_version}"
+
+package = json.loads((root / "extension/package.json").read_text())
+assert "version" not in package, "extension/package.json must not carry its own version; the manifest takes Cargo.toml's"
+
+conf = json.loads((root / "crates/app/tauri.extension.conf.json").read_text())
+resources = conf.get("bundle", {}).get("resources", {})
+assert any(key.endswith("extension/dist/") and value.rstrip("/") == "extension" for key, value in resources.items()), (
+    f"tauri.extension.conf.json must map extension/dist/ to extension/: {resources}"
+)
+
+routes = [
+    "scripts/linux/build-packages.sh",
+    "scripts/linux/build-update-packages.sh",
+    ".github/workflows/release-app.yml",
+    ".github/workflows/ci.yml",
+    ".github/workflows/platform-check.yml",
+]
+for path in routes:
+    text = (root / path).read_text()
+    assert "scripts/tauri-build.sh" in text, f"{path} does not build packages through scripts/tauri-build.sh"
+    assert "ui/node_modules/.bin/tauri build" not in text, f"{path} still calls tauri build directly"
+
+checks = {
+    "scripts/test-installer.ps1": ['extension\\manifest.json', "NativeMessagingHosts"],
+    "scripts/linux/test-package-container.sh": ["extension/manifest.json"],
+    ".github/workflows/ci.yml": ["Resources/extension/manifest.json"],
+    ".github/workflows/release-app.yml": ["Resources/extension/manifest.json", "target/release/extension/manifest.json"],
+    ".github/workflows/platform-check.yml": ["target/release/extension/manifest.json"],
+}
+for path, needles in checks.items():
+    text = (root / path).read_text()
+    for needle in needles:
+        assert needle in text, f"{path} does not check for {needle}"
+
+hook = (root / "crates/app/windows/nsis-hooks.nsh").read_text()
+assert "NSIS_HOOK_POSTUNINSTALL" in hook
+assert hook.count("NativeMessagingHosts\\io.github.edtechstack.paperwriter") >= 2
+assert "io.github.edtechstack.paperwriter\\" in hook
+print("packaging checks ok")
+PY

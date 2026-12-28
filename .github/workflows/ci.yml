@@ -123,6 +123,43 @@ jobs:
           pnpm -C ui lint
           pnpm -C ui test
 
+  extension:
+    name: Browser extension typecheck, lint, test, build (Linux)
+    needs: changes
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.code != 'false')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: extension/pnpm-lock.yaml
+      - name: Install extension dependencies
+        run: pnpm -C extension install --frozen-lockfile
+      - name: Extension typecheck, lint, test, build
+        run: |
+          pnpm -C extension typecheck
+          pnpm -C extension lint
+          pnpm -C extension test
+          pnpm -C extension build
+          bash scripts/test-packaging.sh
+      - name: End-to-end with real Chrome (local pages only)
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then
+            echo "::notice::No Chrome on this runner; extension e2e left out"
+            exit 0
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          CHROME_PATH="$chrome" xvfb-run -a -s "-screen 0 1280x800x24" pnpm -C extension e2e
+
   site:
     name: Website check, test, build (Linux)
     needs: changes
@@ -272,12 +309,13 @@ jobs:
       - name: Release build + bundle
         # No updater key on PRs: skip updater artifacts here; release-app.yml
         # builds and signs them with the `release` environment.
-        run: ./ui/node_modules/.bin/tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        run: bash scripts/tauri-build.sh --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       - name: Bundle size report (fail if DMG > 18 MB)
         run: |
           dmg=$(find target/release/bundle/dmg -maxdepth 1 -name '*.dmg' -print -quit)
           app=$(find target/release/bundle/macos -maxdepth 1 -name '*.app' -print -quit)
+          test -f "$app/Contents/Resources/extension/manifest.json" || { echo "::error::browser extension missing from the Mac app"; exit 1; }
           bin=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -print -quit)
           dmg_bytes=$(stat -f%z "$dmg")
           bin_bytes=$(stat -f%z "$bin")
@@ -296,7 +334,7 @@ jobs:
   ci-summary:
     name: CI summary
     if: always()
-    needs: [changes, fmt, ui, site, checks, linux, deny, release]
+    needs: [changes, fmt, ui, extension, site, checks, linux, deny, release]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
