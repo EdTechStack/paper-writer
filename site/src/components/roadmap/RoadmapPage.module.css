@@ -165,6 +165,10 @@
   scroll-margin-top: 64px;
 }
 
+.card:only-child {
+  grid-column: 1 / -1;
+}
+
 .card[data-tag="in progress"] {
   border: 2px solid var(--c-action);
 }
