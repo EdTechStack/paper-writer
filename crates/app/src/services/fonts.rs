@@ -554,15 +554,9 @@ pub fn template_facts(
         .map(|rows| rows.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
     let default_font = ty.body_font.first().cloned();
-    // Standard LaTeX classes and templates without a size list use the
-    // 10/11/12 pt list; 11 pt is the default whenever it is allowed.
-    let default_size = if ty.body_size.is_empty() {
-        if sizes.contains(&11.0) { Some(11.0) } else { sizes.first().copied() }
-    } else if ty.body_size.contains(&11) {
-        Some(11.0)
-    } else {
-        ty.body_size.first().map(|n| *n as f64)
-    };
+    // A template without a size list prints its own size; Create refuses another one.
+    let sizes = if ty.body_size.is_empty() { &[] } else { sizes };
+    let default_size = if ty.body_size.contains(&11) { Some(11.0) } else { ty.body_size.first().map(|n| *n as f64) };
     let fixed_style = manifest.fixed_citation_style().map(|raw| {
         let known = citation_styles().into_iter().find(|s| {
             s.id == raw || s.biblatex.as_ref().is_some_and(|b| b.style == raw) || s.typst_name.as_deref() == Some(raw)
@@ -2219,7 +2213,8 @@ fixed_citation_style_name = "Lab Style"
         let toggles: Vec<_> = facts.parts.iter().filter(|p| p.toggle).map(|p| p.key.as_str()).collect();
         assert_eq!(toggles, ["abstract", "dedication"]);
         assert_eq!(facts.always_parts, ["toc", "bibliography"]);
-        assert_eq!(facts.default_size, Some(11.0));
+        // No size list in the manifest: nothing to choose, no invented default.
+        assert!(facts.sizes.is_empty() && facts.default_size.is_none());
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

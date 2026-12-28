@@ -92,7 +92,7 @@ pub struct TemplateFacts {
     /// Styles the template prints well, in display order (first = template default).
     pub citation_styles: Vec<String>,
     pub fixed_style: Option<FixedStyleFact>,
-    /// Body sizes the template allows in pt.
+    /// Body sizes the template allows in pt; empty = the template sets its size.
     pub sizes: Vec<f64>,
 }
 

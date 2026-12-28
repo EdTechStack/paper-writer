@@ -169,11 +169,12 @@ pub fn scaffold_project(req: &ScaffoldRequest) -> AppResult<Scaffold> {
         generic_config(req, &manifest, lang, has_abstract)
     };
     apply_typst_options(&mut config, &manifest, &opts, lang, &mut files, &source);
-    use_project_style_file(&mut config, &mut files);
+    // An own file replaces the default style first, so a default of MLA leaves no unused file behind.
     if let Some(own) = &req.own_style {
         set(&mut config, "citation-style", Value::Code(format!("path({})", typst_string(&own.path))));
         files.push(ScaffoldFile { path: own.path.clone().into(), contents: own.bytes.clone() });
     }
+    use_project_style_file(&mut config, &mut files);
     if manifest.has_part_sides() {
         // Document parts in the template's default reading order, right after `front-matter`.
         let layout = crate::parts::normalize(&manifest, &[], &[]);

@@ -437,7 +437,7 @@ const CREATE_CODE = {
 export { CREATE_CODE };
 
 /** Which step an error belongs to, decided by its stable detail code. */
-export function stepForCreateError(detail: string | null | undefined, message: string, answers: Answers, c: FlowContext): StepId {
+export function stepForCreateError(detail: string | null | undefined, answers: Answers, c: FlowContext): StepId {
   const d = detail ?? "";
   const caps = capsOfSafe(answers, c);
   if (d === CREATE_CODE.TITLE || d === CREATE_CODE.PAGE_LIMIT || d === CREATE_CODE.ABSTRACT_LANGUAGES || d === CREATE_CODE.ABSTRACT_LANGUAGE_UNSUPPORTED) {
@@ -451,13 +451,6 @@ export function stepForCreateError(detail: string | null | undefined, message: s
   }
   if (d === CREATE_CODE.TEMPLATE || d === CREATE_CODE.TEMPLATE_MISSING || d === CREATE_CODE.TEMPLATE_FIXED_STYLE || d === CREATE_CODE.VARIANT) {
     return "template";
-  }
-  // No code (unexpected error): the message is only a last resort, never the rule.
-  if (!d) {
-    if (/page limit|abstract|language|title/i.test(message)) return "about";
-    if (/body size|body font|font|typeface|part/i.test(message)) return "fonts";
-    if (/style|biblatex|citation/i.test(message)) return caps?.styleLocked ? "template" : "cite";
-    if (/template|variant/i.test(message)) return "template";
   }
   return "where";
 }
@@ -500,7 +493,7 @@ export async function createProject(): Promise<boolean> {
   if (!r.ok) {
     setCreating(false);
     setServerError(r.error.message);
-    const target = stepForCreateError(r.error.detail, r.error.message, cur.answers, c);
+    const target = stepForCreateError(r.error.detail, cur.answers, c);
     if (visibleSteps(cur.answers, c).includes(target)) setStep(target);
     else if (target === "cite") setStep("template");
     return false;

@@ -70,8 +70,9 @@ pub fn resolve_thumb(state: &AppState, uri: &str) -> Option<PathBuf> {
             let dir = state.paths.cache.join("template-previews");
             std::fs::create_dir_all(&dir).ok()?;
             let path = dir.join(format!("{id}-{variant}.png"));
-            if !path.is_file() {
-                std::fs::write(&path, bytes).ok()?;
+            // An app update can bring a new picture: compare, never keep the old one.
+            if std::fs::read(&path).ok().as_deref() != Some(&bytes[..]) {
+                tw_core::fsutil::write_atomic(&path, &bytes).ok()?;
             }
             Some(path)
         }

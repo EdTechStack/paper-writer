@@ -3942,7 +3942,7 @@ export type TemplateFacts = {
 	/**  Styles the template prints well, in display order (first = template default). */
 	citation_styles: string[],
 	fixed_style: FixedStyleFact | null,
-	/**  Body sizes the template allows in pt. */
+	/**  Body sizes the template allows in pt; empty = the template sets its size. */
 	sizes: (number | null)[],
 };
 

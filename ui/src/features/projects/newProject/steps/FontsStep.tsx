@@ -181,14 +181,14 @@ export function FontsStep() {
     const sizes = caps()?.sizes ?? [];
     if (sizes.length === 0) return;
     const cur = size();
-    const at = sizes.indexOf(cur);
-    const next = at >= 0 ? sizes[Math.min(sizes.length - 1, Math.max(0, at + dir))] : cur;
-    if (next !== undefined && next !== cur) setSize(next);
+    const at = cur == null ? -1 : sizes.indexOf(cur);
+    const next = cur != null && at >= 0 ? sizes[Math.min(sizes.length - 1, Math.max(0, at + dir))] : cur;
+    if (next != null && next !== cur) setSize(next);
   };
 
   createEffect(() => {
     const cur = size();
-    if (document.activeElement !== sizeInput) setSizeDraft(String(cur));
+    if (document.activeElement !== sizeInput) setSizeDraft(String(cur ?? ""));
   });
   const sizeRangeReason = () => {
     const sizes = caps()?.sizes ?? [];
@@ -208,11 +208,11 @@ export function FontsStep() {
     const list = caps()?.sizes ?? [];
     if (raw === "" || !Number.isFinite(v) || !list.includes(v)) {
       setSizeNotice(sizeRangeReason());
-      setSizeDraft(String(size()));
+      setSizeDraft(String(size() ?? ""));
     } else {
       setSizeNotice(null);
       if (v !== size()) setSize(v);
-      setSizeDraft(String(size()));
+      setSizeDraft(String(size() ?? ""));
     }
   };
 
@@ -515,6 +515,7 @@ export function FontsStep() {
         </div>
       </Popover>
 
+      <Show when={(caps()?.sizes ?? []).length > 0}>
       <div class={s.sizeRow}>
         <div
           class={s.quickSizes}
@@ -574,6 +575,7 @@ export function FontsStep() {
         </div>
         <span class={s.sizeHelp}>{t("newProject.fonts.sizeNote")}</span>
       </div>
+      </Show>
       <Show when={sizeNotice()}>
         <div class={s.sizeNotice} role="status">
           {sizeNotice()}

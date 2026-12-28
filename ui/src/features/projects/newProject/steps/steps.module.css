@@ -535,6 +535,7 @@
 }
 .templateCard:focus-visible {
   outline: none;
+  box-shadow: none; /* the ring belongs to the page, not to its name */
 }
 .templateCard:focus-visible .templatePreview {
   box-shadow: var(--sh-focus);

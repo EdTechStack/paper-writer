@@ -226,9 +226,9 @@ describe("new project store", () => {
     await ensureNewProject();
     const a = flowAnswers()!;
     const c = flowCtx()!;
-    expect(stepForCreateError(CREATE_CODE.FONT_NOT_FONT, "whatever", a, c)).toBe("fonts");
-    expect(stepForCreateError(CREATE_CODE.STYLE_ENGINE, "whatever", a, c)).toBe("cite");
-    expect(stepForCreateError(CREATE_CODE.PAGE_LIMIT, "whatever", a, c)).toBe("about");
-    expect(stepForCreateError(CREATE_CODE.TEMPLATE_MISSING, "whatever", a, c)).toBe("template");
+    expect(stepForCreateError(CREATE_CODE.FONT_NOT_FONT, a, c)).toBe("fonts");
+    expect(stepForCreateError(CREATE_CODE.STYLE_ENGINE, a, c)).toBe("cite");
+    expect(stepForCreateError(CREATE_CODE.PAGE_LIMIT, a, c)).toBe("about");
+    expect(stepForCreateError(CREATE_CODE.TEMPLATE_MISSING, a, c)).toBe("template");
   });
 });

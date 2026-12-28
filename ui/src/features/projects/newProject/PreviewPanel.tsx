@@ -192,7 +192,7 @@ export function PreviewPanel(props: { step?: StepId; status?: import("solid-js")
         }
       >
         <div class={`${p.pageArea} ${sizeClass()}`} classList={{ [p.ready!]: ready() }}>
-          <Show when={step() === "engine"}>
+          <Show when={step() === "engine" && pv()!.live}>
             <div class={p.bothTitle}>{t("newProject.engine.bothPage")}</div>
           </Show>
           <div class={p.mainPages}>

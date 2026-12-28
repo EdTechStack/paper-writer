@@ -162,10 +162,6 @@ export function partDesc(_caps: TemplateCaps | undefined, key: string): string {
   return "";
 }
 
-export function isOwnStylePath(value: string): boolean {
-  return value.includes("/") || value.includes("\\") || /\.csl$/i.test(value);
-}
-
 export function capsFor(tpl: TemplateInfo, fonts: FontsList | null): TemplateCaps {
   const facts = fonts?.facts ?? null;
   const parts = facts?.parts ?? [];
@@ -210,11 +206,8 @@ export function capsOf(answers: Answers, ctx: FlowContext): TemplateCaps | undef
 export const canChooseFont = (caps: TemplateCaps | undefined) =>
   !!caps && !caps.fixedFontReason && caps.typicalFonts.length > 0;
 
-export const defaultBodySize = (caps: TemplateCaps | undefined): number => {
-  if (!caps) return 11;
-  if (caps.defaultSize != null) return caps.defaultSize;
-  return caps.sizes.includes(11) ? 11 : (caps.sizes[0] ?? 11);
-};
+/** `null` = the template prints its own size and offers none. */
+export const defaultBodySize = (caps: TemplateCaps | undefined): number | null => caps?.defaultSize ?? null;
 
 export const defaultFontName = (caps: TemplateCaps | undefined): string =>
   caps?.typicalFonts[0] ?? caps?.defaultFont ?? "";
@@ -665,7 +658,7 @@ export function answerChips(state: AnswersState, ctx: FlowContext): AnswerChip[]
   chips.push({
     step: "fonts",
     key: "fonts",
-    label: t("newProject.answer.fontSize", { font, size }),
+    label: size == null ? font : t("newProject.answer.fontSize", { font, size }),
     changed: !!(state.changed.bodyFont || state.changed.bodySize || state.changed.parts),
   });
   if (caps?.fixedStyle) {
