@@ -90,14 +90,34 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     const ev = paste(view, SOURCE);
     expect(ev.defaultPrevented).toBe(true);
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
-    expect(view.state.doc.toString()).toBe(`Compare with ${FORMATTED}`);
-    expect(view.state.selection.main.head).toBe(`Compare with ${FORMATTED}`.length);
+    expect(view.state.doc.toString()).toBe(`Compare with \n${FORMATTED}\n\n`);
+    expect(view.state.selection.main.head).toBe(`Compare with \n${FORMATTED}\n\n`.length);
     const t = activeToasts().find((x) => x.title === "Quoted from Khan 2018, p. 4");
     expect(t).toBeTruthy();
     expect(t?.actions?.[0]?.label).toBe("Paste as plain text");
 
     undo(view);
     expect(view.state.doc.toString()).toBe("Compare with ");
+  });
+
+  it("keeps the quote block on its own lines mid-line and leaves a blank line after", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [{ citekey: "khan2018" }],
+    });
+    rememberCopiedQuote(base());
+    const mid = editor("Intro more", 6);
+    paste(mid, SOURCE);
+    expect(await until(() => mid.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(mid.state.doc.toString()).toBe(`Intro \n${FORMATTED}\n\nmore`);
+
+    clearCopiedQuote();
+    toast.clear();
+    rememberCopiedQuote(base());
+    const start = editor("Intro\n", 6);
+    paste(start, SOURCE);
+    expect(await until(() => start.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
+    expect(start.state.doc.toString()).toBe(`Intro\n${FORMATTED}\n\n`);
   });
 
   it("replaces the pasted quote with plain text from the toast action", async () => {
@@ -163,7 +183,7 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     view.dispatch({ changes: { from: 0, insert: "First. " } });
     release!();
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
-    expect(view.state.doc.toString()).toBe(`First. Compare with ${FORMATTED}`);
+    expect(view.state.doc.toString()).toBe(`First. Compare with \n${FORMATTED}\n\n`);
 
     // Switched note while waiting: old view destroyed, nothing inserted there.
     clearCopiedQuote();

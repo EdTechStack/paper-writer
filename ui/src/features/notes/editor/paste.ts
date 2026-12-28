@@ -107,7 +107,11 @@ async function insertNoteQuote(
       toastPlainWithoutCitation(plainReason);
       return;
     }
-    const inserted = noteQuoteMarkdown(resolved);
+    const block = noteQuoteMarkdown(resolved);
+    // The block needs its own lines: break first when mid-line, leave a blank line after.
+    const atFrom = Math.min(tracked.from, view.state.doc.length);
+    const line = view.state.doc.lineAt(atFrom);
+    const inserted = `${atFrom > line.from ? "\n" : ""}${block}\n\n`;
     const at = insertPlainText(view, tracked.from, tracked.to, inserted);
     toast.show({
       title: quoteToastTitle(resolved),
