@@ -424,6 +424,8 @@ export const write = {
   "write.cite.hints": "{enter} cite · {pageCite} with page · {quote} quote · esc",
   "write.cite.hintsProse": "{enter} cite · {pageCite} {page} · {quote} quote · {sentence} in the sentence",
   "write.cite.hintsPlain": "{enter} cite · {pageCite} {page} · {quote} quote",
+  "write.cite.hintsCommand": "{enter} cite · esc",
+  "write.cite.hintsCommandSingle": "{enter} cite · {quote} quote · esc",
   "write.cite.hintPage": { mac: "with page", windows: "page" },
   "write.group.outsideProject": "Outside the project",
   "write.diag.hideMessage": "Hide the compiler’s message",

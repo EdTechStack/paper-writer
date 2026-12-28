@@ -452,18 +452,21 @@ pub async fn export_bibtex(state: &AppState, project_id: ProjectId, citekeys: Ve
     .await
 }
 
-pub async fn add_to_project(state: &AppState, from: ProjectId, citekeys: Vec<String>, to: ProjectId) -> AppResult<u32> {
-    if from == to {
-        return Ok(0);
-    }
+/// Papers of `from` in another project: the cite key each has there, and whether it is new.
+async fn copy_papers(
+    state: &AppState,
+    from: ProjectId,
+    citekeys: Vec<String>,
+    to: ProjectId,
+) -> AppResult<Vec<(String, bool)>> {
     let (_, from_root) = open(state, from).await?;
     let (ctx, to_root) = open(state, to).await?;
     let pattern = pattern(state);
     let now = state.now();
-    let added = blocking(move || {
+    let placed = blocking(move || {
         let src = LibraryService::new(&from_root);
         let dst = LibraryService::new(&to_root);
-        let mut added = Vec::new();
+        let mut placed = Vec::new();
         for key in &citekeys {
             let mut p = src.paper(key)?;
             let pdf = p.primary_pdf().map(|a| src.pdf_path(&a.sha)).filter(|p| p.is_file());
@@ -474,27 +477,41 @@ pub async fn add_to_project(state: &AppState, from: ProjectId, citekeys: Vec<Str
             p.added = now;
             // PDFs are re-added (cloned) below; `add_paper_with` records the primary one.
             p.attachments.clear();
-            if let library::service::Added::Added { citekey } = dst.add_paper_with(p, pdf.as_deref(), &pattern)? {
-                for a in others {
-                    let path = src.pdf_path(&a.sha);
-                    if path.is_file() {
-                        dst.store_pdf(&path)?;
-                        dst.update(&citekey, |p| {
-                            p.attachments.push(a.clone());
-                            Ok(())
-                        })?;
+            match dst.add_paper_with(p, pdf.as_deref(), &pattern)? {
+                library::service::Added::Added { citekey } => {
+                    for a in others {
+                        let path = src.pdf_path(&a.sha);
+                        if path.is_file() {
+                            dst.store_pdf(&path)?;
+                            dst.update(&citekey, |p| {
+                                p.attachments.push(a.clone());
+                                Ok(())
+                            })?;
+                        }
                     }
+                    placed.push((citekey, true));
                 }
-                added.push(citekey);
+                library::service::Added::Duplicate { citekey } => placed.push((citekey, false)),
             }
         }
-        Ok(added)
+        Ok(placed)
     })
     .await?;
-    let n = added.len() as u32;
-    ctx.lib.mark_fresh(to, &added);
-    changed(&ctx, to, &ctx_root(state, to)?, Kind::Added, added, true).await;
-    Ok(n)
+    let added: Vec<String> = placed.iter().filter(|(_, new)| *new).map(|(key, _)| key.clone()).collect();
+    if !added.is_empty() {
+        ctx.lib.mark_fresh(to, &added);
+        changed(&ctx, to, &ctx_root(state, to)?, Kind::Added, added, true).await;
+    }
+    Ok(placed)
+}
+
+/// Add papers to another project; returns how many are new there.
+pub async fn add_to_project(state: &AppState, from: ProjectId, citekeys: Vec<String>, to: ProjectId) -> AppResult<u32> {
+    if from == to {
+        return Ok(0);
+    }
+    let placed = copy_papers(state, from, citekeys, to).await?;
+    Ok(placed.iter().filter(|(_, new)| *new).count() as u32)
 }
 
 /// Add one paper to another project; returns its cite key there (newly added or
@@ -506,48 +523,10 @@ pub async fn add_to_project_key(
     to: ProjectId,
 ) -> AppResult<String> {
     if from == to {
-        let (_, root) = open(state, from).await?;
-        return with_svc(&root, move |s| Ok(s.paper(&citekey)?.citekey)).await;
+        return Ok(citekey);
     }
-    let (_, from_root) = open(state, from).await?;
-    let (ctx, to_root) = open(state, to).await?;
-    let pattern = pattern(state);
-    let now = state.now();
-    let (key, added) = blocking(move || {
-        let src = LibraryService::new(&from_root);
-        let dst = LibraryService::new(&to_root);
-        let mut p = src.paper(&citekey)?;
-        let pdf = p.primary_pdf().map(|a| src.pdf_path(&a.sha)).filter(|p| p.is_file());
-        let others: Vec<_> = p.attachments.iter().filter(|a| !a.primary).cloned().collect();
-        // Collections are per project; the reading state travels with the paper.
-        p.collections.clear();
-        p.reading.queue_position = None;
-        p.added = now;
-        // PDFs are re-added (cloned) below; `add_paper_with` records the primary one.
-        p.attachments.clear();
-        match dst.add_paper_with(p, pdf.as_deref(), &pattern)? {
-            library::service::Added::Added { citekey } => {
-                for a in others {
-                    let path = src.pdf_path(&a.sha);
-                    if path.is_file() {
-                        dst.store_pdf(&path)?;
-                        dst.update(&citekey, |p| {
-                            p.attachments.push(a.clone());
-                            Ok(())
-                        })?;
-                    }
-                }
-                Ok((citekey, true))
-            }
-            library::service::Added::Duplicate { citekey } => Ok((citekey, false)),
-        }
-    })
-    .await?;
-    if added {
-        ctx.lib.mark_fresh(to, std::slice::from_ref(&key));
-        changed(&ctx, to, &ctx_root(state, to)?, Kind::Added, vec![key.clone()], true).await;
-    }
-    Ok(key)
+    let placed = copy_papers(state, from, vec![citekey], to).await?;
+    placed.into_iter().next().map(|(key, _)| key).ok_or_else(|| AppError::not_found("The paper was not found"))
 }
 
 fn ctx_root(state: &AppState, project: ProjectId) -> AppResult<PathBuf> {

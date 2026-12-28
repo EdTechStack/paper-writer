@@ -5,9 +5,9 @@ import { completionStatus, startCompletion } from "@codemirror/autocomplete";
 import type { CiteCandidate, CiteContext } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
 import { KEY_LABELS } from "~/shell/keyboardMap";
-import { registerCompletionProvider, type CompletionProvider, type EditorContext } from "../../seams";
+import { type CompletionProvider, type EditorContext } from "../../seams";
 import { applyAlternative, completionExtension } from "../completion/extension";
-import { createLatexCitesProvider, latexCitationResponse } from "../completion/latexCites";
+import { createLatexCitesProvider, latexCitationResponse, singleCiteCommandAt } from "../completion/latexCites";
 import { createLibraryProvider, LIBRARY_HINTS, libraryRow } from "../completion/libraryProvider";
 
 const cand = (citekey: string): CiteCandidate => ({
@@ -50,15 +50,15 @@ describe("@ picker hints and ⇧↩ (03I, Issue 11 §6)", () => {
 
   it("LaTeX biblatex and natbib get four hints; plain BibTeX gets three and no ⇧↩ command", () => {
     const base = ctx({ syntax: "latex", page_wording: "bare" });
-    const bib = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "biblatex" }, false)!;
+    const bib = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "biblatex" }, "prose")!;
     expect(bib.rows[0]!.hints).toBe(four);
     expect(bib.rows[0]!.alternatives?.shift).toBe("\\textcite{khan2018}");
 
-    const nat = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "natbib" }, false)!;
+    const nat = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "natbib" }, "prose")!;
     expect(nat.rows[0]!.hints).toBe(four);
     expect(nat.rows[0]!.alternatives?.shift).toBe("\\citet{khan2018}");
 
-    const plain = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "none" }, false)!;
+    const plain = latexCitationResponse(0, "khan", [cand("khan2018")], { ...base, bib_package: "none" }, "prose")!;
     expect(plain.rows[0]!.hints).toBe(three);
     expect(plain.rows[0]!.hints).not.toContain("in the sentence");
     expect(plain.rows[0]!.alternatives?.shift).toBeUndefined();
@@ -98,62 +98,36 @@ describe("@ picker hints and ⇧↩ (03I, Issue 11 §6)", () => {
     view.destroy();
   });
 
-  it("⌘↩ inside \\autocite{} quotes the whole cite command instead of doing nothing", async () => {
-    let seen: { key: string; range?: { from: number; to: number } } | null = null;
-    const provider: CompletionProvider = {
-      id: "latex-inside-quote-test",
-      priority: 99,
-      trigger: /\\[A-Za-z]*cite[A-Za-z]*\*?(?:\[[^\]]*\])*\{[^}]*$/,
-      complete: async () => ({
-        from: 10,
-        rows: [
-          {
-            title: "Khan",
-            apply: "khan2018",
-            quoteRange: { from: 0, to: 14 },
-          },
-        ],
-      }),
-      onAlternative: (key, row) => {
-        seen = { key, range: row.quoteRange };
-        return key === "mod";
-      },
-    };
-    const off = registerCompletionProvider(provider);
-    const editorCtx: EditorContext = { projectId: "p", path: () => "chapters/03.tex", view: () => undefined, rev: () => 0 };
-    const view = new EditorView({
-      parent: document.body,
-      state: EditorState.create({ doc: "\\autocite{kha}", selection: { anchor: 13 }, extensions: [completionExtension(editorCtx)] }),
-    });
-    startCompletion(view);
-    for (let i = 0; i < 50 && completionStatus(view.state) !== "active"; i++) await new Promise((r) => setTimeout(r, 10));
-    expect(completionStatus(view.state)).toBe("active");
-    expect(applyAlternative(view, "mod")).toBe(true);
-    expect(seen).toEqual({ key: "mod", range: { from: 0, to: 14 } });
-    expect(view.state.doc.toString()).toBe("\\autocite{kha}");
-    off();
-    view.destroy();
+  it("inside a cite command ⌘↩ is offered only when it cites this one paper", async () => {
+    const context = async () => ctx({ syntax: "latex", bib_package: "biblatex", page_wording: "bare" });
+    const lib = createLibraryProvider({ candidates: async () => [cand("khan2018")], context });
+    const provider = createLatexCitesProvider(lib, { context });
+    const ask = async (before: string, after: string) =>
+      (await provider.complete({
+        projectId: "p",
+        path: "chapters/03.tex",
+        offset: before.length,
+        lineBefore: before,
+        docText: before + after,
+        explicit: false,
+        signal: new AbortController().signal,
+      }))!.rows[0]!;
+    const quoteHint = `${KEY_LABELS.enter} cite · ${KEY_LABELS.modEnter} quote · esc`;
+    const single = await ask("See \\autocite{kha", "} here.");
+    expect(single).toMatchObject({ inCiteCommand: true, alternatives: { mod: "khan2018" }, hints: quoteHint });
+    for (const [before, after] of [["See \\autocite{smith2020,kha", "} here."], ["See \\autocite{kha", ""]] as const) {
+      const row = await ask(before, after);
+      expect(row.inCiteCommand).toBeUndefined();
+      expect(row.alternatives).toBeUndefined();
+      expect(row.hints).toBe(`${KEY_LABELS.enter} cite · esc`);
+    }
   });
 
-  it("LaTeX inside-command rows carry the whole cite command as quoteRange", async () => {
-    const lib = createLibraryProvider({
-      candidates: async () => [cand("khan2018")],
-      context: async () => ctx({ syntax: "latex", bib_package: "biblatex", page_wording: "bare" }),
-    });
-    const provider = createLatexCitesProvider(lib, {
-      context: async () => ctx({ syntax: "latex", bib_package: "biblatex", page_wording: "bare" }),
-    });
-    const doc = "See \\autocite{kha} here.";
-    const r = await provider.complete({
-      projectId: "p",
-      path: "chapters/03.tex",
-      offset: 17,
-      lineBefore: "See \\autocite{kha",
-      docText: doc,
-      explicit: false,
-      signal: new AbortController().signal,
-    });
-    expect(r?.rows[0]?.quoteRange).toEqual({ from: 4, to: 18 });
+  it("the command range follows the text and never covers a second citation", () => {
+    const doc = "a \\autocite[4]{khan} b \\autocite{x,y} c";
+    expect(singleCiteCommandAt(doc, doc.indexOf("khan") + 4)).toEqual({ from: 2, to: doc.indexOf("}") + 1 });
+    expect(singleCiteCommandAt(doc, doc.indexOf("x,y") + 1)).toBeNull();
+    expect(singleCiteCommandAt(doc, doc.length)).toBeNull();
   });
 
   it("quoting inside \\autocite{} replaces the whole command", async () => {

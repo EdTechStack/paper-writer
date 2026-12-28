@@ -17,6 +17,7 @@ import { cachedPaper, paperActions, paperPopoverTheme, renderPaperPopover } from
 import { call, commands, type CiteContext, type HighlightDto } from "~/ipc/client";
 import { registerCompletionProvider, registerEditorExtension, type CompletionRow, type EditorContext } from "../seams";
 import { createLibraryProvider, type LibraryProvider } from "./completion/libraryProvider";
+import { singleCiteCommandAt } from "./completion/latexCites";
 import { setAddReferenceHandler } from "./diagnostics/fixes";
 import { intelContext } from "./diagnostics/extension";
 import { citeKeyAt, setLibraryKeyCheck } from "./citeKey";
@@ -113,9 +114,9 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
     view.dispatch({ changes: { from, to, insert: row.apply }, selection: { anchor: from + row.apply.length } });
     return;
   }
-  // Inside `\autocite{…}` the quote replaces the whole command, not only the key.
-  const quoteFrom = row.quoteRange?.from ?? from;
-  const quoteTo = row.quoteRange?.to ?? to;
+  // Inside `\autocite{…}` the quote replaces the whole command (read now: the text grew while typing).
+  const range = row.inCiteCommand ? singleCiteCommandAt(view.state.doc.toString(), to) : { from, to };
+  if (!range) return;
   // Read the live context and printed pages before the picker opens, so choosing a highlight inserts synchronously.
   const [context, printed] = await Promise.all([
     citationContext(ctx.projectId, ctx.path()),
@@ -123,7 +124,7 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
   ]);
   if (!context) return;
   const labels = printed.ok ? printed.data.labels : null;
-  const c = view.coordsAtPos(quoteFrom);
+  const c = view.coordsAtPos(range.from);
   if (!hostMounted) {
     hostMounted = true;
     const el = document.createElement("div");
@@ -136,8 +137,8 @@ async function openPicker(view: EditorView, row: CompletionRow, from: number, to
     context,
     labels,
     citekey: key,
-    from: quoteFrom,
-    to: quoteTo,
+    from: range.from,
+    to: range.to,
     rect: c ? { x: c.left, y: c.top, width: 1, height: c.bottom - c.top } : { x: 0, y: 0, width: 0, height: 0 },
     highlights,
   });

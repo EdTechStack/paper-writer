@@ -82,8 +82,8 @@ export type CompletionRow = {
   snippet?: boolean;
   /** Extra key actions (⌥↩ with page, ⌘↩ quote, ⇧↩ in the sentence): key → text to apply. */
   alternatives?: Partial<Record<"alt" | "mod" | "shift", string>>;
-  /** ⌘↩ quote replaces this range instead of the typed text (e.g. the whole `\autocite{…}`). */
-  quoteRange?: { from: number; to: number };
+  /** The typed text is the only key of a LaTeX cite command: a quote replaces the whole command. */
+  inCiteCommand?: boolean;
   /** Footer key hints for this row (overrides the provider's `hints`). */
   hints?: string;
   /**

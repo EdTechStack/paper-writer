@@ -48,7 +48,7 @@ const req = (lineBefore: string, over: Partial<Parameters<ReturnType<typeof prov
 
 describe("LaTeX citations (D5, Issue 11 §1)", () => {
   it("inserts the package's command at @ and an alternative with a page", () => {
-    const r = latexCitationResponse(4, "cor", list, contextFor("natbib"), false)!;
+    const r = latexCitationResponse(4, "cor", list, contextFor("natbib"), "prose")!;
     expect(r.from).toBe(4);
     expect(r.rows[0]!.apply).toBe("\\citep{corrigan2024segmentlevel}");
     expect(r.rows[0]!.alternatives?.alt).toBe("\\citep[p.~${}]{corrigan2024segmentlevel}");
@@ -72,16 +72,16 @@ describe("LaTeX citations (D5, Issue 11 §1)", () => {
   });
 
   it("uses a bare page for biblatex and a labelled page for plain BibTeX", () => {
-    const biblatex = latexCitationResponse(4, "cor", list, contextFor("biblatex"), false)!;
+    const biblatex = latexCitationResponse(4, "cor", list, contextFor("biblatex"), "prose")!;
     expect(biblatex.rows[0]!.apply).toBe("\\autocite{corrigan2024segmentlevel}");
     expect(biblatex.rows[0]!.alternatives?.alt).toBe("\\autocite[${}]{corrigan2024segmentlevel}");
-    const plain = latexCitationResponse(4, "cor", list, contextFor("none"), false)!;
+    const plain = latexCitationResponse(4, "cor", list, contextFor("none"), "prose")!;
     expect(plain.rows[0]!.apply).toBe("\\cite{corrigan2024segmentlevel}");
     expect(plain.rows[0]!.alternatives?.alt).toBe("\\cite[p.~${}]{corrigan2024segmentlevel}");
   });
 
   it("completes keys inside \\cite{…} without replacing the command", () => {
-    const r = latexCitationResponse(10, "cor", list, contextFor("biblatex"), true)!;
+    const r = latexCitationResponse(10, "cor", list, contextFor("biblatex"), "command")!;
     expect(r.rows[0]!.apply).toBe("corrigan2024segmentlevel");
     expect(r.rows[0]!.subtitle).toBe("corrigan2024segmentlevel");
   });

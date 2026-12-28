@@ -40,11 +40,11 @@ describe("@ picker key names on Windows and Linux", () => {
       page_wording: "labelled" as const,
       language: "en",
     };
-    const plain = latex.latexCitationResponse(0, "khan", [cand], ctx, false)!;
+    const plain = latex.latexCitationResponse(0, "khan", [cand], ctx, "prose")!;
     expect(plain.rows[0]!.hints).toBe("Enter cite · Alt+Enter page · Ctrl+Enter quote");
     expect(plain.rows[0]!.alternatives?.shift).toBeUndefined();
 
-    const bib = latex.latexCitationResponse(0, "khan", [cand], { ...ctx, bib_package: "biblatex", page_wording: "bare" }, false)!;
+    const bib = latex.latexCitationResponse(0, "khan", [cand], { ...ctx, bib_package: "biblatex", page_wording: "bare" }, "prose")!;
     expect(bib.rows[0]!.hints).toBe("Enter cite · Alt+Enter page · Ctrl+Enter quote · Shift+Enter in the sentence");
     expect(bib.rows[0]!.alternatives?.shift).toBe("\\textcite{khan2018}");
   });

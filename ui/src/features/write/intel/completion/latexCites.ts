@@ -21,14 +21,14 @@ const AT_OR_COMMAND = /(?:^|[^\w@])@[\w:.-]*$|\\(?:[A-Za-z]*cite[A-Za-z]*\*?)(?:
 
 const LIMIT = 5;
 
-/** The whole `\autocite[..]{…}` around `offset`, for replacing it with a quote. */
-export function citeCommandRange(doc: string, offset: number): { from: number; to: number } | null {
-  const re = /\\([A-Za-z]*cite[A-Za-z]*\*?)(?:\[[^\]]*\])*\{[^}]*\}/g;
+/** The whole `\autocite[..]{key}` around `offset`; `null` when it is unclosed or cites other papers too. */
+export function singleCiteCommandAt(doc: string, offset: number): { from: number; to: number } | null {
+  const re = /\\[A-Za-z]*cite[A-Za-z]*\*?(?:\[[^\]]*\])*\{([^{}]*)\}/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(doc))) {
     const from = m.index;
     const to = from + m[0].length;
-    if (offset > from && offset <= to) return { from, to };
+    if (offset > from && offset < to) return m[1]!.includes(",") ? null : { from, to };
   }
   return null;
 }
@@ -37,17 +37,21 @@ export function citeCommandRange(doc: string, offset: number): { from: number; t
 const hasProseForm = (context: CiteContext) =>
   context.bib_package === "biblatex" || context.bib_package === "natbib";
 
-function row(c: CiteCandidate, context: CiteContext, inside: boolean): CompletionRow {
-  if (inside) {
+/** Where the picker opened: in the text, or in a cite command (`single` = its only key, so a quote can replace it). */
+export type CitePlace = "prose" | "command" | "single";
+
+function row(c: CiteCandidate, context: CiteContext, place: CitePlace): CompletionRow {
+  if (place !== "prose") {
+    const single = place === "single";
     return {
       title: c.title || c.citekey,
       meta: candidateMeta(c),
       subtitle: c.citekey,
       thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
       apply: c.citekey,
-      hints: t("write.cite.hints", {
+      ...(single ? { inCiteCommand: true, alternatives: { mod: c.citekey } } : {}),
+      hints: t(single ? "write.cite.hintsCommandSingle" : "write.cite.hintsCommand", {
         enter: KEY_LABELS.enter,
-        pageCite: KEY_LABELS.altEnter,
         quote: KEY_LABELS.modEnter,
       }),
       group: LIBRARY_GROUP,
@@ -93,15 +97,15 @@ export function latexCitationResponse(
   query: string,
   candidates: readonly CiteCandidate[],
   context: CiteContext,
-  inside: boolean,
+  place: CitePlace,
 ): CompletionResponse | null {
   const ranked = rankMatches(candidates, query, (c) => ({
     primary: [c.citekey, c.authors[0]],
     secondary: [c.authors.slice(1).join(", "), c.title],
   }));
-  const rows = ranked.slice(0, query ? LIMIT : 3).map((c) => row(c, context, inside));
+  const rows = ranked.slice(0, query ? LIMIT : 3).map((c) => row(c, context, place));
   if (!rows.length) return null;
-  if (inside) return { from, rows, source: t("write.cite.library", { shown: rows.length, total: candidates.length }) };
+  if (place !== "prose") return { from, rows, source: t("write.cite.library", { shown: rows.length, total: candidates.length }) };
   return {
     from,
     rows,
@@ -150,13 +154,11 @@ export function createLatexCitesProvider(
       if (req.signal.aborted) return null;
       const live = context ?? fallbackCiteContext(req.path);
       if (command) {
-        const response = latexCitationResponse(command.from, command.query, list, live, true);
-        const range = doc ? citeCommandRange(doc, req.offset) : null;
-        if (response && range) for (const row of response.rows) row.quoteRange = range;
-        return response;
+        const place = doc && singleCiteCommandAt(doc, req.offset) ? "single" : "command";
+        return latexCitationResponse(command.from, command.query, list, live, place);
       }
       const from = req.offset - (at!.length + 1);
-      return latexCitationResponse(from, at!, list, live, false);
+      return latexCitationResponse(from, at!, list, live, "prose");
     },
   };
 }
