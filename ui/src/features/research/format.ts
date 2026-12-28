@@ -98,6 +98,20 @@ function inlineQuotes(text: string): string {
     .replace(/"/g, "'");
 }
 
+/**
+ * LaTeX block quotes keep their double quotes, but a straight `"` is a
+ * shorthand in babel (ngerman): `"archive"` would print `ärchive`. Write
+ * paired straight quotes as TeX's typographic ``…'' ligatures instead.
+ */
+function latexBlockQuotes(text: string): string {
+  let open = true;
+  return text.replace(/"/g, () => {
+    const mark = open ? "``" : "''";
+    open = !open;
+    return mark;
+  });
+}
+
 /** Context used only when the live context cannot be read: plain citation of the file's syntax. */
 export function fallbackCiteContext(path: string): CiteContext {
   if (path.endsWith(".tex")) {
@@ -140,8 +154,9 @@ export function citationText(input: CitationInput): string {
     return `"${escapeTypst(inlineQuotes(quote))}" ${cite}`;
   }
   if (block) {
-    // Like Typst's block quote: no quotation marks around the block; marks in the text stay.
-    return `\\begin{quote}\n${escapeLatex(quote)}~${cite}\n\\end{quote}`;
+    // Like Typst's block quote: no quotation marks around the block; marks in the text stay
+    // (LaTeX-safe ligatures, never babel-active straight quotes).
+    return `\\begin{quote}\n${escapeLatex(latexBlockQuotes(quote))}~${cite}\n\\end{quote}`;
   }
   const body = escapeLatex(inlineQuotes(quote));
   const enclosed = context.csquotes ? `\\enquote{${body}}` : `\`\`${body}''`;

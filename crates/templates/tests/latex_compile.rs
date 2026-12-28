@@ -210,6 +210,34 @@ fn inserted_biblatex_quote_compiles_in_latex_thesis() {
     compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap();
 }
 
+/// LaTeX block quotes keep their double quotes as TeX ligatures (` ``/'' `):
+/// in German babel a straight `"` is a shorthand and would turn `"archive"`
+/// into `ärchive`. Compile the exact shape `citationText` writes, in both languages.
+#[test]
+fn block_quote_with_double_quotes_compiles_in_german_and_english() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    for (language, main) in [(Language::En, "english"), (Language::De, "ngerman")] {
+        let scaffold =
+            scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        let chapter = tmp.path().join("chapters/01-introduction.tex");
+        let mut text = std::fs::read_to_string(&chapter).unwrap();
+        text.push_str(
+            "\nInline: ``the 'archive' word''~\\autocite[4]{abernathy2020selecting}.\n\n\
+             \\begin{quote}\nA letter from an office is never only a message. It is a record of who was allowed to speak, and of what the people who use it remember. In the end the ``archive'' word stays exactly as it was.~\\autocite[4]{abernathy2020selecting}\n\\end{quote}\n",
+        );
+        std::fs::write(&chapter, text).unwrap();
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap_or_else(|e| panic!("{main}: {e}"));
+        let pdf = pdf::PdfEngine::global().full_text(&tmp.path().join("main.pdf")).expect("read PDF text").join(" ");
+        assert!(pdf.contains("archive"), "{main}: quote text missing:\n{pdf}");
+        assert!(!pdf.contains("ärchive"), "{main}: straight quote became a German umlaut:\n{pdf}");
+    }
+}
+
 /// A natbib document without csquotes gets `\citep[p.~4]{key}` and TeX quotes.
 #[test]
 fn inserted_natbib_quote_compiles() {
