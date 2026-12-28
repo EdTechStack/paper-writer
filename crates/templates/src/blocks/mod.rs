@@ -15,8 +15,8 @@ pub mod store;
 
 pub use render::render_block;
 pub use select::{
-    Marker, check_bytes, complete_range, fields_for_markers, is_plain_text, markers, needs, normalize_plain_text,
-    validate_latex_block, validate_typst_block,
+    Marker, canonicalize_markup_markers, check_bytes, complete_range, fields_for_markers, is_plain_text, markers,
+    needs, normalize_plain_text, validate_latex_block, validate_typst_block,
 };
 pub use store::{RemovedBlock, block_path, find, import, list, restore_block, save, slugify, take_for_delete, to_toml};
 

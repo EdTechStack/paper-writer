@@ -1,9 +1,10 @@
 //! Block field markers (`⟦Name⟧`) in Typst markup: every marker outside math,
-//! code and raw text, with its byte range.
+//! code and raw text, with its byte range. Names may contain escapes, so the
+//! scanner reads neighbouring text-like siblings of one markup node together.
 
 use std::ops::Range;
 
-use typst_syntax::{LinkedNode, SyntaxKind};
+use typst_syntax::{LinkedNode, SyntaxKind, ast};
 
 /// Longest field name people can use, in characters.
 pub const FIELD_NAME_MAX: usize = 80;
@@ -24,6 +25,18 @@ pub fn placeholders(text: &str) -> Vec<Placeholder> {
     out
 }
 
+fn text_like(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SyntaxKind::Text
+            | SyntaxKind::Space
+            | SyntaxKind::SmartQuote
+            | SyntaxKind::Shorthand
+            | SyntaxKind::Escape
+            | SyntaxKind::Colon
+    )
+}
+
 fn collect(node: &LinkedNode, text: &str, out: &mut Vec<Placeholder>) {
     match node.kind() {
         SyntaxKind::Equation
@@ -33,12 +46,13 @@ fn collect(node: &LinkedNode, text: &str, out: &mut Vec<Placeholder>) {
         | SyntaxKind::CodeBlock
         | SyntaxKind::RawLang
         | SyntaxKind::RawDelim => return,
-        SyntaxKind::Text => {
-            let range = node.range();
-            if let Some(slice) = text.get(range.clone()) {
-                scan_markers(slice, range.start, &mut |name, range| {
-                    out.push(Placeholder { name, range });
-                });
+        SyntaxKind::Markup => {
+            scan_markup(node, text, out);
+            // Nested markup (bold, headings, content blocks) still holds markers.
+            for child in node.children() {
+                if !text_like(child.kind()) {
+                    collect(&child, text, out);
+                }
             }
             return;
         }
@@ -46,6 +60,77 @@ fn collect(node: &LinkedNode, text: &str, out: &mut Vec<Placeholder>) {
     }
     for child in node.children() {
         collect(&child, text, out);
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct DecodedChar {
+    ch: char,
+    start: usize,
+    end: usize,
+    escaped: bool,
+}
+
+fn append_decoded(node: &LinkedNode, text: &str, out: &mut Vec<DecodedChar>) {
+    let range = node.range();
+    if node.kind() == SyntaxKind::Escape
+        && let Some(e) = node.cast::<ast::Escape>()
+    {
+        out.push(DecodedChar { ch: e.get(), start: range.start, end: range.end, escaped: true });
+        return;
+    }
+    let Some(raw) = text.get(range.clone()) else { return };
+    for (offset, ch) in raw.char_indices() {
+        let start = range.start + offset;
+        out.push(DecodedChar { ch, start, end: start + ch.len_utf8(), escaped: false });
+    }
+}
+
+fn scan_markup(node: &LinkedNode, text: &str, out: &mut Vec<Placeholder>) {
+    let mut run: Vec<DecodedChar> = Vec::new();
+    let flush = |run: &mut Vec<DecodedChar>, out: &mut Vec<Placeholder>| {
+        if !run.is_empty() {
+            scan_run(run, out);
+            run.clear();
+        }
+    };
+    for child in node.children() {
+        if text_like(child.kind()) {
+            append_decoded(&child, text, &mut run);
+        } else {
+            flush(&mut run, out);
+        }
+    }
+    flush(&mut run, out);
+}
+
+fn scan_run(chars: &[DecodedChar], out: &mut Vec<Placeholder>) {
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i].ch == '⟦' && !chars[i].escaped {
+            let mut j = i + 1;
+            let mut close = None;
+            while j < chars.len() {
+                let c = chars[j].ch;
+                if c == '⟧' && !chars[j].escaped {
+                    close = Some(j);
+                    break;
+                }
+                if (c == '⟦' && !chars[j].escaped) || c == '\n' || c == '\r' {
+                    break;
+                }
+                j += 1;
+            }
+            if let Some(j) = close {
+                let raw: String = chars[i + 1..j].iter().map(|c| c.ch).collect();
+                if let Some(name) = field_name(&raw) {
+                    out.push(Placeholder { name: name.to_string(), range: chars[i].start..chars[j].end });
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        i += 1;
     }
 }
 
@@ -62,23 +147,71 @@ pub(crate) fn field_name(raw: &str) -> Option<&str> {
     Some(name)
 }
 
-/// Scan one plain text slice for `⟦Name⟧` markers; ranges are relative to `slice`.
-pub(crate) fn scan_markers(slice: &str, base: usize, f: &mut impl FnMut(String, Range<usize>)) {
-    let mut at = 0;
-    while let Some(rel) = slice[at..].find('⟦') {
-        let open = at + rel;
-        let after = open + '⟦'.len_utf8();
-        let Some(close_rel) = slice[after..].find('⟧') else { break };
-        let close = after + close_rel;
-        let raw = &slice[after..close];
-        if raw.contains('⟦') {
-            at = after;
-            continue;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(src: &str) -> Vec<(String, Range<usize>)> {
+        placeholders(src).into_iter().map(|p| (p.name, p.range)).collect()
+    }
+
+    #[test]
+    fn finds_markers_split_across_text_siblings() {
+        for (src, want) in [
+            ("Dear ⟦Name⟧.", "Name"),
+            ("A ⟦Date (DD.MM.YYYY)⟧ field.", "Date (DD.MM.YYYY)"),
+            ("A ⟦First & last name⟧ field.", "First & last name"),
+            ("A ⟦Start – end⟧ field.", "Start – end"),
+            ("A ⟦Time: start⟧ field.", "Time: start"),
+            ("A ⟦A -- B⟧ field.", "A -- B"),
+            ("A ⟦It's fine⟧ field.", "It's fine"),
+            ("A ⟦\"quoted\" name⟧ field.", "\"quoted\" name"),
+            ("A ⟦A...B⟧ field.", "A...B"),
+        ] {
+            let got = names(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert_eq!(got[0].0, want, "{src}");
+            let raw = &src[got[0].1.clone()];
+            assert!(raw.starts_with('⟦') && raw.ends_with('⟧'), "{src}: {raw:?}");
         }
-        if let Some(name) = field_name(raw) {
-            let end = close + '⟧'.len_utf8();
-            f(name.to_string(), base + open..base + end);
+    }
+
+    #[test]
+    fn reads_escaped_names_back_as_plain_text() {
+        let cases = [
+            (r"⟦employee\_id⟧", "employee_id"),
+            (r"⟦\$ amount⟧", "$ amount"),
+            (r"⟦Discount %⟧", "Discount %"),
+            (r"⟦a\#b\@c\<d⟧", "a#b@c<d"),
+            (r"⟦First \& last⟧", "First & last"),
+            (r"⟦a\\b⟧", r"a\b"),
+        ];
+        for (src, want) in cases {
+            let got = names(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert_eq!(got[0].0, want, "{src}");
+            assert_eq!(&src[got[0].1.clone()], src);
         }
-        at = close + '⟧'.len_utf8();
+    }
+
+    #[test]
+    fn ignores_math_code_raw_and_invalid_markers() {
+        for src in [
+            "$⟦Date (DD.MM.YYYY)⟧$",
+            "`⟦First & last name⟧`",
+            "#{ let x = \"⟦Name⟧\" }",
+            r#"#text("⟦Name⟧")"#,
+            "⟦⟧",
+            "⟦   ⟧",
+            "⟦a{b}⟧",
+            "⟦a\nb⟧",
+            r"⟦open",
+            r"\⟦escaped⟧",
+        ] {
+            assert!(placeholders(src).is_empty(), "{src}: {:?}", placeholders(src));
+        }
+        let nested = "See #footnote[⟦Note text⟧] and *⟦Strong name⟧*.";
+        let got = names(nested);
+        assert_eq!(got.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Note text", "Strong name"]);
     }
 }

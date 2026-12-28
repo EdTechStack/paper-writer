@@ -11,7 +11,9 @@ use serde::Deserialize;
 use tw_core::names;
 use tw_core::{AppError, AppResult};
 
-use super::select::{is_plain_text, normalize_plain_text, validate_latex_block, validate_typst_block};
+use super::select::{
+    canonicalize_markup_markers, is_plain_text, normalize_plain_text, validate_latex_block, validate_typst_block,
+};
 use super::{
     Block, BlockClash, BlockDraft, BlockEntry, BlockField, BlockImportItem, BlockImportOutcome, BlockSaveOutcome,
     BlockSaveRequest, BlockSyntax, MAX_FILE_BYTES, SCHEMA,
@@ -359,6 +361,14 @@ struct Normalized {
     fields: Vec<BlockField>,
 }
 
+fn syntax_name(syntax: BlockSyntax) -> &'static str {
+    match syntax {
+        BlockSyntax::Plain => "plain text",
+        BlockSyntax::Typst => "Typst source",
+        BlockSyntax::Latex => "LaTeX source",
+    }
+}
+
 fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
     let name = draft.name.trim().to_string();
     if name.is_empty() {
@@ -393,16 +403,26 @@ fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
                 ));
             }
         }
-        BlockSyntax::Typst => validate_typst_block(&text).map_err(AppError::invalid)?,
-        BlockSyntax::Latex => validate_latex_block(&text).map_err(AppError::invalid)?,
+        BlockSyntax::Typst => {
+            text = canonicalize_markup_markers(BlockSyntax::Typst, &text);
+            validate_typst_block(&text).map_err(AppError::invalid)?;
+        }
+        BlockSyntax::Latex => {
+            text = canonicalize_markup_markers(BlockSyntax::Latex, &text);
+            validate_latex_block(&text).map_err(AppError::invalid)?;
+        }
     }
     // Validate every supplied field, then keep exactly the fields that occur in
     // the text, in their order, with the supplied starting text.
     let mut defaults: HashMap<String, Option<String>> = HashMap::new();
     for f in &draft.fields {
-        let Some(field_name) = super::field_name(&f.name) else {
+        let Some(raw_name) = super::field_name(&f.name) else {
             return Err(AppError::invalid(format!("That isn't a valid field name: {:?}.", f.name)));
         };
+        // Plain text names get the same typography as the plain text itself
+        // (`Employee's role` in text and field list must still match).
+        let field_name =
+            if syntax == BlockSyntax::Plain { normalize_plain_text(&raw_name, &language) } else { raw_name };
         let default = f.default.as_ref().and_then(|d| {
             let mut d = d.trim().to_string();
             if syntax == BlockSyntax::Plain {
@@ -410,6 +430,20 @@ fn normalize_draft(draft: BlockDraft) -> AppResult<Normalized> {
             }
             (!d.is_empty()).then_some(d)
         });
+        if let Some(d) = &default {
+            let checked = match syntax {
+                BlockSyntax::Plain => Ok(()),
+                BlockSyntax::Typst => validate_typst_block(d),
+                BlockSyntax::Latex => validate_latex_block(d),
+            };
+            if let Err(reason) = checked {
+                return Err(AppError::invalid(format!(
+                    "The starting text of field “{field_name}” isn't complete {}.",
+                    syntax_name(syntax)
+                ))
+                .with_detail(reason));
+            }
+        }
         defaults.entry(field_name).or_insert(default);
     }
     let fields = super::fields_in_text(syntax, &text)

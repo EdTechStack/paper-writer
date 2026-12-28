@@ -28,11 +28,14 @@ fn escape_field(target: Lang, text: &str) -> String {
     doc_tools::escape_block_text(target, text)
 }
 
-fn field_part(name: &str, default: Option<&str>, target: Lang) -> BlockPart {
+fn field_part(name: &str, default: Option<&str>, target: Lang, markup: bool) -> BlockPart {
     let default = default.map(str::trim).filter(|d| !d.is_empty());
     let text = match default {
+        // A markup block's default is source already (checked complete on save).
+        Some(d) if markup => d.to_string(),
         Some(d) => escape_field(target, d),
-        None => format!("⟦{name}⟧"),
+        // An empty field stays visible: `⟦Name⟧`, with the name escaped for the engine.
+        None => format!("⟦{}⟧", doc_tools::escape_marker_name(target, name)),
     };
     BlockPart::Field { name: name.to_string(), default: default.map(str::to_string), text }
 }
@@ -51,7 +54,7 @@ fn parts_for_markup(block: &Block, target: Lang) -> Vec<BlockPart> {
     for marker in found {
         push_text(&mut parts, &block.text[cursor..marker.range.start]);
         let default = block.fields.iter().find(|f| f.name == marker.name).and_then(|f| f.default.as_deref());
-        parts.push(field_part(&marker.name, default, target));
+        parts.push(field_part(&marker.name, default, target, true));
         cursor = marker.range.end;
     }
     push_text(&mut parts, &block.text[cursor..]);
@@ -102,7 +105,7 @@ fn parts_for_plain(block: &Block, target: Lang) -> Vec<BlockPart> {
         let field = digits.parse::<usize>().ok().and_then(|idx| found.get(idx));
         if let Some(marker) = field {
             let default = block.fields.iter().find(|f| f.name == marker.name).and_then(|f| f.default.as_deref());
-            parts.push(field_part(&marker.name, default, target));
+            parts.push(field_part(&marker.name, default, target, false));
             rest = &after[end + SUFFIX.len_utf8()..];
         } else {
             // Not our sentinel: keep the prefix as literal text and continue after it.
@@ -128,8 +131,32 @@ fn paragraph_count(text: &str) -> usize {
     count.max(1)
 }
 
+fn typst_last_meaningful_kind(node: &typst_syntax::SyntaxNode) -> Option<SyntaxKind> {
+    for child in node.children().rev() {
+        match child.kind() {
+            SyntaxKind::End | SyntaxKind::Space | SyntaxKind::Parbreak | SyntaxKind::Shebang => continue,
+            kind if child.children().len() == 0 => return Some(kind),
+            _ => {
+                if let Some(kind) = typst_last_meaningful_kind(child) {
+                    return Some(kind);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn typst_ends_with_line_comment(text: &str) -> bool {
+    let root = typst_syntax::parse(text);
+    typst_last_meaningful_kind(&root) == Some(SyntaxKind::LineComment)
+}
+
+fn latex_ends_with_line_comment(text: &str) -> bool {
+    tokenize(text).iter().rev().find(|t| t.kind != TokenKind::Whitespace).is_some_and(|t| t.kind == TokenKind::Comment)
+}
+
 fn typst_own_lines(text: &str) -> bool {
-    if paragraph_count(text) > 1 {
+    if paragraph_count(text) > 1 || typst_ends_with_line_comment(text) {
         return true;
     }
     let root = typst_syntax::parse(text);
@@ -197,7 +224,7 @@ fn typst_node_wants_lines(node: &LinkedNode) -> bool {
 }
 
 fn latex_own_lines(text: &str) -> bool {
-    if paragraph_count(text) > 1 {
+    if paragraph_count(text) > 1 || latex_ends_with_line_comment(text) {
         return true;
     }
     if !latex_tools::headings(text).is_empty() {

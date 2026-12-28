@@ -330,6 +330,15 @@ pub fn escape_block_text(lang: Lang, text: &str) -> String {
     }
 }
 
+/// Escape a field name that sits inside `⟦…⟧` in markup of `lang`. The
+/// engine's `placeholders` scanner reads the plain name back.
+pub fn escape_marker_name(lang: Lang, name: &str) -> String {
+    match lang {
+        Lang::Typst => typst_tools::escape_markup(name),
+        Lang::Latex => latex_tools::escape_text(name),
+    }
+}
+
 /// One `⟦Name⟧` field marker outside math, code, raw and verbatim text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placeholder {
