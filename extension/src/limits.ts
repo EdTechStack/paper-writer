@@ -1,5 +1,5 @@
 /** Limits from the native helper's validation (`crates/browser/src/host.rs`). */
-export const MAX_PASTED_BYTES = 64 * 1024;
+export const MAX_PASTED_BYTES = 512 * 1024;
 export const MAX_TITLE_BYTES = 2 * 1024;
 export const MAX_URL_BYTES = 4 * 1024;
 export const MAX_AUTHORS = 500;

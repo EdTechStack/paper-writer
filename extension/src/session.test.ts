@@ -1757,13 +1757,13 @@ describe("session: helper limits", () => {
     expect(bytes(page.venue)).toBeLessThanOrEqual(512);
   });
 
-  it("cuts pasted text to 64 KiB and PDF metadata to its limits", async () => {
+  it("cuts pasted text to 512 KiB and PDF metadata to its limits", async () => {
     const empty = makeEnv({ tabs: [emptyTab(1, "https://example.org/empty", true)] });
     await boot(empty.session);
-    empty.session.paste("x".repeat(70_000));
+    empty.session.paste("x".repeat(600_000));
     await empty.session.whenIdle();
-    expect(bytes(empty.helper.saves[0]?.request.pasted)).toBeLessThanOrEqual(65536);
-    expect(bytes(empty.helper.saves[0]?.request.pasted)).toBe(65536);
+    expect(bytes(empty.helper.saves[0]?.request.pasted)).toBeLessThanOrEqual(524288);
+    expect(bytes(empty.helper.saves[0]?.request.pasted)).toBe(524288);
 
     const dropped = makeEnv({ tabs: [emptyTab(1, "https://example.org/empty", true)] });
     await boot(dropped.session);

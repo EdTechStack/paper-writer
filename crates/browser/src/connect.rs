@@ -194,7 +194,7 @@ fn ensure_can_write(m: &Machine, place: &RegistrationPlace) -> AppResult<()> {
 
 /// The version that identifies an extension build: `version_name` (prereleases such as
 /// `0.11.0-rc.1`) when present, else Chrome's numeric `version`.
-fn manifest_value_version(value: &serde_json::Value) -> Option<String> {
+pub(crate) fn manifest_value_version(value: &serde_json::Value) -> Option<String> {
     ["version_name", "version"].into_iter().find_map(|key| {
         value.get(key).and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
     })

@@ -118,12 +118,7 @@ fn manifest_version(dir: &Path) -> Option<String> {
     }
     let bytes = std::fs::read(&path).ok()?;
     let manifest = serde_json::from_slice::<Value>(&bytes).ok()?;
-    manifest
-        .get("version")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|v| !v.is_empty() && v.len() <= MAX_VERSION)
-        .map(str::to_string)
+    crate::connect::manifest_value_version(&manifest).filter(|v| v.len() <= MAX_VERSION)
 }
 
 /// Version for the browser named in `hello`, falling back to `fallback` when that folder has no
@@ -146,6 +141,7 @@ pub fn serve<R: Read, W: Write + Send + 'static>(caller: &str, input: R, output:
     }
     let inbox = Inbox::new(&host.data);
     let mut runtime = Runtime {
+        search: caller_id(caller).is_some_and(|id| id != crate::ids::EXTENSION_ID),
         host,
         inbox,
         out: Arc::new(Out::new(output)),
@@ -172,6 +168,9 @@ struct WatchJob<W: Write + Send + 'static> {
 }
 
 struct Runtime<W: Write + Send + 'static> {
+    /// The caller has the id Search makes from the folder's path. Its pages look like Chrome,
+    /// so what the extension says about its browser does not count then.
+    search: bool,
     host: Host,
     inbox: Inbox,
     out: Arc<Out<W>>,
@@ -236,6 +235,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                         self.out.send(&reply(seq, failure_body(Failure::bad("Invalid extension version."))))?;
                         continue;
                     }
+                    let browser = if self.search { Some(BrowserId::Search) } else { browser };
                     let version = extension_version_for(&self.host.data, browser, &self.host.extension_version);
                     if let Some(browser) = browser {
                         let seen = Seen { browser, extension_version, at: Utc::now() };
@@ -461,8 +461,10 @@ fn watch<W: Write + Send + 'static>(job: WatchJob<W>) {
         {
             let terminal = matches!(state.phase, Phase::Done | Phase::Failed | Phase::Waiting);
             // A final result from another request must not be taken as this request's
-            // answer while this request still waits in the inbox.
-            if !terminal || !present {
+            // answer while this request still waits in the inbox. A Save that waits
+            // offline is different: it stays in the inbox, and "waiting" is its answer.
+            let own_wait = state.phase == Phase::Waiting && matches!(request, InboxRequest::Save(_));
+            if !terminal || !present || own_wait {
                 baseline = bytes.clone();
                 let _ = out.send(&reply(seq, ReplyBody::Item(state)));
                 sent = true;
@@ -1803,6 +1805,44 @@ mod tests {
         assert_eq!(item_state(&undo_reply).unwrap().outcome, Some(Outcome::Undone));
         drop(running);
         client.close().unwrap();
+    }
+
+    #[test]
+    fn a_save_that_waits_offline_is_answered_while_it_stays_in_the_inbox() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = item_id();
+        let running = inbox.hold().unwrap();
+        let mut client = Client::spawn(dir.path(), host_for(dir.path()), &caller());
+        client.send(&save(1, &item));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().is_empty() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        inbox.write_result(&ItemState::new(&item, Phase::Waiting)).unwrap();
+        let answer = client.expect(Duration::from_secs(2));
+        assert_eq!((answer.re, item_phase(&answer)), (1, Some(Phase::Waiting)));
+        assert_eq!(inbox.waiting().len(), 1, "the app tries again when the network is back");
+        drop(running);
+        client.close().unwrap();
+    }
+
+    #[test]
+    fn search_is_known_by_its_path_id_whatever_it_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "abcdefghijklmnopabcdefghijklmnop".to_string();
+        let host = Host::new(dir.path(), "0.10.0", "0.10.0", vec![crate::ids::EXTENSION_ID.into(), id.clone()]);
+        let mut client = Client::spawn(dir.path(), host, &crate::ids::origin(&id));
+        client.send(&Request {
+            protocol: PROTOCOL,
+            seq: 1,
+            body: RequestBody::Hello { browser: Some(BrowserId::Chrome), extension_version: "0.10.0".into() },
+        });
+        client.expect(Duration::from_secs(2));
+        client.close().unwrap();
+        let inbox = Inbox::new(dir.path());
+        assert!(inbox.seen(BrowserId::Search).is_some());
+        assert!(inbox.seen(BrowserId::Chrome).is_none());
     }
 
     #[test]
