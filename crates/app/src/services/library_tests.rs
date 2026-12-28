@@ -461,6 +461,23 @@ async fn missing_pdf_status_comes_from_disk() {
     assert!(file.attachments.iter().all(|a| !a.version_changed));
 }
 
+#[tokio::test]
+async fn add_to_project_key_returns_the_existing_duplicate_key() {
+    let d = demo().await;
+    let target: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let first = add_to_project_key(&d.state, d.id, "abernathy2020selecting".into(), target).await.unwrap();
+    assert_eq!(first, "abernathy2020selecting");
+    // Second call finds the same paper: same key, no duplicate entry.
+    let again = add_to_project_key(&d.state, d.id, "abernathy2020selecting".into(), target).await.unwrap();
+    assert_eq!(again, first);
+    let page = list(&d.state, Some(target), LibraryQuery::default()).await.unwrap();
+    assert_eq!(page.rows.iter().filter(|r| r.citekey == first).count(), 1);
+    assert_eq!(
+        paper(&d.state, target, first).await.unwrap().row.title,
+        "Selecting Evidence before Writing Grounded Answers"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn paper_note_edits_are_notes_history() {
     use crate::commands::history::HistoryArea;

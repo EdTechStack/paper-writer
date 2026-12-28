@@ -223,6 +223,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::library::library_collection_delete,
             commands::library::library_export_bibtex,
             commands::library::library_add_to_project,
+            commands::library::library_add_to_project_key,
             commands::library::library_merge,
             commands::library::library_printed_pages,
             commands::library::library_download_pdf,

@@ -90,10 +90,10 @@ export async function paperInProject(
   return (await samePaperInProject(source, targetProjectId, source.citekey)) ? "same" : "other";
 }
 
-/** Add the source paper to the target project's library. */
-export async function addPaperToProject(source: CopiedQuote, targetProjectId: string): Promise<boolean> {
-  const r = await call(commands.libraryAddToProject(source.projectId, [source.citekey], targetProjectId));
-  return r.ok;
+/** Add the source paper to the target project's library; returns its key there (added or existing). */
+export async function addPaperToProject(source: CopiedQuote, targetProjectId: string): Promise<string | null> {
+  const r = await call(commands.libraryAddToProjectKey(source.projectId, source.citekey, targetProjectId));
+  return r.ok && r.data ? r.data : null;
 }
 
 /** The highlight this copy already created / copied, per target project. */
@@ -123,12 +123,13 @@ export async function saveQuoteHighlight(
   path: string,
   inserted: string,
   line: number,
+  targetCitekey = source.citekey,
 ): Promise<boolean> {
   const usedIn = { file: path, quote: { exact: inserted.slice(0, 80), prefix: "", suffix: "" }, line_hint: line };
   const existing = highlightIn(source, targetProjectId);
   if (existing) {
     const r = await call(
-      commands.highlightUpdate(targetProjectId, source.citekey, existing, {
+      commands.highlightUpdate(targetProjectId, targetCitekey, existing, {
         color: null,
         note: null,
         add_used_in: usedIn,
@@ -136,7 +137,7 @@ export async function saveQuoteHighlight(
     );
     return r.ok;
   }
-  const created = await call(commands.highlightCreate(targetProjectId, source.citekey, {
+  const created = await call(commands.highlightCreate(targetProjectId, targetCitekey, {
     page: source.page,
     color: source.color,
     kind: source.area ? "area" : "text",
@@ -150,7 +151,7 @@ export async function saveQuoteHighlight(
   if (!created.ok) return false;
   rememberHighlight(source, targetProjectId, created.data.id);
   const upd = await call(
-    commands.highlightUpdate(targetProjectId, source.citekey, created.data.id, {
+    commands.highlightUpdate(targetProjectId, targetCitekey, created.data.id, {
       color: null,
       note: null,
       add_used_in: usedIn,

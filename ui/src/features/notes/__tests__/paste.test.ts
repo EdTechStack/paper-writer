@@ -238,12 +238,13 @@ describe("quote paste in notes (Issue 11 §4)", () => {
     mockCommands({
       library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
       cite_candidates: () => (inTarget ? [{ citekey: "khan2018" }] : []),
-      library_add_to_project: (a) => {
+      library_add_to_project_key: (a) => {
         expect(a.fromProject).toBe("p2");
         expect(a.toProject).toBe("p1");
+        expect(a.citekey).toBe("khan2018");
         inTarget = true;
         added++;
-        return 1;
+        return "khan2018";
       },
     });
     rememberCopiedQuote(base({ projectId: "p2" }));
@@ -258,6 +259,24 @@ describe("quote paste in notes (Issue 11 §4)", () => {
       .click();
     expect(await until(() => view.state.doc.toString().includes("@khan2018, p. 4"))).toBe(true);
     expect(added).toBe(1);
+  });
+
+  it("uses the key returned by add when the paper exists under another key", async () => {
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: () => [],
+      library_add_to_project_key: () => "khan2018book",
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Compare with ", "Compare with ".length);
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!
+      .click();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018book, p. 4"))).toBe(true);
+    expect(view.state.doc.toString()).toContain("> — @khan2018book, p. 4");
   });
 
   it("receives the source from the main window's event in the Notes window", async () => {

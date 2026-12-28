@@ -301,13 +301,13 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
       library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
       cite_candidates: (a) =>
         a.projectId === "p2" && !inTarget ? [] : [{ citekey: "khan2018" }],
-      library_add_to_project: (a) => {
+      library_add_to_project_key: (a) => {
         expect(a.fromProject).toBe("p1");
         expect(a.toProject).toBe("p2");
-        expect(a.citekeys).toEqual(["khan2018"]);
+        expect(a.citekey).toBe("khan2018");
         inTarget = true;
         added++;
-        return 1;
+        return "khan2018";
       },
       citations_context: () => CTX,
       highlight_create: () => highlight(),
@@ -329,6 +329,65 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     expect(view.state.doc.toString()).toBe(`Khan writes ${CITED}.`);
   });
 
+  it("cites the key returned by add: existing paper under another key, or disambiguated key", async () => {
+    const createdKeys: string[] = [];
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) => (a.projectId === "p1" ? [] : [{ citekey: "khan2018" }]),
+      library_add_to_project_key: () => "khan2018book",
+      citations_context: () => CTX,
+      highlight_create: (a) => {
+        createdKeys.push(a.citekey as string);
+        return highlight("h1");
+      },
+      highlight_update: () => highlight("h1"),
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const view = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p1");
+    paste(view, SOURCE);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.body.textContent).toContain("This quote is from a paper in another project");
+    [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!
+      .click();
+    expect(await until(() => view.state.doc.toString().includes("@khan2018book"))).toBe(true);
+    expect(view.state.doc.toString()).toBe(`Khan writes "A letter from an office is never only a message." @khan2018book[p. 4].`);
+    expect(createdKeys).toEqual(["khan2018book"]);
+
+    // Same key but another paper in the target: the command disambiguates a new key.
+    clearCopiedQuote();
+    toast.clear();
+    createdKeys.length = 0;
+    mockCommands({
+      library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
+      cite_candidates: (a) => (a.projectId === "p1" ? [{ citekey: "khan2018" }] : [{ citekey: "khan2018" }]),
+      library_paper: (a) => ({
+        row: { citekey: a.citekey, title: a.projectId === "p2" ? "On Office Letters" : "Another Paper" },
+        doi: a.projectId === "p2" ? "10.1/a" : "10.1/b",
+        arxiv: null,
+        pdf_sha: null,
+      }),
+      library_add_to_project_key: () => "khan2018b",
+      citations_context: () => CTX,
+      highlight_create: (a) => {
+        createdKeys.push(a.citekey as string);
+        return highlight("h1");
+      },
+      highlight_update: () => highlight("h1"),
+    });
+    rememberCopiedQuote(base({ projectId: "p2" }));
+    const next = editor("Khan writes .", "Khan writes ".length, "chapters/03-retrieval.typ", "p1");
+    paste(next, SOURCE);
+    await new Promise((r) => setTimeout(r, 120));
+    [...document.querySelectorAll("button")]
+      .filter((b) => b.textContent?.includes("Add to this project’s library"))
+      .at(-1)!
+      .click();
+    expect(await until(() => next.state.doc.toString().includes("@khan2018b"))).toBe(true);
+    expect(createdKeys).toEqual(["khan2018b"]);
+  });
+
   it("card anchor follows typing while waiting; Esc inserts nothing; Paste text only inserts plain", async () => {
     let release: (() => void) | null = null;
     mockCommands({
@@ -339,7 +398,7 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
               release = () => resolve([]);
             })
           : [{ citekey: "khan2018" }],
-      library_add_to_project: () => 1,
+      library_add_to_project_key: () => "khan2018",
       citations_context: () => CTX,
       highlight_create: () => highlight(),
       highlight_update: () => highlight(),
@@ -435,7 +494,7 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     mockCommands({
       library_printed_pages: () => ({ labels: ["1", "2", "3", "4"], source: "label" }),
       cite_candidates: (a) => (a.projectId === "p2" ? (addFails ? [] : [{ citekey: "khan2018" }]) : [{ citekey: "khan2018" }]),
-      library_add_to_project: () => 0,
+      library_add_to_project_key: () => "",
       citations_context: () => {
         if (!contextOk) throw new Error("no context");
         return CTX;
@@ -504,9 +563,9 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
         a.projectId === "p2" && !inTarget
           ? [{ citekey: "other" }]
           : [{ citekey: "khan2018" }],
-      library_add_to_project: () => {
+      library_add_to_project_key: () => {
         inTarget = true;
-        return 1;
+        return "khan2018";
       },
       citations_context: () => CTX,
       highlight_create: () => highlight(),

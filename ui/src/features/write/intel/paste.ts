@@ -31,7 +31,6 @@ import {
   anchorAt,
   consumePlainPaste,
   insertPlainText,
-  keyResolves,
   paperInProject,
   replaceInsertedQuote,
   saveQuoteHighlight,
@@ -76,6 +75,7 @@ async function insertManuscriptQuote(
   try {
     let resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
+    let citekey = resolved.citekey;
     const status = await paperInProject(targetProject, resolved);
     if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
     let plainReason: string | null = null;
@@ -92,11 +92,8 @@ async function insertManuscriptQuote(
         }
         const added = await addPaperToProject(resolved, targetProject);
         if (!stillThere(view, tracked, ctx, path)) return toastPasteRangeLost();
-        if (!added || !(await keyResolves(targetProject, resolved.citekey))) {
-          plainReason = t("research.quote.reasonAddFailed");
-        } else {
-          resolved = (await resolveCopiedQuote(resolved)) ?? resolved;
-        }
+        if (!added) plainReason = t("research.quote.reasonAddFailed");
+        else citekey = added;
       }
     }
     if (plainReason === null) {
@@ -107,7 +104,7 @@ async function insertManuscriptQuote(
       } else {
         const text = citationText({
           context,
-          keys: [resolved.citekey],
+          keys: [citekey],
           pages: resolved.pages,
           quote: resolved.area ? null : resolved.text,
           form: "normal",
@@ -115,7 +112,7 @@ async function insertManuscriptQuote(
         const from = tracked.from;
         const line = view.state.doc.lineAt(Math.min(from, view.state.doc.length)).number;
         const at = insertPlainText(view, tracked.from, tracked.to, text);
-        const saved = await saveQuoteHighlight(targetProject, resolved, path, text, line);
+        const saved = await saveQuoteHighlight(targetProject, resolved, path, text, line, citekey);
         toast.show({
           title: quoteToastTitle(resolved, context),
           meta: saved ? t("research.quote.highlightSaved") : undefined,

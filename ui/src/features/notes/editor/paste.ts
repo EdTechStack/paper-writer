@@ -30,7 +30,6 @@ import {
   consumePlainPaste,
   findInsertedRange,
   insertPlainText,
-  keyResolves,
   paperInProject,
   toastPasteRangeLost,
   toastPlainWithoutCitation,
@@ -79,6 +78,7 @@ async function insertNoteQuote(
   try {
     let resolved = (await resolveCopiedQuote(source)) ?? source;
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
+    let citekey = resolved.citekey;
     const status = await paperInProject(projectId, resolved);
     if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
     let plainReason: string | null = null;
@@ -95,11 +95,8 @@ async function insertNoteQuote(
         }
         const added = await addPaperToProject(resolved, projectId);
         if (!pasteRangeLive(view, tracked)) return toastPasteRangeLost();
-        if (!added || !(await keyResolves(projectId, resolved.citekey))) {
-          plainReason = t("research.quote.reasonAddFailed");
-        } else {
-          resolved = (await resolveCopiedQuote(resolved)) ?? resolved;
-        }
+        if (!added) plainReason = t("research.quote.reasonAddFailed");
+        else citekey = added;
       }
     }
     if (plainReason) {
@@ -108,7 +105,7 @@ async function insertNoteQuote(
       toastPlainWithoutCitation(plainReason);
       return;
     }
-    const block = noteQuoteMarkdown(resolved);
+    const block = noteQuoteMarkdown(resolved, citekey);
     // The block needs its own lines: break first when mid-line, leave a blank line after.
     const atFrom = Math.min(tracked.from, view.state.doc.length);
     const line = view.state.doc.lineAt(atFrom);

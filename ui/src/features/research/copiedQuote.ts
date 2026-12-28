@@ -233,9 +233,9 @@ export function quoteToastTitle(source: CopiedQuote, context?: CiteContext | nul
  * The note's own quote format: the quote block ends with the source key and
  * page (`> — @khan2018, p. 4`), so "Insert quote" can cite it again.
  */
-export function noteQuoteMarkdown(source: CopiedQuote): string {
+export function noteQuoteMarkdown(source: CopiedQuote, citekey = source.citekey): string {
   const page = pageLabelForSource(source);
-  const attribution = page ? `@${source.citekey}, ${page}` : `@${source.citekey}`;
+  const attribution = page ? `@${citekey}, ${page}` : `@${citekey}`;
   if (source.area || !source.text) return `> — ${attribution}`;
   return `> “${source.text}”\n>\n> — ${attribution}`;
 }
