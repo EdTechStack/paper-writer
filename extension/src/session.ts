@@ -163,7 +163,7 @@ function clickKey(click: ClickInfo): string {
 const PENDING_SAVE_MS = 60_000;
 
 function plainError(error: unknown): string {
-  if (isNotFound(error)) return "Paper Writer is not there. Open Paper Writer once, then try again.";
+  if (isNotFound(error)) return "Open Paper Writer once, then try again.";
   if (isWrongVersion(error)) return "Restart your browser to finish the update.";
   if (error instanceof HelperError && error.code === "disconnected") {
     return "Paper Writer closed before the paper was saved. Try again.";

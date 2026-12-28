@@ -1,8 +1,7 @@
 import { build } from "vite";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
@@ -74,57 +73,49 @@ await build({
   },
 });
 
-// Icons belong to slice `panel` (extension/icons/icon{16,32,48,128}.png). Until they exist,
-// the build writes a plain blue fallback so the dist folder still loads and the action works.
-function crc32(bytes) {
-  let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  return (crc ^ 0xffffffff) >>> 0;
+// 4. Design tokens and fonts, copied from ui/src/design and ui/public/fonts.
+const designDir = join(repoRoot, "ui/src/design");
+const publicFonts = join(repoRoot, "ui/public/fonts");
+mkdirSync(join(dist, "design"), { recursive: true });
+mkdirSync(join(dist, "fonts"), { recursive: true });
+for (const name of ["tokens.css", "typography.css"]) {
+  const source = join(designDir, name);
+  if (!existsSync(source)) throw new Error(`Missing design file: ${source}`);
+  copyFileSync(source, join(dist, "design", name));
+}
+for (const name of [
+  "DMSans.woff2",
+  "DMSans-Italic.woff2",
+  "JetBrainsMono-Regular.woff2",
+  "JetBrainsMono-Bold.woff2",
+  "LICENSE-DMSans.txt",
+  "LICENSE-JetBrainsMono.txt",
+  "VERSIONS.txt",
+]) {
+  const source = join(publicFonts, name);
+  if (!existsSync(source)) throw new Error(`Missing font file: ${source}`);
+  copyFileSync(source, join(dist, "fonts", name));
 }
 
-function pngChunk(type, data) {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length, 0);
-  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body), 0);
-  return Buffer.concat([length, body, crc]);
-}
-
-function fallbackPng(size) {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header[8] = 8;
-  header[9] = 6;
-  const row = Buffer.alloc(1 + size * 4);
-  row[0] = 0;
-  for (let x = 0; x < size; x++) {
-    const i = 1 + x * 4;
-    row[i] = 10;
-    row[i + 1] = 124;
-    row[i + 2] = 255;
-    row[i + 3] = 255;
-  }
-  const raw = Buffer.concat(Array.from({ length: size }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    pngChunk("IHDR", header),
-    pngChunk("IDAT", deflateSync(raw)),
-    pngChunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
+// 5. Icons: exact PNGs made from the approved SVGs. A missing icon fails the build.
 const iconSizes = [16, 32, 48, 128];
 const icons = {};
 mkdirSync(join(dist, "icons"), { recursive: true });
 for (const size of iconSizes) {
   const source = join(root, "icons", `icon${size}.png`);
+  if (!existsSync(source)) throw new Error(`Missing extension icon: ${source}`);
+  const bytes = readFileSync(source);
+  const isPng =
+    bytes.length >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47;
+  if (!isPng || bytes.readUInt32BE(16) !== size || bytes.readUInt32BE(20) !== size) {
+    throw new Error(`Extension icon icon${size}.png must be a ${size}x${size} PNG`);
+  }
   const target = join(dist, "icons", `icon${size}.png`);
-  writeFileSync(target, existsSync(source) ? readFileSync(source) : fallbackPng(size));
+  copyFileSync(source, target);
   icons[String(size)] = `icons/icon${size}.png`;
 }
 
