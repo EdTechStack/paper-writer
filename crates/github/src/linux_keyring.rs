@@ -73,41 +73,41 @@ pub struct KeyringFailure {
 pub trait KeyringBackend: Send + Sync {
     /// Would using the keyring now make the desktop show its unlock dialog? An error
     /// means there is no keyring.
-    fn locked(&self) -> Result<bool, keyring::Error> {
+    fn locked(&self) -> Result<bool, keyring_core::Error> {
         Ok(false)
     }
     /// The user asked to save: make a keyring there is nothing in yet ready for it. May
     /// open the desktop's dialog.
-    fn prepare(&self) -> Result<(), keyring::Error> {
+    fn prepare(&self) -> Result<(), keyring_core::Error> {
         Ok(())
     }
-    fn get(&self, login: &str) -> Result<Option<String>, keyring::Error>;
-    fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error>;
-    fn delete(&self, login: &str) -> Result<(), keyring::Error>;
+    fn get(&self, login: &str) -> Result<Option<String>, keyring_core::Error>;
+    fn set(&self, login: &str, token: &str) -> Result<(), keyring_core::Error>;
+    fn delete(&self, login: &str) -> Result<(), keyring_core::Error>;
 }
 
-/// The real keyring (`keyring` crate).
+/// The real keyring (`tw_core::keychain::entry`).
 pub struct SystemKeyring;
 
 impl KeyringBackend for SystemKeyring {
-    fn locked(&self) -> Result<bool, keyring::Error> {
+    fn locked(&self) -> Result<bool, keyring_core::Error> {
         system_keyring_locked()
     }
 
     #[cfg(target_os = "linux")]
-    fn prepare(&self) -> Result<(), keyring::Error> {
+    fn prepare(&self) -> Result<(), keyring_core::Error> {
         create_default_collection()
     }
 
-    fn get(&self, login: &str) -> Result<Option<String>, keyring::Error> {
+    fn get(&self, login: &str) -> Result<Option<String>, keyring_core::Error> {
         read_item(KEYCHAIN_SERVICE, &keychain_account(login))
     }
 
-    fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error> {
+    fn set(&self, login: &str, token: &str) -> Result<(), keyring_core::Error> {
         write_item(KEYCHAIN_SERVICE, &keychain_account(login), token)
     }
 
-    fn delete(&self, login: &str) -> Result<(), keyring::Error> {
+    fn delete(&self, login: &str) -> Result<(), keyring_core::Error> {
         delete_item(KEYCHAIN_SERVICE, &keychain_account(login))
     }
 }
@@ -115,62 +115,64 @@ impl KeyringBackend for SystemKeyring {
 // `tw_core::keychain` has these too, but not why a call failed (no keyring or a locked one).
 
 /// The secret, or `None` when there is no such item. Shows the unlock dialog of a locked keyring.
-pub fn read_item(service: &str, account: &str) -> Result<Option<String>, keyring::Error> {
-    match keyring::Entry::new(service, account)?.get_password() {
+pub fn read_item(service: &str, account: &str) -> Result<Option<String>, keyring_core::Error> {
+    match tw_core::keychain::entry(service, account)?.get_password() {
         Ok(secret) => Ok(Some(secret)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring_core::Error::NoEntry) => Ok(None),
         Err(e) => Err(e),
     }
 }
 
-pub fn write_item(service: &str, account: &str, secret: &str) -> Result<(), keyring::Error> {
-    keyring::Entry::new(service, account)?.set_password(secret)
+pub fn write_item(service: &str, account: &str, secret: &str) -> Result<(), keyring_core::Error> {
+    tw_core::keychain::entry(service, account)?.set_password(secret)
 }
 
 /// Remove the item; a missing item is fine.
-pub fn delete_item(service: &str, account: &str) -> Result<(), keyring::Error> {
-    match keyring::Entry::new(service, account)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+pub fn delete_item(service: &str, account: &str) -> Result<(), keyring_core::Error> {
+    match tw_core::keychain::entry(service, account)?.delete_credential() {
+        Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
         Err(e) => Err(e),
     }
 }
 
 /// Asks the Secret Service without unlocking anything (no dialog).
 #[cfg(target_os = "linux")]
-fn system_keyring_locked() -> Result<bool, keyring::Error> {
+fn system_keyring_locked() -> Result<bool, keyring_core::Error> {
     // No default collection yet: nothing is locked, a read finds nothing and a save is
     // refused until `create_default_collection`.
     Ok(secret_service()?.get_default_collection().and_then(|c| c.is_locked()).unwrap_or(false))
 }
 
 /// A desktop without a login keyring (minimal desktops, automatic login) has no default
-/// collection, and the `keyring` crate can't save without one. The desktop asks for its password.
+/// collection, and the keyring store can't save without one. The desktop asks for its password.
 #[cfg(target_os = "linux")]
-fn create_default_collection() -> Result<(), keyring::Error> {
+fn create_default_collection() -> Result<(), keyring_core::Error> {
     let service = secret_service()?;
     match service.get_default_collection() {
         Err(secret_service::Error::NoResult) => service.create_collection("Login", "default").map(drop),
         found => found.map(drop),
     }
     .map_err(|e| match e {
-        secret_service::Error::Prompt | secret_service::Error::Locked => keyring::Error::NoStorageAccess(Box::new(e)),
-        e => keyring::Error::PlatformFailure(Box::new(e)),
+        secret_service::Error::Prompt | secret_service::Error::Locked => {
+            keyring_core::Error::NoStorageAccess(Box::new(e))
+        }
+        e => keyring_core::Error::PlatformFailure(Box::new(e)),
     })
 }
 
 #[cfg(target_os = "linux")]
-fn secret_service() -> Result<secret_service::blocking::SecretService<'static>, keyring::Error> {
+fn secret_service() -> Result<secret_service::blocking::SecretService<'static>, keyring_core::Error> {
     secret_service::blocking::SecretService::connect(secret_service::EncryptionType::Plain)
-        .map_err(|e| keyring::Error::PlatformFailure(Box::new(e)))
+        .map_err(|e| keyring_core::Error::PlatformFailure(Box::new(e)))
 }
 
 #[cfg(not(target_os = "linux"))]
-fn system_keyring_locked() -> Result<bool, keyring::Error> {
+fn system_keyring_locked() -> Result<bool, keyring_core::Error> {
     Ok(false)
 }
 
-fn locked_error() -> keyring::Error {
-    keyring::Error::NoStorageAccess("the keyring is locked".into())
+fn locked_error() -> keyring_core::Error {
+    keyring_core::Error::NoStorageAccess("the keyring is locked".into())
 }
 
 /// A backend that always refuses: the demo world's "no keyring" state and tests.
@@ -186,35 +188,38 @@ impl RefusingKeyring {
     pub fn locked() -> Self {
         Self { locked: true }
     }
-    fn error(&self) -> keyring::Error {
+    fn error(&self) -> keyring_core::Error {
         if self.locked {
             locked_error()
         } else {
-            keyring::Error::PlatformFailure(Box::new(std::io::Error::new(std::io::ErrorKind::NotFound, "no keyring")))
+            keyring_core::Error::PlatformFailure(Box::new(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no keyring",
+            )))
         }
     }
 }
 
 impl KeyringBackend for RefusingKeyring {
-    fn get(&self, _login: &str) -> Result<Option<String>, keyring::Error> {
+    fn get(&self, _login: &str) -> Result<Option<String>, keyring_core::Error> {
         Err(self.error())
     }
-    fn set(&self, _login: &str, _token: &str) -> Result<(), keyring::Error> {
+    fn set(&self, _login: &str, _token: &str) -> Result<(), keyring_core::Error> {
         Err(self.error())
     }
-    fn delete(&self, _login: &str) -> Result<(), keyring::Error> {
+    fn delete(&self, _login: &str) -> Result<(), keyring_core::Error> {
         Err(self.error())
     }
 }
 
-fn problem_of(e: &keyring::Error) -> KeyringProblem {
+fn problem_of(e: &keyring_core::Error) -> KeyringProblem {
     match e {
-        keyring::Error::NoStorageAccess(_) => KeyringProblem::Locked,
+        keyring_core::Error::NoStorageAccess(_) => KeyringProblem::Locked,
         _ => KeyringProblem::Missing,
     }
 }
 
-fn failure_of(e: keyring::Error) -> KeyringFailure {
+fn failure_of(e: keyring_core::Error) -> KeyringFailure {
     KeyringFailure { problem: problem_of(&e), detail: e.to_string() }
 }
 
@@ -241,7 +246,7 @@ fn bounded<T: Send + 'static>(
 /// Run one call on the system keyring with the standard time limit and without
 /// the desktop's unlock dialog (used by Overleaf too).
 pub fn keyring_quiet<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T, keyring::Error> + Send + 'static,
+    f: impl FnOnce() -> Result<T, keyring_core::Error> + Send + 'static,
 ) -> Result<T, KeyringFailure> {
     bounded(KEYRING_TIMEOUT, move || {
         if system_keyring_locked().map_err(failure_of)? { Err(locked_error()) } else { f() }.map_err(failure_of)
@@ -314,7 +319,7 @@ impl Shared {
         })
     }
 
-    fn write_pending(&self, ask: bool) -> Result<(), keyring::Error> {
+    fn write_pending(&self, ask: bool) -> Result<(), keyring_core::Error> {
         if ask {
             self.backend.prepare()?;
         } else if self.backend.locked()? {

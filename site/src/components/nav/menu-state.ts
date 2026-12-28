@@ -2,7 +2,6 @@
 import { highlights } from "~/components/highlights/cards";
 import type { SheetId } from "~/components/tiles/logic";
 import { platforms, type PlatformId } from "~/data/platforms";
-import { product } from "~/data/product";
 
 export type FeatureId = "research" | "notes" | "writing" | "exports" | "history";
 
@@ -118,22 +117,19 @@ export type PlatformCard = {
   meta: string;
   cta: string;
   href: string;
-  /** True when the button downloads the app (Mac); false for the roadmap link. */
+  /** True when the button downloads the app. */
   download: boolean;
 };
 
 /** Text and button of the OS popover under the nav switcher. */
 export function platformCard(id: PlatformId): PlatformCard {
   const p = platforms[id];
-  const download = p.state === "available";
   return {
     eyebrow: p.status.toUpperCase(),
     title: `Paper Writer for ${p.label}`,
-    meta: download
-      ? `macOS ${product.macosMinimum.split(".")[0]} or later · ${product.downloadMb} MB`
-      : "Follow along on the roadmap.",
+    meta: `${p.requires} · ${p.downloadMb} MB`,
     cta: p.cta,
     href: p.href,
-    download,
+    download: p.state === "available",
   };
 }

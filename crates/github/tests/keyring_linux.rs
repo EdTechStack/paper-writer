@@ -31,11 +31,11 @@ struct Inner {
     empty: bool,
 }
 
-fn missing_error() -> keyring::Error {
-    keyring::Error::PlatformFailure(Box::new(std::io::Error::new(std::io::ErrorKind::NotFound, "no keyring")))
+fn missing_error() -> keyring_core::Error {
+    keyring_core::Error::PlatformFailure(Box::new(std::io::Error::new(std::io::ErrorKind::NotFound, "no keyring")))
 }
-fn locked_error() -> keyring::Error {
-    keyring::Error::NoStorageAccess(Box::new(std::io::Error::new(
+fn locked_error() -> keyring_core::Error {
+    keyring_core::Error::NoStorageAccess(Box::new(std::io::Error::new(
         std::io::ErrorKind::PermissionDenied,
         "keyring is locked",
     )))
@@ -69,7 +69,7 @@ impl FakeKeyring {
     fn slow(&self, delay: Duration) {
         self.inner.lock().unwrap().delay = Some(delay);
     }
-    fn check(&self) -> Result<(), keyring::Error> {
+    fn check(&self) -> Result<(), keyring_core::Error> {
         let (present, locked, delay) = {
             let i = self.inner.lock().unwrap();
             (i.present, i.locked, i.delay)
@@ -89,19 +89,19 @@ impl FakeKeyring {
 }
 
 impl KeyringBackend for FakeKeyring {
-    fn locked(&self) -> Result<bool, keyring::Error> {
+    fn locked(&self) -> Result<bool, keyring_core::Error> {
         let i = self.inner.lock().unwrap();
         if i.present { Ok(i.locked) } else { Err(missing_error()) }
     }
-    fn prepare(&self) -> Result<(), keyring::Error> {
+    fn prepare(&self) -> Result<(), keyring_core::Error> {
         self.inner.lock().unwrap().empty = false;
         Ok(())
     }
-    fn get(&self, login: &str) -> Result<Option<String>, keyring::Error> {
+    fn get(&self, login: &str) -> Result<Option<String>, keyring_core::Error> {
         self.check()?;
         Ok(self.inner.lock().unwrap().entries.get(login).cloned())
     }
-    fn set(&self, login: &str, token: &str) -> Result<(), keyring::Error> {
+    fn set(&self, login: &str, token: &str) -> Result<(), keyring_core::Error> {
         self.check()?;
         if self.inner.lock().unwrap().empty {
             return Err(locked_error());
@@ -109,7 +109,7 @@ impl KeyringBackend for FakeKeyring {
         self.inner.lock().unwrap().entries.insert(login.into(), token.into());
         Ok(())
     }
-    fn delete(&self, login: &str) -> Result<(), keyring::Error> {
+    fn delete(&self, login: &str) -> Result<(), keyring_core::Error> {
         self.check()?;
         self.inner.lock().unwrap().entries.remove(login);
         Ok(())

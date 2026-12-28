@@ -71,7 +71,7 @@ pub trait Keychain: Send + Sync {
 
 struct MacKeychain;
 
-fn kc_err(e: keyring::Error) -> AppError {
+fn kc_err(e: keyring_core::Error) -> AppError {
     AppError::internal("Keychain error").with_detail(e.to_string())
 }
 
@@ -79,10 +79,10 @@ fn kc_err(e: keyring::Error) -> AppError {
 /// Paper Writer); new ones go through Apple's `security` tool like every token now.
 impl Keychain for MacKeychain {
     fn get(&self, service: &str, account: &str) -> AppResult<Option<String>> {
-        let entry = keyring::Entry::new(service, account).map_err(kc_err)?;
+        let entry = tw_core::keychain::entry(service, account).map_err(kc_err)?;
         match entry.get_password() {
             Ok(v) => Ok(Some(v)),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
             Err(e) => Err(kc_err(e)),
         }
     }
@@ -90,9 +90,9 @@ impl Keychain for MacKeychain {
         tw_core::keychain::write(service, account, value)
     }
     fn delete(&self, service: &str, account: &str) -> AppResult<()> {
-        let entry = keyring::Entry::new(service, account).map_err(kc_err)?;
+        let entry = tw_core::keychain::entry(service, account).map_err(kc_err)?;
         match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
             Err(e) => Err(kc_err(e)),
         }
     }

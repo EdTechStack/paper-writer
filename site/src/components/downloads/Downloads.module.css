@@ -93,6 +93,22 @@
   text-decoration: underline;
 }
 
+.others {
+  max-width: calc(100% - 48px);
+  padding-top: 40px;
+  color: var(--c-ink-3);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  line-height: 22px;
+  text-align: center;
+}
+
+.others a {
+  color: var(--c-link);
+  white-space: nowrap;
+}
+
 .searchSpecs {
   display: flex;
   flex-direction: column;
