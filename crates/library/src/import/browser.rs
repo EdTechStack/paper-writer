@@ -29,9 +29,10 @@ use crate::service::{Added, LibraryService, PdfJoin, file_name_of, normalize_arx
 
 pub const CHECK_DETAILS: &str = "Check details";
 pub const DIFFERENT_PAPER: &str = "This PDF belongs to a different paper.";
-pub const COULD_NOT_DOWNLOAD: &str = "Couldn't download the PDF";
-pub const NOTHING_TO_SAVE: &str = "No paper found to save";
+pub const COULD_NOT_DOWNLOAD: &str = "Couldn't download the PDF.";
+pub const NOTHING_TO_SAVE: &str = "No paper found to save.";
 pub const ENTRY_NOT_CHANGED: &str = "Already in your library. Its BibTeX was not changed.";
+pub const PASTED_NOT_FOUND: &str = "No paper found for what you pasted.";
 
 /// What the page says about its paper (protocol `PagePaper`, without protocol types).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -141,15 +142,21 @@ enum EntrySource {
     Paper(PaperFile),
 }
 
+struct ResolvedEntry {
+    source: EntrySource,
+    /// A note for the panel, e.g. more than one BibTeX entry was pasted.
+    message: Option<String>,
+}
+
 enum EntryResolution {
-    Entry(Box<EntrySource>),
+    Entry(Box<ResolvedEntry>),
     Offline,
     Nothing,
     Failed(String),
 }
 
 enum Pasted {
-    Entry(Box<EntrySource>),
+    Entry(Box<ResolvedEntry>),
     Offline,
     Continue,
     Failed(String),
@@ -237,11 +244,11 @@ async fn check_pdf(pdf: &BrowserPdf) -> AppResult<CheckedPdf> {
         pdf.file_name.as_deref().map(|n| file_name_of(std::path::Path::new(n))).filter(|n| !n.trim().is_empty());
     let source_url = pdf.source_url.clone().and_then(|u| non_empty(&u));
     let (info, sha16, doi, arxiv) = blocking(move || {
-        let meta = std::fs::metadata(&path).map_err(|_| AppError::invalid("This file is not a PDF"))?;
+        let meta = std::fs::metadata(&path).map_err(|_| AppError::invalid("This file is not a PDF."))?;
         if !meta.is_file() || meta.len() > MAX_PDF_BYTES {
-            return Err(AppError::invalid("This file is not a PDF"));
+            return Err(AppError::invalid("This file is not a PDF."));
         }
-        verify_pdf(&path)?;
+        verify_pdf(&path).map_err(|_| AppError::invalid("This file is not a PDF."))?;
         let (_, sha16) = pdf::hash_file(&path)?;
         let info = pdf_info(&path)?;
         let doi = info.as_ref().and_then(|i| i.doi.clone()).map(|d| normalize_doi(&d)).filter(|d| !d.is_empty());
@@ -334,18 +341,22 @@ async fn resolve_pasted(pipeline: &Pipeline, pasted: &str, page_authors: &[Autho
         Query::Bibtex(text) => {
             let root = pipeline.root.clone();
             let parsed = blocking(move || {
-                let (papers, _) = bibtex_file::papers_from_bib_text(&text, &root, now);
+                let (papers, failed) = bibtex_file::papers_from_bib_text(&text, &root, now);
+                let total = papers.len() + failed.len();
                 Ok(papers.into_iter().next().map(|mut p| {
                     if p.paper.added == DateTime::<Utc>::UNIX_EPOCH {
                         p.paper.added = now;
                     }
-                    p.paper
+                    (p.paper, total)
                 }))
             })
             .await;
             match parsed {
-                Ok(Some(paper)) => Pasted::Entry(Box::new(EntrySource::Paper(paper))),
-                Ok(None) => Pasted::Failed("This BibTeX doesn't parse".into()),
+                Ok(Some((paper, total))) => Pasted::Entry(Box::new(ResolvedEntry {
+                    source: EntrySource::Paper(paper),
+                    message: (total > 1).then(|| format!("Only the first of {total} BibTeX entries was added.")),
+                })),
+                Ok(None) => Pasted::Failed("This BibTeX doesn't parse.".into()),
                 Err(e) => Pasted::Failed(e.message),
             }
         }
@@ -369,7 +380,10 @@ async fn resolve_pasted(pipeline: &Pipeline, pasted: &str, page_authors: &[Autho
 
 fn pasted_resolution(resolution: Resolution) -> Pasted {
     match resolution {
-        Resolution::Found(meta) => Pasted::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false })),
+        Resolution::Found(meta) => Pasted::Entry(Box::new(ResolvedEntry {
+            source: EntrySource::Meta { meta: *meta, needs_review: false },
+            message: None,
+        })),
         Resolution::Offline => Pasted::Offline,
         Resolution::NotFound => Pasted::Continue,
     }
@@ -405,7 +419,10 @@ async fn resolve_entry(
         };
         match pipeline.resolver.resolve(hints).await {
             Resolution::Found(meta) => {
-                return EntryResolution::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false }));
+                return EntryResolution::Entry(Box::new(ResolvedEntry {
+                    source: EntrySource::Meta { meta: *meta, needs_review: false },
+                    message: None,
+                }));
             }
             Resolution::Offline => return EntryResolution::Offline,
             Resolution::NotFound => {}
@@ -422,7 +439,10 @@ async fn resolve_entry(
             meta.url = non_empty(&page.url);
             meta.doi = page_doi;
             meta.arxiv = page_arxiv;
-            return EntryResolution::Entry(Box::new(EntrySource::Meta { meta, needs_review: true }));
+            return EntryResolution::Entry(Box::new(ResolvedEntry {
+                source: EntrySource::Meta { meta, needs_review: true },
+                message: None,
+            }));
         }
     }
     // 5: the PDF's text.
@@ -455,7 +475,10 @@ async fn resolve_pdf_entry(pipeline: &Pipeline, pdf: &CheckedPdf) -> EntryResolu
             if meta.arxiv.is_none() {
                 meta.arxiv = pdf.arxiv.clone();
             }
-            EntryResolution::Entry(Box::new(EntrySource::Meta { meta: *meta, needs_review: false }))
+            EntryResolution::Entry(Box::new(ResolvedEntry {
+                source: EntrySource::Meta { meta: *meta, needs_review: false },
+                message: None,
+            }))
         }
         Resolution::Offline => EntryResolution::Offline,
         Resolution::NotFound => {
@@ -464,7 +487,10 @@ async fn resolve_pdf_entry(pipeline: &Pipeline, pdf: &CheckedPdf) -> EntryResolu
             meta.doi = pdf.doi.clone();
             meta.arxiv = pdf.arxiv.clone();
             let has_something = entry_present(&paper_from_meta(&meta, Utc::now()));
-            EntryResolution::Entry(Box::new(EntrySource::Meta { meta, needs_review: has_something }))
+            EntryResolution::Entry(Box::new(ResolvedEntry {
+                source: EntrySource::Meta { meta, needs_review: has_something },
+                message: None,
+            }))
         }
     }
 }
@@ -517,34 +543,43 @@ impl Pipeline {
             // A pasted entry on a paper this item added replaces ours (cite key stays).
             // On a paper that was there before, nothing is replaced.
             let pasted = input.pasted.as_deref().map(str::trim).filter(|p| !p.is_empty());
+            let mut entry_message = None;
+            let mut pasted_missing = false;
             if let Some(pasted) = pasted {
                 if item_added_paper {
                     let authors = page_authors(input.page.as_ref());
                     match resolve_pasted(self, pasted, &authors, opts).await {
-                        Pasted::Entry(src) => {
-                            let src = *src;
+                        Pasted::Entry(res) => {
+                            let ResolvedEntry { source, message } = *res;
                             let root = root.clone();
                             let key = paper.citekey.clone();
                             paper = blocking(move || {
                                 let svc = LibraryService::new(&root);
                                 let (p, _) = svc.update(&key, |p| {
-                                    apply_entry(p, src);
+                                    apply_entry(p, source);
                                     Ok(())
                                 })?;
                                 Ok(p)
                             })
                             .await?;
                             paper_changed = true;
+                            entry_message = message;
                         }
                         Pasted::Offline => return Ok(BrowserSaveResult::Offline),
                         Pasted::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
-                        Pasted::Continue => {}
+                        Pasted::Continue => pasted_missing = true,
                     }
                 } else {
                     pasted_ignored = true;
                 }
             }
-            let message = (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string());
+            let message = if pasted_missing {
+                Some(PASTED_NOT_FOUND.to_string())
+            } else if let Some(message) = entry_message {
+                Some(message)
+            } else {
+                (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string())
+            };
             (paper.citekey.clone(), false, paper, message)
         } else {
             let entry = match resolve_entry(self, input, pdf.as_ref(), opts).await {
@@ -553,6 +588,7 @@ impl Pipeline {
                 EntryResolution::Failed(msg) => return Ok(BrowserSaveResult::Failed(msg)),
                 EntryResolution::Nothing => return Ok(BrowserSaveResult::Failed(NOTHING_TO_SAVE.into())),
             };
+            let ResolvedEntry { source: entry_source, message: entry_message } = entry;
             let pasted = input.pasted.as_deref().map(str::trim).is_some_and(|p| !p.is_empty());
             let pdf_sha = pdf.as_ref().map(|p| p.sha16.clone());
             let root = root.clone();
@@ -560,7 +596,7 @@ impl Pipeline {
             let (key, created, paper) = blocking(move || {
                 let svc = LibraryService::new(&root);
                 let pattern = pattern_of(&opts);
-                let (mut paper, needs_review) = match entry {
+                let (mut paper, needs_review) = match entry_source {
                     EntrySource::Meta { meta, needs_review } => (paper_from_meta(&meta, now), needs_review),
                     EntrySource::Paper(paper) => (paper, false),
                 };
@@ -586,7 +622,8 @@ impl Pipeline {
                 }
             })
             .await?;
-            let message = (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string());
+            let message = entry_message
+                .or_else(|| (paper.needs_review && entry_present(&paper)).then(|| CHECK_DETAILS.to_string()));
             if pasted && !created {
                 pasted_ignored = true;
             }
@@ -599,7 +636,8 @@ impl Pipeline {
         if created {
             merge_contribution(&mut contributions, &citekey, true, None);
         }
-        let mut outcome = if created { BrowserOutcome::Added } else { BrowserOutcome::AlreadyThere };
+        let mut outcome =
+            if created || item_added_paper { BrowserOutcome::Added } else { BrowserOutcome::AlreadyThere };
         let mut pdf_ok = paper.primary_pdf().is_some();
 
         let mut conflict = false;
@@ -690,7 +728,7 @@ impl Pipeline {
         main_key: &str,
     ) -> AppResult<(Separate, Vec<BrowserContribution>)> {
         let (meta, needs_review) = match resolve_pdf_entry(self, pdf).await {
-            EntryResolution::Entry(boxed) => match *boxed {
+            EntryResolution::Entry(boxed) => match boxed.source.clone() {
                 EntrySource::Meta { meta, needs_review } => (meta, needs_review),
                 EntrySource::Paper(p) => (meta_of_paper(&p), false),
             },

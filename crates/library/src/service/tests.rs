@@ -352,6 +352,65 @@ fn sync_bib_round_trip_on_disk() {
 }
 
 #[test]
+fn add_pdf_to_paper_keeps_edits_made_while_the_pdf_is_stored() {
+    let (d, svc) = project();
+    let p = paper("abernathy2020", "Retrieval-Grounded Generation", "Abernathy", 2020);
+    svc.save(&p).unwrap();
+    let pdf = d.path().join("in.pdf");
+    fs::write(&pdf, b"%PDF-1.4 fake").unwrap();
+    let root = d.path().to_path_buf();
+    AFTER_PDF_STORED.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            LibraryService::new(&root)
+                .update("abernathy2020", |p| {
+                    p.title = "Edited while the PDF was stored".into();
+                    p.highlights.push(highlight("01JD0000000000000000000000", 0, None));
+                    Ok(())
+                })
+                .unwrap();
+        }));
+    });
+    let join = svc.add_pdf_to_paper("abernathy2020", &pdf, None, None).unwrap();
+    AFTER_PDF_STORED.with(|hook| *hook.borrow_mut() = None);
+    assert!(matches!(join, PdfJoin::Added { .. }));
+    let after = svc.paper("abernathy2020").unwrap();
+    assert_eq!(after.title, "Edited while the PDF was stored", "edit made during store_pdf kept");
+    assert_eq!(after.highlights.len(), 1);
+    assert_eq!(after.attachments.len(), 1);
+}
+
+#[test]
+fn add_pdf_to_paper_checks_for_a_pdf_again_inside_update() {
+    let (d, svc) = project();
+    let p = paper("abernathy2020", "Retrieval-Grounded Generation", "Abernathy", 2020);
+    svc.save(&p).unwrap();
+    let pdf = d.path().join("in.pdf");
+    fs::write(&pdf, b"%PDF-1.4 fake").unwrap();
+    let root = d.path().to_path_buf();
+    AFTER_PDF_STORED.with(|hook| {
+        *hook.borrow_mut() = Some(Box::new(move || {
+            LibraryService::new(&root)
+                .update("abernathy2020", |p| {
+                    p.attachments.push(Attachment {
+                        sha: "0123456789abcdef".into(),
+                        pages: 1,
+                        primary: true,
+                        ..Default::default()
+                    });
+                    Ok(())
+                })
+                .unwrap();
+        }));
+    });
+    let join = svc.add_pdf_to_paper("abernathy2020", &pdf, None, None).unwrap();
+    AFTER_PDF_STORED.with(|hook| *hook.borrow_mut() = None);
+    assert_eq!(join, PdfJoin::AlreadyHasPdf);
+    let after = svc.paper("abernathy2020").unwrap();
+    assert_eq!(after.attachments.len(), 1);
+    assert_eq!(after.attachments[0].sha, "0123456789abcdef");
+}
+
+#[test]
 fn helpers() {
     assert_eq!(slug("Über Retrieval!"), "uber-retrieval");
     assert_eq!(slug("!!!"), "collection");

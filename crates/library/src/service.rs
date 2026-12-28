@@ -36,6 +36,13 @@ const BIB_BASE: &str = ".thesis/library/refs.bib.base";
 /// Removed papers wait here for "Undo" (`<token>/papers/*.toml`, `<token>/pdf/*.pdf`).
 const TRASH: &str = ".thesis/library/trash";
 
+// Test-only pause after the PDF was stored and inspected, before the paper is updated.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static AFTER_PDF_STORED: std::cell::RefCell<Option<Box<dyn Fn()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 pub struct LibraryService {
     root: PathBuf,
 }
@@ -241,24 +248,36 @@ impl LibraryService {
         file_name: Option<String>,
     ) -> AppResult<PdfJoin> {
         if !is_pdf_file(pdf) {
-            return Err(AppError::invalid("This file is not a PDF"));
+            return Err(AppError::invalid("This file is not a PDF."));
         }
-        let mut paper = self.paper(citekey)?;
-        if paper.primary_pdf().is_some() {
-            return Ok(PdfJoin::AlreadyHasPdf);
-        }
+        // Hash, copy and inspect the PDF first; the paper is only read and saved inside
+        // `update` so edits made while the file is being stored are kept.
         let sha = self.store_pdf(pdf)?;
         let pages = pdf::PdfEngine::global().info(&self.pdf_path(&sha)).map(|i| i.page_count).unwrap_or(0);
-        paper.attachments.push(Attachment {
-            sha: sha.clone(),
-            pages,
-            primary: true,
-            source_url,
-            file_name: file_name.filter(|n| !n.trim().is_empty()).or_else(|| Some(file_name_of(pdf))),
-            ..Default::default()
+        #[cfg(test)]
+        AFTER_PDF_STORED.with(|hook| {
+            if let Some(hook) = hook.borrow().as_ref() {
+                hook();
+            }
         });
-        self.save(&paper)?;
-        Ok(PdfJoin::Added { sha })
+        let file_name = file_name.filter(|n| !n.trim().is_empty()).or_else(|| Some(file_name_of(pdf)));
+        let mut join = PdfJoin::AlreadyHasPdf;
+        self.update(citekey, |paper| {
+            if paper.primary_pdf().is_some() {
+                return Ok(());
+            }
+            paper.attachments.push(Attachment {
+                sha: sha.clone(),
+                pages,
+                primary: true,
+                source_url: source_url.clone(),
+                file_name: file_name.clone(),
+                ..Default::default()
+            });
+            join = PdfJoin::Added { sha: sha.clone() };
+            Ok(())
+        })?;
+        Ok(join)
     }
 
     /// Existing paper with this DOI / arXiv id / PDF sha16, if any (dedupe before resolving).
