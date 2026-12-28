@@ -81,6 +81,25 @@ fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 
+enum RequestRead {
+    Ok(InboxRequest),
+    Missing,
+    Invalid,
+    Io(io::Error),
+}
+
+fn read_request(path: &Path) -> RequestRead {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return RequestRead::Missing,
+        Err(e) => return RequestRead::Io(e),
+    };
+    match serde_json::from_slice::<InboxRequest>(&bytes) {
+        Ok(request) => RequestRead::Ok(request),
+        Err(_) => RequestRead::Invalid,
+    }
+}
+
 fn write<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -231,24 +250,45 @@ impl Inbox {
         unreachable!("the loop returns")
     }
 
-    /// Requests in the order they arrived. Unreadable ones are removed.
+    /// Requests in the order they arrived. Invalid JSON and folders without
+    /// `request.json` are removed; a temporary I/O error keeps the folder for a later try.
     pub fn waiting(&self) -> Vec<Waiting> {
+        self.waiting_with_retry().0
+    }
+
+    /// Like [`Inbox::waiting`], plus whether an I/O error kept at least one folder for
+    /// another try (the worker should wake again without waiting for a new event).
+    pub fn waiting_with_retry(&self) -> (Vec<Waiting>, bool) {
         let mut out: Vec<Waiting> = Vec::new();
+        let mut retry = false;
         for e in std::fs::read_dir(self.folder()).into_iter().flatten().flatten() {
             let (dir, id) = (e.path(), e.file_name().to_string_lossy().into_owned());
-            match read::<InboxRequest>(&dir.join("request.json")).filter(|_| is_item_id(&id)) {
-                Some(request) => {
+            if !is_item_id(&id) {
+                tracing::warn!(request = %id, "unreadable request from the browser removed");
+                let _ = if dir.is_dir() { fsutil::remove_dir_all(&dir) } else { std::fs::remove_file(&dir) };
+                continue;
+            }
+            match read_request(&dir.join("request.json")) {
+                RequestRead::Ok(request) => {
                     let pdf = Some(dir.join("paper.pdf")).filter(|p| p.is_file());
                     out.push(Waiting { id, request, pdf });
                 }
-                None => {
-                    tracing::warn!(request = %id, "unreadable request from the browser removed");
+                RequestRead::Missing => {
+                    tracing::warn!(request = %id, "request without request.json removed");
                     let _ = if dir.is_dir() { fsutil::remove_dir_all(&dir) } else { std::fs::remove_file(&dir) };
+                }
+                RequestRead::Invalid => {
+                    tracing::warn!(request = %id, "request with invalid JSON removed");
+                    let _ = if dir.is_dir() { fsutil::remove_dir_all(&dir) } else { std::fs::remove_file(&dir) };
+                }
+                RequestRead::Io(error) => {
+                    retry = true;
+                    tracing::warn!(request = %id, error = %error, "browser request could not be read now; keeping it");
                 }
             }
         }
         out.sort_by(|a, b| a.id.cmp(&b.id));
-        out
+        (out, retry)
     }
 
     /// Write the item's state. Call it before [`Inbox::finish`]: a crash in between repeats the request.
@@ -359,6 +399,43 @@ mod tests {
         let held = t.join().unwrap().expect("retry after the helper's look succeeds");
         assert!(inbox.app_running());
         drop(held);
+    }
+
+    #[test]
+    fn waiting_keeps_io_errors_and_removes_missing_or_invalid_requests() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        std::fs::create_dir_all(inbox.folder()).unwrap();
+        let missing = inbox.folder().join(ulid::Ulid::new().to_string());
+        std::fs::create_dir_all(&missing).unwrap();
+        let invalid = inbox.folder().join(ulid::Ulid::new().to_string());
+        std::fs::create_dir_all(&invalid).unwrap();
+        std::fs::write(invalid.join("request.json"), b"{not json").unwrap();
+
+        // A directory named request.json gives a real I/O error (not NotFound, not bad JSON).
+        let stuck = inbox.folder().join(ulid::Ulid::new().to_string());
+        std::fs::create_dir_all(stuck.join("request.json")).unwrap();
+        let valid = inbox.folder().join(ulid::Ulid::new().to_string());
+        std::fs::create_dir_all(&valid).unwrap();
+        std::fs::write(valid.join("request.json"), serde_json::to_vec(&InboxRequest::Show { item: None }).unwrap())
+            .unwrap();
+
+        let (waiting, retry) = inbox.waiting_with_retry();
+        assert_eq!(waiting.len(), 1, "the valid request still arrives");
+        assert!(retry, "an I/O error asks for another try");
+        assert!(!missing.exists(), "missing request.json removed");
+        assert!(!invalid.exists(), "invalid JSON removed");
+        assert!(stuck.join("request.json").is_dir(), "I/O error folder kept");
+
+        std::fs::remove_dir(stuck.join("request.json")).unwrap();
+        std::fs::write(
+            stuck.join("request.json"),
+            serde_json::to_vec(&InboxRequest::Undo { item: ulid::Ulid::new().to_string() }).unwrap(),
+        )
+        .unwrap();
+        let (waiting, retry) = inbox.waiting_with_retry();
+        assert_eq!(waiting.len(), 2, "the kept folder is read on the next try");
+        assert!(!retry);
     }
 
     #[test]

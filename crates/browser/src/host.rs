@@ -26,7 +26,7 @@ use crate::protocol::{
 /// Largest incoming frame (length prefix + JSON). A PDF piece is 256 KB before base64.
 pub const MAX_MESSAGE: usize = 1024 * 1024;
 pub const MAX_VERSION: usize = 64;
-pub const MAX_PASTED: usize = 64 * 1024;
+pub const MAX_PASTED: usize = 512 * 1024;
 pub const MAX_TITLE: usize = 2 * 1024;
 pub const MAX_URL: usize = 4 * 1024;
 pub const MAX_AUTHOR: usize = 512;
@@ -207,7 +207,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                 Ok(value) => value,
                 Err(e) => {
                     tracing::warn!(error = %e, "browser helper: bad message");
-                    self.out.send(&reply(0, failure_body(Failure::bad("Bad message"))))?;
+                    self.out.send(&reply(0, failure_body(Failure::bad("Bad message."))))?;
                     continue;
                 }
             };
@@ -217,7 +217,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
             {
                 self.out.send(&reply(
                     seq,
-                    failure_body(Failure::new(ErrorCode::WrongVersion, "Restart your browser to finish the update")),
+                    failure_body(Failure::new(ErrorCode::WrongVersion, "Restart your browser to finish the update.")),
                 ))?;
                 continue;
             }
@@ -225,7 +225,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                 Ok(request) => request,
                 Err(e) => {
                     tracing::warn!(error = %e, "browser helper: bad message");
-                    self.out.send(&reply(seq, failure_body(Failure::bad("Bad message"))))?;
+                    self.out.send(&reply(seq, failure_body(Failure::bad("Bad message."))))?;
                     continue;
                 }
             };
@@ -233,7 +233,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
             match request.body {
                 RequestBody::Hello { browser, extension_version } => {
                     if extension_version.is_empty() || extension_version.len() > MAX_VERSION {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid extension version"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid extension version."))))?;
                         continue;
                     }
                     let version = extension_version_for(&self.host.data, browser, &self.host.extension_version);
@@ -243,7 +243,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                             tracing::warn!(error = %e, "browser helper: could not write seen");
                             self.out.send(&reply(
                                 seq,
-                                failure_body(Failure::internal("Could not write handover folder")),
+                                failure_body(Failure::internal("Could not write handover folder.")),
                             ))?;
                             continue;
                         }
@@ -267,8 +267,8 @@ impl<W: Write + Send + 'static> Runtime<W> {
                     }
                 },
                 RequestBody::Save(save) => {
-                    let save = *save;
-                    if let Err(failure) = validate_save(&save, &self.uploads) {
+                    let mut save = *save;
+                    if let Err(failure) = validate_save(&mut save, &self.uploads) {
                         self.out.send(&reply(seq, failure_body(failure)))?;
                         continue;
                     }
@@ -283,7 +283,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                 }
                 RequestBody::Status { item } => {
                     if !inbox::is_item_id(&item) {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id."))))?;
                         continue;
                     }
                     let result = self.inbox.result(&item);
@@ -308,31 +308,31 @@ impl<W: Write + Send + 'static> Runtime<W> {
                         Some(state) => self.out.send(&reply(seq, ReplyBody::Item(state)))?,
                         None => self.out.send(&reply(
                             seq,
-                            failure_body(Failure::new(ErrorCode::UnknownItem, "No request for this item")),
+                            failure_body(Failure::new(ErrorCode::UnknownItem, "No request for this item.")),
                         ))?,
                     }
                 }
                 RequestBody::Undo { item } => {
                     if !inbox::is_item_id(&item) {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id."))))?;
                         continue;
                     }
                     self.submit_and_watch(seq, item.clone(), InboxRequest::Undo { item }, None)?;
                 }
                 RequestBody::Move { item, project } => {
                     if !inbox::is_item_id(&item) {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id."))))?;
                         continue;
                     }
                     if project.len() > MAX_PROJECT {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Project id is too long"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Project id is too long."))))?;
                         continue;
                     }
                     self.submit_and_watch(seq, item.clone(), InboxRequest::Move { item, project }, None)?;
                 }
                 RequestBody::Show { item } => {
                     if item.as_deref().is_some_and(|id| !inbox::is_item_id(id)) {
-                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id"))))?;
+                        self.out.send(&reply(seq, failure_body(Failure::bad("Invalid item id."))))?;
                         continue;
                     }
                     let was_running = self.inbox.app_running();
@@ -343,7 +343,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                                 tracing::warn!(error = %e, "browser helper: could not start the app");
                                 self.out.send(&reply(
                                     seq,
-                                    failure_body(Failure::internal("Could not open Paper Writer")),
+                                    failure_body(Failure::internal("Could not open Paper Writer.")),
                                 ))?;
                             }
                         },
@@ -351,7 +351,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                             tracing::warn!(error = %e, "browser helper: submit failed");
                             self.out.send(&reply(
                                 seq,
-                                failure_body(Failure::internal("Could not hand the request over")),
+                                failure_body(Failure::internal("Could not hand the request over.")),
                             ))?;
                         }
                     }
@@ -394,7 +394,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
                         Err(e) => {
                             tracing::warn!(error = %e, "browser helper: could not start the result watcher");
                             self.out
-                                .send(&reply(seq, failure_body(Failure::internal("Could not watch the result"))))?;
+                                .send(&reply(seq, failure_body(Failure::internal("Could not watch the result."))))?;
                         }
                     }
                 } else {
@@ -404,7 +404,7 @@ impl<W: Write + Send + 'static> Runtime<W> {
             }
             Err(e) => {
                 tracing::warn!(error = %e, "browser helper: submit failed");
-                self.out.send(&reply(seq, failure_body(Failure::internal("Could not hand the request over"))))?;
+                self.out.send(&reply(seq, failure_body(Failure::internal("Could not hand the request over."))))?;
             }
         }
         Ok(())
@@ -442,8 +442,10 @@ fn watch<W: Write + Send + 'static>(job: WatchJob<W>) {
         }
         if cancel.load(Ordering::SeqCst) {
             // A newer request replaced this watcher: still give this seq its last answer.
+            // A final result only counts when this request has left the inbox.
+            let own_left = !inbox.has_request(&request_id);
             let state = match inbox.result(&item) {
-                Some(state) if matches!(state.phase, Phase::Done | Phase::Failed | Phase::Waiting) => state,
+                Some(state) if own_left && matches!(state.phase, Phase::Done | Phase::Failed | Phase::Waiting) => state,
                 _ => waiting_state(&inbox, &item, &request),
             };
             let _ = out.send(&reply(seq, ReplyBody::Item(state)));
@@ -457,12 +459,16 @@ fn watch<W: Write + Send + 'static>(job: WatchJob<W>) {
             && Some(current) != baseline.as_ref()
             && let Some(state) = inbox.result(&item)
         {
-            baseline = bytes.clone();
             let terminal = matches!(state.phase, Phase::Done | Phase::Failed | Phase::Waiting);
-            let _ = out.send(&reply(seq, ReplyBody::Item(state)));
-            sent = true;
-            if terminal {
-                return;
+            // A final result from another request must not be taken as this request's
+            // answer while this request still waits in the inbox.
+            if !terminal || !present {
+                baseline = bytes.clone();
+                let _ = out.send(&reply(seq, ReplyBody::Item(state)));
+                sent = true;
+                if terminal {
+                    return;
+                }
             }
         }
         if !present {
@@ -605,51 +611,51 @@ impl Uploads {
 
     fn piece(&mut self, inbox: &Inbox, item: &str, n: u32, data: &str) -> Result<(), Failure> {
         if !inbox::is_item_id(item) {
-            return Err(Failure::bad("Invalid item id"));
+            return Err(Failure::bad("Invalid item id."));
         }
         if n == 0 {
             self.discard(item);
             let decoded = self.decode_piece(data)?;
             if decoded.is_empty() {
-                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
+                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF."));
             }
             let header = has_pdf_header(&decoded);
             if !header && decoded.len() >= PDF_HEADER_WINDOW {
-                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
+                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF."));
             }
             let dir = inbox.stage().map_err(|e| {
                 tracing::warn!(error = %e, "browser helper: could not stage");
-                Failure::internal("Could not save the PDF")
+                Failure::internal("Could not save the PDF.")
             })?;
             if let Err(e) = std::fs::write(dir.join("paper.pdf"), &decoded) {
                 let _ = tw_core::fsutil::remove_dir_all(&dir);
                 tracing::warn!(error = %e, "browser helper: could not write piece");
-                return Err(Failure::internal("Could not save the PDF"));
+                return Err(Failure::internal("Could not save the PDF."));
             }
             let bytes = decoded.len() as u64;
             self.map.insert(item.to_string(), Upload { dir, next_n: 1, bytes, header });
             return Ok(());
         }
         let (expected, current_bytes) =
-            self.map.get(item).map(|u| (u.next_n, u.bytes)).ok_or_else(|| Failure::bad("PDF piece out of order"))?;
+            self.map.get(item).map(|u| (u.next_n, u.bytes)).ok_or_else(|| Failure::bad("PDF piece out of order."))?;
         if n != expected {
-            return Err(Failure::bad("PDF piece out of order"));
+            return Err(Failure::bad("PDF piece out of order."));
         }
         let decoded = self.decode_piece(data)?;
         let total = current_bytes.saturating_add(decoded.len() as u64);
         if total > self.max_pdf {
             self.discard(item);
-            return Err(Failure::too_large("PDF is too large"));
+            return Err(Failure::too_large("PDF is too large."));
         }
         let dir = self.map.get(item).map(|u| u.dir.clone()).expect("upload exists");
         let mut file = std::fs::OpenOptions::new().append(true).open(dir.join("paper.pdf")).map_err(|e| {
             tracing::warn!(error = %e, "browser helper: could not open piece");
-            Failure::internal("Could not save the PDF")
+            Failure::internal("Could not save the PDF.")
         })?;
         if let Err(e) = file.write_all(&decoded) {
             self.discard(item);
             tracing::warn!(error = %e, "browser helper: could not append piece");
-            return Err(Failure::internal("Could not save the PDF"));
+            return Err(Failure::internal("Could not save the PDF."));
         }
         drop(file);
         let mut header = self.map.get(item).is_some_and(|u| u.header);
@@ -657,17 +663,17 @@ impl Uploads {
             let found = file_has_pdf_header(&dir.join("paper.pdf"), total).map_err(|e| {
                 self.discard(item);
                 tracing::warn!(error = %e, "browser helper: could not check PDF header");
-                Failure::internal("Could not save the PDF")
+                Failure::internal("Could not save the PDF.")
             })?;
             if found {
                 header = true;
             } else if total >= PDF_HEADER_WINDOW as u64 {
                 self.discard(item);
-                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF"));
+                return Err(Failure::new(ErrorCode::NotAPdf, "This is not a PDF."));
             }
         }
         if let Some(upload) = self.map.get_mut(item) {
-            upload.next_n = expected.checked_add(1).ok_or_else(|| Failure::bad("Too many PDF pieces"))?;
+            upload.next_n = expected.checked_add(1).ok_or_else(|| Failure::bad("Too many PDF pieces."))?;
             upload.bytes = total;
             upload.header = header;
         }
@@ -677,12 +683,12 @@ impl Uploads {
     fn decode_piece(&self, data: &str) -> Result<Vec<u8>, Failure> {
         let max_b64 = self.max_piece.div_ceil(3) * 4;
         if data.len() > max_b64 {
-            return Err(Failure::too_large("PDF piece is too large"));
+            return Err(Failure::too_large("PDF piece is too large."));
         }
         let decoded =
-            base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| Failure::bad("Invalid PDF piece"))?;
+            base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| Failure::bad("Invalid PDF piece."))?;
         if decoded.len() > self.max_piece {
-            return Err(Failure::too_large("PDF piece is too large"));
+            return Err(Failure::too_large("PDF piece is too large."));
         }
         Ok(decoded)
     }
@@ -717,40 +723,26 @@ impl Drop for Uploads {
     }
 }
 
-fn validate_save(save: &SaveRequest, uploads: &Uploads) -> Result<(), Failure> {
+fn validate_save(save: &mut SaveRequest, uploads: &Uploads) -> Result<(), Failure> {
     if !inbox::is_item_id(&save.item) {
-        return Err(Failure::bad("Invalid item id"));
+        return Err(Failure::bad("Invalid item id."));
     }
     check_opt("Project id", &save.project, MAX_PROJECT)?;
     check_opt("Pasted text", &save.pasted, MAX_PASTED)?;
-    if let Some(page) = &save.page {
-        check_str("Page address", &page.url, MAX_URL)?;
-        check_opt("Title", &page.title, MAX_TITLE)?;
-        if page.authors.len() > MAX_AUTHORS {
-            return Err(Failure::bad("Too many authors"));
-        }
-        for author in &page.authors {
-            check_str("Author", author, MAX_AUTHOR)?;
-        }
-        check_opt("DOI", &page.doi, MAX_DOI)?;
-        check_opt("arXiv id", &page.arxiv, MAX_ARXIV)?;
-        check_opt("Venue", &page.venue, MAX_VENUE)?;
-    }
+    sanitize_page(save);
     if let Some(pdf) = &save.pdf {
-        check_opt("File name", &pdf.file_name, MAX_FILE_NAME)?;
-        check_opt("PDF address", &pdf.source_url, MAX_SOURCE_URL)?;
         if pdf.bytes as u64 > MAX_PDF {
-            return Err(Failure::too_large("PDF is too large"));
+            return Err(Failure::too_large("PDF is too large."));
         }
         if !uploads.pdf_ready(&save.item, pdf.bytes) {
-            return Err(Failure::bad("PDF pieces are missing or incomplete"));
+            return Err(Failure::bad("PDF pieces are missing or incomplete."));
         }
     }
     Ok(())
 }
 
 fn check_str(field: &str, value: &str, max: usize) -> Result<(), Failure> {
-    if value.len() > max { Err(Failure::bad(format!("{field} is too long"))) } else { Ok(()) }
+    if value.len() > max { Err(Failure::bad(format!("{field} is too long."))) } else { Ok(()) }
 }
 
 fn check_opt(field: &str, value: &Option<String>, max: usize) -> Result<(), Failure> {
@@ -758,6 +750,49 @@ fn check_opt(field: &str, value: &Option<String>, max: usize) -> Result<(), Fail
         Some(value) => check_str(field, value, max),
         None => Ok(()),
     }
+}
+
+/// Page content is hostile input from a website: cut it to the storage limits instead
+/// of refusing the whole save because a title, abstract or author list is too long.
+fn sanitize_page(save: &mut SaveRequest) {
+    if let Some(page) = &mut save.page {
+        page.url = clip(&page.url, MAX_URL);
+        if let Some(title) = &mut page.title {
+            *title = clip(title, MAX_TITLE);
+        }
+        page.authors.truncate(MAX_AUTHORS);
+        for author in &mut page.authors {
+            *author = clip(author, MAX_AUTHOR);
+        }
+        if let Some(doi) = &mut page.doi {
+            *doi = clip(doi, MAX_DOI);
+        }
+        if let Some(arxiv) = &mut page.arxiv {
+            *arxiv = clip(arxiv, MAX_ARXIV);
+        }
+        if let Some(venue) = &mut page.venue {
+            *venue = clip(venue, MAX_VENUE);
+        }
+    }
+    if let Some(pdf) = &mut save.pdf {
+        if let Some(file_name) = &mut pdf.file_name {
+            *file_name = clip(file_name, MAX_FILE_NAME);
+        }
+        if let Some(source_url) = &mut pdf.source_url {
+            *source_url = clip(source_url, MAX_SOURCE_URL);
+        }
+    }
+}
+
+fn clip(value: &str, max: usize) -> String {
+    if value.len() <= max {
+        return value.to_string();
+    }
+    let mut end = max;
+    while !value.is_char_boundary(end) {
+        end -= 1;
+    }
+    value[..end].to_string()
 }
 
 #[cfg(test)]
@@ -1173,105 +1208,141 @@ mod tests {
         push_save(2, &|s| s.project = Some(long(MAX_PROJECT + 1)));
         push_save(3, &|s| s.pasted = Some(long(MAX_PASTED + 1)));
         push_save(4, &|s| {
-            s.page = Some(PagePaper { url: long(MAX_URL + 1), ..Default::default() });
-        });
-        push_save(5, &|s| {
-            s.page = Some(PagePaper { title: Some(long(MAX_TITLE + 1)), ..Default::default() });
-        });
-        push_save(6, &|s| {
-            s.page = Some(PagePaper { authors: vec![long(MAX_AUTHOR + 1)], ..Default::default() });
-        });
-        push_save(7, &|s| {
-            s.page = Some(PagePaper { authors: vec!["A".into(); MAX_AUTHORS + 1], ..Default::default() });
-        });
-        push_save(8, &|s| {
-            s.page = Some(PagePaper { doi: Some(long(MAX_DOI + 1)), ..Default::default() });
-        });
-        push_save(9, &|s| {
-            s.page = Some(PagePaper { arxiv: Some(long(MAX_ARXIV + 1)), ..Default::default() });
-        });
-        push_save(10, &|s| {
-            s.page = Some(PagePaper { venue: Some(long(MAX_VENUE + 1)), ..Default::default() });
-        });
-        push_save(11, &|s| {
-            s.pdf = Some(PagePdf { file_name: Some(long(MAX_FILE_NAME + 1)), source_url: None, bytes: 1 });
-        });
-        push_save(12, &|s| {
-            s.pdf = Some(PagePdf { file_name: None, source_url: Some(long(MAX_SOURCE_URL + 1)), bytes: 1 });
-        });
-        push_save(13, &|s| {
             s.pdf = Some(PagePdf { file_name: None, source_url: None, bytes: 1 });
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 14,
+            seq: 5,
             body: RequestBody::Hello { browser: Some(BrowserId::Chrome), extension_version: long(MAX_VERSION + 1) },
         });
-        requests.push(Request { protocol: PROTOCOL, seq: 15, body: RequestBody::Status { item: "../evil".into() } });
-        requests.push(Request { protocol: PROTOCOL, seq: 16, body: RequestBody::Undo { item: "short".into() } });
+        requests.push(Request { protocol: PROTOCOL, seq: 6, body: RequestBody::Status { item: "../evil".into() } });
+        requests.push(Request { protocol: PROTOCOL, seq: 7, body: RequestBody::Undo { item: "short".into() } });
+        requests.push(Request { protocol: PROTOCOL, seq: 8, body: RequestBody::Show { item: Some("../evil".into()) } });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 17,
-            body: RequestBody::Show { item: Some("../evil".into()) },
-        });
-        requests.push(Request {
-            protocol: PROTOCOL,
-            seq: 18,
+            seq: 9,
             body: RequestBody::Move { item: item.clone(), project: long(MAX_PROJECT + 1) },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 19,
+            seq: 10,
             body: RequestBody::Move { item: "../evil".into(), project: "p".into() },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 20,
+            seq: 11,
             body: RequestBody::Piece { item: "../evil".into(), n: 0, data: encode_b64(b"%PDF-") },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 21,
+            seq: 12,
             body: RequestBody::Piece { item: item.clone(), n: 1, data: encode_b64(b"%PDF-") },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 22,
+            seq: 13,
             body: RequestBody::Piece { item: item.clone(), n: 0, data: "!!!!".into() },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 23,
+            seq: 14,
             body: RequestBody::Piece { item: item.clone(), n: 0, data: encode_b64(&vec![b'x'; PDF_HEADER_WINDOW]) },
         });
         requests.push(Request {
             protocol: PROTOCOL,
-            seq: 24,
+            seq: 15,
             body: RequestBody::Piece { item: item.clone(), n: 0, data: "A".repeat((MAX_PIECE.div_ceil(3) * 4) + 4) },
         });
-        requests.push(Request { protocol: PROTOCOL, seq: 25, body: RequestBody::Status { item: item.clone() } });
+        requests.push(Request { protocol: PROTOCOL, seq: 16, body: RequestBody::Status { item: item.clone() } });
 
         let input: Vec<u8> = requests.iter().flat_map(frame_request).collect();
         let (replies, result) = serve_bytes(dir.path(), &caller(), input);
         result.unwrap();
         assert_eq!(replies.len(), requests.len());
-        assert_eq!(error_code(&replies[0]), Some(ErrorCode::BadMessage), "path-like item");
-        for reply in &replies[1..12] {
-            assert_eq!(error_code(reply), Some(ErrorCode::BadMessage), "text limit at seq {}", reply.re);
+        for reply in &replies[0..13] {
+            assert_eq!(error_code(reply), Some(ErrorCode::BadMessage), "bad field at seq {}", reply.re);
         }
-        assert_eq!(error_code(&replies[12]), Some(ErrorCode::BadMessage), "pdf without pieces");
-        assert_eq!(error_code(&replies[13]), Some(ErrorCode::BadMessage), "extension version limit");
-        for reply in &replies[14..] {
+        for reply in &replies[13..] {
             let expected = match reply.re {
-                15..=22 => ErrorCode::BadMessage,
-                23 => ErrorCode::NotAPdf,
-                24 => ErrorCode::TooLarge,
-                25 => ErrorCode::UnknownItem,
+                14 => ErrorCode::NotAPdf,
+                15 => ErrorCode::TooLarge,
+                16 => ErrorCode::UnknownItem,
                 _ => panic!("unexpected seq {}", reply.re),
             };
             assert_eq!(error_code(reply), Some(expected), "seq {}", reply.re);
         }
         assert!(tree_entries(dir.path()).is_empty(), "nothing written: {:?}", tree_entries(dir.path()));
+    }
+
+    #[test]
+    fn long_page_fields_and_many_authors_are_cut_not_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let long = |n: usize| "x".repeat(n);
+        let item = item_id();
+        let mut save = save_request(&item);
+        let title = "é".repeat(MAX_TITLE);
+        save.page = Some(PagePaper {
+            url: format!("https://example.org/{}", long(MAX_URL + 20)),
+            title: Some(title.clone()),
+            authors: vec![long(MAX_AUTHOR + 50); MAX_AUTHORS + 7],
+            year: Some(2026),
+            doi: Some(long(MAX_DOI + 10)),
+            arxiv: Some(long(MAX_ARXIV + 10)),
+            venue: Some(long(MAX_VENUE + 10)),
+        });
+        let request = Request { protocol: PROTOCOL, seq: 1, body: RequestBody::Save(Box::new(save)) };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&request));
+        result.unwrap();
+        assert_eq!(item_phase(&replies[0]), Some(Phase::Waiting), "{replies:?}");
+        let inbox = Inbox::new(dir.path());
+        let waiting = inbox.waiting();
+        assert_eq!(waiting.len(), 1);
+        let InboxRequest::Save(saved) = &waiting[0].request else { panic!("save request") };
+        assert_eq!(saved.item, item);
+        let page = saved.page.as_ref().unwrap();
+        assert_eq!(page.url.len(), MAX_URL);
+        assert!(page.title.as_ref().unwrap().len() <= MAX_TITLE, "title cut at a char boundary");
+        assert!(page.title.as_ref().unwrap().chars().all(|c| c == 'é'));
+        assert_eq!(page.authors.len(), MAX_AUTHORS, "authors cut, not refused");
+        assert!(page.authors.iter().all(|a| a.len() <= MAX_AUTHOR));
+        assert_eq!(page.doi.as_ref().unwrap().len(), MAX_DOI);
+        assert_eq!(page.arxiv.as_ref().unwrap().len(), MAX_ARXIV);
+        assert_eq!(page.venue.as_ref().unwrap().len(), MAX_VENUE);
+
+        // A long abstract in pasted BibTeX fits too (above the old 64 KB limit).
+        let bib_item = item_id();
+        let abstract_text = "a".repeat(100_000);
+        let mut save = save_request(&bib_item);
+        save.pasted = Some(format!("@article{{big, title={{A Paper}}, abstract={{{abstract_text}}}}}"));
+        let request = Request { protocol: PROTOCOL, seq: 2, body: RequestBody::Save(Box::new(save)) };
+        let (replies, result) = serve_bytes(dir.path(), &caller(), frame_request(&request));
+        result.unwrap();
+        assert_eq!(item_phase(&replies[0]), Some(Phase::Waiting), "{replies:?}");
+        let waiting = inbox.waiting();
+        let found = waiting.iter().find(|w| w.request.item() == Some(bib_item.as_str())).unwrap();
+        let InboxRequest::Save(saved) = &found.request else { panic!("save request") };
+        assert!(saved.pasted.as_ref().unwrap().len() > 80_000, "long abstract kept");
+
+        // PDF display name and address are cut to their limits.
+        let pdf_item = item_id();
+        let mut input = frame_request(&piece(1, &pdf_item, 0, b"%PDF-1"));
+        let pdf = PagePdf {
+            file_name: Some(long(MAX_FILE_NAME + 40)),
+            source_url: Some(format!("https://example.org/{}", long(MAX_SOURCE_URL))),
+            bytes: 6,
+        };
+        let save = SaveRequest { item: pdf_item.clone(), project: None, page: None, pasted: None, pdf: Some(pdf) };
+        input.extend(frame_request(&Request { protocol: PROTOCOL, seq: 2, body: RequestBody::Save(Box::new(save)) }));
+        let (replies, result) = serve_bytes(dir.path(), &caller(), input);
+        result.unwrap();
+        assert!(matches!(replies[0].body, ReplyBody::Ok));
+        assert_eq!(item_phase(&replies[1]), Some(Phase::Waiting), "{replies:?}");
+        let waiting = inbox.waiting();
+        let found = waiting.iter().find(|w| w.request.item() == Some(pdf_item.as_str())).unwrap();
+        let InboxRequest::Save(saved) = &found.request else { panic!("save request") };
+        let pdf = saved.pdf.as_ref().unwrap();
+        assert_eq!(pdf.file_name.as_ref().unwrap().len(), MAX_FILE_NAME);
+        assert_eq!(pdf.source_url.as_ref().unwrap().len(), MAX_SOURCE_URL);
     }
 
     #[test]
@@ -1666,7 +1737,7 @@ mod tests {
     }
 
     #[test]
-    fn cancelled_watcher_sends_the_current_result_when_one_is_there() {
+    fn cancelled_watcher_does_not_take_a_done_result_while_its_request_waits() {
         let dir = tempfile::tempdir().unwrap();
         let inbox = Inbox::new(dir.path());
         let item = item_id();
@@ -1682,7 +1753,54 @@ mod tests {
         client.send(&save(2, &item));
         let reply = client.expect(Duration::from_secs(2));
         assert_eq!(reply.re, 1);
-        assert_eq!(item_phase(&reply), Some(Phase::Done), "current item state answers the old seq");
+        assert_eq!(item_phase(&reply), Some(Phase::Waiting), "its own request still waits, so not Done");
+        drop(running);
+        client.close().unwrap();
+    }
+
+    #[test]
+    fn watcher_does_not_take_another_requests_done_result_while_it_waits() {
+        let dir = tempfile::tempdir().unwrap();
+        let inbox = Inbox::new(dir.path());
+        let item = item_id();
+        let running = inbox.hold().unwrap();
+        let mut client = Client::spawn(dir.path(), host_for(dir.path()), &caller());
+        client.send(&save(1, &item));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().is_empty() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let save_id = inbox.waiting()[0].id.clone();
+        client.send(&Request { protocol: PROTOCOL, seq: 2, body: RequestBody::Undo { item: item.clone() } });
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while inbox.waiting().len() < 2 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let undo_id = inbox.waiting().iter().find(|w| w.id != save_id).unwrap().id.clone();
+
+        // The Save finishes while the Undo request still waits in the inbox.
+        let mut added = ItemState::new(&item, Phase::Done);
+        added.outcome = Some(Outcome::Added);
+        inbox.write_result(&added).unwrap();
+        inbox.finish(&save_id).unwrap();
+        let save_reply = client.expect(Duration::from_secs(2));
+        assert_eq!(save_reply.re, 1);
+        assert_eq!(item_phase(&save_reply), Some(Phase::Done));
+        assert_eq!(item_state(&save_reply).unwrap().outcome, Some(Outcome::Added));
+        assert!(
+            client.next(Duration::from_millis(450)).is_none(),
+            "the waiting Undo must not take the Save's done/added as its answer"
+        );
+
+        // Now Undo finishes and its request leaves the inbox: that answer is its own.
+        let mut undone = ItemState::new(&item, Phase::Done);
+        undone.outcome = Some(Outcome::Undone);
+        inbox.write_result(&undone).unwrap();
+        inbox.finish(&undo_id).unwrap();
+        let undo_reply = client.expect(Duration::from_secs(2));
+        assert_eq!(undo_reply.re, 2);
+        assert_eq!(item_phase(&undo_reply), Some(Phase::Done));
+        assert_eq!(item_state(&undo_reply).unwrap().outcome, Some(Outcome::Undone));
         drop(running);
         client.close().unwrap();
     }
