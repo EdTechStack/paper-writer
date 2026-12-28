@@ -52,6 +52,7 @@ pub const MENU_ITEM_IDS: &[&str] = &[
     "go.history",
     "go.export",
     "go.all-projects",
+    "window.close",
     "help.open",
     "help.typst-basics",
     "help.latex-basics",
@@ -92,6 +93,7 @@ pub const STANDARD_KEYS: &[(&str, &str)] = &[
     ("go.history", "mod+7"),
     ("go.export", "mod+8"),
     ("go.all-projects", "mod+shift+p"),
+    ("window.close", "mod+w"),
     ("help.shortcuts", "mod+alt+k"),
 ];
 
@@ -298,7 +300,9 @@ fn build_with_keys<R: Runtime>(
             &item("export.pdf", "Export PDF…")?,
             &PredefinedMenuItem::separator(app)?,
             // Issue 2b: no editor tabs any more, so ⌘W closes the window again.
-            &PredefinedMenuItem::close_window(app, None)?,
+            // Issue 13: a normal menu item, so the user's own key replaces ⌘W (the predefined
+            // Close Window item keeps ⌘W and would close the window anyway).
+            &item("window.close", "Close Window")?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -460,6 +464,25 @@ mod tests {
         assert_eq!(keys.get("version.save").unwrap(), &None);
         assert_eq!(keys.get("project.open").unwrap(), &None, "not in the list = no key");
         assert!(!keys.contains_key("not.a.menu.item"));
+    }
+
+    #[test]
+    fn window_close_is_a_changeable_menu_item() {
+        assert!(MENU_ITEM_IDS.contains(&"window.close"));
+        let initial = initial_menu_keys(&ShortcutTable::new());
+        assert_eq!(initial.get("window.close").and_then(|v| v.as_deref()), Some("Cmd+KeyW"));
+        let update = parse_menu_shortcuts(&[
+            MenuShortcut { id: "window.close".into(), keys: Some("mod+alt+w".into()) },
+            MenuShortcut { id: "go.library".into(), keys: Some("mod+1".into()) },
+        ]);
+        assert_eq!(update.keys.get("window.close").and_then(|v| v.as_deref()), Some("Cmd+Alt+KeyW"));
+        let cleared = parse_menu_shortcuts(&[MenuShortcut { id: "window.close".into(), keys: None }]);
+        assert_eq!(cleared.keys.get("window.close"), Some(&None));
+        // The menu builds it as a command item (menu://action id window.close), not a predefined
+        // system Close Window item that would still answer to ⌘W.
+        let source = include_str!("menu.rs");
+        assert!(source.contains("item(\"window.close\", \"Close Window\")"));
+        assert!(!source.contains(&["PredefinedMenuItem::", "close_window"].concat()));
     }
 
     #[test]
