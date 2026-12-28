@@ -209,13 +209,16 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
               )}
             </Show>
           </span>
-          <Button
-            icon={runningCount(props.projectId) > 0 ? <Spinner size={12} tone="onAccent" /> : <ExportSmall />}
-            disabled={!selected() || !!blocked(selected())}
-            onClick={exportNow}
-          >
-            {exportLabel(selected()?.format)}
-          </Button>
+          <span class={s.actionEnd}>
+            <Button
+              icon={runningCount(props.projectId) > 0 ? <Spinner size={12} tone="onAccent" /> : <ExportSmall />}
+              disabled={!selected() || !!blocked(selected())}
+              onClick={exportNow}
+            >
+              {exportLabel(selected()?.format)}
+            </Button>
+            <Show when={SHORTCUTS["export.pdf"]}>{(key) => <span class={s.shortcutKey}>{key()}</span>}</Show>
+          </span>
         </div>
       </section>
 
@@ -230,7 +233,6 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
             action={
               <span class={s.emptyAction}>
                 <Button onClick={() => dispatch("export.pdf")}>{t("states.write.exportPdfEllipsis")}</Button>
-                <Show when={SHORTCUTS["export.pdf"]}>{(key) => <span class={s.emptyShortcut}>{key()}</span>}</Show>
               </span>
             }
           />
