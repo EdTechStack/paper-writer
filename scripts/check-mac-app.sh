@@ -20,7 +20,8 @@ PY
 )"
 got="$(python3 - "$manifest" <<'PY'
 import json, sys
-print(json.load(open(sys.argv[1])).get("version", ""))
+data = json.load(open(sys.argv[1]))
+print(data.get("version_name") or data.get("version", ""))
 PY
 )"
 if [ "$got" != "$want" ]; then

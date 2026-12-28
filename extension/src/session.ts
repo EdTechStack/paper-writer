@@ -32,6 +32,20 @@ import {
 } from "./pdf";
 import type { ItemState, PanelProject, PagePaper, SaveRequest } from "./protocol";
 import { makeUlid } from "./ulid";
+import {
+  MAX_ARXIV_BYTES,
+  MAX_AUTHORS,
+  MAX_AUTHOR_BYTES,
+  MAX_DOI_BYTES,
+  MAX_FILE_NAME_BYTES,
+  MAX_PASTED_BYTES,
+  MAX_SOURCE_URL_BYTES,
+  MAX_TITLE_BYTES,
+  MAX_URL_BYTES,
+  MAX_VENUE_BYTES,
+  clipUtf8,
+} from "./limits";
+import { manifestVersion } from "./version";
 
 export interface Session extends PanelSession {
   /** Resolves when starting up (hello and the first look) is done. */
@@ -86,7 +100,6 @@ interface Paper {
   undoRequested: boolean;
   moveTo: string | null;
   moveAfterSave: string | null;
-  refreshRequested: boolean;
   pdfProgress: PdfProgress | null;
   pdfProgressPending: PdfProgress | null;
   progressTimes: number[];
@@ -108,8 +121,17 @@ interface StoredArticle {
   item?: unknown;
 }
 
+/** Drop a plain in-page hash (`#sec3`); keep hash routes (`#/…`, `#!…`). */
+function articleUrl(url: string): string {
+  const hash = url.indexOf("#");
+  if (hash < 0) return url;
+  const fragment = url.slice(hash + 1);
+  if (fragment.startsWith("/") || fragment.startsWith("!")) return url;
+  return url.slice(0, hash);
+}
+
 function pageKey(url: string): string {
-  return `page:${url}`;
+  return `page:${articleUrl(url)}`;
 }
 
 function isItemState(value: unknown): value is ItemState {
@@ -209,6 +231,7 @@ class SessionImpl implements Session {
   private _app: AppLink = "connecting";
   private _projects: PanelProject[] = [];
   private _project: string | null = null;
+  private projectPicked = false;
   private _fieldError: string | null = null;
   private snapshot: PanelState;
 
@@ -231,7 +254,9 @@ class SessionImpl implements Session {
       this.resolveStorageLoaded = resolve;
     });
     const extensionVersion =
-      typeof api.runtime.getManifest === "function" ? api.runtime.getManifest().version : "0.0.0";
+      typeof api.runtime.getManifest === "function"
+        ? manifestVersion(api.runtime.getManifest())
+        : "0.0.0";
     this.helper =
       options.helper ??
       new HelperClient({
@@ -363,7 +388,10 @@ class SessionImpl implements Session {
       const stored = await this.api.storage.session
         .get(["article", "click", "project"])
         .catch((): Record<string, unknown> => ({}));
-      if (typeof stored.project === "string") this._project = stored.project;
+      if (typeof stored.project === "string") {
+        this._project = stored.project;
+        this.projectPicked = true;
+      }
       if (stored.article && typeof stored.article === "object") {
         this.restoreArticle(stored.article as StoredArticle);
       }
@@ -383,8 +411,7 @@ class SessionImpl implements Session {
       if (this.article) {
         const paper = this.papers.get(this.article.key);
         if (paper && paper.id && paper.item) {
-          paper.refreshRequested = true;
-          this.kick(paper);
+          void this.launch(() => this.refreshPaperStatus(paper));
         }
       }
       this.resolveStorageLoaded();
@@ -397,9 +424,10 @@ class SessionImpl implements Session {
   private restoreArticle(raw: StoredArticle): void {
     if (typeof raw.url !== "string" || !isPageData(raw.page)) return;
     const page = raw.page;
-    const key = pageKey(raw.url);
+    const url = articleUrl(raw.url);
+    const key = pageKey(url);
     const paper = this.getOrCreatePaper(key);
-    paper.url = raw.url;
+    paper.url = url;
     paper.page = page;
     paper.displayTitle = page.title;
     paper.pageTabId = typeof raw.tabId === "number" ? raw.tabId : null;
@@ -420,7 +448,7 @@ class SessionImpl implements Session {
     }
     this.article = {
       key,
-      url: raw.url,
+      url,
       tabId: typeof raw.tabId === "number" ? raw.tabId : null,
       page,
     };
@@ -524,7 +552,12 @@ class SessionImpl implements Session {
     this._projects = Array.isArray(hello.projects)
       ? hello.projects.map((project) => ({ id: project.id, title: project.title }))
       : [];
-    if (this._project === null || !this._projects.some((project) => project.id === this._project)) {
+    const pickedStillThere =
+      this.projectPicked &&
+      this._project !== null &&
+      this._projects.some((project) => project.id === this._project);
+    if (!pickedStillThere) {
+      this.projectPicked = false;
       this._project = hello.project ?? null;
     }
     if (hello.protocol !== PROTOCOL) this._app = "wrong-version";
@@ -542,14 +575,8 @@ class SessionImpl implements Session {
       const hello = await this.helper.refresh();
       this.applyHello(hello);
       const paper = this.currentPaper();
-      if (paper && paper.id && paper.item?.phase === "waiting") {
-        try {
-          const item = await this.helper.status(paper.id);
-          this.applyStatus(paper, item);
-          this.publish();
-        } catch {
-          // keep the waiting state until the next refresh
-        }
+      if (paper && this.itemNeedsStatus(paper)) {
+        await this.refreshPaperStatus(paper);
       }
     } catch (error) {
       this._app = isWrongVersion(error) ? "wrong-version" : "not-found";
@@ -557,10 +584,27 @@ class SessionImpl implements Session {
     }
   }
 
+  /** Only asks status; it never starts a save. */
+  private async refreshPaperStatus(paper: Paper): Promise<void> {
+    if (!paper.id || paper.saving) return;
+    try {
+      const item = await this.helper.status(paper.id);
+      if (paper.saving) return;
+      this.applyStatus(paper, item);
+      this.publish();
+    } catch {
+      // keep the restored state until the next refresh
+    }
+  }
+
+  private itemNeedsStatus(paper: Paper): boolean {
+    if (paper.error || paper.saving || !paper.id) return false;
+    return paper.item?.phase === "waiting" || paper.item?.phase === "working";
+  }
+
   private currentWaiting(): boolean {
     const paper = this.currentPaper();
-    if (!paper) return false;
-    return !paper.error && !paper.saving && paper.item?.phase === "waiting";
+    return !!paper && this.itemNeedsStatus(paper);
   }
 
   private syncRefreshTimer(): void {
@@ -612,7 +656,6 @@ class SessionImpl implements Session {
       undoRequested: false,
       moveTo: null,
       moveAfterSave: null,
-      refreshRequested: false,
       pdfProgress: null,
       pdfProgressPending: null,
       progressTimes: [],
@@ -646,7 +689,10 @@ class SessionImpl implements Session {
   }
 
   private persist(): void {
-    const data: Record<string, unknown> = { project: this._project, article: null };
+    const data: Record<string, unknown> = {
+      project: this.projectPicked ? this._project : null,
+      article: null,
+    };
     if (this.article) {
       const paper = this.papers.get(this.article.key);
       data.article = {
@@ -806,6 +852,7 @@ class SessionImpl implements Session {
       this.now() - this.pendingSave.at <= PENDING_SAVE_MS;
     const effectiveSave = save || pendingMatches;
     const url = page?.href || tab.url || "";
+    const pageAddress = articleUrl(url);
     const pdfTab = page?.type === "application/pdf" || (!page && looksLikePdfUrl(tab.url ?? url));
     const attemptKey = `${tab.id}:${url}`;
 
@@ -881,14 +928,14 @@ class SessionImpl implements Session {
 
     if (page && isPaperPage(page)) {
       this.retried.delete(attemptKey);
-      const key = pageKey(url);
+      const key = pageKey(pageAddress);
       const paper = this.getOrCreatePaper(key);
-      paper.url = url;
+      paper.url = pageAddress;
       paper.page = page;
       paper.displayTitle = page.title;
       paper.pageTabId = tab.id;
       if (paper.openPdf && paper.openPdf.tabId === tab.id) paper.openPdf = null;
-      this.article = { key, url, tabId: tab.id, page };
+      this.article = { key, url: pageAddress, tabId: tab.id, page };
       this.currentKey = key;
       this.mode = "page";
       this.currentJoined = false;
@@ -900,7 +947,11 @@ class SessionImpl implements Session {
       return;
     }
 
-    if (this.article && this.article.tabId === tab.id && this.article.url !== (tab.url ?? url)) {
+    if (
+      this.article &&
+      this.article.tabId === tab.id &&
+      this.article.url !== articleUrl(tab.url ?? url)
+    ) {
       this.article.tabId = null;
     }
     this.currentKey = null;
@@ -1029,16 +1080,6 @@ class SessionImpl implements Session {
   }
 
   private async step(paper: Paper): Promise<boolean> {
-    if (paper.refreshRequested && paper.id) {
-      paper.refreshRequested = false;
-      try {
-        const item = await this.helper.status(paper.id);
-        this.applyStatus(paper, item);
-      } catch {
-        // keep the restored state if the helper is not there right now
-      }
-      return true;
-    }
     if (paper.undoRequested && paper.id) {
       const item = await this.helper.undo(paper.id);
       paper.undoRequested = false;
@@ -1079,14 +1120,18 @@ class SessionImpl implements Session {
   private toPagePaper(paper: Paper): PagePaper | null {
     const page = paper.page;
     if (!page) return null;
+    const clip = (value: string | null, maxBytes: number): string | null =>
+      value === null ? null : clipUtf8(value, maxBytes);
     return {
-      url: paper.url ?? page.href,
-      title: page.title,
-      authors: [...page.authors],
+      url: clipUtf8(paper.url ?? page.href, MAX_URL_BYTES),
+      title: clip(page.title, MAX_TITLE_BYTES),
+      authors: page.authors
+        .slice(0, MAX_AUTHORS)
+        .map((author) => clipUtf8(author, MAX_AUTHOR_BYTES)),
       year: page.year,
-      doi: page.doi,
-      arxiv: page.arxiv,
-      venue: page.venue,
+      doi: clip(page.doi, MAX_DOI_BYTES),
+      arxiv: clip(page.arxiv, MAX_ARXIV_BYTES),
+      venue: clip(page.venue, MAX_VENUE_BYTES),
     };
   }
 
@@ -1196,13 +1241,14 @@ class SessionImpl implements Session {
     const pagePaper = wantPage ? this.toPagePaper(paper) : null;
     const pasted = wantPasted ? (paper.pasted ?? null) : null;
     const pdfBytes = sendPdf ? paper.pdfBytes : null;
+    const pdfSourceUrl = paper.pdfFromDrop
+      ? null
+      : (paper.pdfSourceUrl ?? source?.url ?? paper.openPdf?.url ?? paper.page?.pdf ?? null);
     const pdfMeta =
       sendPdf && pdfBytes
         ? {
-            file_name: paper.pdfFileName ?? null,
-            source_url: paper.pdfFromDrop
-              ? null
-              : (paper.pdfSourceUrl ?? source?.url ?? paper.openPdf?.url ?? paper.page?.pdf ?? null),
+            file_name: paper.pdfFileName ? clipUtf8(paper.pdfFileName, MAX_FILE_NAME_BYTES) : null,
+            source_url: pdfSourceUrl ? clipUtf8(pdfSourceUrl, MAX_SOURCE_URL_BYTES) : null,
             bytes: pdfBytes.length,
           }
         : null;
@@ -1293,6 +1339,7 @@ class SessionImpl implements Session {
       return;
     }
     this._project = id;
+    this.projectPicked = true;
     if (paper && paper.busy && !paper.savedOnce) paper.moveAfterSave = id;
     this.publish();
   }
@@ -1341,7 +1388,7 @@ class SessionImpl implements Session {
   }
 
   paste(text: string): void {
-    const value = text.trim();
+    const value = clipUtf8(text.trim(), MAX_PASTED_BYTES);
     this._fieldError = null;
     if (!value) {
       this.publish();

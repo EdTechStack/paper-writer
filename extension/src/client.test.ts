@@ -201,6 +201,21 @@ describe("HelperClient hello", () => {
     expect(storage.map.get(PENDING_RELOAD_KEY)).toBe("0.12.0");
   });
 
+  it("queues a reload from 0.11.0-rc.1 to 0.11.0-rc.2", async () => {
+    const storage = memoryStorage();
+    const port = new FakePort();
+    autoHello(port, { extension_version: "0.11.0-rc.2" });
+    const reload = vi.fn();
+    const client = makeClient(() => port, {
+      storageLocal: storage,
+      reload,
+      extensionVersion: "0.11.0-rc.1",
+    });
+    await client.hello();
+    expect(reload).not.toHaveBeenCalled();
+    expect(storage.map.get(PENDING_RELOAD_KEY)).toBe("0.11.0-rc.2");
+  });
+
   it("reloads at once, once, for another protocol number", async () => {
     const storage = memoryStorage();
     const newPort = (protocol: number): FakePort => {

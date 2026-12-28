@@ -43,7 +43,9 @@ export interface ChromeApi {
     connectNative(host: string): ChromePort;
     connect?: (info: { name?: string }) => ChromePort;
     onConnect?: { addListener(listener: (port: ChromePort) => void): void };
-    getManifest(): { version: string };
+    onInstalled?: { addListener(listener: () => void): void };
+    onStartup?: { addListener(listener: () => void): void };
+    getManifest(): { version: string; version_name?: string };
     reload(): void;
     lastError?: { message?: string };
   };
