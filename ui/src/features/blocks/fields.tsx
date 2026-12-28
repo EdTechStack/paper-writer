@@ -27,7 +27,6 @@ export type RenderPart =
   | { kind: "field"; name: string; from: number; to: number };
 
 const marker = (name: string) => `⟦${name}⟧`;
-const CARET = "\u200B";
 
 /** Length of one field marker in UTF-16 code units. */
 export function markerLength(name: string): number {
@@ -89,7 +88,6 @@ export function renameMarkers(text: string, markers: readonly BlockMarker[], old
 
 // ── DOM <-> source text ─────────────────────────────────────────────────────
 
-const isCaret = (el: Element) => (el as HTMLElement).dataset.caret !== undefined;
 const isBr = (el: Element) => el.tagName === "BR";
 const isBlock = (el: Element) => el.tagName === "DIV" || el.tagName === "P" || el.tagName === "LI";
 const isChip = (el: Element) => (el as HTMLElement).dataset.markerName !== undefined;
@@ -99,7 +97,6 @@ function sourceLength(node: Node): number {
   if (node.nodeType === Node.TEXT_NODE) return (node as Text).data.length;
   if (node.nodeType !== Node.ELEMENT_NODE) return 0;
   const el = node as HTMLElement;
-  if (isCaret(el)) return 0;
   if (isChip(el)) return markerLength(el.dataset.markerName!);
   if (isBr(el)) return 1;
   let n = 0;
@@ -124,7 +121,6 @@ export function lengthBefore(root: HTMLElement, target: Node): number | null {
     }
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const el = n as HTMLElement;
-    if (isCaret(el)) return;
     if (isChip(el)) {
       acc += markerLength(el.dataset.markerName!);
       return;
@@ -173,7 +169,7 @@ export function pointOffset(root: HTMLElement, node: Node, offset: number): numb
 /** Lines of a block element; a single placeholder `<br>` is one empty line. */
 function blockLines(block: Element): string[] {
   const kids = Array.from(block.childNodes).filter(
-    (n) => !(n.nodeType === Node.TEXT_NODE && (n as Text).data === "") && !(n.nodeType === Node.ELEMENT_NODE && isCaret(n as Element)),
+    (n) => !(n.nodeType === Node.TEXT_NODE && (n as Text).data === ""),
   );
   if (kids.length === 0) return [""];
   if (kids.length === 1 && kids[0]!.nodeType === Node.ELEMENT_NODE && isBr(kids[0] as Element)) return [""];
@@ -199,7 +195,6 @@ function containerLines(container: Node): string[] {
     }
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const el = n as HTMLElement;
-    if (isCaret(el)) return;
     if (isChip(el)) {
       current += marker(el.dataset.markerName!);
       lastWasBreak = false;
@@ -238,9 +233,7 @@ function containerLines(container: Node): string[] {
  * adds no extra line.
  */
 export function serializeEditor(root: HTMLElement): string {
-  const kids = Array.from(root.childNodes).filter(
-    (n) => !(n.nodeType === Node.ELEMENT_NODE && isCaret(n as Element)),
-  );
+  const kids = Array.from(root.childNodes);
   if (kids.length === 0) return "";
   if (kids.length === 1 && kids[0]!.nodeType === Node.ELEMENT_NODE && isBr(kids[0] as Element)) return "";
   return containerLines(root).join("\n");
@@ -293,49 +286,6 @@ function buildEditor(
     }
   }
   editor.replaceChildren(...nodes);
-}
-
-/** True when some piece of source text or chip follows `node` inside `root`. */
-function hasContentAfter(root: HTMLElement, node: Node): boolean {
-  let after = false;
-  let found = false;
-  const walk = (n: Node) => {
-    if (found) return;
-    if (after) {
-      if (n.nodeType === Node.TEXT_NODE && (n as Text).data.length > 0) {
-        found = true;
-        return;
-      }
-      if (n.nodeType === Node.ELEMENT_NODE) {
-        const el = n as HTMLElement;
-        if (isCaret(el)) return;
-        if (isChip(el)) {
-          found = true;
-          return;
-        }
-        for (const c of el.childNodes) {
-          walk(c);
-          if (found) return;
-        }
-      }
-      return;
-    }
-    if (n === node) {
-      after = true;
-      return;
-    }
-    if (n.nodeType === Node.ELEMENT_NODE && !isCaret(n as Element)) {
-      for (const c of n.childNodes) {
-        walk(c);
-        if (found) return;
-      }
-    }
-  };
-  for (const c of root.childNodes) {
-    walk(c);
-    if (found) return true;
-  }
-  return found;
 }
 
 export type TextAreaProps = {
@@ -404,18 +354,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
       range.deleteContents();
       const node = document.createTextNode(text);
       range.insertNode(node);
-      let next: Node = node;
-      if (text.endsWith("\n") && !hasContentAfter(editor, node)) {
-        // A newline at the very end needs a line box for the caret (the browser
-        // paths add a <div>/<br> themselves); the placeholder is not saved.
-        const span = document.createElement("span");
-        span.dataset.caret = "true";
-        span.textContent = CARET;
-        node.parentNode?.insertBefore(span, node.nextSibling);
-        next = span;
-      }
-      if (next === node) range.setStartAfter(node);
-      else range.setStartAfter(next);
+      range.setStartAfter(node);
       range.collapse(true);
       sel.removeAllRanges();
       sel.addRange(range);
