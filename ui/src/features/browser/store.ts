@@ -15,6 +15,7 @@ import {
   type BrowserId,
   type Result,
 } from "~/ipc/client";
+import { t } from "~/i18n";
 import { platform } from "~/lib/platform";
 
 export type SheetOptions = { waitHelp?: boolean };
@@ -60,10 +61,21 @@ export function applyConnections(list: BrowserConnections): void {
   setLoadError(null);
 }
 
-export async function loadConnections(force = false): Promise<void> {
+let inFlight: Promise<void> | null = null;
+
+/** Whoever asks while a request is on its way waits for the same answer. */
+export function loadConnections(force = false): Promise<void> {
   listenBrowserChanged();
-  if (loading()) return;
-  if (connections() && !force) return;
+  if (inFlight) return inFlight;
+  if (connections() && !force) return Promise.resolve();
+  const run = fetchConnections().finally(() => {
+    if (inFlight === run) inFlight = null;
+  });
+  inFlight = run;
+  return run;
+}
+
+async function fetchConnections(): Promise<void> {
   setLoading(true);
   setLoadError(null);
   const started = revision;
@@ -214,12 +226,12 @@ export function linkBrowser(): BrowserConnection | undefined {
  */
 export async function openSetupFromLink(opener: HTMLElement | null = null): Promise<Result<BrowserConnection | null>> {
   listenBrowserChanged();
-  if (!connections()) await loadConnections();
+  // An empty list is asked for again: a browser may have been installed since.
+  if (!connections()?.browsers.length) await loadConnections(true);
   if (loadError()) return { ok: false, error: { kind: "Internal", message: loadError()!, detail: null } as AppError };
   const b = linkBrowser();
   if (!b) {
-    const r = await call(commands.browserConnect("chrome"));
-    return r.ok ? { ok: true, data: r.data } : r;
+    return { ok: false, error: { kind: "NotFound", message: t("browser.section.noBrowser"), detail: null } as AppError };
   }
   if (b.state === "not-connected" || b.state === "silent") {
     const r = await connectBrowser(b.id, opener);
@@ -241,4 +253,5 @@ export function resetBrowserStoreForTests(): void {
   setSheet(null);
   setScreenMenu(null);
   listening = null;
+  inFlight = null;
 }

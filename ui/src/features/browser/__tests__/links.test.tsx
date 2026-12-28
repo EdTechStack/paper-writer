@@ -3,7 +3,7 @@ import { toast } from "~/components";
 import { setReducedMotionOverride } from "~/design/motion";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { BrowserLink } from "../BrowserLink";
-import { applyConnections, resetBrowserStoreForTests, sheet } from "../store";
+import { applyConnections, loadConnections, resetBrowserStoreForTests, sheet } from "../store";
 import { connection, connections } from "./fixtures";
 
 beforeAll(() => setReducedMotionOverride(true));
@@ -74,5 +74,23 @@ describe("21G quiet links", () => {
         }),
       ),
     );
+  });
+
+  it("says what to install when there is no supported browser, and writes nothing", async () => {
+    const spy = vi.spyOn(toast, "show").mockImplementation(() => "");
+    const connect = vi.fn();
+    mockCommands({ browser_connections: () => connections([]), browser_connect: connect });
+    render(() => <BrowserLink variant="empty" />);
+    // Settings may be asking for the list at the same moment.
+    void loadConnections();
+    fireEvent.click(screen.getByRole("button", { name: "Save from your browser" }));
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          meta: "Works with Chrome, Edge and Search. Install one of them to save papers from your browser.",
+        }),
+      ),
+    );
+    expect(connect).not.toHaveBeenCalled();
   });
 });

@@ -680,7 +680,11 @@ export const shell = {
   "browser.section.title": "Save papers from your browser",
   "browser.section.subtitle": "One click on the icon adds the paper you are reading, with its PDF and BibTeX.",
   "browser.section.moveAppFirst": "Move Paper Writer to Applications first",
-  "browser.section.noBrowser": "Works with Chrome, Edge and Search. Install one of them to save papers from your browser.",
+  "browser.section.noBrowser": {
+    mac: "Works with Chrome, Edge and Search. Install one of them to save papers from your browser.",
+    windows: "Works with Chrome and Edge. Install one of them to save papers from your browser.",
+    linux: "Works with Chrome and Edge. Install one of them to save papers from your browser.",
+  },
   "browser.connect": "Connect",
   "browser.continueSetup": "Continue setup",
   "browser.setUpAgain": "Set up again",
