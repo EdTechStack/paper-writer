@@ -14,9 +14,9 @@ Typst engine needs a components release then.
 | blocks-core | 1 | merged, review fixes too | `12/blocks-core` |
 | letters | 1 | merged (52daf8e) | `12/letters` |
 | blank-typst | 1 | merged (2026-12-27) | `12/blank-typst` |
-| insert | 2 | finished (91174f7), review and merge open | `12/insert` |
+| insert | 2 | merged (bb4ed07), reviewed | `12/insert` |
 | save-sheet | 2 | merged, review fixes too | `12/save-sheet` |
-| unfilled | 2 | finished (e1fa453), review and merge open | `12/unfilled` |
+| unfilled | 2 | merged (ad29534); review fixes not sent yet: `.context/12/run/msg-unfilled.md` | `12/unfilled` |
 
 ## Owner decisions
 2026-12-26, gate 1: all three steps in this run; blocks on this computer; fields start empty unless "Start with this text"; name "Block"; no
