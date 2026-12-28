@@ -452,6 +452,8 @@ export const shell = {
   "shell.settings.newProjects.typstVersion": "Typst version",
   "shell.settings.newProjects.typstHint": "Comes with Paper Writer. Each project keeps its own.",
   "shell.settings.newProjects.citationStyle": "Citation style",
+  "shell.settings.newProjects.citationStyleHint":
+    "Used for new projects. Each project can override it in Document Settings.",
   "shell.settings.newProjects.backup": "Back up to GitHub",
   "shell.settings.newProjects.backupHint": "Each new project gets its own private repository.",
   "shell.settings.writing.english": "English",
@@ -460,6 +462,9 @@ export const shell = {
   "shell.settings.editor.writingSection": "Writing",
   "shell.settings.editor.spellCheckLanguages": "Spell-check languages",
   "shell.settings.editor.spellCheckProjectHint": "A project can have its own.",
+  "shell.settings.editor.spellCheckHint": "Skips math, code and cite keys.",
+  "shell.settings.editor.wrapHint": "Soft-wraps at the pane edge — the .typ source is never changed.",
+  "shell.settings.editor.livePreviewHint": "When the PDF preview recompiles.",
   "shell.settings.editor.autocompleteHint": "Suggests papers from your library after “@”.",
   "shell.settings.citations.citeKeysSection": "Cite keys",
   "shell.settings.account.emailHint":

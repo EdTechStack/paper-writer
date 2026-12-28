@@ -96,6 +96,7 @@ export function EditorPane() {
         />
         <SRow
           title={t("shell.settings.editor.wrap")}
+          subtitle={t("shell.settings.editor.wrapHint")}
           keywords="soft wrap long lines"
           error={errors().wrap}
           control={
@@ -111,6 +112,7 @@ export function EditorPane() {
       <SSection title={t("shell.settings.editor.writingSection")}>
         <SRow
           title={t("shell.settings.editor.livePreview")}
+          subtitle={t("shell.settings.editor.livePreviewHint")}
           keywords="compile refresh recompile PDF preview"
           error={errors().preview}
           control={
@@ -184,7 +186,7 @@ function SpellRow(props: {
   return (
     <SRow
       title={t("shell.settings.editor.spellCheckLanguages")}
-      subtitle={t("shell.settings.editor.spellCheckProjectHint")}
+      subtitle={t("shell.settings.editor.spellCheckHint")}
       keywords="spell check spell-check languages spelling dictionary language english german"
       error={props.error ?? installError()}
       detail={

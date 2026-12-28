@@ -8,7 +8,7 @@
 import { createResource, createSignal, Show } from "solid-js";
 import { Button, SegmentedControl, Select, Toggle } from "~/components";
 import { inTauri, type EngineKind, type Profile, type WritingLanguage } from "~/ipc/client";
-import { defaultFolder } from "~/lib/paths";
+import { cloudService, defaultFolder } from "~/lib/paths";
 import { bootstrap } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, patchGeneral, profileDoc, settingsDoc, updateProfile, updateSettings } from "../store";
@@ -45,6 +45,7 @@ export function NewProjectsPane() {
     const l = general().default_project_location;
     return l ? tildify(l, home()) : defaultFolder();
   };
+  const cloud = () => cloudService(general().default_project_location ?? "");
   const chooseLocation = async () => {
     const path = await pickFolder("Default location for new projects");
     if (path) void changeGeneral("location", { default_project_location: path });
@@ -54,7 +55,11 @@ export function NewProjectsPane() {
     <SSection title={t("shell.settings.newProjects.startingAnswers")}>
       <SRow
         title={t("shell.settings.newProjects.folder")}
-        subtitle={location()}
+        subtitle={
+          cloud()
+            ? t("shell.settings.general.cloudHint", { service: cloud()! })
+            : `New projects are created in ${location()}.`
+        }
         keywords="folder directory location path where save thesis"
         error={errors().location}
         control={
@@ -119,6 +124,7 @@ export function NewProjectsPane() {
       />
       <SRow
         title={t("shell.settings.newProjects.citationStyle")}
+        subtitle={t("shell.settings.newProjects.citationStyleHint")}
         keywords="citation style csl ieee apa chicago bibliography"
         error={errors().style}
         control={
