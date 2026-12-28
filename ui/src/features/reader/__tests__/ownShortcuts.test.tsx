@@ -413,6 +413,46 @@ describe("reader shortcuts from the map", () => {
     r.unmount();
   });
 
+  it("pill fixed keys (Backspace, Delete, Esc) need the plain key; own shortcuts keep modifiers", async () => {
+    mockCommands({ shortcuts_set: () => ({}), menu_set_shortcuts: () => null });
+    const quote = vi.fn();
+    const remove = vi.fn(async () => true);
+    const [list] = createSignal<HighlightDto[]>([highlight()]);
+    const state = createReaderState({ page: 0, tool: "highlight" });
+    state.setSelected("h1");
+    const store = {
+      highlights: () => ({ data: list(), loading: false, error: null }),
+      updateHighlight: async () => highlight(),
+      deleteHighlight: remove,
+      createHighlight: async () => null,
+    } as unknown as PaperStore;
+    const r = render(() => (
+      <PdfView store={store} doc={doc()} state={state} variant="reader" initialPage={0} quoteLabel="Quote" onQuote={quote} />
+    ));
+    // With Command, Control or Option held, Backspace/Delete/Esc do nothing.
+    for (const mod of isMac ? ["mod+backspace", "ctrl+delete", "alt+escape"] : ["mod+backspace", "alt+delete", "mod+escape"]) {
+      const e = pressKey(document.body, mod);
+      expect(e.defaultPrevented, mod).toBe(false);
+    }
+    expect(remove).not.toHaveBeenCalled();
+    expect(state.selected()).toBe("h1");
+    // The plain keys still work.
+    pressKey(document.body, "backspace");
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(state.selected()).toBeNull();
+    state.setSelected("h1");
+    pressKey(document.body, "escape");
+    expect(state.selected()).toBeNull();
+    // A user shortcut with modifiers still runs.
+    state.setSelected("h1");
+    await setShortcut("reader.note", FREE);
+    const e = pressKey(document.body, FREE);
+    expect(e.defaultPrevented).toBe(true);
+    expect(state.editing()).toBe("h1");
+    await resetShortcut("reader.note");
+    r.unmount();
+  });
+
   it("plain letters never act in a text field or menu while a pill shows", async () => {
     mockCommands({ shortcuts_set: () => ({}), menu_set_shortcuts: () => null });
     const quote = vi.fn();

@@ -41,7 +41,7 @@ import {
   type Box,
   type Insets,
 } from "./geometry";
-import { blockedTarget } from "./keyTarget";
+import { blockedTarget, plainEvent } from "./keyTarget";
 import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
@@ -741,8 +741,8 @@ export function PdfView(props: PdfViewProps) {
         const n = Number(id.slice("reader.highlight-".length));
         if (n >= 1 && n <= 4) void act.color(colors[n - 1]!);
         else return;
-      } else if ((e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
-      else if (e.key === "Escape") {
+      } else if (plainEvent(e) && (e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
+      else if (plainEvent(e) && e.key === "Escape") {
         setPill(null);
         st.setSelected(null);
         window.getSelection()?.removeAllRanges();
