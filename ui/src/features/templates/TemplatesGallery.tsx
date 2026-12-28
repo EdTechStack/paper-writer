@@ -255,7 +255,7 @@ function TemplateCard(props: { template: TemplateInfo }) {
 async function importTemplate(path: string): Promise<TemplateInfo | null> {
   const r = await call(commands.templatesImport(path));
   if (!r.ok) return Promise.reject(r.error);
-  toast.show({ title: `“${r.data.name}” imported`, meta: "It’s ready in the gallery and the New Project sheet.", tone: "success" });
+  toast.show({ title: `“${r.data.name}” imported`, meta: "It’s ready in the gallery and in New Project.", tone: "success" });
   return r.data;
 }
 

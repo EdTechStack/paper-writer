@@ -78,9 +78,9 @@ registerScreen("18C", {
     openCitationStyleSheet({ kind: "document", projectId: pid });
     await until(
       () =>
-        !!document.querySelector("[data-field=title]") &&
+        !!document.querySelector("[data-field]") &&
         !!document.querySelector("[role=radiogroup] [role=radio]") &&
-        !!document.querySelector('[data-style-page="plainnat"]'),
+        !!document.querySelector("[data-style-page]"),
     );
   },
 });

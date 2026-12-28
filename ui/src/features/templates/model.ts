@@ -24,7 +24,7 @@ export function matchesEngine(t: TemplateInfo, engine: TemplateEngineFilter): bo
 
 /**
  * The LaTeX Thesis is one gallery card ("Bachelor, master or exposé"), though
- * the backend offers a variant per kind; the New Project sheet still selects
+ * the backend offers a variant per kind; New Project still selects
  * the variant by kind.
  */
 export function galleryCards(list: readonly TemplateInfo[]): TemplateInfo[] {

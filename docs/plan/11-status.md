@@ -4,12 +4,13 @@ Lead branch: `rabat/orchestrate-issue-11` (workspace `rabat`). Brief: `docs/plan
 Run dir: `rabat/.context/11/run`. Designs: `rabat/.context/11/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). Everything except `flow` is merged and tested together, with `main` 0.10.0.
-`flow` is built; review round 2 (`run/msg-flow-2.md`, 21 points) is running since 2026-12-27 23:43. Then: merge, review of the whole branch,
-full checks, snapshots, docs, the owner's try-out.
+Final checks. Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). All nine slices are merged into the lead and tested together, with
+`main` 0.10.0 (`flow` on 2026-12-28 as `773dfa6`). No worker runs, their worktrees are gone. Still to do: the owner's try-out, the pull request.
+Checks 2026-12-28 after the last merge: clippy, typecheck, lint, UI tests (1244) and release build pass. Rust: only
+`reexports_a_missing_milestone_pdf_from_its_version` and `export_pdf_pdfa_and_zip_end_to_end` fail, and they fail on `main` too; the timing
+tests that failed under heavy load pass alone. Snapshots of the release build: all 103 screens.
 Review of the merged part (2026-12-28): 16 faults, all fixed by `latex` (`run/msg-latex-5.md`) and `paste` (`run/msg-paste-3.md`) and merged at 11:09.
 The model service failed in the night (23:56 to 05:01): the `flow` worker wrote nothing until it was restarted on 2026-12-28 10:01.
-GitHub works again; the lead, `fonts` and `flow` are pushed.
 Pull request for step 1: the owner said no to opening it with their login. Branch `11/insert` is pushed; ask again only at the end.
 
 ## Owner decisions
@@ -31,7 +32,7 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 | fonts | 2 | 11/fonts | 1518 | ses_d491c1092ffecF3JYwKIpEc922 | merged | 46cb532 |
 | paste | 2 | 11/paste | 1515 | ses_d4915a86fffeSePYLOzPUnLXez | merged with round 3 (review of the branch) | 1d3c9d7 |
 | picker | 2 | 11/picker | 1516 | ses_d4915e52affeZTobhOhTPFI4JU | merged | b1dc750 |
-| flow | 3 | 11/flow | 1517 | ses_d47847dbdffeFtseOkvVaTR6yu | review round 2 running | fb4a1a8 |
+| flow | 3 | 11/flow | 1517 | ses_d47847dbdffeFtseOkvVaTR6yu | merged with round 2 (21 points) and fixes in the lead | 773dfa6 |
 
 ## Design agent
 `ada17e097254f0921` (Sonnet, boards drawn 2026-12-26). All revisions go to this agent.
@@ -54,4 +55,7 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 - A Tauri command must not have an argument called `package` (reserved word in JavaScript): `latex_install_package` takes `package_name`.
 - 2026-12-27 18:10: `latex`, `picker`, `fonts`, `paste` merged (`397db89`); UI 1177 tests pass. The run stood still from 14:01 to 18:06 because the lead's session had ended.
 - Old thesis projects: a shipped `twthesis.sty` is updated when the style changes (Undo puts it back); a changed one is never touched.
-- Open for later: own `.csl` files have no Replace/Remove command. GitHub can't be reached from this Mac (DNS), nothing since `c10dd4a` / `239d573` / `8fba0fe` is pushed.
+- Open for later: own `.csl` files have no Replace/Remove command. After choosing another style in New Project
+  the row of an own file is gone. LaTeX pages in New Project are ready-made pictures, not live.
+- `cargo xtask snap` now fails a screen that never reports ready (18C under load wrote a picture without its sheet and counted as fine).
+- `ROADMAP.md`: move **Quote with the citation** in the release that ships it (the website is built from it).
