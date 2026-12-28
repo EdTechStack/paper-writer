@@ -586,9 +586,9 @@ function producedChar(key: KeyModel, kb: KeyboardModel, mods: Mods): string {
 export function keyTextForLayerKey(key: KeyModel, mods: Mods, kb: KeyboardModel): string | null {
   if (!isMac && mods.mod && mods.alt) return null; // Ctrl+Alt is AltGr, never recorded
   if (key.kind === "special" || key.kind === "modifier") {
-    if (key.id.startsWith("fixed:F")) return tokensText({ ...mods, alt: false, shift: mods.shift }, key.id.slice("fixed:".length).toLowerCase());
-    if (key.id === "fixed:esc") return tokensText({ ...mods, alt: false, shift: mods.shift }, "escape");
-    if (key.id === "fixed:tab") return tokensText({ ...mods, alt: false, shift: mods.shift }, "tab");
+    if (key.id.startsWith("fixed:F")) return tokensText(mods, key.id.slice("fixed:".length).toLowerCase());
+    if (key.id === "fixed:esc") return tokensText(mods, "escape");
+    if (key.id === "fixed:tab") return tokensText(mods, "tab");
     if (key.id === "fixed:return") return tokensText(mods, "enter");
     if (key.id === "fixed:bksp") return tokensText(mods, "backspace");
     if (key.id === "fixed:del") return tokensText(mods, "delete");

@@ -3,6 +3,7 @@ import { DE_ISO, FR_ISO, US_ANSI } from "./testLayouts";
 
 let model: typeof import("../model");
 let keyboard: typeof import("../keyboardModel");
+let keyText: typeof import("~/shell/keyText");
 let commands: typeof import("~/shell/keyboardMap").COMMANDS;
 
 beforeAll(async () => {
@@ -10,12 +11,58 @@ beforeAll(async () => {
   vi.stubEnv("VITE_TW_PLATFORM", "windows");
   model = await import("../model");
   keyboard = await import("../keyboardModel");
+  keyText = await import("~/shell/keyText");
   ({ COMMANDS: commands } = await import("~/shell/keyboardMap"));
 });
 afterAll(() => vi.unstubAllEnvs());
 
 const modsKeyText = (m: import("../keyboardModel").Mods) =>
   ["mod", "ctrl", "alt", "shift"].filter((t) => m[t as keyof import("../keyboardModel").Mods]).join("+");
+
+/** The key a real press produces for this drawn key at this layer (layout sign + AltGr layer). */
+function layerEventKey(
+  key: import("../keyboardModel").KeyModel,
+  mods: import("../keyboardModel").Mods,
+  kb: import("../keyboardModel").KeyboardModel,
+): { key: string; code: string } {
+  if (key.code === "Space") return { key: " ", code: "Space" };
+  if (key.layoutKey) {
+    const lk = key.layoutKey;
+    let ch = mods.shift ? lk.shifted : lk.label;
+    const entry = keyboard.altTableFor(kb.family)[lk.code];
+    if (mods.alt && entry) {
+      if (mods.shift && entry.altShift) ch = entry.altShift;
+      else if (entry.alt) ch = entry.alt;
+    }
+    return { key: ch, code: lk.code };
+  }
+  const id = key.id;
+  if (id.startsWith("fixed:F")) {
+    const f = id.slice("fixed:".length);
+    return { key: f, code: f };
+  }
+  const named: Record<string, string> = {
+    "fixed:esc": "Escape",
+    "fixed:tab": "Tab",
+    "fixed:return": "Enter",
+    "fixed:bksp": "Backspace",
+    "fixed:del": "Delete",
+    "fixed:left": "ArrowLeft",
+    "fixed:right": "ArrowRight",
+    "fixed:up": "ArrowUp",
+    "fixed:down": "ArrowDown",
+  };
+  if (named[id]) return { key: named[id], code: named[id] };
+  if (key.kind === "modifier") {
+    const code = key.modifierCode ?? "ShiftLeft";
+    return { key: code.replace(/(Left|Right)$/, ""), code };
+  }
+  if (id === "fixed:caps") return { key: "CapsLock", code: "CapsLock" };
+  if (id === "fixed:win") return { key: "Meta", code: "MetaLeft" };
+  if (id === "fixed:altgr") return { key: "AltGraph", code: "AltRight" };
+  if (id === "fixed:menu") return { key: "ContextMenu", code: "ContextMenu" };
+  return { key: "Power", code: "Power" };
+}
 
 function expectPlacement(text: string, keyId: string, mods: string, layout = DE_ISO) {
   const kb = keyboard.buildKeyboard(layout);
@@ -104,6 +151,34 @@ describe("keyboard picture placement on Windows and Linux", () => {
     expectPlacement("mod+}", "code:Equal", "mod+alt", FR_ISO);
     expectPlacement("mod+\\", "code:Digit8", "mod+alt", FR_ISO);
     expectPlacement("mod+~", "code:Digit2", "mod+alt", FR_ISO);
+  });
+
+  it("the layer key text equals keyTextOf for every drawn key and every PC modifier layer", () => {
+    const layers: import("../keyboardModel").Mods[] = [];
+    for (const mod of [false, true])
+      for (const alt of [false, true])
+        for (const shift of [false, true]) layers.push(keyboard.makeMods({ mod, alt, shift }));
+    for (const layout of [US_ANSI, DE_ISO, FR_ISO]) {
+      const kb = keyboard.buildKeyboard(layout);
+      for (const key of kb.keys) {
+        for (const mods of layers) {
+          const ev = layerEventKey(key, mods, kb);
+          const expected = keyText.keyTextOf({
+            key: ev.key,
+            code: ev.code,
+            metaKey: false,
+            ctrlKey: mods.mod,
+            altKey: mods.alt,
+            shiftKey: mods.shift,
+            getModifierState: () => false,
+          });
+          expect(
+            keyboard.keyTextForLayerKey(key, mods, kb),
+            `${layout.shape} ${key.id} ${modsKeyText(mods) || "none"} key=${JSON.stringify(ev.key)}`,
+          ).toBe(expected);
+        }
+      }
+    }
   });
 
   it("writes PC labels and the AltGr refusal", () => {
