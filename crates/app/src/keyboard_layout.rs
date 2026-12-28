@@ -766,7 +766,9 @@ mod mac {
             let kbd_type = LMGetKbdType();
             for code in key_codes(KeyboardShape::Iso) {
                 let Some(vk) = super::mac_virtual_code(code) else { continue };
-                for (mask, shift, option) in [(0u32, false, false), (0x02, true, false), (0x08, false, true), (0x0A, true, true)] {
+                for (mask, shift, option) in
+                    [(0u32, false, false), (0x02, true, false), (0x08, false, true), (0x0A, true, true)]
+                {
                     if translate(layout, vk, mask, kbd_type) == target {
                         return Some((vk, shift, option));
                     }

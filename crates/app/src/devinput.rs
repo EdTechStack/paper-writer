@@ -391,8 +391,7 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
                 let utf16: Vec<u16> = chars.encode_utf16().collect();
                 CGEventKeyboardSetUnicodeString(cg, utf16.len(), utf16.as_ptr());
             }
-            let ev: Option<Retained<NSEvent>> =
-                objc2::msg_send![objc2::class!(NSEvent), eventWithCGEvent: cg];
+            let ev: Option<Retained<NSEvent>> = objc2::msg_send![objc2::class!(NSEvent), eventWithCGEvent: cg];
             CFRelease(cg);
             let ev = ev.ok_or("NSEvent creation failed")?;
             nsapp.sendEvent(&ev);
