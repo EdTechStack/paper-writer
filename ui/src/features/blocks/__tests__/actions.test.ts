@@ -78,7 +78,7 @@ describe("app-wide block commands", () => {
     expect(toast.list()).toHaveLength(before);
   });
 
-  it("Insert Block… and Save as Block… in a read-only project say the project is read-only", () => {
+  it("a read-only project refuses Insert Block…, saving a block from it stays possible", () => {
     const openAddMenu = vi.fn();
     setManuscriptApi(api({ openAddMenu }));
     setWriteSessionForTests("p1", session(true));
@@ -87,6 +87,6 @@ describe("app-wide block commands", () => {
     expect(lastToast()).toBe("This project is read-only");
     toast.clear();
     dispatch("block.save");
-    expect(lastToast()).toBe("This project is read-only");
+    expect(lastToast()).not.toBe("This project is read-only");
   });
 });

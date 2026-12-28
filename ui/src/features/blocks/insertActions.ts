@@ -3,7 +3,8 @@
  *
  * Registered once for the whole app: inside the Manuscript view they use the
  * live editor; outside it (or with no Typst/LaTeX file open) they say what is
- * missing. A read-only project says so instead of opening the block menu.
+ * missing. A read-only project says so instead of opening the block menu; saving
+ * a block from it is fine, the copy goes to this computer.
  */
 import { toast } from "~/components/Toast";
 import { t } from "~/i18n";
@@ -50,10 +51,6 @@ export async function runBlockSave(): Promise<void> {
   const ctx = activeManuscript();
   if (!ctx) {
     say(t("blocks.menu.openFileFirst"));
-    return;
-  }
-  if (isReadOnly(ctx.projectId)) {
-    say(t("blocks.action.readOnly"));
     return;
   }
   const file = ctx.api.openFile();
