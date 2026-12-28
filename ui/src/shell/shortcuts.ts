@@ -488,18 +488,24 @@ export function isDisplaced(id: string): boolean {
   return !!displacedStore[id];
 }
 
-/** The changeable command using these keys in a place that meets `place`. */
-export function usedBy(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command | undefined {
+/** Every changeable command using these keys in a place that meets `place`, in COMMANDS order. */
+export function usedByAll(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command[] {
   const wanted = normalizeKeys(asArray(keys));
-  if (!wanted.length) return undefined;
+  if (!wanted.length) return [];
+  const out: Command[] = [];
   for (const cmd of CHANGEABLE) {
     if (cmd.id === exceptId || !placesMeet(cmd.place, place)) continue;
     const e = effectiveNow[cmd.id];
     if (!e) continue;
     const own = [...e.keys, ...(e.outside ?? [])];
-    if (wanted.some((k) => own.includes(k))) return cmd;
+    if (wanted.some((k) => own.includes(k))) out.push(cmd);
   }
-  return undefined;
+  return out;
+}
+
+/** The first changeable command using these keys in a place that meets `place`. */
+export function usedBy(keys: string | readonly string[], place: CommandPlace, exceptId?: string): Command | undefined {
+  return usedByAll(keys, place, exceptId)[0];
 }
 
 export type RefusalReason =

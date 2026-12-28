@@ -19,6 +19,7 @@ import {
   SHORTCUTS,
   shortcutsPaused,
   usedBy,
+  usedByAll,
   withShortcut,
 } from "../shortcuts";
 
@@ -435,6 +436,16 @@ describe("usedBy", () => {
     expect(usedBy("g", "reader")?.id).toBe("reader.go-to-page");
     expect(usedBy("g", "history")).toBeUndefined();
     expect(usedBy("mod+e", "everywhere")).toBeUndefined();
+  });
+});
+
+describe("usedByAll", () => {
+  it("lists every command that uses the key in a meeting place, in COMMANDS order", () => {
+    applyShortcuts({ "editor.bold": ["mod+alt+p"], "reader.note": ["mod+alt+p"] });
+    expect(usedByAll("mod+alt+p", "everywhere").map((c) => c.id)).toEqual(["editor.bold", "reader.note"]);
+    expect(usedByAll("mod+alt+p", "editor").map((c) => c.id)).toEqual(["editor.bold"]);
+    expect(usedByAll("mod+alt+p", "history")).toEqual([]);
+    expect(usedBy("mod+alt+p", "everywhere")?.id).toBe("editor.bold");
   });
 });
 

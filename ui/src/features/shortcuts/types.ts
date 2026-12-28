@@ -15,7 +15,7 @@ export type ReplacePromptState = {
   commandId: string;
   keys: string[];
   keysLabel: string;
-  otherId: string;
+  otherIds: string[];
   fromRecording: boolean;
   anchor: HTMLElement | null;
   prepared?: boolean;

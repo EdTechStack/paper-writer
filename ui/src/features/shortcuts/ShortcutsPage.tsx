@@ -26,7 +26,7 @@ import {
   resetShortcut,
   restoreShortcutChanges,
   setShortcut,
-  usedBy,
+  usedByAll,
   SHORTCUTS,
 } from "~/shell/shortcuts";
 import { Keyboard } from "./Keyboard";
@@ -65,6 +65,7 @@ import {
   freeKeyChoices,
   groupCommands,
   groupLabel,
+  joinNames,
   keyLabels,
   placeFilterLabel,
   plainLabel,
@@ -529,7 +530,7 @@ function ShortcutsEditor() {
 
   function openReplace(
     cmd: Command,
-    other: Command,
+    others: readonly Command[],
     keys: readonly string[],
     fromRecording: boolean,
     anchor: HTMLElement | null,
@@ -539,15 +540,15 @@ function ShortcutsEditor() {
       commandId: cmd.id,
       keys: [...keys],
       keysLabel,
-      otherId: other.id,
+      otherIds: others.map((other) => other.id),
       fromRecording,
       anchor,
       prepared: fromRecording && !!recording()?.prepared,
     });
-    announce(t("shortcuts.replace.announce", { keys: keysLabel, name: plainLabel(other.label) }), {
-      priority: "assertive",
-      key: "shortcut-replace",
-    });
+    announce(
+      t("shortcuts.replace.announce", { keys: keysLabel, name: joinNames(others.map((other) => other.label)) }),
+      { priority: "assertive", key: "shortcut-replace" },
+    );
   }
 
   function attemptRecord(text: string) {
@@ -567,10 +568,10 @@ function ShortcutsEditor() {
       announce(message, { priority: "assertive", key: "shortcut-refusal" });
       return;
     }
-    const other = usedBy(check.keys, cmd.place, cmd.id);
+    const others = usedByAll(check.keys, cmd.place, cmd.id);
     setRecording({ ...r, display, full: true, refusal: null });
-    if (other) {
-      openReplace(cmd, other, check.keys, true, rowEls()[cmd.id] ?? null);
+    if (others.length) {
+      openReplace(cmd, others, check.keys, true, rowEls()[cmd.id] ?? null);
       return;
     }
     void commitShortcut(cmd, check.keys, true);
@@ -639,8 +640,8 @@ function ShortcutsEditor() {
     const p = prompt();
     if (!p) return;
     const cmd = commandById(p.commandId);
-    const other = commandById(p.otherId);
-    if (!cmd || !other) {
+    const others = p.otherIds.map(commandById).filter((c): c is Command => !!c);
+    if (!cmd || !others.length) {
       setPromptState(null);
       return;
     }
@@ -656,15 +657,17 @@ function ShortcutsEditor() {
       return;
     }
     const after = changedShortcuts();
-    const otherNow = textsOf(other);
     const keysLabel = keyLabels(p.keys).join(" / ");
     const title = t("shortcuts.toast.replacedTitle", { keys: keysLabel, name: plainLabel(cmd.label) });
-    const meta = keyLabels(otherNow).length
-      ? t("shortcuts.toast.replacedMetaOther", {
-          name: plainLabel(other.label),
-          keys: keyLabels(otherNow).join(" / "),
-        })
-      : t("shortcuts.toast.replacedMeta", { name: plainLabel(other.label) });
+    const meta = others
+      .map((other) => {
+        const now = keyLabels(textsOf(other));
+        return now.length
+          ? t("shortcuts.toast.replacedMetaOther", { name: plainLabel(other.label), keys: now.join(" / ") })
+          : t("shortcuts.toast.replacedMeta", { name: plainLabel(other.label) });
+      })
+      .join("; ");
+    const undoIds = differingIds(before, after);
     toast.show({
       title,
       meta,
@@ -672,7 +675,7 @@ function ShortcutsEditor() {
       timestamp: "now",
       duration: 10000,
       actions: [
-        { label: t("shortcuts.toast.undo"), onClick: () => void undoReplace(before, after, [cmd.id, other.id]) },
+        { label: t("shortcuts.toast.undo"), onClick: () => void undoReplace(before, after, undoIds) },
       ],
     });
     announce(`${title}. ${meta}`, { key: "shortcuts" });
@@ -682,6 +685,12 @@ function ShortcutsEditor() {
   function sameKeys(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
     if (!a || !b) return !a && !b;
     return a.length === b.length && a.every((k, i) => k === b[i]);
+  }
+
+  /** Every command whose stored change differs between `before` and `after`. */
+  function differingIds(before: Record<string, string[]>, after: Record<string, string[]>): string[] {
+    const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...ids].filter((id) => !sameKeys(before[id], after[id]));
   }
 
   /** Undo only the commands of this step whose state has not changed since. */
@@ -762,10 +771,10 @@ function ShortcutsEditor() {
       announce(msg, { priority: "assertive", key: "shortcut-refusal" });
       return;
     }
-    const other = usedBy(check.keys, cmd.place, cmd.id);
+    const others = usedByAll(check.keys, cmd.place, cmd.id);
     setKeyPopover(null);
-    if (other) {
-      openReplace(cmd, other, check.keys, false, anchor);
+    if (others.length) {
+      openReplace(cmd, others, check.keys, false, anchor);
       return;
     }
     void commitShortcut(cmd, check.keys, false);
@@ -1028,15 +1037,15 @@ function ShortcutsEditor() {
       <Show when={promptReady()}>
         {(p) => {
           const cmd = () => commandById(p().commandId);
-          const other = () => commandById(p().otherId);
+          const others = () => p().otherIds.map(commandById).filter((c): c is Command => !!c);
           return (
-            <Show when={cmd() && other()}>
+            <Show when={cmd() && others().length}>
               <ReplacePrompt
                 anchor={p().anchor!}
                 command={cmd()!}
-                other={other()!}
+                others={others()}
                 keysLabel={p().keysLabel}
-                willLoseAll={keyLabels(textsOf(other()!)).length <= 1}
+                willLoseAll={others().every((o) => textsOf(o).every((k) => p().keys.includes(k)))}
                 onReplace={() => void confirmReplace()}
                 onCancel={promptCancel}
                 onEscape={promptEscape}

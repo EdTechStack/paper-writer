@@ -450,6 +450,33 @@ describe("already used, reset and external changes", () => {
     expect(writes.at(-1)).toEqual({ "export.pdf": ["mod+e"], "library.add-paper": null });
   });
 
+  it("replacing a key used in two places names both commands and Undo restores both", async () => {
+    setup();
+    applyShortcuts({ "editor.bold": ["shift+f8"], "reader.note": ["shift+f8"] });
+    const { container } = await renderPage();
+    await startRecording(container, "backup.now");
+    press({ key: "F8", code: "F8", shiftKey: true });
+    const title = "⇧F8 is used by Bold and Note on a highlight. Replace it?";
+    const prompt = await screen.findByRole("dialog", { name: title });
+    expect(
+      within(prompt).getByText("Bold and Note on a highlight will have no shortcut until you give them one."),
+    ).toBeInTheDocument();
+    expect(announced.assertive()).toContain("⇧F8 is used by Bold and Note on a highlight.");
+    pressEnter();
+    await waitFor(() => expect(SHORTCUTS["backup.now"]).toBe("⇧F8"));
+    expect(SHORTCUTS["editor.bold"]).toBeUndefined();
+    expect(SHORTCUTS["reader.note"]).toBeUndefined();
+    await waitToast("⇧F8 now runs Back up now", "Bold has no shortcut; Note on a highlight has no shortcut");
+    expect(announced.polite()).toContain("Bold has no shortcut; Note on a highlight has no shortcut");
+    expect(writes.at(-1)).toEqual({ "backup.now": ["shift+f8"], "editor.bold": [], "reader.note": [] });
+    fireEvent.click(undoToast("⇧F8 now runs Back up now", "Bold has no shortcut"));
+    await waitFor(() => expect(SHORTCUTS["editor.bold"]).toBe("⇧F8"));
+    expect(SHORTCUTS["reader.note"]).toBe("⇧F8");
+    expect(SHORTCUTS["backup.now"]).toBeUndefined();
+    expect(changedShortcuts()).toEqual({ "editor.bold": ["shift+f8"], "reader.note": ["shift+f8"] });
+    expect(writes.at(-1)).toEqual({ "editor.bold": ["shift+f8"], "reader.note": ["shift+f8"], "backup.now": null });
+  });
+
   it("Undo of a replaced standard key leaves it standard, not a stored copy", async () => {
     setup();
     const { container } = await renderPage();

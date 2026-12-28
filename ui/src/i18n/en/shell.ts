@@ -878,6 +878,7 @@ export const shell = {
   "shortcuts.refused.unknown": "That command no longer exists.",
   "shortcuts.replace.title": "{keys} is used by {name}. Replace it?",
   "shortcuts.replace.bodyNoShortcut": "{name} will have no shortcut until you give it one.",
+  "shortcuts.replace.bodyNoShortcutMany": "{names} will have no shortcut until you give them one.",
   "shortcuts.replace.bodyLose": "{name} will lose these keys.",
   "shortcuts.replace.cancel": "Cancel",
   "shortcuts.replace.replace": "Replace",
