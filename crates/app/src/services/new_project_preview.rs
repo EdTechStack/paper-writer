@@ -24,7 +24,7 @@ use tw_core::profile::Profile;
 use tw_core::project::{CreateProjectParams, EngineKind};
 use tw_core::{AppError, AppResult};
 
-use crate::commands::new_project::{NewProjectPreview, NewProjectPreviewPage};
+use crate::commands::new_project::{NewProjectPreview, NewProjectPreviewPage, NewProjectPreviewReason};
 use crate::state::AppState;
 
 /// PNG width of each preview page (sharp at the design's 300 px slot).
@@ -172,8 +172,11 @@ impl PreviewState {
     }
 
     async fn render(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
-        let (manifest, _) = templates::registry::manifest(&ctx.components_dir, &params.template_id)
-            .ok_or_else(|| AppError::not_found(format!("Template {} is not installed", params.template_id)))?;
+        let (manifest, _) =
+            templates::registry::manifest(&ctx.components_dir, &params.template_id).ok_or_else(|| {
+                AppError::not_found(format!("Template {} is not installed", params.template_id))
+                    .with_detail(tw_core::project::code::TEMPLATE_MISSING)
+            })?;
         // Font planning (folder / system scans) and scaffolding are disk work:
         // keep them off the async thread. A typical font answers without any scan.
         let (components, profile, components_dir, default_style) =
@@ -182,8 +185,14 @@ impl PreviewState {
         let (params, scaffold, font) = crate::services::blocking(move || {
             let mut params = params;
             let font = crate::services::fonts::plan_for_create(&components, &manifest_for_font, &mut params)?;
-            let req =
-                ScaffoldRequest { params: params.clone(), profile, components_dir, citation_style: default_style };
+            let own_style = crate::services::citation_style::prepare_own_style(&mut params)?;
+            let req = ScaffoldRequest {
+                params: params.clone(),
+                profile,
+                components_dir,
+                citation_style: default_style,
+                own_style,
+            };
             let mut scaffold = templates::scaffold_project(&req)?;
             if let Some(plan) = &font {
                 crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, &manifest_for_font);
@@ -199,11 +208,11 @@ impl PreviewState {
             params.engine == EngineKind::Typst && manifest.engine == EngineKind::Typst && installed && bin.is_file();
         if !live {
             let reason = if params.engine == EngineKind::Latex || manifest.engine == EngineKind::Latex {
-                "LaTeX uses a ready-made template picture".to_string()
+                NewProjectPreviewReason::Latex
             } else if !installed {
-                format!("{} is not installed yet", manifest.name)
+                NewProjectPreviewReason::TemplateMissing
             } else {
-                "Typst is not installed".to_string()
+                NewProjectPreviewReason::EngineMissing
             };
             let mut preview = ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(reason))?;
             preview.missing_faces = missing_faces;
@@ -213,7 +222,7 @@ impl PreviewState {
             Ok(preview) => preview,
             Err(e) => {
                 tracing::warn!(error = %e, template = %params.template_id, "New Project live preview failed; using the ready-made picture");
-                ready_made(&ctx, &params, &manifest, variant.as_deref(), Some("Live preview failed".into()))?
+                ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(NewProjectPreviewReason::Failed))?
             }
         };
         preview.missing_faces = missing_faces;
@@ -339,7 +348,7 @@ fn ready_made(
     params: &CreateProjectParams,
     manifest: &templates::TemplateManifest,
     variant: Option<&str>,
-    reason: Option<String>,
+    reason: Option<NewProjectPreviewReason>,
 ) -> AppResult<NewProjectPreview> {
     let png = templates::preview_bytes(&ctx.components_dir, &params.template_id, variant)
         .or_else(|| templates::preview_bytes(&ctx.components_dir, &params.template_id, None))
@@ -417,13 +426,10 @@ fn sample_abstract(lang: &str) -> String {
 
 fn sample_chapter(title: &str, index: usize, lang: &str, cite: &str) -> String {
     if index == 0 {
+        // Board 18H: the same sentence as the Typst/LaTeX source boxes.
         match lang {
-            "de" => format!(
-                "= {title}\n\nDies ist ein Beispieltext. Er zeigt, wie Ihr Projekt aussieht. Eine Quelle wie diese {cite} erscheint im gewählten Zitierstil.\n\n- Ein erster Punkt zu Ihrem Thema.\n- Ein zweiter Punkt mit einem kurzen Detail.\n"
-            ),
-            _ => format!(
-                "= {title}\n\nThis is sample text. It shows how your project will look. A source like this one {cite} appears in your chosen citation style.\n\n- First point about your topic.\n- Second point with a short detail.\n"
-            ),
+            "de" => format!("= Bürobriefe\n\nBriefe folgen einem *festen* Muster in vielen Büros {cite}.\n"),
+            _ => format!("= Office letters\n\nLetters follow a *fixed* pattern across many offices {cite}.\n"),
         }
     } else {
         match lang {
@@ -578,14 +584,14 @@ mod tests {
         assert!(!picture.live && picture.sample);
         assert_eq!(picture.pages.len(), 1);
         assert_eq!(picture.pages[0].key, "template");
-        assert!(picture.reason.as_deref().unwrap().contains("LaTeX"));
+        assert_eq!(picture.reason, Some(NewProjectPreviewReason::Latex));
         assert!(png_bytes(&picture.pages[0].image).starts_with(b"\x89PNG\r\n\x1a\n"));
 
         // Münster is not installed in a fresh state: the embedded ready-made picture works without engine or network.
         let uni = params("uni-ms-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Typst);
         let picture = preview(&state, uni).await.unwrap();
         assert!(!picture.live);
-        assert!(picture.reason.as_deref().unwrap().contains("not installed"));
+        assert_eq!(picture.reason, Some(NewProjectPreviewReason::TemplateMissing));
         assert!(png_bytes(&picture.pages[0].image).starts_with(b"\x89PNG\r\n\x1a\n"));
 
         // Plain Report ready-made picture is embedded too.
@@ -730,7 +736,7 @@ mod tests {
         let typical_ms = t.elapsed().as_secs_f64() * 1000.0;
         assert!(warm.live);
 
-        let list = crate::services::fonts::list(&state, None, Some("plain-report".into())).await.unwrap();
+        let list = crate::services::fonts::list(&state, None, Some("plain-report".into()), None).await.unwrap();
         let installed = list
             .families
             .iter()

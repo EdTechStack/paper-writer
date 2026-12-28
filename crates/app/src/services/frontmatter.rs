@@ -1770,6 +1770,7 @@ async fn switch_template_in(
         profile: profile.clone(),
         components_dir: ctx.components_dir.clone(),
         citation_style: None,
+        own_style: None,
     })?;
     let fresh = scaffold
         .files

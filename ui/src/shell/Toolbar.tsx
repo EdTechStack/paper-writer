@@ -38,6 +38,8 @@ function defaultConfig(route: Route): ToolbarConfig {
       return { title: route.citekey };
     case "onboarding":
       return { title: "" };
+    case "new-project":
+      return { title: "" };
   }
 }
 

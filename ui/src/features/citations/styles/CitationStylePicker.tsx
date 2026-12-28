@@ -264,7 +264,14 @@ export function StyleList(props: StyleListProps) {
             </>
           )}
         </For>
-        <Show when={props.engine === "typst" && !props.locked && mode() === "document" && props.onAddFile}>
+        <Show
+          when={
+            props.engine === "typst" &&
+            !props.locked &&
+            (mode() === "document" || mode() === "new-project") &&
+            props.onAddFile
+          }
+        >
           <button type="button" class={s.addRow} onClick={() => props.onAddFile?.()}>
             <span class={s.plus} aria-hidden="true">+</span>
             <span class={s.addLabel}>{t("citations.picker.addFile")}</span>

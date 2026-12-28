@@ -61,6 +61,13 @@ pub async fn citations_undo_style(
     style_svc::undo_style(&state, project_id, &token).await
 }
 
+/// Check an own `.csl` file for New Project; nothing is written.
+#[tauri::command]
+#[specta::specta]
+pub async fn citations_check_style_file(path: String) -> AppResult<tw_core::citation::StyleFile> {
+    crate::services::citation_style::check_style_file(&path)
+}
+
 /// Add an own `.csl` style file to the project (`styles/<name>.csl`).
 #[tauri::command]
 #[specta::specta]

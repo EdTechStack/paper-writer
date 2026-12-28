@@ -1,28 +1,10 @@
 /**
- * Pure logic behind the New Project sheet (00C): defaults from the profile,
- * template matching per kind, validation and the `projects_create` payload.
+ * Pure helpers behind New Project (Issue 11 §8): defaults from the profile,
+ * template matching per kind and engine, required components and formatting.
  * Kept free of Solid/DOM so it is unit-tested directly.
  */
 import { defaultFolder } from "~/lib/paths";
-import type {
-  CreateProjectParams,
-  EngineKind,
-  GithubBinding,
-  Language,
-  Profile,
-  ProjectKind,
-  TemplateInfo,
-  UniversityMatch,
-  WritingLanguage,
-} from "~/ipc/client";
-
-export const BASE_KINDS: readonly ProjectKind[] = [
-  "masters-thesis",
-  "bachelors-thesis",
-  "phd-dissertation",
-  "paper",
-  "seminar-report",
-];
+import type { EngineKind, Profile, ProjectKind, TemplateInfo, UniversityMatch } from "~/ipc/client";
 
 /** LaTeX templates the backend ships (gallery ids). */
 export const LATEX_THESIS_ID = "latex-thesis";
@@ -33,36 +15,11 @@ export function defaultLatexTemplateId(kind: ProjectKind): string {
   return kind === "paper" || kind === "seminar-report" ? LATEX_BLANK_ID : LATEX_THESIS_ID;
 }
 
-/** Kinds offered in the sheet; Exposé only when the university template has that variant (Münster). */
-export function kindsFor(match: UniversityMatch | null): ProjectKind[] {
-  return match?.template_id === "uni-ms-thesis" ? [...BASE_KINDS, "expose"] : [...BASE_KINDS];
-}
-
-export function languageFromProfile(w: WritingLanguage | null | undefined): Language {
-  if (w === "german") return "de";
-  if (w === "both") return "en+de";
-  return "en";
-}
-
 export function kindFromProfile(p: Profile): ProjectKind {
   if (p.degree === "bachelor") return "bachelors-thesis";
   if (p.degree === "phd") return "phd-dissertation";
   return "masters-thesis";
 }
-
-export type FormState = {
-  title: string;
-  kind: ProjectKind;
-  engine: EngineKind;
-  field: string;
-  /** "YYYY-MM-DD" or "" */
-  due: string;
-  language: Language;
-  templateKey: string;
-  /** Parent folder; `null` = settings default. */
-  location: string | null;
-  github: GithubBinding | null;
-};
 
 /** Stable select value for a template variant. */
 export const templateKey = (t: Pick<TemplateInfo, "id" | "variant">) => `${t.id}:${t.variant ?? ""}`;
@@ -96,33 +53,6 @@ export function defaultTemplate(
   );
 }
 
-export type FormErrors = { title?: string; template?: string };
-
-export function validate(f: FormState, all: readonly TemplateInfo[]): FormErrors {
-  const errors: FormErrors = {};
-  if (!f.title.trim()) errors.title = "Give your project a working title.";
-  else if (f.title.trim().length > 200) errors.title = "That title is a bit long. Keep it under 200 characters.";
-  const t = all.find((x) => templateKey(x) === f.templateKey);
-  if (!t || !t.kinds.includes(f.kind)) errors.template = "Choose a template for this kind of project.";
-  return errors;
-}
-
-export function createParams(f: FormState, all: readonly TemplateInfo[]): CreateProjectParams {
-  const t = all.find((x) => templateKey(x) === f.templateKey)!;
-  return {
-    title: f.title.trim(),
-    kind: f.kind,
-    engine: f.engine,
-    template_id: t.id,
-    template_variant: t.variant,
-    field: f.field.trim() || null,
-    due: f.due || null,
-    language: f.language,
-    location: f.location,
-    github: f.github,
-  };
-}
-
 /** Components a project needs before its first preview (empty = ready). */
 export function requiredComponents(
   t: TemplateInfo | undefined,
@@ -149,7 +79,7 @@ export function slugify(text: string): string {
   );
 }
 
-/** "2 MB" / "640 KB" (install progress in the Create button). */
+/** "2 MB" / "640 KB" (install progress in onboarding 11G). */
 export function formatSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;

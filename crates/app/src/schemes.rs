@@ -62,7 +62,18 @@ pub fn resolve_thumb(state: &AppState, uri: &str) -> Option<PathBuf> {
         ThumbTarget::Other(kind, rest) if kind == "paper" => crate::services::reader::resolve_paper_thumb(state, &rest),
         ThumbTarget::Other(kind, rest) if kind == "template" => {
             let (id, variant) = rest.split_once('/').unwrap_or((rest.as_str(), "default"));
-            templates::preview_path(&state.paths.components, id, Some(variant))
+            if let Some(path) = templates::preview_path(&state.paths.components, id, Some(variant)) {
+                return Some(path);
+            }
+            // Not installed yet: the preview picture embedded in the app still works offline.
+            let bytes = templates::preview_bytes(&state.paths.components, id, Some(variant))?;
+            let dir = state.paths.cache.join("template-previews");
+            std::fs::create_dir_all(&dir).ok()?;
+            let path = dir.join(format!("{id}-{variant}.png"));
+            if !path.is_file() {
+                std::fs::write(&path, bytes).ok()?;
+            }
+            Some(path)
         }
         ThumbTarget::Other(..) => None,
     }

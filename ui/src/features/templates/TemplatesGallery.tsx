@@ -187,7 +187,13 @@ function TemplateCard(props: { template: TemplateInfo }) {
   const lift = (on: boolean) => !soon() && move(tile, { y: on ? -2 : 0 }, "snappy");
   const choose = () => {
     if (soon()) return;
-    openNewProject({ templateId: t().id, templateVariant: t().variant, kind: t().kinds[0], engine: t().engine });
+    openNewProject({
+      templateId: t().id,
+      templateVariant: t().variant,
+      kind: t().kinds[0],
+      engine: t().engine,
+      source: tr("newProject.source.templates"),
+    });
   };
   const credit = () => (t().unofficial ? shortCredit(t().credit) : null);
 

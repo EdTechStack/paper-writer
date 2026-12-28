@@ -1,6 +1,5 @@
 00A	Launch	HU4-0	HU5-0
 00B	Projects	HUR-0	HUS-0
-00C	New Thesis — Sheet	I0X-0	I0Y-0
 00D	Templates	MON-0	NU9-0
 00E	Project switcher	MOL-0	NJO-0
 00F	Search — ⌘K palette	MOK-0	N9I-0
@@ -90,3 +89,15 @@ ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 18B	Citation style — LaTeX	a36OG	a383T
 18C	Citation style — Set by the template	a36OH	a38V7
 18D	Write — Quote pasted	a36OI	a39TQ
+18F	New Project — What are you writing?	a36OK	a3AHI
+18G	New Project — What is it about?	a36OL	a3AOH
+18H	New Project — How do you want to write?	a36OM	a3AT0
+18I	New Project — Which template?	a36ON	a3AVA
+18M	New Project — Which font, which parts?	a3OVA	a3OVB
+18J	New Project — How do you cite?	a36OO	a3B1K
+18K	New Project — Where is it kept?	a36OP	a3B65
+18L	New Project — States: LaTeX still downloading	a36OQ	a3B96
+18L-offline	New Project — States: offline	a36OQ	a3B96
+18L-changed	New Project — States: an answer changed	a36OQ	a3B96
+18L-narrow	New Project — States: narrow 1100 px	a36OQ	a3B96
+18L-style	New Project — States: template sets the style	a36OQ	a3BBR

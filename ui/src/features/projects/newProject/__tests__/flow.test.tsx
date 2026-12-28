@@ -1,0 +1,624 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CreateProjectParams, NewProjectPreview } from "~/ipc/client";
+import { clearMocks, mockCommands } from "~/ipc/mock";
+import { setReducedMotionOverride } from "~/design/motion";
+import { registerAction } from "~/shell/actions";
+import { router } from "~/shell/router";
+import { setBootstrapForTests } from "~/shell/stores";
+import { bootstrapFixture, DEMO, COUNTS, LATEX_TEMPLATES, project, TEMPLATES } from "../../__tests__/fixtures";
+import { openNewProject } from "../../newProjectRequest";
+import {
+  freezeInstalls,
+  resetInstallsForTests,
+  seedInstallsForScreen,
+  setInstallPhaseForTests,
+} from "../installs";
+import { NewProjectView } from "../NewProjectView";
+import { resetPreviewForTests } from "../preview";
+import {
+  enterNewProject,
+  ensureNewProject,
+  flowAnswers,
+  flowChanged,
+  resetNewProjectForTests,
+  seedNewProject,
+  setFlowBackup,
+} from "../store";
+
+const dialogOpen = vi.fn();
+vi.mock("@tauri-apps/plugin-dialog", () => ({ open: (...args: unknown[]) => dialogOpen(...args) }));
+
+const MATCH = {
+  template_id: "uni-ms-thesis",
+  label: "Münster template available",
+  unofficial: true,
+  disclaimer: "Community template.",
+  university: "University of Münster",
+};
+
+const KINDS = [
+  { kind: "masters-thesis", label: "Master's thesis", pages: "60–100 pages", contains: "Title page, abstract, chapters, declaration." },
+  { kind: "bachelors-thesis", label: "Bachelor's thesis", pages: "30–60 pages", contains: "Title page, abstract, chapters, declaration." },
+  { kind: "phd-dissertation", label: "PhD thesis", pages: "150–300 pages", contains: "Title page, abstract, parts and chapters, publications." },
+  { kind: "paper", label: "Paper", pages: "6–12 pages", contains: "Title, abstract, two columns, references." },
+  { kind: "seminar-report", label: "Seminar report", pages: "10–20 pages", contains: "Title page, sections, references." },
+  { kind: "expose", label: "Exposé", pages: "3–10 pages", contains: "Question, method, schedule, references." },
+];
+
+const STYLES = [
+  { id: "apa", name: "APA 7", typst_name: "apa", biblatex: { style: "apa", package: "biblatex-apa" }, kind: "author-date", page_wording: "labelled" },
+  { id: "ieee", name: "IEEE", typst_name: "ieee", biblatex: { style: "ieee", package: "biblatex-ieee" }, kind: "numeric", page_wording: "labelled" },
+  { id: "harvard-cite-them-right", name: "Harvard", typst_name: "harvard-cite-them-right", kind: "author-date", page_wording: "labelled" },
+  { id: "chicago-author-date", name: "Chicago author-date", typst_name: "chicago-author-date", biblatex: { style: "chicago-authordate", package: "biblatex-chicago" }, kind: "author-date", page_wording: "labelled" },
+  { id: "mla", name: "MLA 9", typst_name: "mla", biblatex: { style: "mla", package: "biblatex-mla" }, kind: "author-page", page_wording: "bare" },
+  { id: "authoryear", name: "Author and year", biblatex: { style: "authoryear", package: null }, kind: "author-date", page_wording: "bare" },
+];
+
+function fonts() {
+  return {
+    families: [
+      { name: "New Computer Modern", typical: true, bundled: true, in_project: false, installed: false, files: {} },
+      { name: "Libertinus Serif", typical: true, bundled: true, in_project: false, installed: false, files: {} },
+      { name: "Charter", typical: false, bundled: false, in_project: false, installed: true, files: { regular: "Charter.ttf" }, missing_faces: ["bold", "italic"] },
+      { name: "Georgia", typical: false, bundled: false, in_project: false, installed: true, files: { regular: "Georgia.ttf" } },
+    ],
+    typical: ["New Computer Modern", "Libertinus Serif"],
+    fixed: null,
+    sizes: [10, 11, 11.5, 12],
+    facts: null,
+  };
+}
+
+const PARTS = [
+  { key: "abstract", label: "Abstract", default: true, toggle: true },
+  { key: "toc", label: "Contents", default: true, toggle: false },
+  { key: "list-of-figures", label: "List of figures", default: false, toggle: true },
+  { key: "list-of-tables", label: "List of tables", default: false, toggle: true },
+  { key: "acknowledgements", label: "Acknowledgements", default: false, toggle: true },
+  { key: "bibliography", label: "References", default: true, toggle: false },
+  { key: "appendix", label: "Appendix", default: false, toggle: true },
+  { key: "declaration", label: "Declaration of academic integrity", default: true, toggle: true },
+];
+
+function fontsFor(templateId: string | null) {
+  const base = fonts();
+  const latex = templateId === "latex-thesis" || templateId === "acl-paper" || templateId === "ieee-conference" || templateId === "latex-blank";
+  const fixedStyle =
+    templateId === "acl-paper"
+      ? { id: "plainnat", name: "ACL", kind: "author-date" as const }
+      : templateId === "ieee-conference"
+        ? { id: "ieee", name: "IEEE", kind: "numeric" as const }
+        : null;
+  const hasParts = ["uni-ms-thesis", "plain-report", "latex-thesis"].includes(templateId ?? "");
+  return {
+    ...base,
+    typical: latex ? ["Libertinus Serif"] : base.typical,
+    families: base.families,
+    sizes: base.sizes,
+    facts: {
+      engine: latex ? ("latex" as const) : ("typst" as const),
+      kinds: [] as const,
+      parts: hasParts
+        ? templateId === "plain-report"
+          ? PARTS.filter((p) => ["abstract", "toc", "list-of-figures", "list-of-tables", "bibliography", "appendix"].includes(p.key))
+          : PARTS
+        : [],
+      always_parts: hasParts ? ["toc", "bibliography"] : [],
+      abstract_languages: templateId === "uni-ms-thesis" ? ["en", "de"] : [],
+      typical_fonts: latex ? ["Libertinus Serif"] : base.typical,
+      default_font: latex ? null : base.typical[0]!,
+      default_size: fixedStyle ? 10 : 11,
+      fixed_font_reason: fixedStyle ? "pdfLaTeX" : null,
+      citation_styles:
+        templateId === "uni-ms-thesis" || templateId === "plain-report"
+          ? ["ieee", "apa", "chicago-author-date"]
+          : templateId === "latex-thesis"
+            ? ["authoryear", "numeric", "alphabetic"]
+            : [],
+      fixed_style: fixedStyle,
+      sizes: base.sizes,
+    },
+  };
+}
+
+const preview = (): NewProjectPreview => ({
+  live: true,
+  sample: true,
+  pages: [
+    { key: "title", label: "Title page", image: "data:image/png;base64,title" },
+    { key: "contents", label: "Contents", image: "data:image/png;base64,contents" },
+    { key: "chapter", label: "First chapter", image: "data:image/png;base64,chapter" },
+    { key: "abstract", label: "Abstract", image: "data:image/png;base64,abstract" },
+  ],
+});
+
+const created: CreateProjectParams[] = [];
+
+function templates() {
+  return [...TEMPLATES.filter((tpl) => !tpl.coming_soon), ...LATEX_TEMPLATES].map((tpl) => ({
+    ...tpl,
+    installed: true,
+    kinds: tpl.id === "uni-ms-thesis" ? ["masters-thesis", "bachelors-thesis", "expose"] : tpl.kinds,
+  }));
+}
+
+function handlers(over: Record<string, unknown> = {}) {
+  return {
+    templates_list: () => templates(),
+    templates_match_university: () => MATCH,
+    citations_styles: () => STYLES,
+    citations_hint: () => "ieee",
+    new_project_kinds: () => KINDS,
+    fonts_list: (a: unknown) => fontsFor((a as { templateId?: string | null }).templateId ?? null),
+    new_project_default_engine: () => "typst",
+    new_project_preview: () => preview(),
+    new_project_preview_close: () => null,
+    citations_check_style_file: () => ({ id: "styles/uni.csl", name: "Uni Style", path: "styles/uni.csl" }),
+    components_plan: () => ({ items: [], download_size: 0, installed_size: 0, offline: false }),
+    components_install: () => null,
+    projects_list: () => ({ projects: DEMO, counts: COUNTS }),
+    projects_create: (a: unknown) => {
+      const params = (a as { params: CreateProjectParams }).params;
+      created.push(params);
+      return project({ id: "new1", title: params.title });
+    },
+    ...over,
+  };
+}
+
+async function mount(routeToFlow = true) {
+  if (routeToFlow) router.reset({ kind: "new-project" });
+  const view = render(() => <NewProjectView />);
+  await waitFor(() => expect(flowAnswers()).not.toBeNull());
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument());
+  return view;
+}
+
+const pressEnter = () => fireEvent.keyDown(document.body, { key: "Enter" });
+const pressModEnter = () => fireEvent.keyDown(window, { key: "Enter", metaKey: true });
+
+describe("New Project route", () => {
+  beforeAll(() => setReducedMotionOverride(true));
+
+  beforeEach(() => {
+    created.length = 0;
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    setBootstrapForTests(bootstrapFixture({ github: null }));
+    mockCommands(handlers());
+    registerAction("project.new", () => {
+      router.navigate({ kind: "new-project" });
+      void enterNewProject();
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    router.reset({ kind: "home", filter: "all" });
+  });
+
+  it("walks the seven steps with ↩, skips 18J when the template sets the style, and shows six dots", async () => {
+    await mount();
+    expect(screen.getByRole("heading", { name: "What are you writing?" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "New project steps" })).toHaveAttribute("aria-valuemax", "7");
+
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+    pressEnter(); // engine
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
+    pressEnter(); // template
+    await screen.findByRole("heading", { name: "Which template?" });
+    // LaTeX templates for a thesis: LaTeX Thesis only; switch kind to Paper for ACL Paper
+    expect(screen.getByRole("radio", { name: /LaTeX Thesis/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Master’s thesis/ }));
+    await screen.findByRole("heading", { name: "What are you writing?" });
+    fireEvent.click(screen.getByRole("radio", { name: /^Paper/ }));
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    pressEnter(); // engine
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    pressEnter(); // template
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("radio", { name: /ACL Paper/ }));
+    expect(screen.getByRole("progressbar", { name: "New project steps" })).toHaveAttribute("aria-valuemax", "6");
+    pressEnter(); // fonts (cite left out)
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    pressEnter(); // where
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(screen.getByRole("progressbar", { name: "New project steps" })).toHaveAttribute("aria-valuenow", "6");
+    expect(screen.getByRole("button", { name: /ACL · set by the template/ })).toBeInTheDocument();
+  });
+
+  it("⌘↩ from every step after the title creates, and gives the same project as clicking through", async () => {
+    // click through
+    const view = await mount();
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+    const headings = [
+      "How do you want to write?",
+      "Which template?",
+      "Which font, which parts?",
+      "How do you cite?",
+      "Where is it kept?",
+    ];
+    for (const name of headings) {
+      fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+      await screen.findByRole("heading", { name });
+    }
+    fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    const clicked = created[0]!;
+    expect(clicked).toMatchObject({ title: "When to Retrieve", kind: "masters-thesis", template_id: "uni-ms-thesis" });
+    view.unmount();
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    router.reset({ kind: "home", filter: "all" });
+
+    // ⌘↩ from about through where (title exists from step 2 on)
+    for (const target of [0, 1, 2, 3, 4, 5]) {
+      created.length = 0;
+      resetNewProjectForTests();
+      resetPreviewForTests();
+      resetInstallsForTests();
+      router.reset({ kind: "new-project" });
+      const v = render(() => <NewProjectView />);
+      // wait for the page to appear and settle
+      await waitFor(() => expect(flowAnswers()).not.toBeNull());
+      await screen.findByRole("heading", { name: "What are you writing?" });
+      await ensureNewProject();
+      pressEnter(); // about
+      await screen.findByRole("heading", { name: "What is it about?" });
+      fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+      const order = ["What is it about?", "How do you want to write?", "Which template?", "Which font, which parts?", "How do you cite?", "Where is it kept?"];
+      for (let i = 0; i < target; i++) {
+        pressEnter();
+        await screen.findByRole("heading", { name: order[i + 1]! });
+      }
+      await screen.findByRole("heading", { name: order[target]! });
+      pressModEnter();
+      await waitFor(() => expect(created).toHaveLength(1), { timeout: 4000 });
+      expect(created[0]).toEqual(clicked);
+      v.unmount();
+      cleanup();
+    }
+  });
+
+  it("a title only and ⌘↩ sends exactly today's params (nothing extra set)", async () => {
+    await mount();
+    pressEnter();
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+    pressModEnter();
+    await waitFor(() => expect(created).toHaveLength(1));
+    await waitFor(() => expect(flowAnswers()).toBeNull());
+    expect(created[0]).toEqual({
+      title: "When to Retrieve",
+      kind: "masters-thesis",
+      engine: "typst",
+      template_id: "uni-ms-thesis",
+      template_variant: "master",
+      field: "Computer Science",
+      due: null,
+      language: "en",
+      location: null,
+      github: null,
+    });
+  });
+
+  it("starts at step 2 with the gallery prefill and with onboarding's prefill", async () => {
+    await mount();
+    openNewProject({
+      kind: "bachelors-thesis",
+      engine: "typst",
+      templateId: "uni-ms-thesis",
+      templateVariant: "bachelor",
+      source: "Templates",
+    });
+    await screen.findByRole("heading", { name: "What is it about?" });
+    expect(screen.getByText("From Templates: kind, Typst and template are set, so you start here.")).toBeInTheDocument();
+    expect(flowAnswers()).toMatchObject({
+      kind: "bachelors-thesis",
+      engine: "typst",
+      templateId: "uni-ms-thesis",
+      templateVariant: "bachelor",
+    });
+
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await waitFor(() => expect(flowAnswers()).not.toBeNull());
+    openNewProject({
+      kind: "masters-thesis",
+      engine: "latex",
+      templateId: "latex-thesis",
+      templateVariant: null,
+      github: { remote: "https://github.com/lena/when-to-retrieve.git", private: true },
+      source: "Onboarding",
+    });
+    await screen.findByRole("heading", { name: "What is it about?" });
+    expect(flowAnswers()).toMatchObject({
+      engine: "latex",
+      templateId: "latex-thesis",
+      github: { remote: "https://github.com/lena/when-to-retrieve.git", private: true },
+    });
+  });
+
+  it("keeps all answers when the flow is closed and opened again (until the app quits)", async () => {
+    const first = await mount();
+    pressEnter();
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "Keep me" } });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(router.current().kind).toBe("home"));
+    first.unmount();
+    cleanup();
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await screen.findByRole("heading", { name: "What is it about?" });
+    expect(screen.getByRole("textbox", { name: "Working title" })).toHaveValue("Keep me");
+  });
+
+  it("offline: LaTeX is not downloaded yet, last step says so, preview stays ready-made", async () => {
+    mockCommands(
+      handlers({
+        new_project_preview: () => ({
+          live: false,
+          sample: true,
+          pages: [{ key: "template", label: "Template preview", image: "data:image/png;base64,t" }],
+          reason: "latex",
+        }),
+      }),
+    );
+    await mount();
+    await ensureNewProject();
+    seedInstallsForScreen({ tex: { status: "offline", bytes: 0, total: 206_000_000 } });
+    seedNewProject({
+      step: "where",
+      answers: {
+        title: "When to Retrieve",
+        engine: "latex",
+        templateId: "latex-thesis",
+        templateVariant: null,
+        citationStyle: null,
+      },
+    });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(await screen.findByText("LaTeX is not downloaded yet")).toBeInTheDocument();
+    expect(await screen.findByText("With LaTeX the page does not change while you choose.")).toBeInTheDocument();
+    expect(screen.queryByText("Everything is installed. Your project opens right away.")).toBeNull();
+  });
+
+  it("wrong font file: a non-font file is refused and the old font stays", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "fonts", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    // 1. wrong extension straight from the file picker
+    dialogOpen.mockResolvedValueOnce("/tmp/paper.pdf");
+    fireEvent.click(screen.getByRole("button", { name: /Choose another font/ }));
+    await screen.findByRole("option", { name: "Charter" });
+    fireEvent.click(screen.getByRole("button", { name: /Add a font file/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This file is not a font. Choose a .ttf or .otf file.");
+    expect(flowAnswers()?.bodyFont).toBeNull();
+
+    // 2. a .ttf that is not a font: the preview backend refuses it and the old font stays
+    const sentFonts: Array<string | null> = [];
+    mockCommands(
+      handlers({
+        new_project_preview: (a: unknown) => {
+          const p = (a as { params: CreateProjectParams }).params;
+          sentFonts.push(p.body_font ?? null);
+          if (p.body_font && p.body_font.endsWith(".ttf")) {
+            throw { kind: "Invalid", message: "This file is not a font", detail: "new-project:font-not-a-font" };
+          }
+          return preview();
+        },
+      }),
+    );
+    dialogOpen.mockResolvedValueOnce("/tmp/bad.ttf");
+    fireEvent.click(screen.getByRole("button", { name: /Choose another font/ }));
+    await screen.findByRole("option", { name: "Charter" });
+    fireEvent.click(screen.getByRole("button", { name: /Add a font file/ }));
+    await waitFor(() => expect(sentFonts).toContain("/tmp/bad.ttf"), { timeout: 4000 });
+    await waitFor(() => expect(flowAnswers()?.bodyFont ?? null).toBeNull(), { timeout: 4000 });
+    expect(screen.getByRole("alert")).toHaveTextContent("This file is not a font. Choose a .ttf or .otf file.");
+  });
+
+  it("an own .csl style is only an answer, checked, stays, and drops to LaTeX with a changed mark", async () => {
+    await mount();
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "When to Retrieve" } });
+    for (const name of ["How do you want to write?", "Which template?", "Which font, which parts?", "How do you cite?"]) {
+      pressEnter();
+      await screen.findByRole("heading", { name });
+    }
+    dialogOpen.mockResolvedValueOnce("/tmp/uni-style.csl");
+    fireEvent.click(screen.getByRole("button", { name: /Add your university’s style file/ }));
+    const ownRow = await screen.findByRole("radio", { name: /Uni Style/ });
+    expect(ownRow).toHaveAttribute("aria-checked", "true");
+    expect(flowAnswers()).toMatchObject({
+      citationStyle: "/tmp/uni-style.csl",
+      ownStyle: { path: "/tmp/uni-style.csl", title: "Uni Style", rel: "styles/uni.csl" },
+    });
+
+    // bad file: clear message, old choice stays
+    mockCommands(
+      handlers({
+        citations_check_style_file: () => {
+          throw { kind: "Invalid", message: "This file is not a CSL style", detail: "csl:not-style" };
+        },
+      }),
+    );
+    dialogOpen.mockResolvedValueOnce("/tmp/bad.csl");
+    fireEvent.click(screen.getByRole("button", { name: /Add your university’s style file/ }));
+    expect(await screen.findByText("This file can’t be used")).toBeInTheDocument();
+    expect(screen.getByText("This is not a style file.")).toBeInTheDocument();
+    expect(flowAnswers()?.ownStyle?.title).toBe("Uni Style");
+
+    // row stays when going back and forward
+    fireEvent.click(screen.getByRole("button", { name: "Uni Münster" }));
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("button", { name: "Uni Style" }));
+    await screen.findByRole("heading", { name: "How do you cite?" });
+    expect(await screen.findByRole("radio", { name: /Uni Style/ })).toHaveAttribute("aria-checked", "true");
+
+    // switching to LaTeX drops it and marks the style changed
+    fireEvent.click(screen.getByRole("button", { name: "Typst" }));
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
+    await waitFor(() => expect(flowAnswers()?.ownStyle ?? null).toBeNull());
+    expect(flowAnswers()?.citationStyle ?? null).toBeNull();
+    expect(flowChanged().citationStyle).toBe(true);
+    expect(screen.getByRole("button", { name: /Author and year/ })).toHaveAttribute("data-changed", "true");
+  });
+
+  it("where: without GitHub or backup off the rows tell the truth", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(screen.queryByText("What is backed up")).toBeNull();
+    expect(screen.queryByText(/the copy on GitHub/)).toBeNull();
+    expect(screen.getByText(/Only you can see the folder on this Mac/)).toBeInTheDocument();
+  });
+
+  it("where: GitHub connected but backup off hides what would be backed up", async () => {
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    setBootstrapForTests(
+      bootstrapFixture({
+        github: { login: "lena", name: "Lena", avatar_url: null, needs_reconnect: false },
+      }),
+    );
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await waitFor(() => expect(flowAnswers()).not.toBeNull());
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    setFlowBackup(false);
+    await waitFor(() => expect(screen.queryByText("What is backed up")).toBeNull());
+    expect(screen.queryByText(/the copy on GitHub/)).toBeNull();
+  });
+
+  it("where: Typst missing with no install state yet does not say all is ready", async () => {
+    cleanup();
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    resetInstallsForTests();
+    freezeInstalls();
+    setBootstrapForTests(
+      bootstrapFixture({
+        github: null,
+        components: { components: [], latest_typst: "0.15.1", typst_ready: false, offline: false },
+      }),
+    );
+    router.reset({ kind: "new-project" });
+    render(() => <NewProjectView />);
+    await waitFor(() => expect(flowAnswers()).not.toBeNull());
+    await ensureNewProject();
+    seedNewProject({ step: "where", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Where is it kept?" });
+    expect(screen.queryByText("Everything is installed. Your project opens right away.")).toBeNull();
+  });
+
+  it("size: a typed size the template cannot do is shown as really used with a reason; 11.5 is accepted", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "fonts", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    const input = screen.getByRole("spinbutton", { name: "Body size" });
+    fireEvent.input(input, { target: { value: "11.3" } });
+    expect(flowAnswers()?.bodySize ?? null).toBeNull();
+    fireEvent.blur(input);
+    expect(await screen.findByText("This template allows 10, 11, 11.5 or 12 pt.")).toBeInTheDocument();
+    expect(input).toHaveValue(11);
+    fireEvent.input(input, { target: { value: "11.5" } });
+    expect(flowAnswers()?.bodySize).toBe(11.5);
+    // custom size: no quick choice is checked, but one still has the tab stop
+    expect(screen.getByRole("radio", { name: /^Ag 11 pt$/ })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("radio", { name: /^Ag 10 pt$/ })).toHaveProperty("tabIndex", 0);
+  });
+
+  it("fonts and quick sizes move by arrow keys and the font list announces its active row", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "fonts", answers: { title: "When to Retrieve" } });
+    await screen.findByRole("heading", { name: "Which font, which parts?" });
+    const firstFont = screen.getByRole("radio", { name: /New Computer Modern/ });
+    expect(firstFont).toHaveProperty("tabIndex", 0);
+    fireEvent.keyDown(firstFont, { key: "ArrowDown" });
+    await waitFor(() => expect(flowAnswers()?.bodyFont).toBe("Libertinus Serif"));
+    expect(screen.getByRole("radio", { name: /Libertinus Serif/ })).toHaveProperty("tabIndex", 0);
+
+    const quick11 = screen.getByRole("radio", { name: /Ag 11 pt/ });
+    fireEvent.keyDown(quick11, { key: "ArrowRight" });
+    await waitFor(() => expect(flowAnswers()?.bodySize).toBe(12));
+
+    fireEvent.click(screen.getByRole("button", { name: /Choose another font/ }));
+    const search = await screen.findByRole("combobox", { name: "Search fonts" });
+    expect(search).toHaveAttribute("aria-activedescendant", "np-font-opt-0");
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    await waitFor(() => expect(search).toHaveAttribute("aria-activedescendant", "np-font-opt-1"));
+    expect(screen.getByRole("option", { name: "Georgia" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("finishing a download refreshes the context and asks the preview again", async () => {
+    await mount();
+    await ensureNewProject();
+    seedNewProject({ step: "kind", answers: { title: "" } });
+    let templatesCalls = 0;
+    let previewCalls = 0;
+    mockCommands(
+      handlers({
+        templates_list: () => {
+          templatesCalls++;
+          return templates();
+        },
+        new_project_preview: () => {
+          previewCalls++;
+          return preview();
+        },
+      }),
+    );
+    const templatesBefore = templatesCalls;
+    const previewBefore = previewCalls;
+    setInstallPhaseForTests("typst-engine", { status: "installed", bytes: 0, total: 0 });
+    await waitFor(() => expect(previewCalls).toBeGreaterThan(previewBefore), { timeout: 3000 });
+    expect(templatesCalls).toBeGreaterThan(templatesBefore);
+  });
+
+  it("a prefill without a template keeps the chosen template and does not mark it changed", async () => {
+    await mount();
+    pressEnter(); // about
+    await screen.findByRole("heading", { name: "What is it about?" });
+    fireEvent.input(screen.getByRole("textbox", { name: "Working title" }), { target: { value: "A title" } });
+    pressEnter(); // engine
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    pressEnter(); // template
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("radio", { name: /Plain Report/ }));
+    await waitFor(() => expect(flowAnswers()?.templateId).toBe("plain-report"));
+    openNewProject({ title: "Kept title" });
+    await waitFor(() => expect(flowAnswers()?.title).toBe("Kept title"));
+    expect(flowAnswers()?.templateId).toBe("plain-report");
+    expect(flowChanged().template).toBeFalsy();
+  });
+});

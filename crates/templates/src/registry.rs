@@ -123,8 +123,9 @@ pub fn list(components_dir: &Path, download_sizes: &HashMap<String, u64>) -> Vec
             universities: m.universities.clone(),
             installed,
             download_size,
-            preview_url: preview_path(components_dir, &m.id, variant)
-                .map(|_| format!("twthumb://template/{}/{}", m.id, variant.unwrap_or("default"))),
+            preview_url: (preview_path(components_dir, &m.id, variant).is_some()
+                || preview_bytes(components_dir, &m.id, variant).is_some())
+            .then(|| format!("twthumb://template/{}/{}", m.id, variant.unwrap_or("default"))),
             coming_soon: false,
         };
         if m.variants.is_empty() {

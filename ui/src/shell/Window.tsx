@@ -24,6 +24,7 @@ const LATER: Record<string, string> = {
   home: "Issue 1 (projects home, 00B)",
   templates: "Issue 1 (templates gallery, 00D)",
   onboarding: "Issue 1 (onboarding, 11A–11G)",
+  "new-project": "Issue 11 (New Project, 18F–18K)",
   reader: "Issue 3 (reader)",
   library: "Issue 3",
   reading: "Issue 3",
