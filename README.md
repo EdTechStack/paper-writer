@@ -34,7 +34,7 @@ first time.
 
 On macOS 14 you can also Control-click Paper Writer in Applications, choose **Open**, then **Open**
 again in the dialog. After that the app opens normally. Later versions install through the built-in
-updater; check **Settings › All projects › General** or the app menu.
+updater; check **Settings › General** or the app menu.
 
 ### First start on Linux
 
@@ -46,7 +46,7 @@ updater; check **Settings › All projects › General** or the app menu.
   `libfuse2t64` first (`sudo apt install libfuse2t64`); on Ubuntu 22.04 and Debian 12 install
   `libfuse2` (`sudo apt install libfuse2`).
 
-Later versions update in place from **Settings › All projects › General**; the `.deb` and `.rpm` ask for your
+Later versions update in place from **Settings › General**; the `.deb` and `.rpm` ask for your
 password. Uninstall with
 `sudo apt remove paper-writer`, `sudo dnf remove paper-writer`, or by deleting the AppImage.
 Projects stay in `~/Thesis`; settings are in `~/.config/paper-writer`, components in
@@ -94,7 +94,7 @@ computer except what you choose to back up.
 Paper Writer uses the network only for:
 
 - downloading components and Typst packages,
-- checking for updates (the daily check can be turned off in Settings › All projects › General),
+- checking for updates (the daily check can be turned off in Settings › General),
 - GitHub sign-in, backup, and opening a project from GitHub,
 - metadata and open-access PDF lookups that you start (Crossref, arXiv, Unpaywall, Semantic Scholar).
 
@@ -119,7 +119,7 @@ Overleaf project as zip or git, or an existing LaTeX folder. See [Importing from
 `~/Library/Application Support/Paper Writer`; logs in `~/Library/Logs/Paper Writer`. The index can be
 rebuilt and deleting it loses nothing.
 
-**How do I update?** Paper Writer checks after launch and once a day. Open **Settings › All projects › General** to
+**How do I update?** Paper Writer checks after launch and once a day. Open **Settings › General** to
 check now or turn the automatic check off. **Restart to Update** appears when a version is ready.
 
 **How do I uninstall?** Quit the app and drag it from Applications to the Trash. Your projects stay

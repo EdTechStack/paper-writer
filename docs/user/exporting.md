@@ -43,7 +43,7 @@ stop.
 
 ## File name and folder
 
-The file name follows the pattern in **Settings › All projects › Export** (default
+The file name follows the pattern in **Settings › Export** (default
 `{short}_v{version}{-preset}`), for example `Thesis_v24.pdf`. `{short}`, `{version}`, `{preset}`,
 `{-preset}` and `{date}` are available. The export folder defaults to the project's `exports`
 folder; you can pick another folder for one export.

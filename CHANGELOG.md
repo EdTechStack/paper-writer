@@ -9,7 +9,7 @@ All notable changes to Paper Writer are documented here. The format follows
 ### Added
 
 - Your own shortcuts: change any shortcut on a picture of your keyboard, under
-  Settings › All projects › Keyboard shortcuts. Used keys, free keys and fixed keys are shown;
+  Settings › Keyboard shortcuts. Used keys, free keys and fixed keys are shown;
   keys in use ask before replacing; one shortcut or all go back to standard; the menu bar and
   every hint follow at once.
 - Settings now has two groups: All projects (on this computer) and This project. Every page says
@@ -30,13 +30,11 @@ All notable changes to Paper Writer are documented here. The format follows
 - Keyboard shortcuts is now a page of Settings instead of a separate sheet; Help › Keyboard
   shortcuts, ⌥⌘K and Alt+K open it. The list shows fixed keys, and search finds commands by name
   or keys.
-- ⌘[ and ⌘] mean Back and Forward everywhere, also in the editor.
+- Tab and ⇧Tab indent now, on the Mac ⌘[ and ⌘] no longer do.
 - The ⌘K list shows the keys of your computer on Windows and Linux instead of Mac symbols.
 
 ### Fixed
 
-- One key no longer does two things: in the editor ⌘[ goes Back only, and Tab and ⇧Tab change the
-  indent.
 - One unreadable value in `settings.toml` no longer resets all other settings to default.
 - Account › Email now says the email is printed on title pages; Unpaywall uses the separate email
   under Citations & library.

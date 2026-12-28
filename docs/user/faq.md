@@ -65,7 +65,7 @@ On Windows, click **More info**, then **Run anyway**. On the Mac, open it once, 
 Control-click the app and choose **Open**. See [Troubleshooting](troubleshooting.md).
 
 **How do I update?**
-The app checks after launch and once a day, and **Settings › All projects › General** has **Check Now**. When a
+The app checks after launch and once a day, and **Settings › General** has **Check Now**. When a
 version is ready, click **Restart to Update**. On Linux, the `.deb`, `.rpm` and AppImage update in
 place; for the `.deb` and `.rpm` the system asks for your password. If the package type is unknown or the password prompt is
 not available, the row shows **Download** instead. You can turn the automatic check off.

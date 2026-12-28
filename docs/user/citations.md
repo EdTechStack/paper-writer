@@ -29,7 +29,7 @@ New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernath
 
 Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
 
-You can change the default pattern and keep refs.bib in sync in **Settings › All projects › Citations & library**. **Citation autocomplete** and **Show cite key under paper titles** are under **Settings › All projects › Editor**. The citation style for new projects is under **Settings › All projects › New projects**.
+You can change the default pattern and keep refs.bib in sync in **Settings › Citations & library**. **Citation autocomplete** and **Show cite key under paper titles** are under **Settings › Editor**. The citation style for new projects is under **Settings › New projects**.
 
 ## refs.bib stays in sync
 
