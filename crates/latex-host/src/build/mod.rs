@@ -388,6 +388,16 @@ impl Runner {
             self.run_helper(tool, stem.clone()).await;
             ran = true;
         }
+        if matches!(self.spec.bibliography, BibTool::Bibtex)
+            && aux.contains("\\bibdata")
+            && !cites_something(&self.output_dir, &aux)
+        {
+            let bbl = self.output_dir.join(format!("{stem}.bbl"));
+            if std::fs::remove_file(&bbl).is_ok() {
+                // The old bibliography would still print in the next pass; run it once more.
+                ran = true;
+            }
+        }
         let makeindex = self.output_dir.join(format!("{stem}.idx"));
         if makeindex.exists() {
             self.run_helper("makeindex", format!("{stem}.idx")).await;
@@ -603,6 +613,34 @@ mod tests {
         std::fs::write(dir.path().join("chapters/01.aux"), "\\citation{khan}\n").unwrap();
         assert!(cites_something(dir.path(), aux));
         assert!(cites_something(dir.path(), "\\citation{khan}\n"));
+    }
+
+    #[tokio::test]
+    async fn removing_the_last_citation_removes_the_stale_bbl() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_path_buf();
+        let build = root.join(".thesis/build");
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::write(build.join("main.aux"), "\\relax\n\\bibdata{refs}\n").unwrap();
+        std::fs::write(build.join("main.bbl"), "\\begin{thebibliography}{1}\n\\end{thebibliography}\n").unwrap();
+        let dist = Distribution { kind: crate::dist::DistKind::Env, bin_dir: root.join("bin"), label: "fake".into() };
+        let spec = LatexSpec {
+            compiler: tw_core::project::LatexCompiler::Pdflatex,
+            bibliography: BibTool::Bibtex,
+            shell_escape: false,
+        };
+        let runner = Runner::new(
+            dist,
+            root,
+            "main.tex".into(),
+            spec,
+            Arc::new(StdMutex::new(None)),
+            Arc::new(AtomicBool::new(false)),
+            Duration::from_secs(10),
+            Vec::new(),
+        );
+        assert!(runner.run_helpers().await, "removing .bbl requires another TeX pass");
+        assert!(!build.join("main.bbl").exists(), "stale bibliography must be gone");
     }
 
     #[test]
