@@ -65,9 +65,7 @@ pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, pack
         let own_tex = dist.kind == latex_host::dist::DistKind::System;
         let offline = tlmgr_error_is_offline(&detail, demo_offline);
         let message = if own_tex {
-            format!(
-                "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
-            )
+            own_tex_install_message(package, dist.is_distro())
         } else {
             format!("The TeX package {package} could not be installed. Connect to the internet and try again.")
         };
@@ -80,6 +78,19 @@ pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, pack
         };
         AppError::network(message).with_detail(code)
     })
+}
+
+fn own_tex_install_message(package: &str, distro: bool) -> String {
+    if distro {
+        format!(
+            "The TeX package {package} could not be installed. {}",
+            latex_host::dist::distro_hint(package)
+        )
+    } else {
+        format!(
+            "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
+        )
+    }
 }
 
 fn tlmgr_error_is_offline(detail: &str, demo: bool) -> bool {

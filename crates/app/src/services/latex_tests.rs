@@ -127,3 +127,13 @@ fn tlmgr_network_errors_are_offline() {
     }
     assert!(!tlmgr_error_is_offline("tlmgr install biblatex-apa failed: permission denied", false));
 }
+
+
+#[test]
+fn own_tex_distro_install_message_uses_apt_dnf_hint() {
+    let message = own_tex_install_message("biblatex-apa", true);
+    assert!(message.contains("sudo apt install texlive-bibtex-extra"), "{message}");
+    assert!(message.contains("sudo dnf install texlive-biblatex-apa"), "{message}");
+    assert!(!message.contains("tlmgr install"), "{message}");
+    assert!(own_tex_install_message("biblatex-apa", false).contains("tlmgr install biblatex-apa"));
+}
