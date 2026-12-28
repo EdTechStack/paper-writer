@@ -395,7 +395,42 @@ fn build_with_keys<R: Runtime>(
     Menu::with_items(app, &[&app_menu, &file, &edit, &view, &go, &window, &help])
 }
 
+/// What the Close Window menu action does, from the focused window's label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowCloseAction {
+    /// The main window has focus: send `window.close` to the UI (a paper can close first).
+    SendToMain,
+    /// A small window has focus (Preview, Notes, About, Acknowledgements): close it natively.
+    CloseFocused,
+    /// No window has focus.
+    Ignore,
+}
+
+/// Choose what Close Window does for the focused window label (`None` = no window has focus).
+pub fn window_close_action(focused: Option<&str>) -> WindowCloseAction {
+    match focused {
+        None => WindowCloseAction::Ignore,
+        Some("main") => WindowCloseAction::SendToMain,
+        Some(_) => WindowCloseAction::CloseFocused,
+    }
+}
+
 pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    if id == "window.close" {
+        let focused = app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false));
+        match window_close_action(focused.as_ref().map(|w| w.label())) {
+            WindowCloseAction::SendToMain => {
+                let _ = MenuAction { id: id.to_string() }.emit(app);
+            }
+            WindowCloseAction::CloseFocused => {
+                if let Some(window) = focused {
+                    let _ = window.close();
+                }
+            }
+            WindowCloseAction::Ignore => {}
+        }
+        return;
+    }
     let _ = MenuAction { id: id.to_string() }.emit(app);
 }
 
@@ -464,6 +499,15 @@ mod tests {
         assert_eq!(keys.get("version.save").unwrap(), &None);
         assert_eq!(keys.get("project.open").unwrap(), &None, "not in the list = no key");
         assert!(!keys.contains_key("not.a.menu.item"));
+    }
+
+    #[test]
+    fn window_close_closes_the_focused_small_window_and_only_sends_from_main() {
+        assert_eq!(window_close_action(Some("main")), WindowCloseAction::SendToMain);
+        for label in ["preview-p1", "notes-p1", "about", "acknowledgements"] {
+            assert_eq!(window_close_action(Some(label)), WindowCloseAction::CloseFocused, "{label}");
+        }
+        assert_eq!(window_close_action(None), WindowCloseAction::Ignore);
     }
 
     #[test]
