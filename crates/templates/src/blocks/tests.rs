@@ -338,21 +338,21 @@ fn defaults_are_escaped_in_both_engines() {
 }
 
 #[test]
-fn typst_and_latex_blocks_keep_markup_and_escape_field_defaults() {
+fn typst_and_latex_blocks_keep_markup_and_insert_defaults_as_source() {
     let b = block(
         BlockSyntax::Typst,
-        "= Heading\n\nSee *⟦Name⟧*.",
-        vec![BlockField { name: "Name".into(), default: Some("A_B".into()) }],
+        "= Heading\n\nSee ⟦Name⟧.",
+        vec![BlockField { name: "Name".into(), default: Some("*Lena*".into()) }],
     );
     let r = render_block(&b, Lang::Typst, "", "").unwrap();
-    assert_eq!(r.text, "= Heading\n\nSee *A\\_B*.");
+    assert_eq!(r.text, "= Heading\n\nSee *Lena*.");
     assert_eq!(r.placement, BlockPlacement::OwnLines);
     assert!(render_block(&b, Lang::Latex, "", "").is_err(), "Typst block only goes into Typst");
 
     let b = block(
         BlockSyntax::Latex,
         r"\section{Intro} \textbf{⟦Name⟧}",
-        vec![BlockField { name: "Name".into(), default: Some("100%".into()) }],
+        vec![BlockField { name: "Name".into(), default: Some(r"100\%".into()) }],
     );
     let r = render_block(&b, Lang::Latex, "", "").unwrap();
     assert_eq!(r.text, r"\section{Intro} \textbf{100\%}");
@@ -716,4 +716,249 @@ fn markers_utf16_gives_the_rust_field_rule_with_utf16_ranges() {
     let got = markers_utf16(BlockSyntax::Latex, latex);
     let names: Vec<_> = got.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(names, ["Name", "Service period"]);
+}
+
+// ── Final review round ──────────────────────────────────────────────────────
+
+#[test]
+fn empty_field_names_escape_and_read_back_in_both_engines() {
+    let names = [
+        "employee_id",
+        "Discount %",
+        "$ amount",
+        "a & b",
+        "a#b",
+        "a~b",
+        "a^b",
+        "a*b",
+        "a@b",
+        "a<b",
+        "a`b",
+        r"a\b",
+        "First & last name",
+        "Date (DD.MM.YYYY)",
+    ];
+    for name in names {
+        for (syntax, lang) in [(BlockSyntax::Typst, Lang::Typst), (BlockSyntax::Latex, Lang::Latex)] {
+            let text = format!("Value: ⟦{}⟧.", doc_tools::escape_marker_name(lang, name));
+            let b = block(syntax, &text, vec![]);
+            // `markers()` reads the escaped name back as the plain field name.
+            assert_eq!(
+                markers(syntax, &text).iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+                [name],
+                "{syntax:?} {text}"
+            );
+            // Raw names from the save sheet are found too.
+            assert_eq!(
+                markers(syntax, &format!("Value: ⟦{name}⟧.")).iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+                [name],
+                "{syntax:?} raw {name}"
+            );
+            let r = render_block(&b, lang, "", "").unwrap();
+            let placeholders = doc_tools::placeholders(lang, &r.text);
+            assert_eq!(placeholders.len(), 1, "{syntax:?} {name}: {:?}", r.text);
+            assert_eq!(placeholders[0].name, name, "{syntax:?} {name}: {:?}", r.text);
+            let raw_field = &r.text[placeholders[0].range.clone()];
+            assert!(raw_field.starts_with('⟦') && raw_field.ends_with('⟧'), "{syntax:?} {name}: {raw_field:?}");
+            assert_eq!(r.parts.iter().filter(|p| matches!(p, BlockPart::Field { .. })).count(), 1, "{syntax:?} {name}");
+        }
+        // Plain blocks render escaped markers for either target too.
+        let b = block(BlockSyntax::Plain, &format!("Value: ⟦{name}⟧."), vec![]);
+        for lang in [Lang::Typst, Lang::Latex] {
+            let r = render_block(&b, lang, "", "").unwrap();
+            let plain = doc_tools::placeholders(lang, &r.text);
+            assert_eq!(plain.len(), 1, "plain {name} {lang:?}: {:?}", r.text);
+            assert_eq!(plain[0].name, name, "plain {name} {lang:?}: {:?}", r.text);
+        }
+    }
+}
+
+#[test]
+fn blocks_saved_with_special_marker_names_keep_plain_names_and_defaults() {
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("blocks");
+    let save_one = |name: &str, syntax: BlockSyntax, text: &str, fields: Vec<BlockField>| {
+        let req = BlockSaveRequest {
+            draft: BlockDraft { name: name.into(), syntax, language: "en".into(), text: text.into(), fields },
+            id: None,
+            on_clash: None,
+        };
+        match save(&dir, req, now()).unwrap() {
+            BlockSaveOutcome::Saved { block, .. } => block,
+            other => panic!("unexpected {other:?}"),
+        }
+    };
+    let fields = vec![
+        BlockField { name: "Discount %".into(), default: Some("10".into()) },
+        BlockField { name: "$ amount".into(), default: Some("5".into()) },
+        BlockField { name: "employee_id".into(), default: Some("E-7".into()) },
+    ];
+    let typst = save_one(
+        "Special typst",
+        BlockSyntax::Typst,
+        "Use ⟦Discount %⟧, ⟦$ amount⟧ and ⟦employee_id⟧.",
+        fields.clone(),
+    );
+    assert_eq!(
+        markers(BlockSyntax::Typst, &typst.text).iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        ["Discount %", "$ amount", "employee_id"]
+    );
+    assert_eq!(
+        typst.fields.iter().map(|f| (f.name.as_str(), f.default.as_deref())).collect::<Vec<_>>(),
+        [("Discount %", Some("10")), ("$ amount", Some("5")), ("employee_id", Some("E-7"))]
+    );
+    assert!(typst.text.contains(r"⟦\$ amount⟧"), "{}", typst.text);
+    let rendered = render_block(&typst, Lang::Typst, "", "").unwrap();
+    assert_eq!(rendered.text, "Use 10, 5 and E-7.");
+
+    let latex =
+        save_one("Special latex", BlockSyntax::Latex, r"Use ⟦Discount %⟧, ⟦$ amount⟧ and ⟦employee_id⟧.", fields);
+    assert_eq!(
+        markers(BlockSyntax::Latex, &latex.text).iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        ["Discount %", "$ amount", "employee_id"]
+    );
+    assert!(latex.text.contains(r"⟦Discount \%⟧"), "{}", latex.text);
+    assert!(latex.text.contains(r"⟦employee\_id⟧"), "{}", latex.text);
+    assert_eq!(
+        latex.fields.iter().map(|f| (f.name.as_str(), f.default.as_deref())).collect::<Vec<_>>(),
+        [("Discount %", Some("10")), ("$ amount", Some("5")), ("employee_id", Some("E-7"))]
+    );
+    let rendered = render_block(&latex, Lang::Latex, "", "").unwrap();
+    assert_eq!(rendered.text, "Use 10, 5 and E-7.");
+
+    // Raw values are saved only for markup blocks when their defaults are source.
+    let plain = save_one(
+        "Special plain",
+        BlockSyntax::Plain,
+        "Employee's role: ⟦Employee's role⟧, value ⟦$ amount⟧.",
+        vec![
+            BlockField { name: "Employee's role".into(), default: Some("Lead".into()) },
+            BlockField { name: "$ amount".into(), default: Some("5 %".into()) },
+        ],
+    );
+    assert_eq!(plain.text, "Employee’s role: ⟦Employee’s role⟧, value ⟦$ amount⟧.");
+    assert_eq!(
+        plain.fields.iter().map(|f| (f.name.as_str(), f.default.as_deref())).collect::<Vec<_>>(),
+        [("Employee’s role", Some("Lead")), ("$ amount", Some("5 %"))]
+    );
+    let rendered = render_block(&plain, Lang::Typst, "", "").unwrap();
+    assert_eq!(rendered.text, "Employee’s role: Lead, value 5 %.");
+    let placeholders = doc_tools::placeholders(Lang::Typst, &render_block(&plain, Lang::Typst, "", "").unwrap().text);
+    assert!(placeholders.is_empty());
+}
+
+#[test]
+fn markup_defaults_are_source_and_invalid_markup_defaults_are_refused() {
+    // Valid markup defaults are inserted as source, not escaped as plain text.
+    let typst = block(
+        BlockSyntax::Typst,
+        "Greeting: ⟦Who⟧!",
+        vec![BlockField { name: "Who".into(), default: Some("*Lena*".into()) }],
+    );
+    assert_eq!(render_block(&typst, Lang::Typst, "", "").unwrap().text, "Greeting: *Lena*!");
+    let latex = block(
+        BlockSyntax::Latex,
+        r"To ⟦Who⟧.",
+        vec![BlockField { name: "Who".into(), default: Some(r#"M\"uller \& Co."#.into()) }],
+    );
+    assert_eq!(render_block(&latex, Lang::Latex, "", "").unwrap().text, r#"To M\"uller \& Co.."#);
+    // Plain defaults keep being escaped as plain text.
+    let plain = block(
+        BlockSyntax::Plain,
+        "To ⟦Who⟧.",
+        vec![BlockField { name: "Who".into(), default: Some(r#"M\"uller \& Co."#.into()) }],
+    );
+    assert_eq!(render_block(&plain, Lang::Typst, "", "").unwrap().text, r#"To M\\"uller \\& Co.."#);
+    assert_eq!(
+        render_block(&plain, Lang::Latex, "", "").unwrap().text,
+        r#"To M\textbackslash{}"uller \textbackslash{}\& Co.."#
+    );
+
+    // Broken source defaults are refused on save with a clear message.
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path().join("blocks");
+    let save_bad = |syntax: BlockSyntax, default: &str| {
+        save(
+            &dir,
+            BlockSaveRequest {
+                draft: BlockDraft {
+                    name: "Bad default".into(),
+                    syntax,
+                    language: "en".into(),
+                    text: "Hi ⟦Who⟧.".into(),
+                    fields: vec![BlockField { name: "Who".into(), default: Some(default.into()) }],
+                },
+                id: None,
+                on_clash: None,
+            },
+            now(),
+        )
+        .unwrap_err()
+    };
+    let err = save_bad(BlockSyntax::Typst, "*open");
+    assert!(err.message.contains("starting text") && err.message.contains("Who"), "{err:?}");
+    assert!(err.message.contains("Typst"), "{err:?}");
+    let err = save_bad(BlockSyntax::Latex, r"\textbf{open");
+    assert!(err.message.contains("starting text") && err.message.contains("LaTeX"), "{err:?}");
+    assert!(list(&dir).is_empty(), "broken starts are never saved");
+}
+
+#[test]
+fn german_latex_babel_quotes_decode_or_stay_latex() {
+    let doc = r#"Er sagte "`Hallo"' und "a "o "u "A "O "U "s."#;
+    let c = check_lang(Lang::Latex, "de", doc, 0, doc.len());
+    assert!(c.complete);
+    assert_eq!(c.syntax, BlockSyntax::Plain);
+    assert_eq!(c.text, "Er sagte „Hallo“ und ä ö ü Ä Ö Ü ß.");
+    for bad in [r#""=x"#, r#""-x"#, r#""~x"#, r#""|x"#, r#""/x"#, r#""qx"#] {
+        let doc = format!("Er sagte {bad}.");
+        let c = check_lang(Lang::Latex, "de", &doc, 0, doc.len());
+        assert_eq!(c.syntax, BlockSyntax::Latex, "{bad}");
+    }
+    // English LaTeX keeps straight-quote direction; German backtick ligatures still work.
+    let doc = r#"He said "hi"."#;
+    let c = check_lang(Lang::Latex, "en", doc, 0, doc.len());
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "He said “hi”."));
+    let doc = r#"Er sagte ``Hallo''."#;
+    let c = check_lang(Lang::Latex, "de", doc, 0, doc.len());
+    assert_eq!((c.syntax, c.text.as_str()), (BlockSyntax::Plain, "Er sagte „Hallo“."));
+}
+
+#[test]
+fn latex_needs_looks_inside_command_arguments() {
+    let doc =
+        r"\textbf{Use \mycmd{x}} \footnote{See \othercmd{y}} \caption{\includegraphics{figures/a.png} \capcmd[z]}";
+    let c = check(Lang::Latex, doc, 0, doc.len());
+    assert_eq!(c.syntax, BlockSyntax::Latex);
+    assert_eq!(c.needs.commands, ["mycmd", "othercmd", "capcmd"]);
+    assert_eq!(c.needs.images, ["figures/a.png"]);
+}
+
+#[test]
+fn typst_needs_records_identifiers_and_field_access_roots() {
+    let doc = "#company and #my.note[Hi] and #settings.theme and #calc.round(1.2) and #text[ok] and #helper() and #local\n#let helper = x => x\n#let local = 1";
+    let c = check(Lang::Typst, doc, 0, doc.len());
+    assert_eq!(c.syntax, BlockSyntax::Typst);
+    assert_eq!(c.needs.commands, ["company", "my", "settings"], "{:?}", c.needs);
+}
+
+#[test]
+fn line_comment_ending_uses_own_lines() {
+    let typst = block(BlockSyntax::Typst, "Hello // note", vec![]);
+    assert_eq!(render_block(&typst, Lang::Typst, "Before ", " after.").unwrap().placement, BlockPlacement::OwnLines);
+    let typst_block = block(BlockSyntax::Typst, "Hello /* block */", vec![]);
+    assert_eq!(
+        render_block(&typst_block, Lang::Typst, "Before ", " after.").unwrap().placement,
+        BlockPlacement::Inline
+    );
+    let latex = block(BlockSyntax::Latex, r"Hello % note", vec![]);
+    assert_eq!(render_block(&latex, Lang::Latex, "Before ", " after.").unwrap().placement, BlockPlacement::OwnLines);
+    let latex_escaped = block(BlockSyntax::Latex, r"Hello \% note", vec![]);
+    assert_eq!(
+        render_block(&latex_escaped, Lang::Latex, "Before ", " after.").unwrap().placement,
+        BlockPlacement::Inline
+    );
+    // Plain text with a percent sign is escaped on render, never a comment.
+    let plain = block(BlockSyntax::Plain, "100% // note", vec![]);
+    assert_eq!(render_block(&plain, Lang::Typst, "Before ", " after.").unwrap().placement, BlockPlacement::Inline);
 }

@@ -49,7 +49,7 @@ const MATH_ENVIRONMENTS: &[&str] = &[
 /// `\(…\)`, `\[…\]`, math environments), verbatim (`\verb`, verbatim-like
 /// environments), comments and control sequences break the scan; braces cannot
 /// be part of a field name.
-pub fn placeholders(text: &str) -> Vec<Placeholder> {
+fn blocked_mask(text: &str) -> Vec<bool> {
     let tokens = tokenize(text);
     let mut blocked = vec![false; text.len()];
     let mut i = 0usize;
@@ -108,7 +108,27 @@ pub fn placeholders(text: &str) -> Vec<Placeholder> {
             }
         }
     }
-    scan_unblocked(text, &blocked)
+    blocked
+}
+
+/// Byte mask: true where marker delimiters and name bytes are allowed:
+/// outside math, verbatim, comments and control sequences.
+pub fn marker_allowed(text: &str) -> Vec<bool> {
+    blocked_mask(text).into_iter().map(|blocked| !blocked).collect()
+}
+
+pub fn placeholders(text: &str) -> Vec<Placeholder> {
+    scan_unblocked(text, &blocked_mask(text))
+}
+
+/// Decode the raw text between `⟦` and `⟧` back to the plain field name.
+pub fn decode_marker_name(raw: &str) -> Option<String> {
+    let with_close = format!("{raw}⟧");
+    let (name, end) = scan_marker(&with_close, 0)?;
+    if end != with_close.len() {
+        return None;
+    }
+    field_name(&name).map(str::to_string)
 }
 
 fn mark(blocked: &mut [bool], range: &Range<usize>) {
@@ -143,6 +163,65 @@ fn environment(text: &str, tokens: &[Token], i: usize) -> Option<(String, usize)
     if name.is_empty() { None } else { Some((name, close)) }
 }
 
+fn decode_latex_escape(text: &str, at: usize) -> Option<(String, usize)> {
+    let rest = text.get(at..)?;
+    let after = rest.strip_prefix('\\')?;
+    let first = after.chars().next()?;
+    match first {
+        '&' | '%' | '$' | '#' | '_' | '{' | '}' => Some((first.to_string(), 2)),
+        ' ' => Some((" ".to_string(), 2)),
+        c if c.is_ascii_alphabetic() => {
+            let mut end = 0usize;
+            for ch in after.chars() {
+                if !ch.is_ascii_alphabetic() {
+                    break;
+                }
+                end += ch.len_utf8();
+            }
+            let name = &after[..end];
+            let decoded = match name {
+                "textbackslash" => "\\",
+                "textasciitilde" => "~",
+                "textasciicircum" => "^",
+                _ => return None,
+            };
+            let mut used = 1 + end;
+            if text.get(at + used..).is_some_and(|rest| rest.starts_with("{}")) {
+                used += 2;
+            }
+            Some((decoded.to_string(), used))
+        }
+        _ => None,
+    }
+}
+
+fn scan_marker(text: &str, mut j: usize) -> Option<(String, usize)> {
+    let mut name = String::new();
+    while j < text.len() {
+        let c = text[j..].chars().next()?;
+        if c == '⟧' {
+            return Some((name, j + '⟧'.len_utf8()));
+        }
+        if c == '⟦' || c == '\n' || c == '\r' || c == '{' || c == '}' {
+            return None;
+        }
+        if c == '\\' {
+            if let Some((decoded, used)) = decode_latex_escape(text, j) {
+                name.push_str(&decoded);
+                j += used;
+            } else {
+                // A raw backslash in a field name (typed in the save sheet).
+                name.push('\\');
+                j += 1;
+            }
+            continue;
+        }
+        name.push(c);
+        j += c.len_utf8();
+    }
+    None
+}
+
 fn scan_unblocked(text: &str, blocked: &[bool]) -> Vec<Placeholder> {
     let mut out = Vec::new();
     let mut at = 0usize;
@@ -154,28 +233,14 @@ fn scan_unblocked(text: &str, blocked: &[bool]) -> Vec<Placeholder> {
             at = after;
             continue;
         }
-        let mut j = after;
-        let mut close = None;
-        while j < text.len() {
-            let Some(c) = text[j..].chars().next() else { break };
-            if c == '⟧' {
-                close = Some(j);
-                break;
-            }
-            if c == '⟦' || c == '\n' || c == '\r' || blocked.get(j).copied().unwrap_or(true) {
-                break;
-            }
-            j += c.len_utf8();
+        if let Some((raw, close_end)) = scan_marker(text, after)
+            && let Some(name) = field_name(&raw)
+        {
+            out.push(Placeholder { name: name.to_string(), range: open..close_end });
+            at = close_end;
+            continue;
         }
-        if let Some(close) = close {
-            if let Some(name) = field_name(&text[after..close]) {
-                let end = close + '⟧'.len_utf8();
-                out.push(Placeholder { name: name.to_string(), range: open..end });
-            }
-            at = close + '⟧'.len_utf8();
-        } else {
-            at = after;
-        }
+        at = after;
     }
     out
 }
@@ -251,6 +316,37 @@ mod tests {
         assert_eq!(names(src).iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Name"]);
         let src = r"\begin{document}$a = ⟦x⟧$\end{document}";
         assert!(names(src).is_empty());
+    }
+
+    #[test]
+    fn reads_escaped_and_raw_special_names_inside_markers() {
+        for (src, want) in [
+            (r"⟦employee\_id⟧", "employee_id"),
+            (r"⟦Discount \%⟧", "Discount %"),
+            (r"⟦\$ amount⟧", "$ amount"),
+            (r"⟦a\#b\&c⟧", "a#b&c"),
+            (r"⟦a\textbackslash{}b⟧", r"a\b"),
+            (r"⟦a\textasciitilde{}b⟧", "a~b"),
+            (r"⟦a\textasciicircum{}b⟧", "a^b"),
+            ("⟦Discount %⟧", "Discount %"),
+            ("⟦employee_id⟧", "employee_id"),
+            ("⟦$ amount⟧", "$ amount"),
+            ("⟦a & b⟧", "a & b"),
+        ] {
+            let got = names(src);
+            assert_eq!(got.len(), 1, "{src}: {got:?}");
+            assert_eq!(got[0].0, want, "{src}");
+            assert_eq!(&src[got[0].1.clone()], src, "range covers the whole marker");
+        }
+        let src = r"Dear ⟦Discount \%⟧ and ⟦employee\_id⟧.";
+        assert_eq!(names(src).iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Discount %", "employee_id"]);
+    }
+
+    #[test]
+    fn escaped_marker_names_do_not_break_math_exclusions() {
+        for src in ["$⟦employee\\_id⟧$", r"\verb|⟦Discount \%⟧|", "% ⟦Discount \\%⟧"] {
+            assert!(placeholders(src).is_empty(), "{src}: {:?}", placeholders(src));
+        }
     }
 
     #[test]

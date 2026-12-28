@@ -155,3 +155,60 @@ async fn plain_block_compiles_in_typst_pdflatex_and_lualatex_with_the_same_words
         assert_eq!(alnum_words(&text), want, "{name} PDF text: {text:?}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn empty_field_names_with_specials_compile_in_typst() {
+    let Some(engine_bin) = std::env::var_os("TW_ENGINE_BIN").map(PathBuf::from).filter(|p| p.is_file()) else {
+        eprintln!("skipped: TW_ENGINE_BIN not set");
+        return;
+    };
+    let names =
+        ["employee_id", "Discount %", "$ amount", "a & b", "a#b", "a~b", "a^b", r"a\b", "a*b", "a@b", "a<b", "a`b"];
+    let text = names.iter().map(|n| format!("⟦{n}⟧")).collect::<Vec<_>>().join(", ");
+    let block = Block {
+        id: "01JC8ZK6Q3MZ2T5YH0A1B2C3D6".into(),
+        name: "Special fields".into(),
+        syntax: BlockSyntax::Typst,
+        language: "en".into(),
+        text,
+        fields: vec![],
+        created: now(),
+        updated: now(),
+    };
+    let rendered = render_block(&block, Lang::Typst, "", "").unwrap();
+    let back: Vec<String> = doc_tools::placeholders(Lang::Typst, &rendered.text).into_iter().map(|p| p.name).collect();
+    assert_eq!(back, names);
+    assert_eq!(
+        rendered.text,
+        rendered
+            .parts
+            .iter()
+            .map(|p| match p {
+                templates::blocks::BlockPart::Text { text } => text.as_str(),
+                templates::blocks::BlockPart::Field { text, .. } => text.as_str(),
+            })
+            .collect::<String>()
+    );
+
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("typst");
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = format!("#set page(width: 14cm, height: auto, margin: 1.2cm)\n\n{}\n", rendered.text);
+    std::fs::write(dir.join("main.typ"), src).unwrap();
+    let host = EngineHost::new(EngineConfig::new(engine_bin));
+    host.call(Request::Open(OpenProject {
+        root: dir,
+        main: "main.typ".into(),
+        system_fonts: true,
+        ..Default::default()
+    }))
+    .await
+    .expect("open Typst project");
+    let compiled = host.compile(1).await.expect("Typst compile").expect("compile result");
+    assert!(
+        compiled.ok,
+        "Typst compile failed: {:?}",
+        compiled.diagnostics.iter().map(|d| &d.message).collect::<Vec<_>>()
+    );
+    host.shutdown().await;
+}

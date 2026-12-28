@@ -23,15 +23,185 @@ pub struct Marker {
 pub fn markers(syntax: BlockSyntax, text: &str) -> Vec<Marker> {
     match syntax {
         BlockSyntax::Plain => plain_markers(text),
-        BlockSyntax::Typst => doc_tools::placeholders(Lang::Typst, text)
-            .into_iter()
-            .map(|p| Marker { name: p.name, range: p.range })
-            .collect(),
-        BlockSyntax::Latex => doc_tools::placeholders(Lang::Latex, text)
-            .into_iter()
-            .map(|p| Marker { name: p.name, range: p.range })
-            .collect(),
+        BlockSyntax::Typst => typst_markup_markers(text),
+        BlockSyntax::Latex => latex_markup_markers(text),
     }
+}
+
+fn decode_typst_escape(rest: &str) -> Option<(char, usize)> {
+    let after = rest.strip_prefix('\\')?;
+    let c = after.chars().next()?;
+    if c == 'u' && after.starts_with("u{") {
+        let close = after.find('}')?;
+        let hex = &after[2..close];
+        let ch = char::from_u32(u32::from_str_radix(hex, 16).ok()?)?;
+        return Some((ch, 1 + close + 1));
+    }
+    // Only markup-special characters are escaped; a raw backslash before a
+    // normal letter stays a backslash (it may be part of a field name).
+    if c == '\\' || matches!(c, '*' | '_' | '#' | '$' | '@' | '<' | '[' | ']' | '`' | '~' | '/' | '-' | '.') {
+        return Some((c, 1 + c.len_utf8()));
+    }
+    None
+}
+
+fn decode_typst_name(raw: &str) -> String {
+    let mut out = String::new();
+    let mut i = 0usize;
+    while i < raw.len() {
+        let rest = &raw[i..];
+        if rest.starts_with('\\')
+            && let Some((c, used)) = decode_typst_escape(rest)
+        {
+            out.push(c);
+            i += used;
+            continue;
+        }
+        let c = rest.chars().next().expect("char boundary");
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
+fn raw_marker_candidates(text: &str) -> Vec<(Range<usize>, &str)> {
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    while let Some(rel) = text[at..].find('⟦') {
+        let open = at + rel;
+        let after = open + '⟦'.len_utf8();
+        let mut end = None;
+        let mut j = after;
+        while j < text.len() {
+            let c = text[j..].chars().next().expect("char boundary");
+            if c == '⟧' {
+                end = Some(j);
+                break;
+            }
+            if c == '⟦' || c == '\n' || c == '\r' {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        if let Some(close) = end {
+            let close_end = close + '⟧'.len_utf8();
+            out.push((open..close_end, &text[after..close]));
+            at = close_end;
+        } else {
+            at = after;
+        }
+    }
+    out
+}
+
+fn collect_typst_excluded(node: &LinkedNode, out: &mut Vec<Range<usize>>) {
+    if matches!(node.kind(), SyntaxKind::Equation | SyntaxKind::Raw | SyntaxKind::CodeBlock | SyntaxKind::Str) {
+        out.push(node.range());
+        return;
+    }
+    for child in node.children() {
+        collect_typst_excluded(&child, out);
+    }
+}
+
+/// Copy of `text` with every marker name between `⟦` and `⟧` replaced by spaces
+/// of the same byte length, so raw `$`, `%` or backslashes in a name cannot
+/// change how the engine parses the surrounding document.
+fn mask_marker_names(text: &str, candidates: &[(Range<usize>, &str)]) -> String {
+    let mut masked = String::with_capacity(text.len());
+    let mut cursor = 0usize;
+    for (range, _) in candidates {
+        masked.push_str(&text[cursor..range.start]);
+        let open_end = range.start + '⟦'.len_utf8();
+        let close_start = range.end - '⟧'.len_utf8();
+        masked.push_str(&text[range.start..open_end]);
+        for c in text[open_end..close_start].chars() {
+            for _ in 0..c.len_utf8() {
+                masked.push(' ');
+            }
+        }
+        masked.push_str(&text[close_start..range.end]);
+        cursor = range.end;
+    }
+    masked.push_str(&text[cursor..]);
+    masked
+}
+
+fn latex_markup_markers(text: &str) -> Vec<Marker> {
+    let candidates = raw_marker_candidates(text);
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let masked = mask_marker_names(text, &candidates);
+    let allowed = latex_tools::marker_allowed(&masked);
+    let mut out = Vec::new();
+    for (range, raw) in candidates {
+        if range.start >= allowed.len()
+            || !allowed[range.start]
+            || !(range.start..range.end).all(|i| allowed.get(i).copied().unwrap_or(false))
+        {
+            continue;
+        }
+        if let Some(name) = latex_tools::decode_marker_name(raw)
+            && let Some(name) = super::field_name(&name)
+        {
+            out.push(Marker { name, range });
+        }
+    }
+    out
+}
+
+/// Field markers in Typst markup, including names with raw or escaped special
+/// characters (`⟦$ amount⟧`, `⟦Discount \%⟧`). Math, code and raw text stay out:
+/// marker names are masked before parsing so a `$` inside a name cannot open math.
+fn typst_markup_markers(text: &str) -> Vec<Marker> {
+    let candidates = raw_marker_candidates(text);
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let masked = mask_marker_names(text, &candidates);
+    let root = typst_syntax::parse(&masked);
+    let mut excluded = Vec::new();
+    collect_typst_excluded(&LinkedNode::new(&root), &mut excluded);
+    let mut out = Vec::new();
+    for (range, raw) in candidates {
+        if excluded.iter().any(|ex| ex.start <= range.start && range.end <= ex.end) {
+            continue;
+        }
+        let decoded = decode_typst_name(raw);
+        if let Some(name) = super::field_name(&decoded) {
+            out.push(Marker { name, range });
+        }
+    }
+    out
+}
+
+/// Rewrite markers in a Typst or LaTeX markup block so their names are escaped
+/// for the engine. Plain text is already what the reader sees and stays as is.
+pub fn canonicalize_markup_markers(syntax: BlockSyntax, text: &str) -> String {
+    if syntax == BlockSyntax::Plain {
+        return text.to_string();
+    }
+    let lang = match syntax {
+        BlockSyntax::Typst => Lang::Typst,
+        BlockSyntax::Latex => Lang::Latex,
+        BlockSyntax::Plain => return text.to_string(),
+    };
+    let found = markers(syntax, text);
+    if found.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut cursor = 0usize;
+    for marker in found {
+        out.push_str(&text[cursor..marker.range.start]);
+        out.push('⟦');
+        out.push_str(&doc_tools::escape_marker_name(lang, &marker.name));
+        out.push('⟧');
+        cursor = marker.range.end;
+    }
+    out.push_str(&text[cursor..]);
+    out
 }
 
 fn plain_markers(text: &str) -> Vec<Marker> {
@@ -637,11 +807,14 @@ struct QuoteStyle {
     apostrophe: char,
 }
 
+fn language_is_german(language: &str) -> bool {
+    let tag = language.trim().to_ascii_lowercase();
+    tag == "de" || tag.starts_with("de-") || tag.starts_with("de_")
+}
+
 impl QuoteStyle {
     fn for_language(language: &str) -> Self {
-        let tag = language.trim().to_ascii_lowercase();
-        let german = tag == "de" || tag.starts_with("de-") || tag.starts_with("de_");
-        if german {
+        if language_is_german(language) {
             Self { open_double: '„', close_double: '“', open_single: '‚', close_single: '‘', apostrophe: '’' }
         } else {
             Self { open_double: '“', close_double: '”', open_single: '‘', close_single: '’', apostrophe: '’' }
@@ -807,11 +980,17 @@ struct PlainDecoder {
     out: String,
     style: QuoteStyle,
     single_open: bool,
+    german: bool,
 }
 
 impl PlainDecoder {
     fn new(language: &str) -> Self {
-        Self { out: String::new(), style: QuoteStyle::for_language(language), single_open: false }
+        Self {
+            out: String::new(),
+            style: QuoteStyle::for_language(language),
+            single_open: false,
+            german: language_is_german(language),
+        }
     }
 
     fn double(&mut self) {
@@ -879,7 +1058,7 @@ fn typst_source_plain_node(node: &LinkedNode, dec: &mut PlainDecoder) -> bool {
 }
 
 /// TeX text ligatures inside one `Text` token.
-fn push_latex_text(raw: &str, dec: &mut PlainDecoder) {
+fn push_latex_text(raw: &str, dec: &mut PlainDecoder) -> bool {
     let mut i = 0usize;
     while i < raw.len() {
         let rest = &raw[i..];
@@ -914,6 +1093,26 @@ fn push_latex_text(raw: &str, dec: &mut PlainDecoder) {
                     dec.single();
                     i += 1;
                 }
+                '"' if dec.german => {
+                    // babel ngerman turns `"` into a shorthand. Clear ones decode;
+                    // the rest stays a LaTeX block so we never guess wrong.
+                    let next = rest[1..].chars().next();
+                    let decoded = match next {
+                        Some('`') => Some('„'),
+                        Some('\'') => Some('“'),
+                        Some('a') => Some('ä'),
+                        Some('o') => Some('ö'),
+                        Some('u') => Some('ü'),
+                        Some('A') => Some('Ä'),
+                        Some('O') => Some('Ö'),
+                        Some('U') => Some('Ü'),
+                        Some('s') => Some('ß'),
+                        _ => None,
+                    };
+                    let Some(ch) = decoded else { return false };
+                    dec.out.push(ch);
+                    i += 1 + next.expect("matched char").len_utf8();
+                }
                 '"' => {
                     dec.double();
                     i += 1;
@@ -925,6 +1124,7 @@ fn push_latex_text(raw: &str, dec: &mut PlainDecoder) {
             }
         }
     }
+    true
 }
 
 fn latex_source_plain(selected: &str, language: &str) -> Option<String> {
@@ -934,7 +1134,11 @@ fn latex_source_plain(selected: &str, language: &str) -> Option<String> {
     while i < tokens.len() {
         let tok = &tokens[i];
         match tok.kind {
-            TokenKind::Text => push_latex_text(&selected[tok.range.clone()], &mut dec),
+            TokenKind::Text => {
+                if !push_latex_text(&selected[tok.range.clone()], &mut dec) {
+                    return None;
+                }
+            }
             TokenKind::Whitespace => dec.out.push_str(&selected[tok.range.clone()]),
             TokenKind::ControlSymbol => {
                 let raw = &selected[tok.range.clone()];
@@ -1214,6 +1418,40 @@ const TYPST_BUILTINS: &[&str] = &[
     "while",
     "xml",
     "yaml",
+    "alignment",
+    "arguments",
+    "bottom",
+    "bytes",
+    "center",
+    "content",
+    "direction",
+    "em",
+    "false",
+    "font",
+    "fraction",
+    "fr",
+    "function",
+    "horizon",
+    "left",
+    "length",
+    "location",
+    "ltr",
+    "module",
+    "pt",
+    "ratio",
+    "relative",
+    "right",
+    "rtl",
+    "start",
+    "std",
+    "symbol",
+    "top",
+    "true",
+    "ttb",
+    "btt",
+    "version",
+    "deg",
+    "rad",
 ];
 
 fn typst_builtin(name: &str) -> bool {
@@ -1236,8 +1474,51 @@ fn typst_needs(text: &str) -> BlockNeeds {
         }
     }
     let root = typst_syntax::parse(text);
-    collect_typst_needs(&LinkedNode::new(&root), &mut needs);
+    let mut defined = HashSet::new();
+    collect_typst_defined(&LinkedNode::new(&root), &mut defined);
+    collect_typst_needs(&LinkedNode::new(&root), &defined, &mut needs);
     needs
+}
+
+fn collect_all_idents(node: &LinkedNode, out: &mut HashSet<String>) {
+    if node.kind() == SyntaxKind::Ident {
+        out.insert(node.leaf_text().to_string());
+    }
+    for child in node.children() {
+        collect_all_idents(&child, out);
+    }
+}
+
+/// Names the block binds itself (`#let x = …`, parameters), so they are not
+/// things the target project has to define.
+fn collect_typst_defined(node: &LinkedNode, out: &mut HashSet<String>) {
+    if matches!(node.kind(), SyntaxKind::Equation | SyntaxKind::Raw) {
+        return;
+    }
+    if node.kind() == SyntaxKind::Closure
+        && let Some(params) = node.children().find(|c| c.kind() == SyntaxKind::Params)
+    {
+        collect_all_idents(&params, out);
+    }
+    if node.kind() == SyntaxKind::LetBinding {
+        for child in node.children() {
+            if child.kind() == SyntaxKind::Eq {
+                break;
+            }
+            match child.kind() {
+                SyntaxKind::Ident => {
+                    out.insert(child.leaf_text().to_string());
+                }
+                SyntaxKind::Destructuring | SyntaxKind::Params | SyntaxKind::Closure => {
+                    collect_all_idents(&child, out);
+                }
+                _ => {}
+            }
+        }
+    }
+    for child in node.children() {
+        collect_typst_defined(&child, out);
+    }
 }
 
 fn first_string_arg(node: &LinkedNode) -> Option<String> {
@@ -1261,40 +1542,92 @@ fn first_string_arg(node: &LinkedNode) -> Option<String> {
     None
 }
 
-fn collect_typst_needs(node: &LinkedNode, needs: &mut BlockNeeds) {
-    if node.kind() == SyntaxKind::FuncCall {
-        let callee = node.children().find(|c| c.kind() == SyntaxKind::Ident);
-        let name = callee.as_ref().map(|c| c.leaf_text().to_string()).unwrap_or_default();
-        let args = node.children().find(|c| c.kind() == SyntaxKind::Args);
-        if name == "image"
-            && let Some(path) = args.as_ref().and_then(first_string_arg)
-        {
-            push_unique(&mut needs.images, path);
-        }
-        if name == "ref"
-            && let Some(args) = &args
-        {
-            for child in args.children() {
-                if child.kind() == SyntaxKind::Label
-                    && let Some(l) = child.cast::<ast::Label>()
-                {
-                    push_unique(&mut needs.labels, l.get().to_string());
-                }
-            }
-        }
-        let root = name.split('.').next().unwrap_or(&name);
-        if !root.is_empty()
-            && !typst_builtin(root)
-            && root.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
-        {
-            push_unique(&mut needs.commands, name);
-        }
+/// First name of a reference: `foo` in `foo.bar.baz`.
+fn typst_root_ident(node: &LinkedNode) -> Option<String> {
+    match node.kind() {
+        SyntaxKind::Ident => Some(node.leaf_text().to_string()),
+        SyntaxKind::FieldAccess => node.children().find_map(|c| typst_root_ident(&c)),
+        _ => None,
     }
-    if matches!(node.kind(), SyntaxKind::Equation | SyntaxKind::Raw | SyntaxKind::CodeBlock) {
+}
+
+fn record_typst_name(name: &str, defined: &HashSet<String>, needs: &mut BlockNeeds) {
+    if name.is_empty()
+        || defined.contains(name)
+        || typst_builtin(name)
+        || !name.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+    {
         return;
     }
+    push_unique(&mut needs.commands, name);
+}
+
+fn collect_typst_needs(node: &LinkedNode, defined: &HashSet<String>, needs: &mut BlockNeeds) {
+    match node.kind() {
+        SyntaxKind::Equation | SyntaxKind::Raw => return,
+        SyntaxKind::FieldAccess => {
+            if let Some(name) = typst_root_ident(node) {
+                record_typst_name(&name, defined, needs);
+            }
+            return;
+        }
+        SyntaxKind::FuncCall => {
+            let mut children = node.children();
+            let callee = children.next();
+            if let Some(callee) = &callee
+                && let Some(name) = typst_root_ident(callee)
+            {
+                record_typst_name(&name, defined, needs);
+            }
+            let name = callee
+                .as_ref()
+                .filter(|c| c.kind() == SyntaxKind::Ident)
+                .map(|c| c.leaf_text().to_string())
+                .unwrap_or_default();
+            let args = node.children().find(|c| c.kind() == SyntaxKind::Args);
+            if name == "image"
+                && let Some(path) = args.as_ref().and_then(first_string_arg)
+            {
+                push_unique(&mut needs.images, path);
+            }
+            if name == "ref"
+                && let Some(args) = &args
+            {
+                for child in args.children() {
+                    if child.kind() == SyntaxKind::Label
+                        && let Some(l) = child.cast::<ast::Label>()
+                    {
+                        push_unique(&mut needs.labels, l.get().to_string());
+                    }
+                }
+            }
+            // Only the arguments can contain more references; the callee was handled above.
+            for child in node.children().skip(1) {
+                collect_typst_needs(&child, defined, needs);
+            }
+            return;
+        }
+        SyntaxKind::Named => {
+            // The first child is the argument name, not a reference.
+            for (i, child) in node.children().enumerate() {
+                if i == 0 && child.kind() == SyntaxKind::Ident {
+                    continue;
+                }
+                if child.kind() == SyntaxKind::Colon {
+                    continue;
+                }
+                collect_typst_needs(&child, defined, needs);
+            }
+            return;
+        }
+        SyntaxKind::Ident => {
+            record_typst_name(node.leaf_text().as_str(), defined, needs);
+            return;
+        }
+        _ => {}
+    }
     for child in node.children() {
-        collect_typst_needs(&child, needs);
+        collect_typst_needs(&child, defined, needs);
     }
 }
 
@@ -1737,15 +2070,15 @@ fn latex_needs(text: &str, _lang: Lang) -> BlockNeeds {
                 if let Some(p) = path {
                     push_unique(&mut needs.images, p);
                 }
-                i = next;
+                // Keep scanning inside arguments too.
+                i += 1;
                 continue;
             }
             let known = latex_builtin(&name) || cite_commands.contains(&name);
             if !known {
                 push_unique(&mut needs.commands, name);
             }
-            let (_, next) = latex_command_atom(text, &tokens, &matches, i);
-            i = next;
+            i += 1;
             continue;
         }
         i += 1;
