@@ -212,7 +212,11 @@ pub struct WriteSession {
 }
 
 enum TimerMsg {
-    Edited { path: String },
+    /// A compile finished: look for empty fields in files changed outside the editor.
+    Compiled,
+    Edited {
+        path: String,
+    },
 }
 
 impl WriteSession {
@@ -872,9 +876,9 @@ impl WriteSession {
         tracing::debug!(rev = seq, ok = event.ok, duration_ms = event.duration_ms, "compile finished");
         let ok = event.ok;
         self.notifier.write_event(WriteEvent::Compiled(event));
-        // Files may have changed on disk (History restore, external edit):
-        // refresh project warnings after the compile, only when they changed.
-        self.refresh_project_warnings(false).await;
+        // Files may have changed on disk (History restore, external edit). The timer
+        // task scans them: this runs in the engine loop, where edits wait behind it.
+        let _ = self.timers.send(TimerMsg::Compiled);
         if ok
             && self.manifest().map(|m| m.engine.kind == EngineKind::Latex).unwrap_or(false)
             && !templates::thumbnail_path(&self.root).is_file()
@@ -1188,6 +1192,11 @@ async fn run_timers(session: Weak<WriteSession>, mut rx: mpsc::UnboundedReceiver
                     if diagnostics::has_project_warning_providers() {
                         warnings_at = Some(now + FIELD_WARNINGS_DEBOUNCE);
                     }
+                }
+            }
+            Some(TimerMsg::Compiled) => {
+                if diagnostics::has_project_warning_providers() {
+                    warnings_at.get_or_insert(now + FIELD_WARNINGS_DEBOUNCE);
                 }
             }
             None => {
