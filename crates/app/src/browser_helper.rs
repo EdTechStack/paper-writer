@@ -105,6 +105,7 @@ fn launch_app(was_running: bool) -> std::io::Result<()> {
         }
     }
     let exe = app_path(exe);
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
     let mut cmd = Command::new(exe);
     #[cfg(debug_assertions)]
     if demo_env() {

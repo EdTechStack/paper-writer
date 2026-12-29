@@ -6,7 +6,7 @@ Throwaway test code: `.context/14/spike` (automated), `.context/14/try` (for the
 ## Phase
 Gate 1 passed (owner "go", 2026-12-27). Boards 21A to 21H are drawn and shown to the owner; gate 2 passed 2026-12-28: all boards approved, "BibTeX" instead of "Entry", white icon. Wave 1 runs at the same time (owner agreed).
 Contract: `6df32f3`. All four of wave 1 were started. Boards: node ids in the brief.
-Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slice). The owner has not reported on version 2 of the test extension yet.
+Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slice). The owner has not said whether the ScienceDirect PDF joined by itself in version 2 of the test extension.
 
 | Slice | Wave | Port | State | Branch |
 |---|---|---|---|---|
@@ -18,16 +18,17 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | app-ui | 2 | 1555 | **merged** 2026-12-28, small fixes by the lead | `14/app-ui` |
 | packing | 2 | 1556 | **merged** 2026-12-28, CI green on Windows and Linux | `14/packing` |
 
-All slices are joined (2026-12-28). Now: checks of the whole, real runs, `/code-review`, hand over. The lead branch is not pushed (ask first).
- Checked 2026-12-28 on the joined code: clippy, 1196 Rust tests, 1081 UI, 189 extension, 192 site tests; the whole chain with real parts:
-`.context/14/spike/full.mjs` (Chrome) and `search_full.py` (hidden Search copy) with helper and app in a demo world. `/code-review high`: 18 findings; two fixed by the lead,
-the rest with `reader` (`prompts/reader-fix3.md`) and `intake` (`prompts/intake-fix3.md`, target `target-intake`). Then: merge both, run everything again, release `hello` time, `snap --bundled`.
+All slices and the fixes from `/code-review high` (18 findings, all handled) are joined (2026-12-28). The lead branch is not pushed (owner asked, no answer yet).
+Checked on the joined code: clippy, 1213 Rust tests (on 2026-12-29 `device_flow` of the `github` crate failed once beside other work and passed in the next full run), 1082 UI tests, 210 extension tests plus its browser run (8 steps), 192 site tests, `test-packaging.sh`.
+The whole chain ran with real parts in a demo world: `.context/14/spike/full.mjs` (Chrome) and `search_full.py` (hidden Search copy).
+Release app for the owner: `~/Paper Writer Test/Paper Writer.app` (delete it after the test too). `hello` 12 to 26 ms (limit 300 ms); `snap --bundled` 21C, 21D, 21E, 21F without errors.
+**Open:** the owner tries the release version (Chrome, Search); Windows and Linux checks and package sizes on the joined code (need a push);
+Windows: does "Show in Paper Writer" bring the window to the front; B2 and B3 from `main`; Issue 13's page "Citations & library" is the final place of 21C.
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
 AppImage: 42 KiB under its 100 MB limit before the panel fonts (about 100 KB) came in: check the size in CI, raise the limit or save space.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
 `ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
 the time limit of the cache, on a busy Mac). Not part of this issue: tell the owner at the end.
-Check at the end: helper `hello` under 300 ms in a release build; Windows: does "Show in Paper Writer" bring the window to the front?
 
 Outside the repo, delete after the test: `~/Paper Writer Test/`, `~/Library/Application Support/Chromium/NativeMessagingHosts/com.paperwriter.test.json`.
 Tests: `.context/14/spike/scenario.mjs follow|join` (Chrome), `search_probe.py <Search checkout>` (Search, hidden copy). Safari project: `.context/14/safari`.
