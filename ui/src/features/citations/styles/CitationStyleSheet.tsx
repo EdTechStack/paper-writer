@@ -5,7 +5,8 @@
  * that were left as they were, own `.csl` files and LaTeX install states.
  */
 import { createEffect, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
-import { Button, Sheet, toast } from "~/components";
+import { Sheet, toast } from "~/components";
+import { Close } from "~/design/icons";
 import { t, tn } from "~/i18n";
 import {
   call,
@@ -521,16 +522,14 @@ export function CitationStyleSheetHost() {
     return t("citations.picker.subtitle");
   };
 
-  const closeLabel = () => {
-    const src = source();
-    if (src?.locked || src?.mode === "default" || view() === "places" || installError()) return t("common.close");
-    return t("common.cancel");
-  };
+  /** A locked list and the list of places have nothing to say below. */
+  const hasFooter = () => !!installing() || !!installError() || (view() === "picker" && !source()?.locked);
 
   return (
     <Sheet
       open={open()}
       onClose={close}
+      closeOnScrim
       width={1200}
       top="24px"
       class={s.sheet}
@@ -615,76 +614,79 @@ export function CitationStyleSheetHost() {
         </div>
       </Show>
 
-      <div class={s.footer}>
-        <div class={s.footerText}>
-          <Show when={installing()}>
-            {(inst) => (
-              <div class={s.progress}>
-                <span class={s.spinner} aria-hidden="true" />
-                <span class={s.progressBody}>
-                  <span class={s.lead}>{t("citations.picker.installing", { name: inst().name })}</span>
-                  <span class={s.detail}>
-                    {t("citations.picker.installingMeta", {
-                      package: inst().package,
-                      progress: mbLabel(inst().downloaded, inst().total),
-                    })}
+      <Show when={hasFooter()}>
+        <div class={s.footer}>
+          <div class={s.footerText}>
+            <Show when={installing()}>
+              {(inst) => (
+                <div class={s.progress}>
+                  <span class={s.spinner} aria-hidden="true" />
+                  <span class={s.progressBody}>
+                    <span class={s.lead}>{t("citations.picker.installing", { name: inst().name })}</span>
+                    <span class={s.detail}>
+                      {t("citations.picker.installingMeta", {
+                        package: inst().package,
+                        progress: mbLabel(inst().downloaded, inst().total),
+                      })}
+                    </span>
                   </span>
-                </span>
-              </div>
-            )}
-          </Show>
-          <Show when={!installing() && installError()}>
-            {(err) => (
-              <div class={s.errorCard} role="alert">
-                <div class={s.errorTitle}>{err().title}</div>
-                <div class={s.errorBody}>{err().body}</div>
-                <Show when={err().kind === "offline" || err().kind === "other"}>
-                  <button type="button" class={s.errorAction} onClick={() => retry()}>
-                    {t("citations.picker.tryAgain")}
-                  </button>
-                </Show>
-                <Show when={err().kind === "own-tex"}>
-                  <button
-                    type="button"
-                    class={s.errorAction}
-                    onClick={() => {
-                      const e = err();
-                      if (e.kind === "own-tex") void copyCommand(e.command);
-                    }}
-                  >
-                    {copied() ? t("citations.picker.copied") : t("citations.picker.copyCommand")}
-                  </button>
-                </Show>
-              </div>
-            )}
-          </Show>
-          <Show when={!installing() && !installError()}>
-            <Show
-              when={source()?.mode === "document" && !source()?.locked}
-              fallback={
-                <Show when={source()?.mode === "default"}>
-                  <div class={s.detail}>{t("citations.picker.defaultHint")}</div>
-                </Show>
-              }
-            >
+                </div>
+              )}
+            </Show>
+            <Show when={!installing() && installError()}>
+              {(err) => (
+                <div class={s.errorCard} role="alert">
+                  <div class={s.errorTitle}>{err().title}</div>
+                  <div class={s.errorBody}>{err().body}</div>
+                  <Show when={err().kind === "offline" || err().kind === "other"}>
+                    <button type="button" class={s.errorAction} onClick={() => retry()}>
+                      {t("citations.picker.tryAgain")}
+                    </button>
+                  </Show>
+                  <Show when={err().kind === "own-tex"}>
+                    <button
+                      type="button"
+                      class={s.errorAction}
+                      onClick={() => {
+                        const e = err();
+                        if (e.kind === "own-tex") void copyCommand(e.command);
+                      }}
+                    >
+                      {copied() ? t("citations.picker.copied") : t("citations.picker.copyCommand")}
+                    </button>
+                  </Show>
+                </div>
+              )}
+            </Show>
+            <Show when={!installing() && !installError()}>
               <Show
-                when={footerTarget()}
-                fallback={<div class={s.lead}>{t("citations.picker.pickOne")}</div>}
+                when={source()?.mode === "document" && !source()?.locked}
+                fallback={
+                  <Show when={source()?.mode === "default"}>
+                    <div class={s.detail}>{t("citations.picker.defaultHint")}</div>
+                  </Show>
+                }
               >
-                {(line) => (
-                  <>
-                    <div class={s.lead}>{line().lead}</div>
-                    <div class={s.detail}>{line().detail}</div>
-                  </>
-                )}
+                <Show
+                  when={footerTarget()}
+                  fallback={<div class={s.lead}>{t("citations.picker.pickOne")}</div>}
+                >
+                  {(line) => (
+                    <>
+                      <div class={s.lead}>{line().lead}</div>
+                      <div class={s.detail}>{line().detail}</div>
+                    </>
+                  )}
+                </Show>
               </Show>
             </Show>
-          </Show>
+          </div>
         </div>
-        <Button variant="secondary" size={30} onClick={close}>
-          {closeLabel()}
-        </Button>
-      </div>
+      </Show>
+      {/* Last in the order, so the keyboard starts in the list. */}
+      <button type="button" class={s.close} aria-label={t("common.close")} title={t("common.close")} onClick={close}>
+        <Close size={12} />
+      </button>
     </Sheet>
   );
 }

@@ -6,7 +6,7 @@ import { setProjectsForTests } from "~/shell/stores";
 import { setEditorNav } from "~/features/write/seams";
 import { toast } from "~/components";
 import { resetStyleTableForTests } from "../table";
-import { closeCitationStyleSheet, openCitationStyleSheet } from "../request";
+import { citationStyleSheetRequest, closeCitationStyleSheet, openCitationStyleSheet } from "../request";
 import { CitationStyleSheetHost } from "../CitationStyleSheet";
 import { STYLES } from "./fixtures";
 
@@ -283,7 +283,18 @@ describe("CitationStyleSheet over Document Settings", () => {
     expect(screen.queryByRole("button", { name: /Add your university/ })).toBeNull();
   });
 
-  it("LaTeX: installing footer, Cancel leaves the document unchanged", async () => {
+  it("the X and a click beside the sheet close it", async () => {
+    baseMocks();
+    mountHost();
+    for (const target of [() => screen.getByRole("button", { name: "Close" }), () => screen.getByRole("dialog").previousElementSibling!]) {
+      openCitationStyleSheet({ kind: "document", projectId: "p1" });
+      await screen.findByRole("radio", { name: /^APA 7th\./ });
+      fireEvent.click(target());
+      await waitFor(() => expect(citationStyleSheetRequest()).toBeNull());
+    }
+  });
+
+  it("LaTeX: installing footer, closing leaves the document unchanged", async () => {
     setProjectsForTests([project("latex")], null);
     let resolveStyle!: (v: StyleChange) => void;
     let undoToken: string | null = null;
@@ -302,7 +313,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     expect(await screen.findByText("Installing the APA style…")).toBeInTheDocument();
     expect(screen.getByText(/biblatex-apa ·/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     resolveStyle(change({ new_style: "apa", undo_token: "tok-cancel" }));
     await waitFor(() => expect(undoToken).toBe("tok-cancel"));
     expect(activeToasts().some((x) => x.title === "Style is now APA")).toBe(false);
@@ -413,7 +424,7 @@ describe("CitationStyleSheet over Document Settings", () => {
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
     fireEvent.click(await screen.findByRole("radio", { name: /^APA 7th\./ }));
     await screen.findByText("Installing the APA style…");
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     // Open again and start the same choice; it must not be blocked by the old attempt.
     openCitationStyleSheet({ kind: "document", projectId: "p1" });
     const apaAgain = await screen.findByRole("radio", { name: /^APA 7th\./ });

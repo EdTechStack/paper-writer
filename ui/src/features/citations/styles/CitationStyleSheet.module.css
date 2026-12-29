@@ -15,6 +15,27 @@
   padding-inline: 32px;
   border-bottom: 0.5px solid var(--c-separator);
 }
+.close {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: var(--sh-control);
+  color: var(--c-text-2);
+  transition: background-color var(--fade-fast);
+}
+.close:hover {
+  background: var(--c-secondary-hover);
+}
+.close:focus-visible {
+  box-shadow: var(--sh-focus);
+}
 .title {
   color: var(--c-text);
   font-family: var(--f-ui);
