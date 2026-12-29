@@ -1,6 +1,7 @@
 //! Nothing set in `CreateProjectParams` (the new optional fields all `None`)
 //! must produce byte-identical files to the code before Issue 11.
 //! `fixtures_scaffold_before_11.txt` was generated from that code (hashes per case).
+//! One later change on purpose: `twacl.sty` sets two columns.
 
 use std::path::PathBuf;
 

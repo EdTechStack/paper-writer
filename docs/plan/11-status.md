@@ -9,6 +9,8 @@ Final checks. Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27). All nine s
 Checks 2026-12-28 after the last merge: clippy, typecheck, lint, UI tests (1255) and release build pass. Rust: only
 `reexports_a_missing_milestone_pdf_from_its_version` and `export_pdf_pdfa_and_zip_end_to_end` fail, and they fail on `main` too; the timing
 tests that failed under heavy load pass alone. Snapshots of the release build: all 103 screens.
+Both are fixed on 2026-12-29: the Export page now names the file it writes (a version number only with a milestone), and the demo's old
+versions have the entry they cite. The ACL template sets two columns, as its card says.
 Review of the merged part (2026-12-28): 16 faults, all fixed by `latex` (`run/msg-latex-5.md`) and `paste` (`run/msg-paste-3.md`) and merged at 11:09.
 Review of the `flow` part (2026-12-28 evening): 15 faults (focus jumped to the title while typing, no buttons in a small window, Try Again did
 nothing, a second project on a double ⌘↩, …), all fixed in the lead with tests.

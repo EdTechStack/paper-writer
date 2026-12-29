@@ -26,6 +26,11 @@ All notable changes to Paper Writer are documented here. The format follows
 - The style buttons in Document Settings are gone. "Citation style" opens the list with examples.
 - Selecting text in the preview and the reader follows the pointer line by line and no longer jumps back to earlier text.
 - The citation picker shows its keys: with page, as a quote, and in the sentence.
+- New papers from the ACL template are set in two columns, as the template says.
+
+### Fixed
+
+- Export shows the file name it really writes: with a version number only when you save a milestone.
 
 ### Security
 

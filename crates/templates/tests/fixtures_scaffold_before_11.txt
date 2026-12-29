@@ -279,7 +279,7 @@ CASE acl-paper None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=
   figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
   main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
   refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
-  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+  twacl.sty b37debaf1d38e35c9ee76aec0bb820f1211ebfa2273c6d4fa737ad779fce5e43
 CASE acl-paper None Latex Paper De main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Einleitung"), ("chapters/02-related-work.tex", "Verwandte Arbeiten"), ("chapters/03-conclusion.tex", "Fazit")]
   chapters/01-introduction.tex 9517f12dd0160dd28340193c2712c8e531b62d4e61d5a44631a15518f1e03404
   chapters/02-related-work.tex 0f67095a638aa23f4fcd39671b867b9cf4ca65a3574b52df5299015df8f5adcd
@@ -287,7 +287,7 @@ CASE acl-paper None Latex Paper De main=main.tex tver=1.0.0 ever=tex-2026 latex=
   figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
   main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
   refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
-  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+  twacl.sty b37debaf1d38e35c9ee76aec0bb820f1211ebfa2273c6d4fa737ad779fce5e43
 CASE acl-paper None Latex Paper EnDe main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-related-work.tex", "Related Work"), ("chapters/03-conclusion.tex", "Conclusion")]
   chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
   chapters/02-related-work.tex aed5ad91ef8ce3df87da5fb1255e46d804ba2fecc74e8cd702d06cbddaba6869
@@ -295,7 +295,7 @@ CASE acl-paper None Latex Paper EnDe main=main.tex tver=1.0.0 ever=tex-2026 late
   figures/.gitkeep 229306a013356f63ba95c0668339378fff51a9872d9f783d533f83997b5f452d
   main.tex 10c774e40e04e3cc2f6f062c5654189acfa713a6e89e675e5a8e35dc0e6e356d
   refs.bib 5155bfbdb52381b90d80742875cd5ab55475d55a68ddd68ee57aee0a26fdaeeb
-  twacl.sty 8fdad386dd243f7068d11e8659b8938cfcd0a7fa5fa1a77fa7e4c30d32019ccf
+  twacl.sty b37debaf1d38e35c9ee76aec0bb820f1211ebfa2273c6d4fa737ad779fce5e43
 CASE ieee-conference None Latex Paper En main=main.tex tver=1.0.0 ever=tex-2026 latex=Some(LatexSpec { compiler: Pdflatex, bibliography: Bibtex, shell_escape: false }) chapters=[("chapters/01-introduction.tex", "Introduction"), ("chapters/02-method.tex", "Method"), ("chapters/03-results.tex", "Results"), ("chapters/04-conclusion.tex", "Conclusion")]
   chapters/01-introduction.tex bafc8fba35de259b6261ad0b6e0968d0409c685f151ef991955da7f41aafc720
   chapters/02-method.tex afb0e43502d63f2f0c9f4e60b3fac5959fa760ba97bae65c75e5f6faea4cabe5

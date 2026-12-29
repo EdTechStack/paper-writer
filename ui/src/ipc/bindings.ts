@@ -1699,8 +1699,13 @@ export type ExportOptions = {
 export type ExportOverview = {
 	/**  Sheet title without extension ("When to Retrieve"; click to rename). */
 	title: string,
-	/**  Default file name without extension from the filename pattern (`Thesis_v24`). */
+	/**
+	 *  Default file name without extension from the filename pattern, for an export that
+	 *  saves no milestone (`Thesis`).
+	 */
 	file_stem: string,
+	/**  The same for an export that becomes the next milestone (`Thesis_v25`). */
+	milestone_file_stem: string,
 	presets: ExportPresetDto[],
 	last_exports: ExportRecordDto[],
 	budget: PageBudget,

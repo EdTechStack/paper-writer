@@ -323,7 +323,7 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
     .await?;
     let default = presets.iter().find(|p| p.default).cloned().unwrap_or_else(|| presets[0].clone());
     let date = state.now().format("%Y-%m-%d").to_string();
-    let file_stem = file_stem(&settings.filename_pattern, short_name(m.kind), version, None, &date);
+    let stem = |version| file_stem(&settings.filename_pattern, short_name(m.kind), version, None, &date);
     let index = ExportIndex::load(&root);
     let estimated_bytes = index.records.iter().find(|r| r.preset_id == default.id).map(|r| r.bytes);
     let folder = export_folder(&settings, &root);
@@ -331,7 +331,8 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
         state.components.installed().get("typst-engine", &m.engine.version).and_then(|c| short_sha(&c.sha256));
     Ok(ExportOverview {
         title: sheet_title(&m.title),
-        file_stem,
+        file_stem: stem(None),
+        milestone_file_stem: stem(version),
         presets: presets.iter().map(|p| preset_dto(p, base.as_deref())).collect(),
         last_exports: index.records.iter().map(ExportRecord::dto).collect(),
         budget: budget(state, &session, &m).await,
