@@ -458,6 +458,8 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let v = vcs::max_version(&d.thesis_root).unwrap().unwrap();
     assert_eq!(ov.built_from, format!("built from v{v}"));
     assert!(ov.milestones_available);
+    // Only an export that saves a milestone carries its number.
+    assert_eq!((ov.file_stem.as_str(), ov.milestone_file_stem), ("Thesis", format!("Thesis_v{}", v + 1)));
     assert!(ov.budget.pages > 10 && ov.budget.words > 300 && ov.budget.references > 0, "{:?}", ov.budget);
     assert_eq!((ov.budget.limit, ov.budget.chapters), (Some(80), 6));
     eprintln!("budget: {:?}", ov.budget);
@@ -469,7 +471,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
     eprintln!("PDF/A-2b: {} {} bytes {:?} pages in {:?}", rec.file_name, rec.bytes, rec.pages, started.elapsed());
-    assert_eq!(rec.file_name, format!("Thesis_v{v}.pdf"));
+    assert_eq!(rec.file_name, "Thesis.pdf");
     assert_eq!(rec.version, Some(format!("v{v}")), "built from the current version");
     assert!(rec.exists && rec.pages.unwrap() > 10);
     assert!(f.summary.unwrap().starts_with("PDF/A-2b validated · "));
@@ -487,7 +489,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let f = events.finished(&job).await;
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
-    assert_eq!((rec.file_name.as_str(), rec.pages), (format!("Thesis_v{v}-review.pdf").as_str(), Some(3)));
+    assert_eq!((rec.file_name.as_str(), rec.pages), ("Thesis-review.pdf", Some(3)));
     assert!(!String::from_utf8_lossy(&std::fs::read(&rec.path).unwrap()).contains("pdfaid:part"));
 
     // 3. Source bundle.
@@ -495,7 +497,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let f = events.finished(&job).await;
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
-    assert_eq!(rec.file_name, format!("Thesis_v{v}-source.zip"));
+    assert_eq!(rec.file_name, "Thesis-source.zip");
     let zip = zip::ZipArchive::new(std::fs::File::open(&rec.path).unwrap()).unwrap();
     let names: Vec<_> = zip.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(names.contains(&"masters-thesis/chapters/03-retrieval.typ".to_string()));
@@ -540,8 +542,8 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     assert_eq!(idx.records.len(), seeded + 4);
     assert_eq!(idx.records[0].file_name, "Draft for Anna.pdf");
     let ov = overview(&d.state, d.thesis).await.unwrap();
-    assert_eq!(ov.last_exports[1].file_name, format!("Thesis_v{v}.pdf"));
-    assert_eq!(ov.last_exports[2].file_name, format!("Thesis_v{v}-source.zip"));
+    assert_eq!(ov.last_exports[1].file_name, "Thesis.pdf");
+    assert_eq!(ov.last_exports[2].file_name, "Thesis-source.zip");
     assert!(ov.estimated_bytes.is_some());
     assert!(ov.compiler_sha.is_none() || ov.compiler_sha.as_deref().unwrap().contains('·'));
 }

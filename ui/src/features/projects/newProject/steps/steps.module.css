@@ -1,0 +1,1325 @@
+/* New Project step bodies (boards 18F–18K). */
+
+/* ── 18F What are you writing? ───────────────────────────────────────────── */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 560px;
+  padding-top: 28px;
+}
+.kindCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 274px;
+  height: 176px;
+  padding: 14px 14px 12px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade-fast), box-shadow var(--fade-fast);
+}
+.kindCard:hover {
+  box-shadow: inset 0 0 0 1px var(--c-text-5);
+}
+.kindSelected,
+.kindSelected:hover {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
+.kindCard:focus-visible,
+.langCard:focus-visible,
+.engineCard:focus-visible,
+.fontCard:focus-visible,
+.chooseCard:focus-visible,
+.quickSize:focus-visible,
+.stepBtn:focus-visible,
+.chooseBtn:focus-visible,
+.importLink:focus-visible,
+.fontRow:focus-visible,
+.fontAdd:focus-visible,
+.sizeField:focus-within {
+  outline: none;
+  box-shadow: var(--sh-focus);
+}
+.kindTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 68px;
+}
+.kindThumb {
+  position: relative;
+  width: 66px;
+  height: 68px;
+  flex-shrink: 0;
+}
+.miniSheet {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  height: 60px;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #0000001f, 0 3px 8px #283c821f;
+}
+.miniSheetBack {
+  top: 0;
+  left: 16px;
+}
+.miniSheetFront {
+  top: 6px;
+  left: 2px;
+}
+.miniBarDark {
+  border-radius: 1px;
+  background: #1d1d1f;
+}
+.miniBarGrey {
+  border-radius: 1px;
+  background: #d1d1d6;
+}
+.kindRadio {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-5);
+}
+.kindSelected .kindRadio {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.kindSelected .kindRadio::after {
+  content: "";
+  position: absolute;
+  inset: 5.5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.kindNameRow {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.kindName {
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 590;
+  line-height: 20px;
+}
+.kindPages {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.kindDesc {
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.belowCards {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 560px;
+  padding-top: 16px;
+}
+.changeLater {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.changeLaterSpaced {
+  padding-top: 16px;
+}
+.importLink {
+  border-radius: 4px;
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 18px;
+  cursor: pointer;
+}
+.importLink:hover {
+  text-decoration: underline;
+}
+
+/* ── 18G What is it about? ───────────────────────────────────────────────── */
+.label {
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.optional {
+  margin-left: 6px;
+  color: var(--c-text-4);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.titleField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 560px;
+  padding-top: 28px;
+}
+.titleInput {
+  width: 100%;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 1.5px solid var(--c-accent);
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 36px;
+  caret-color: var(--c-accent);
+}
+.titleInput::placeholder {
+  color: var(--c-text-4);
+  font-weight: 650;
+}
+.titleInput:focus-visible {
+  box-shadow: none;
+}
+.fieldError {
+  padding-top: 8px;
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.langBlock {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  padding-top: 28px;
+}
+.blockLabel {
+  padding-bottom: 8px;
+}
+.langRow {
+  display: flex;
+  gap: 12px;
+  width: 560px;
+}
+.langCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 274px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade-fast), box-shadow var(--fade-fast);
+}
+.langSelected {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
+.radio18 {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-5);
+}
+.radioOn {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.radioOn::after {
+  content: "";
+  position: absolute;
+  inset: 5.5px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.langText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.langName {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+}
+.langSub {
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.abstractRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 560px;
+  padding-top: 16px;
+}
+.abstractHelper {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.datesRow {
+  display: flex;
+  gap: 12px;
+  width: 560px;
+  padding-top: 28px;
+}
+.smallField {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 274px;
+}
+.fieldHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0;
+}
+.inputBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2f3f6;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.inputBoxEmpty {
+  color: var(--c-text-4);
+}
+.fieldInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  background: #f2f3f6;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.fieldInput::placeholder {
+  color: var(--c-text-4);
+}
+.fieldInput {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.fieldInput::-webkit-inner-spin-button,
+.fieldInput::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.fieldInput:focus-visible {
+  box-shadow: var(--sh-field-ring);
+}
+.helper {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.datePop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px;
+}
+.dateClear {
+  align-self: flex-start;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 510;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.dateClear:hover {
+  background: var(--c-fill-hover);
+}
+
+/* ── 18H How do you want to write? ───────────────────────────────────────── */
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 560px;
+  padding-top: 28px;
+}
+.engineCard {
+  display: flex;
+  gap: 14px;
+  width: 560px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade-fast), box-shadow var(--fade-fast);
+}
+.engineSelected {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
+.engineRadio {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--c-text-5);
+}
+.engineSelected .engineRadio {
+  background: var(--c-accent);
+  box-shadow: none;
+}
+.engineSelected .engineRadio::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.engineBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.engineTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.engineName {
+  color: var(--c-text);
+  font-size: 15px;
+  font-weight: 590;
+  line-height: 20px;
+}
+.recommended {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding-inline: 8px;
+  border-radius: 9px;
+  background: var(--c-accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 590;
+  line-height: 14px;
+}
+.engineDesc {
+  color: var(--c-text-2);
+  font-size: 13.5px;
+  line-height: 19px;
+}
+.sourceBox {
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+  padding: 8px 14px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 12.5px;
+  line-height: 19px;
+  white-space: pre-wrap;
+}
+.synKeyword {
+  color: var(--c-syn-keyword);
+}
+.synString {
+  color: var(--c-syn-string);
+}
+.synRef {
+  color: var(--c-syn-ref);
+}
+.engineFoot {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.engineNotice {
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 16px;
+}
+.retryLink {
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 16px;
+  cursor: pointer;
+}
+.cantChange {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 16px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── 18I Which template? ─────────────────────────────────────────────────── */
+.templateScroll {
+  width: 578px;
+  margin-left: -6px;
+  padding: 34px 10px 10px 6px;
+}
+.templateGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 176px);
+  gap: 14px;
+  width: 560px;
+}
+.templateCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 176px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.templateCard:focus-visible {
+  outline: none;
+  box-shadow: none; /* the ring belongs to the page, not to its name */
+}
+.templateCard:focus-visible .templatePreview {
+  box-shadow: var(--sh-focus);
+}
+.templatePreview {
+  position: relative;
+  width: 176px;
+  height: 249px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #0000001f, 0 6px 16px #283c821a;
+}
+.templateSelected .templatePreview {
+  box-shadow: 0 0 0 2.5px var(--c-accent), 0 8px 20px #283c821a;
+}
+.templatePreviewImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.templateCheck {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--c-accent);
+  color: #ffffff;
+}
+.templateName {
+  padding-top: 10px;
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.templateSelected .templateName {
+  color: var(--c-accent);
+}
+.templateSub {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.miniPage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px;
+  background: #ffffff;
+}
+.miniCover {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.miniLogo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 10px;
+}
+.miniLogoBar {
+  width: 20px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--c-accent);
+}
+.miniLogoText {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 6px;
+  line-height: 8px;
+}
+.miniThesis {
+  color: var(--c-text-2);
+  font-family: var(--f-serif);
+  font-size: 6px;
+  letter-spacing: 0.14em;
+  line-height: 9px;
+  text-transform: uppercase;
+}
+.miniTitle {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.miniAuthor {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 8px;
+  line-height: 11px;
+}
+.miniFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c-text-3);
+  font-family: var(--f-serif);
+  font-size: 5.5px;
+  line-height: 8px;
+}
+.miniRule {
+  width: 52px;
+  height: 1px;
+  background: var(--c-page-rule);
+}
+.miniReportTitle {
+  color: var(--c-text);
+  font-family: var(--f-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.miniReportAuthor {
+  color: var(--c-text-3);
+  font-family: var(--f-serif);
+  font-size: 7px;
+  line-height: 10px;
+  padding-bottom: 10px;
+}
+.miniHeading {
+  padding-top: 8px;
+  color: var(--c-text);
+  font-family: var(--f-sans);
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 11px;
+}
+.miniLine {
+  height: 2px;
+  margin-top: 3px;
+  border-radius: 1px;
+  background: var(--c-page-line);
+}
+.templateNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.templateError {
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* ── 18M Which font, which parts? ────────────────────────────────────────── */
+.fontSectionLabel {
+  padding-top: 22px;
+  padding-bottom: 8px;
+}
+.fontGrid {
+  display: grid;
+  grid-template-columns: 275px 275px;
+  gap: 10px;
+  width: 560px;
+}
+.fontCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 275px;
+  height: 66px;
+  padding: 0 12px 0 14px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--fade-fast), box-shadow var(--fade-fast);
+}
+.fontSelected {
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+}
+.fontSample {
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 19px;
+  line-height: 26px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fontNameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fontName {
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fontChange {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 16px;
+  cursor: pointer;
+}
+.chooseCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 275px;
+  height: 66px;
+  padding: 0 12px 0 14px;
+  border: 1px dashed var(--c-text-5);
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.choosePlus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+  color: var(--c-accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.chooseText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.chooseTitle {
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.chooseSub {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.fixedLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.fontFileError {
+  padding-top: 8px;
+  color: var(--c-danger-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.missingFaces {
+  padding-top: 6px;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+}
+.sizeRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  width: 560px;
+}
+.quickSizes {
+  display: flex;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 11px;
+  background: #0000000d;
+}
+.quickSize {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  width: 64px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+.quickSizeActive {
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #00000014, 0 1px 2px #00000014;
+  color: var(--c-text);
+}
+.quickAg {
+  font-family: var(--f-serif);
+  line-height: 32px;
+}
+.quickLabel {
+  font-size: 11.5px;
+  line-height: 32px;
+}
+.quickSizeActive .quickLabel {
+  font-weight: 600;
+  color: var(--c-text);
+}
+.anySize {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sizeField {
+  display: flex;
+  align-items: center;
+  width: 66px;
+  height: 32px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--c-text-5);
+}
+.sizeInput {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 510;
+  line-height: 16px;
+  text-align: left;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.sizeInput::-webkit-inner-spin-button,
+.sizeInput::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+.sizePt {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.stepper {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 20px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--sh-control);
+}
+.stepBtn {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--c-text-3);
+  cursor: pointer;
+}
+.stepBtn:hover {
+  background: var(--c-fill-hover);
+}
+.sizeHelp {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.sizeNotice {
+  padding-top: 6px;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.partsBlock {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  padding-top: 20px;
+}
+.partsGrid {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  width: 560px;
+}
+.partRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 274px;
+  height: 46px;
+  border-bottom: 0.5px solid var(--c-separator);
+}
+.partText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.partLabel {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+.partDesc {
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+.fontPop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+}
+.fontSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding-inline: 10px;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+  color: var(--c-text-3);
+}
+.fontSearch input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.fontList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-block: 2px;
+}
+.fontRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 33px;
+  padding-inline: 14px;
+  border-radius: 9px;
+  color: var(--c-text);
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fontRowActive {
+  background: var(--c-accent);
+  color: #ffffff;
+}
+.fontEmpty {
+  padding: 14px 12px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.fontAdd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  border-top: 0.5px solid var(--c-separator);
+  color: var(--c-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+/* ── 18J How do you cite? ────────────────────────────────────────────────── */
+.citeListWrap,
+.citePageWrap {
+  --cite-who: #2456c7;
+  --cite-year: #8f5200;
+  --cite-page: #17704a;
+  --cite-hint-bg: #fff1d9;
+  --cite-hint-text: #7a4a00;
+  --cite-soft: #eaf0fd;
+  --cite-pointed: #f2f2f4;
+  --cite-locked: #aeaeb2;
+  --cite-locked-2: #e0e0e4;
+  --cite-error-bg: #fff3f2;
+}
+.citeListWrap {
+  width: 600px;
+  margin-top: 16px;
+  margin-left: -32px;
+}
+/* The sample page has a fixed size: a short window scrolls it (auto margins centre it when it fits). */
+.citeLive {
+  justify-content: flex-start;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.citePageWrap {
+  display: flex;
+  flex-shrink: 0;
+  margin-block: auto;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-top: 74px;
+}
+.citeStylePage {
+  height: auto;
+  padding-top: 0;
+  background: transparent;
+}
+
+/* ── 18K Where is it kept? ───────────────────────────────────────────────── */
+.folderBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 560px;
+  padding-top: 28px;
+}
+.folderField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  border-radius: 12px;
+  background: #f2f3f6;
+}
+.folderIcon {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--c-accent);
+}
+.folderPath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chooseBtn {
+  flex-shrink: 0;
+  height: 30px;
+  padding-inline: 18px;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: var(--sh-control);
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  cursor: pointer;
+}
+.backupWrap {
+  width: 560px;
+  padding-top: 16px;
+}
+.backupCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--c-separator);
+}
+.backupText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.backupTitle {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+}
+.backupSub {
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.backupHint {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.infoList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 540px;
+  padding-top: 32px;
+}
+.infoRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.infoIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+.infoText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.infoTitle {
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.infoBody {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.downloadCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 560px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f2f3f6;
+}
+.downloadTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.downloadTitle {
+  flex: 1;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+}
+.downloadAmount {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.downloadNote {
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.downloadBody {
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.downloadMuted {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.statusReady {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 18px;
+  color: var(--c-text-2);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+/* Narrow window (18L-narrow, 1100 px): content fits the 480 px column. */
+:global([data-narrow]) .titleField,
+:global([data-narrow]) .langBlock,
+:global([data-narrow]) .abstractRow,
+:global([data-narrow]) .datesRow,
+:global([data-narrow]) .options,
+:global([data-narrow]) .engineCard,
+:global([data-narrow]) .belowCards,
+:global([data-narrow]) .sizeRow,
+:global([data-narrow]) .partsBlock,
+:global([data-narrow]) .partsGrid,
+:global([data-narrow]) .folderBlock,
+:global([data-narrow]) .backupWrap,
+:global([data-narrow]) .infoList,
+:global([data-narrow]) .downloadCard,
+:global([data-narrow]) .kinds,
+:global([data-narrow]) .fontGrid,
+:global([data-narrow]) .templateScroll {
+  width: 100%;
+  max-width: 100%;
+}
+:global([data-narrow]) .langRow {
+  width: 100%;
+}
+:global([data-narrow]) .langCard,
+:global([data-narrow]) .smallField {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+:global([data-narrow]) .kindCard {
+  width: calc(50% - 6px);
+}
+:global([data-narrow]) .fontGrid {
+  grid-template-columns: 1fr 1fr;
+}
+:global([data-narrow]) .fontCard,
+:global([data-narrow]) .chooseCard {
+  width: 100%;
+}
+:global([data-narrow]) .templateGrid {
+  grid-template-columns: repeat(2, 176px);
+}
+
+:global([data-narrow]) .abstractHelper {
+  display: none;
+}
+:global([data-narrow]) .langCard {
+  gap: 8px;
+  padding-left: 12px;
+  padding-right: 10px;
+}
+:global([data-narrow]) .langSub {
+  font-size: 12px;
+}

@@ -5,10 +5,13 @@
 
 pub mod adopt;
 pub mod backup;
+pub mod citation_context;
+pub mod citation_style;
 pub mod diagnostics;
 pub mod diff;
 pub mod export;
 pub mod files;
+pub mod fonts;
 pub mod frontmatter;
 pub mod import;
 pub mod latex;
@@ -18,8 +21,11 @@ pub mod library_citations;
 pub mod library_cites;
 pub mod library_index;
 pub mod library_pdf;
+pub mod new_project_preview;
+mod new_project_sample;
 pub mod notes;
 pub mod overleaf;
+pub mod printed_pages;
 pub mod projects;
 pub mod reader;
 pub mod search;

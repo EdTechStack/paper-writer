@@ -77,5 +77,12 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
 - Linux: the box is `scripts/linux.sh`, real updates are `scripts/linux/{build-update-packages,test-update}.sh` (`CLAUDE.md`).
 - libgit2 2.0 refreshes the index on every status read. Set `update_index(false)` on reads.
 - Focus rings differ between parallel snapshot runs (only one window has focus): repeat such a screen alone.
+- One target folder per slice (`cp -Rc target .context/tmp/target-<slice>`, then `touch` the worktree's Rust sources): a shared one
+  mixes the crates of different worktrees. Touch the lead's sources after a merge too. Delete the clone and the worktree when the
+  slice is merged; each clone grows to over 10 GB of its own.
+- `sup.py` lives 2 h at most as a background command and the model service can fail for hours: read the worker's log time after
+  every wake-up, not only the event.
+- Finished workers can leave their Vite server running; it blocks removing the worktree. Stop only your own.
+- Tauri command arguments must not be reserved words in JavaScript (`package`): the generated bindings break.
 - To test a real update, build with `tauri build --config` and an own `identifier` + lower `version`, copy the app away and
   start it with a temporary `HOME` that has the migration marker (`migrate_legacy.rs`), else it moves Keychain items.

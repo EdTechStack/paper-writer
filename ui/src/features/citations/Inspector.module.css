@@ -151,7 +151,7 @@
   display: flex;
   flex-shrink: 0;
   gap: 10px;
-  margin-top: -8px;
+  margin-top: -24px;
   padding-block: 18px;
   font-family: var(--f-serif);
   font-size: 15px;

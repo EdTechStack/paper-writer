@@ -8,6 +8,7 @@ import {
   editedLabel,
   findMatches,
   firstQuote,
+  noteQuoteSource,
   groupNotes,
   kindChip,
   listTime,
@@ -163,5 +164,13 @@ describe("03B helpers", () => {
       "The Lattice-Sequence model uses one document.",
     );
     expect(firstQuote("no quote")).toBeNull();
+  });
+
+  it("keeps a pasted quote's key and page out of the quoted text", () => {
+    const body = "Intro\n\n> “A letter from an office is never only a message.”\n>\n> — @khan2018, p. 4\n\nAfter";
+    expect(firstQuote(body)).toBe("A letter from an office is never only a message.");
+    expect(noteQuoteSource(body)).toEqual({ citekey: "khan2018", page: "p. 4" });
+    expect(noteQuoteSource("Intro\n\n> plain quote")).toBeNull();
+    expect(firstQuote("> — @khan2018, p. 4")).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   pageRangeError,
   pickPreset,
   presetDescription,
+  defaultStem,
   presetFileName,
   presetsFor,
   progressTitle,
@@ -68,10 +69,10 @@ describe("filename pattern", () => {
   it("names a preset's file for the 09A footer", () => {
     const [sub, review, source] = OVERVIEW.presets as [ExportPresetDto, ExportPresetDto, ExportPresetDto];
     const p = "{short}_v{version}{-preset}";
-    expect(presetFileName(OVERVIEW, sub, p)).toBe("Thesis_v24.pdf");
-    expect(presetFileName(OVERVIEW, review, p)).toBe("Thesis_v24-review.pdf");
-    expect(presetFileName(OVERVIEW, source, p)).toBe("Thesis_v24-source.zip");
-    expect(presetFileName(OVERVIEW, review, "{short}")).toBe("Thesis_v24.pdf");
+    expect(presetFileName(defaultStem(OVERVIEW, false), sub, p)).toBe("Thesis.pdf");
+    expect(presetFileName(defaultStem(OVERVIEW, true), review, p)).toBe("Thesis_v25-review.pdf");
+    expect(presetFileName(defaultStem(OVERVIEW, false), source, p)).toBe("Thesis-source.zip");
+    expect(presetFileName("Thesis", review, "{short}")).toBe("Thesis.pdf");
   });
 });
 
@@ -80,7 +81,7 @@ describe("export sheet → ExportOptions", () => {
 
   it("starts from the default preset and the pattern name", () => {
     const st = base();
-    expect(st).toMatchObject({ presetId: "submission", format: "pdf-a", fileName: "Thesis_v24", frontNumbering: "roman", linkColor: "print" });
+    expect(st).toMatchObject({ presetId: "submission", format: "pdf-a", fileName: "Thesis", frontNumbering: "roman", linkColor: "print" });
     expect(toExportOptions(st, false)).toEqual({
       preset_id: "submission",
       format: "pdf-a",

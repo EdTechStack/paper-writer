@@ -187,7 +187,13 @@ function TemplateCard(props: { template: TemplateInfo }) {
   const lift = (on: boolean) => !soon() && move(tile, { y: on ? -2 : 0 }, "snappy");
   const choose = () => {
     if (soon()) return;
-    openNewProject({ templateId: t().id, templateVariant: t().variant, kind: t().kinds[0], engine: t().engine });
+    openNewProject({
+      templateId: t().id,
+      templateVariant: t().variant,
+      kind: t().kinds[0],
+      engine: t().engine,
+      source: tr("newProject.source.templates"),
+    });
   };
   const credit = () => (t().unofficial ? shortCredit(t().credit) : null);
 
@@ -249,7 +255,7 @@ function TemplateCard(props: { template: TemplateInfo }) {
 async function importTemplate(path: string): Promise<TemplateInfo | null> {
   const r = await call(commands.templatesImport(path));
   if (!r.ok) return Promise.reject(r.error);
-  toast.show({ title: `“${r.data.name}” imported`, meta: "It’s ready in the gallery and the New Project sheet.", tone: "success" });
+  toast.show({ title: `“${r.data.name}” imported`, meta: "It’s ready in the gallery and in New Project.", tone: "success" });
   return r.data;
 }
 

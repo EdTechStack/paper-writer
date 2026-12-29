@@ -94,6 +94,14 @@ describe("live preview", () => {
     const v = make("mail me at lena@uni-muenster.de");
     expect(html(v)).not.toContain("data-cite");
   });
+
+  it("renders a pasted quote's source line as a blue key inside the quote bar", () => {
+    const v = make("> “A letter from an office is never only a message.”\n>\n> — @khan2018, p. 4");
+    expect(html(v)).toContain("cm-md-quote-attr");
+    expect(html(v)).toContain('data-cite="khan2018"');
+    expect(text(v)).toContain("@khan2018, p. 4");
+    expect(text(v)).not.toContain("—");
+  });
 });
 
 describe("format commands", () => {

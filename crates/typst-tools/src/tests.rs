@@ -260,6 +260,23 @@ fn scan_citations_all_forms_with_lines() {
     for c in &cites {
         assert_eq!(&src[c.key_range.clone()], c.key);
     }
+    let page = |c: &Citation| c.page_range.as_ref().map(|r| &src[r.clone()]);
+    assert_eq!(page(&cites[0]), Some("p. 4"));
+    assert_eq!(page(&cites[1]), None);
+}
+
+#[test]
+fn scan_citations_returns_the_page_text_range() {
+    let src = "A @khan2018[p. 4] B #cite(<a>, supplement: [pp. 4–5]) C #cite(<b>, form: \"prose\") D @x[iv].";
+    let cites = scan_citations(src);
+    let got: Vec<(&str, Option<&str>)> =
+        cites.iter().map(|c| (c.key.as_str(), c.page_range.as_ref().map(|r| &src[r.clone()]))).collect();
+    assert_eq!(got, vec![("khan2018", Some("p. 4")), ("a", Some("pp. 4–5")), ("b", None), ("x", Some("iv")),]);
+    for c in &cites {
+        if let Some(r) = &c.page_range {
+            assert_eq!(&src[r.clone()], src[r.clone()].trim());
+        }
+    }
 }
 
 #[test]

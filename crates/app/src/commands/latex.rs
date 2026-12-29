@@ -75,3 +75,15 @@ pub async fn latex_remove(state: State<'_, AppState>) -> AppResult<LatexStatus> 
 pub async fn latex_reveal_log(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<()> {
     svc::reveal_log(&state, project_id).await
 }
+
+/// Install one TeX package for a project (diagnostic quick fix for a missing
+/// biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
+#[tauri::command]
+#[specta::specta]
+pub async fn latex_install_package(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    package_name: String,
+) -> AppResult<()> {
+    svc::ensure_package(&state, project_id, &package_name).await
+}

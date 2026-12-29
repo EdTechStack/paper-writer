@@ -186,6 +186,9 @@ pub struct Citation {
     /// 1-based line of the citation.
     pub line: u32,
     pub form: CiteForm,
+    /// Byte range of the page text (`p. 4` in `@key[p. 4]`, the supplement of
+    /// `#cite(…, supplement: [p. 4])`), trimmed; `None` when there is no supplement.
+    pub page_range: Option<Range<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -212,6 +215,10 @@ pub fn scan_citations(text: &str) -> Vec<Citation> {
                 {
                     let key = r.target().to_string();
                     let range = marker.range();
+                    let page_range = node
+                        .children()
+                        .find(|c| c.kind() == SyntaxKind::ContentBlock)
+                        .and_then(|block| content_text_range(text, block.range()));
                     // `@key`: the key follows the `@`.
                     let start = range.start + 1;
                     out.push(Citation {
@@ -219,6 +226,7 @@ pub fn scan_citations(text: &str) -> Vec<Citation> {
                         line: lines.line(range.start),
                         key,
                         form: CiteForm::At,
+                        page_range,
                     });
                 }
                 true
@@ -229,8 +237,11 @@ pub fn scan_citations(text: &str) -> Vec<Citation> {
                     .next()
                     .is_some_and(|c| c.kind() == SyntaxKind::Ident && matches!(c.leaf_text().as_str(), "cite" | "ref"));
                 if is_cite && let Some(args) = node.children().find(|c| c.kind() == SyntaxKind::Args) {
+                    let callee = node.children().next().map(|c| c.leaf_text().to_string()).unwrap_or_default();
+                    let supplement = (callee == "cite").then(|| supplement_range(text, &args)).flatten();
                     for arg in args.children() {
-                        if let Some(c) = cite_arg(&arg, &mut lines) {
+                        if let Some(mut c) = cite_arg(&arg, &mut lines) {
+                            c.page_range = supplement.clone();
                             out.push(c);
                         }
                     }
@@ -253,6 +264,7 @@ fn cite_arg(arg: &LinkedNode, lines: &mut LineIndex) -> Option<Citation> {
             line: lines.line(r.start),
             key,
             form: CiteForm::Label,
+            page_range: None,
         });
     }
     if arg.kind() != SyntaxKind::FuncCall
@@ -270,7 +282,39 @@ fn cite_arg(arg: &LinkedNode, lines: &mut LineIndex) -> Option<Citation> {
         line: lines.line(r.start),
         key,
         form: CiteForm::LabelCall,
+        page_range: None,
     })
+}
+
+/// Text inside a `[…]` content block, trimmed (byte range in `text`).
+fn content_text_range(text: &str, range: Range<usize>) -> Option<Range<usize>> {
+    let inner = range.start + 1..range.end.saturating_sub(1);
+    if inner.start > inner.end || inner.end > text.len() {
+        return None;
+    }
+    let slice = &text[inner.clone()];
+    let lead = slice.len() - slice.trim_start().len();
+    let trail = slice.len() - slice.trim_end().len();
+    let start = inner.start + lead;
+    let end = inner.end.saturating_sub(trail);
+    (start < end).then_some(start..end)
+}
+
+/// The `supplement: [ … ]` argument of `#cite(…)`.
+fn supplement_range(text: &str, args: &LinkedNode) -> Option<Range<usize>> {
+    for arg in args.children() {
+        if arg.kind() != SyntaxKind::Named {
+            continue;
+        }
+        let is_supplement =
+            arg.children().find(|c| c.kind() == SyntaxKind::Ident).is_some_and(|c| c.leaf_text() == "supplement");
+        if !is_supplement {
+            continue;
+        }
+        let block = arg.children().find(|c| c.kind() == SyntaxKind::ContentBlock)?;
+        return content_text_range(text, block.range());
+    }
+    None
 }
 
 /// Edits that rename every citation of `old` to `new` (AST-aware: `@old` in prose and

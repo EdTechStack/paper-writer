@@ -13,10 +13,10 @@
  */
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { toast } from "~/components";
-import { call, commands, type TextReplaced } from "~/ipc/client";
+import { call, commands, type CiteContext, type TextReplaced } from "~/ipc/client";
 import { projects } from "~/shell/stores";
 import { cursorSync } from "../write/seams";
-import { citeText, quoteText } from "./format";
+import { citationText, pagesFromLabels, type CitationForm, type CitationPages } from "./format";
 
 export type CursorTarget = { path: string; offset: number };
 export type Inserted = TextReplaced & { projectId: string; label: string };
@@ -90,26 +90,102 @@ export async function undoInsert(i: Inserted): Promise<void> {
   if (r.ok) setLastCursor((m) => ({ ...m, [i.projectId]: { path: i.path, offset: i.from } }));
 }
 
+/** PDF page as printed-page text when the lookup fails (Issue 11 §5). */
+export function pdfPage(page: number | null | undefined, lastPage?: number | null): CitationPages {
+  if (page == null) return null;
+  const from = String(page + 1);
+  if (lastPage != null && lastPage > page) return { from, to: String(lastPage + 1) };
+  return { from };
+}
+
+/**
+ * Printed pages of the paper's PDF for a range of PDF pages (0-based). Web pages and
+ * papers without a PDF get none; only a failed command falls back to the PDF page.
+ */
+export async function citationPages(
+  projectId: string,
+  citekey: string,
+  from: number,
+  to = from,
+): Promise<CitationPages> {
+  const r = await call(commands.libraryPrintedPages(projectId, citekey));
+  if (r.ok) return pagesFromLabels(r.data.labels, from, to);
+  return pdfPage(from, to);
+}
+
+/** Live citation context without a toast (for background refreshes). */
+export async function loadCitationContext(projectId: string, path: string): Promise<CiteContext | null> {
+  const r = await call(commands.citationsContext(projectId, path));
+  return r.ok ? r.data : null;
+}
+
+export function citationContextMissingToast(): void {
+  toast.show({ title: "Couldn't read the citation setup", meta: "Try again in a moment.", tone: "error" });
+}
+
+/** Live citation context of a target file; shows an error toast when it fails. */
+export async function citationContext(projectId: string, path: string): Promise<CiteContext | null> {
+  const context = await loadCitationContext(projectId, path);
+  if (!context) citationContextMissingToast();
+  return context;
+}
+
+function noChapterToast(): null {
+  toast.show({ title: "No chapter to insert into", meta: "Create a chapter in the Manuscript first.", tone: "error" });
+  return null;
+}
+
+/** Build citation text for the project's current insert target. */
+async function citationFor(
+  projectId: string,
+  input: { keys: readonly string[]; pages?: CitationPages; quote?: string | null; form?: CitationForm },
+): Promise<{ text: string } | null> {
+  const target = await citeTarget(projectId);
+  if (!target) return noChapterToast();
+  const context = await citationContext(projectId, target.path);
+  if (!context) return null;
+  return { text: citationText({ context, ...input }) };
+}
+
 /** `@key` / `@a @b` / `@key[p. 4]` at the last cursor ("Cited in Ch 3 · line 24"). */
-export function cite(projectId: string, keys: readonly string[], page?: number | null): Promise<Inserted | null> {
-  return insertAtLastCursor(projectId, citeText(keys, page), {
+export async function cite(projectId: string, keys: readonly string[], page?: number | null): Promise<Inserted | null> {
+  const pages = page != null && keys.length === 1 ? await citationPages(projectId, keys[0]!, page) : pdfPage(page);
+  const built = await citationFor(projectId, { keys, pages });
+  if (!built) return null;
+  return insertAtLastCursor(projectId, built.text, {
     toastTitle: (label, line) => `Cited in ${label} · line ${line}`,
   });
 }
 
-export type QuotableHighlight = { id: string; citekey: string; page: number; text: string };
+export type QuotableHighlight = {
+  id?: string;
+  citekey: string;
+  /** First PDF page (0-based); `null` = cite without a page. */
+  page?: number | null;
+  lastPage?: number;
+  text: string;
+};
 
 /**
  * Quote a highlight at the last cursor and record the manuscript anchor on the
- * highlight (`used_in`, "Used in Ch 3 · §3.1").
+ * highlight (`used_in`, "Used in Ch 3 · §3.1"). Without an `id` (a note's own
+ * quote) nothing is recorded on the paper.
  */
 export async function quote(projectId: string, h: QuotableHighlight): Promise<Inserted | null> {
-  const text = quoteText(h.text, h.citekey, h.page);
-  const i = await insertAtLastCursor(projectId, text, {
+  const pages =
+    h.page == null ? null : await citationPages(projectId, h.citekey, h.page, h.lastPage ?? h.page);
+  const built = await citationFor(projectId, {
+    keys: [h.citekey],
+    pages,
+    quote: h.text || null,
+    form: "normal",
+  });
+  if (!built) return null;
+  const i = await insertAtLastCursor(projectId, built.text, {
     toastTitle: (label, line) => `Quoted in ${label} · line ${line}`,
   });
-  if (i) {
-    const exact = text.slice(0, 80);
+  if (i && h.id) {
+    const exact = built.text.slice(0, 80);
     void call(
       commands.highlightUpdate(projectId, h.citekey, h.id, {
         color: null,

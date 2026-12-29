@@ -319,6 +319,14 @@ fn command(msg: &str) -> Option<&str> {
     (end > 0).then_some(&rest[..end])
 }
 
+/// `Package biblatex Error: Style 'apa' not found.` → `apa`.
+fn biblatex_missing_style(message: &str) -> Option<String> {
+    let rest = message.split("Package biblatex Error: Style '").nth(1)?;
+    let end = rest.find('\'')?;
+    let style = rest[..end].trim();
+    rest[end..].contains("not found").then(|| style.to_string())
+}
+
 /// Map a TeX diagnostic message (from `latex_host::log`) to friendly copy.
 ///
 /// Matches the 20 most common TeX errors (§3.5); the raw message stays in
@@ -327,6 +335,24 @@ fn command(msg: &str) -> Option<&str> {
 pub fn humanize_latex(message: &str, _hints: &[String], project_root: Option<&std::path::Path>) -> Humanized {
     use DiagKind::*;
     let m = message.trim();
+
+    if let Some(style) = biblatex_missing_style(m) {
+        let known =
+            tw_core::citation::styles().into_iter().find(|s| s.biblatex.as_ref().is_some_and(|b| b.style == style));
+        let label = known.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| style.clone());
+        let package = tw_core::citation::biblatex_package_for_style(&style)
+            .or_else(|| known.as_ref().and_then(|s| s.biblatex.as_ref().and_then(|b| b.package.clone())));
+        let file = package.clone().unwrap_or_else(|| format!("biblatex-{style}"));
+        let body = match package {
+            Some(p) => format!("The LaTeX package {p} provides it. Install {p} to use this style."),
+            None => "Check the style name in the biblatex options, or install the package that provides it.".into(),
+        };
+        return Humanized {
+            title: format!("Citation style {label} is not installed"),
+            body: Some(body),
+            kind: MissingPackage { file },
+        };
+    }
 
     if let Some(rest) = m.strip_prefix("Undefined control sequence") {
         let command = rest.split_once(':').map(|(_, c)| c.trim()).or_else(|| command(m)).unwrap_or("");
@@ -613,6 +639,7 @@ pub fn providers() -> Vec<Box<dyn QuickFixProvider>> {
         Box::new(UnknownCommandFix),
         Box::new(FontFix),
         Box::new(CaseFix),
+        Box::new(MissingPackageFix),
         Box::new(MissingFileFix),
     ]
 }
@@ -852,6 +879,27 @@ fn replacement(text: &str, range: &Range<usize>, pairs: &[(String, String)]) -> 
         }
     }
     None
+}
+
+/// Missing biblatex style package → "Install biblatex-apa".
+pub struct MissingPackageFix;
+
+impl QuickFixProvider for MissingPackageFix {
+    fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::MissingPackage { file } = t.kind else { return None };
+        if !file.starts_with("biblatex-") {
+            return None;
+        }
+        Some(FixOutput {
+            body: None,
+            suggestion: None,
+            fixes: vec![QuickFix {
+                title: format!("Install {file}"),
+                edits: vec![],
+                action: Some(FixAction::InstallPackage { package: file.clone() }),
+            }],
+        })
+    }
 }
 
 /// Missing file → "Create file" / "Choose file…".
@@ -1096,6 +1144,26 @@ mod tests {
         for (msg, title) in cases {
             assert_eq!(tex(msg).title, *title, "{msg}");
         }
+    }
+
+    #[test]
+    fn missing_biblatex_style_names_the_package_and_offers_install() {
+        let hz = tex("Package biblatex Error: Style 'apa' not found.");
+        assert_eq!(hz.title, "Citation style APA 7th is not installed");
+        assert!(hz.body.as_deref().unwrap().contains("biblatex-apa"));
+        assert!(matches!(&hz.kind, DiagKind::MissingPackage { file } if file == "biblatex-apa"));
+        let out = quick_fixes(
+            &FixTarget { kind: &hz.kind, path: Some("main.tex"), text: Some(""), range: 0..0 },
+            &FixContext::default(),
+        );
+        assert_eq!(out.fixes[0].title, "Install biblatex-apa");
+        assert!(
+            matches!(&out.fixes[0].action, Some(FixAction::InstallPackage { package }) if package == "biblatex-apa")
+        );
+
+        let unknown = tex("Package biblatex Error: Style 'nope' not found.");
+        assert!(unknown.title.contains("nope"));
+        assert!(unknown.body.is_some());
     }
 
     #[test]

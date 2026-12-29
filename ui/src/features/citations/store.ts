@@ -14,7 +14,6 @@ import {
   type CitationDetail,
   type CitationFilter,
   type CitationsPage,
-  type CiteStyle,
 } from "~/ipc/client";
 import { setProjectNav } from "~/shell/projectNav";
 import { router } from "~/shell/router";
@@ -102,20 +101,16 @@ export function createCitationsPage(
   return { page, loaded, error };
 }
 
-/** Inspector detail of the selected key in the chosen style. */
-export function createCitationDetail(
-  projectId: Accessor<string>,
-  citekey: Accessor<string | null>,
-  style: Accessor<CiteStyle>,
-) {
+/** Inspector detail of the selected key, in the document's real style. */
+export function createCitationDetail(projectId: Accessor<string>, citekey: Accessor<string | null>) {
   const [detail] = createResource(
     () => {
       const key = citekey();
       const pid = projectId();
-      return key && pid ? { pid, key, style: style(), v: citationsVersion(pid) } : null;
+      return key && pid ? { pid, key, v: citationsVersion(pid) } : null;
     },
-    async ({ pid, key, style: st }): Promise<CitationDetail | null> => {
-      const r = await call(commands.citationsDetail(pid, key, st));
+    async ({ pid, key }): Promise<CitationDetail | null> => {
+      const r = await call(commands.citationsDetail(pid, key));
       return r.ok ? r.data : null;
     },
   );

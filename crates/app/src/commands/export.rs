@@ -68,8 +68,11 @@ pub struct PageBudget {
 pub struct ExportOverview {
     /// Sheet title without extension ("When to Retrieve"; click to rename).
     pub title: String,
-    /// Default file name without extension from the filename pattern (`Thesis_v24`).
+    /// Default file name without extension from the filename pattern, for an export that
+    /// saves no milestone (`Thesis`).
     pub file_stem: String,
+    /// The same for an export that becomes the next milestone (`Thesis_v25`).
+    pub milestone_file_stem: String,
     pub presets: Vec<ExportPresetDto>,
     pub last_exports: Vec<ExportRecordDto>,
     pub budget: PageBudget,

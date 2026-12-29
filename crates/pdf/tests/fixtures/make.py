@@ -110,11 +110,30 @@ def rotated_pdf():
     return pdf(objs)
 
 
+def labels_pdf():
+    # Four pages: roman i, ii, then decimal 4455, 4456 from /PageLabels.
+    streams = [text_ops([("F1", 12, 72, 700, "Page label test %d" % n)]) for n in range(1, 5)]
+    objs = [
+        b"<< /Type /Catalog /Pages 2 0 R /PageLabels 11 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R 6 0 R] /Count 4 >>",
+    ]
+    for i in range(4):
+        objs.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font %s >> /Contents %d 0 R >>"
+            % (FONTS, 7 + i)
+        )
+    for s in streams:
+        objs.append(stream(s))
+    objs.append(b"<< /Nums [0 << /S /r >> 2 << /S /D /St 4455 >>] >>")
+    return pdf(objs)
+
+
 def main():
     files = {
         "text.pdf": text_pdf(),
         "scanned.pdf": scanned_pdf(),
         "rotated.pdf": rotated_pdf(),
+        "labels.pdf": labels_pdf(),
         "corrupt.pdf": b"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 9 0 R >> garbage\n%%EOF\n",
     }
     for name, data in files.items():

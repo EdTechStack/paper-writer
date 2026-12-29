@@ -376,7 +376,8 @@ impl Runner {
         let bcf = self.output_dir.join(format!("{stem}.bcf"));
         let bib_program = match self.spec.bibliography {
             BibTool::Biber if bcf.exists() => Some("biber"),
-            BibTool::Bibtex if aux.contains("\\bibdata") => Some("bibtex"),
+            // No citations → no .bbl: an empty thebibliography errors in IEEEtran.
+            BibTool::Bibtex if aux.contains("\\bibdata") && cites_something(&self.output_dir, &aux) => Some("bibtex"),
             _ => None,
         };
         let mut ran = false;
@@ -386,6 +387,16 @@ impl Runner {
             let _one = BIBER.lock().await;
             self.run_helper(tool, stem.clone()).await;
             ran = true;
+        }
+        if matches!(self.spec.bibliography, BibTool::Bibtex)
+            && aux.contains("\\bibdata")
+            && !cites_something(&self.output_dir, &aux)
+        {
+            let bbl = self.output_dir.join(format!("{stem}.bbl"));
+            if std::fs::remove_file(&bbl).is_ok() {
+                // The old bibliography would still print in the next pass; run it once more.
+                ran = true;
+            }
         }
         let makeindex = self.output_dir.join(format!("{stem}.idx"));
         if makeindex.exists() {
@@ -580,9 +591,57 @@ pub fn keep(d: &log::LogDiagnostic, layout_warnings: bool) -> bool {
     !d.layout || layout_warnings
 }
 
+/// Whether the `.aux` or one it includes (`\\include` writes one per chapter) holds a citation.
+fn cites_something(output_dir: &Path, aux: &str) -> bool {
+    aux.contains("\\citation")
+        || aux.lines().filter_map(|l| l.trim().strip_prefix("\\@input{")?.strip_suffix('}')).any(|chapter| {
+            std::fs::read_to_string(output_dir.join(chapter)).is_ok_and(|text| text.contains("\\citation"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn citations_in_included_chapters_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let aux = "\\relax\n\\@input{chapters/01.aux}\n\\bibdata{refs}\n";
+        std::fs::create_dir_all(dir.path().join("chapters")).unwrap();
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\relax\n").unwrap();
+        assert!(!cites_something(dir.path(), aux));
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\citation{khan}\n").unwrap();
+        assert!(cites_something(dir.path(), aux));
+        assert!(cites_something(dir.path(), "\\citation{khan}\n"));
+    }
+
+    #[tokio::test]
+    async fn removing_the_last_citation_removes_the_stale_bbl() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_path_buf();
+        let build = root.join(".thesis/build");
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::write(build.join("main.aux"), "\\relax\n\\bibdata{refs}\n").unwrap();
+        std::fs::write(build.join("main.bbl"), "\\begin{thebibliography}{1}\n\\end{thebibliography}\n").unwrap();
+        let dist = Distribution { kind: crate::dist::DistKind::Env, bin_dir: root.join("bin"), label: "fake".into() };
+        let spec = LatexSpec {
+            compiler: tw_core::project::LatexCompiler::Pdflatex,
+            bibliography: BibTool::Bibtex,
+            shell_escape: false,
+        };
+        let runner = Runner::new(
+            dist,
+            root,
+            "main.tex".into(),
+            spec,
+            Arc::new(StdMutex::new(None)),
+            Arc::new(AtomicBool::new(false)),
+            Duration::from_secs(10),
+            Vec::new(),
+        );
+        assert!(runner.run_helpers().await, "removing .bbl requires another TeX pass");
+        assert!(!build.join("main.bbl").exists(), "stale bibliography must be gone");
+    }
 
     #[test]
     fn line_span_is_the_reported_line() {

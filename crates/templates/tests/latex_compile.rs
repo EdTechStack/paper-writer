@@ -40,6 +40,12 @@ fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Languag
             language,
             location: None,
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         },
         profile: Profile {
             name: Some("Lena Hoffmann".into()),
@@ -49,6 +55,8 @@ fn request(id: &str, variant: Option<&str>, kind: ProjectKind, language: Languag
             ..Default::default()
         },
         components_dir: PathBuf::from("/nonexistent-components"),
+        citation_style: None,
+        own_style: None,
     }
 }
 
@@ -166,7 +174,14 @@ fn write_template_previews() {
         return;
     };
     for (id, variant, kind, language) in cases() {
-        let scaffold = scaffold_project(&request(id, variant, kind, language)).unwrap();
+        let mut req = request(id, variant, kind, language);
+        // Neutral sample text on the gallery pictures (never a foreign project title).
+        req.params.title = match language {
+            Language::De => "Titel Ihrer Arbeit",
+            _ => "Title of your thesis",
+        }
+        .into();
+        let scaffold = scaffold_project(&req).unwrap();
         let tmp = tempfile::tempdir().unwrap();
         write(&scaffold, tmp.path());
         compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
@@ -178,6 +193,130 @@ fn write_template_previews() {
         let name = variant.unwrap_or("default");
         std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
     }
+}
+
+/// The text `citationText` writes for a biblatex inline/block quote (see
+/// `ui/src/features/research/__tests__/format.test.ts`): csquotes is loaded by
+/// `twthesis.sty` and biblatex gets bare pages with `--` ranges.
+#[test]
+fn inserted_biblatex_quote_compiles_in_latex_thesis() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let scaffold =
+        scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, Language::En)).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    write(&scaffold, tmp.path());
+    let chapter = tmp.path().join("chapters/01-introduction.tex");
+    let long = "Retrieval grounds an answer in the selected passages so a reader can check every claim against the source text.";
+    let mut text = std::fs::read_to_string(&chapter).unwrap();
+    text.push_str(&format!(
+        "\nAn inline quote: \\enquote{{Selecting evidence matters}}~\\autocite[4]{{abernathy2020selecting}}.\n\n\\begin{{quote}}\n{long}~\\autocite[4455--4456]{{abernathy2020selecting}}\n\\end{{quote}}\n"
+    ));
+    std::fs::write(&chapter, text).unwrap();
+    compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap();
+}
+
+/// LaTeX block quotes keep their double quotes as TeX ligatures (` ``/'' `):
+/// in German babel a straight `"` is a shorthand and would turn `"archive"`
+/// into `ärchive`. Compile the exact shape `citationText` writes, in both languages.
+#[test]
+fn block_quote_with_double_quotes_compiles_in_german_and_english() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    for (language, main) in [(Language::En, "english"), (Language::De, "ngerman")] {
+        let scaffold =
+            scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        let chapter = tmp.path().join("chapters/01-introduction.tex");
+        let mut text = std::fs::read_to_string(&chapter).unwrap();
+        text.push_str(
+            "\nInline: ``the 'archive' word''~\\autocite[4]{abernathy2020selecting}.\n\n\
+             \\begin{quote}\nA letter from an office is never only a message. It is a record of who was allowed to speak, and of what the people who use it remember. In the end the ``archive'' word stays exactly as it was.~\\autocite[4]{abernathy2020selecting}\n\\end{quote}\n",
+        );
+        std::fs::write(&chapter, text).unwrap();
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main).unwrap_or_else(|e| panic!("{main}: {e}"));
+        let pdf = pdf::PdfEngine::global().full_text(&tmp.path().join("main.pdf")).expect("read PDF text").join(" ");
+        assert!(pdf.contains("archive"), "{main}: quote text missing:\n{pdf}");
+        assert!(!pdf.contains("ärchive"), "{main}: straight quote became a German umlaut:\n{pdf}");
+    }
+}
+
+/// A natbib document without csquotes gets `\citep[p.~4]{key}` and TeX quotes.
+#[test]
+fn inserted_natbib_quote_compiles() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::write(
+        root.join("main.tex"),
+        "\\documentclass{article}\n\\usepackage[round]{natbib}\n\\begin{document}\n\
+         Citations: \\citep{khan2018} and \\citep[p.~4]{khan2018}.\n\n\
+         Inline: ``the whole output''~\\citep[p.~4]{khan2018}.\n\n\
+         German: ``die ganze Ausgabe''~\\citep[S.~4]{khan2018}.\n\n\
+         \\begin{quote}\nA longer quotation that becomes a block quote in the document.~\\citep[4455--4456]{khan2018}\n\\end{quote}\n\n\
+         Plain: \\cite[p.~4]{khan2018}\n\
+         \\bibliographystyle{plainnat}\n\\bibliography{refs}\n\\end{document}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("refs.bib"),
+        "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  year = {2018}\n}\n",
+    )
+    .unwrap();
+    let spec = LatexSpec {
+        compiler: tw_core::project::LatexCompiler::Pdflatex,
+        bibliography: tw_core::project::BibTool::Bibtex,
+        shell_escape: false,
+    };
+    compile(&bin, root, spec, "main.tex").unwrap();
+}
+
+/// `escapeLatex` output for every special character compiles in a quote.
+#[test]
+fn escaped_quote_with_all_special_characters_compiles() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let escaped = r"A \textbackslash{} B \textasciicircum{} C \textasciitilde{} D \_ \% \# \& \{ \} \$";
+    let main = format!(
+        r#"\documentclass{{article}}
+\usepackage[round]{{natbib}}
+\usepackage{{csquotes}}
+\begin{{document}}
+Inline: \enquote{{{escaped}}}~\citep[p.~4]{{khan2018}}.
+
+\begin{{quote}}
+{escaped}~\citep[4455--4456]{{khan2018}}
+\end{{quote}}
+
+\bibliographystyle{{plainnat}}
+\bibliography{{refs}}
+\end{{document}}
+"#
+    );
+    std::fs::write(root.join("main.tex"), main).unwrap();
+    std::fs::write(
+        root.join("refs.bib"),
+        "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  year = {2018}\n}\n",
+    )
+    .unwrap();
+    let spec = LatexSpec {
+        compiler: tw_core::project::LatexCompiler::Pdflatex,
+        bibliography: tw_core::project::BibTool::Bibtex,
+        shell_escape: false,
+    };
+    compile(&bin, root, spec, "main.tex").unwrap();
 }
 
 #[test]
@@ -192,4 +331,128 @@ fn generated_chapter_files_use_the_class_heading() {
     let acl = scaffold_project(&request("acl-paper", None, ProjectKind::Paper, Language::En)).unwrap();
     let section = acl.files.iter().find(|f| f.path == Path::new("chapters/01-introduction.tex")).unwrap();
     assert!(std::str::from_utf8(&section.contents).unwrap().starts_with("\\section{Introduction}"));
+}
+
+/// Issue 11 §2/§7: every LaTeX citation style compiles in the LaTeX Thesis with
+/// a page citation in English and German.
+#[test]
+fn every_latex_style_compiles_with_a_page_citation_in_english_and_german() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping LaTeX style compile test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let expected_en: &[(&str, &str)] = &[
+        ("apa", "(Khan, 2018, p. 4)"),
+        ("ieee", "[1, p. 4]"),
+        ("chicago-author-date", "(Khan 2018, 4)"),
+        ("chicago-notes", "Rahim Khan"),
+        ("mla", "(Khan 4)"),
+        ("authoryear", "(Khan 2018, p. 4)"),
+        ("numeric", "[1, p. 4]"),
+        ("alphabetic", "[Kha18, p. 4]"),
+    ];
+    for (style, expected) in expected_en {
+        for language in [Language::En, Language::De] {
+            let mut r = request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language);
+            r.params.citation_style = Some((*style).into());
+            let scaffold = scaffold_project(&r).unwrap();
+            let tmp = tempfile::tempdir().unwrap();
+            write(&scaffold, tmp.path());
+            std::fs::write(
+                tmp.path().join("refs.bib"),
+                "@book{khan2018,\n  author = {Khan, Rahim},\n  title = {On Office Letters},\n  publisher = {UPL},\n  address = {Dhaka},\n  year = {2018},\n}\n",
+            )
+            .unwrap();
+            let chapter = tmp.path().join("chapters/01-introduction.tex");
+            let mut text = std::fs::read_to_string(&chapter).unwrap();
+            text.push_str("\nA page citation \\autocite[4]{khan2018}.\n");
+            std::fs::write(&chapter, text).unwrap();
+            compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+                .unwrap_or_else(|e| panic!("{style} {language:?}: {e}"));
+            let log = std::fs::read_to_string(tmp.path().join("main.log")).unwrap_or_default();
+            assert!(
+                !log.contains("Undefined control sequence"),
+                "{style} {language:?}: undefined command\n{}",
+                tail(&tmp.path().join("main.log"))
+            );
+            assert!(
+                !log.contains("Package biblatex Error"),
+                "{style} {language:?}: biblatex error\n{}",
+                tail(&tmp.path().join("main.log"))
+            );
+            let pdf = tmp.path().join("main.pdf");
+            let pages = pdf::PdfEngine::global().full_text(&pdf).expect("read PDF text");
+            let joined = pages.join("\n");
+            let flat: String = joined.chars().filter(|c| !c.is_whitespace()).collect();
+            let expected_flat: String = expected.chars().filter(|c| !c.is_whitespace()).collect();
+            if language == Language::En {
+                assert!(flat.contains(&expected_flat), "{style} en: expected {expected:?} in:\n{joined}");
+            } else {
+                assert!(
+                    joined.contains("Khan") && joined.contains('4'),
+                    "{style} de: page citation missing in:\n{joined}"
+                );
+            }
+        }
+    }
+}
+
+/// `\twlang` follows the current language (not only the main one), so an
+/// other-language abstract keeps its own caption while the declaration and
+/// main captions stay in the main language. "English & German" stays English
+/// in the LaTeX thesis (single abstract in the main language).
+#[test]
+fn language_labels_stay_in_their_language() {
+    let Some(bin) = tex_bin() else {
+        eprintln!("skipping language label test: no TeX distribution (set TW_TEX_ROOT)");
+        return;
+    };
+    let compile_case = |language: Language, chapter_extra: &str, expected: &[&str], absent: &[&str]| {
+        let scaffold =
+            scaffold_project(&request("latex-thesis", Some("master"), ProjectKind::MastersThesis, language)).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        write(&scaffold, tmp.path());
+        let chapter = tmp.path().join("chapters/01-introduction.tex");
+        let mut text = std::fs::read_to_string(&chapter).unwrap();
+        text.push_str(chapter_extra);
+        std::fs::write(&chapter, text).unwrap();
+        compile(&bin, tmp.path(), scaffold.latex.unwrap(), &scaffold.main)
+            .unwrap_or_else(|e| panic!("{language:?}: {e}"));
+        let joined =
+            pdf::PdfEngine::global().full_text(&tmp.path().join("main.pdf")).expect("read PDF text").join("\n");
+        for want in expected {
+            assert!(joined.contains(want), "{language:?}: missing {want:?} in:\n{joined}");
+        }
+        for unwanted in absent {
+            assert!(!joined.contains(unwanted), "{language:?}: unexpected {unwanted:?} in:\n{joined}");
+        }
+    };
+    let english_figure = "\n\\begin{figure}[h]\\caption{English figure}\\end{figure}\n";
+    compile_case(
+        Language::En,
+        english_figure,
+        &["Abstract", "Figure", "Declaration of academic integrity", "February 14, 2027"],
+        &["Zusammenfassung", "Abbildung", "Erklärung zur akademischen Integrität", "14. Februar"],
+    );
+    compile_case(
+        Language::De,
+        "\n\\begin{figure}[h]\\caption{Deutsche Abbildung}\\end{figure}\n",
+        &["Zusammenfassung", "Abbildung", "Erklärung zur akademischen Integrität", "14. Februar 2027"],
+        &["Abstract", "English figure", "Declaration of academic integrity", "February 14"],
+    );
+    compile_case(
+        Language::EnDe,
+        english_figure,
+        &["Abstract", "Figure", "Declaration of academic integrity"],
+        &["Zusammenfassung", "Abbildung"],
+    );
+    // A German abstract in an English thesis: its heading and caption are German,
+    // the English caption after it and the declaration stay English.
+    let other_language = "\n\\begin{otherlanguage}{ngerman}\n\\section*{\\twlang{Abstract}{Zusammenfassung}}\n\\begin{figure}[h]\\caption{Deutsche Abbildung}\\end{figure}\n\\end{otherlanguage}\n\\begin{figure}[h]\\caption{English figure}\\end{figure}\n";
+    compile_case(
+        Language::En,
+        other_language,
+        &["Zusammenfassung", "Abbildung", "English figure", "Figure", "Declaration of academic integrity"],
+        &["Erklärung zur akademischen Integrität"],
+    );
 }

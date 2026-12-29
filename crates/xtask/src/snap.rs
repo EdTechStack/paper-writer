@@ -191,11 +191,14 @@ fn snap(opt: &Options, code: &str, components: &Path, work: &Path) -> Result<()>
     }
     check_png(&picture)?;
     let log = std::fs::read_to_string(&log_file).unwrap_or_default();
-    match log.lines().find(|line| line.contains("uncaught UI error")) {
+    match log.lines().find(|line| BAD_LINES.iter().any(|bad| line.contains(bad))) {
         Some(line) => bail!("{line}"),
         None => Ok(()),
     }
 }
+
+/// The app still writes a picture in these cases, but not of the finished screen.
+const BAD_LINES: [&str; 2] = ["uncaught UI error", "screen never called devScreenReady"];
 
 pub fn run(root: &Path, args: &[String]) -> Result<()> {
     let opt = options(root, args)?;

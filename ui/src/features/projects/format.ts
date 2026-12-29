@@ -3,7 +3,7 @@
  * 00E rows). Everything takes `now` explicitly so screenshots and tests are
  * deterministic (`now()` is frozen in `--screen` mode).
  */
-import type { Language, ProjectKind, ProjectSummary } from "~/ipc/client";
+import type { ProjectKind, ProjectSummary } from "~/ipc/client";
 import { ENGINE_LABEL, KIND_LABEL } from "~/lib/format";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -18,18 +18,6 @@ export const KIND_SENTENCE: Record<ProjectKind, string> = {
   "seminar-report": "Seminar report",
   expose: "Exposé",
 };
-
-/** "What are you writing?" hint line (00C). */
-export const KIND_HINT: Record<ProjectKind, string> = {
-  "masters-thesis": "40–100 pages · chapters",
-  "bachelors-thesis": "25–60 pages · chapters",
-  "phd-dissertation": "150–300 pages · chapters, often publication-based",
-  paper: "4–12 pages · sections",
-  "seminar-report": "10–25 pages · sections",
-  expose: "5–10 pages · research proposal for your thesis",
-};
-
-export const LANGUAGE_LABEL: Record<Language, string> = { en: "English", de: "German", "en+de": "English & German" };
 
 /** Parse "YYYY-MM-DD" (or an RFC 3339 timestamp) as a calendar day in UTC. */
 function utcDay(iso: string): number | null {

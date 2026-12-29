@@ -442,8 +442,7 @@ fn plan(
     base: &str,
     target: &str,
     filter: Option<&[String]>,
-    components: &Path,
-    font_dirs: Vec<PathBuf>,
+    components: &components::ComponentsManager,
     mode: &str,
 ) -> AppResult<Plan> {
     let c = compare(root, base, target, filter)?;
@@ -452,13 +451,15 @@ fn plan(
     let files = file_dtos(&c);
     let (overlays, changes) = marked_overlays(&c);
     let troot = target_root(root, c.target)?;
-    let (prepared, reason) = match engine_host::open_for_project(&troot, components, font_dirs, false, inputs(mode)) {
-        Ok(mut open) => {
-            open.main = c.main.clone();
-            (Some(Prepared { open, overlays }), None)
-        }
-        Err(e) => (None, Some(e.to_string())),
-    };
+    let font_dirs = crate::services::fonts::project_font_dirs(components, &troot);
+    let (prepared, reason) =
+        match engine_host::open_for_project(&troot, components.components_dir(), font_dirs, false, inputs(mode)) {
+            Ok(mut open) => {
+                open.main = c.main.clone();
+                (Some(Prepared { open, overlays }), None)
+            }
+            Err(e) => (None, Some(e.to_string())),
+        };
     Ok(Plan { key, base: c.base, target: c.target, stats, files, changes, prepared, reason })
 }
 
@@ -485,11 +486,10 @@ pub async fn render(
     if ctx.engine == tw_core::project::EngineKind::Latex {
         return render_latex(state, project, &ctx, base, target, files, started).await;
     }
-    let components = state.components.components_dir().to_path_buf();
-    let font_dirs = state.components.font_dirs();
+    let components = state.components.clone();
     let _render = state.diff.render_lock.lock().await;
     let (root, b, t) = (ctx.root.clone(), base.to_string(), target.to_string());
-    let plan = blocking(move || plan(&root, project, &b, &t, files.as_deref(), &components, font_dirs, "diff")).await?;
+    let plan = blocking(move || plan(&root, project, &b, &t, files.as_deref(), &components, "diff")).await?;
 
     if let Some(e) = state.diff.entry(&plan.key) {
         let mut dto = e.dto.clone();
@@ -680,7 +680,7 @@ async fn render_latex(
         main: plan.main.clone(),
         changed: plan.changed.clone(),
         scratch: plan.scratch.clone(),
-        font_dirs: state.components.font_dirs(),
+        font_dirs: crate::services::fonts::project_font_dirs(&state.components, &plan.target_root),
         timeout: std::time::Duration::from_secs(120),
         pdfa: false,
         mode: Some("diff".into()),
@@ -899,7 +899,7 @@ pub async fn reexport_version(
     let root = ctx.root.clone();
     let troot = blocking(move || target_root(&root, Side::Commit(oid))).await?;
     let components = state.components.components_dir().to_path_buf();
-    let fonts = state.components.font_dirs();
+    let fonts = crate::services::fonts::project_font_dirs(&state.components, &troot);
     let open = {
         let troot = troot.clone();
         blocking(move || {
@@ -971,7 +971,7 @@ async fn reexport_version_latex(
         tex_distribution(state, &ctx.engine_version).ok_or_else(|| AppError::not_found("LaTeX is not installed"))?;
     let spec = ctx.latex.ok_or_else(|| AppError::invalid("This LaTeX project has no compiler settings"))?;
     let main = ctx.main.clone();
-    let fonts = state.components.font_dirs();
+    let fonts = crate::services::fonts::project_font_dirs(&state.components, &troot);
     let (pdf, pages) =
         latex_host::diff::build_full(dist, spec, troot, main, fonts, std::time::Duration::from_secs(120))
             .await
@@ -1000,13 +1000,14 @@ pub async fn export_review_latex(
     flush_if_now(state, project, base, crate::commands::diff::NOW).await?;
     let ctx = project_ctx(state, project).await?;
     let spec = ctx.latex.ok_or_else(|| AppError::invalid("This LaTeX project has no compiler settings"))?;
+    let font_dirs = crate::services::fonts::project_font_dirs(&state.components, &ctx.root);
     let latex = LatexReview {
         root: ctx.root,
         engine_version: ctx.engine_version,
         spec,
         components_dir: state.components.components_dir().to_path_buf(),
         tex_system: state.settings().latex.use_system,
-        font_dirs: state.components.font_dirs(),
+        font_dirs,
     };
     export_review_latex_at(latex, base, req).await
 }

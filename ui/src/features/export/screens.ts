@@ -6,7 +6,7 @@ import { createRoot } from "solid-js";
 import { settingsDoc } from "~/features/settings/store";
 import { registerScreen, useScreenReady, type ScreenContext } from "~/shell/screens";
 import { openExportSheet } from "./ExportSheet";
-import { pickPreset, presetFileName, presetOptions, DEFAULT_PATTERN } from "./model";
+import { defaultStem, pickPreset, presetFileName, presetOptions, DEFAULT_PATTERN } from "./model";
 import { holdFreshForScreens, loadOverview, runningCount, startExport } from "./store";
 
 const project = (ctx: ScreenContext) => ctx.mainProject?.id ?? "demo";
@@ -82,7 +82,7 @@ registerScreen("09B", {
     let started = false;
     createRoot(() => useScreenReady(() => started && runningCount(id) === 0));
     const pattern = settingsDoc().export?.filename_pattern ?? DEFAULT_PATTERN;
-    const run = startExport(id, presetOptions(preset), presetFileName(o, preset, pattern));
+    const run = startExport(id, presetOptions(preset), presetFileName(defaultStem(o, false), preset, pattern));
     started = true;
     await run;
   },

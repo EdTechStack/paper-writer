@@ -21,10 +21,6 @@ masks = [[0.0, 0.0, 0.06, 0.06]]
 # Names, university, title-page details and template cards differ from the
 # design's placeholders. Layout is compared, copy is not.
 
-[exceptions."00C"]
-reason = "Münster template copy (project title, university, degree) replaces the design's placeholder project; sheet size and layout match"
-masks = [[0.30, 0.28, 0.42, 0.30]]
-
 [exceptions."00D"]
 reason = "Münster template cards replace the design's TU Munich cards; the bundled components also ship a third variant (Exposé), so the app shows 6 cards where the artboard shows 5"
 threshold = 0.21

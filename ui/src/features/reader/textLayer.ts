@@ -7,6 +7,7 @@
  */
 import { defaultMeasure, type Measure } from "~/features/preview/textLayer";
 import { call, commands, type TextLayer } from "~/ipc/client";
+import { registerTextLayer } from "~/lib/dragSelect";
 
 export type Word = { text: string; x: number; y: number; w: number; h: number; line: number };
 
@@ -46,7 +47,8 @@ export function contextOf(page: string, text: string, n = 32): { prefix: string;
 /** Fill `el` with one span per word (replaces previous content). */
 export function renderTextLayer(el: HTMLElement, layer: TextLayer, measure: Measure = defaultMeasure) {
   const frag = document.createDocumentFragment();
-  for (const w of wordsOf(layer)) {
+  const words = wordsOf(layer);
+  for (const w of words) {
     const span = document.createElement("span");
     span.textContent = `${w.text} `;
     const size = w.h * 0.86;
@@ -61,6 +63,7 @@ export function renderTextLayer(el: HTMLElement, layer: TextLayer, measure: Meas
     frag.append(span);
   }
   el.replaceChildren(frag);
+  registerTextLayer(el, words);
 }
 
 // ── Cache (per PDF page; text never changes for a sha) ───────────────────────

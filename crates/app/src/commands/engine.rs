@@ -107,6 +107,8 @@ pub enum FixAction {
     ChooseFile { path: String },
     /// Missing file: create it (`doc_create_file`) and open it.
     CreateFile { path: String },
+    /// Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again.
+    InstallPackage { package: String },
 }
 
 /// `engine://status`

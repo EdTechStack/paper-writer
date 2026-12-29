@@ -156,6 +156,16 @@ impl LatexHost {
         self.run_build(rev, mode, None).await
     }
 
+    /// One pass with the helper files of the last build: new fonts and text at once,
+    /// while page numbers and lists may lag behind until the next [`Self::compile`].
+    pub async fn compile_draft(&self, rev: u64) -> Result<Option<CompileResult>, HostError> {
+        if !self.acquire_turn().await {
+            return Ok(None);
+        }
+        let _handover = Handover(self);
+        self.run_build(rev, Mode::Draft, None).await
+    }
+
     /// Wait for the single build slot (or become the waiting turn).
     async fn acquire_turn(&self) -> bool {
         let turn = {
@@ -539,6 +549,86 @@ impl LatexHost {
                 package_needed(&mut outcome.parsed, &file, own_tex(&name));
             }
         }
+        // Missing biblatex style package: install when allowed, then build again once.
+        else if let Some(style) = outcome.parsed.missing_styles.first().cloned() {
+            let package = tw_core::citation::biblatex_package_for_style(&style);
+            let name = package.clone().unwrap_or_else(|| format!("biblatex-{style}"));
+            let can_install = self.config.auto_install && dist.kind != DistKind::System;
+            let message = format!("Package biblatex Error: Style '{style}' not found.");
+            if can_install {
+                match self.config.install_mode {
+                    InstallMode::Offline => {
+                        style_needed(
+                            &mut outcome.parsed,
+                            &style,
+                            format!("{message} Connect to the internet to install {name}."),
+                        );
+                    }
+                    InstallMode::Pending => {
+                        let spec = package.clone().unwrap_or_else(|| name.clone());
+                        let _ = self.events.send(HostEvent::Engine(engine_protocol_event(&spec, 0, None, false)));
+                        style_needed(&mut outcome.parsed, &style, message);
+                        outcome.parsed.fatal = true;
+                    }
+                    InstallMode::Auto => {
+                        if let Some(package) = package.clone() {
+                            #[cfg(target_os = "linux")]
+                            let missing_perl = dist::perl_path().is_none();
+                            #[cfg(not(target_os = "linux"))]
+                            let missing_perl = false;
+                            if missing_perl {
+                                style_needed(&mut outcome.parsed, &style, format!("{message} {}", dist::PERL_MISSING));
+                            } else {
+                                let _ = self
+                                    .events
+                                    .send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
+                                let installed = build::install_package(
+                                    &dist,
+                                    &package,
+                                    self.running.clone(),
+                                    build::INSTALL_TIMEOUT,
+                                )
+                                .await;
+                                let _ = self.events.send(HostEvent::Engine(engine_protocol_event(
+                                    &package,
+                                    1,
+                                    Some(1),
+                                    true,
+                                )));
+                                if installed.is_ok() {
+                                    self.cancelled.store(false, Ordering::SeqCst);
+                                    outcome = match runner.run(mode).await {
+                                        Ok(outcome) => outcome,
+                                        Err(e) => return Err(map_build_error(e)),
+                                    };
+                                    if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
+                                        return Ok(None);
+                                    }
+                                } else {
+                                    style_needed(
+                                        &mut outcome.parsed,
+                                        &style,
+                                        format!("{message} Connect to the internet to install {name}."),
+                                    );
+                                }
+                            }
+                        } else {
+                            style_needed(&mut outcome.parsed, &style, message);
+                        }
+                    }
+                }
+            } else if dist.is_distro() {
+                style_needed(&mut outcome.parsed, &style, format!("{message} {}", dist::distro_hint(&name)));
+            } else {
+                style_needed(
+                    &mut outcome.parsed,
+                    &style,
+                    format!(
+                        "{message} Install the package {name} in your own TeX installation (tlmgr install {name})."
+                    ),
+                );
+            }
+        }
 
         // Always keep the newest log for Settings › LaTeX › "Show build log".
         let _ = std::fs::write(root.join(".thesis").join("build").join("last.log"), &outcome.final_log);
@@ -630,6 +720,31 @@ fn package_needed(parsed: &mut log::ParsedLog, file: &str, message: String) {
         .diagnostics
         .iter()
         .find(|d| d.severity == Severity::Error && d.file.is_some() && d.message.contains(file))
+        .or_else(|| parsed.diagnostics.iter().find(|d| d.severity == Severity::Error && d.file.is_some()))
+        .map(|d| (d.file.clone(), d.line));
+    let (at_file, at_line) = at.unwrap_or((None, None));
+    parsed.diagnostics.retain(|d| d.severity != Severity::Error);
+    parsed.diagnostics.insert(
+        0,
+        log::LogDiagnostic {
+            severity: Severity::Error,
+            file: at_file,
+            line: at_line,
+            message,
+            detail: Vec::new(),
+            layout: false,
+        },
+    );
+    parsed.fatal = true;
+}
+
+/// Replace the duplicate biblatex-style errors with one located diagnostic.
+fn style_needed(parsed: &mut log::ParsedLog, style: &str, message: String) {
+    let needle = format!("Style '{style}' not found");
+    let at = parsed
+        .diagnostics
+        .iter()
+        .find(|d| d.severity == Severity::Error && d.file.is_some() && d.message.contains(&needle))
         .or_else(|| parsed.diagnostics.iter().find(|d| d.severity == Severity::Error && d.file.is_some()))
         .map(|d| (d.file.clone(), d.line));
     let (at_file, at_line) = at.unwrap_or((None, None));

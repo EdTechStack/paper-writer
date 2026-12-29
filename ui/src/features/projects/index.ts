@@ -1,30 +1,37 @@
 /**
- * Projects feature (Issue 1 §7.2–7.4): 00B home, 00C New Project sheet, 00E
- * project switcher. Imported once at startup (`main.tsx`); everything plugs
- * into the shell through its registries.
+ * Projects feature (Issue 1 §7.2–7.4): 00B home, 00E project switcher and the
+ * New Project route (Issue 11 §8). Imported once at startup (`main.tsx`);
+ * everything plugs into the shell through its registries.
  */
-import { call, commands } from "~/ipc/client";
+import { lazy } from "solid-js";
 import { toast } from "~/components";
 import { t } from "~/i18n";
 import { registerAction } from "~/shell/actions";
 import { registerOverlay, switcher } from "~/shell/slots";
 import { setProjectNav } from "~/shell/projectNav";
-import { registerView } from "~/shell/router";
+import { registerView, router } from "~/shell/router";
 import { registerScreen, frame, type ScreenContext } from "~/shell/screens";
 import "~/features/adopt";
+import "./newProject/screens";
 import { importProjectFolder } from "./actions";
-import { NewProjectSheet, openNewProjectSheet } from "./NewProjectSheet";
 import { BackupProjectSheetHost, openBackupProjectSheet } from "./backupProjectSheet";
+import { enterNewProject } from "./newProject/store";
 import { slugify } from "./newProjectForm";
 import { ProjectContextMenu, ProjectsHome } from "./ProjectsHome";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 
 registerView("home", ProjectsHome);
-registerOverlay("new-project", NewProjectSheet);
+registerView(
+  "new-project",
+  lazy(() => import("./newProject/NewProjectView").then((m) => ({ default: m.NewProjectView }))),
+);
 registerOverlay("backup-project", BackupProjectSheetHost);
 registerOverlay("project-context-menu", ProjectContextMenu);
 switcher.register(ProjectSwitcher);
-registerAction("project.new", () => openNewProjectSheet());
+registerAction("project.new", () => {
+  router.navigate({ kind: "new-project" });
+  void enterNewProject();
+});
 registerAction("project.open", async () => {
   const r = await importProjectFolder();
   if (r.kind === "error") toast.show({ title: t("shell.projects.openFailed"), meta: r.message, tone: "error" });
@@ -79,38 +86,6 @@ registerScreen("17B-backup", {
   description: "Back up this project sheet (Linux, no keyring)",
   route: (ctx) => ({ kind: "project", projectId: ctx.mainProject?.id ?? "demo", view: "manuscript" }),
   setup: openBackupSheetScreen,
-});
-
-registerScreen("00C", {
-  description: "New Project sheet (design state: “When to Retrieve”, Master’s Thesis)",
-  route: { kind: "home", filter: "all" },
-  setup: async () => {
-    // Overlays mount once the shell has booted; open on the next frame.
-    await frame();
-    openNewProjectSheet({ title: "When to Retrieve", kind: "masters-thesis", due: "2027-02-14" });
-  },
-});
-
-registerScreen("00C-tex", {
-  description: "New Project sheet (LaTeX picked, template filtered, inline install)",
-  route: { kind: "home", filter: "all" },
-  setup: async () => {
-    await frame();
-    const [plan, status] = await Promise.all([call(commands.componentsPlan(["tex"])), call(commands.latexStatus())]);
-    const item = plan.ok ? plan.data.items.find((x) => x.id === "tex") : undefined;
-    const total = item?.size ?? (status.ok ? (status.data.download_bytes ?? 0) : 0);
-    // The artboard shows the "not installed yet" state even when the demo
-    // world preinstalled TeX, so seed the progress row for the snapshot.
-    const install = total > 0 ? { bytes: Math.round(total * 0.58), total } : undefined;
-    openNewProjectSheet({
-      title: "When to Retrieve",
-      kind: "masters-thesis",
-      due: "2027-02-14",
-      engine: "latex",
-      templateId: "latex-thesis",
-      install,
-    });
-  },
 });
 
 registerScreen("00E", {
