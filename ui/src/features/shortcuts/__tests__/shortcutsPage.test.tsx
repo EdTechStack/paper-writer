@@ -708,6 +708,41 @@ describe("filter and place", () => {
     expect(container.querySelector('[data-command="search.palette"]')).not.toBeNull();
   });
 
+  it("a filtered or place-hidden command still makes its key used, with its own popover", async () => {
+    setup();
+    const { container } = await renderPage();
+    const input = screen.getByRole("searchbox", { name: /Filter by name or keys/ }) as HTMLInputElement;
+    fireEvent.input(input, { target: { value: "Search" } });
+    await tick();
+    // Open Quickly is filtered out of the list, but its key is not free.
+    const quickKey = keyOf(container, "code:KeyP");
+    expect(quickKey).toHaveClass(/keyUsed/);
+    expect(quickKey).not.toHaveClass(/keyFree/);
+    expect(quickKey).toHaveClass(/keyFilteredOut/);
+    fireEvent.click(quickKey);
+    const dialog = await screen.findByRole("dialog", { name: "Key ⌘P" });
+    expect(within(dialog).getByText("Open Quickly…")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Free")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Choose a command…" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.input(input, { target: { value: "" } });
+    await tick();
+    fireEvent.click(screen.getByRole("radio", { name: "Reading" }));
+    await tick();
+    // Bold is an editor command, hidden by the Reading place; its key stays used.
+    const boldKey = keyOf(container, "code:KeyB");
+    expect(boldKey).toHaveClass(/keyUsed/);
+    expect(boldKey).not.toHaveClass(/keyFree/);
+    expect(boldKey).toHaveClass(/keyFilteredOut/);
+    fireEvent.click(boldKey);
+    const boldDialog = await screen.findByRole("dialog", { name: "Key ⌘B" });
+    expect(within(boldDialog).getByText("Bold")).toBeInTheDocument();
+    expect(within(boldDialog).queryByText("Free")).toBeNull();
+    expect(within(boldDialog).queryByRole("button", { name: "Choose a command…" })).toBeNull();
+  });
+
   it("shows the empty state, clears it and filters by place", async () => {
     setup();
     const { container } = await renderPage();

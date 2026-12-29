@@ -270,10 +270,19 @@ function ShortcutsEditor() {
     return filterCommands(query(), place());
   });
   const groups = createMemo(() => groupCommands(filtered()));
-  const placements = createMemo(() => placementsForCommands(filtered(), kb()));
-  const layerEntries = createMemo(() => layerEntriesByKey(placements(), activeMods()));
-  const noResult = () => filtered().length === 0;
   const filtering = () => query().trim().length > 0;
+  // What a key does always comes from all commands. The filter and place only
+  // choose which commands the list and the picture draw as matches.
+  const placements = createMemo(() => {
+    revision();
+    return placementsForCommands(COMMANDS, kb());
+  });
+  const layerEntries = createMemo(() => layerEntriesByKey(placements(), activeMods()));
+  const matchedPlacements = createMemo(() => placementsForCommands(filtered(), kb()));
+  const matchKeyIds = createMemo(() =>
+    filtering() || place() !== "all" ? new Set(layerEntriesByKey(matchedPlacements(), activeMods()).keys()) : null,
+  );
+  const noResult = () => filtered().length === 0;
 
   const hoveredKeyCommands = createMemo(() => {
     const id = hoveredKeyId();
@@ -867,6 +876,7 @@ function ShortcutsEditor() {
           kb={kb()}
           mods={activeMods()}
           entriesByKey={layerEntries()}
+          matchKeyIds={matchKeyIds()}
           highlightKeyIds={rowHighlightKeys()}
           pressedKeyIds={pressedKeyIds()}
           changedIds={new Set(Object.keys(changes()))}
@@ -876,7 +886,6 @@ function ShortcutsEditor() {
           onActiveKeyId={setActiveKeyId}
           onHoverKey={setHoveredKeyId}
           onActivateKey={activateKey}
-          filtering={filtering()}
           dimmed={noResult()}
           narrow={narrow()}
         />
