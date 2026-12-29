@@ -158,7 +158,7 @@ describe("note editor shortcuts", () => {
     render(() => <NotesList {...props} />);
     expect(screen.getByText(/select text in a paper and press N/)).toBeTruthy();
     await setShortcut("reader.note", "mod+alt+shift+n");
-    expect(screen.getByText(new RegExp(`select text in a paper and press ${SHORTCUTS["reader.note"]!.replace(/[+]/g, "\\+")}`))).toBeTruthy();
+    expect(screen.getByText(`select text in a paper and press ${SHORTCUTS["reader.note"]}`, { exact: false })).toBeTruthy();
     await setShortcut("reader.note", []);
     const plain = screen.getByText(/No notes yet/).textContent ?? "";
     expect(plain).toBe("No notes yet. Write down what a paper means for your thesis, or select text in a paper.");
