@@ -112,10 +112,15 @@ export function Keyboard(props: KeyboardProps) {
    * Pointing at a row shows exactly its keys, so a layer modifier it doesn't use goes out.
    */
   const lit = (key: KeyModel): boolean =>
-    props.pressedKeyIds.has(key.id) ||
-    props.highlightKeyIds.has(key.id) ||
-    props.hoveredKeyId === key.id ||
-    (props.highlightKeyIds.size === 0 && modifierOn(key));
+    props.pressedKeyIds.has(key.id) || props.hoveredKeyId === key.id || (asked(key) && !isTwin(key));
+  const asked = (key: KeyModel): boolean =>
+    props.highlightKeyIds.size > 0 ? props.highlightKeyIds.has(key.id) : modifierOn(key);
+  /**
+   * The right ⌘, ⌥, ⇧ or Ctrl does the same as the left one, so it only gets a blue outline.
+   * While recording, the key really held is filled, on either side.
+   */
+  const isTwin = (key: KeyModel): boolean => props.heldCodes === null && !!key.modifierCode?.endsWith("Right");
+  const outlined = (key: KeyModel): boolean => !lit(key) && asked(key);
 
   const spokenCombo = (key: KeyModel) => comboFor(key).spoken;
   const ariaName = (key: KeyModel) => {
@@ -156,9 +161,10 @@ export function Keyboard(props: KeyboardProps) {
     const ent = entriesFor(key);
     const state = stateOf(ent);
     const on = lit(key);
+    const twin = outlined(key);
     const systemFixed = !!key.system;
     const filteredOut =
-      props.matchKeyIds !== null && !props.matchKeyIds.has(key.id) && !on && !systemFixed;
+      props.matchKeyIds !== null && !props.matchKeyIds.has(key.id) && !on && !twin && !systemFixed;
     return cx(
       s.key,
       key.row === 0 && s.keyFunction,
@@ -167,9 +173,10 @@ export function Keyboard(props: KeyboardProps) {
       key.tall && s.keyIsoEnter,
       key.kind === "modifier" && s.keyModifier,
       on && s.keyOn,
+      twin && s.keyTwin,
       !on && (state === "fixed" || systemFixed) && s.keyFixed,
       !on && state === "used" && s.keyUsed,
-      !on && state === "free" && !systemFixed && s.keyFree,
+      !on && !twin && state === "free" && !systemFixed && s.keyFree,
       state === "fixed" && !systemFixed && s.keyFixedCommand,
       filteredOut && s.keyFilteredOut,
       props.dimmed && s.keyDimmed,
@@ -290,7 +297,7 @@ export function Keyboard(props: KeyboardProps) {
           const color = () => groupColor(ent());
           const box = () => geometry().get(key.id);
           const specialFree = () => {
-            if (lit(key)) return false;
+            if (lit(key) || outlined(key)) return false;
             if (key.kind !== "special" && key.kind !== "modifier") return false;
             if (/^fixed:F/.test(key.id)) return false;
             return !key.system && stateOf(ent()) === "free";
@@ -323,6 +330,7 @@ export function Keyboard(props: KeyboardProps) {
               onKeyDown={(e) => onKeyDown(e, key)}
               data-pressed={pressed() ? "true" : undefined}
               data-active-modifier={activeModifier() ? "true" : undefined}
+              data-lit={lit(key) ? "full" : outlined(key) ? "outline" : undefined}
               data-highlight={
                 props.highlightKeyIds.has(key.id) || props.hoveredKeyId === key.id ? "true" : undefined
               }

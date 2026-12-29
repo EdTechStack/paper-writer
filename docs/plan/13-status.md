@@ -24,7 +24,7 @@ Gates 1 (2026-12-26) and 2 (2026-12-27) passed. All slices and three rounds of `
 ## Owner review (2026-12-29)
 Likes Settings a lot. Changed on request, so these win over the boards 20A–20G: every Settings page stays below the toolbar row (52 px,
 window buttons free); width and height grow together; key outlines and legend at 22 % / 55 % of the group's colour; keys light up in
-the full ⌘ blue while pointing at a key or row (a row shows exactly its keys); the pointer does nothing while new keys are pressed;
+the full ⌘ blue while pointing at a key or row (a row shows exactly its keys); the right ⌘ ⌥ ⇧ (Ctrl, Shift on a PC) only get a blue outline; the pointer does nothing while new keys are pressed;
 the filter is the same field as "Search settings".
 
 ## Open

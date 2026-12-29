@@ -131,6 +131,11 @@
   background: var(--c-accent);
   box-shadow: var(--sh-key-pressed);
 }
+.keyTwin {
+  box-shadow:
+    inset 0 0 0 1.5px var(--c-accent),
+    var(--sh-kbd);
+}
 .key:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 1px;

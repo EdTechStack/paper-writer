@@ -291,6 +291,32 @@ describe("keyboard picture and popovers", () => {
   });
 });
 
+describe("left and right modifiers", () => {
+  it("fills the left one and only outlines the right one, for the layer and for a row", async () => {
+    setup();
+    const { container } = await renderPage();
+    const lit = (id: string) => keyOf(container, id).getAttribute("data-lit");
+    expect([lit("fixed:lcmd"), lit("fixed:rcmd")]).toEqual(["full", "outline"]);
+    const row = rowOf(container, "project.new");
+    fireEvent.pointerEnter(row);
+    await tick();
+    expect([lit("fixed:lshift"), lit("fixed:rshift"), lit("code:KeyN")]).toEqual(["full", "outline", "full"]);
+    fireEvent.pointerLeave(row);
+    fireEvent.pointerEnter(rowOf(container, "history.next-change"));
+    await tick();
+    expect([lit("fixed:lcmd"), lit("fixed:rcmd"), lit("code:KeyJ")]).toEqual([null, null, "full"]);
+  });
+
+  it("fills the right one while recording when it is the key held", async () => {
+    setup();
+    const { container } = await renderPage();
+    fireEvent.click(within(rowOf(container, "export.pdf")).getByRole("button"));
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaRight", metaKey: true });
+    await waitFor(() => expect(keyOf(container, "fixed:rcmd")).toHaveAttribute("data-lit", "full"));
+    expect(keyOf(container, "fixed:lcmd")).not.toHaveAttribute("data-lit");
+  });
+});
+
 describe("recording", () => {
   it("ignores the pointer while recording: only the pressed keys light up", async () => {
     setup();
