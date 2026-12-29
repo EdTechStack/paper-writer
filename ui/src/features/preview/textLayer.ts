@@ -12,6 +12,7 @@
  * edges land on the real glyph boundaries at any zoom (≤ 1 px at 100 %).
  */
 import type { PageTextDto, TextRunDto } from "~/ipc/client";
+import { registerTextLayer } from "~/lib/dragSelect";
 import { timed } from "~/lib/perfMarks";
 
 /** One word span, pt. */
@@ -116,7 +117,8 @@ export function fitScale(seg: TextSegment, measure: Measure = defaultMeasure): n
 export function renderTextLayer(layer: HTMLElement, text: PageTextDto, measure: Measure = defaultMeasure) {
   timed("preview.textLayer", () => {
     const frag = document.createDocumentFragment();
-    for (const seg of segmentsOf(text)) {
+    const segments = segmentsOf(text);
+    for (const seg of segments) {
       const span = document.createElement("span");
       span.textContent = seg.text;
       span.dataset.line = String(seg.line);
@@ -132,6 +134,7 @@ export function renderTextLayer(layer: HTMLElement, text: PageTextDto, measure: 
       frag.append(span);
     }
     layer.replaceChildren(frag);
+    registerTextLayer(layer, segments);
     layer.dataset.hash = text.hash;
   });
 }

@@ -55,10 +55,11 @@ import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
 import { SelectionPill } from "./SelectionPill";
-import { areaCopyKey, clampDrag, hitTestWord, selectionPageRange } from "./selection";
+import { attachDragSelect } from "~/lib/dragSelect";
+import { areaCopyKey, selectionPageRange } from "./selection";
 import type { ReaderState } from "./state";
 import { lastColor, setLastColor, type PaperStore } from "./store";
-import { contextOf, pageText, wordsOf, type Word } from "./textLayer";
+import { contextOf, pageText, wordsOf } from "./textLayer";
 import s from "./PdfView.module.css";
 
 export type PdfViewProps = {
@@ -413,6 +414,7 @@ export function PdfView(props: PdfViewProps) {
     scroller.addEventListener("gesturestart", onGestureStart);
     scroller.addEventListener("gesturechange", onGestureChange);
     scroller.addEventListener("gestureend", onGestureEnd);
+    onCleanup(attachDragSelect(scroller, (e) => !e.altKey && st.tool() !== "area"));
     onCleanup(() => {
       ro.disconnect();
       cancelAnimationFrame(raf);
@@ -456,66 +458,12 @@ export function PdfView(props: PdfViewProps) {
   };
   let altAnchor: { node: Node; offset: number } | null = null;
 
-  // Our own drag selection (owner review 4b #5): the pointer maps to the nearest text
-  // position in reading order, so whitespace below a line never makes the endpoint jump above.
-  type TextPos = { page: number; index: number; offset: number; node: Node };
-  let dragAnchor: (TextPos & { clientY: number }) | null = null;
-
-  const wordsOn = (page: number): Word[] => {
-    const layer = texts.get(page);
-    return layer ? wordsOf(layer) : [];
-  };
-  const spanText = (page: number, index: number): Node | null => {
-    const el = scroller.querySelector<HTMLElement>(`[data-page="${page}"] [data-text-layer]`);
-    const span = el?.children[index] as HTMLElement | undefined;
-    return span?.firstChild ?? null;
-  };
-  const textPosOn = (page: number, x: number, y: number): TextPos | null => {
-    const el = scroller.querySelector<HTMLElement>(`[data-page="${page}"]`);
-    const words = wordsOn(page);
-    if (!el || !words.length) return null;
-    const p = toPt(el, x, y);
-    const hit = hitTestWord(words, p.x, p.y);
-    if (!hit) return null;
-    const node = spanText(page, hit.index);
-    if (!node) return null;
-    return { page, index: hit.index, offset: Math.min(hit.offset, node.textContent?.length ?? hit.offset), node };
-  };
-  /** Page under the pointer, else the nearest text page above/below it (gaps between pages). */
-  const textPageAt = (x: number, y: number, fallback: number): number | null => {
-    const hit = pageAt(x, y);
-    if (hit && texts.has(hit.page)) return hit.page;
-    const rect = scroller.getBoundingClientRect();
-    const cy = scroller.scrollTop + (y - rect.top);
-    const boxes = layout().boxes;
-    let best: number | null = null;
-    let bestD = Infinity;
-    for (const b of boxes) {
-      if (!texts.has(b.page)) continue;
-      const d = cy < b.top ? b.top - cy : cy > b.top + b.height ? cy - (b.top + b.height) : 0;
-      if (d < bestD) {
-        bestD = d;
-        best = b.page;
-      }
-    }
-    return best ?? (texts.has(fallback) ? fallback : null);
-  };
-  const textPosAt = (x: number, y: number, fallback: number): TextPos | null => {
-    const page = textPageAt(x, y, fallback);
-    return page === null ? null : textPosOn(page, x, y);
-  };
-
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     const hit = pageAt(e.clientX, e.clientY);
     down = { x: e.clientX, y: e.clientY, page: hit?.page ?? null, alt: e.altKey };
     altAnchor = null;
-    dragAnchor = null;
     if (props.readOnly) return;
-    if (!e.altKey && st.tool() !== "area" && hit) {
-      const pos = textPosOn(hit.page, e.clientX, e.clientY);
-      if (pos) dragAnchor = { ...pos, clientY: e.clientY };
-    }
     if (e.altKey && st.tool() !== "area" && hit) {
       altAnchor = caretAt(e.clientX, e.clientY);
       if (altAnchor) {
@@ -546,27 +494,6 @@ export function PdfView(props: PdfViewProps) {
       if (to) window.getSelection()?.setBaseAndExtent(altAnchor.node, altAnchor.offset, to.node, to.offset);
       return;
     }
-    if (dragAnchor && down && e.buttons === 1) {
-      const to = textPosAt(e.clientX, e.clientY, dragAnchor.page);
-      if (to) {
-        const draggingDown = e.clientY >= dragAnchor.clientY;
-        const cmp = to.page - dragAnchor.page || to.index - dragAnchor.index;
-        // Moving down never ends above the anchor (and vice versa); keep the last valid
-        // selection instead of letting WebKit snap to an earlier line.
-        if ((draggingDown && cmp < 0) || (!draggingDown && cmp > 0)) {
-          e.preventDefault();
-          return;
-        }
-        const index = to.page === dragAnchor.page ? clampDrag(dragAnchor.index, to.index, draggingDown) : to.index;
-        const node = index === to.index ? to.node : spanText(dragAnchor.page, index);
-        if (node) {
-          const offset = index === to.index ? to.offset : dragAnchor.offset;
-          window.getSelection()?.setBaseAndExtent(dragAnchor.node, dragAnchor.offset, node, offset);
-          e.preventDefault();
-        }
-        return;
-      }
-    }
     if (e.buttons === 0) setHovered(highlightAt(e.clientX, e.clientY));
   };
 
@@ -574,7 +501,6 @@ export function PdfView(props: PdfViewProps) {
     const start = down;
     down = null;
     altAnchor = null;
-    dragAnchor = null;
     const a = area();
     if (a) {
       setArea(null);
