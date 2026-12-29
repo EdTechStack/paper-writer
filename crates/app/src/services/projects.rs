@@ -539,6 +539,7 @@ mod tests {
         assert!(state.settings().onboarding.pending_repo.is_some());
     }
 
+    #[cfg(unix)]
     #[test]
     fn remote_choice_with_nothing_pending_needs_no_settings_write() {
         use std::os::unix::fs::PermissionsExt;
