@@ -9,6 +9,7 @@ import type {
 } from "~/ipc/client";
 import { COUNTS, bootstrapFixture, project } from "~/features/projects/__tests__/fixtures";
 import { setUpdaterStatusForTests } from "~/features/updates/store";
+import { resetExportStoreForTests } from "~/features/export/store";
 import { settings as syncFixture } from "~/features/sync/__tests__/fixtures";
 import { router } from "~/shell/router";
 import { setBootstrapForTests, setProjectsForTests } from "~/shell/stores";
@@ -206,6 +207,7 @@ afterEach(() => {
   clearMocks();
   resetSettingsStoreForTests();
   resetProjectSettingsForTests();
+  resetExportStoreForTests();
   setUpdaterStatusForTests(null);
   router.reset({ kind: "home", filter: "all" });
 });
@@ -428,6 +430,39 @@ describe("This project pages (20I–20K)", () => {
       }),
     );
     expect(world.settingsWrites).toEqual([]);
+  });
+
+  it("starts an export override with a preset the project has", async () => {
+    seed();
+    install({
+      exportPresets: [
+        { id: "dept-copy", name: "Department copy", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
+      ],
+    });
+    const first = render(() => <ProjectWritingPane />);
+    const change = (await screen.findAllByRole("button", { name: "Change" })).at(-1)!;
+    fireEvent.click(change);
+    await waitFor(() =>
+      expect(world.projectWrites.at(-1)).toEqual({
+        projectId: "p1",
+        change: { setting: "default_preset", value: "dept-copy" },
+      }),
+    );
+    expect(screen.getByText(/Only here:/)).toBeInTheDocument();
+    first.unmount();
+
+    seed();
+    install();
+    const second = render(() => <ProjectWritingPane />);
+    const standard = (await screen.findAllByRole("button", { name: "Change" })).at(-1)!;
+    fireEvent.click(standard);
+    await waitFor(() =>
+      expect(world.projectWrites.at(-1)).toEqual({
+        projectId: "p1",
+        change: { setting: "default_preset", value: "submission" },
+      }),
+    );
+    second.unmount();
   });
 
   it("shows a quiet message for a read-only project and a broken thesis.toml", async () => {
