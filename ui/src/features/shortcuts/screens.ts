@@ -3,12 +3,16 @@
  * link). The backend's `keyboard_layout()` returns the fixed German layout in
  * `--screen` mode; states here are prepared without a real key press.
  */
+import { isMac } from "~/lib/platform";
 import { settings } from "~/shell/slots";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { applyShortcuts } from "~/shell/shortcuts";
 import { keyLabels } from "./model";
 import { prepareShortcutScreen } from "./screenPreset";
 import type { ShortcutScreenPreset } from "./types";
+
+/** The left ⌘, or the left Ctrl off the Mac. */
+const MOD_CODE = isMac ? "MetaLeft" : "ControlLeft";
 
 function route(ctx: ScreenContext) {
   return { kind: "project" as const, projectId: ctx.mainProject?.id ?? "demo", view: "manuscript" as const };
@@ -34,7 +38,7 @@ registerScreen("20B", {
   setup: () =>
     open({
       layer: "mod+shift",
-      heldCodes: ["ShiftLeft", "MetaLeft"],
+      heldCodes: ["ShiftLeft", MOD_CODE],
       recording: {
         commandId: "backup.now",
         display: label(["mod+shift+b"]),
@@ -54,7 +58,7 @@ registerScreen("20C", {
     open(
       {
         layer: "mod",
-        heldCodes: ["MetaLeft"],
+        heldCodes: [MOD_CODE],
         recording: {
           commandId: "library.add-paper",
           display: label(["mod+e"]),

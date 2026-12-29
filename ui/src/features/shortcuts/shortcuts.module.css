@@ -272,14 +272,6 @@
 .filterField {
   width: 340px;
 }
-/* The native clear button, as in "Search settings" (the component hides it globally). */
-.filterField input::-webkit-search-cancel-button {
-  display: block;
-  width: 14px;
-  height: 14px;
-  -webkit-appearance: searchfield-cancel-button;
-  cursor: pointer;
-}
 .placeFilter {
   display: inline-flex;
   flex-shrink: 0;

@@ -245,7 +245,7 @@ export const shell = {
   "shell.settings.general.appIcon": "App icon",
   "shell.settings.general.appIconSubtitle": {
     mac: "Automatic follows Light and Dark Mode. Your choice shows in the Dock and the app switcher.",
-    windows: "Automatic follows Light and Dark Mode. Your choice shows in the Dock and the app switcher.",
+    windows: "Automatic follows light and dark mode when the app starts. Your choice shows in the taskbar.",
     linux: "Your choice shows in the app, and in the taskbar if your desktop allows it.",
   },
   "shell.settings.general.appIcon.automatic": "Automatic",

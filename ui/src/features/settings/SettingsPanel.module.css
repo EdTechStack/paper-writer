@@ -181,14 +181,6 @@
 .searchField:focus-within {
   box-shadow: var(--sh-focus);
 }
-/* 20M: the native clear button shows while a search is typed (component hides it globally). */
-.searchField input::-webkit-search-cancel-button {
-  display: block;
-  width: 14px;
-  height: 14px;
-  -webkit-appearance: searchfield-cancel-button;
-  cursor: pointer;
-}
 .dim {
   opacity: 0.45;
   transition: opacity var(--fade-fast);

@@ -408,6 +408,7 @@ export function SettingsPanel(props: SlotContentProps<string>) {
           >
             <SearchField
               class={s.searchField}
+              clearable
               placeholder={t("shell.settings.search")}
               value={query()}
               onInput={setQuery}

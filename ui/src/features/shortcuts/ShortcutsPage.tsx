@@ -975,6 +975,7 @@ function ShortcutsEditor() {
           <SearchField
             variant="sheet"
             class={s.filterField}
+            clearable
             placeholder={t("shortcuts.filter.placeholder", { quickOpen: quickOpenLabel() })}
             value={query()}
             onInput={(value) => {
