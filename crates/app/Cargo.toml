@@ -137,3 +137,8 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 base64 = "0.22"
+
+# macOS keyboard-layout calls need the main thread, which the normal test runner never uses.
+[[test]]
+name = "mac_keyboard_layout"
+harness = false

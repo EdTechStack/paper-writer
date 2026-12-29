@@ -779,7 +779,6 @@ mod mac {
         .flatten()
     }
 
-    #[cfg(test)]
     pub(super) fn layout_by_id(id: &str) -> Option<KeyboardLayout> {
         with_source(Some(id), layout_from_source).flatten()
     }
@@ -938,10 +937,18 @@ fn system_layout() -> KeyboardLayout {
     fallback_layout()
 }
 
-/// Physical key, Shift and Option that type `ch` on this Mac's current layout (test hook).
+/// Physical key, Shift and Option that type `ch` on this Mac's current layout (test hook; main thread only).
 #[cfg(target_os = "macos")]
-pub(crate) fn system_char_key(ch: char) -> Option<(u16, bool, bool)> {
+#[doc(hidden)]
+pub fn system_char_key(ch: char) -> Option<(u16, bool, bool)> {
     mac::char_key(ch)
+}
+
+/// The labels of an installed layout, without switching to it (for `tests/mac_keyboard_layout.rs`; main thread only).
+#[cfg(target_os = "macos")]
+#[doc(hidden)]
+pub fn mac_layout_by_id(id: &str) -> Option<KeyboardLayout> {
+    mac::layout_by_id(id)
 }
 
 /// The real layout of this computer, asked on the main thread. Falls back to US labels.
@@ -1172,55 +1179,5 @@ mod tests {
         assert_eq!(label(&layout, "KeyZ"), Some(("y", "Y")));
         assert_eq!(label(&layout, "BracketLeft"), Some(("ü", "Ü")));
         assert_eq!(label(&layout, "Equal").map(|(a, _)| a), Some("´"));
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn mac_char_key_finds_printable_keys_of_the_system_layout() {
-        for ch in ['a', 'z', '1', ','] {
-            assert!(mac::char_key(ch).is_some(), "no physical key for {ch}");
-        }
-        // Letters follow the printed sign on a QWERTZ layout too: both y and z exist.
-        assert!(mac::char_key('y').is_some() && mac::char_key('z').is_some());
-    }
-
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn mac_layouts_by_id_have_the_right_labels_without_switching() {
-        let de = mac::layout_by_id("com.apple.keylayout.ABC-QWERTZ").expect("ABC-QWERTZ installed");
-        assert_eq!(de.source, LayoutSource::System);
-        match de.shape {
-            KeyboardShape::Iso => {
-                assert_eq!(de.keys[0].code, "IntlBackslash", "Mac ISO top-left key code");
-                assert_eq!(de.keys[37].code, "Backquote", "Mac ISO key beside Shift");
-                assert_eq!(label(&de, "IntlBackslash"), Some(("^", "°")));
-            }
-            KeyboardShape::Ansi => {
-                assert_eq!(de.keys[0].code, "Backquote", "Mac ANSI top-left key code");
-                assert_eq!(label(&de, "IntlBackslash"), None);
-            }
-            KeyboardShape::Jis => {}
-        }
-        assert_eq!(label(&de, "Backquote"), Some(("<", ">")));
-        assert_eq!(label(&de, "KeyZ"), Some(("y", "Y")));
-        assert_eq!(label(&de, "KeyY"), Some(("z", "Z")));
-        assert_eq!(label(&de, "BracketLeft"), Some(("ü", "Ü")));
-        assert_eq!(label(&de, "Digit6"), Some(("6", "&")));
-        assert_eq!(label(&de, "Equal"), Some(("´", "`")));
-
-        let us = mac::layout_by_id("com.apple.keylayout.US").expect("US installed");
-        assert_eq!(label(&us, "KeyY"), Some(("y", "Y")));
-        assert_eq!(label(&us, "KeyZ"), Some(("z", "Z")));
-        assert_eq!(label(&us, "Digit1"), Some(("1", "!")));
-        assert_eq!(label(&us, "Minus"), Some(("-", "_")));
-        assert_eq!(label(&us, "BracketLeft"), Some(("[", "{")));
-
-        let fr = mac::layout_by_id("com.apple.keylayout.French").expect("French installed");
-        assert_eq!(label(&fr, "KeyQ"), Some(("a", "A")));
-        assert_eq!(label(&fr, "KeyA"), Some(("q", "Q")));
-        assert_eq!(label(&fr, "KeyW"), Some(("z", "Z")));
-        assert_eq!(label(&fr, "KeyZ"), Some(("w", "W")));
-        assert_eq!(label(&fr, "Digit1"), Some(("&", "1")));
-        assert_eq!(label(&fr, "Digit2"), Some(("é", "2")));
     }
 }
