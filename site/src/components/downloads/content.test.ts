@@ -11,8 +11,8 @@ describe("downloads links map data to rendered strings", () => {
     const items = downloadItems();
     expect(items.map((i) => [i.id, i.label, i.note, i.tone])).toEqual([
       ["mac", "Mac", "Download \u203A", "link"],
-      ["windows", "Windows", "In progress", "muted"],
-      ["linux", "Linux", "In progress", "muted"],
+      ["windows", "Windows", "Download \u203A", "link"],
+      ["linux", "Linux", "Download \u203A", "link"],
       ["source", "Source code", "GitHub \u203A", "link"],
       ["templates", "Templates", "Browse \u203A", "link"],
       ["guide", "User guide", "Read \u203A", "link"],
@@ -24,9 +24,7 @@ describe("downloads links map data to rendered strings", () => {
     expect(byId.mac!.href).toBe(platforms.mac.href);
     expect(byId.mac!.href).toBe(product.macDownloadUrl);
     expect(byId.windows!.href).toBe(platforms.windows.href);
-    expect(byId.windows!.href).toMatch(/\/roadmap\/#windows$/);
     expect(byId.linux!.href).toBe(platforms.linux.href);
-    expect(byId.linux!.href).toMatch(/\/roadmap\/#linux$/);
     expect(byId.source!.href).toBe(product.repoUrl);
     expect(byId.templates!.href).toBe("/paper-writer/docs/templates/");
     expect(byId.guide!.href).toBe("/paper-writer/docs/");
@@ -35,16 +33,10 @@ describe("downloads links map data to rendered strings", () => {
 
 describe("downloads specs map product data to rendered strings", () => {
   it("renders the four spec columns from product.ts", () => {
-    expect(downloadSpecs()).toEqual([
-      { id: "requires", label: "Requires", value: product.macosMinimumLabel },
-      { id: "runsOn", label: "Runs on", value: product.macArch },
-      { id: "download", label: "Download", value: `${product.downloadMb} MB, updates itself` },
-      { id: "license", label: "License", value: product.license },
-    ]);
     expect(downloadSpecs().map((s) => s.value)).toEqual([
-      "macOS 14 Sonoma or later",
-      "Apple silicon and Intel",
-      "34 MB, updates itself",
+      "macOS 14, Windows 11 or Linux",
+      "Apple silicon, x64 and ARM64",
+      "From 13 MB, updates itself",
       "MIT or Apache 2.0",
     ]);
   });

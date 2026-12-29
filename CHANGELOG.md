@@ -19,6 +19,11 @@ All notable changes to Paper Writer are documented here. The format follows
 - Empty block fields show as **Fill in: …** warnings in the problem list, and exporting a PDF asks
   before it writes one (**Go to First Field**, **Export Anyway**).
 
+### Security
+
+- Linux: a D-Bus message with an unknown header field can no longer cut the app off from your keyring
+  (RUSTSEC-2026-0724).
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

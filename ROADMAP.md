@@ -21,8 +21,7 @@ How to edit (the site build checks this format and fails with a clear message):
 title: Coming soon.
 Being built right now, in the open. Follow every step on GitHub.
 
-- **Windows** — A native Windows 11 app for x64 and Arm. A per-user installer, no admin rights needed. [in progress]
-- **Linux** — AppImage, .deb and .rpm, at home in GNOME and KDE on Wayland and X11. [in progress]
+- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [in progress]
 - **Finishing touches** — Smaller fixes and polish across writing, research and history, found by the first testers. [in progress]
 
 ## Up next
@@ -86,4 +85,5 @@ Every milestone was reviewed screen by screen before it shipped. The full change
 - **LaTeX as a second engine** — pdfLaTeX, XeLaTeX and LuaLaTeX, installed only when a project needs them. [shipped]
 - **Overleaf import and export** — Bring a project in from a zip or a git link, review it, and send it back. [shipped]
 - **Open source and the first Mac release** — The full source under MIT or Apache 2.0, with in-app updates. [shipped]
-- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [shipped]
+- **Windows** — A native Windows 11 app for x64 and Arm. A per-user installer, no admin rights needed. [shipped]
+- **Linux** — AppImage, .deb and .rpm, at home in GNOME and KDE on Wayland and X11. [shipped]

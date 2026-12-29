@@ -20,6 +20,7 @@ export const docsNav: DocsNavGroup[] = [
       { slug: "typst-basics", title: "Typst basics" },
       { slug: "latex-basics", title: "LaTeX basics" },
       { slug: "citations", title: "Citations" },
+      { slug: "blocks", title: "Reusable blocks" },
     ],
   },
   {
