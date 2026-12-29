@@ -64,3 +64,8 @@ Open: owner's review, push and pull request (only on the owner's word), a compon
 "Works nearly perfectly." One wish, done: a click on a skipped field selects it and Tab goes on from there, as right after the insert
 (`insertFields.ts`: `enterField`, `restingField`). After reopening a file, equal names are not linked: the text does not say which
 fields belong to one block.
+
+Second report, a bug of ours: Select Field did nothing. The problem list closed first and then read its own props, which were gone
+(`ProblemList.tsx`: read first, then close). It also hit a click on a row and Use System Fonts. The old test used fixed props, the new
+one goes through the real host. Checked in the real window: Select Field, and Go to First Field from the Export sheet and the Export
+page, all select the field, take typing and go on with Tab.

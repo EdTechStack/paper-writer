@@ -8,7 +8,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Popover } from "~/components";
 import { t } from "~/i18n";
-import type { DiagnosticDto, QuickFix } from "~/ipc/client";
+import type { DiagnosticDto, FixAction, QuickFix } from "~/ipc/client";
 import { runStandaloneAction } from "./fixes";
 import { isFieldWarning } from "./summary";
 import s from "./ProblemList.module.css";
@@ -52,12 +52,15 @@ export function ProblemList(props: ProblemListProps) {
 
   const targetOf = (d: DiagnosticDto) => (d.path ? { path: d.path, from: d.from, to: d.to } : undefined);
 
-  const jump = (d: DiagnosticDto) => {
-    const pick = d.fixes.find((f) => f.action?.kind === "select-range");
+  /** Close the list, then act. Closing takes the host's props away, so read them first. */
+  const act = (d: DiagnosticDto, action: FixAction | null | undefined) => {
+    const { projectId, onJump } = props;
     props.onClose();
-    if (pick?.action) void runStandaloneAction(props.projectId, pick.action, targetOf(d));
-    else props.onJump(d);
+    if (action) void runStandaloneAction(projectId, action, targetOf(d));
+    else onJump(d);
   };
+
+  const jump = (d: DiagnosticDto) => act(d, d.fixes.find((f) => f.action?.kind === "select-range")?.action);
 
   return (
     <Popover
@@ -124,8 +127,7 @@ export function ProblemList(props: ProblemListProps) {
                           class={s.pill}
                           onClick={(e) => {
                             e.stopPropagation();
-                            props.onClose();
-                            if (fix.action) void runStandaloneAction(props.projectId, fix.action, targetOf(d));
+                            act(d, fix.action);
                           }}
                         >
                           {fix.title}

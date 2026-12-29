@@ -6,7 +6,11 @@ import type { DiagnosticDto, FixAction } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { acquireDoc, releaseDoc, type DocModel } from "~/features/write/docs";
 import { setManuscriptApi, type ManuscriptApi } from "~/features/write/manuscriptApi";
-import { setEditorNav, setOpenFile } from "~/features/write/seams";
+import { blockFieldsExtension, fieldSessionField, setMarkersEffect } from "~/features/blocks/insertFields";
+import { revealInView } from "~/features/write/editor/reveal";
+import { diagnosticsUi, setEditorNav, setOpenFile } from "~/features/write/seams";
+import { setWriteSessionForTests, type WriteSessionStore } from "~/features/write/session";
+import { installIntelOverlays } from "../overlays";
 import { runStandaloneAction, setChooseFileHandler } from "../diagnostics/fixes";
 import { ProblemList } from "../diagnostics/ProblemList";
 
@@ -189,5 +193,40 @@ describe("problem list review", () => {
     });
     await runStandaloneAction("p1", { kind: "use-system-fonts" } satisfies FixAction);
     expect(focus).toHaveBeenCalled();
+  });
+
+  it.each(["pill", "row"])("in the app's own list host, the %s selects the whole field and starts its walk", async (via) => {
+    const text = "Hi ⟦Name⟧ from ⟦Service period⟧.";
+    const from = text.lastIndexOf("⟦");
+    const to = text.lastIndexOf("⟧") + 1;
+    const view: EditorView = new EditorView({
+      state: EditorState.create({
+        doc: text,
+        extensions: [blockFieldsExtension({ projectId: "p1", path: () => "main.typ", view: () => view, rev: () => 1 })],
+      }),
+    });
+    views.push(view);
+    mockCommands({ blocks_text_markers: () => [{ name: "Name", from: 3, to: 9 }, { name: "Service period", from, to }] });
+    view.dispatch({ effects: setMarkersEffect.of([{ name: "Name", from: 3, to: 9 }, { name: "Service period", from, to }]) });
+    setEditorNav({ open: (target) => revealInView(view, target) });
+    setManuscriptApi(fakeApi(view));
+    const diag: DiagnosticDto = {
+      ...fieldDiag,
+      from,
+      to,
+      fixes: [{ title: "Select Field", edits: [], action: { kind: "select-range", path: "main.typ", from, to } }],
+    };
+    setWriteSessionForTests("p1", { projectId: "p1", diagnostics: () => [diag], info: () => undefined } as unknown as WriteSessionStore);
+    installIntelOverlays();
+    const anchor = document.createElement("button");
+    document.body.append(anchor);
+    diagnosticsUi.openList(anchor, "p1");
+    const pill = await screen.findByRole("button", { name: "Select Field" });
+    fireEvent.click(via === "pill" ? pill : screen.getByText("Fill in: Service period"));
+    await waitFor(() => expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("⟦Service period⟧"));
+    expect(view.state.field(fieldSessionField)?.active).toBe(1);
+    await waitFor(() => expect(screen.queryByText("Fill in: Service period")).toBeNull());
+    anchor.remove();
+    setWriteSessionForTests("p1", null);
   });
 });

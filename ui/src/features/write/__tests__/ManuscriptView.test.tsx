@@ -13,11 +13,17 @@ import { setWriteSessionForTests, type WriteSessionStore } from "../session";
 import ManuscriptView from "../ManuscriptView";
 import { manuscriptApi } from "../manuscriptApi";
 import { pendingBlockSheet, takeBlockSheetRequest } from "~/features/blocks/seams";
+import { openInEditor } from "../nav";
 import { openFile, registerFileViewer } from "../seams";
 import { setPreviewWindowOpen } from "../previewWindow";
 
 // The wasm parser is tested by the syntax slice; jsdom cannot fetch it.
 vi.mock("../syntax", () => ({ typstSyntax: () => [] }));
+
+// jsdom has no text layout; CodeMirror measures it when an editor scrolls to a target.
+if (typeof Range !== "undefined" && !Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as never;
+}
 
 const PID = "p1";
 const CH3 = "chapters/03-retrieval.typ";
@@ -113,6 +119,26 @@ describe("Manuscript view", () => {
     setReducedMotionOverride(null);
     tapMotion(null);
     vi.restoreAllMocks();
+  });
+
+  // "Go to First Field" on the Export page: the jump waits until the Manuscript is there.
+  it.each(["ready", "late"] as const)("selects the target of a jump from another page (session %s)", async (when) => {
+    const session = fakeSession(null);
+    const [info, setInfo] = createSignal(when === "ready" ? session.info() : undefined);
+    setWriteSessionForTests(PID, { ...session, info });
+    const from = TEXT[CH3]!.indexOf("language");
+    openInEditor({ path: CH3, select: { from, to: from + "language".length }, center: true, flash: true }, PID);
+    render(() => <ManuscriptView route={{ kind: "project", projectId: PID, view: "manuscript" }} />);
+    if (when === "late") {
+      await new Promise((r) => setTimeout(r, 50));
+      setInfo(session.info());
+    }
+    await waitFor(() => {
+      const view = manuscriptApi()?.view();
+      const sel = view?.state.selection.main;
+      expect(view && sel && view.state.sliceDoc(sel.from, sel.to)).toBe("language");
+      expect(view!.contentDOM.contains(document.activeElement)).toBe(true);
+    });
   });
 
   it("migrates the tab state to one open file: document bar, heading, status bar and outline", async () => {
