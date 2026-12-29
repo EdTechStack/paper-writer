@@ -233,9 +233,11 @@ function ShortcutsEditor() {
     };
     const onWindowBlur = () => {
       if (recording()?.prepared || prompt()?.prepared) return; // a deep link's picture keeps its state
-      setHeld({ mods: NO_MODS, codes: [] });
       if (recording()) cancelRecording();
-      else if (prompt()) setPromptState(null);
+      else {
+        if (prompt()) setPromptState(null);
+        resetHeld();
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") onWindowBlur();
@@ -499,13 +501,24 @@ function ShortcutsEditor() {
     setKeyPopover({ keyId: key.id, anchor: el });
   }
 
+  function resetHeld() {
+    setHeld({ mods: NO_MODS, codes: [] });
+  }
+
+  /** Every way out of a recording or replace prompt clears the field and the held modifier picture. */
+  function endRecording() {
+    setRecording(null);
+    setPromptState(null);
+    resetHeld();
+  }
+
   function startRecording(cmd: Command, ensureVisible = false) {
     setErrorMsg(null);
     setKeyPopover(null);
     setResetOpen(false);
     setHoveredRowId(null);
     setHoveredKeyId(null);
-    setHeld({ mods: NO_MODS, codes: [] });
+    resetHeld();
     setRecording({ commandId: cmd.id, display: "", full: false, refusal: null });
     if (ensureVisible) {
       setScrollToId(cmd.id);
@@ -518,9 +531,7 @@ function ShortcutsEditor() {
   function cancelRecording() {
     const r = recording();
     if (!r) return;
-    setRecording(null);
-    setPromptState(null);
-    setHeld({ mods: NO_MODS, codes: [] });
+    endRecording();
     announce(t("shortcuts.record.cancel"), { key: "shortcuts" });
     requestFocusRow(r.commandId);
   }
@@ -582,7 +593,7 @@ function ShortcutsEditor() {
 
   async function commitShortcut(cmd: Command, keys: readonly string[], fromRecording: boolean) {
     setErrorMsg(null);
-    if (fromRecording) setRecording(null);
+    if (fromRecording) endRecording();
     const r = await setShortcut(cmd.id, keys);
     if (!r.ok) {
       showSaveError(r.error);
@@ -596,7 +607,7 @@ function ShortcutsEditor() {
 
   async function removeShortcut(cmd: Command) {
     setErrorMsg(null);
-    if (recording()?.commandId === cmd.id) setRecording(null);
+    if (recording()?.commandId === cmd.id) endRecording();
     setKeyPopover(null);
     const r = await setShortcut(cmd.id, []);
     if (!r.ok) {
@@ -622,7 +633,10 @@ function ShortcutsEditor() {
     const p = prompt();
     if (!p) return;
     if (p.fromRecording) cancelRecording();
-    else setPromptState(null);
+    else {
+      setPromptState(null);
+      resetHeld();
+    }
   }
 
   function promptEscape() {
@@ -631,11 +645,12 @@ function ShortcutsEditor() {
     if (p.fromRecording) {
       setPromptState(null);
       setRecording((cur) => (cur ? { ...cur, display: "", full: false, refusal: null } : cur));
-      setHeld({ mods: NO_MODS, codes: [] });
+      resetHeld();
       const el = rowEls()[p.commandId];
       el?.focus({ preventScroll: true });
     } else {
       setPromptState(null);
+      resetHeld();
     }
   }
 
@@ -645,14 +660,12 @@ function ShortcutsEditor() {
     const cmd = commandById(p.commandId);
     const others = p.otherIds.map(commandById).filter((c): c is Command => !!c);
     if (!cmd || !others.length) {
-      setPromptState(null);
+      endRecording();
       return;
     }
     const before = changedShortcuts();
-    const wasRecording = p.fromRecording;
     setErrorMsg(null);
-    setPromptState(null);
-    if (wasRecording) setRecording(null);
+    endRecording();
     const r = await setShortcut(cmd.id, p.keys);
     if (!r.ok) {
       showSaveError(r.error);

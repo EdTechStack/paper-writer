@@ -376,6 +376,33 @@ describe("recording", () => {
     expect(row.textContent).not.toContain("Try other keys");
   });
 
+  it("clears the held modifier picture after replacing or saving with a modifier held", async () => {
+    setup();
+    applyShortcuts({ "export.pdf": ["mod+shift+e"] });
+    const { container } = await renderPage();
+    const keyboard = () => screen.getByRole("group", { name: /^Keyboard,/ });
+    await startRecording(container, "library.add-paper");
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaLeft" });
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(keyboard()).toHaveAttribute("data-layer", "mod+shift");
+    press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true });
+    await screen.findByRole("dialog", { name: /used by Export PDF/ });
+    pressEnter();
+    await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘E"));
+    expect(keyboard()).toHaveAttribute("data-layer", "mod");
+    fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft" });
+    fireEvent.keyUp(window, { key: "Meta", code: "MetaLeft" });
+
+    await startRecording(container, "backup.now");
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(keyboard()).toHaveAttribute("data-layer", "shift");
+    press({ key: "F8", code: "F8", shiftKey: true });
+    await waitFor(() => expect(SHORTCUTS["backup.now"]).toBe("⇧F8"));
+    expect(keyboard()).toHaveAttribute("data-layer", "mod");
+  });
+
   it("removes the shortcut with bare Delete and Backspace while recording", async () => {
     setup();
     applyShortcuts({ "export.pdf": ["mod+e"] });
