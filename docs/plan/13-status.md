@@ -21,6 +21,12 @@ Gates 1 (2026-12-26) and 2 (2026-12-27) passed. All slices and three rounds of `
 | Speed | Settings 34 ms, shortcuts page 65 ms (budget 100); key handler 0.23 µs (`main` 0.38 µs) |
 | Windows code on the Mac (`cargo xwin clippy`) | passes (before the last, Mac-only Rust change) |
 
+## Owner review (2026-12-29)
+Likes Settings a lot. Changed on request, so these win over the boards 20A–20G: every Settings page stays below the toolbar row (52 px,
+window buttons free); width and height grow together; key outlines and legend at 22 % / 55 % of the group's colour; keys light up in
+the full ⌘ blue while pointing at a key or row (a row shows exactly its keys); the pointer does nothing while new keys are pressed;
+the filter is the same field as "Search settings".
+
 ## Open
 - Linux tests and pictures, real Windows and Linux keyboards: need CI (or Docker for Linux).
 - US and AZERTY on the Mac: only by tests with their layouts; ABC-QWERTZ was tried for real.

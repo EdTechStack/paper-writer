@@ -47,7 +47,7 @@
 
 .key {
   /* Only a hint of the group's colour (owner, 2026-12-29): the name on the key carries the information. */
-  --key-ring: color-mix(in srgb, var(--group-color) 26%, transparent);
+  --key-ring: color-mix(in srgb, var(--group-color) 22%, transparent);
   position: absolute;
   display: flex;
   flex-direction: column;
