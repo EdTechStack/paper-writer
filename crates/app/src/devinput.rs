@@ -42,7 +42,13 @@ pub fn drag(app: &AppHandle, points: Vec<[f64; 2]>, alt: bool) -> Result<(), Str
 /// user's keyboard on the current layout. The text is either a key chord (`mod+e`,
 /// `mod+shift+e`, `alt+left`) or plain typed characters.
 pub fn key(app: &AppHandle, text: &str) -> Result<(), String> {
-    let window = app.get_webview_window("main").ok_or("no main window")?;
+    // The focused window takes a real key press (a small window closes itself); main is the fallback.
+    let window = app
+        .webview_windows()
+        .into_values()
+        .find(|w| w.is_focused().unwrap_or(false))
+        .or_else(|| app.get_webview_window("main"))
+        .ok_or("no focused or main window")?;
     let (tx, rx) = std::sync::mpsc::channel();
     let text = text.to_string();
     window

@@ -127,11 +127,13 @@ export function SettingsPanel(props: SlotContentProps<string>) {
   });
 
   // `settings.open("library")` / `settings.open("account")` while already open
-  // switches panes. Old and unknown ids always land on a real page.
+  // switches panes, also when the same page is asked for again after the user
+  // moved away (openSeq changes). `settings.open()` has no page and keeps the
+  // current/last page. Old and unknown ids always land on a real page.
   createEffect(
     on(
-      () => props.arg,
-      (a) => {
+      [() => props.arg, () => props.openSeq],
+      ([a]) => {
         const next = resolvePaneId(a, {
           hasProject: hasProject(),
           shortcutsRegistered: shortcutsRegistered(),

@@ -166,7 +166,12 @@ export function ProjectWritingPane() {
 
   const startExportOverride = () => {
     setError("export", null);
-    void change("export", { setting: "default_preset", value: generalPreset() });
+    const general = generalPreset();
+    const own = projectPresets();
+    // A project with its own presets only accepts one of them; start with the general
+    // preset when the project has it, else with the project's first preset.
+    const start = own.length === 0 || own.some((preset) => preset.id === general) ? general : own[0]!.id;
+    void change("export", { setting: "default_preset", value: start });
   };
   const clearExportOverride = () => void change("export", { setting: "default_preset", value: null });
 

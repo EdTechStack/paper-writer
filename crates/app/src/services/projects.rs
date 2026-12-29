@@ -539,6 +539,35 @@ mod tests {
         assert!(state.settings().onboarding.pending_repo.is_some());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn remote_choice_with_nothing_pending_needs_no_settings_write() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
+        let params = CreateProjectParams {
+            title: "T".into(),
+            kind: ProjectKind::MastersThesis,
+            engine: EngineKind::Typst,
+            template_id: "plain-report".into(),
+            template_variant: None,
+            field: None,
+            due: None,
+            language: Language::En,
+            location: None,
+            github: None,
+        };
+        let root = tmp.path().join("thesis");
+        let config_dir = paths.settings().parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let choice = remote_choice(&state, &params, &root);
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(choice.unwrap(), RemoteChoice::Create { .. }), "no pending repo: no write needed");
+    }
+
     #[test]
     fn humanizes_folder_names() {
         assert_eq!(humanize("my-thesis"), "My thesis");

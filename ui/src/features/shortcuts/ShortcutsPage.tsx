@@ -233,9 +233,11 @@ function ShortcutsEditor() {
     };
     const onWindowBlur = () => {
       if (recording()?.prepared || prompt()?.prepared) return; // a deep link's picture keeps its state
-      setHeld({ mods: NO_MODS, codes: [] });
       if (recording()) cancelRecording();
-      else if (prompt()) setPromptState(null);
+      else {
+        if (prompt()) setPromptState(null);
+        resetHeld();
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") onWindowBlur();
@@ -268,10 +270,19 @@ function ShortcutsEditor() {
     return filterCommands(query(), place());
   });
   const groups = createMemo(() => groupCommands(filtered()));
-  const placements = createMemo(() => placementsForCommands(filtered(), kb()));
-  const layerEntries = createMemo(() => layerEntriesByKey(placements(), activeMods()));
-  const noResult = () => filtered().length === 0;
   const filtering = () => query().trim().length > 0;
+  // What a key does always comes from all commands. The filter and place only
+  // choose which commands the list and the picture draw as matches.
+  const placements = createMemo(() => {
+    revision();
+    return placementsForCommands(COMMANDS, kb());
+  });
+  const layerEntries = createMemo(() => layerEntriesByKey(placements(), activeMods()));
+  const matchedPlacements = createMemo(() => placementsForCommands(filtered(), kb()));
+  const matchKeyIds = createMemo(() =>
+    filtering() || place() !== "all" ? new Set(layerEntriesByKey(matchedPlacements(), activeMods()).keys()) : null,
+  );
+  const noResult = () => filtered().length === 0;
 
   const hoveredKeyCommands = createMemo(() => {
     const id = hoveredKeyId();
@@ -373,8 +384,11 @@ function ShortcutsEditor() {
     if (!r) return;
     recorder?.stop();
     const session = startRecorder({
-      onModifiers: (mods, codes) => {
+      onModifiers: (mods, codes, down) => {
         setHeld({ mods, codes });
+        // Releasing a modifier only changes the held keys. The last key's reason
+        // stays readable until the next key goes down (a modifier alone counts).
+        if (!down) return;
         setRecording((cur) =>
           cur && cur.commandId === r.commandId
             ? {
@@ -496,13 +510,24 @@ function ShortcutsEditor() {
     setKeyPopover({ keyId: key.id, anchor: el });
   }
 
+  function resetHeld() {
+    setHeld({ mods: NO_MODS, codes: [] });
+  }
+
+  /** Every way out of a recording or replace prompt clears the field and the held modifier picture. */
+  function endRecording() {
+    setRecording(null);
+    setPromptState(null);
+    resetHeld();
+  }
+
   function startRecording(cmd: Command, ensureVisible = false) {
     setErrorMsg(null);
     setKeyPopover(null);
     setResetOpen(false);
     setHoveredRowId(null);
     setHoveredKeyId(null);
-    setHeld({ mods: NO_MODS, codes: [] });
+    resetHeld();
     setRecording({ commandId: cmd.id, display: "", full: false, refusal: null });
     if (ensureVisible) {
       setScrollToId(cmd.id);
@@ -515,9 +540,7 @@ function ShortcutsEditor() {
   function cancelRecording() {
     const r = recording();
     if (!r) return;
-    setRecording(null);
-    setPromptState(null);
-    setHeld({ mods: NO_MODS, codes: [] });
+    endRecording();
     announce(t("shortcuts.record.cancel"), { key: "shortcuts" });
     requestFocusRow(r.commandId);
   }
@@ -579,7 +602,7 @@ function ShortcutsEditor() {
 
   async function commitShortcut(cmd: Command, keys: readonly string[], fromRecording: boolean) {
     setErrorMsg(null);
-    if (fromRecording) setRecording(null);
+    if (fromRecording) endRecording();
     const r = await setShortcut(cmd.id, keys);
     if (!r.ok) {
       showSaveError(r.error);
@@ -593,7 +616,7 @@ function ShortcutsEditor() {
 
   async function removeShortcut(cmd: Command) {
     setErrorMsg(null);
-    if (recording()?.commandId === cmd.id) setRecording(null);
+    if (recording()?.commandId === cmd.id) endRecording();
     setKeyPopover(null);
     const r = await setShortcut(cmd.id, []);
     if (!r.ok) {
@@ -619,7 +642,10 @@ function ShortcutsEditor() {
     const p = prompt();
     if (!p) return;
     if (p.fromRecording) cancelRecording();
-    else setPromptState(null);
+    else {
+      setPromptState(null);
+      resetHeld();
+    }
   }
 
   function promptEscape() {
@@ -628,11 +654,12 @@ function ShortcutsEditor() {
     if (p.fromRecording) {
       setPromptState(null);
       setRecording((cur) => (cur ? { ...cur, display: "", full: false, refusal: null } : cur));
-      setHeld({ mods: NO_MODS, codes: [] });
+      resetHeld();
       const el = rowEls()[p.commandId];
       el?.focus({ preventScroll: true });
     } else {
       setPromptState(null);
+      resetHeld();
     }
   }
 
@@ -642,14 +669,12 @@ function ShortcutsEditor() {
     const cmd = commandById(p.commandId);
     const others = p.otherIds.map(commandById).filter((c): c is Command => !!c);
     if (!cmd || !others.length) {
-      setPromptState(null);
+      endRecording();
       return;
     }
     const before = changedShortcuts();
-    const wasRecording = p.fromRecording;
     setErrorMsg(null);
-    setPromptState(null);
-    if (wasRecording) setRecording(null);
+    endRecording();
     const r = await setShortcut(cmd.id, p.keys);
     if (!r.ok) {
       showSaveError(r.error);
@@ -851,6 +876,7 @@ function ShortcutsEditor() {
           kb={kb()}
           mods={activeMods()}
           entriesByKey={layerEntries()}
+          matchKeyIds={matchKeyIds()}
           highlightKeyIds={rowHighlightKeys()}
           pressedKeyIds={pressedKeyIds()}
           changedIds={new Set(Object.keys(changes()))}
@@ -860,7 +886,6 @@ function ShortcutsEditor() {
           onActiveKeyId={setActiveKeyId}
           onHoverKey={setHoveredKeyId}
           onActivateKey={activateKey}
-          filtering={filtering()}
           dimmed={noResult()}
           narrow={narrow()}
         />

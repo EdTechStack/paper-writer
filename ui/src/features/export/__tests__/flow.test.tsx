@@ -212,6 +212,7 @@ describe("export page (09A)", () => {
     expect(screen.getByText("6 pages over the limit")).toBeInTheDocument();
     expect(screen.getByRole("meter").firstElementChild!.getAttribute("data-tone")).toBe("danger");
     expect(screen.getByText("Thesis_v24.pdf", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
     const pdfButton = screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` });
     expect(pdfButton).toHaveAttribute("title", `Export PDF (${SHORTCUTS["export.pdf"]})`);
 

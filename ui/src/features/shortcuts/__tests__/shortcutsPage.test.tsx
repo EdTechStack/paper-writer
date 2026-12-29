@@ -347,6 +347,62 @@ describe("recording", () => {
     await waitFor(() => expect(row.textContent).not.toContain("Try other keys"));
   });
 
+  it("a refused key keeps its reason when the modifier is released; the next modifier down clears it", async () => {
+    setup();
+    const { container } = await renderPage();
+    await startRecording(container, "backup.now");
+    const row = rowOf(container, "backup.now").parentElement!;
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaLeft" });
+    await tick();
+    expect(keyOf(container, "fixed:lcmd")).toHaveAttribute("data-active-modifier", "true");
+    press({ key: "q", code: "KeyQ", metaKey: true });
+    await waitFor(() => expect(row.textContent).toContain("macOS uses ⌘Q to quit. Try other keys."));
+    expect(row.textContent).toContain("⌘Q");
+
+    // Letting go of ⌘ changes only the held keys: the reason stays readable.
+    fireEvent.keyUp(window, { key: "Meta", code: "MetaLeft" });
+    await tick();
+    expect(keyOf(container, "fixed:lcmd")).not.toHaveAttribute("data-active-modifier");
+    expect(row.textContent).toContain("macOS uses ⌘Q to quit. Try other keys.");
+    expect(row.textContent).toContain("⌘Q");
+
+    // A new modifier key down counts as the next key: the reason clears at once.
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(row.textContent).not.toContain("Try other keys");
+    expect(row.textContent).toContain("⇧");
+    fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(row.textContent).not.toContain("Try other keys");
+  });
+
+  it("clears the held modifier picture after replacing or saving with a modifier held", async () => {
+    setup();
+    applyShortcuts({ "export.pdf": ["mod+shift+e"] });
+    const { container } = await renderPage();
+    const keyboard = () => screen.getByRole("group", { name: /^Keyboard,/ });
+    await startRecording(container, "library.add-paper");
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaLeft" });
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(keyboard()).toHaveAttribute("data-layer", "mod+shift");
+    press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true });
+    await screen.findByRole("dialog", { name: /used by Export PDF/ });
+    pressEnter();
+    await waitFor(() => expect(SHORTCUTS["library.add-paper"]).toBe("⇧⌘E"));
+    expect(keyboard()).toHaveAttribute("data-layer", "mod");
+    fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft" });
+    fireEvent.keyUp(window, { key: "Meta", code: "MetaLeft" });
+
+    await startRecording(container, "backup.now");
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(keyboard()).toHaveAttribute("data-layer", "shift");
+    press({ key: "F8", code: "F8", shiftKey: true });
+    await waitFor(() => expect(SHORTCUTS["backup.now"]).toBe("⇧F8"));
+    expect(keyboard()).toHaveAttribute("data-layer", "mod");
+  });
+
   it("removes the shortcut with bare Delete and Backspace while recording", async () => {
     setup();
     applyShortcuts({ "export.pdf": ["mod+e"] });
@@ -650,6 +706,41 @@ describe("filter and place", () => {
     fireEvent.input(input, { target: { value: "⌘K" } });
     await tick();
     expect(container.querySelector('[data-command="search.palette"]')).not.toBeNull();
+  });
+
+  it("a filtered or place-hidden command still makes its key used, with its own popover", async () => {
+    setup();
+    const { container } = await renderPage();
+    const input = screen.getByRole("searchbox", { name: /Filter by name or keys/ }) as HTMLInputElement;
+    fireEvent.input(input, { target: { value: "Search" } });
+    await tick();
+    // Open Quickly is filtered out of the list, but its key is not free.
+    const quickKey = keyOf(container, "code:KeyP");
+    expect(quickKey).toHaveClass(/keyUsed/);
+    expect(quickKey).not.toHaveClass(/keyFree/);
+    expect(quickKey).toHaveClass(/keyFilteredOut/);
+    fireEvent.click(quickKey);
+    const dialog = await screen.findByRole("dialog", { name: "Key ⌘P" });
+    expect(within(dialog).getByText("Open Quickly…")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Free")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Choose a command…" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.input(input, { target: { value: "" } });
+    await tick();
+    fireEvent.click(screen.getByRole("radio", { name: "Reading" }));
+    await tick();
+    // Bold is an editor command, hidden by the Reading place; its key stays used.
+    const boldKey = keyOf(container, "code:KeyB");
+    expect(boldKey).toHaveClass(/keyUsed/);
+    expect(boldKey).not.toHaveClass(/keyFree/);
+    expect(boldKey).toHaveClass(/keyFilteredOut/);
+    fireEvent.click(boldKey);
+    const boldDialog = await screen.findByRole("dialog", { name: "Key ⌘B" });
+    expect(within(boldDialog).getByText("Bold")).toBeInTheDocument();
+    expect(within(boldDialog).queryByText("Free")).toBeNull();
+    expect(within(boldDialog).queryByRole("button", { name: "Choose a command…" })).toBeNull();
   });
 
   it("shows the empty state, clears it and filters by place", async () => {

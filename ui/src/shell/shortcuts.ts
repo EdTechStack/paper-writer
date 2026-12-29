@@ -629,7 +629,8 @@ const isLetterKey = (c: NonNullable<ReturnType<typeof parseKeyText>>): boolean =
 function modifiersMatch(c: NonNullable<ReturnType<typeof parseKeyText>>, e: KeyLike, exactCtrl?: boolean): boolean {
   if (isMac) {
     if (e.metaKey !== !c.bare) return false;
-    if (exactCtrl && e.ctrlKey) return false;
+    // exactCtrl only refuses an extra ⌃ (the Perf HUD is ⌃⌥⌘P); a shortcut that has ⌃ itself still matches.
+    if (exactCtrl && e.ctrlKey && !c.ctrl) return false;
     if (c.ctrl !== undefined && c.ctrl !== e.ctrlKey) return false;
     if (c.bare && !c.alt && e.altKey && isLetterKey(c)) return false;
     return true;

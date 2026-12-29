@@ -1,7 +1,9 @@
+import { createSignal } from "solid-js";
 import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type {
+  ExportPresetDto,
   ProjectSettingChange,
   ProjectSettings,
   Profile,
@@ -9,6 +11,7 @@ import type {
 } from "~/ipc/client";
 import { COUNTS, bootstrapFixture, project } from "~/features/projects/__tests__/fixtures";
 import { setUpdaterStatusForTests } from "~/features/updates/store";
+import { resetExportStoreForTests } from "~/features/export/store";
 import { settings as syncFixture } from "~/features/sync/__tests__/fixtures";
 import { router } from "~/shell/router";
 import { setBootstrapForTests, setProjectsForTests } from "~/shell/stores";
@@ -26,7 +29,7 @@ import {
 } from "../projectSettings";
 import { resolvePaneId } from "../panes";
 import { requestSettingsSearch, resetSettingsStoreForTests } from "../store";
-import { SRow, SSection } from "../SettingsSearch";
+import { SRow, SSection, createSettingsSearch } from "../SettingsSearch";
 import "../index";
 import "~/features/sync/index";
 
@@ -100,10 +103,10 @@ type World = {
   projectUpdate?: (projectId: string, change: ProjectSettingChange, next: ProjectSettings) => Promise<ProjectSettings>;
   projectGet?: (projectId: string) => unknown;
   frontmatter?: () => unknown;
-  exportPresets?: Array<{ id: string; name: string }>;
+  exportPresets?: ExportPresetDto[];
 };
 
-const PRESET_DTOS = [
+const PRESET_DTOS: ExportPresetDto[] = [
   { id: "submission", name: "University submission", description: "", format: "pdf", tag: "PDF/A-2b", is_default: false, diff_against: null },
   { id: "review", name: "Supervisor review", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
   { id: "source", name: "Source bundle", description: "", format: "zip", tag: ".zip", is_default: false, diff_against: null },
@@ -206,6 +209,7 @@ afterEach(() => {
   clearMocks();
   resetSettingsStoreForTests();
   resetProjectSettingsForTests();
+  resetExportStoreForTests();
   setUpdaterStatusForTests(null);
   router.reset({ kind: "home", filter: "all" });
 });
@@ -428,6 +432,39 @@ describe("This project pages (20I–20K)", () => {
       }),
     );
     expect(world.settingsWrites).toEqual([]);
+  });
+
+  it("starts an export override with a preset the project has", async () => {
+    seed();
+    install({
+      exportPresets: [
+        { id: "dept-copy", name: "Department copy", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
+      ],
+    });
+    const first = render(() => <ProjectWritingPane />);
+    const change = (await screen.findAllByRole("button", { name: "Change" })).at(-1)!;
+    fireEvent.click(change);
+    await waitFor(() =>
+      expect(world.projectWrites.at(-1)).toEqual({
+        projectId: "p1",
+        change: { setting: "default_preset", value: "dept-copy" },
+      }),
+    );
+    expect(screen.getByText(/Only here:/)).toBeInTheDocument();
+    first.unmount();
+
+    seed();
+    install();
+    const second = render(() => <ProjectWritingPane />);
+    const standard = (await screen.findAllByRole("button", { name: "Change" })).at(-1)!;
+    fireEvent.click(standard);
+    await waitFor(() =>
+      expect(world.projectWrites.at(-1)).toEqual({
+        projectId: "p1",
+        change: { setting: "default_preset", value: "submission" },
+      }),
+    );
+    second.unmount();
   });
 
   it("shows a quiet message for a read-only project and a broken thesis.toml", async () => {
@@ -806,6 +843,38 @@ describe("review fixes A (bugs)", () => {
     expect(await screen.findByRole("menuitemradio", { name: /University submission/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Supervisor review/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Department copy/ })).toBeInTheDocument();
+  });
+});
+
+describe("search reacts to later text changes", () => {
+  it("searches and marks the current title and subtitle, not the first ones", async () => {
+    const [query, setQuery] = createSignal("fresh");
+    const [title, setTitle] = createSignal("Old title");
+    const [subtitle, setSubtitle] = createSignal("Old subtitle");
+    const search = createSettingsSearch(query);
+    const Provider = search.Provider;
+    const { container } = render(() => (
+      <Provider>
+        <SSection title="Section">
+          <SRow title={title()} subtitle={subtitle()} />
+        </SSection>
+      </Provider>
+    ));
+    const row = () => container.querySelector<HTMLElement>('[class*="_row_"]')!;
+    expect(row().className).toMatch(/hidden/);
+
+    setTitle("Fresh title");
+    await tick();
+    expect(row().className).not.toMatch(/hidden/);
+    expect(container.querySelector("mark")?.textContent).toBe("Fresh");
+
+    setQuery("second");
+    await tick();
+    expect(row().className).toMatch(/hidden/);
+    setSubtitle("Second line");
+    await tick();
+    expect(row().className).not.toMatch(/hidden/);
+    expect(container.querySelector("mark")?.textContent).toBe("Second");
   });
 });
 

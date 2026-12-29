@@ -112,12 +112,29 @@ describe("Project Settings… command (review C12)", () => {
     expect(settings.isOpen()).toBe(false);
   });
 
-  it("needs-access notice sends to This project › Backup; an expired sign-in sends to Account", () => {
-    const needs = backupNotice({ project_id: "p1", state: "needs-access", message: null });
+  it("needs-access notice opens the notice's project then its Backup page; missing/read-only goes to Account", async () => {
+    const target = project({ id: "p9", title: "Backup target" });
+    const gone = project({ id: "p7", title: "Missing project", missing: true });
+    const foreign = project({ id: "p8", title: "Foreign LaTeX", engine: "latex", read_only: true });
+    setProjectsForTests([target, gone, foreign, ...DEMO], COUNTS);
+    mockCommands({ projects_open: () => null });
+    router.reset({ kind: "project", projectId: "p1", view: "library" });
+
+    const needs = backupNotice({ project_id: "p9", state: "needs-access", message: null });
     expect(String(needs?.meta)).toContain("Settings › This project › Backup");
     (needs?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();
+    await waitFor(() => expect(router.current()).toMatchObject({ kind: "project", projectId: "p9" }));
+    expect(settings.isOpen()).toBe(true);
     expect(settings.arg()).toBe("project-backup");
     settings.close();
+
+    for (const id of ["p7", "p8"]) {
+      const notice = backupNotice({ project_id: id, state: "needs-access", message: null });
+      (notice?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();
+      await waitFor(() => expect(settings.isOpen()).toBe(true));
+      expect(settings.arg()).toBe("account");
+      settings.close();
+    }
 
     const failed = backupNotice({ project_id: "p1", state: "failed", message: "reconnect your GitHub account" });
     (failed?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();

@@ -7,6 +7,23 @@ import { toast, type ToastOptions } from "~/components/Toast";
 import { t } from "~/i18n";
 import { events, inTauri, type VcsStatus } from "~/ipc/client";
 import { settings } from "./slots";
+import { ensureProjectSummary, projectById } from "./stores";
+import { openProject } from "~/features/projects/actions";
+
+/**
+ * Open Settings › This project › Backup for the project the notice belongs to,
+ * opening that project first. A missing or not-yet-set-up project has no Backup
+ * page yet: its account-level answer is Settings › Account.
+ */
+async function openBackupSettings(projectId: string): Promise<void> {
+  const project = projectById(projectId) ?? (await ensureProjectSummary(projectId));
+  if (!project || project.missing || project.read_only) {
+    settings.open("account");
+    return;
+  }
+  openProject(project);
+  settings.open("project-backup");
+}
 
 /** Toast for a `vcs://status` payload, or null when the state needs none. */
 export function backupNotice(st: VcsStatus): ToastOptions | null {
@@ -15,7 +32,7 @@ export function backupNotice(st: VcsStatus): ToastOptions | null {
       title: t("shell.backup.needsAccessTitle"),
       meta: t("shell.backup.needsAccessMeta"),
       tone: "info",
-      actions: [{ label: t("shell.backup.openSettings"), onClick: () => settings.open("project-backup") }],
+      actions: [{ label: t("shell.backup.openSettings"), onClick: () => void openBackupSettings(st.project_id) }],
     };
   if (st.state === "failed")
     return {

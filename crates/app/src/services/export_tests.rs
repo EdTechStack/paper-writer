@@ -151,9 +151,11 @@ async fn default_export_is_project_mark_then_general_then_first() {
         *d.state.settings.write().unwrap() = s;
     }
     let ov = overview(&d.state, d.thesis).await.unwrap();
+    let chosen: Vec<_> = ov.presets.iter().filter(|p| p.is_default).map(|p| p.id.as_str()).collect();
+    assert_eq!(chosen, ["source"], "no project mark → the general default is the chosen default");
     assert!(
-        ov.presets.iter().all(|p| !p.is_default),
-        "no project mark → is_default is false so the UI falls back to the general setting"
+        read_manifest(&d.thesis_root).unwrap().export.project_default().is_none(),
+        "overview marking the general default does not write a project mark"
     );
 
     // Project mark wins over the general setting.
@@ -171,7 +173,8 @@ async fn default_export_is_project_mark_then_general_then_first() {
     .await
     .unwrap();
     let ov = overview(&d.state, d.thesis).await.unwrap();
-    assert!(ov.presets.iter().all(|p| !p.is_default));
+    let chosen: Vec<_> = ov.presets.iter().filter(|p| p.is_default).map(|p| p.id.as_str()).collect();
+    assert_eq!(chosen, ["source"], "general fallback is back and marked as the chosen default");
     assert!(!std::fs::read_to_string(d.thesis_root.join("thesis.toml")).unwrap().contains("[[export.presets]]"));
 }
 

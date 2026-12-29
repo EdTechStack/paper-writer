@@ -8,8 +8,8 @@ import { keyTextOf } from "~/shell/keyText";
 import { makeMods, modsSymbols, type Mods } from "./keyboardModel";
 
 export type RecorderOptions = {
-  /** Called when the held modifiers change (for the live "⇧⌘" field). */
-  onModifiers: (mods: Mods, heldCodes: string[]) => void;
+  /** Called when the held modifiers change (for the live "⇧⌘" field); `down` is true only for a modifier key press. */
+  onModifiers: (mods: Mods, heldCodes: string[], down: boolean) => void;
   /** A full key was pressed; `text` is from `keyTextOf`. */
   onKey: (text: string, event: KeyboardEvent) => void;
   /** A non-modifier key produced no key text (dead key, AltGr, unmappable). */
@@ -73,10 +73,10 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
   let active = true;
   const held = new Map<string, string>(); // event.code → token
 
-  const emitModifiers = () => {
+  const emitModifiers = (down = false) => {
     const codes = [...held.keys()];
     const mods = heldModsFromCodes(codes);
-    opts.onModifiers(mods, codes);
+    opts.onModifiers(mods, codes, down);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -94,7 +94,7 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
       const code = e.code || e.key;
       if (token) held.set(code, token);
       else if (e.key === "AltGraph") held.set(code, "altgr");
-      emitModifiers();
+      emitModifiers(true);
       return;
     }
     // Any other key: the app never sees it.
@@ -121,7 +121,7 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
       e.stopPropagation();
       const code = e.code || e.key;
       held.delete(code);
-      emitModifiers();
+      emitModifiers(false);
     }
   };
 

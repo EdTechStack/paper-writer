@@ -47,6 +47,16 @@ describe("file history keys", () => {
     expect(matchShortcut(mac("KeyP", { key: "p", altKey: true }))).toBe("view.preview-window");
     expect(matchShortcut(mac("KeyP", { key: "p", altKey: true, ctrlKey: true }))).toBeUndefined();
   });
+  it("an own ⌃⌘P preview-window shortcut works; only an extra ⌃ is refused", () => {
+    applyShortcuts({ "view.preview-window": ["ctrl+mod+p"] });
+    try {
+      expect(matchShortcut(mac("KeyP", { key: "p", ctrlKey: true }))).toBe("view.preview-window");
+      // Extra ⌃ is still refused on a shortcut that has no ⌃ (the Perf HUD).
+      expect(matchShortcut({ code: "KeyK", key: "k", metaKey: true, ctrlKey: true, altKey: false, shiftKey: false })).toBeUndefined();
+    } finally {
+      resetShortcutsForTests({});
+    }
+  });
 
   it("⌘← / ⌘→ only outside text fields and the editor", () => {
     const pane = document.createElement("div");

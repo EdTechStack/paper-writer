@@ -89,12 +89,12 @@ export function Hl(props: { text: string; indices?: readonly number[] }) {
 }
 
 /** Shared leaf matching: title, subtitle, own keywords + page words and label. */
-function useLeafMatch(
-  title: string,
-  subtitle: string | undefined,
-  keywords: string | undefined,
-  searchSubtitle?: string,
-) {
+function useLeafMatch(props: {
+  title: string;
+  subtitle?: string;
+  keywords?: string;
+  searchSubtitle?: string;
+}) {
   const root = useContext(Root);
   const pane = useContext(PaneCtx);
   const parent = useContext(GroupCtx);
@@ -102,8 +102,9 @@ function useLeafMatch(
   const match = createMemo<FieldMatch | null>(() => {
     const q = root.query().trim();
     if (!q) return { title: [], subtitle: [] };
-    const extra = [keywords ?? "", pane.keywords, pane.label, searchSubtitle ?? ""].filter(Boolean).join(" ");
-    return matchFields(q, title, subtitle ?? "", extra);
+    // Read the props inside the memo so a later title or subtitle change is searched and marked.
+    const extra = [props.keywords ?? "", pane.keywords, pane.label, props.searchSubtitle ?? ""].filter(Boolean).join(" ");
+    return matchFields(q, props.title, props.subtitle ?? "", extra);
   });
   const visible = () => match() !== null;
   // Groups store the accessor and read it reactively.
@@ -188,12 +189,7 @@ export type SRowProps = {
 
 /** Searchable `SettingsRow` (title 13 + subtitle 12 muted + trailing control). */
 export function SRow(props: SRowProps) {
-  const { match, visible, searching, pane } = useLeafMatch(
-    props.title,
-    props.subtitle,
-    props.keywords,
-    props.searchSubtitle,
-  );
+  const { match, visible, searching, pane } = useLeafMatch(props);
 
   const subtitle = () => {
     const m = match();
@@ -271,7 +267,7 @@ export function SBlock(props: {
   class?: string;
   children: JSX.Element;
 }) {
-  const { visible, searching, pane } = useLeafMatch(props.title, props.subtitle, props.keywords);
+  const { visible, searching, pane } = useLeafMatch(props);
   return (
     <div class={cx(!visible() && s.hidden, props.class)}>
       <Show when={searching()}>

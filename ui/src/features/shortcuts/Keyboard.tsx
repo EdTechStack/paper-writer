@@ -20,6 +20,8 @@ export type KeyboardProps = {
   kb: KeyboardModel;
   mods: Mods;
   entriesByKey: Map<string, KeyEntries>;
+  /** Keys of the commands matching the filter and place; null = nothing is filtered. */
+  matchKeyIds: Set<string> | null;
   highlightKeyIds: Set<string>;
   pressedKeyIds: Set<string>;
   changedIds: Set<string>;
@@ -30,7 +32,6 @@ export type KeyboardProps = {
   onActiveKeyId: (id: string) => void;
   onHoverKey: (id: string | null) => void;
   onActivateKey: (key: KeyModel, el: HTMLButtonElement) => void;
-  filtering: boolean;
   dimmed: boolean;
   narrow: boolean;
 };
@@ -146,7 +147,8 @@ export function Keyboard(props: KeyboardProps) {
     const pressed = props.pressedKeyIds.has(key.id);
     const highlighted = props.highlightKeyIds.has(key.id) || props.hoveredKeyId === key.id;
     const systemFixed = !!key.system;
-    const filteredOut = props.filtering && !ent?.all.length && !activeModifier && !systemFixed;
+    const filteredOut =
+      props.matchKeyIds !== null && !props.matchKeyIds.has(key.id) && !activeModifier && !systemFixed;
     return cx(
       s.key,
       key.row === 0 && s.keyFunction,

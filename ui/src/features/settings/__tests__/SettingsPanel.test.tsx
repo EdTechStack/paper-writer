@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { clearMocks, mockCommands, type Handlers } from "~/ipc/mock";
 import type { Settings } from "~/ipc/client";
 import { SettingsPanel } from "../SettingsPanel";
+import { settings } from "~/shell/slots";
 import { GeneralPane, SafeGraphicsRow } from "../panes/General";
 import {
   consumeSettingsScrollEnd,
@@ -35,6 +36,35 @@ function mocks(extra: Handlers = {}) {
 afterEach(() => {
   clearMocks();
   resetSettingsStoreForTests();
+});
+
+describe("settings slot open", () => {
+  it("every open(page) goes to that page; open() without a page keeps the page", async () => {
+    mocks();
+    const Host = () => <SettingsPanel arg={settings.arg()} openSeq={settings.openSeq()} close={settings.close} />;
+    try {
+      settings.open("general");
+      render(() => <Host />);
+      await waitFor(() => expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument());
+
+      fireEvent.click(screen.getByRole("button", { name: "Editor" }));
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Editor" })).toBeInTheDocument());
+      // Same page text as the first open, after the user moved away.
+      settings.open("general");
+      await waitFor(() => expect(screen.getByRole("heading", { name: "General" })).toBeInTheDocument());
+      fireEvent.click(screen.getByRole("button", { name: "Editor" }));
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Editor" })).toBeInTheDocument());
+      settings.open("editor");
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Editor" })).toBeInTheDocument());
+
+      // open() without a page keeps the current page.
+      settings.open();
+      await tick();
+      expect(screen.getByRole("heading", { name: "Editor" })).toBeInTheDocument();
+    } finally {
+      settings.close();
+    }
+  });
 });
 
 describe("settings search", () => {

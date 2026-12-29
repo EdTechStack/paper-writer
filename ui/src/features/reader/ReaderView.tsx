@@ -14,7 +14,7 @@ import { SidebarLeft, ToolArea, ToolComment, ToolHighlight, ToolSelect } from "~
 import { citeTarget, quote } from "~/features/research";
 import { useReadingTime } from "~/features/reading/tracking";
 import { call, commands, type HighlightDto, type PaperDetail, type ReaderDoc } from "~/ipc/client";
-import { isTextTarget, registerAction } from "~/shell/actions";
+import { dispatch, isTextTarget, registerAction } from "~/shell/actions";
 import { router, type Route } from "~/shell/router";
 import { useScreenReady } from "~/shell/screens";
 import { TitlebarStart } from "~/shell/AppMenu";
@@ -197,7 +197,8 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
       ) {
         e.preventDefault();
         e.stopPropagation();
-        zoomCommand(id);
+        // Same path as the menu action: the dedupe in actions.ts stops a key and its menu event from zooming twice.
+        dispatch(id, "key");
       }
     };
     window.addEventListener("keydown", onKey, true);
