@@ -19,6 +19,7 @@ import "~/features/reader/screens";
 import "~/features/reader/e2e";
 import "~/features/reading";
 import "~/features/settings";
+import "~/features/shortcuts";
 import "~/features/launch";
 import "~/features/projects";
 import "~/features/recovery";

@@ -5,7 +5,7 @@ Designs: `tel-aviv/.context/13/design`.
 
 ## Phase
 Gates 1 (2026-12-26) and 2 (2026-12-27) passed. All slices and three rounds of `finish` are merged. Reviewed and proved on the Mac
-(2026-12-29); handed to the owner. Nothing is pushed: push, CI and pull request wait for the owner's word.
+(2026-12-29), reviewed by the owner. Pull request #42 is open; merge and release wait for the owner's word.
 
 ## Proofs (Mac, 2026-12-29, lead `12a9f4f`)
 | What | Result |
@@ -41,7 +41,7 @@ it right from the system's layout. The same bug is in 0.10.0.
 `.context/13/baseline`: 136 of 138 screens of `main`. `03E-tex` and `03M` timed out while the Mac was busy: take them again before the review.
 
 ## Owner decisions
-See the issue file. Most important: one pull request, nothing pushed before the owner has seen the result, no feature code before gate 2.
+See the issue file. Most important: one pull request (opened on the owner's word, 2026-12-29), no feature code before gate 2.
 The build folders of Issues 8, 9 and 10 stay (owner, 2026-12-26).
 
 ## Design agent
