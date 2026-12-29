@@ -310,19 +310,18 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
     let settings = state.settings().export;
     let marked = m.export.project_default();
     let mut presets = m.export.effective_presets();
-    if marked.is_none() {
-        // `is_default` is the project's own mark only; pickPreset then falls back to
-        // Settings › Export › default_preset and finally the first preset.
-        for p in &mut presets {
-            p.default = false;
-        }
-    }
+    // One truth for the Export page: the overview marks the chosen default (project mark,
+    // else Settings › Export, else the first preset). Settings › Writing still reads the
+    // project's own mark from project settings (`marked`), which this never writes.
     let chosen_id = marked
         .clone()
         .or_else(|| {
             settings.default_preset.as_deref().filter(|id| presets.iter().any(|p| p.id == *id)).map(str::to_string)
         })
         .unwrap_or_else(|| presets[0].id.clone());
+    for p in &mut presets {
+        p.default = p.id == chosen_id;
+    }
     let hook_ctx = HookCtx::new(state, project_id, &root);
     let diff_against = presets.iter().find_map(|p| p.diff_against.clone());
     let (base, version, built_from, milestones_available) = crate::services::blocking(move || {
