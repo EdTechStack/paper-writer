@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-li
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type {
+  ExportPresetDto,
   ProjectSettingChange,
   ProjectSettings,
   Profile,
@@ -102,10 +103,10 @@ type World = {
   projectUpdate?: (projectId: string, change: ProjectSettingChange, next: ProjectSettings) => Promise<ProjectSettings>;
   projectGet?: (projectId: string) => unknown;
   frontmatter?: () => unknown;
-  exportPresets?: Array<{ id: string; name: string }>;
+  exportPresets?: ExportPresetDto[];
 };
 
-const PRESET_DTOS = [
+const PRESET_DTOS: ExportPresetDto[] = [
   { id: "submission", name: "University submission", description: "", format: "pdf", tag: "PDF/A-2b", is_default: false, diff_against: null },
   { id: "review", name: "Supervisor review", description: "", format: "pdf", tag: "PDF", is_default: false, diff_against: null },
   { id: "source", name: "Source bundle", description: "", format: "zip", tag: ".zip", is_default: false, diff_against: null },

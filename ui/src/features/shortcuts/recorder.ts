@@ -8,8 +8,8 @@ import { keyTextOf } from "~/shell/keyText";
 import { makeMods, modsSymbols, type Mods } from "./keyboardModel";
 
 export type RecorderOptions = {
-  /** Called when the held modifiers change (for the live "⇧⌘" field). */
-  onModifiers: (mods: Mods, heldCodes: string[]) => void;
+  /** Called when the held modifiers change (for the live "⇧⌘" field); `down` is true only for a modifier key press. */
+  onModifiers: (mods: Mods, heldCodes: string[], down: boolean) => void;
   /** A full key was pressed; `text` is from `keyTextOf`. */
   onKey: (text: string, event: KeyboardEvent) => void;
   /** A non-modifier key produced no key text (dead key, AltGr, unmappable). */
