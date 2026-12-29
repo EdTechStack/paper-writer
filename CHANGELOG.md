@@ -39,6 +39,8 @@ All notable changes to Paper Writer are documented here. The format follows
 - One unreadable value in `settings.toml` no longer resets all other settings to default.
 - Account › Email now says the email is printed on title pages; Unpaywall uses the separate email
   under Citations & library.
+- Mac: shortcuts whose sign needs Shift on your keyboard work, such as ⌘/ (comment line) and ⌘; on
+  a German keyboard.
 
 ### Security
 

@@ -44,7 +44,7 @@ function safeCall<T>(p: () => Promise<{ status: "ok"; data: T } | { status: "err
 }
 const CHANGEABLE: readonly Command[] = COMMANDS.filter((c) => !c.locked);
 const SYSTEM_KEYS = new Set([
-  "app.quit", "app.hide", "system.switch-app", "system.log-out", "window.minimize", "window.maximize",
+  "app.quit", "app.hide", "system.switch-app", "system.log-out", "system.spotlight", "system.screenshot", "window.minimize", "window.maximize",
   "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.select-all",
 ]);
 

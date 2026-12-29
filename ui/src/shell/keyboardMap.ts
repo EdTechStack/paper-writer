@@ -228,6 +228,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "app.quit", label: t("shell.command.quit"), short: "Quit", group: "general", place: "everywhere", defaults: on(["mod+q"], ["alt+f4"]), locked: true },
   { id: "app.hide", label: t("shell.command.hide"), short: "Hide", group: "general", place: "everywhere", defaults: macDefaults(["mod+h"]), locked: true },
   { id: "system.switch-app", label: t("shell.command.switchApp"), short: "Switch app", group: "general", place: "everywhere", defaults: on(["mod+tab"], ["alt+tab"]), locked: true },
+  { id: "system.screenshot", label: t("shell.command.screenshot"), short: "Screenshot", group: "general", place: "everywhere", defaults: macDefaults(["mod+shift+3", "mod+shift+4", "mod+shift+5"]), locked: true },
   { id: "system.log-out", label: t("shell.command.logOut"), short: "Log out", group: "general", place: "everywhere", defaults: macDefaults(["mod+shift+q"]), locked: true },
   { id: "window.minimize", label: t("shell.command.minimize"), short: "Minimize", group: "general", place: "everywhere", defaults: macDefaults(["mod+m"]), locked: true },
   { id: "window.maximize", label: t("shell.command.maximize"), short: "Maximize", group: "general", place: "everywhere", defaults: none(), locked: true },

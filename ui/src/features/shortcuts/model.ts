@@ -308,6 +308,7 @@ const QUIT_VERB: Record<string, string> = {
   "window.minimize": "minimize",
   "window.maximize": "maximize",
   "system.spotlight": "open Spotlight",
+  "system.screenshot": "take a screenshot",
 };
 
 export type RefusalLike = {

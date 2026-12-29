@@ -216,6 +216,7 @@ export const shell = {
   "shell.command.indentLess": "Outdent",
   "shell.command.indentMore": "Indent",
   "shell.command.spotlight": "Spotlight",
+  "shell.command.screenshot": "Screenshot",
 
   // ── Projects home (00B–00M) ──────────────────────────────────────────────
   "shell.projects.folderMissing": "Folder not found",
