@@ -370,7 +370,11 @@ describe("reader shortcuts from the map", () => {
     expect(state().zoom()).toBe(stepZoom(1, 1));
     state().setZoom(1);
     await resetShortcut("view.zoom-in");
+    state().setZoom(1);
     pressKey(document.body, "mod+=");
+    expect(state().zoom()).toBe(stepZoom(1, 1));
+    // The same menu action right after the key does not zoom a second time.
+    dispatch("view.zoom-in", "menu");
     expect(state().zoom()).toBe(stepZoom(1, 1));
     // Zoom out follows too.
     state().setZoom(1);

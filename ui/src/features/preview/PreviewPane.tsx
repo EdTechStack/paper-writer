@@ -14,6 +14,7 @@ import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
 import { matchCommand, SHORTCUTS } from "~/shell/shortcuts";
+import { dispatch, registerAction } from "~/shell/actions";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
 import { relativeTime } from "~/features/projects/format";
@@ -426,6 +427,17 @@ export function PreviewPane(props: PreviewPaneProps) {
     stopScroll();
   };
 
+  // Zoom actions while this pane shows: one path for keys and the menu (dedupe in actions.ts).
+  createEffect(() => {
+    if (!zoomable()) return;
+    const offs = [
+      registerAction("view.zoom-in", () => zoomBy(1)),
+      registerAction("view.zoom-out", () => zoomBy(-1)),
+      registerAction("view.zoom-reset", () => applyZoom(null)),
+    ];
+    onCleanup(() => offs.forEach((off) => off()));
+  });
+
   const onKeyDown = (e: KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey;
     if (e.altKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -442,9 +454,7 @@ export function PreviewPane(props: PreviewPaneProps) {
     const id = matchCommand(e, "everywhere");
     if (!zoomable() || (id !== "view.zoom-in" && id !== "view.zoom-out" && id !== "view.zoom-reset")) return;
     e.preventDefault();
-    if (id === "view.zoom-in") zoomBy(1);
-    else if (id === "view.zoom-out") zoomBy(-1);
-    else applyZoom(null);
+    dispatch(id, "key");
   };
 
   const onScroll = () => {
