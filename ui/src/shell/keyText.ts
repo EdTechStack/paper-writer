@@ -190,6 +190,23 @@ export type KeyEventLike = Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctr
   isComposing?: boolean;
 };
 
+let layoutKeys = new Map<string, { label: string; shifted: string }>();
+
+/** What each key of the user's keyboard types (from `keyboard_layout()`), for `printedKey`. */
+export function setLayoutKeys(keys: readonly { code: string; label: string; shifted: string }[]) {
+  layoutKeys = new Map(keys.map((k) => [k.code, k]));
+}
+
+/**
+ * `KeyboardEvent.key` with Shift applied. While ⌘ is held the Mac leaves Shift out: ⌘/ on a
+ * German keyboard (⇧7) reports "7". The user's layout says what the key prints with Shift.
+ */
+export function printedKey(e: Pick<KeyboardEvent, "metaKey" | "shiftKey"> & { key?: string; code?: string }): string | undefined {
+  if (!isMac || !e.metaKey || !e.shiftKey || !e.code) return e.key;
+  const known = layoutKeys.get(e.code);
+  return known && known.shifted && e.key === known.label ? known.shifted : e.key;
+}
+
 function printableAsciiSign(ch: string): boolean {
   return ch.length === 1 && /[!-/:-@[-`{-~]/.test(ch);
 }
@@ -224,6 +241,8 @@ export function keyTextOf(e: KeyEventLike): string | null {
     return tokens(key, hasAlt, plain ? false : hasShift);
   };
 
+  const printed = printedKey(e) ?? e.key;
+
   // Named physical keys (arrows, F keys, Space, Enter, Numpad, …) and digits.
   const namedCode = CODE_NAMES[e.code] ? e.code : EVENT_KEY_CODES[e.key];
   if (namedCode) {
@@ -235,19 +254,19 @@ export function keyTextOf(e: KeyEventLike): string | null {
     const digit = digitCode.slice(5);
     // Digits stay physical; off the Mac Alt alone is not AltGr.
     if (!hasShift && (!hasAlt || !isMac)) return tokens(digit, hasAlt, false);
-    if (/^[0-9]$/.test(e.key)) return tokens(e.key);
-    if (printableAsciiSign(e.key)) return tokens(e.key, false, false);
+    if (/^[0-9]$/.test(printed)) return tokens(printed);
+    if (printableAsciiSign(printed)) return tokens(printed, false, false);
     // ⌥ changed the sign on the Mac (⌥⌘1 reports ¡): the digit is the physical key.
     return tokens(digit);
   }
 
-  if (/^[a-zA-Z]$/.test(e.key)) return letter(e.key.toLowerCase());
-  if (/^[0-9]$/.test(e.key)) return tokens(e.key);
-  if (printableAsciiSign(e.key)) return tokens(e.key, false, false);
+  if (/^[a-zA-Z]$/.test(printed)) return letter(printed.toLowerCase());
+  if (/^[0-9]$/.test(printed)) return tokens(printed);
+  if (printableAsciiSign(printed)) return tokens(printed, false, false);
 
   // Non-Latin letters and ⌥-changed letters use the letter of the physical key.
   const letterCode = /^Key([A-Z])$/.exec(e.code)?.[1];
-  if (letterCode && Array.from(e.key).length === 1) return letter(letterCode.toLowerCase());
+  if (letterCode && Array.from(printed).length === 1) return letter(letterCode.toLowerCase());
   return null;
 }
 

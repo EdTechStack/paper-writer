@@ -2,7 +2,7 @@ import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { dispatch, registerAction } from "../actions";
 import { COMMAND_BY_ID, COMMANDS, type Command } from "../keyboardMap";
-import { parseKeyText } from "../keyText";
+import { keyTextOf, parseKeyText, setLayoutKeys } from "../keyText";
 import {
   applyShortcuts,
   changedShortcuts,
@@ -394,6 +394,35 @@ describe("matchCommand", () => {
   });
 });
 
+
+describe("⌘ with Shift: the Mac reports the sign without Shift", () => {
+  const ev = (code: string, key: string, extra: Partial<KeyboardEvent> = {}) =>
+    ({ code, key, metaKey: true, ctrlKey: false, altKey: false, shiftKey: true, ...extra }) as KeyboardEvent;
+  const GERMAN = [
+    { code: "Digit7", label: "7", shifted: "/" },
+    { code: "Comma", label: ",", shifted: ";" },
+    { code: "KeyE", label: "e", shifted: "E" },
+  ];
+  afterEach(() => setLayoutKeys([]));
+
+  it("German: ⌘/ and ⌘; run their command, and the recorder reads the same sign", () => {
+    setLayoutKeys(GERMAN);
+    expect(matchCommand(ev("Digit7", "7"), "editor")).toBe("editor.comment");
+    expect(keyTextOf(ev("Digit7", "7"))).toBe("mod+/");
+    // ⌘; is ⇧⌘, here: it must not open Settings (⌘,).
+    expect(matchCommand(ev("Comma", ","), "editor")).toBe("editor.spelling");
+    expect(matchCommand(ev("Comma", ",", { shiftKey: false }), "editor")).toBe("settings.open");
+    expect(matchCommand(ev("Digit7", "7", { shiftKey: false }), "everywhere")).toBe("go.history");
+    expect(keyTextOf(ev("KeyE", "e"))).toBe("mod+shift+e");
+  });
+
+  it("keeps the event's sign when the layout is unknown, old, or Shift is already in it", () => {
+    expect(keyTextOf(ev("Digit7", "/"))).toBe("mod+/");
+    setLayoutKeys(GERMAN);
+    expect(keyTextOf(ev("Digit7", "/"))).toBe("mod+/");
+    expect(keyTextOf(ev("Comma", "<"))).toBe("mod+<");
+  });
+});
 
 describe("letters follow the printed sign, physical code only when no Latin letter", () => {
   const ev = (code: string, key: string, extra: Partial<KeyboardEvent> = {}) =>

@@ -10,7 +10,7 @@ import { toast } from "~/components/Toast";
 import { cx } from "~/components/lib/overlay";
 import { Filter } from "~/design/icons";
 import { t, tn } from "~/i18n";
-import { call, commands, type KeyboardLayout, type Result } from "~/ipc/client";
+import { type KeyboardLayout, type Result } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
 import { announce } from "~/shell/LiveRegion";
 import { SRow } from "~/features/settings";
@@ -28,6 +28,7 @@ import {
   setShortcut,
   usedByAll,
   SHORTCUTS,
+  refreshKeyboardLayout,
 } from "~/shell/shortcuts";
 import { Keyboard } from "./Keyboard";
 import { KeyPopover } from "./KeyPopover";
@@ -184,7 +185,7 @@ function ShortcutsEditor() {
     onCleanup(onShortcutChange(() => setRevision((v) => v + 1)));
 
     const loadLayout = async () => {
-      const r = await call(commands.keyboardLayout());
+      const r = await refreshKeyboardLayout();
       if (r.ok) setLayout(r.data);
       else if (!layout()) setLayout(FALLBACK_LAYOUT);
       setLoaded(true);

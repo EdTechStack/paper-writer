@@ -393,7 +393,10 @@ fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), Stri
                 return Err("CGEvent creation failed".into());
             }
             CGEventSetFlags(cg, flags.bits() as u64);
-            if !chars.is_empty() {
+            // With a modifier the layout itself gives the characters: a menu ignores or mixes up
+            // key equivalents (⌘E for ⇧⌘E) when they are set by hand.
+            let typed = !flags.intersects(NSEventModifierFlags::Command | NSEventModifierFlags::Control);
+            if typed && !chars.is_empty() {
                 let utf16: Vec<u16> = chars.encode_utf16().collect();
                 CGEventKeyboardSetUnicodeString(cg, utf16.len(), utf16.as_ptr());
             }

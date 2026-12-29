@@ -4,7 +4,7 @@
  * store so every label follows a change at once.
  */
 import { createStore, produce } from "solid-js/store";
-import { call, commands, events, type Result } from "~/ipc/client";
+import { call, commands, events, type KeyboardLayout, type Result } from "~/ipc/client";
 import type { AppError } from "~/ipc/client";
 import { isMac, platform, type Platform } from "~/lib/platform";
 import {
@@ -18,7 +18,7 @@ import {
   type Command,
   type CommandPlace,
 } from "./keyboardMap";
-import { normalizeKeyText, parseKeyText, writeKeyText } from "./keyText";
+import { normalizeKeyText, parseKeyText, printedKey, setLayoutKeys, writeKeyText } from "./keyText";
 
 type ParsedCombo = NonNullable<ReturnType<typeof parseKeyText>>;
 type Effective = {
@@ -377,6 +377,13 @@ export async function refreshShortcutsFromIpc(): Promise<Result<Record<string, s
   return r;
 }
 
+/** Ask the system what the user's keys print; the matcher needs it for signs typed with Shift. */
+export async function refreshKeyboardLayout(): Promise<Result<KeyboardLayout>> {
+  const r = await safeCall(() => commands.keyboardLayout());
+  if (r.ok) setLayoutKeys(r.data.keys);
+  return r;
+}
+
 let eventsInstalled = false;
 export function installShortcutEvents() {
   if (eventsInstalled || !hasTauri()) return;
@@ -389,6 +396,9 @@ export function installShortcutEvents() {
 if (hasTauri()) {
   installShortcutEvents();
   void refreshShortcutsFromIpc();
+  void refreshKeyboardLayout();
+  // The layout can change while another app is in front.
+  window.addEventListener("focus", () => void refreshKeyboardLayout());
 }
 
 // ── Change API ───────────────────────────────────────────────────────────────
@@ -615,7 +625,8 @@ type KeyLike = Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "shiftKey" |
 };
 
 function producedChar(e: KeyLike): string | undefined {
-  return e.key && e.key.length === 1 ? e.key.toLowerCase() : undefined;
+  const key = printedKey(e);
+  return key && key.length === 1 ? key.toLowerCase() : undefined;
 }
 
 /** AltGr types a character; Windows may report it as Ctrl+Alt. Never a shortcut. */
