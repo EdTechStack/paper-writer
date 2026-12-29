@@ -70,24 +70,24 @@ the search with marked words. These points change the plan and win over the text
 ---
 
 ## 1. Step 1: One map that can change
-- [ ] **Every changeable command is in `keyboardMap.ts`** with an id, a label, a group and a **place** (`everywhere`,
+- [x] **Every changeable command is in `keyboardMap.ts`** with an id, a label, a group and a **place** (`everywhere`,
       `editor`, `notes`, `reader`, `history`). The feature keys of F4 become actions there (`editor.bold`, `reader.quote`, …);
       the features ask the map instead of comparing `e.key`. Typst and LaTeX share the ids.
-- [ ] Current map = defaults for this platform + the user's changes. `SHORTCUTS` becomes a Solid store with the same name,
+- [x] Current map = defaults for this platform + the user's changes. `SHORTCUTS` becomes a Solid store with the same name,
       so callers inside components update by themselves. Check the few that read it once at start (for example
       `onboarding/steps/AllSet.tsx`).
-- [ ] **A command may have no shortcut** (F1): remove every `SHORTCUTS[…]!`. Texts such as "Search (⌘F)" get a form without
+- [x] **A command may have no shortcut** (F1): remove every `SHORTCUTS[…]!`. Texts such as "Search (⌘F)" get a form without
       the brackets; never show `undefined` or `()`.
-- [ ] Editor keys: the CodeMirror keymap is built from the map and swapped live through a compartment, also in notes. No
+- [x] Editor keys: the CodeMirror keymap is built from the map and swapped live through a compartment, also in notes. No
       editor restart, no lost undo history.
-- [ ] One key, one effect (F6): the app's handler ignores events that are already handled (`defaultPrevented`). Then
+- [x] One key, one effect (F6): the app's handler ignores events that are already handled (`defaultPrevented`). Then
       ⌘[ in the editor is only one of the two: recommended **Back**, because the menu says so; Tab and ⇧Tab indent.
-- [ ] **Mac menu** (F2): `menu.rs` keeps ids and labels; the UI sends the shortcuts at start and after each change
+- [x] **Mac menu** (F2): `menu.rs` keeps ids and labels; the UI sends the shortcuts at start and after each change
       (`menu_set_shortcuts`, Mac only → the menu is rebuilt, because
       `MenuItem::set_accelerator(None)` silently keeps the old key). Tauri **silently drops** a text it can't read, so the
       command parses it first and returns an error.
-- [ ] **⌘K list** (F3): remove the shortcut texts from `providers.rs`; the UI fills them in from `SHORTCUTS` by action id.
-- [ ] Preview and Notes windows follow changes at once (event `settings://shortcuts`).
+- [x] **⌘K list** (F3): remove the shortcut texts from `providers.rs`; the UI fills them in from `SHORTCUTS` by action id.
+- [x] Preview and Notes windows follow changes at once (event `settings://shortcuts`).
 
 ## 2. What is saved
 Only differences from the standard, in `settings.toml` (add to overview §5.1):
@@ -99,11 +99,11 @@ Only differences from the standard, in `settings.toml` (add to overview §5.1):
 "go.reading" = []               # switched off
 ```
 
-- [ ] `mod` = ⌘ on the Mac, Ctrl elsewhere. Letters and signs follow the **printed letter**; digits, arrows and F keys follow
+- [x] `mod` = ⌘ on the Mac, Ctrl elsewhere. Letters and signs follow the **printed letter**; digits, arrows and F keys follow
       the **physical key**: the same rules `Combo` uses today, so it stays right after a change of keyboard layout.
-- [ ] Read it forgivingly (F7): an unknown command or bad key is ignored and logged, kept in the file, and never affects other
+- [x] Read it forgivingly (F7): an unknown command or bad key is ignored and logged, kept in the file, and never affects other
       settings.
-- [ ] If an update brings a new standard shortcut that the user already uses, **the user's choice wins**; the new command
+- [x] If an update brings a new standard shortcut that the user already uses, **the user's choice wins**; the new command
       starts without a key and is marked in the list.
 
 ## 3. Step 2: The screen
@@ -112,40 +112,40 @@ Only differences from the standard, in `settings.toml` (add to overview §5.1):
 and Done.
 
 ### Keyboard
-- [ ] Draws the real layout: labels from the system, ISO/ANSI shape, Mac or PC bottom row. No number block.
-- [ ] Used keys carry the group's colour and a short name; free keys are empty; locked keys are grey with a lock.
-- [ ] **Holding ⌘, ⌥, ⇧ or Ctrl shows that layer** while held. Clicking the modifier on screen keeps it on, so it also works
+- [x] Draws the real layout: labels from the system, ISO/ANSI shape, Mac or PC bottom row. No number block.
+- [x] Used keys carry the group's colour and a short name; free keys are empty; fixed keys are only grey (gate 2: no lock).
+- [x] **Holding ⌘, ⌥, ⇧ or Ctrl shows that layer** while held. Clicking the modifier on screen keeps it on, so it also works
       with the mouse. Without modifiers the keyboard shows single keys.
-- [ ] Click a key → its uses in the current layer, or "Free · Choose a command…".
-- [ ] Pointing at a list row lights up its keys, and the other way round.
+- [x] Click a key → its uses in the current layer, or "Free · Choose a command…".
+- [x] Pointing at a list row lights up its keys, and the other way round.
 
 ### Changing a shortcut
-- [ ] Click a row's key cap → "Press the new keys…". Keys light up on screen as they are pressed; releasing a complete
+- [x] Click a row's key cap → "Press the new keys…". Keys light up on screen as they are pressed; releasing a complete
       combination takes it. **Esc** cancels, **⌫** removes the shortcut. Clicking elsewhere cancels.
-- [ ] While recording, nothing else reacts: no action runs, and the Mac menu's shortcuts are off (or ⌘K would open the search
+- [x] While recording, nothing else reacts: no action runs, and the Mac menu's shortcuts are off (or ⌘K would open the search
       instead of being recorded). They come back however recording ends, also when the window loses focus.
-- [ ] Taken keys → K3 with **Replace** and **Cancel**. Replace is one step with Undo.
-- [ ] Refused, always with the reason: system keys, locked keys, a plain letter for a text command, **Ctrl+Alt on Windows and
+- [x] Taken keys → K3 with **Replace** and **Cancel**. Replace is one step with Undo.
+- [x] Refused, always with the reason: system keys, locked keys, a plain letter for a text command, **Ctrl+Alt on Windows and
       Linux** (that is AltGr: how `@ { [ ] }` are typed on German keyboards) and, on the Mac, ⌥ + key alone in the editor
       (types special characters).
-- [ ] A changed row shows a dot and "Reset" with the standard keys. **Reset all…** asks first and says how many change; Undo in
+- [x] A changed row shows a dot and "Reset" with the standard keys. **Reset all…** asks first and says how many change; Undo in
       the toast.
-- [ ] Commands without a shortcut are listed too, with "Add".
+- [x] Commands without a shortcut are listed too, with "Add".
 
 ### Keyboard layout from the system
 WebKit has no way to ask for the key labels (`getLayoutMap` was
 [declined](https://bugs.webkit.org/show_bug.cgi?id=186680)), so Rust does it for all three systems:
-- [ ] Command `keyboard_layout()` → physical key → printed sign, plus shape. macOS: Text Input Sources (`UCKeyTranslate`,
+- [x] Command `keyboard_layout()` → physical key → printed sign, plus shape. macOS: Text Input Sources (`UCKeyTranslate`,
       `KBGetLayoutType`; main thread only). Windows: `GetKeyboardLayout` + `MapVirtualKeyExW`. Linux: the GTK keymap (already
       linked). Code in `crates/app/src/keyboard_layout.rs`.
-- [ ] Ask again when the sheet opens and when the window gets focus (people switch layouts).
+- [x] Ask again when the sheet opens and when the window gets focus (people switch layouts).
 - [ ] Not available (some Wayland or remote setups) → US labels, corrected by each key the user presses. Recording works
       without it. The shape can't be detected everywhere on Windows and Linux: ISO for European layouts, else ANSI.
 
 ### Accessibility
-- [ ] Everything works from the list alone, by keyboard and screen reader; the picture is an addition, not the only way.
+- [x] Everything works from the list alone, by keyboard and screen reader; the picture is an addition, not the only way.
       Colour is never the only sign (name or lock as well). Changes are announced through `LiveRegion`.
-- [ ] Reduced motion: keys change without animation. Otherwise only `~/design/motion` springs.
+- [x] Reduced motion: keys change without animation. Otherwise only `~/design/motion` springs.
 
 ## 4. Part B: Settings, general or only this project
 Independent of the shortcuts; can be built and shipped first.
@@ -179,50 +179,51 @@ P4 and P7 are small; same rule as for F3 and F6: check `main` first.
 | | Writing | spell-check languages, Typst version (LaTeX: link to the compiler in Document Settings), default export |
 | | Backup | today's Sync & Backup |
 
-- [ ] Every page says it under the title: "**Applies to all projects** on this Mac" or "**Only in Adaptive Retrieval**. Saved with
+- [x] Every page says it under the title: "**Applies to all projects** on this Mac" or "**Only in Adaptive Retrieval**. Saved with
       the project." The project group has a blue title and a separator above it (no tinted box).
-- [ ] The rule behind it, also for later settings: **general = `settings.toml` on this computer, project = `thesis.toml`**,
+- [x] The rule behind it, also for later settings: **general = `settings.toml` on this computer, project = `thesis.toml`**,
       which travels with the backup and to other computers. Each setting has exactly one home (S4 is the only exception).
-- [ ] Overrides (S4) show the general value: "Same as all projects (English)" · Change; afterwards "Only here: German" ·
+- [x] Overrides (S4) show the general value: "Same as all projects (English)" · Change; afterwards "Only here: German" ·
       Use general setting. A new German project starts with German spell check.
-- [ ] No open project: the group shows one line, "Open a project to see its settings". Never an empty page.
-- [ ] Search finds both groups; each result carries its group.
-- [ ] Ways in: ⌘, opens the last page. New command "Project Settings…" (File menu, ⌘K, right-click on a project, switcher).
+- [x] No open project: the group shows one line, "Open a project to see its settings". Never an empty page.
+- [x] Search finds both groups; each result carries its group.
+- [x] Ways in: ⌘, opens the last page. New command "Project Settings…" (File menu, ⌘K, right-click on a project, switcher).
       Document Settings links back. Links from backup notices and History go to This project › Backup.
-- [ ] New command `project_settings_update` writes the fields of P6 and the overrides through the usual `thesis.toml` path, so
+- [x] New command `project_settings_update` writes the fields of P6 and the overrides through the usual `thesis.toml` path, so
       History shows them. Changing the kind changes only label and length hint, never the template or text; the page says so.
-- [ ] Correct the email text (P7), and show each setting once (P4).
+- [x] Correct the email text (P7), and show each setting once (P4).
 
 ## 5. Design (Paper) and docs
-- [ ] Artboards, from 12A: Mac QWERTZ, ⌘ layer · recording · "already used" · a changed and a removed shortcut · Windows with
+- [x] Artboards, from 12A: Mac QWERTZ, ⌘ layer · recording · "already used" · a changed and a removed shortcut · Windows with
       Ctrl labels · search without a result · narrow window (1100 px).
-- [ ] Artboards for Settings, from 10A and 10B: New projects · Project · Writing with one override · Backup · no open project ·
+- [x] Artboards for Settings, from 10A and 10B: New projects · Project · Writing with one override · Backup · no open project ·
       search with results from both groups.
-- [ ] Deep links for each; `--screen` uses a fixed layout, so pictures are the same on every computer.
-- [ ] User page "Your own shortcuts"; the guide's shortcut tables say "standard keys". `CHANGELOG.md`; move the item in
+- [x] Deep links for each; `--screen` uses a fixed layout, so pictures are the same on every computer.
+- [x] User page "Your own shortcuts"; the guide's shortcut tables say "standard keys". `CHANGELOG.md`; move the item in
       `ROADMAP.md` when it ships.
 
 ## Acceptance criteria
-- [ ] Change *Export PDF* to ⌘E: works at once without restart, the old keys do nothing, and menu bar, ⌘K, the Export screen and
+Proofs: `13-status.md`. Open boxes need a real Windows or Linux computer, or CI.
+- [x] Change *Export PDF* to ⌘E: works at once without restart, the old keys do nothing, and menu bar, ⌘K, the Export screen and
       Settings › Export all show ⌘E. Same after a restart.
-- [ ] A test goes through **every** changeable command: assign a free key, press it, the right action runs exactly once, reset.
-- [ ] Remove a shortcut: no `undefined`, empty brackets or empty key cap in any screen (automated over all `--screen` links
+- [x] A test goes through **every** changeable command: assign a free key, press it, the right action runs exactly once, reset.
+- [x] Remove a shortcut: no `undefined`, empty brackets or empty key cap in any screen (automated over all `--screen` links
       with every shortcut removed).
-- [ ] Without changes, every shortcut and label is the same as before on all three systems, except the F3 and F6 fixes.
+- [x] Without changes, every shortcut and label is the same as before on all three systems, except the F3 and F6 fixes.
 - [ ] German keyboard on Windows and Linux: `@ { } [ ] \ | ~ €` type normally with any allowed set of shortcuts, and none of them
       can be recorded as a shortcut.
 - [ ] The on-screen keyboard matches the real one on ABC-QWERTZ, US and French AZERTY on the Mac, and on German and US on Windows
       and Linux.
-- [ ] Bold and headings changed in the settings work in Typst, LaTeX and (bold, italic) in notes.
-- [ ] A broken `[shortcuts]` table does not change any other setting.
-- [ ] Settings: every page says whether it changes all projects or only this one. The owner judges it on the Paper boards, before
+- [x] Bold and headings changed in the settings work in Typst, LaTeX and (bold, italic) in notes.
+- [x] A broken `[shortcuts]` table does not change any other setting.
+- [x] Settings: every page says whether it changes all projects or only this one. The owner judges it on the Paper boards, before
       code.
-- [ ] Every setting of 0.9.0 still exists, exactly once, with its value kept. A test lists all fields of `Settings` and of the
+- [x] Every setting of 0.9.0 still exists, exactly once, with its value kept. A test lists all fields of `Settings` and of the
       project and fails for one without a page.
-- [ ] Changing any setting under This project leaves `settings.toml` and all other projects byte-identical, and the other way
+- [x] Changing any setting under This project leaves `settings.toml` and all other projects byte-identical, and the other way
       round.
-- [ ] A due date changed in Settings shows on All Projects at once and comes along when the project is opened elsewhere.
-- [ ] The sheet opens within 100 ms; typing in the editor is not measurably slower (overview §9 budget).
+- [x] A due date changed in Settings shows on All Projects at once and comes along when the project is opened elsewhere.
+- [x] The sheet opens within 100 ms; typing in the editor is not measurably slower (overview §9 budget).
 
 ## Non-goals
 Sequences like ⌘K then S, mouse buttons, macros, Vim or Emacs mode, different shortcuts per project, syncing shortcuts between

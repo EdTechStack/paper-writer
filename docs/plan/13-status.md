@@ -4,8 +4,32 @@ Lead branch: `tel-aviv/issue-13-orchestration` (workspace `tel-aviv`). Brief: `1
 Designs: `tel-aviv/.context/13/design`.
 
 ## Phase
-Gate 1 passed (2026-12-26). Recording ⌘K and ⌘S is proved in the real app (brief, "Proved in the real app"). Gate 2 passed (2026-12-27): the owner approved 20A–20M; Navigation keys are teal, "Writing language" moves to New projects.
-`main` with 0.10.0 is merged in, the contract is committed. Waves 1 and 2 are merged; wave 3 (`finish`) runs.
+Gates 1 (2026-12-26) and 2 (2026-12-27) passed. All slices and three rounds of `finish` are merged. Reviewed and proved on the Mac
+(2026-12-29); handed to the owner. Nothing is pushed: push, CI and pull request wait for the owner's word.
+
+## Proofs (Mac, 2026-12-29, lead `12a9f4f`)
+| What | Result |
+|---|---|
+| Rust | fmt, clippy, 1142 tests pass (5 ignored), bindings unchanged |
+| UI | typecheck, lint (0 errors), 1261 tests, bundle 0.88 MB of 1.20 MB |
+| Every changeable command with real key presses (new key, old key, reset) | 69 of 69 |
+| ⌘W in Preview, Notes, About, Acknowledgements; with an own key | each closes alone, the main window stays |
+| ⌘E for Export PDF, restart | works, menu and labels follow |
+| All screens without any shortcut | 159 screens, no hole |
+| Pictures against `main` | 143 taken; only wanted differences (or time, version, path) |
+| Boards 20A–20M, release-like build | match; 8 of 8 bundled screens |
+| Speed | Settings 34 ms, shortcuts page 65 ms (budget 100); key handler 0.23 µs (`main` 0.38 µs) |
+| Windows code on the Mac (`cargo xwin clippy`) | passes (before the last, Mac-only Rust change) |
+
+## Open
+- Linux tests and pictures, real Windows and Linux keyboards: need CI (or Docker for Linux).
+- US and AZERTY on the Mac: only by tests with their layouts; ABC-QWERTZ was tried for real.
+- When the system can't name the layout, the picture shows US labels; it does not learn from pressed keys yet.
+- Old, not from this issue: `03M` never reaches "Installing…" in its picture, also on `main`.
+
+## Found late
+While ⌘ is held, WebKit leaves Shift out of `event.key`: ⌘/ on a German keyboard arrives as "7". `printedKey()` (`keyText.ts`) puts
+it right from the system's layout. The same bug is in 0.10.0.
 
 ## Baseline
 `.context/13/baseline`: 136 of 138 screens of `main`. `03E-tex` and `03M` timed out while the Mac was busy: take them again before the review.
@@ -33,7 +57,7 @@ Worker rules without push: `.context/13/skill/scripts/{launch.sh,sup.py}`, never
 | feature-keys | 2 | 1544 | `ses_d475eaaf9ffedWBnciKMKWtg2f` | merged (2026-12-27) |
 | settings-ui | 2 | 1545 | `ses_d476b7ec1ffe5QA3WCO3rP6ds4` | merged (2026-12-28) |
 | keyboard-ui | 2 | 1546 | `ses_d4736488affeJDeywETF7BPFQy` | merged (2026-12-28) |
-| finish | 3 | 1547 | (log) | merged twice (5e516e5); round 3: 11 findings of the second review |
+| finish | 3 | 1547 | (log) | merged (2026-12-29), three rounds |
 
 ## Notes for later slices
 - `settings-ui`: New Project ignores `GeneralSettings.new_project_engine` and `new_project_backup` today (`NewProjectSheet` has them fixed); the page
