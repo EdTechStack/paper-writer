@@ -123,7 +123,8 @@ fn check_written_settings(project: &tw_core::project::Project, template: &str, h
         assert!(config.contains("citation-style: \"apa\""), "{template}");
         assert!(config.contains("body-size: 12"), "{template}");
         assert!(config.contains("body-font: \""), "{template}");
-        assert!(config.contains("list-of-figures: true"), "{template}");
+        // A blank page has no document parts.
+        assert_eq!(config.contains("list-of-figures: true"), template != "typst-blank", "{template}");
     }
 }
 
