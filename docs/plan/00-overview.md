@@ -48,7 +48,7 @@ The design encodes a lot of product behavior. This is the distilled feature list
 App
 ├── Launch screen (quote + loader)                                    [00A]
 ├── Onboarding (8 steps, first run only)                              [11A–11G]
-├── Projects home  (All Projects / Theses / Papers & Reports /        [00B, 00C, 00D, 00E]
+├── Projects home  (All Projects / Theses / Papers & Reports /        [00B, 00D, 00E, 18F–18M]
 │                   Archive / All Papers / All Notes / Templates)
 └── Project workspace (sidebar is per project)
     ├── RESEARCH
@@ -80,7 +80,7 @@ The sidebar's lower section is **contextual**: Research views (Library/Reading/N
 | App Icon: Liquid Glass | 1 (dropped 2026-12-05; replaced by the `@_` icons on page "Icon", Issue 6c) | | 03A Write | 2 |
 | 00A Launch | 1 | | 03B Write: Notes beside the text | 3 |
 | 00B Projects | 1 | | 03C Preview window | 2, 2b |
-| 00C New Thesis: Sheet | 1 | | 03D Notes window | 3 |
+| 00C New Thesis: Sheet | 1 (replaced by the New Project steps 18F–18M, Issue 11) | | 03D Notes window | 3 |
 | 00D Templates | 1 | | 03E Write: Compile error | 2 |
 | 00E Project switcher | 1 | | 04A Document Settings | 2, 2b |
 | 00F Search: ⌘K palette | 3 (shell in 1) | | 05A History | 4 |
@@ -120,7 +120,7 @@ The first-party university template is the **unofficial** University of Münster
 | 11B About you | University "Technical University of Munich", chip "✓ TU Munich template available", field "Informatics" | "University of Münster", chip "✓ Münster template available", field "Computer Science" |
 | 11D Setting up Typst | "TU Munich template · Title page, margins and fonts set up for you" | "Münster thesis template · Title page, margins and fonts set up for you" |
 | 11G All set | "Template · TU Munich thesis" | "Template · Münster thesis (unofficial)" |
-| 00C New project sheet | Template "TU Munich" | "Uni Münster" |
+| 00C New project sheet (now 18I, Issue 11) | Template "TU Munich" | "Uni Münster" |
 | 00D Templates | "TU Munich — Master's Thesis" (Default), "TU Munich — Bachelor's Thesis" (University) | "Uni Münster: Master's Thesis" (Default), "Uni Münster: Bachelor's Thesis" (University), plus "Uni Münster: Exposé" (University). Each has a small "Unofficial" pill and a "by Florian Bohlken · MIT" credit line in the template detail. |
 | 04A Document Settings | "Template: TU Munich", University "Technical University of Munich", Degree "M.Sc. Informatics", title page in Libertinus Serif | "Template: Uni Münster", University "University of Münster" (fixed by the template), Degree "Master of Science", title page as rendered by the Münster template (New Computer Modern / NCM Sans, centered logo) |
 | Demo profile / seed | Lena Hoffmann · TU Munich · Informatics | Lena Hoffmann · University of Münster · Computer Science |
@@ -671,7 +671,7 @@ Icons: copy the exact SVG paths from Paper into `ui/src/design/icons/*.tsx` (16�
 
 > Issue 6 removes every LaTeX use of this pattern. The component prop (`comingSoon`) stays for future features.
 
-Disabled element at **45% opacity**, `cursor: default`, no hover, plus a pill: Geist Mono 10px uppercase +0.06em, text `--c-text-3`, bg `#0000000B`, radius 999, padding 2×7, label **COMING SOON**. Tooltip: "LaTeX support is on the way. Typst works today." Applies to: onboarding 11C (LaTeX + Both cards), New Project sheet radio, LaTeX templates in 00D (ACL, IEEE), "Import from Overleaf", any LaTeX badge on a project card (opening a LaTeX project shows an inline banner instead of the editor). Use `--c-text-3` text and skip the accent color on disabled items.
+Disabled element at **45% opacity**, `cursor: default`, no hover, plus a pill: Geist Mono 10px uppercase +0.06em, text `--c-text-3`, bg `#0000000B`, radius 999, padding 2×7, label **COMING SOON**. Tooltip: "LaTeX support is on the way. Typst works today." Applies to: onboarding 11C (LaTeX + Both cards), New Project engine card (18H), LaTeX templates in 00D (ACL, IEEE), "Import from Overleaf", any LaTeX badge on a project card (opening a LaTeX project shows an inline banner instead of the editor). Use `--c-text-3` text and skip the accent color on disabled items.
 
 ---
 

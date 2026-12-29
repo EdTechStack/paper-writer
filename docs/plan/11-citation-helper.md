@@ -49,7 +49,9 @@ G1 and G2 are bugs in the released 0.9.0. The owner has small fixes done separat
 
 ## Owner decisions (recommendation first)
 **Decided 2026-12-26:** C4 (⌘V pastes the quote with its citation) and N1 (New Project fills the window), both as recommended.
-The others are confirmed at gate 1.
+All others were confirmed as recommended at gate 1 (2026-12-26). Field hints (C9): APA for psychology, education, social sciences and business;
+IEEE for computer science and engineering; MLA for languages and literature; Chicago notes for history, art history and theology; no hint
+for any other field.
 
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
@@ -65,9 +67,13 @@ The others are confirmed at gate 1.
 | N1 | What does New Project look like? | **The whole window, like onboarding:** question on the left, live page on the right, dots, Back. It replaces the 680 px sheet. | A bigger sheet is less change, but too narrow for question and page side by side. |
 | N2 | How do experienced users stay fast? | Every step is already answered. **⌘↩ creates the project from any step** once there is a title. | Without this, a sixth project would be annoying. |
 | N3 | What does it ask? | **Six steps** (§8). Things that depend on the template (student ID, supervisors) stay in Document Settings. | More steps feel like a form. Anything left out can be changed later. |
-| N4 | Is the page on the right real? | **Real for Typst** when the engine and template are installed. Otherwise, and for LaTeX, the ready-made template picture. | LaTeX takes seconds per change and may still be downloading. |
+| N4 | Is the page on the right real? | **Real** when the engine and template are installed (LaTeX a few seconds later). Otherwise the ready-made sample document. | LaTeX takes seconds per change and may still be downloading. |
 
 ---
+
+**Changed at gate 2 (2026-12-27), these win over the text below:** the picker shows name and one grey example beside a full-height page; no
+style button in Citations; printed pages are found automatically and never typed; New Project has seven steps (template alone, then fonts,
+size and parts); own fonts and sizes. Details: `11-agent-brief.md`.
 
 ## 1. Step 1: Repair what is there (can ship alone)
 - [ ] **One function decides what gets inserted.** `cite`, `quote`, the ⌘↩ picker, drag from Highlights and paste all
@@ -199,7 +205,7 @@ Münster · APA"); clicking an entry jumps to its step. The page uses sample tex
 | 1 | What are you writing? | Master's, bachelor's, PhD, paper, seminar report, exposé (and Blank from Issue 12) | One card each: small picture of the pages, usual length, what is inside ("Title page, abstract, chapters, declaration") |
 | 2 | What is it about? | Working title, language, due date, page limit (optional) | The title appears on the page as you type. German changes the headings to "Inhaltsverzeichnis", "Einleitung" |
 | 3 | How do you want to write? | Typst, LaTeX | The **same sentence as source** in both, the same page beside it. "Can't be changed later" |
-| 4 | How should it look? | Template (pictures), font and size, parts such as list of figures or declaration | The page changes with each click; switched-on parts appear as small pages |
+| 4 | How should it look? | Template (pictures), font and size, parts such as list of figures or declaration | The page changes with each click; a switched-on part comes into view |
 | 5 | How do you cite? | Style picker from §7 | Sentence and list in that style. Left out when the template sets the style |
 | 6 | Where is it kept? | Folder, backup to GitHub | What is private, what is backed up, and that history is always on |
 

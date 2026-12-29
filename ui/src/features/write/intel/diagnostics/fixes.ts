@@ -10,6 +10,7 @@
  *   (Issue 3: `library.tsx` opens the Add Paper sheet with the key prefilled).
  */
 import type { EditorView } from "@codemirror/view";
+import { toast } from "~/components";
 import { call, commands, type FileEdit, type FixAction, type QuickFix } from "~/ipc/client";
 import { loadSettings } from "~/features/settings/store";
 import { manuscriptApi } from "../../manuscriptApi";
@@ -203,6 +204,15 @@ async function performAction(projectId: string, action: FixAction, host?: FixHos
         flash: true,
       });
       return;
+    case "install-package": {
+      const r = await call(commands.latexInstallPackage(projectId, action.package));
+      if (!r.ok) {
+        toast.show({ title: `Couldn't install ${action.package}`, meta: r.error.message, tone: "error" });
+        return;
+      }
+      await call(commands.engineCompile(projectId));
+      return;
+    }
   }
 }
 

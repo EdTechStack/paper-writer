@@ -64,6 +64,43 @@ describe("Citations toolbar (05a)", () => {
     expect(screen.getByRole("button", { name: "Filter & sort" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("copies cite keys with no chapters using the main file, inside the click", async () => {
+    const paths: string[] = [];
+    mockCommands({
+      citations_list: () => PAGE,
+      citations_detail: () => null,
+      outline_get: () => ({ chapters: [], total_words: 0, parts_before: [], parts_after: [], top_level: 1 }),
+      citations_context: (args) => {
+        paths.push(args.path as string);
+        return {
+          syntax: "latex",
+          bib_package: "none",
+          csquotes: false,
+          style: "plain",
+          page_wording: "labelled",
+          language: "en",
+        };
+      },
+    });
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    render(() => (
+      <>
+        <CitationsView route={route} />
+        <Toolbar />
+      </>
+    ));
+    await screen.findAllByText("Paper 0");
+    await waitFor(() => expect(paths).toContain(""));
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.click(screen.getByRole("button", { name: "Select mode" }));
+    fireEvent.click(screen.getAllByText("Paper 0")[0]!);
+    const copy = await screen.findByRole("button", { name: /Copy cite keys/ });
+    fireEvent.click(copy);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("\\cite{paper0}");
+    vi.unstubAllGlobals();
+  });
+
   it("Select is an icon button", async () => {
     render(() => (
       <>

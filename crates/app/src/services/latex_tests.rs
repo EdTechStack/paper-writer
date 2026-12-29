@@ -26,6 +26,18 @@ fn demo() -> Demo {
     Demo { _tmp: tmp, state, thesis }
 }
 
+/// A managed LaTeX that has every package, for tests that only edit text: CI has no TeX Live.
+/// `tlmgr info … <package>` answers with its own arguments, so the name is always in the answer.
+/// (A link to `echo`, not a script: Linux refuses to start a file another thread just wrote.)
+pub(crate) fn install_stand_in_tex(state: &AppState) {
+    let root = state.components.components_dir().join("tex").join(PINNED_VERSION.trim_start_matches("tex-"));
+    let bin = fake_tex(&root);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("/bin/echo", bin.join("tlmgr")).unwrap();
+    #[cfg(windows)]
+    std::fs::write(bin.join("tlmgr.bat"), "@echo %*\r\n").unwrap();
+}
+
 fn fake_tex(root: &std::path::Path) -> PathBuf {
     let arch = if cfg!(windows) {
         "windows"
@@ -113,4 +125,30 @@ async fn reveal_log_reports_a_missing_build() {
     let err = reveal_log(&d.state, d.thesis).await.unwrap_err();
     assert_eq!(err.kind, tw_core::ErrorKind::NotFound);
     assert!(err.message.contains("build log"));
+}
+
+#[test]
+fn tlmgr_network_errors_are_offline() {
+    for detail in [
+        "TLDownload::download_file: download of https://mirror.ctan.org failed: Could not resolve host: mirror.ctan.org",
+        "tlmgr install biblatex-apa failed: curl: (6) Could not resolve host: mirror.ctan.org",
+        "Cannot connect to mirror.ctan.org: Network is unreachable",
+        "Connection timed out while downloading package",
+    ] {
+        assert!(tlmgr_error_is_offline(detail, false), "{detail}");
+    }
+    assert!(!tlmgr_error_is_offline("tlmgr install biblatex-apa failed: permission denied", false));
+}
+
+#[test]
+fn own_tex_distro_install_message_uses_apt_dnf_hint() {
+    let message = own_tex_install_message("biblatex-apa", true);
+    // One command on a computer with apt or dnf, both elsewhere.
+    let commands = ["sudo apt install texlive-bibtex-extra", "sudo dnf install texlive-biblatex-apa"];
+    match latex_host::dist::distro_command("biblatex-apa") {
+        Some(command) => assert!(commands.contains(&command.as_str()) && message.ends_with(&command), "{message}"),
+        None => assert!(commands.iter().all(|c| message.contains(c)), "{message}"),
+    }
+    assert!(!message.contains("tlmgr install"), "{message}");
+    assert!(own_tex_install_message("biblatex-apa", false).contains("tlmgr install biblatex-apa"));
 }

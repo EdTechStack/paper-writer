@@ -415,20 +415,16 @@ pub struct UsageChip {
     pub broken: bool,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "kebab-case")]
-pub enum CiteStyle {
-    #[default]
-    Ieee,
-    Apa,
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct CitationDetail {
     pub row: CitationRow,
     pub authors: Vec<Author>,
-    /// IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in `style`.
+    /// IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in the document's style.
     pub formatted: Vec<StyledRun>,
+    /// The document's citation style id (`apa`, `chicago-author-date`, `styles/own.csl`).
+    pub style: String,
+    /// Style name shown in the inspector (unknown ids as they are).
+    pub style_name: String,
     /// USED IN: manuscript places + notes that cite it.
     pub used_in: Vec<UsageDto>,
     pub notes: Vec<NoteRef>,

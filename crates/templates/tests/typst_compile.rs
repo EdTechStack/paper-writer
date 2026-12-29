@@ -1,8 +1,6 @@
 //! Scaffold → compile the built-in Blank Typst template with the real engine
 //! (Issue 12 §4). Skips with a printed reason when `TW_ENGINE_BIN` is not set.
-//!
-//! `TW_WRITE_PREVIEWS=1 cargo test -p templates --test typst_compile -- --ignored`
-//! also renders `templates/typst-blank/previews/default.png` from page 1.
+//! Its gallery picture and sample document come from `new_project_preview.rs`.
 
 use std::collections::BTreeMap;
 use std::io::{BufReader, Write};
@@ -61,6 +59,12 @@ fn request(language: Language) -> ScaffoldRequest {
             language,
             location: None,
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         },
         profile: Profile {
             name: Some("Lena Hoffmann".into()),
@@ -70,6 +74,8 @@ fn request(language: Language) -> ScaffoldRequest {
             ..Default::default()
         },
         components_dir: PathBuf::from("/nonexistent-components"),
+        citation_style: None,
+        own_style: None,
     }
 }
 
@@ -152,13 +158,6 @@ impl Engine {
         match self.call(Request::PageText { page }) {
             Response::PageText(t) => t,
             other => panic!("page text failed: {other:?}"),
-        }
-    }
-
-    fn thumbnail(&mut self, page: u32, width_px: u32) -> Vec<u8> {
-        match self.call(Request::RenderThumbnail { page, width_px }) {
-            Response::Thumbnail { png, .. } => png,
-            other => panic!("thumbnail failed: {other:?}"),
         }
     }
 }
@@ -268,29 +267,4 @@ fn typst_blank_citation_prints_a_bibliography() {
     assert_eq!(compiled.page_count, 1);
     let text = page_words(&engine.page_text(0));
     assert!(text.contains("Harrow") && text.contains("Writing a Thesis"), "bibliography missing:\n{text}");
-}
-
-/// Render the committed gallery preview from the fresh English scaffold.
-#[test]
-#[ignore = "writes templates/typst-blank/previews/default.png"]
-fn write_typst_previews() {
-    if std::env::var("TW_WRITE_PREVIEWS").as_deref() != Ok("1") {
-        eprintln!("set TW_WRITE_PREVIEWS=1 to write previews");
-        return;
-    }
-    let Some(bin) = engine_bin() else {
-        eprintln!("skipping preview render: TW_ENGINE_BIN not set");
-        return;
-    };
-    let scaffold = scaffold_project(&request(Language::En)).unwrap();
-    let tmp = tempfile::tempdir().unwrap();
-    write(&scaffold, tmp.path());
-    let mut engine = Engine::start(&bin);
-    engine.open(tmp.path());
-    let compiled = engine.compile();
-    assert!(compiled.ok && compiled.page_count == 1, "{:#?}", compiled.diagnostics);
-    let png = engine.thumbnail(0, 240);
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../templates").join(TEMPLATE_ID).join("previews");
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("default.png"), png).unwrap();
 }

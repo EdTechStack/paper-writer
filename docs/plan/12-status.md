@@ -5,7 +5,7 @@ Run dir: `.context/12/run`. Designs: `.context/12/design`.
 
 ## Phase
 Gate 1 passed (2026-12-26), gate 2 passed (2026-12-27, all boards; no amber on the preview page; Import card may move down).
-Built, reviewed, and approved by the owner (2026-12-29, "create a PR"); `main` (`6856b30`) is merged in. v0.10.0 was tagged on 2026-12-27 before this issue: it ships in the version after, and the new
+Built, reviewed, and approved by the owner (2026-12-29, "create a PR"); pull request #41; `main` with Issue 11 (`d7ccebe`) is merged in. v0.10.0 was tagged on 2026-12-27 before this issue: it ships in the version after, and the new
 Typst engine needs a components release then.
 
 ## Slices
@@ -69,3 +69,8 @@ Second report, a bug of ours: Select Field did nothing. The problem list closed 
 (`ProblemList.tsx`: read first, then close). It also hit a click on a row and Use System Fonts. The old test used fixed props, the new
 one goes through the real host. Checked in the real window: Select Field, and Go to First Field from the Export sheet and the Export
 page, all select the field, take typing and go on with Tab.
+
+## `main` with Issue 11 merged in (2026-12-29)
+Issue 11 replaced the New Project sheet by seven steps, so Blank Typst got what those need: a sample document and picture from
+`write_ready_made_documents`, a place in the compile tests, and a sample page without a chapter heading (a blank page has none).
+The new "Install package" fix needed an open editor; from the problem list there is none, so it uses the project now.

@@ -52,7 +52,8 @@ stop.
 ## File name and folder
 
 The file name follows the pattern in **Settings › Export** (default
-`{short}_v{version}{-preset}`), for example `Thesis_v24.pdf`. `{short}`, `{version}`, `{preset}`,
+`{short}_v{version}{-preset}`), for example `Thesis_v24.pdf` for an export saved as a milestone and
+`Thesis.pdf` for any other: only a milestone has a version number. `{short}`, `{version}`, `{preset}`,
 `{-preset}` and `{date}` are available. The export folder defaults to the project's `exports`
 folder; you can pick another folder for one export.
 

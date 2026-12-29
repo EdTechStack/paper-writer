@@ -14,6 +14,7 @@ import { continueList, toggleBold, toggleItalic } from "./editor/commands";
 import { noteCompletion, type CompletionDeps } from "./editor/completion";
 import { noteInteractions, type InteractionDeps } from "./editor/interactions";
 import { livePreview, setAttribution, type QuoteAttribution } from "./editor/livePreview";
+import { notePasteExtension } from "./editor/paste";
 import { noteSearch, setNoteSearch } from "./editor/search";
 import { noteTheme } from "./editor/theme";
 import type { BodyDoc } from "./session";
@@ -23,6 +24,8 @@ export type NoteBodyVariant = "note" | "window" | "card" | "panel";
 
 export type NoteBodyProps = {
   doc: BodyDoc | null;
+  /** Project of the open note (quote paste checks its library). */
+  projectId?: () => string;
   variant?: NoteBodyVariant;
   readOnly?: boolean;
   attribution?: QuoteAttribution | null;
@@ -55,6 +58,7 @@ export function NoteBody(props: NoteBodyProps) {
     EditorView.editable.of(!props.readOnly),
     props.placeholder ? cmPlaceholder(props.placeholder) : [],
     props.completion && !props.readOnly ? noteCompletion(props.completion) : [],
+    props.projectId && !props.readOnly ? notePasteExtension(props.projectId) : [],
     props.interactions ? noteInteractions(props.interactions) : [],
     keymap.of([
       ...(props.extraKeys ?? []),

@@ -236,6 +236,30 @@ async fn edit_save_debounce_and_stale_base_rev() {
 }
 
 #[tokio::test]
+async fn apply_edits_at_rejects_a_stale_revision() {
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, _) = session(t.path(), LivePreview::Pause);
+    let (_, rev) = s.text(INTRO).await.unwrap();
+    assert_eq!(rev, 0);
+    // Typing first moves the revision; edits computed for the old text are refused.
+    s.apply_edits(INTRO, vec![ByteEdit { range: 0..0, text: "Typed. ".into() }], EditOrigin::Research).await.unwrap();
+    let err = s
+        .apply_edits_at(INTRO, rev, vec![ByteEdit { range: 0..0, text: "Stale. ".into() }], EditOrigin::FrontMatter)
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Conflict);
+    assert!(s.text(INTRO).await.unwrap().0.starts_with("Typed. "));
+    assert!(!s.text(INTRO).await.unwrap().0.contains("Stale."));
+    // The fresh revision applies.
+    let (_, fresh) = s.text(INTRO).await.unwrap();
+    s.apply_edits_at(INTRO, fresh, vec![ByteEdit { range: 0..0, text: "Fresh. ".into() }], EditOrigin::FrontMatter)
+        .await
+        .unwrap();
+    assert!(s.text(INTRO).await.unwrap().0.starts_with("Fresh. Typed. "));
+}
+
+#[tokio::test]
 async fn apply_edits_emits_patched_in_utf16() {
     let t = tempfile::tempdir().unwrap();
     project(&t.path().join("p"));
@@ -796,11 +820,19 @@ async fn typst_blank_uses_sections_and_word_count() {
         language: Language::En,
         location: None,
         github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let req = templates::ScaffoldRequest {
         params: params.clone(),
         profile: Profile::default(),
         components_dir: components.clone(),
+        citation_style: None,
+        own_style: None,
     };
     let sc = templates::scaffold_project(&req).unwrap();
     let files = ProjectFiles {

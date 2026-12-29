@@ -130,7 +130,9 @@ async fn form_reflects_the_muenster_demo() {
     assert_eq!(f.typography.body_font, "New Computer Modern");
     assert_eq!(f.typography.body_size, 11.0);
     assert_eq!(f.typography.citation_style, "ieee");
-    assert_eq!(f.typography.citation_styles[0].label, "IEEE — numeric [1]");
+    assert_eq!(f.typography.citation_styles[0].label, "APA 7th");
+    let ids: Vec<_> = f.typography.citation_styles.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["apa", "ieee", "chicago-author-date", "harvard-cite-them-right", "chicago-notes", "mla"]);
     assert!(f.typography.font_options.contains(&"Libertinus Serif".to_string()));
     assert_eq!(f.typography.size_options, [10.0, 11.0, 12.0]);
 }
@@ -389,6 +391,70 @@ async fn typography_and_logo() {
     let gif = d._tmp.path().join("logo.gif");
     std::fs::write(&gif, b"GIF89a").unwrap();
     assert_eq!(set_logo(&d.state, d.thesis, gif.to_str().unwrap()).await.unwrap_err().kind, ErrorKind::Invalid);
+}
+
+#[tokio::test]
+async fn typography_copies_a_picked_font_file_and_bad_files_change_nothing() {
+    let d = demo();
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts");
+    let font = fixture.join("TWTestSerif-Regular.ttf");
+    let f =
+        set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), Some(11.5), None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.body_size, 11.5);
+    assert!(d.thesis_root.join("fonts/TW-Test-Serif-Regular.ttf").is_file());
+    d.state.write.get(&d.state, d.thesis).unwrap().flush().await.unwrap();
+    let t = read(&d.thesis_root, "template.typ");
+    assert!(t.contains("body-font: \"TW Test Serif\""), "{t}");
+    assert!(t.contains("body-size: 11.5"), "{t}");
+
+    let files_before = std::fs::read_dir(d.thesis_root.join("fonts")).unwrap().count();
+    for bad in ["not-a-font.ttf", "TWRestricted-Regular.ttf"] {
+        let err =
+            set_typography(&d.state, d.thesis, Some(fixture.join(bad).to_string_lossy().into_owned()), None, None)
+                .await
+                .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Invalid, "{bad}: {err:?}");
+        assert_eq!(read(&d.thesis_root, "template.typ"), t, "{bad} changed the config");
+        let files_after = std::fs::read_dir(d.thesis_root.join("fonts")).unwrap().count();
+        assert_eq!(files_after, files_before, "{bad} added a file");
+    }
+    let err = set_typography(&d.state, d.thesis, None, Some(11.25), None).await.unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Invalid);
+    assert!(err.message.contains("0.5"), "{}", err.message);
+}
+
+#[tokio::test]
+async fn typography_reports_missing_faces_of_a_single_picked_file() {
+    let d = demo();
+    let folder = tempfile::tempdir().unwrap();
+    let font = folder.path().join("X-Regular.ttf");
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestSerif-Regular.ttf");
+    std::fs::copy(fixture, &font).unwrap();
+    let f = set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Serif");
+    assert_eq!(f.typography.missing_faces, ["bold", "italic", "bold italic"]);
+    assert!(!d.thesis_root.join("fonts/TW-Test-Serif-Bold.ttf").exists());
+    let again = get(&d.state, d.thesis).await.unwrap();
+    assert_eq!(again.typography.missing_faces, ["bold", "italic", "bold italic"]);
+}
+
+#[tokio::test]
+async fn typography_accepts_a_variable_font_in_typst() {
+    let d = demo();
+    let folder = tempfile::tempdir().unwrap();
+    let font = folder.path().join("X-Regular.ttf");
+    std::fs::copy(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fonts/TWTestMovable-Regular.ttf"),
+        &font,
+    )
+    .unwrap();
+    let f = set_typography(&d.state, d.thesis, Some(font.to_string_lossy().into_owned()), None, None).await.unwrap();
+    assert_eq!(f.typography.body_font, "TW Test Movable");
+    assert_eq!(f.typography.missing_faces, ["italic", "bold italic"]);
+    d.state.write.get(&d.state, d.thesis).unwrap().flush().await.unwrap();
+    assert!(read(&d.thesis_root, "template.typ").contains("body-font: \"TW Test Movable\""));
+    assert!(d.thesis_root.join("fonts/TW-Test-Movable-Regular.ttf").is_file());
 }
 
 #[tokio::test]

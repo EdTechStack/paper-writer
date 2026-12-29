@@ -80,8 +80,12 @@ export type CompletionRow = {
   /** Replace `from..offset` with this (CM6 snippet syntax `${}` allowed when `snippet`). */
   apply: string;
   snippet?: boolean;
-  /** Extra key actions (⌥↩ with page, ⌘↩ quote): key → text to apply. */
-  alternatives?: Partial<Record<"alt" | "mod", string>>;
+  /** Extra key actions (⌥↩ with page, ⌘↩ quote, ⇧↩ in the sentence): key → text to apply. */
+  alternatives?: Partial<Record<"alt" | "mod" | "shift", string>>;
+  /** The typed text is the only key of a LaTeX cite command: a quote replaces the whole command. */
+  inCiteCommand?: boolean;
+  /** Footer key hints for this row (overrides the provider's `hints`). */
+  hints?: string;
   /**
    * Group header this row belongs to (Issue 2b §B3: "References", "Chapters", …).
    * Rows of one group are contiguous; the popover draws an eyebrow header (not
@@ -121,11 +125,15 @@ export type CompletionProvider = {
   /** Footer key hints: "↩ cite · ⌥↩ with page · ⌘↩ quote". */
   hints?: string;
   /**
-   * Issue 3: handle ⌥↩ / ⌘↩ on one of this provider's rows yourself (e.g. open the
-   * 03I highlight picker). Return `true` when handled; otherwise the row's
+   * Issue 3: handle ⌥↩ / ⌘↩ / ⇧↩ on one of this provider's rows yourself (e.g. open
+   * the 03I highlight picker). Return `true` when handled; otherwise the row's
    * `alternatives[key]` text is applied (a `${}` field in it becomes the cursor).
    */
-  onAlternative?: (key: "alt" | "mod", row: CompletionRow, at: { view: EditorView; from: number; to: number }) => boolean;
+  onAlternative?: (
+    key: "alt" | "mod" | "shift",
+    row: CompletionRow,
+    at: { view: EditorView; from: number; to: number },
+  ) => boolean;
 };
 
 const [completionProviders, setCompletionProviders] = createSignal<CompletionProvider[]>([]);

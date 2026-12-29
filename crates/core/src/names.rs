@@ -58,6 +58,43 @@ pub fn portable_slug(slug: String) -> String {
     if is_reserved(&slug) { format!("{slug}-1") } else { slug }
 }
 
+/// A file stem that works on every system: umlauts and accents are spelled
+/// out (`Universität Bonn 2024` → `universitaet-bonn-2024`), every run of
+/// other characters becomes one `-`. Empty or reserved names get a usable name.
+pub fn safe_stem(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        match c {
+            'ä' | 'Ä' => out.push_str("ae"),
+            'ö' | 'Ö' => out.push_str("oe"),
+            'ü' | 'Ü' => out.push_str("ue"),
+            'ß' => out.push_str("ss"),
+            'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => out.push('e'),
+            'á' | 'à' | 'â' | 'ã' | 'å' | 'Á' | 'À' | 'Â' | 'Ã' | 'Å' => out.push('a'),
+            'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => out.push('i'),
+            'ó' | 'ò' | 'ô' | 'õ' | 'ø' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ø' => out.push('o'),
+            'ú' | 'ù' | 'û' | 'Ú' | 'Ù' | 'Û' => out.push('u'),
+            'ç' | 'Ç' => out.push('c'),
+            'ñ' | 'Ñ' => out.push('n'),
+            'ý' | 'ÿ' | 'Ý' => out.push('y'),
+            'ž' | 'Ž' => out.push('z'),
+            'š' | 'Š' => out.push('s'),
+            'č' | 'Č' => out.push('c'),
+            'ł' | 'Ł' => out.push('l'),
+            c if c.is_ascii_alphanumeric() => out.push(c.to_ascii_lowercase()),
+            c if c.is_alphanumeric() => out.push_str(&format!("{:x}", c as u32)),
+            _ => {
+                if !out.ends_with('-') && !out.is_empty() {
+                    out.push('-');
+                }
+            }
+        }
+    }
+    let out = out.trim_matches('-').to_string();
+    let out = if out.is_empty() { "style".to_string() } else { out };
+    portable_slug(out)
+}
+
 /// File name (without extension) of the paper `key`. Cite keys may contain `:`, which
 /// Windows can't store, so it is written as `%3A` (`%` is not allowed in a key).
 pub fn key_to_stem(key: &str) -> String {
@@ -151,6 +188,16 @@ mod tests {
         for bad in ["aux.tex", "chapters/CON", "nul.tar.gz", "Com1.typ", "What?.typ", "a:b.typ", "x.", "x ", "dir /a"] {
             assert!(check_portable(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn safe_stems_spell_umlauts_and_replace_other_characters() {
+        assert_eq!(safe_stem("Universität Bonn 2024"), "universitaet-bonn-2024");
+        assert_eq!(safe_stem("Style.With Dots"), "style-with-dots");
+        assert_eq!(safe_stem("Müller & Söhne — VL"), "mueller-soehne-vl");
+        assert_eq!(safe_stem("  "), "style");
+        assert_eq!(safe_stem("con"), "con-1");
+        assert!(check_portable(&format!("{}.csl", safe_stem("x?:y"))).is_ok());
     }
 
     #[test]

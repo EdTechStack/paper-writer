@@ -251,14 +251,14 @@ async fn citations_health_and_did_you_mean() {
     assert_eq!(keys, ["ashcombe2017layered", "cresswell2022conditioning"]);
     let s = citations(&d.state, d.id, CitationFilter::All, Some("Selecting".into())).await.unwrap();
     assert!(s.rows.iter().any(|r| r.citekey == "abernathy2020selecting"));
-    // Detail: (local, no engine in tests) APA with an italic venue; USED IN with section labels.
-    let detail = citation_detail(&d.state, d.id, "abernathy2020selecting".into(), CiteStyle::Apa).await.unwrap();
+    // Detail: the document's real style (demo: IEEE) with an italic venue; USED IN with section labels.
+    let detail = citation_detail(&d.state, d.id, "abernathy2020selecting".into()).await.unwrap();
+    assert_eq!((detail.style.as_str(), detail.style_name.as_str()), ("ieee", "IEEE"));
     assert!(detail.formatted.iter().any(|r| r.italic));
     assert!(detail.used_in.iter().any(|u| u.label.starts_with("2.3 ")), "{:?}", detail.used_in);
     assert!(detail.bibtex.starts_with("@inproceedings{abernathy2020selecting"));
-    let ieee = citation_detail(&d.state, d.id, "abernathy2020selecting".into(), CiteStyle::Ieee).await.unwrap();
     let n = page.rows.iter().find(|r| r.citekey == "abernathy2020selecting").unwrap().number.unwrap();
-    assert!(ieee.formatted[0].text.starts_with(&format!("[{n}]")));
+    assert!(detail.formatted[0].text.starts_with(&format!("[{n}]")));
     // One click fixes the manuscript.
     citation_fix(&d.state, d.id, "dagnino2023fewshots".into(), CitationFix::FixKey { to: "dagnino2023fewshot".into() })
         .await
@@ -459,6 +459,23 @@ async fn missing_pdf_status_comes_from_disk() {
     assert!(!after.version_changed);
     let file = LibraryService::new(&d.root).paper("everhart2023lookahead").unwrap();
     assert!(file.attachments.iter().all(|a| !a.version_changed));
+}
+
+#[tokio::test]
+async fn add_to_project_key_returns_the_existing_duplicate_key() {
+    let d = demo().await;
+    let target: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let first = add_to_project_key(&d.state, d.id, "abernathy2020selecting".into(), target).await.unwrap();
+    assert_eq!(first, "abernathy2020selecting");
+    // Second call finds the same paper: same key, no duplicate entry.
+    let again = add_to_project_key(&d.state, d.id, "abernathy2020selecting".into(), target).await.unwrap();
+    assert_eq!(again, first);
+    let page = list(&d.state, Some(target), LibraryQuery::default()).await.unwrap();
+    assert_eq!(page.rows.iter().filter(|r| r.citekey == first).count(), 1);
+    assert_eq!(
+        paper(&d.state, target, first).await.unwrap().row.title,
+        "Selecting Evidence before Writing Grounded Answers"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

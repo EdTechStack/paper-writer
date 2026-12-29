@@ -18,6 +18,29 @@ All notable changes to Paper Writer are documented here. The format follows
   (or **Switch to LuaLaTeX** for pdfLaTeX) and a quiet note in the export sheet.
 - Empty block fields show as **Fill in: …** warnings in the problem list, and exporting a PDF asks
   before it writes one (**Go to First Field**, **Export Anyway**).
+- New Project asks one question at a time: what you write, title and field, Typst or LaTeX, template, font and parts,
+  citation style, and where it is kept. A sample page beside the questions follows every choice, and ⌘↩ creates
+  the project from any step once there is a title. For template and fonts it is the whole document, to scroll and zoom.
+- Choose any font: the usual ones for your template, every font on your computer or a font file, in any size the
+  template can print. Fonts that are not part of Typst or LaTeX are copied into the project.
+- Choose the citation style by example. The page beside the list shows how citations, page numbers and the reference
+  list look in APA, IEEE, Chicago, MLA, Harvard (Typst) and numbers. In Typst you can also add your
+  university's style file.
+- Changing the citation style rewrites the page texts in the whole document, and one Undo brings everything back.
+- Copy a sentence in the reader and paste it in your text: it arrives as a quote with its citation and page, and the
+  sentence is highlighted in the paper. ⌘⇧V pastes the plain text.
+- Citations use the page numbers printed in the paper. Papers without printed numbers cite the PDF page.
+
+### Changed
+
+- The style buttons in Document Settings are gone. "Citation style" opens the list with examples.
+- Selecting text in the preview and the reader follows the pointer line by line and no longer jumps back to earlier text.
+- The citation picker shows its keys: with page, as a quote, and in the sentence.
+- New papers from the ACL template are set in two columns, as the template says.
+
+### Fixed
+
+- Export shows the file name it really writes: with a version number only when you save a milestone.
 
 ### Security
 
@@ -42,6 +65,7 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ### Fixed
 
+- Citations and quotes now fit the document: LaTeX gets the correct command (`\autocite`, `\citep` or `\cite`), quote form and page wording for its bibliography setup and language, passages of 40 words or more become block quotes, and the default citation style in Settings applies to new projects.
 - File › Open… (⌘O) and "Open an existing project" in the first-run steps work.
 - The sidebar highlight sits in the right place at every interface size.
 - Links to web pages open in the browser again.

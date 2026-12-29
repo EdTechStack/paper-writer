@@ -27,6 +27,7 @@ import {
   type CompletionRow,
   type EditorContext,
 } from "../../seams";
+import { LIBRARY_GROUP } from "./libraryProvider";
 import { resolveCompletion } from "./registry";
 import { groupLabel, isLineRow, renderFooter, renderGroupHeader, renderRow } from "./render";
 import { completionTheme } from "./theme";
@@ -80,8 +81,13 @@ export function completionSource(
     const grouped = !!r.groups?.length;
     const sections = new Map<string, CompletionSection>();
     const metas = new Map<string, ResponseMeta>();
-    const metaFor = (provider: CompletionProvider, f: number, group: string | undefined): ResponseMeta => {
-      const key = `${provider.id}\u0000${f}\u0000${group ?? ""}`;
+    const metaFor = (
+      provider: CompletionProvider,
+      f: number,
+      group: string | undefined,
+      rowHints: string | undefined,
+    ): ResponseMeta => {
+      const key = `${provider.id}\u0000${f}\u0000${group ?? ""}\u0000${rowHints ?? ""}`;
       let m = metas.get(key);
       if (!m) {
         const g = grouped && group ? r.groups!.find((x) => x.label === group) : undefined;
@@ -89,7 +95,7 @@ export function completionSource(
         m = {
           from: f,
           source: grouped ? undefined : r.source,
-          hints: provider.hints,
+          hints: rowHints ?? provider.hints,
           provider,
           group: g ? { label: g.label, shown, total: g.total } : undefined,
         };
@@ -116,7 +122,7 @@ export function completionSource(
         apply: f === from ? text : applyFrom(text, f),
         section: grouped && row.group ? sectionFor(row.group) : undefined,
         row,
-        meta: metaFor(provider, f, row.group),
+        meta: metaFor(provider, f, row.group, row.hints),
       };
     });
     return { from, options, filter: false };
@@ -141,12 +147,14 @@ export function isGroupedOpen(state: EditorState): boolean {
   return !!first?.section;
 }
 
-/** ⌥↩ / ⌘↩: apply the selected row's alternative text (Issue 3: "with page", "quote"). */
-export function applyAlternative(view: EditorView, key: "alt" | "mod"): boolean {
+/** ⌥↩ / ⌘↩ / ⇧↩: apply the selected row's alternative text ("with page", "quote", "in the sentence"). */
+export function applyAlternative(view: EditorView, key: "alt" | "mod" | "shift"): boolean {
   if (completionStatus(view.state) !== "active") return false;
   const c = selectedCompletion(view.state) as TwCompletion | null;
   const text = c?.row?.alternatives?.[key];
-  if (!c || text === undefined) return false;
+  if (!c) return false;
+  // Plain BibTeX has no prose command: ⇧↩ does nothing, not a newline.
+  if (text === undefined) return key === "shift";
   const head = view.state.selection.main.head;
   closeCompletion(view);
   if (c.meta.provider.onAlternative?.(key, c.row, { view, from: c.meta.from, to: head })) return true;
@@ -185,7 +193,10 @@ export function syncFooter(view: EditorView) {
   if (!dom) return;
   const c = selectedCompletion(view.state) as TwCompletion | null;
   const g = c?.meta.group;
-  const source = g ? `${groupLabel(g.label)} · ${g.shown} of ${g.total}` : c?.meta.source;
+  // The library picker shows its four (or three) key hints on one line, centered
+  // (03I, Issue 11): no group count beside them.
+  const libraryHints = g?.label === LIBRARY_GROUP && !!c?.meta.hints;
+  const source = libraryHints ? undefined : g ? `${groupLabel(g.label)} · ${g.shown} of ${g.total}` : c?.meta.source;
   const hints = c?.meta.hints;
   const existing = dom.querySelector<HTMLElement>(":scope > .tw-c-footer");
   if (!source && !hints) {
@@ -196,6 +207,7 @@ export function syncFooter(view: EditorView) {
   if (existing?.dataset.key === key) return;
   const footer = renderFooter(source, hints);
   footer.dataset.key = key;
+  footer.classList.toggle("tw-c-footer-center", !source);
   if (existing) existing.replaceWith(footer);
   else dom.append(footer);
 }
@@ -242,6 +254,7 @@ export function completionExtension(ctx: EditorContext): Extension {
       keymap.of([
         { key: "Alt-Enter", run: (v) => applyAlternative(v, "alt") },
         { key: "Mod-Enter", run: (v) => applyAlternative(v, "mod") },
+        { key: "Shift-Enter", run: (v) => applyAlternative(v, "shift") },
       ]),
     ),
     footerPlugin,
@@ -255,11 +268,22 @@ export function completionExtension(ctx: EditorContext): Extension {
  * pressed ⌃Space. Resolves `true` once it is visible (or `false` after `timeoutMs`).
  */
 export async function openCompletionForScreen(view: EditorView, timeoutMs = 4000): Promise<boolean> {
+  // A snapshot window may have no OS focus; the open picker must still show.
   view.focus();
+  try {
+    view.contentDOM.focus({ preventScroll: true });
+  } catch {
+    // Hidden or not yet attached: CodeMirror's own focus is enough.
+  }
   startCompletion(view);
   const start = performance.now();
   while (performance.now() - start < timeoutMs) {
     if (completionStatus(view.state) === "active" && findPopover(view)) {
+      syncFooter(view);
+      // Let CodeMirror measure and place the tooltip; a snapshot window may have no OS focus.
+      view.requestMeasure();
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      await new Promise((r) => setTimeout(r, 120));
       syncFooter(view);
       return true;
     }

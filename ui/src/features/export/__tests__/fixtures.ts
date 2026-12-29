@@ -13,7 +13,8 @@ export const preset = (p: Partial<ExportPresetDto>): ExportPresetDto => ({
 
 export const OVERVIEW: ExportOverview = {
   title: "When to Retrieve",
-  file_stem: "Thesis_v24",
+  file_stem: "Thesis",
+  milestone_file_stem: "Thesis_v25",
   presets: [
     preset({ id: "submission", is_default: true }),
     preset({ id: "review", name: "Supervisor review", format: "pdf", tag: "PDF · diff v22", diff_against: "last-milestone" }),

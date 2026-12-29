@@ -33,6 +33,7 @@ import {
   exportLabel,
   pickPreset,
   presetDescription,
+  defaultStem,
   presetFileName,
   presetOptions,
   presetsFor,
@@ -108,6 +109,8 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
   const selected = () => presets().find((p) => p.id === selectedId()) ?? fallback();
   const fresh = createMemo(() => o().last_exports.find((r) => r.id === freshRecordId()) ?? null);
   const [saveMilestone, setSaveMilestone] = createSignal(false);
+  const savesMilestone = () => saveMilestone() && o().milestones_available;
+  const stem = () => defaultStem(o(), savesMilestone());
   const [milestones, setMilestones] = createSignal<string[]>([]);
   const [diffBase, setDiffBase] = createSignal<string | null>(null);
   const [emptyFields, setEmptyFields] = createSignal<EmptyField[] | null>(null);
@@ -148,10 +151,10 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
       props.projectId,
       presetOptions(p, {
         diffBase: p.diff_against ? base() : null,
-        saveMilestone: saveMilestone() && o().milestones_available,
+        saveMilestone: savesMilestone(),
         milestoneName: null,
       }),
-      presetFileName(o(), p, pattern()),
+      presetFileName(stem(), p, pattern()),
       undefined,
       confirmEmptyFields,
     ).then((r) => {
@@ -214,7 +217,7 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
               when={fresh()}
               fallback={
                 <>
-                  {t("export.savesPrefix")} <b>{selected() ? presetFileName(o(), selected()!, pattern()) : ""}</b>
+                  {t("export.savesPrefix")} <b>{selected() ? presetFileName(stem(), selected()!, pattern()) : ""}</b>
                   <Show when={o().built_from}> · {o().built_from}</Show> · {engineLine()}
                 </>
               }

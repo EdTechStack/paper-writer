@@ -32,6 +32,8 @@ pub struct ParsedLog {
     pub fatal: bool,
     /// `.sty`/`.cls` files TeX could not find (`siunitx.sty`).
     pub missing_files: Vec<String>,
+    /// biblatex styles TeX could not find (`apa` in `Style 'apa' not found`).
+    pub missing_styles: Vec<String>,
 }
 
 impl ParsedLog {
@@ -124,6 +126,9 @@ pub fn parse(log: &str) -> ParsedLog {
             if let Some(missing) = missing_file_in(&message) {
                 push_unique(&mut out.missing_files, missing);
             }
+            if let Some(style) = missing_style_in(&message) {
+                push_unique(&mut out.missing_styles, style);
+            }
             pending = Some(Pending { file: current_file.clone(), line: line_no, message, detail });
             continue;
         }
@@ -155,6 +160,12 @@ pub fn parse(log: &str) -> ParsedLog {
             }
             if let Some(missing) = missing_file_in(&message) {
                 push_unique(&mut out.missing_files, missing);
+            }
+            if let Some(style) = missing_style_in(&message) {
+                if out.missing_styles.contains(&style) {
+                    continue;
+                }
+                push_unique(&mut out.missing_styles, style);
             }
             let file = Some(file);
             let key = dedup_key(&file, Some(line_no), &message);
@@ -513,6 +524,14 @@ fn missing_file_in(message: &str) -> Option<String> {
     (file.ends_with(".sty") || file.ends_with(".cls")).then(|| file.to_string())
 }
 
+/// `Package biblatex Error: Style 'apa' not found.` → `apa`.
+fn missing_style_in(message: &str) -> Option<String> {
+    let rest = message.split("Package biblatex Error: Style '").nth(1)?;
+    let end = rest.find('\'')?;
+    let style = &rest[..end];
+    rest[end..].contains("not found").then(|| style.trim().to_string())
+}
+
 fn package_warning(line: &str) -> Option<(&str, &str)> {
     let rest = line.strip_prefix("Package ")?;
     let at = rest.find(" Warning: ")?;
@@ -856,6 +875,13 @@ mod tests {
         assert_eq!(p.diagnostics.len(), 1);
         assert_eq!(p.diagnostics[0].message, "Missing letters (pdfLaTeX): 2 letters (王小)");
         assert_eq!(p.diagnostics[0].line, Some(12));
+    }
+
+    #[test]
+    fn missing_biblatex_style_is_parsed_once() {
+        let log = "(./main.tex:1: Package biblatex Error: Style 'apa' not found.\n(./main.tex:2: Package biblatex Error: Style 'apa' not found.\n";
+        let p = parse(log);
+        assert_eq!(p.missing_styles, ["apa"]);
     }
 
     #[test]

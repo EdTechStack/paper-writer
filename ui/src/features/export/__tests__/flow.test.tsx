@@ -202,6 +202,16 @@ describe("export sheet (06A)", () => {
     expect(cancel.className).not.toMatch(/plain/);
   });
 
+  it("puts the version in the file name only while Save as milestone is on", async () => {
+    mocks({ export_overview: () => ({ ...OVERVIEW, milestones_available: true }) });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p4");
+    await tick();
+    expect(screen.getByRole("button", { name: "Thesis_v25 .pdf" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Save as milestone" }));
+    expect(screen.getByRole("button", { name: "Thesis .pdf" })).toBeInTheDocument();
+  });
+
   it("blocks an invalid page range", async () => {
     mocks();
     render(() => <ExportSheetHost />);
@@ -222,11 +232,11 @@ describe("export page (09A)", () => {
     await waitFor(() => expect(screen.getByText("86")).toBeInTheDocument());
     expect(screen.getByText("6 pages over the limit")).toBeInTheDocument();
     expect(screen.getByRole("meter").firstElementChild!.getAttribute("data-tone")).toBe("danger");
-    expect(screen.getByText("Thesis_v24.pdf", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText("Thesis.pdf", { selector: "b" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /Source bundle/ }));
     expect(screen.getByRole("button", { name: "Export ZIP" })).toBeInTheDocument();
-    expect(screen.getByText("Thesis_v24-source.zip")).toBeInTheDocument();
+    expect(screen.getByText("Thesis-source.zip")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Export ZIP" }));
     await waitFor(() => expect(runs).toHaveLength(1));
     expect(runs[0]!.options.preset_id).toBe("source");
@@ -257,7 +267,10 @@ describe("export page (09A)", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /Supervisor review/ }));
     expect(screen.getByRole("button", { name: "Changes since v22" })).toBeInTheDocument();
+    // The footer names the file that is written: with the number only as a milestone.
+    expect(screen.getByText("Thesis-review.pdf")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Save as milestone" }));
+    expect(screen.getByText("Thesis_v25-review.pdf")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
 
     await waitFor(() => expect(runs).toHaveLength(1));

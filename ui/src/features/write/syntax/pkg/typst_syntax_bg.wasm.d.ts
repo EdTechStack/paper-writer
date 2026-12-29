@@ -10,6 +10,7 @@ export const syntaxtree_foldRanges: (a: number) => [number, number];
 export const syntaxtree_highlight: (a: number, b: number, c: number) => [number, number];
 export const syntaxtree_len: (a: number) => number;
 export const syntaxtree_outline: (a: number) => [number, number];
+export const syntaxtree_proseAt: (a: number, b: number) => number;
 export const syntaxtree_replace: (a: number, b: number, c: number) => void;
 export const syntaxtree_text: (a: number) => [number, number];
 export const syntaxtree_utf16ToByte: (a: number, b: number) => number;

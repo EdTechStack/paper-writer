@@ -19,6 +19,7 @@ import { router } from "~/shell/router";
 import { projectById } from "~/shell/stores";
 import { primaryKey } from "~/lib/platform";
 import {
+  defaultStem,
   embedFontsLocked,
   exportEyebrow,
   formatBlocked,
@@ -152,10 +153,10 @@ function SheetBody(props: { session: Session; setConfirm: (fn: () => void) => vo
     if (st.format === "pdf-a" && pdfaBlocked()) setSt("format", "pdf");
   });
 
-  // The pattern default follows the overview until the user renames.
+  // The pattern default follows the overview and the milestone switch until the user renames.
   createEffect(
     on(
-      () => o().file_stem,
+      () => defaultStem(o(), st.saveMilestone && o().milestones_available),
       (stem) => {
         if (st.fileName === st.defaultStem) setSt({ fileName: stem, defaultStem: stem });
         else setSt("defaultStem", stem);

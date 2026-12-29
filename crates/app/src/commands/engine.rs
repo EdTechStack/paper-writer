@@ -133,6 +133,8 @@ pub enum FixAction {
     SwitchToLuaLatex,
     /// Project warning row: open the file and select this range (UTF-16).
     SelectRange { path: String, from: u32, to: u32 },
+    /// Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again.
+    InstallPackage { package: String },
 }
 
 /// `engine://status`

@@ -150,6 +150,12 @@ pub struct Typography {
     pub font_options: Vec<String>,
     pub size_options: Vec<f64>,
     pub citation_styles: Vec<CitationStyleOption>,
+    /// Publisher template sets the style (ACL, IEEE); the row is read-only.
+    pub set_by_template: bool,
+    /// Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub missing_faces: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]

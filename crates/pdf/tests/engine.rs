@@ -123,6 +123,20 @@ fn renders_tiles_pages_thumbnails_regions() {
 }
 
 #[test]
+fn page_labels_are_cached_with_the_pdf_info() {
+    let Some(e) = engine() else { return };
+    let info = e.info(&fixture("labels.pdf")).unwrap();
+    assert_eq!(info.page_count, 4);
+    assert_eq!(
+        info.page_labels.as_deref(),
+        Some(&["i".to_string(), "ii".to_string(), "4455".to_string(), "4456".to_string()][..])
+    );
+    // No /PageLabels → PDFium's default 1, 2, 3… is not a printed page label.
+    assert_eq!(e.info(&fixture("text.pdf")).unwrap().page_labels, None);
+    assert_eq!(e.info(&fixture("scanned.pdf")).unwrap().page_labels, None);
+}
+
+#[test]
 fn scanned_pdf_has_an_empty_text_layer() {
     let Some(e) = engine() else { return };
     let pdf = fixture("scanned.pdf");
@@ -272,4 +286,23 @@ fn extract_pages_keeps_the_selected_page() {
     assert_eq!(info.page_count, 1);
     let text = e.full_text(&out).unwrap().join("\n");
     assert!(text.contains("Methods"), "{text}");
+}
+
+#[test]
+fn italic_words_keep_the_space_before_them() {
+    let Some(e) = engine() else { return };
+    let text = e.full_text(&fixture("italic.pdf")).unwrap();
+    assert_eq!(text.len(), 1);
+    assert!(
+        text[0].contains("Roman words before Journal of Work History and after."),
+        "italic f overhang lost the space: {:?}",
+        text[0]
+    );
+    let styled = e.styled_lines(&fixture("italic.pdf"), 0).unwrap();
+    let italic: Vec<String> = styled
+        .iter()
+        .flat_map(|line| line.iter().filter(|r| r.italic).map(|r| r.text.trim().to_string()))
+        .filter(|t| !t.is_empty())
+        .collect();
+    assert_eq!(italic, ["Journal of Work History"]);
 }

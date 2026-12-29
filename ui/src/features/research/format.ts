@@ -1,20 +1,167 @@
 /**
- * Citation and quote text for the project's language (Issue 3 §5.4, Issue 6
- * D5). Pure; unit-tested. Pages are 0-based in data and printed 1-based
- * ("p. 4"). Typst keeps its `@key` markup; LaTeX inserts the command the
- * project's bibliography package understands.
+ * Citation and quote text (Issue 11 §1): `citationText` is the one function
+ * that decides what an insertion looks like. Pure; unit-tested. The caller
+ * passes the live `CiteContext` from `citations_context`.
  */
 
-/** Longer quotes become block quotes. */
-export const BLOCK_QUOTE_CHARS = 140;
+import type { CiteContext } from "~/ipc/client";
 
-/** The citation machinery declared in the main file's preamble. */
-export type BibPackage = "biblatex" | "natbib" | "none";
+/** 40 words or more become a block quote (Issue 11 C6). */
+export const BLOCK_QUOTE_WORDS = 40;
 
-/** `@key` or `@key[p. 4]`; several keys → `@a @b`. */
-export function citeText(keys: readonly string[], page?: number | null): string {
-  if (keys.length === 1 && page != null) return `@${keys[0]}[p. ${page + 1}]`;
-  return keys.map((k) => `@${k}`).join(" ");
+/** Page text for one citation: printed pages as text (`null` = no page). */
+export type CitationPages = { from: string; to?: string } | null;
+
+/**
+ * Printed pages for PDF page `from` (0-based) to `to`, from `labels` (one per PDF
+ * page). An empty label means no printed number on that page (cover sheet, web page).
+ * If only one end of a two-page selection has a number, cite that page alone.
+ */
+export function pagesFromLabels(labels: readonly string[], from: number, to = from): CitationPages {
+  const first = labels[from]?.trim() ?? "";
+  const last = to !== from ? (labels[to]?.trim() ?? "") : "";
+  if (!first && !last) return null;
+  if (!first) return { from: last };
+  if (!last) return { from: first };
+  return first === last ? { from: first } : { from: first, to: last };
+}
+
+/** `normal` = parenthetical citation, `prose` = inside a sentence ("Khan (2018) shows"). */
+export type CitationForm = "normal" | "prose";
+
+export type CitationInput = {
+  context: CiteContext;
+  keys: readonly string[];
+  pages?: CitationPages;
+  quote?: string | null;
+  form?: CitationForm;
+};
+
+function pageRange(pages: CitationPages): { from: string; to?: string } | null {
+  if (!pages) return null;
+  const from = pages.from.trim();
+  if (!from) return null;
+  const to = pages.to?.trim();
+  return to && to !== from ? { from, to } : { from };
+}
+
+/** Page text shown in prose/toasts for `pages`, in the document's wording ("p. 4", "S. 4", "4"). */
+export function citationPageText(context: CiteContext, pages: CitationPages): string | null {
+  return pageText(context, pages);
+}
+
+function pageText(context: CiteContext, pages: CitationPages): string | null {
+  const range = pageRange(pages);
+  if (!range) return null;
+  const latex = context.syntax === "latex";
+  const dash = latex ? "--" : "–";
+  const bare = context.page_wording === "bare" || (latex && context.bib_package === "biblatex");
+  if (bare) return range.to ? `${range.from}${dash}${range.to}` : range.from;
+  const sep = latex ? "~" : " ";
+  const de = context.language.toLowerCase().startsWith("de");
+  if (range.to) {
+    const label = de ? "S." : "pp.";
+    return `${label}${sep}${range.from}${dash}${range.to}`;
+  }
+  const label = de ? "S." : "p.";
+  return `${label}${sep}${range.from}`;
+}
+
+function typstCite(context: CiteContext, keys: readonly string[], pages: CitationPages, form: CitationForm): string {
+  const page = keys.length === 1 ? pageText(context, pages) : null;
+  if (form === "prose") {
+    // Typst `#cite` takes one key; several keys become one call per key.
+    return keys.map((k) => `#cite(<${k}>, form: "prose"${page ? `, supplement: [${page}]` : ""})`).join(" ");
+  }
+  return keys.map((k, i) => (i === 0 && page ? `@${k}[${page}]` : `@${k}`)).join(" ");
+}
+
+function latexCite(context: CiteContext, keys: readonly string[], pages: CitationPages, form: CitationForm): string {
+  const pkg = context.bib_package ?? "none";
+  if (form === "prose" && keys.length === 1) {
+    const command = pkg === "biblatex" ? "\\textcite" : pkg === "natbib" ? "\\citet" : "\\cite";
+    const page = pageText(context, pages);
+    return `${command}${page ? `[${page}]` : ""}{${keys[0]}}`;
+  }
+  const command = pkg === "biblatex" ? "\\autocite" : pkg === "natbib" ? "\\citep" : "\\cite";
+  const page = keys.length === 1 ? pageText(context, pages) : null;
+  return `${command}${page ? `[${page}]` : ""}{${keys.join(",")}}`;
+}
+
+/** Double quotes inside an inline quote become single ones (block quotes keep them). */
+function inlineQuotes(text: string): string {
+  return text
+    .replace(/„/g, "‚")
+    .replace(/[“”]/g, (c) => (c === "“" ? "‘" : "’"))
+    .replace(/«/g, "‹")
+    .replace(/»/g, "›")
+    .replace(/"/g, "'");
+}
+
+/**
+ * LaTeX block quotes keep their double quotes, but a straight `"` is a
+ * shorthand in babel (ngerman): `"archive"` would print `ärchive`. Write
+ * paired straight quotes as TeX's typographic ``…'' ligatures instead.
+ */
+function latexBlockQuotes(text: string): string {
+  let open = true;
+  return text.replace(/"/g, () => {
+    const mark = open ? "``" : "''";
+    open = !open;
+    return mark;
+  });
+}
+
+/** Context used only when the live context cannot be read: plain citation of the file's syntax. */
+export function fallbackCiteContext(path: string): CiteContext {
+  if (path.endsWith(".tex")) {
+    return {
+      syntax: "latex",
+      bib_package: "none",
+      csquotes: false,
+      style: "plain",
+      page_wording: "labelled",
+      language: "en",
+    };
+  }
+  return {
+    syntax: "typst",
+    bib_package: null,
+    csquotes: false,
+    style: "apa",
+    page_wording: "labelled",
+    language: "en",
+  };
+}
+
+/**
+ * The one function that decides what an insertion looks like (Issue 11 §1).
+ * Pure: the caller passes the live `CiteContext`, printed pages as text, the
+ * quote text (or none for a citation) and the citation form.
+ */
+export function citationText(input: CitationInput): string {
+  const { context, keys } = input;
+  const pages = input.pages ?? null;
+  const form = input.form ?? "normal";
+  const quote = input.quote ? normalizeQuote(input.quote) : "";
+  const cite =
+    context.syntax === "latex" ? latexCite(context, keys, pages, form) : typstCite(context, keys, pages, form);
+  if (!quote) return cite;
+  const words = quote.split(/\s+/).filter(Boolean).length;
+  const block = words >= BLOCK_QUOTE_WORDS;
+  if (context.syntax === "typst") {
+    if (block) return `#quote(attribution: [${cite}], block: true)[${escapeTypst(quote)}]`;
+    // Inline `#quote` prints the document language's quotation marks but no attribution, so the citation follows it.
+    return `#quote[${escapeTypst(inlineQuotes(quote))}] ${cite}`;
+  }
+  if (block) {
+    // Like Typst's block quote: no quotation marks around the block; marks in the text stay
+    // (LaTeX-safe ligatures, never babel-active straight quotes).
+    return `\\begin{quote}\n${escapeLatex(latexBlockQuotes(quote))}~${cite}\n\\end{quote}`;
+  }
+  const body = escapeLatex(inlineQuotes(quote));
+  const enclosed = context.csquotes ? `\\enquote{${body}}` : `\`\`${body}''`;
+  return `${enclosed}~${cite}`;
 }
 
 /** Escape text for a Typst content block (`[…]`) or markup. */
@@ -35,72 +182,19 @@ export function normalizeQuote(text: string): string {
     .trim();
 }
 
-/**
- * `quote(highlight)`: block `#quote(attribution: [@key[p. 4]], block: true)[…]` when the
- * text is longer than `BLOCK_QUOTE_CHARS`, else inline `"…" @key[p. 4]`.
- */
-export function quoteText(text: string, citekey: string, page: number): string {
-  const t = normalizeQuote(text);
-  const cite = citeText([citekey], page);
-  if (t.length > BLOCK_QUOTE_CHARS) return `#quote(attribution: [${cite}], block: true)[${escapeTypst(t)}]`;
-  return `"${escapeTypst(t)}" ${cite}`;
-}
-
-/** Remove `%` comments (an escaped `\%` stays). */
-export function stripLatexComments(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => {
-      for (let i = 0; i < line.length; i++) {
-        if (line[i] !== "%") continue;
-        let slashes = 0;
-        for (let j = i - 1; j >= 0 && line[j] === "\\"; j--) slashes++;
-        if (slashes % 2 === 0) return line.slice(0, i);
-      }
-      return line;
-    })
-    .join("\n");
-}
-
-/**
- * `biblatex` when the preamble loads biblatex / has `\addbibresource`,
- * `natbib` when it loads natbib or uses a natbib command, else plain `\cite`.
- * D5: the picker must insert the command the project actually understands.
- */
-export function bibliographyPackage(mainText: string): BibPackage {
-  const text = stripLatexComments(mainText);
-  if (/\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bbiblatex\b/.test(text) || /\\addbibresource\b/.test(text))
-    return "biblatex";
-  if (/\\usepackage\s*(?:\[[^\]]*\])?\s*\{[^}]*\bnatbib\b/.test(text) || /\\(?:citep|citet|citealp|citeauthor|citeyearpar)\b/.test(text))
-    return "natbib";
-  return "none";
-}
-
 /** Escape prose for a LaTeX argument. */
 export function escapeLatex(text: string): string {
-  return text.replace(/[\\{}$&#^_%~]/g, (c) => `\\${c}`);
-}
-
-/** `\autocite{key}` / `\citep{key}` / `\cite{key}`, with a page as `[p.~4]` (D5). */
-export function latexCiteText(keys: readonly string[], page: number | null | undefined, pkg: BibPackage): string {
-  const command = pkg === "biblatex" ? "\\autocite" : pkg === "natbib" ? "\\citep" : "\\cite";
-  // Plain BibTeX has no page argument; biblatex/natbib do.
-  const opt = pkg !== "none" && page != null ? `[p.~${page + 1}]` : "";
-  return `${command}${opt}{${keys.join(",")}}`;
-}
-
-/**
- * LaTeX quote: `\enquote{…}~\autocite[p.~5]{key}` with csquotes, otherwise
- * plain TeX quotes (two backticks … two apostrophes).
- */
-export function latexQuoteText(
-  text: string,
-  citekey: string,
-  page: number,
-  pkg: BibPackage,
-  csquotes = true,
-): string {
-  const t = escapeLatex(normalizeQuote(text));
-  const body = csquotes ? `\\enquote{${t}}` : `\`\`${t}''`;
-  return `${body}~${latexCiteText([citekey], page, pkg)}`;
+  const map: Record<string, string> = {
+    "\\": "\\textbackslash{}",
+    "{": "\\{",
+    "}": "\\}",
+    $: "\\$",
+    "&": "\\&",
+    "#": "\\#",
+    "^": "\\textasciicircum{}",
+    _: "\\_",
+    "%": "\\%",
+    "~": "\\textasciitilde{}",
+  };
+  return text.replace(/[\\{}$&#^_%~]/g, (c) => map[c]!);
 }

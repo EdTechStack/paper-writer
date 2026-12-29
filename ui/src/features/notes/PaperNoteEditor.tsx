@@ -119,6 +119,7 @@ export function PaperNoteEditor(props: PaperNoteEditorProps) {
         <div class={s.heading}>{t("research.summary")}</div>
         <NoteBody
           doc={summaryDoc()}
+          projectId={() => props.projectId}
           variant="panel"
           readOnly={props.readOnly}
           placeholder={t("research.whatIsThisPaperAboutIn")}
@@ -137,6 +138,7 @@ export function PaperNoteEditor(props: PaperNoteEditorProps) {
         <div class={s.heading}>{t("research.openQuestions")}</div>
         <NoteBody
           doc={questionsDoc()}
+          projectId={() => props.projectId}
           variant="panel"
           readOnly={props.readOnly}
           class={s.checklist}

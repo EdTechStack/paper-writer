@@ -6,13 +6,22 @@ import { t } from "~/i18n";
  * (hover: "Show in paper →"). ⌘C on a focused item copies it as a Typst quote;
  * on the Mac it can also be dragged into another window.
  */
-import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import { createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Button, FilterSortButton, toast, type FilterSortSection } from "~/components";
 import { Pencil } from "~/design/icons";
-import { quoteText } from "~/features/research";
-import { editorNav } from "~/features/write/seams";
+import { citationsVersion } from "~/features/citations/store";
+import {
+  citationContextMissingToast,
+  citeTarget,
+  loadCitationContext,
+  pdfPage,
+} from "~/features/research/actions";
+import { projectTitle, rememberCopiedQuote, shortAuthorYear } from "~/features/research/copiedQuote";
+import { citationText, normalizeQuote, pagesFromLabels } from "~/features/research/format";
+import { settingsDoc } from "~/features/settings/store";
+import { cursorSync, editorNav } from "~/features/write/seams";
 import { isMac, primaryKey } from "~/lib/platform";
-import type { HighlightColor, HighlightDto, PaperDetail } from "~/ipc/client";
+import { call, commands, events, inTauri, type HighlightColor, type HighlightDto, type PaperDetail } from "~/ipc/client";
 import { now } from "~/shell/stores";
 import { colorVar, editedLabel, noteText, quoted, usedInLabel } from "./format";
 import {
@@ -32,7 +41,7 @@ export type HighlightsViewProps = {
   store: PaperStore;
   detail: PaperDetail;
   onShowInPaper: (h: HighlightDto) => void;
-  onQuote: (h: HighlightDto) => void;
+  onQuote: (h: HighlightDto, lastPage?: number) => void;
   /** 07S "Back to the paper" (the reader's Paper mode). */
   onBack: () => void;
 };
@@ -49,6 +58,108 @@ export function HighlightsView(props: HighlightsViewProps) {
   const [editing, setEditing] = createSignal<string | null>(null);
 
   const all = () => props.store.highlights().data ?? [];
+  const pid = () => props.store.projectId;
+  const [docTick, setDocTick] = createSignal(0);
+  const contextKey = () =>
+    [
+      pid(),
+      cursorSync()?.projectId === pid() ? (cursorSync()?.path ?? "") : "",
+      citationsVersion(pid()),
+      docTick(),
+      JSON.stringify(settingsDoc().citations ?? {}),
+    ].join("\u0000");
+  // Refresh when the cursor target, a document/library save or settings can have changed it.
+  const [quoteContext] = createResource(contextKey, async (key) => {
+    const id = key.split("\u0000")[0]!;
+    const cursor = cursorSync();
+    const path = cursor && cursor.projectId === id ? cursor.path : ((await citeTarget(id))?.path ?? "");
+    const context = await loadCitationContext(id, path);
+    return { key, context };
+  });
+  const currentContext = () => {
+    const r = quoteContext();
+    return r && r.key === contextKey() ? r.context : null;
+  };
+  const [printed] = createResource(
+    () => [pid(), props.detail.row.citekey, docTick()] as const,
+    async ([id, citekey]) => {
+      const r = await call(commands.libraryPrintedPages(id, citekey));
+      return r.ok ? r.data.labels : null;
+    },
+  );
+  const quoteOf = (h: HighlightDto): string | null => {
+    const context = currentContext();
+    if (!context) return null;
+    const labels = printed();
+    return citationText({
+      context,
+      keys: [h.citekey],
+      pages: labels ? pagesFromLabels(labels, h.page) : pdfPage(h.page),
+      quote: h.kind === "area" ? null : h.text,
+      form: "normal",
+    });
+  };
+  /** ⌘C on a highlight: clean text (or the citation for an area), source in memory. */
+  const copyHighlight = async (h: HighlightDto): Promise<boolean> => {
+    const area = h.kind === "area";
+    const pages = printed() ? pagesFromLabels(printed()!, h.page) : pdfPage(h.page);
+    let clipboard: string;
+    if (area) {
+      const context = currentContext();
+      if (!context) {
+        citationContextMissingToast();
+        return false;
+      }
+      clipboard = citationText({ context, keys: [h.citekey], pages, quote: null, form: "normal" });
+    } else {
+      clipboard = normalizeQuote(h.text);
+    }
+    try {
+      await navigator.clipboard.writeText(clipboard);
+    } catch {
+      return false;
+    }
+    const d = props.detail;
+    rememberCopiedQuote({
+      projectId: pid(),
+      citekey: h.citekey,
+      text: area ? "" : clipboard,
+      clipboard,
+      page: h.page,
+      lastPage: h.page,
+      rects: h.rects,
+      section: h.section,
+      prefix: "",
+      suffix: "",
+      color: h.color,
+      highlightId: h.id,
+      area,
+      paperTitle: d.row.title,
+      paperShort: shortAuthorYear(d.authors, d.row.authors_short, d.row.year),
+      sourceProjectTitle: projectTitle(pid()),
+    });
+    toast.show({ title: t("highlights.copied"), tone: "success" });
+    return true;
+  };
+  if (inTauri) {
+    const mine = (projectId: string) => projectId === props.store.projectId;
+    const changed = (path: string) => /\.(typ|tex|bib)$/i.test(path);
+    const offs = [
+      events.docPatched.listen((e) => {
+        if (mine(e.payload.project_id) && changed(e.payload.path)) setDocTick((n) => n + 1);
+      }),
+      events.docSaved.listen((e) => {
+        if (mine(e.payload.project_id) && changed(e.payload.path)) setDocTick((n) => n + 1);
+      }),
+      events.fsChanged.listen((e) => {
+        if (mine(e.payload.project_id) && e.payload.paths.some(changed)) setDocTick((n) => n + 1);
+      }),
+      events.libraryChanged.listen((e) => {
+        if (mine(e.payload.project_id)) setDocTick((n) => n + 1);
+      }),
+    ];
+    onCleanup(() => offs.forEach((p) => void p.then((f) => f())));
+  }
   const counts = createMemo(() => highlightCounts(all()));
   const filtered = createMemo(() => filterHighlights(all(), show()));
   const groups = createMemo(() => groupHighlights(filtered(), sort()));
@@ -148,6 +259,8 @@ export function HighlightsView(props: HighlightsViewProps) {
                       }}
                       onCancel={() => setEditing(null)}
                       onShow={() => props.onShowInPaper(h)}
+                      quote={() => quoteOf(h)}
+                      onCopy={() => copyHighlight(h)}
                     />
                   )}
                 </For>
@@ -169,10 +282,11 @@ function Item(props: {
   onSave: (note: string) => void;
   onCancel: () => void;
   onShow: () => void;
+  quote: () => string | null;
+  onCopy: () => Promise<boolean>;
 }) {
   const used = () => usedInLabel(props.h.used_in);
   const edited = () => editedLabel(props.h, now());
-  const quote = () => (props.h.kind === "area" ? `@${props.h.citekey}[p. ${props.h.page + 1}]` : quoteText(props.h.text, props.h.citekey, props.h.page));
   return (
     <article
       class={s.item}
@@ -181,13 +295,21 @@ function Item(props: {
       draggable={isMac && !props.editing /* WebView2 has no drags out of the page */}
       onClick={props.onSelect}
       onFocus={props.onSelect}
-      onDragStart={(e) => e.dataTransfer?.setData("text/plain", quote())}
+      onDragStart={(e) => {
+        const text = props.quote();
+        if (!text) {
+          e.preventDefault();
+          citationContextMissingToast();
+          return;
+        }
+        e.dataTransfer?.setData("text/plain", text);
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter") props.onShow();
         else if (primaryKey(e) && e.key.toLowerCase() === "c" && !getSelection()?.toString()) {
           e.preventDefault();
-          void navigator.clipboard.writeText(quote()).then(() => toast.show({ title: t("highlights.copied"), tone: "success" }));
+          void props.onCopy();
         }
       }}
     >

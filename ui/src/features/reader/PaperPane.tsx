@@ -219,7 +219,7 @@ function PaneReader(props: { projectId: string; citekey: string; initialPage?: n
                 onFitScale={setScale}
                 fitScaleRange={[MIN, MAX]}
                 quoteLabel="Quote here"
-                onQuote={(h) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, text: h.text })}
+                onQuote={(h, lastPage) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, lastPage, text: h.text })}
                 pagerZoom={{
                   percent: Math.round(scale() * 100),
                   onOut: () => step(-1),

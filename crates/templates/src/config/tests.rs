@@ -293,3 +293,16 @@ fn reorder_demo_and_inline() {
     assert_eq!(out, "#let config = (fm: (c: 3, a: 1, b: 2))\n");
     assert!(reorder_dict(src, "missing", &[]).is_err());
 }
+
+#[test]
+fn path_value_round_trips() {
+    let src = "#let config = (\n  citation-style: path(\"styles/mla.csl\"),\n)\n";
+    let doc = parse_config(src).unwrap();
+    assert_eq!(doc.get("citation-style").unwrap().value, ConfigValue::Path("styles/mla.csl".into()));
+    let out = set(src, "citation-style", ConfigValue::Path("styles/uni-bonn.csl".into()));
+    assert!(out.contains("citation-style: path(\"styles/uni-bonn.csl\")"), "{out}");
+    assert_eq!(
+        parse_config(&out).unwrap().get("citation-style").unwrap().value,
+        ConfigValue::Path("styles/uni-bonn.csl".into())
+    );
+}

@@ -2,7 +2,7 @@
  * Contract between features that open the Add Paper sheet (01C) and the sheet
  * itself (owned by `features/library`, slice `library-ui`). The editor quick fix
  * "Add to refs.bib…" (unknown cite key), the Citations view and ⇧⌘A go through
- * here, like `openNewProject` for the New Project sheet.
+ * here, like `openNewProject` for New Project.
  *
  * The sheet registers the `library.add-paper` action and calls
  * `takeAddPaperPrefill()` when it opens: `citekey` is preserved as the new

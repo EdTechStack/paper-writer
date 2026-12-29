@@ -91,6 +91,15 @@ export class SyntaxTree {
         }
     }
     /**
+     * True when the byte offset sits in prose (not code, raw, math, comment, heading, ref or a named-arg block).
+     * @param {number} byte
+     * @returns {boolean}
+     */
+    proseAt(byte) {
+        const ret = wasm.syntaxtree_proseAt(this.__wbg_ptr, byte);
+        return ret !== 0;
+    }
+    /**
      * Replace the whole text (cheap when most of it is unchanged).
      * @param {string} text
      */
