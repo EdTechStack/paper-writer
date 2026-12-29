@@ -200,13 +200,8 @@ pub(crate) fn manifest_value_version(value: &serde_json::Value) -> Option<String
     })
 }
 
-fn manifest_version(dir: &Path) -> Option<String> {
-    let bytes = fs::read(dir.join("manifest.json")).ok()?;
-    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    manifest_value_version(&value)
-}
-
-fn source_version(source: &Path) -> AppResult<String> {
+/// The app carries a readable extension.
+fn check_source(source: &Path) -> AppResult<()> {
     let manifest = source.join("manifest.json");
     if !manifest.is_file() {
         return Err(AppError::not_found(
@@ -222,7 +217,8 @@ fn source_version(source: &Path) -> AppResult<String> {
     manifest_value_version(&value).ok_or_else(|| {
         AppError::invalid("The browser extension in this copy is damaged. Reinstall Paper Writer and try again.")
             .with_detail("manifest.json has no version")
-    })
+    })?;
+    Ok(())
 }
 
 fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -240,11 +236,29 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Copy `source` into `folder`, replacing it only when the version differs or it is missing.
+/// Every file of `source` is in `folder` with the same content. More files there are fine: a
+/// browser may add its own.
+fn has_all_of(folder: &Path, source: &Path) -> std::io::Result<bool> {
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let there = folder.join(entry.file_name());
+        let same = if entry.file_type()?.is_dir() {
+            has_all_of(&there, &entry.path())?
+        } else {
+            fs::read(&there).ok() == Some(fs::read(entry.path())?)
+        };
+        if !same {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Copy `source` into `folder`, replacing it only when a file differs or is missing.
 /// The copy is made beside and then swapped in, so the folder path never changes and the
 /// browser never sees half a folder. Returns whether the folder was replaced.
-fn install_extension(folder: &Path, source: &Path, version: &str) -> AppResult<bool> {
-    if folder.is_dir() && manifest_version(folder).as_deref() == Some(version) {
+fn install_extension(folder: &Path, source: &Path) -> AppResult<bool> {
+    if folder.is_dir() && has_all_of(folder, source)? {
         return Ok(false);
     }
     let parent = folder.parent().ok_or_else(|| {
@@ -279,14 +293,14 @@ fn install_extension(folder: &Path, source: &Path, version: &str) -> AppResult<b
 }
 
 fn registration_for(m: &Machine, id: BrowserId) -> AppResult<Registration> {
-    let mut allowed_origins = vec![ids::origin(ids::EXTENSION_ID)];
-    if id == BrowserId::Search {
-        let folder = browsers::extension_folder(&m.layout, id);
-        let folder_origin = ids::origin(&ids::id_from_folder(&folder));
-        if !allowed_origins.contains(&folder_origin) {
-            allowed_origins.push(folder_origin);
-        }
-    }
+    // Search reads Chrome's folder before Chromium's and takes the first file it finds, so once
+    // Search is connected every registration has to let it in.
+    let allowed_origins = if id == BrowserId::Search || registered(m, BrowserId::Search) {
+        let folder = browsers::extension_folder(&m.layout, BrowserId::Search);
+        ids::accepted_ids(&m.layout.home, &folder).iter().map(|id| ids::origin(id)).collect()
+    } else {
+        vec![ids::origin(ids::EXTENSION_ID)]
+    };
     Ok(Registration {
         name: crate::HOST_NAME.to_string(),
         description: REGISTRATION_DESCRIPTION.to_string(),
@@ -336,11 +350,11 @@ pub fn connect(m: &Machine, id: BrowserId) -> AppResult<BrowserConnection> {
     }
     program_path(m)?;
     ensure_can_write(m, &place)?;
-    let version = source_version(&m.source)?;
+    check_source(&m.source)?;
     let folder = browsers::extension_folder(&m.layout, id);
-    install_extension(&folder, &m.source, &version)?;
-    let reg = registration_for(m, id)?;
-    write_registration(m, &place, &reg)?;
+    install_extension(&folder, &m.source)?;
+    write_registration(m, &place, &registration_for(m, id)?)?;
+    admit(m)?;
     // Set up again on a silent browser: forget the old hello, so the row shows
     // "waiting" and turns to "connected" with the next hello.
     match fs::remove_file(seen_file(&m.layout.data, id)) {
@@ -392,6 +406,10 @@ pub fn disconnect(m: &Machine, id: BrowserId) -> AppResult<BrowserConnection> {
                 fs::remove_file(file)?;
             }
         }
+    }
+    if id == BrowserId::Search {
+        // The other browsers' registrations let Search in too: take that back.
+        admit(m)?;
     }
     let folder = browsers::extension_folder(&m.layout, id);
     if folder.exists() {
@@ -472,18 +490,32 @@ pub fn refresh(m: &Machine) -> AppResult<()> {
     if connected.is_empty() {
         return Ok(());
     }
-    let version = source_version(&m.source)?;
+    check_source(&m.source)?;
     for id in connected {
         let folder = browsers::extension_folder(&m.layout, id);
-        install_extension(&folder, &m.source, &version)?;
+        install_extension(&folder, &m.source)?;
+    }
+    admit(m)
+}
+
+/// Bring the registrations of all connected browsers up to date: the program's path and the ids
+/// that may call it. Search makes a new id for every folder the extension is loaded from, so this
+/// also runs while the app waits for the first contact.
+pub fn admit(m: &Machine) -> AppResult<()> {
+    if move_app_first(m) {
+        return Ok(());
+    }
+    for id in browsers::ORDER {
+        if !browsers::supported(m.layout.platform, id) || !registered(m, id) {
+            continue;
+        }
         let Some(place) = browsers::registration_place(&m.layout, id) else {
             continue;
         };
         if place.file().exists() && !ours_at(place.file()) {
             continue;
         }
-        let reg = registration_for(m, id)?;
-        write_registration(m, &place, &reg)?;
+        write_registration(m, &place, &registration_for(m, id)?)?;
     }
     Ok(())
 }
@@ -640,6 +672,53 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_changed_extension_of_the_same_version_is_replaced_and_extra_files_stay() {
+        let f = fixture();
+        let m = machine_on(&f, Platform::Macos, now());
+        connect(&m, BrowserId::Chrome).unwrap();
+        let folder = browsers::extension_folder(&m.layout, BrowserId::Chrome);
+        fs::write(folder.join("made-by-chrome"), "x").unwrap();
+        refresh(&m).unwrap();
+        assert!(folder.join("made-by-chrome").exists(), "nothing changed: the folder is left alone");
+        fs::write(f.source.join("background.js"), "same version, new code").unwrap();
+        refresh(&m).unwrap();
+        assert_eq!(fs::read_to_string(folder.join("background.js")).unwrap(), "same version, new code");
+    }
+
+    /// What went wrong in the owner's test: the extension was loaded from Downloads, and Search
+    /// found Chrome's registration first.
+    #[test]
+    fn search_gets_in_from_any_folder_and_through_chromes_registration() {
+        let f = fixture();
+        let m = machine_on(&f, Platform::Macos, now());
+        let origins = |id| {
+            let place = browsers::registration_place(&m.layout, id).unwrap();
+            serde_json::from_slice::<Registration>(&fs::read(place.file()).unwrap()).unwrap().allowed_origins
+        };
+        connect(&m, BrowserId::Chrome).unwrap();
+        assert_eq!(origins(BrowserId::Chrome), vec![origin(EXTENSION_ID)]);
+        connect(&m, BrowserId::Search).unwrap();
+        assert_eq!(origins(BrowserId::Chrome).len(), 2);
+        assert_eq!(origins(BrowserId::Chrome), origins(BrowserId::Search));
+
+        let loaded = "ejffknhngjgckjdangjfigfponhpccgm";
+        let list = m.layout.home.join("Library/Application Support/Search/Extensions");
+        fs::create_dir_all(list.join(loaded)).unwrap();
+        let manifest = serde_json::json!({ "key": crate::ids::EXTENSION_KEY });
+        fs::write(list.join(loaded).join("manifest.json"), manifest.to_string()).unwrap();
+        let installed = serde_json::json!([{ "id": loaded, "fromStore": false }]);
+        fs::write(list.join("installed.json"), installed.to_string()).unwrap();
+        admit(&m).unwrap();
+        for id in [BrowserId::Chrome, BrowserId::Search] {
+            assert!(origins(id).contains(&origin(loaded)), "{id:?}");
+        }
+        assert!(!browsers::registration_place(&m.layout, BrowserId::Edge).unwrap().file().exists());
+
+        disconnect(&m, BrowserId::Search).unwrap();
+        assert_eq!(origins(BrowserId::Chrome), vec![origin(EXTENSION_ID)]);
     }
 
     #[test]

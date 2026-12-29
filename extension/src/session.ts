@@ -150,7 +150,7 @@ function pageHasEntry(page: PageData): boolean {
   return !!(
     page.doi ||
     page.arxiv ||
-    (page.title && (page.authors.length > 0 || page.year !== null))
+    (page.title && page.authors.length > 0 && page.year !== null)
   );
 }
 

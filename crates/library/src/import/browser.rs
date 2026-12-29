@@ -172,13 +172,11 @@ fn non_empty(s: &str) -> Option<String> {
     (!t.is_empty()).then(|| t.to_string())
 }
 
-/// There is something an entry can be made of (otherwise the entry is missing).
+/// The paper can be cited. What a lookup or the user gave counts as it is; what we only read off
+/// the page or the PDF (`needs_review`) counts when it has a title, an author and a year. A title
+/// alone is not BibTeX: the panel then says so and asks for it.
 pub fn entry_present(paper: &PaperFile) -> bool {
-    !paper.title.trim().is_empty()
-        || !paper.authors.is_empty()
-        || paper.year.is_some()
-        || paper.doi.as_deref().is_some_and(|d| !d.trim().is_empty())
-        || paper.arxiv.as_deref().is_some_and(|a| !a.trim().is_empty())
+    !paper.title.trim().is_empty() && (!paper.needs_review || (!paper.authors.is_empty() && paper.year.is_some()))
 }
 
 fn pattern_of(opts: &ItemOptions) -> String {
@@ -439,6 +437,14 @@ async fn resolve_entry(
             meta.url = non_empty(&page.url);
             meta.doi = page_doi;
             meta.arxiv = page_arxiv;
+            // A page that only knows the title: the PDF's text may lead to the real entry.
+            if (meta.authors.is_empty() || meta.year.is_none())
+                && let Some(pdf) = pdf
+                && let EntryResolution::Entry(found) = resolve_pdf_entry(pipeline, pdf).await
+                && matches!(found.source, EntrySource::Meta { needs_review: false, .. })
+            {
+                return EntryResolution::Entry(found);
+            }
             return EntryResolution::Entry(Box::new(ResolvedEntry {
                 source: EntrySource::Meta { meta, needs_review: true },
                 message: None,
@@ -486,7 +492,8 @@ async fn resolve_pdf_entry(pipeline: &Pipeline, pdf: &CheckedPdf) -> EntryResolu
             meta.authors = info.and_then(|i| i.meta_author.as_deref()).map(authors_from_meta).unwrap_or_default();
             meta.doi = pdf.doi.clone();
             meta.arxiv = pdf.arxiv.clone();
-            let has_something = entry_present(&paper_from_meta(&meta, Utc::now()));
+            let has_something =
+                !meta.title.trim().is_empty() || !meta.authors.is_empty() || meta.doi.is_some() || meta.arxiv.is_some();
             EntryResolution::Entry(Box::new(ResolvedEntry {
                 source: EntrySource::Meta { meta, needs_review: has_something },
                 message: None,

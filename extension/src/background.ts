@@ -6,11 +6,16 @@ import { manifestVersion } from "./version";
 
 export const STARTUP_HELLO_KEY = "startupHelloSent";
 
+/** After a failed hello the setup may still be on its way: ask again for about a minute. */
+export const HELLO_RETRIES = 12;
+export const HELLO_RETRY_MS = 5_000;
+
 /** One quiet hello at browser start / extension install so the app's setup sheet sees it. */
-export async function startupHello(api: ChromeApi): Promise<void> {
+/** Resolves to false when the helper did not answer. */
+export async function startupHello(api: ChromeApi): Promise<boolean> {
   try {
     const stored = await api.storage.session.get(STARTUP_HELLO_KEY);
-    if (stored[STARTUP_HELLO_KEY] === true) return;
+    if (stored[STARTUP_HELLO_KEY] === true) return true;
     await api.storage.session.set({ [STARTUP_HELLO_KEY]: true });
     const manifest =
       typeof api.runtime.getManifest === "function" ? api.runtime.getManifest() : undefined;
@@ -36,8 +41,10 @@ export async function startupHello(api: ChromeApi): Promise<void> {
       client.disconnect();
     }
     if (answered) await reloadAfterPanel(api);
+    return answered;
   } catch {
     // storage or runtime unavailable: stay quiet
+    return true;
   }
 }
 
@@ -86,7 +93,11 @@ export function registerBackground(api: ChromeApi): void {
   // fallback all share one promise and one storage.session mark (Search may skip onInstalled).
   let helloStarted: Promise<void> | null = null;
   const helloOnce = (): void => {
-    helloStarted ??= startupHello(api);
+    helloStarted ??= (async () => {
+      for (let left = HELLO_RETRIES; !(await startupHello(api)) && left > 0; left--) {
+        await new Promise((resolve) => setTimeout(resolve, HELLO_RETRY_MS));
+      }
+    })();
     void helloStarted;
   };
   api.runtime.onInstalled?.addListener(helloOnce);

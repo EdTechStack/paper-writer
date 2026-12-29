@@ -82,7 +82,13 @@ fn machine(app: &tauri::AppHandle, state: &AppState) -> Machine {
 }
 
 pub fn connections(app: &tauri::AppHandle, state: &AppState) -> BrowserConnections {
-    connect::connections(&machine(app, state))
+    let machine = machine(app, state);
+    if connect::refresh_allowed(cfg!(debug_assertions), state.cli.demo)
+        && let Err(e) = connect::admit(&machine)
+    {
+        tracing::warn!(error = %e, "browser registrations were not brought up to date");
+    }
+    connect::connections(&machine)
 }
 
 pub fn connect(app: &tauri::AppHandle, state: &AppState, browser: BrowserId) -> AppResult<BrowserConnection> {

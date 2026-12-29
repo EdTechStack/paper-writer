@@ -1789,6 +1789,19 @@ mod tests {
         assert_eq!(paper.authors[0].family, "Doe");
         assert_eq!(paper.year, Some(2020));
         assert_eq!(paper_count(&d.root), before + 2);
+
+        // Only a title: saved, but nobody claims that there is BibTeX.
+        let title_item = item();
+        submit(
+            &inbox,
+            save(&title_item, None, Some(page("What Is Teaching Good For?", &[], None, None, None)), None, None),
+            None,
+        );
+        run(&d).await;
+        let res = result(&d, &title_item);
+        assert_eq!((res.outcome, res.entry), (Some(Outcome::Added), Part::Missing));
+        assert_eq!(res.message, None);
+        assert!(LibraryService::new(&d.root).paper(&res.citekey.unwrap()).unwrap().needs_review);
     }
 
     #[tokio::test]
@@ -1827,9 +1840,10 @@ mod tests {
         run(&d).await;
         let first = result(&d, &b);
         assert_eq!(first.outcome, Some(Outcome::Added));
-        assert_eq!(first.message.as_deref(), Some("Check details"));
+        // Title and author without a year is no entry yet: the panel asks for the BibTeX.
+        assert_eq!(first.message, None);
         let key = first.citekey.clone().unwrap();
-        assert_eq!((first.entry, first.pdf), (Part::Ok, Part::Ok));
+        assert_eq!((first.entry, first.pdf), (Part::Missing, Part::Ok));
         submit(
             &inbox,
             save(

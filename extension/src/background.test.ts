@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { STARTUP_HELLO_KEY, registerBackground, reloadAfterPanel } from "./background";
+import { HELLO_RETRIES, HELLO_RETRY_MS, STARTUP_HELLO_KEY, registerBackground, reloadAfterPanel } from "./background";
 import { PENDING_RELOAD_KEY, RELOAD_KEY } from "./reload";
 import type { Request } from "./protocol";
 import { FakeChrome, FakeConnectedPort } from "./test-helpers";
@@ -187,5 +187,36 @@ describe("background startup hello", () => {
     expect(warn).not.toHaveBeenCalled();
     error.mockRestore();
     warn.mockRestore();
+  });
+
+  it("asks again while the setup is still on its way", async () => {
+    vi.useFakeTimers();
+    try {
+      const chrome = new FakeChrome();
+      registerBackground(chrome.api);
+      await vi.advanceTimersByTimeAsync(HELLO_RETRY_MS - 1);
+      expect(chrome.connectNativeCalls).toBe(1);
+      respondNativeHello(chrome);
+      await vi.advanceTimersByTimeAsync(HELLO_RETRY_MS);
+      expect(chrome.session.map.get(STARTUP_HELLO_KEY)).toBe(true);
+      const calls = chrome.connectNativeCalls;
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(HELLO_RETRY_MS * HELLO_RETRIES);
+      expect(chrome.connectNativeCalls).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops asking after about a minute", async () => {
+    vi.useFakeTimers();
+    try {
+      const chrome = new FakeChrome();
+      registerBackground(chrome.api);
+      await vi.advanceTimersByTimeAsync(HELLO_RETRY_MS * (HELLO_RETRIES + 5));
+      expect(chrome.connectNativeCalls).toBe(HELLO_RETRIES + 1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

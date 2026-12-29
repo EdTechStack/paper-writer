@@ -25,7 +25,7 @@ fn caller_arg(arg: Option<std::ffi::OsString>) -> Option<String> {
 
 fn run(caller: &str) -> i32 {
     let data = data_folder();
-    let accepted = accepted_ids(&data);
+    let accepted = accepted_ids(&home_folder(&data), &data);
     if !host::accepts(caller, &accepted) {
         return 1;
     }
@@ -53,20 +53,29 @@ fn data_folder() -> PathBuf {
     tw_core::Paths::system().data
 }
 
-/// The extension's fixed id everywhere, plus the path-based id Search gives the extension
-/// folder on the Mac.
-fn accepted_ids(data: &Path) -> Vec<String> {
+/// The extension's fixed id everywhere, plus the ids Search gives it on the Mac.
+fn accepted_ids(home: &Path, data: &Path) -> Vec<String> {
     #[cfg(target_os = "macos")]
     {
         let folder = browser::browsers::extension_root(data)
             .join(browser::browsers::spec(browser::protocol::BrowserId::Search).folder_name);
-        vec![browser::ids::EXTENSION_ID.to_string(), browser::ids::id_from_folder(&folder)]
+        browser::ids::accepted_ids(home, &folder)
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = data;
+        let _ = (home, data);
         vec![browser::ids::EXTENSION_ID.to_string()]
     }
+}
+
+/// The home whose Search list counts: like the app, a demo run looks only into its own world.
+fn home_folder(data: &Path) -> PathBuf {
+    #[cfg(debug_assertions)]
+    if demo_env() {
+        return data.parent().unwrap_or(data).to_path_buf();
+    }
+    let _ = data;
+    dirs::home_dir().unwrap_or_default()
 }
 
 /// Helper diagnostics go to stderr only. stdout belongs to native messaging frames.
@@ -146,7 +155,7 @@ mod tests {
     #[test]
     fn accepted_ids_have_the_fixed_id_and_on_mac_the_search_folder_id() {
         let dir = tempfile::tempdir().unwrap();
-        let ids = accepted_ids(dir.path());
+        let ids = accepted_ids(dir.path(), dir.path());
         assert_eq!(ids[0], browser::ids::EXTENSION_ID);
         #[cfg(target_os = "macos")]
         {

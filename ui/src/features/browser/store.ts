@@ -87,6 +87,14 @@ async function fetchConnections(): Promise<void> {
   else setLoadError(r.error.message);
 }
 
+/** Quiet look while the setup waits: the list only changes when the state did. */
+export async function checkConnection(id: BrowserId): Promise<void> {
+  const started = revision;
+  const r = await call(commands.browserConnections());
+  if (!r.ok || revision !== started) return;
+  if (r.data.browsers.find((b) => b.id === id)?.state !== connectionOf(id)?.state) applyConnections(r.data);
+}
+
 function patchConnection(one: BrowserConnection): void {
   const list = connections();
   if (!list) return;

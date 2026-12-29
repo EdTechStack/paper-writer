@@ -10,6 +10,7 @@ import { call, commands, type BrowserId } from "~/ipc/client";
 import { t } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
 import {
+  checkConnection,
   connectionOf,
   connections,
   closeSheet,
@@ -155,6 +156,14 @@ function SetupSheetContent(props: { state: SheetState; open: boolean }) {
     if (connectionState === "waiting" || connectionState === "not-connected" || connectionState === "silent") {
       timer = setTimeout(() => setHelp(true), 60_000);
     }
+  });
+
+  // Search gives the extension its own id when it is loaded; the app looks for it on every
+  // request, so that the extension's next try gets through.
+  createEffect(() => {
+    if (!props.open || browser() !== "search" || connected()) return;
+    const poll = setInterval(() => void checkConnection(browser()), 2000);
+    onCleanup(() => clearInterval(poll));
   });
 
   // A different browser opened in the same sheet: clear its errors.

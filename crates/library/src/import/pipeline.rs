@@ -137,7 +137,8 @@ pub(super) fn authors_from_meta(s: &str) -> Vec<Author> {
     } else {
         vec![s]
     };
-    parts.into_iter().map(str::trim).filter(|p| !p.is_empty()).map(split_name).collect()
+    // PDFs name authors like "()" or "-": a name has a letter.
+    parts.into_iter().map(str::trim).filter(|p| p.chars().any(char::is_alphabetic)).map(split_name).collect()
 }
 
 /// What a PDF says about itself when no resolver knows it (marked `needs_review`).

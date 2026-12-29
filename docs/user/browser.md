@@ -28,6 +28,8 @@ In Paper Writer, click **Connect** next to Search. The sheet has three steps for
 2. **Click Load Unpacked.** In Paper Writer, click **Show in Finder**.
 3. **Choose this folder.** Drag **Paper Writer for Search** into the window that opened, then click **Load Extension**.
 
+Leave the folder where Paper Writer made it. A copy in another place works too, but it does not get updates.
+
 Search reads Chromium's helper folder. Paper Writer writes the registration for Search there.
 
 ## Save a paper
@@ -37,7 +39,7 @@ Open a paper in the browser and click the Paper Writer icon. The panel opens and
 - While the panel is open, it follows the page by itself. It only shows what it found; click the icon or **Save this paper** to save.
 - New papers go to **To Read**. The panel shows the project. Choose another project in the panel to move the paper there.
 - If the PDF is missing, open the PDF in the browser. It is added to the paper you just looked at. You can also drop the PDF into the panel.
-- If the BibTeX is missing, paste BibTeX, a DOI or a title into the panel.
+- If the BibTeX is missing, paste BibTeX, a DOI or a title into the panel. Some PDFs only tell their title; the panel then says "Saved without BibTeX".
 - An opened PDF joins the paper you just looked at. If that paper is already in your library, its PDF is added at once.
 - If Paper Writer is closed, the paper waits and is added when Paper Writer opens next, exactly once.
 - A paper that is already in your library is not added twice. Its missing PDF can still be added.
