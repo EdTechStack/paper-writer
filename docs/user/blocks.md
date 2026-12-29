@@ -52,6 +52,8 @@ A block can have **fields** such as *Name* or *Service period*. In the saved tex
 - A field **with** starting text is inserted with that text.
 - The first field is selected. Type to replace it.
 - Press **Tab** to go to the next field and **Shift-Tab** to go back. **Esc** ends filling.
+- Skipped a field? **Click it later**: the whole field is selected, you type, and **Tab** goes on to the next one,
+  just as right after inserting. After you reopen the document, Tab goes through all fields that are still empty.
 - A field name used twice is filled once and appears in both places.
 - The status bar shows how many fields are still empty and the Tab hint while you fill them.
 

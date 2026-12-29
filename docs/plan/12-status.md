@@ -59,3 +59,8 @@ ran inside the engine loop and held up the next compile; it runs on the session 
 Pictures of 19A–19E (all states), 03A and 00D compared with the boards; 19A, 19B, 19C, 19E, 03A also with the release UI.
 
 Open: owner's review, push and pull request (only on the owner's word), a components release with the new engine.
+
+## Owner's review (2026-12-29)
+"Works nearly perfectly." One wish, done: a click on a skipped field selects it and Tab goes on from there, as right after the insert
+(`insertFields.ts`: `enterField`, `restingField`). After reopening a file, equal names are not linked: the text does not say which
+fields belong to one block.
