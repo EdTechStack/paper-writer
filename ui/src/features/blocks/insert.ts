@@ -98,7 +98,7 @@ export function insertParts(
     selection,
     scrollIntoView: true,
     effects: setSessionEffect.of(session),
-    annotations: isolateHistory.of("before"),
+    annotations: isolateHistory.of("full"),
     userEvent: "input.block",
   });
 }

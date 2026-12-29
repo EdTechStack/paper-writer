@@ -4,13 +4,26 @@
  * - A block insert creates one `FieldSession` in CodeMirror state: every field
  *   of the block, linked when the same field name appears twice. Tab / ⇧Tab /
  *   Esc walk through it; all text was inserted in one transaction.
+ * - A click on a field that is still empty selects it and starts the same walk
+ *   again: over its block while the editor remembers it, else (file reopened)
+ *   over every empty field of the document.
  * - Empty `⟦Name⟧` markers are coloured after `blocks_text_markers` (the Rust
  *   `placeholders` rule) — no marker regex lives in the UI.
  * - The session draws selected / filled / still-empty fields and feeds the
  *   status bar ("2 fields to fill", Tab hint while filling).
  */
 import { completionStatus } from "@codemirror/autocomplete";
-import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state";
+import {
+  EditorSelection,
+  EditorState,
+  Prec,
+  StateEffect,
+  StateField,
+  type ChangeDesc,
+  type Extension,
+  type SelectionRange,
+  type Transaction,
+} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
@@ -34,13 +47,31 @@ export const setSessionEffect = StateEffect.define<FieldSession | null>();
 /** Replace the Rust-computed field markers (`blocks_text_markers`). */
 export const setMarkersEffect = StateEffect.define<BlockMarker[]>();
 
-function selectionInside(session: FieldSession, selection: EditorSelection): boolean {
-  const group = session.groups[session.active];
-  if (!group) return false;
-  return (
-    selection.ranges.length > 0 &&
-    selection.ranges.every((sel) => group.ranges.some((r) => sel.from >= r.from && sel.to <= r.to))
-  );
+const inside = (outer: FieldRange, r: FieldRange) => r.from >= outer.from && r.to <= outer.to;
+
+/** The field every cursor of `selection` is in, or -1. */
+function groupAt(session: FieldSession, selection: EditorSelection): number {
+  const holds = (g?: FieldGroup) => !!g && selection.ranges.every((sel) => g.ranges.some((r) => inside(r, sel)));
+  return holds(session.groups[session.active]) ? session.active : session.groups.findIndex(holds);
+}
+
+const isGone = (groups: readonly FieldGroup[]) => groups.every((g) => g.ranges.every((r) => r.to === r.from));
+
+/**
+ * Fields after an edit. The active field grows with typing at its edges, its
+ * neighbours don't; a field replaced as a whole (undo, redo) keeps its new text.
+ */
+function mapGroups(groups: readonly FieldGroup[], changes: ChangeDesc, active: number): FieldGroup[] {
+  const replaced = new Set<string>();
+  changes.iterChangedRanges((from, to) => replaced.add(`${from}-${to}`));
+  return groups.map((g, i) => ({
+    ...g,
+    ranges: g.ranges.map((r) => {
+      const grow = i === active || (r.to > r.from && replaced.has(`${r.from}-${r.to}`));
+      const from = changes.mapPos(r.from, grow ? -1 : 1);
+      return { from, to: Math.max(from, changes.mapPos(r.to, grow ? 1 : -1)) };
+    }),
+  }));
 }
 
 export const fieldSessionField = StateField.define<FieldSession | null>({
@@ -51,23 +82,37 @@ export const fieldSessionField = StateField.define<FieldSession | null>({
     }
     if (!value) return null;
     if (tr.docChanged) {
-      const { active } = value;
-      // The active field grows with typing at its edges, its neighbours don't.
       // An emptied field stays in the walk: Backspace, then typing, still fills it.
-      const groups = value.groups.map((g, i) => ({
-        name: g.name,
-        marker: g.marker,
-        ranges: g.ranges.map((r) => {
-          const from = tr.changes.mapPos(r.from, i === active ? -1 : 1);
-          return { from, to: Math.max(from, tr.changes.mapPos(r.to, i === active ? 1 : -1)) };
-        }),
-      }));
+      const groups = mapGroups(value.groups, tr.changes, value.active);
       // Undo took the whole block away again.
-      if (tr.isUserEvent("undo") && groups.every((g) => g.ranges.every((r) => r.to === r.from))) return null;
-      value = { groups, active };
+      if (tr.isUserEvent("undo") && isGone(groups)) return null;
+      value = { groups, active: value.active };
     }
-    if (tr.selection && !selectionInside(value, tr.state.selection)) return null;
+    if (tr.selection) {
+      const at = groupAt(value, tr.state.selection);
+      // A click on another field of the walk moves on to it; leaving the fields any other way ends it.
+      if (at < 0 || (at !== value.active && !tr.isUserEvent("select.pointer"))) return null;
+      if (at !== value.active) value = { ...value, active: at };
+    }
     return value;
+  },
+});
+
+/** Blocks whose walk was left: a click on one of their empty fields picks it up again. */
+const restingField = StateField.define<readonly FieldGroup[][]>({
+  create: () => [],
+  update(value, tr) {
+    const before = tr.startState.field(fieldSessionField);
+    const now = tr.state.field(fieldSessionField);
+    if (!tr.docChanged && before === now) return value;
+    const resting = value.map((groups) => mapGroups(groups, tr.changes, -1));
+    if (before) resting.push(mapGroups(before.groups, tr.changes, before.active));
+    const taken = now ? now.groups.flatMap((g) => g.ranges) : [];
+    return resting
+      .map((groups) =>
+        groups.map((g) => ({ ...g, ranges: g.ranges.filter((r) => r.to > r.from) })).filter((g) => g.ranges.length),
+      )
+      .filter((groups) => groups.length && !groups.some((g) => g.ranges.some((r) => overlaps(taken, r.from, r.to))));
   },
 });
 
@@ -187,14 +232,59 @@ function syncStatus(state: EditorState) {
 
 // ── Field navigation ─────────────────────────────────────────────────────────
 
+const groupSelection = (group: FieldGroup) =>
+  EditorSelection.create(
+    group.ranges.map((r) => EditorSelection.range(r.from, r.to)),
+    0,
+  );
+
+/** The walk that starts at the empty field `at`: its remembered block, else all empty fields in the document. */
+function sessionAt(state: EditorState, markers: readonly BlockMarker[], at: FieldRange): FieldSession {
+  const has = (g: FieldGroup) => g.ranges.some((r) => r.from === at.from && r.to === at.to);
+  const known = [...(state.field(fieldSessionField) ? [state.field(fieldSessionField)!.groups] : []), ...state.field(restingField)];
+  const block = known.find((groups) => groups.some(has));
+  const taken = known.flatMap((groups) => groups.flatMap((g) => g.ranges));
+  // Without the block nobody knows whether two equal names belong together, so each field is on its own.
+  const groups =
+    block ??
+    markers
+      .filter((m) => !overlaps(taken, m.from, m.to))
+      .map((m) => ({ name: m.name, marker: state.sliceDoc(m.from, m.to), ranges: [{ from: m.from, to: m.to }] }));
+  return { groups, active: groups.findIndex(has) };
+}
+
+/**
+ * Selecting an empty field starts its walk. A click (also a double click or a
+ * drag) inside the marker takes the whole field; "Select Field" and "Go to
+ * First Field" select it exactly, sometimes before its markers arrived.
+ */
+function enterField(tr: Transaction): Transaction | readonly [Transaction, object] {
+  if (tr.docChanged || tr.startState.readOnly || tr.effects.some((e) => e.is(setSessionEffect))) return tr;
+  const loaded = tr.effects.find((e) => e.is(setMarkersEffect))?.value as BlockMarker[] | undefined;
+  const selection = tr.selection ?? (loaded && !tr.startState.field(fieldSessionField) ? tr.startState.selection : null);
+  if (!selection || selection.ranges.length !== 1) return tr;
+  const sel: SelectionRange = selection.main;
+  const click = tr.isUserEvent("select.pointer");
+  const state = tr.startState;
+  const markers = (loaded ?? state.field(markersField)).filter((m) => {
+    const text = state.sliceDoc(m.from, m.to);
+    return text.startsWith("⟦") && text.endsWith("⟧");
+  });
+  const hit = markers.find((m) =>
+    sel.empty ? click && sel.head > m.from && sel.head < m.to : click ? inside(m, sel) : sel.from === m.from && sel.to === m.to,
+  );
+  if (!hit) return tr;
+  const session = sessionAt(state, markers, hit);
+  const group = session.groups[session.active];
+  if (!group) return tr;
+  return [tr, { selection: groupSelection(group), effects: setSessionEffect.of(session) }];
+}
+
 function selectGroup(view: EditorView, session: FieldSession, index: number): boolean {
   const group = session.groups[index];
   if (!group || !group.ranges.length) return false;
   view.dispatch({
-    selection: EditorSelection.create(
-      group.ranges.map((r) => EditorSelection.range(r.from, r.to)),
-      0,
-    ),
+    selection: groupSelection(group),
     effects: setSessionEffect.of({ ...session, active: index }),
     scrollIntoView: true,
   });
@@ -277,7 +367,9 @@ export function blockFieldsExtension(ctx: EditorContext): Extension {
   return [
     EditorState.allowMultipleSelections.of(true),
     fieldSessionField,
+    restingField,
     markersField,
+    EditorState.transactionFilter.of(enterField),
     selectionStamp,
     decorationField,
     Prec.highest(

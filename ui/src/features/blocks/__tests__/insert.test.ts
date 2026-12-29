@@ -1,7 +1,7 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { history, undo } from "@codemirror/commands";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BlockPart } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type { EditorContext } from "../../write/seams";
@@ -283,5 +283,111 @@ describe("inserting into CodeMirror", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(view.dom.querySelectorAll(".tw-block-field-empty").length).toBe(1);
     expect(fieldStatus()).toEqual({ empty: 1, filling: false });
+  });
+
+  describe("filling in a field later", () => {
+    /** Rust's rule, near enough for tests: every ⟦Name⟧ in the text. */
+    const markersOf = (t: string) =>
+      [...t.matchAll(/⟦([^⟧]*)⟧/g)].map((m) => ({ name: m[1]!, from: m.index, to: m.index + m[0].length }));
+    const settle = () => new Promise((r) => setTimeout(r, 180));
+    const click = (view: EditorView, anchor: number, head = anchor) =>
+      view.dispatch({ selection: { anchor, head }, userEvent: "select.pointer" });
+    const type = (view: EditorView, t: string) => view.dispatch({ ...view.state.replaceSelection(t), userEvent: "input.type" });
+    const open = async (doc: string) => {
+      const view = makeView(doc, 0);
+      views.push(view);
+      await settle();
+      return view;
+    };
+    beforeEach(() => mockCommands({ blocks_text_markers: (args) => markersOf(args.text as string) }));
+
+    it("a click in a skipped field selects it whole; Tab walks the block again, also over filled and linked fields", async () => {
+      const view = makeView("");
+      views.push(view);
+      insertParts(
+        view,
+        [field("Name", null, "⟦Name⟧"), text(" as "), field("Role", "Teacher", "Teacher"), text(" since "), field("Date", null, "⟦Date⟧"), text(", "), field("Name", null, "⟦Name⟧")],
+        "inline",
+      );
+      endFieldSession(view);
+      await settle();
+      expect(view.state.field(fieldSessionField)).toBeNull();
+      click(view, docText(view).indexOf("Date") + 2);
+      expect(selectedTexts(view)).toEqual(["⟦Date⟧"]);
+      expect(fieldStatus()).toEqual({ empty: 2, filling: true });
+      type(view, "2020");
+      stepField(view, -1);
+      expect(selectedTexts(view)).toEqual(["Teacher"]);
+      stepField(view, -1);
+      expect(selectedTexts(view)).toEqual(["⟦Name⟧", "⟦Name⟧"]);
+      type(view, "Anna");
+      expect(docText(view)).toBe("Anna as Teacher since 2020, Anna");
+    });
+
+    it("after reopening the file a click walks every empty field; equal names are not linked", async () => {
+      const view = await open("⟦Name⟧ since ⟦Date⟧.\n\n⟦Name⟧ since ⟦Date⟧.");
+      click(view, 3);
+      expect(selectedTexts(view)).toEqual(["⟦Name⟧"]);
+      type(view, "Anna");
+      stepField(view, 1);
+      type(view, "2020");
+      stepField(view, 1);
+      expect(selectedTexts(view)).toEqual(["⟦Name⟧"]);
+      type(view, "Ben");
+      expect(docText(view)).toBe("Anna since 2020.\n\nBen since ⟦Date⟧.");
+    });
+
+    it("a double click takes the whole field; a drag beyond it, the keyboard and a click beside it stay normal", async () => {
+      const view = await open("To ⟦First name⟧ now");
+      click(view, 4, 9);
+      expect(selectedTexts(view)).toEqual(["⟦First name⟧"]);
+      click(view, 6, 18);
+      expect(view.state.selection.main).toMatchObject({ from: 6, to: 18 });
+      expect(view.state.field(fieldSessionField)).toBeNull();
+      click(view, 3);
+      expect(view.state.selection.main.empty).toBe(true);
+      view.dispatch({ selection: { anchor: 6 }, userEvent: "select" });
+      expect(view.state.selection.main.head).toBe(6);
+      expect(view.state.field(fieldSessionField)).toBeNull();
+    });
+
+    it("while filling, a click on another field moves the walk there; a filled one keeps the cursor for a small fix", async () => {
+      const view = await open("⟦Name⟧ since ⟦Date⟧.");
+      click(view, 2);
+      type(view, "Anna");
+      click(view, docText(view).indexOf("Date"));
+      expect(selectedTexts(view)).toEqual(["⟦Date⟧"]);
+      click(view, 2);
+      expect(view.state.selection.main).toMatchObject({ from: 2, to: 2 });
+      expect(view.state.field(fieldSessionField)?.active).toBe(0);
+      stepField(view, 1);
+      expect(selectedTexts(view)).toEqual(["⟦Date⟧"]);
+    });
+
+    it("Select Field starts the walk, also when it selects before the markers arrived", async () => {
+      const view = await open("⟦Name⟧ since ⟦Date⟧.");
+      view.dispatch({ selection: { anchor: 0, head: 6 } });
+      expect(view.state.field(fieldSessionField)?.active).toBe(0);
+      const early = makeView("⟦Name⟧ since ⟦Date⟧.", 0);
+      views.push(early);
+      early.dispatch({ selection: { anchor: 13, head: 19 } });
+      expect(early.state.field(fieldSessionField)).toBeNull();
+      await settle();
+      expect(early.state.field(fieldSessionField)?.active).toBe(1);
+    });
+
+    it("undo after leaving brings the empty field back into its block", async () => {
+      const view = makeView("");
+      views.push(view);
+      insertParts(view, [field("Name", null, "⟦Name⟧"), text(" / "), field("Name", null, "⟦Name⟧")], "inline");
+      type(view, "Anna");
+      endFieldSession(view);
+      undo(view);
+      await settle();
+      expect(docText(view)).toBe("⟦Name⟧ / ⟦Name⟧");
+      endFieldSession(view);
+      click(view, 2);
+      expect(selectedTexts(view)).toEqual(["⟦Name⟧", "⟦Name⟧"]);
+    });
   });
 });
