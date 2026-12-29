@@ -18,14 +18,15 @@ Run dir: `.context/14/run`. Targets: `.context/tmp/target-<slice>` (one per slic
 | app-ui | 2 | 1555 | **merged** 2026-12-28, small fixes by the lead | `14/app-ui` |
 | packing | 2 | 1556 | **merged** 2026-12-28, CI green on Windows and Linux | `14/packing` |
 
-All slices and the fixes from `/code-review high` (18 findings, all handled) are joined (2026-12-28). The lead branch is not pushed (owner asked, no answer yet).
+All slices and the fixes from `/code-review high` (18 findings, all handled) are joined (2026-12-28). Pushed on 2026-12-29 (owner: yes); the same commit as `14/joined` runs the Windows, Linux and package checks.
 Checked on the joined code: clippy, 1213 Rust tests (on 2026-12-29 `device_flow` of the `github` crate failed once beside other work and passed in the next full run), 1082 UI tests, 210 extension tests plus its browser run (8 steps), 192 site tests, `test-packaging.sh`.
 The whole chain ran with real parts in a demo world: `.context/14/spike/full.mjs` (Chrome) and `search_full.py` (hidden Search copy).
 Release app for the owner: `~/Paper Writer Test/Paper Writer.app` (delete it after the test too). `hello` 12 to 26 ms (limit 300 ms); `snap --bundled` 21C, 21D, 21E, 21F without errors.
 **Owner's test, 2026-12-29:** Chrome good. Fixed since: Search could not connect (it reads Chrome's registration first, and gives a copy in Downloads its own id: all
 registrations now let every Search id in, `ids::ids_in_search`); a title alone was called BibTeX (`entry_present`); rows lay on top of each other after the first
 papers (`PaperList`, one element per paper); the 16 and 32 px icons are the logo's own shape (`cargo xtask icons`). `search_owner.py` repeats the owner's Search case.
-**Open:** the owner tries these fixes; Windows and Linux checks and package sizes on the joined code (need a push);
+The owner's own Search connected on 2026-12-29 with these fixes.
+**Open:** Windows and Linux checks and package sizes on the joined code (need a push);
 Windows: does "Show in Paper Writer" bring the window to the front; B2 and B3 from `main`; Issue 13's page "Citations & library" is the final place of 21C.
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
 AppImage: 42 KiB under its 100 MB limit before the panel fonts (about 100 KB) came in: check the size in CI, raise the limit or save space.
