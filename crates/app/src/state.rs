@@ -239,10 +239,12 @@ mod tests {
         paths.ensure().unwrap();
         let store = store::Store::open(&paths.db()).unwrap();
         let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
-        state.update_settings(|s| {
-            s.general.show_launch_quote = false;
-            Ok(())
-        }).unwrap();
+        state
+            .update_settings(|s| {
+                s.general.show_launch_quote = false;
+                Ok(())
+            })
+            .unwrap();
         let file = paths.settings();
         let before = std::fs::read(&file).unwrap();
         let inode = std::fs::metadata(&file).unwrap().ino();
