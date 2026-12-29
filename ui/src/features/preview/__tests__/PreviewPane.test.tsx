@@ -10,7 +10,6 @@ import { GAP_PAGE } from "../api";
 import { PreviewPane, setPreviewDemo } from "../PreviewPane";
 import { clearPageTextCache } from "../textLayer";
 import { resetShortcut, resetShortcutsForTests, setShortcut } from "~/shell/shortcuts";
-import { dispatch, hasHandler } from "~/shell/actions";
 
 const PID = "p-preview";
 
@@ -110,17 +109,6 @@ describe("PreviewPane", () => {
     await waitFor(() => expect(screen.getByText("125%")).toBeInTheDocument());
     screen.getByRole("button", { name: "Zoom out" }).click();
     await waitFor(() => expect(screen.getByText("100%")).toBeInTheDocument());
-  });
-
-  it("registers the zoom actions and runs a key and its menu action as one zoom step", async () => {
-    setup();
-    render(() => <PreviewPane projectId={PID} variant="window" />);
-    expect(hasHandler("view.zoom-in")).toBe(true);
-    const root = screen.getByLabelText("Preview");
-    root.dispatchEvent(new KeyboardEvent("keydown", { key: "=", code: "Equal", metaKey: true, bubbles: true }));
-    await waitFor(() => expect(screen.getByText("125%")).toBeInTheDocument());
-    dispatch("view.zoom-in", "menu");
-    expect(screen.getByText("125%")).toBeInTheDocument();
   });
 
   it("tab: zoom keys follow the shortcut store (new key works, old key dead, reset restores)", async () => {

@@ -6,6 +6,7 @@
 import { toast, type ToastOptions } from "~/components/Toast";
 import { t } from "~/i18n";
 import { events, inTauri, type VcsStatus } from "~/ipc/client";
+import { router } from "./router";
 import { settings } from "./slots";
 import { ensureProjectSummary, projectById } from "./stores";
 import { openProject } from "~/features/projects/actions";
@@ -21,7 +22,9 @@ async function openBackupSettings(projectId: string): Promise<void> {
     settings.open("account");
     return;
   }
-  openProject(project);
+  const route = router.current();
+  const isOpen = (route.kind === "project" || route.kind === "reader") && route.projectId === projectId;
+  if (!isOpen) openProject(project); // an open project keeps its view
   settings.open("project-backup");
 }
 

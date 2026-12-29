@@ -128,6 +128,13 @@ describe("Project Settings… command (review C12)", () => {
     expect(settings.arg()).toBe("project-backup");
     settings.close();
 
+    // The project is open already: its view stays, only Settings opens.
+    router.reset({ kind: "project", projectId: "p9", view: "library" });
+    (needs?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();
+    await waitFor(() => expect(settings.isOpen()).toBe(true));
+    expect(router.current()).toMatchObject({ kind: "project", projectId: "p9", view: "library" });
+    settings.close();
+
     for (const id of ["p7", "p8"]) {
       const notice = backupNotice({ project_id: id, state: "needs-access", message: null });
       (notice?.actions?.[0] as { onClick: () => void } | undefined)?.onClick();

@@ -197,7 +197,7 @@ export const write = {
   "frontmatter.pickDate": "Pick a date",
   "frontmatter.today": "Today",
   "frontmatter.clear": "Clear",
-  "frontmatter.writtenTo": "Every change is written to",
+  "frontmatter.writtenTo": "Written to",
   "frontmatter.editingMode": "Editing mode",
   "frontmatter.form": "Form",
   "frontmatter.typst": "Typst",
