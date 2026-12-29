@@ -292,6 +292,20 @@ describe("keyboard picture and popovers", () => {
 });
 
 describe("recording", () => {
+  it("ignores the pointer while recording: only the pressed keys light up", async () => {
+    setup();
+    const { container } = await renderPage();
+    const other = rowOf(container, "search.palette");
+    fireEvent.click(within(rowOf(container, "export.pdf")).getByRole("button"));
+    await tick();
+    fireEvent.pointerEnter(other);
+    fireEvent.pointerEnter(keyOf(container, "code:KeyJ"));
+    await tick();
+    expect(container.querySelectorAll("[data-highlight]")).toHaveLength(0);
+    fireEvent.keyDown(window, { key: "Escape", code: "Escape" });
+    await waitFor(() => expect(keyOf(container, "code:KeyK")).toHaveAttribute("data-highlight", "true"));
+  });
+
   it("pauses shortcuts, shows held modifiers, saves on a full key and returns focus", async () => {
     setup();
     const { container } = await renderPage();

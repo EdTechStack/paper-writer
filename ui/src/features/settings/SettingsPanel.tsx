@@ -86,23 +86,32 @@ export function SettingsPanel(props: SlotContentProps<string>) {
   // The shell owns the window chrome; the page asks it for its size (brief:
   // own lines in SettingsPanel, never the host). The close button lives in the
   // top-right corner of the panel, so it stays inside while the panel grows.
+  // The window can be smaller than the page's size (CSS max-width/-height). The
+  // animation runs between the sizes really shown: with the wanted ones the height
+  // met its limit early and the width kept growing alone.
+  const shown = (el: HTMLElement) => {
+    const c = getComputedStyle(el);
+    return { width: Number.parseFloat(c.width), height: Number.parseFloat(c.height) };
+  };
   const applySize = (size: PanelSize, animateChange: boolean) => {
-    if (!host) return;
-    if (pane() === "shortcuts") {
-      host.style.maxWidth = "calc(100% - 40px)";
-      host.style.maxHeight = "calc(100% - 40px)";
-    } else {
-      host.style.removeProperty("max-width");
-      host.style.removeProperty("max-height");
-    }
+    const el = host;
+    if (!el) return;
     const changed = !!shownSize && sizeKey(shownSize) !== sizeKey(size);
     shownSize = size;
-    if (animateChange && changed && !reducedMotion()) {
-      animate(host, { width: size.width, height: size.height }, spring.sheet);
-    } else {
-      host.style.width = `${size.width}px`;
-      host.style.height = `${size.height}px`;
-    }
+    const settle = () => {
+      el.style.width = `${size.width}px`;
+      el.style.height = `${size.height}px`;
+    };
+    if (!animateChange || !changed || reducedMotion()) return settle();
+    const from = shown(el);
+    settle();
+    const to = shown(el);
+    el.style.width = `${from.width}px`;
+    el.style.height = `${from.height}px`;
+    // Back to the wanted size at the end, so a window made larger later gives the page its room.
+    void animate(el, { width: [from.width, to.width], height: [from.height, to.height] }, spring.sheet).finished.then(
+      () => shownSize === size && settle(),
+    );
   };
 
   onMount(() => {

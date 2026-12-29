@@ -28,6 +28,8 @@ export type ShortcutListProps = {
   recording: RecordingState | null;
   /** The "Replace it?" card is open: hide the recording hint behind it. */
   promptOpen?: boolean;
+  /** New keys are being chosen: rows don't react to the pointer. */
+  capturing: boolean;
   highlightIds: Set<string>;
   scrollToId: string | null;
   scrollSeq: number;
@@ -67,7 +69,7 @@ export function ShortcutList(props: ShortcutListProps) {
   };
 
   return (
-    <div class={cx(s.listScroller, "scroll-fade-bottom")} ref={scroller}>
+    <div class={cx(s.listScroller, "scroll-fade-bottom")} ref={scroller} data-capturing={props.capturing ? "" : undefined}>
       <Show
         when={props.groups.length > 0}
         fallback={

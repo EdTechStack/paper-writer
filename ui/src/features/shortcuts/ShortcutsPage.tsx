@@ -8,8 +8,8 @@ import { Popover } from "~/components/Popover";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { toast } from "~/components/Toast";
 import { cx } from "~/components/lib/overlay";
-import { Filter } from "~/design/icons";
 import { t, tn } from "~/i18n";
+import { SearchField } from "~/components";
 import { type KeyboardLayout, type Result } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
 import { announce } from "~/shell/LiveRegion";
@@ -164,8 +164,12 @@ function ShortcutsEditor() {
   const [recording, setRecording] = createSignal<RecordingState | null>(preset?.recording ?? null);
   const [prompt, setPromptState] = createSignal<ReplacePromptState | null>(preset?.prompt ?? null);
   const [keyPopover, setKeyPopover] = createSignal<{ keyId: string; anchor: HTMLElement } | null>(null);
-  const [hoveredKeyId, setHoveredKeyId] = createSignal<string | null>(null);
-  const [hoveredRowId, setHoveredRowId] = createSignal<string | null>(null);
+  const [pointedKeyId, setHoveredKeyId] = createSignal<string | null>(null);
+  const [pointedRowId, setHoveredRowId] = createSignal<string | null>(null);
+  // While new keys are pressed (or a taken key asks), the picture shows only those keys.
+  const capturing = () => !!recording() || !!prompt();
+  const hoveredKeyId = () => (capturing() ? null : pointedKeyId());
+  const hoveredRowId = () => (capturing() ? null : pointedRowId());
   const [activeKeyId, setActiveKeyId] = createSignal<string | null>(null);
   const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
   const [resetOpen, setResetOpen] = createSignal(false);
@@ -879,6 +883,7 @@ function ShortcutsEditor() {
           entriesByKey={layerEntries()}
           matchKeyIds={matchKeyIds()}
           highlightKeyIds={rowHighlightKeys()}
+          highlightName={commandById(hoveredRowId() ?? "")?.short ?? null}
           pressedKeyIds={pressedKeyIds()}
           changedIds={new Set(Object.keys(changes()))}
           heldCodes={recording() ? held().codes : null}
@@ -967,22 +972,20 @@ function ShortcutsEditor() {
         </div>
 
         <div class={s.filterRow}>
-          <label class={s.filterField}>
-            <Filter size={14} class={s.filterIcon} />
-            <input
-              ref={searchInput}
-              type="search"
-              value={query()}
-              placeholder={t("shortcuts.filter.placeholder", { quickOpen: quickOpenLabel() })}
-              spellcheck={false}
-              autocomplete="off"
-              aria-label={t("shortcuts.filter.placeholder", { quickOpen: quickOpenLabel() })}
-              onInput={(e) => {
-                setQuery(e.currentTarget.value);
-                setKeyPopover(null);
-              }}
-            />
-          </label>
+          <SearchField
+            variant="sheet"
+            class={s.filterField}
+            placeholder={t("shortcuts.filter.placeholder", { quickOpen: quickOpenLabel() })}
+            value={query()}
+            onInput={(value) => {
+              setQuery(value);
+              setKeyPopover(null);
+            }}
+            inputRef={(el) => {
+              searchInput = el;
+              el.setAttribute("aria-label", t("shortcuts.filter.placeholder", { quickOpen: quickOpenLabel() }));
+            }}
+          />
           <SegmentedControl
             class={s.placeFilter}
             variant="compact"
@@ -1018,6 +1021,7 @@ function ShortcutsEditor() {
           revision={revision()}
           recording={recording()}
           promptOpen={!!prompt()}
+          capturing={capturing()}
           highlightIds={hoveredKeyCommands()}
           scrollToId={scrollToId()}
           scrollSeq={scrollSeq()}

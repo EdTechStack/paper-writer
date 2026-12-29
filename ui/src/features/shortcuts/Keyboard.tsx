@@ -22,7 +22,9 @@ export type KeyboardProps = {
   entriesByKey: Map<string, KeyEntries>;
   /** Keys of the commands matching the filter and place; null = nothing is filtered. */
   matchKeyIds: Set<string> | null;
+  /** Keys of the list row under the pointer (empty = none), and its command's short name. */
   highlightKeyIds: Set<string>;
+  highlightName: string | null;
   pressedKeyIds: Set<string>;
   changedIds: Set<string>;
   hoveredKeyId: string | null;
@@ -105,6 +107,16 @@ export function Keyboard(props: KeyboardProps) {
     return !!props.mods[key.token];
   };
 
+  /**
+   * Blue: a key pressed while recording, a modifier of the shown layer, or a key under the pointer.
+   * Pointing at a row shows exactly its keys, so a layer modifier it doesn't use goes out.
+   */
+  const lit = (key: KeyModel): boolean =>
+    props.pressedKeyIds.has(key.id) ||
+    props.highlightKeyIds.has(key.id) ||
+    props.hoveredKeyId === key.id ||
+    (props.highlightKeyIds.size === 0 && modifierOn(key));
+
   const spokenCombo = (key: KeyModel) => comboFor(key).spoken;
   const ariaName = (key: KeyModel) => {
     if (key.kind === "modifier" && key.token) {
@@ -143,12 +155,10 @@ export function Keyboard(props: KeyboardProps) {
   const classFor = (key: KeyModel) => {
     const ent = entriesFor(key);
     const state = stateOf(ent);
-    const activeModifier = modifierOn(key);
-    const pressed = props.pressedKeyIds.has(key.id);
-    const highlighted = props.highlightKeyIds.has(key.id) || props.hoveredKeyId === key.id;
+    const on = lit(key);
     const systemFixed = !!key.system;
     const filteredOut =
-      props.matchKeyIds !== null && !props.matchKeyIds.has(key.id) && !activeModifier && !systemFixed;
+      props.matchKeyIds !== null && !props.matchKeyIds.has(key.id) && !on && !systemFixed;
     return cx(
       s.key,
       key.row === 0 && s.keyFunction,
@@ -156,13 +166,11 @@ export function Keyboard(props: KeyboardProps) {
       key.half === "bottom" && s.keyHalfBottom,
       key.tall && s.keyIsoEnter,
       key.kind === "modifier" && s.keyModifier,
-      pressed && s.keyPressed,
-      !pressed && activeModifier && s.keyModifierActive,
-      !pressed && !activeModifier && (state === "fixed" || systemFixed) && s.keyFixed,
-      !pressed && !activeModifier && state === "used" && s.keyUsed,
-      !pressed && !activeModifier && state === "free" && !systemFixed && s.keyFree,
+      on && s.keyOn,
+      !on && (state === "fixed" || systemFixed) && s.keyFixed,
+      !on && state === "used" && s.keyUsed,
+      !on && state === "free" && !systemFixed && s.keyFree,
       state === "fixed" && !systemFixed && s.keyFixedCommand,
-      highlighted && s.keyHighlight,
       filteredOut && s.keyFilteredOut,
       props.dimmed && s.keyDimmed,
     );
@@ -174,7 +182,9 @@ export function Keyboard(props: KeyboardProps) {
     const ent = entriesFor(key);
     const pressed = props.pressedKeyIds.has(key.id);
     let name = "";
-    if (pressed) {
+    if (props.highlightKeyIds.has(key.id) && key.kind !== "modifier") {
+      name = props.highlightName ?? "";
+    } else if (pressed) {
       const shown = ent?.shown;
       name = shown ? shown.command.short : "";
     } else if (key.system) {
@@ -198,24 +208,24 @@ export function Keyboard(props: KeyboardProps) {
   const isoFill = (key: KeyModel): string => {
     const ent = entriesFor(key);
     const state = stateOf(ent);
-    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return "var(--c-accent)";
+    if (lit(key)) return "var(--c-accent)";
     if (key.system || state === "fixed") return "var(--c-key-fixed-fill)";
     return "var(--c-bg)";
   };
   const isoStroke = (key: KeyModel): string => {
     const ent = entriesFor(key);
     const state = stateOf(ent);
-    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return "var(--c-accent)";
+    if (lit(key)) return "var(--c-accent)";
     if (key.system || state === "fixed") return "none";
-    if (state === "used") return groupColor(ent) ?? "var(--c-accent)";
+    if (state === "used") return "var(--key-ring)";
     return "var(--c-key-field-ring)";
   };
   const isoStrokeWidth = (key: KeyModel): number => {
     const ent = entriesFor(key);
     const state = stateOf(ent);
     if (isoStroke(key) === "none") return 0;
-    if (props.pressedKeyIds.has(key.id) || modifierOn(key)) return 0.5;
-    return state === "used" ? 1.5 : 0.5;
+    if (lit(key)) return 0.5;
+    return state === "used" ? 1 : 0.5;
   };
 
   const focusKey = (id: string | null) => {
@@ -280,7 +290,7 @@ export function Keyboard(props: KeyboardProps) {
           const color = () => groupColor(ent());
           const box = () => geometry().get(key.id);
           const specialFree = () => {
-            if (pressed() || activeModifier()) return false;
+            if (lit(key)) return false;
             if (key.kind !== "special" && key.kind !== "modifier") return false;
             if (/^fixed:F/.test(key.id)) return false;
             return !key.system && stateOf(ent()) === "free";
@@ -341,7 +351,7 @@ export function Keyboard(props: KeyboardProps) {
                     s.keyLabel,
                     stateOf(ent()) === "fixed" || key.system ? s.keyLabelFixed : "",
                     specialFree() ? s.keyLabelSpecial : "",
-                    pressed() || activeModifier() ? s.keyLabelOn : "",
+                    lit(key) ? s.keyLabelOn : "",
                     labelClass(label()),
                   )}
                 >
@@ -353,14 +363,14 @@ export function Keyboard(props: KeyboardProps) {
                   class={cx(
                     s.keyName,
                     stateOf(ent()) === "fixed" || key.system ? s.keyNameFixed : "",
-                    pressed() || activeModifier() ? s.keyNameOn : "",
+                    lit(key) ? s.keyNameOn : "",
                     nameClass(name()),
                   )}
                 >
                   {name()}
                 </span>
               </Show>
-              <Show when={ent()?.shown && props.changedIds.has(ent()!.shown!.command.id)}>
+              <Show when={!lit(key) && ent()?.shown && props.changedIds.has(ent()!.shown!.command.id)}>
                 <span class={s.keyChangedDot} aria-hidden="true" />
               </Show>
             </button>

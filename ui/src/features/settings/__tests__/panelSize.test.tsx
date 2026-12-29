@@ -66,7 +66,7 @@ describe("Settings panel size (Issue 13)", () => {
     fireEvent.click(screen.getByRole("button", { name: "General" }));
     await waitFor(() => expect(host.style.width).toBe("980px"));
     expect(host.style.height).toBe("680px");
-    expect(seen).toContainEqual({ width: 980, height: 680 });
+    expect(seen).toContainEqual({ width: [1300, 980], height: [882, 680] });
   });
 
   it("jumps to the new size at once when reduced motion is on", async () => {
