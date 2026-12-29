@@ -176,13 +176,16 @@ impl AppState {
 
     /// The one way to change settings: hold the write lock through change, file write
     /// and memory swap. The file is written before memory changes; when the write fails
-    /// both file and memory stay as they were.
+    /// both file and memory stay as they were. An unchanged settings value is not written
+    /// (callers that only take an optional pending value must work with a read-only file).
     pub fn update_settings<R>(&self, change: impl FnOnce(&mut Settings) -> AppResult<R>) -> AppResult<R> {
         let mut guard = self.settings.write().expect("settings lock");
         let mut next = guard.clone();
         let result = change(&mut next)?;
-        tw_core::settings::write_settings(&self.paths.settings(), &next)?;
-        *guard = next;
+        if next != *guard {
+            tw_core::settings::write_settings(&self.paths.settings(), &next)?;
+            *guard = next;
+        }
         Ok(result)
     }
 
@@ -227,7 +230,31 @@ impl AppState {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    #[test]
+    fn unchanged_settings_need_no_write() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
+        state.update_settings(|s| {
+            s.general.show_launch_quote = false;
+            Ok(())
+        }).unwrap();
+        let file = paths.settings();
+        let before = std::fs::read(&file).unwrap();
+        let inode = std::fs::metadata(&file).unwrap().ino();
+        state.update_settings(|_| Ok(())).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), before, "unchanged settings leave the file bytes alone");
+        assert_eq!(std::fs::metadata(&file).unwrap().ino(), inode, "unchanged settings are not rewritten");
+        let config_dir = file.parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let result = state.update_settings(|_| Ok(()));
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(result.is_ok(), "nothing to write works with a read-only settings file");
+    }
 
     #[test]
     fn failed_settings_write_leaves_memory_unchanged() {
