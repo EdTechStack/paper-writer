@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { emit } from "@tauri-apps/api/event";
 import { clearMocks, mockCommands } from "~/ipc/mock";
@@ -27,7 +28,7 @@ import {
 } from "../projectSettings";
 import { resolvePaneId } from "../panes";
 import { requestSettingsSearch, resetSettingsStoreForTests } from "../store";
-import { SRow, SSection } from "../SettingsSearch";
+import { SRow, SSection, createSettingsSearch } from "../SettingsSearch";
 import "../index";
 import "~/features/sync/index";
 
@@ -841,6 +842,38 @@ describe("review fixes A (bugs)", () => {
     expect(await screen.findByRole("menuitemradio", { name: /University submission/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Supervisor review/ })).toBeInTheDocument();
     expect(screen.getByRole("menuitemradio", { name: /Department copy/ })).toBeInTheDocument();
+  });
+});
+
+describe("search reacts to later text changes", () => {
+  it("searches and marks the current title and subtitle, not the first ones", async () => {
+    const [query, setQuery] = createSignal("fresh");
+    const [title, setTitle] = createSignal("Old title");
+    const [subtitle, setSubtitle] = createSignal("Old subtitle");
+    const search = createSettingsSearch(query);
+    const Provider = search.Provider;
+    const { container } = render(() => (
+      <Provider>
+        <SSection title="Section">
+          <SRow title={title()} subtitle={subtitle()} />
+        </SSection>
+      </Provider>
+    ));
+    const row = () => container.querySelector<HTMLElement>('[class*="_row_"]')!;
+    expect(row().className).toMatch(/hidden/);
+
+    setTitle("Fresh title");
+    await tick();
+    expect(row().className).not.toMatch(/hidden/);
+    expect(container.querySelector("mark")?.textContent).toBe("Fresh");
+
+    setQuery("second");
+    await tick();
+    expect(row().className).toMatch(/hidden/);
+    setSubtitle("Second line");
+    await tick();
+    expect(row().className).not.toMatch(/hidden/);
+    expect(container.querySelector("mark")?.textContent).toBe("Second");
   });
 });
 
