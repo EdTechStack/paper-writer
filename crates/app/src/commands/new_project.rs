@@ -7,25 +7,22 @@ use tauri::State;
 use tw_core::AppResult;
 use tw_core::project::{CreateProjectParams, EngineKind, ProjectKind, ProjectKindInfo, project_kinds};
 
+use crate::commands::engine::PageInfo;
 use crate::state::AppState;
 
-/// One page picture of the preview. `image` is a PNG data URL.
+/// A page the preview can name: `title`, `contents`, `chapter` or a part key (`abstract`, `list-of-figures`, …).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-pub struct NewProjectPreviewPage {
-    /// `title`, `contents`, `chapter`, a part key (`abstract`, `list-of-figures`, …)
-    /// or `template` for the ready-made picture.
+pub struct NewProjectPreviewMark {
     pub key: String,
-    /// Plain label ("Title page", "Contents", "First chapter", "List of figures").
-    pub label: String,
-    /// `data:image/png;base64,…`
-    pub image: String,
+    /// 0-based page.
+    pub page: u32,
 }
 
-/// Why a preview is the ready-made template picture instead of a live page.
+/// Why a preview shows the template's ready-made pages instead of live ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "kebab-case")]
 pub enum NewProjectPreviewReason {
-    /// LaTeX uses the ready-made template picture.
+    /// LaTeX is not installed, or its pages are still being built.
     Latex,
     /// The template is not installed yet.
     TemplateMissing,
@@ -35,15 +32,17 @@ pub enum NewProjectPreviewReason {
     Failed,
 }
 
-/// `new_project_preview`: pages as pictures for the current choices.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+/// `new_project_preview`: every page of the sample document for the current choices. The page
+/// images are at `twpreview://new-project/<page>.svg?h=<hash>&s=<scale>`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct NewProjectPreview {
-    /// `true` = compiled live with the Typst engine; `false` = ready-made template picture.
+    /// `true` = compiled for these choices; `false` = the template's ready-made pages.
     pub live: bool,
-    /// The pages use sample text, not the user's text.
-    pub sample: bool,
-    pub pages: Vec<NewProjectPreviewPage>,
-    /// Why the picture is ready-made (LaTeX, template/engine missing, failed).
+    /// LaTeX needs seconds: these pages stand in (ready-made, or one quick pass), ask again with `build`.
+    pub building: bool,
+    pub pages: Vec<PageInfo>,
+    pub marks: Vec<NewProjectPreviewMark>,
+    /// Why the pages are ready-made (LaTeX, template/engine missing, failed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub reason: Option<NewProjectPreviewReason>,
@@ -81,14 +80,16 @@ pub async fn new_project_folder(
     Ok(dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default())
 }
 
-/// Live page preview for the choices in `params`. Newest request wins; older ones are cancelled.
+/// Sample pages for the choices in `params`. Newest request wins; older ones are cancelled.
+/// LaTeX answers at once with ready-made pages unless `build` allows a compile of some seconds.
 #[tauri::command]
 #[specta::specta]
 pub async fn new_project_preview(
     state: State<'_, AppState>,
     params: CreateProjectParams,
+    build: bool,
 ) -> AppResult<NewProjectPreview> {
-    crate::services::new_project_preview::preview(&state, params).await
+    crate::services::new_project_preview::preview(&state, params, build).await
 }
 
 /// Stop the warm preview engine and remove the scratch folder (flow closed).

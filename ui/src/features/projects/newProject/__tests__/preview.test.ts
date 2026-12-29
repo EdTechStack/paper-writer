@@ -1,18 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { setBootstrapForTests } from "~/shell/stores";
-import type { CreateProjectParams, NewProjectPreview, NewProjectPreviewPage, NewProjectPreviewReason } from "~/ipc/client";
+import type { CreateProjectParams, NewProjectPreview, NewProjectPreviewReason } from "~/ipc/client";
 import { bootstrapFixture, LATEX_TEMPLATES, TEMPLATES } from "../../__tests__/fixtures";
-import { choosePreviewPages } from "../PreviewPanel";
+import { stillPages, viewerTarget } from "../PreviewPanel";
 import { previewParams } from "../model";
 import {
   closePreview,
   flowPreview,
+  flowPreviewBuilding,
   flowPreviewError,
   flowPreviewLoading,
   flowPreviewVersion,
   refreshPreview,
   resetPreviewForTests,
+  samplePageUrl,
   schedulePreview,
   titleOnlyChange,
 } from "../preview";
@@ -46,14 +48,16 @@ const FONTS = {
     sizes: [10, 11, 12],
   },
 };
-const page = (key: string, label: string): NewProjectPreviewPage => ({ key, label, image: `data:image/png;base64,${key}` });
-const live = (pages: NewProjectPreviewPage[]): NewProjectPreview => ({ live: true, sample: true, pages });
-const ready = (reason: NewProjectPreviewReason): NewProjectPreview => ({
-  live: false,
-  sample: true,
-  pages: [page("template", "Template preview")],
-  reason,
+/** A document whose pages have the given names, one mark each. */
+const doc = (keys: string[], over: Partial<NewProjectPreview> = {}): NewProjectPreview => ({
+  live: true,
+  building: false,
+  pages: keys.map((hash) => ({ hash, width_pt: 595.28, height_pt: 841.89 })),
+  marks: keys.map((key, page) => ({ key, page })),
+  ...over,
 });
+const live = (...keys: string[]) => doc(keys);
+const ready = (reason: NewProjectPreviewReason, building = false) => doc(["title", "ready"], { live: false, reason, building });
 
 const ctxOf = () => flowCtx()!;
 const waitFor = async (fn: () => void, ms = 1000) => {
@@ -98,7 +102,7 @@ describe("preview lifecycle", () => {
       ...baseHandlers,
       new_project_preview: (args) => {
         sent.push((args as { params: CreateProjectParams }).params);
-        return live([page("title", "Title page")]);
+        return live("title");
       },
     });
     await refreshPreview();
@@ -109,7 +113,7 @@ describe("preview lifecycle", () => {
       template_variant: "master",
       engine: "typst",
     });
-    expect(flowPreview()?.pages[0]?.key).toBe("title");
+    expect(flowPreview()?.pages[0]?.hash).toBe("title");
     expect(flowPreviewLoading()).toBe(false);
     expect(flowPreviewError()).toBeNull();
   });
@@ -126,21 +130,21 @@ describe("preview lifecycle", () => {
     const first = refreshPreview();
     const second = refreshPreview();
     expect(resolvers).toHaveLength(2);
-    resolvers[1]!(live([page("title", "Title page")]));
+    resolvers[1]!(live("title"));
     await second;
-    expect(flowPreview()?.pages[0]?.image).toContain("title");
+    expect(flowPreview()?.pages[0]?.hash).toBe("title");
     const v = flowPreviewVersion();
-    resolvers[0]!(live([page("template", "Old")]));
+    resolvers[0]!(live("template"));
     await first;
     // the older answer is ignored
-    expect(flowPreview()?.pages[0]?.image).toContain("title");
+    expect(flowPreview()?.pages[0]?.hash).toBe("title");
     expect(flowPreviewVersion()).toBe(v);
   });
 
   it("keeps the last picture when a render fails and reports why", async () => {
     mockCommands({
       ...baseHandlers,
-      new_project_preview: () => live([page("title", "Title page")]),
+      new_project_preview: () => live("title"),
     });
     await refreshPreview();
     mockCommands({
@@ -150,7 +154,7 @@ describe("preview lifecycle", () => {
       },
     });
     await refreshPreview();
-    expect(flowPreview()?.pages[0]?.key).toBe("title");
+    expect(flowPreview()?.pages[0]?.hash).toBe("title");
     expect(flowPreviewError()).toBe("Unknown citation style");
   });
 
@@ -167,7 +171,7 @@ describe("preview lifecycle", () => {
     let closed = 0;
     mockCommands({
       ...baseHandlers,
-      new_project_preview: () => live([page("title", "Title page")]),
+      new_project_preview: () => live("title"),
       new_project_preview_close: () => {
         closed++;
         return null;
@@ -184,7 +188,7 @@ describe("preview lifecycle", () => {
       ...baseHandlers,
       new_project_preview: (args) => {
         kinds.push((args as { params: CreateProjectParams }).params.kind);
-        return live([page("title", "Title page")]);
+        return live("title");
       },
     });
     await refreshPreview();
@@ -194,31 +198,108 @@ describe("preview lifecycle", () => {
   });
 });
 
-describe("choosePreviewPages", () => {
-  const pages = [
-    page("title", "Title page"),
-    page("contents", "Contents"),
-    page("chapter", "First chapter"),
-    page("abstract", "Abstract"),
-    page("list-of-figures", "List of figures"),
-  ];
-  it("shows the title page on kind and template", () => {
-    expect(choosePreviewPages(pages, "kind").main.map((p) => p.key)).toEqual(["title"]);
-    expect(choosePreviewPages(pages, "template").main.map((p) => p.key)).toEqual(["title"]);
+describe("LaTeX pages take seconds", () => {
+  const ask: { build: boolean; resolve: (v: NewProjectPreview) => void }[] = [];
+  beforeEach(async () => {
+    vi.useRealTimers();
+    ask.length = 0;
+    resetNewProjectForTests();
+    resetPreviewForTests();
+    setBootstrapForTests(bootstrapFixture());
+    mockCommands({
+      ...baseHandlers,
+      new_project_preview: (args) =>
+        new Promise<NewProjectPreview>((resolve) => ask.push({ build: (args as { build: boolean }).build, resolve })),
+    });
+    await ensureNewProject();
   });
-  it("shows title and contents on about", () => {
-    expect(choosePreviewPages(pages, "about").main.map((p) => p.key)).toEqual(["title", "contents"]);
+  afterEach(() => {
+    clearMocks();
+    resetNewProjectForTests();
+    resetPreviewForTests();
   });
-  it("shows the chapter page on engine", () => {
-    expect(choosePreviewPages(pages, "engine").main.map((p) => p.key)).toEqual(["chapter"]);
+
+  it("shows the ready-made pages at once, then the built ones", async () => {
+    const done = refreshPreview();
+    ask[0]!.resolve(ready("latex", true));
+    await waitFor(() => expect(flowPreviewBuilding()).toBe(true));
+    expect(flowPreview()?.live).toBe(false);
+    expect(flowPreviewLoading()).toBe(true);
+    await waitFor(() => expect(ask).toHaveLength(2));
+    expect(ask.map((a) => a.build)).toEqual([false, true]);
+    // First a quick pass with the new look, then the complete pages.
+    ask[1]!.resolve(doc(["title", "chapter"], { building: true }));
+    await waitFor(() => expect(ask).toHaveLength(3));
+    expect(flowPreview()?.live).toBe(true);
+    expect(flowPreviewBuilding()).toBe(true);
+    ask[2]!.resolve(live("title", "chapter"));
+    await done;
+    expect(flowPreview()).toMatchObject({ live: true });
+    expect(flowPreviewBuilding()).toBe(false);
+    expect(flowPreviewLoading()).toBe(false);
   });
-  it("shows title and chapter large and the other pages small on fonts", () => {
-    const chosen = choosePreviewPages(pages, "fonts");
-    expect(chosen.main.map((p) => p.key)).toEqual(["title", "chapter"]);
-    expect(chosen.small.map((p) => p.key)).toEqual(["abstract", "contents", "list-of-figures"]);
+
+  it("keeps the built pages on screen while the next font is built", async () => {
+    const first = refreshPreview();
+    ask[0]!.resolve(live("title", "chapter"));
+    await first;
+    const second = refreshPreview();
+    ask[1]!.resolve(ready("latex", true));
+    await waitFor(() => expect(ask).toHaveLength(3));
+    expect(flowPreview()?.live).toBe(true);
+    ask[2]!.resolve(live("title", "chapter", "bibliography"));
+    await second;
+    expect(flowPreview()?.pages).toHaveLength(3);
   });
-  it("shows one title page on where", () => {
-    expect(choosePreviewPages(pages, "where").main.map((p) => p.key)).toEqual(["title"]);
+
+  it("quick clicks start one build", async () => {
+    const first = refreshPreview();
+    ask[0]!.resolve(ready("latex", true));
+    await waitFor(() => expect(flowPreviewBuilding()).toBe(true));
+    const second = refreshPreview();
+    ask[1]!.resolve(ready("latex", true));
+    await first;
+    await waitFor(() => expect(ask).toHaveLength(3));
+    ask[2]!.resolve(live("title"));
+    await second;
+    expect(ask.map((a) => a.build)).toEqual([false, false, true]);
+  });
+});
+
+describe("which pages a step shows", () => {
+  const thesis = live("title", "abstract", "contents", "chapter");
+  it("the title page, on step 2 with the contents page beside it when there is room", () => {
+    expect(stillPages(thesis, "kind")).toEqual([0]);
+    expect(stillPages(thesis, "where")).toEqual([0]);
+    expect(stillPages(thesis, "about")).toEqual([0, 2]);
+    expect(stillPages(thesis, "about", true)).toEqual([0]);
+  });
+  it("a paper without contents shows its second page, a one-page paper only that", () => {
+    const paper = doc(["one", "two"], { marks: [{ key: "title", page: 0 }] });
+    expect(stillPages(paper, "about")).toEqual([0, 1]);
+    expect(stillPages(live("title"), "about")).toEqual([0]);
+  });
+
+  const shown = (template: string, pv: NewProjectPreview) => ({ ...pv, template });
+  it("another template starts at its first page, the fonts step at the first chapter", () => {
+    const a = shown("uni:master", thesis);
+    expect(viewerTarget(null, a, "template")).toEqual({ page: 0, animated: false });
+    expect(viewerTarget(null, a, "fonts")).toEqual({ page: 3, animated: false });
+    expect(viewerTarget(a, shown("plain:", thesis), "template")).toEqual({ page: 0, animated: false });
+  });
+  it("a new font keeps the place, a part switched on is shown", () => {
+    const a = shown("uni:master", thesis);
+    expect(viewerTarget(a, a, "fonts")).toBeNull();
+    const more = shown("uni:master", live("title", "abstract", "contents", "list-of-figures", "chapter"));
+    expect(viewerTarget(a, more, "fonts")).toEqual({ page: 3, animated: true });
+    expect(viewerTarget(more, a, "fonts")).toBeNull();
+    // Ready-made pages know nothing of the choices: no jump when the built ones arrive.
+    expect(viewerTarget({ ...a, live: false }, more, "fonts")).toBeNull();
+  });
+  it("asks for sharper pictures when zoomed, within limits", () => {
+    expect(samplePageUrl(4, "ab", 1)).toBe("twpreview://new-project/4.svg?h=ab&s=2");
+    expect(samplePageUrl(4, "ab", 3.2)).toContain("s=4");
+    expect(samplePageUrl(4, "ab", 40)).toContain("s=6");
   });
 });
 
@@ -253,7 +334,7 @@ describe("preview debounce and close guard", () => {
     });
     const pending = refreshPreview();
     await closePreview();
-    resolveLate(live([page("title", "Late")]));
+    resolveLate(live("title"));
     await pending;
     expect(closed).toBe(true);
     expect(flowPreview()).toBeNull();
@@ -288,7 +369,7 @@ describe("preview debounce and close guard", () => {
       ...baseHandlers,
       new_project_preview: () => {
         sent++;
-        return live([page("title", "Title page")]);
+        return live("title");
       },
     });
     const base = JSON.stringify(previewParams(flowAnswers()!, ctxOf()), null, 0);

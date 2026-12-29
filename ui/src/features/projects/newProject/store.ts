@@ -14,7 +14,6 @@ import { slugify } from "../newProjectForm";
 import { takeNewProjectPrefill, type NewProjectPrefill } from "../newProjectRequest";
 import { installOf, installsFrozen, retryDeadInstalls } from "./installs";
 import {
-  answerChips,
   applyPrefill,
   capsFor,
   changeBodyFont,
@@ -24,7 +23,6 @@ import {
   changeKind,
   changeOwnStyle,
   changeTemplate,
-  clearChangedForStep,
   createParams,
   defaultAnswers,
   defaultStyleId,
@@ -45,10 +43,8 @@ import {
   togglePart,
   visibleSteps,
   templateOf,
-  type AnswerChip,
   type Answers,
   type AnswersState,
-  type Changed,
   type FlowContext,
   type OwnStyleAnswer,
   type PartKey,
@@ -97,7 +93,6 @@ export const flowCreating = creating;
 export const flowReady = () => !!ctx() && !!state();
 
 export const flowAnswers = (): Answers | null => state()?.answers ?? null;
-export const flowChanged = (): Changed => state()?.changed ?? {};
 
 export const flowCaps = (): TemplateCaps | undefined => {
   const s = state();
@@ -174,7 +169,7 @@ export async function refreshContext(): Promise<FlowContext | null> {
     if (oldField && answers.field === oldField && c.profile.field && c.profile.field !== oldField) {
       answers.field = c.profile.field;
     }
-    setState(refit({ answers, changed: { ...cur.changed } }, c));
+    setState(refit({ answers }, c));
   }
   retryDeadInstalls();
   return c;
@@ -201,7 +196,7 @@ export async function ensureNewProject(): Promise<void> {
   if (state()) return;
   const engine = await defaultEngine(null);
   if (state()) return;
-  setState({ answers: defaultAnswers(c, engine, null), changed: {} });
+  setState({ answers: defaultAnswers(c, engine, null) });
   setStep("kind");
 }
 
@@ -214,7 +209,7 @@ export async function enterNewProject(): Promise<void> {
     if (!state()) {
       const engine = await defaultEngine(null);
       if (state()) return;
-      setState({ answers: defaultAnswers(c, engine, null), changed: {} });
+      setState({ answers: defaultAnswers(c, engine, null) });
       setStep("kind");
       setSource(null);
     }
@@ -230,7 +225,7 @@ export async function enterNewProject(): Promise<void> {
     }
   }
   const cur = state();
-  const base: AnswersState = cur ?? { answers: defaultAnswers(c, engine, null), changed: {} };
+  const base: AnswersState = cur ?? { answers: defaultAnswers(c, engine, null) };
   const next = applyPrefill(base, effective, c, engine);
   setState(next);
   setStep("about");
@@ -309,7 +304,6 @@ export function goToFlowStep(id: StepId): boolean {
   if (!c || !cur) return false;
   if (!visibleSteps(cur.answers, c).includes(id)) return false;
   if (id !== step()) setServerError(null);
-  setState(clearChangedForStep(cur, id));
   setStep(id);
   return true;
 }
@@ -343,40 +337,25 @@ export function flowDots(): { count: number; index: number } {
   return { count: list.length, index: Math.max(0, list.indexOf(step())) };
 }
 
-export function flowChips(): AnswerChip[] {
-  const c = ctx();
-  const cur = state();
-  return c && cur ? answerChips(cur, c) : [];
-}
-
 export function flowDefaultStyleId(): string | null {
   const c = ctx();
   const cur = state();
   return c && cur ? defaultStyleId(flowCaps(), c, cur.answers.engine) : null;
 }
 
-/** Jump from an answer chip to its step. */
-export function flowGoToAnswer(key: string): boolean {
-  const steps = flowSteps();
-  if (key === "cite" && !steps.includes("cite")) return goToFlowStep("template");
-  if (steps.includes(key as StepId)) return goToFlowStep(key as StepId);
-  return false;
-}
-
 /** Deep links and tests: seed answers directly and open a step. */
 export function seedNewProject(opts: {
   ctx?: FlowContext;
   answers?: Partial<Answers>;
-  changed?: Changed;
   step?: StepId;
   source?: string | null;
 }): void {
   const c = opts.ctx ?? ctx();
   if (!c) return;
   if (opts.ctx) setCtx(opts.ctx);
-  const base = state() ?? { answers: defaultAnswers(c, "typst", null), changed: {} };
+  const base = state() ?? { answers: defaultAnswers(c, "typst", null) };
   const answers: Answers = { ...base.answers, ...(opts.answers ?? {}) };
-  setState(refit({ answers, changed: { ...base.changed, ...(opts.changed ?? {}) } }, c));
+  setState(refit({ answers }, c));
   if (opts.step) setStep(opts.step);
   if (opts.source !== undefined) setSource(opts.source);
 }

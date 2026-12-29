@@ -2,7 +2,7 @@
 import { registerScreen } from "~/shell/screens";
 import { freezeInstalls, installScreenComponents, seedInstallsForScreen, type InstallPhase } from "./installs";
 import { prepareNewProjectForScreens, seedNewProject, setFlowFontPopoverForScreen, setFlowNarrowForScreen } from "./store";
-import type { Answers, Changed, StepId } from "./model";
+import type { Answers, StepId } from "./model";
 
 const LIVE_TYPST = ["typst-engine", "fonts-thesis", "styles-csl", "template:uni-ms-thesis"];
 const MB = 1_000_000;
@@ -11,7 +11,6 @@ const NEW_PROJECT_ROUTE = { kind: "new-project" as const };
 
 type Seed = {
   answers?: Partial<Answers>;
-  changed?: Changed;
   step?: StepId;
   source?: string | null;
 };
@@ -23,7 +22,6 @@ async function seedLiveTypst(seed: Seed, components: string[] = LIVE_TYPST) {
   seedNewProject({
     ctx,
     step: seed.step,
-    changed: seed.changed,
     source: seed.source,
     answers: {
       engine: "typst",
@@ -42,7 +40,6 @@ async function seedLatex(seed: Seed, installs: Record<string, InstallPhase>) {
   seedNewProject({
     ctx,
     step: seed.step,
-    changed: seed.changed,
     source: seed.source,
     answers: {
       engine: "latex",
@@ -129,7 +126,7 @@ registerScreen("18L", {
   },
   setup: () =>
     seedLatex(
-      { step: "where", answers: { title: "When to Retrieve" }, changed: {} },
+      { step: "where", answers: { title: "When to Retrieve" } },
       { tex: { status: "downloading", bytes: 110 * MB, total: 206 * MB } },
     ),
 });
@@ -145,29 +142,6 @@ registerScreen("18L-offline", {
       { step: "where", answers: { title: "When to Retrieve" } },
       { tex: { status: "offline", bytes: 0, total: 206 * MB } },
     ),
-});
-
-registerScreen("18L-changed", {
-  description: "New Project state — an answer changed by itself (Paper → Plain report marked changed)",
-  route: () => {
-    freezeInstalls();
-    return NEW_PROJECT_ROUTE;
-  },
-  setup: async () => {
-    await seedLiveTypst(
-      {
-        step: "where",
-        answers: {
-          title: "When to Retrieve",
-          kind: "paper",
-          templateId: "plain-report",
-          templateVariant: null,
-        },
-        changed: { template: true },
-      },
-      ["typst-engine", "fonts-thesis", "styles-csl"],
-    );
-  },
 });
 
 registerScreen("18L-narrow", {
@@ -187,7 +161,7 @@ registerScreen("18L-narrow", {
 });
 
 registerScreen("18L-style", {
-  description: "New Project state — template sets the style: step 6 left out, six dots, ACL style chip",
+  description: "New Project state — template sets the style: step 6 left out, six dots",
   route: () => {
     freezeInstalls();
     return NEW_PROJECT_ROUTE;

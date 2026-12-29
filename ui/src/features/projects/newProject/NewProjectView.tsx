@@ -46,7 +46,6 @@ import {
   flowCreating,
   flowCtx,
   flowDots,
-  flowGoToAnswer,
   flowNarrow,
   flowNarrowPicture,
   flowNext,
@@ -56,6 +55,7 @@ import {
   flowStep,
   flowSteps,
   flowTitleError,
+  goToFlowStep,
   refreshContext,
   setFlowNarrowMedia,
 } from "./store";
@@ -257,7 +257,7 @@ export function NewProjectView() {
     await createProject();
     if (flowStep() === "about" && flowTitleError()) setTimeout(focusTitleField, 0);
     else if (flowStep() !== "about" && flowTitleError() === null && !flowAnswers()?.title.trim()) {
-      flowGoToAnswer("about");
+      goToFlowStep("about");
       setTimeout(focusTitleField, 0);
     }
   };

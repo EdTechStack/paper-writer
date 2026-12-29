@@ -10,7 +10,7 @@ All notable changes to Paper Writer are documented here. The format follows
 
 - New Project asks one question at a time: what you write, title and field, Typst or LaTeX, template, font and parts,
   citation style, and where it is kept. A sample page beside the questions follows every choice, and ⌘↩ creates
-  the project from any step once there is a title.
+  the project from any step once there is a title. For template and fonts it is the whole document, to scroll and zoom.
 - Choose any font: the usual ones for your template, every font on your computer or a font file, in any size the
   template can print. Fonts that are not part of Typst or LaTeX are copied into the project.
 - Choose the citation style by example. The page beside the list shows how citations, page numbers and the reference
@@ -24,6 +24,7 @@ All notable changes to Paper Writer are documented here. The format follows
 ### Changed
 
 - The style buttons in Document Settings are gone. "Citation style" opens the list with examples.
+- Selecting text in the preview and the reader follows the pointer line by line and no longer jumps back to earlier text.
 - The citation picker shows its keys: with page, as a quote, and in the sentence.
 
 ### Security

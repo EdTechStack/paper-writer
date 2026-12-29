@@ -146,8 +146,11 @@ export const commands = {
 	newProjectDefaultEngine: () => typedError<EngineKind, AppError>(__TAURI_INVOKE("new_project_default_engine")),
 	/**  Name of the folder `projects_create` would make for this title, kind and place. */
 	newProjectFolder: (title: string, kind: ProjectKind, location: string | null) => typedError<string, AppError>(__TAURI_INVOKE("new_project_folder", { title, kind, location })),
-	/**  Live page preview for the choices in `params`. Newest request wins; older ones are cancelled. */
-	newProjectPreview: (params: CreateProjectParams) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params })),
+	/**
+	 *  Sample pages for the choices in `params`. Newest request wins; older ones are cancelled.
+	 *  LaTeX answers at once with ready-made pages unless `build` allows a compile of some seconds.
+	 */
+	newProjectPreview: (params: CreateProjectParams, build: boolean) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params, build })),
 	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
 	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
 	/**
@@ -2600,35 +2603,33 @@ export type NewNote = {
 	link: NoteLinkInput | null,
 };
 
-/**  `new_project_preview`: pages as pictures for the current choices. */
+/**
+ *  `new_project_preview`: every page of the sample document for the current choices. The page
+ *  images are at `twpreview://new-project/<page>.svg?h=<hash>&s=<scale>`.
+ */
 export type NewProjectPreview = {
-	/**  `true` = compiled live with the Typst engine; `false` = ready-made template picture. */
+	/**  `true` = compiled for these choices; `false` = the template's ready-made pages. */
 	live: boolean,
-	/**  The pages use sample text, not the user's text. */
-	sample: boolean,
-	pages: NewProjectPreviewPage[],
-	/**  Why the picture is ready-made (LaTeX, template/engine missing, failed). */
+	/**  LaTeX needs seconds: these pages stand in (ready-made, or one quick pass), ask again with `build`. */
+	building: boolean,
+	pages: PageInfo[],
+	marks: NewProjectPreviewMark[],
+	/**  Why the pages are ready-made (LaTeX, template/engine missing, failed). */
 	reason?: NewProjectPreviewReason | null,
 	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
 	missing_faces?: string[],
 };
 
-/**  One page picture of the preview. `image` is a PNG data URL. */
-export type NewProjectPreviewPage = {
-	/**
-	 *  `title`, `contents`, `chapter`, a part key (`abstract`, `list-of-figures`, …)
-	 *  or `template` for the ready-made picture.
-	 */
+/**  A page the preview can name: `title`, `contents`, `chapter` or a part key (`abstract`, `list-of-figures`, …). */
+export type NewProjectPreviewMark = {
 	key: string,
-	/**  Plain label ("Title page", "Contents", "First chapter", "List of figures"). */
-	label: string,
-	/**  `data:image/png;base64,…` */
-	image: string,
+	/**  0-based page. */
+	page: number,
 };
 
-/**  Why a preview is the ready-made template picture instead of a live page. */
+/**  Why a preview shows the template's ready-made pages instead of live ones. */
 export type NewProjectPreviewReason = 
-/**  LaTeX uses the ready-made template picture. */
+/**  LaTeX is not installed, or its pages are still being built. */
 "latex" | 
 /**  The template is not installed yet. */
 "template-missing" | 

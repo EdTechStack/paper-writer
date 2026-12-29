@@ -23,8 +23,7 @@ import type {
   WritingLanguage,
 } from "~/ipc/client";
 import { stylesForEngine } from "~/features/citations/styles/model";
-import { KIND_SENTENCE } from "../format";
-import { defaultTemplate, kindFromProfile, prettyPath, templateKey } from "../newProjectForm";
+import { defaultTemplate, kindFromProfile, templateKey } from "../newProjectForm";
 import type { NewProjectPrefill } from "../newProjectRequest";
 
 export const SAMPLE_TITLES: Record<LanguageCode, string> = {
@@ -130,10 +129,7 @@ export type Answers = {
   github: GithubBinding | null;
 };
 
-export type ChangedFlag = "template" | "bodyFont" | "bodySize" | "parts" | "citationStyle";
-export type Changed = Partial<Record<ChangedFlag, boolean>>;
-
-export type AnswersState = { answers: Answers; changed: Changed };
+export type AnswersState = { answers: Answers };
 
 /** Key of a template row (`id:variant`). */
 export const keyOf = (tpl: Pick<TemplateInfo, "id" | "variant">) => templateKey(tpl);
@@ -222,7 +218,7 @@ export function isFontPath(value: string): boolean {
   );
 }
 
-/** Family name shown in the answer chip ("New Computer Modern" → "Computer Modern"). */
+/** Short family name ("New Computer Modern" → "Computer Modern"). */
 export function shortFontName(font: string | null | undefined): string {
   if (!font) return "";
   const base = isFontPath(font) ? (font.split(/[\\/]/).pop() ?? font).replace(/\.(ttf|otf|ttc|otc)$/i, "") : font;
@@ -324,7 +320,6 @@ export function applyPrefill(
   const kind = prefill.kind ?? a.kind;
   const engine = prefill.engine ?? a.engine ?? defaultEngine;
   const answers: Answers = { ...a, kind, engine };
-  const changed: Changed = { ...state.changed };
   const current = templateOf(a, ctx);
   const tpl = prefill.templateId
     ? pickTemplate(ctx, kind, engine, prefill)
@@ -332,27 +327,17 @@ export function applyPrefill(
       ? current
       : pickTemplate(ctx, kind, engine, prefill);
   if (tpl) {
-    const same = tpl.id === a.templateId && (tpl.variant ?? null) === a.templateVariant && tpl.engine === a.engine;
-    const asked = !!prefill.templateId && prefill.templateId === tpl.id;
     answers.templateId = tpl.id;
     answers.templateVariant = tpl.variant ?? null;
-    if (!same) {
-      if (asked) {
-        changed.template = false;
-      } else {
-        changed.template = true;
-      }
-    }
   }
   if (prefill.title !== undefined) answers.title = prefill.title;
   if (prefill.github !== undefined) answers.github = prefill.github;
-  return refit({ answers, changed }, ctx);
+  return refit({ answers }, ctx);
 }
 
-/** Re-check every answer after an earlier change; fall back to defaults and mark what changed. */
+/** Re-check every answer after an earlier change; fall back to defaults. */
 export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers };
-  const changed: Changed = { ...state.changed };
   let caps = capsOf(answers, ctx);
   const tpl = templateOf(answers, ctx);
   if (!tpl || tpl.engine !== answers.engine || !tpl.kinds.includes(answers.kind)) {
@@ -360,16 +345,13 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
     if (next) {
       answers.templateId = next.id;
       answers.templateVariant = next.variant ?? null;
-      if (next.id !== tpl?.id || (next.variant ?? null) !== (tpl?.variant ?? null)) {
-        changed.template = true;
-      }
       caps = ctx.caps[keyOf(next)];
     }
   }
   if (!caps) {
     answers.citationStyle = null;
     answers.ownStyle = null;
-    return { answers, changed };
+    return { answers };
   }
 
   if (answers.abstractGerman && !(caps.abstracts && answers.language === "en")) {
@@ -377,18 +359,15 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
   }
   if (answers.bodyFont != null && !fitFont(answers.bodyFont, caps)) {
     answers.bodyFont = null;
-    changed.bodyFont = true;
   }
   if (answers.bodySize != null && !caps.sizes.includes(answers.bodySize)) {
     answers.bodySize = null;
-    changed.bodySize = true;
   }
   if (answers.parts != null) {
     const toggleKeys = new Set(caps.toggleParts.map((p) => p.key));
     const fits = answers.parts.every((p) => toggleKeys.has(p) || caps.alwaysParts.includes(p));
     if (!fits) {
       answers.parts = null;
-      changed.parts = true;
     }
   }
   if (caps.styleLocked) {
@@ -400,7 +379,6 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
       if (answers.engine !== "typst") {
         answers.citationStyle = null;
         answers.ownStyle = null;
-        changed.citationStyle = true;
       } else {
         answers.citationStyle = own.path;
       }
@@ -409,7 +387,6 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
       if (!allowed.some((s) => s.id === answers.citationStyle)) {
         answers.citationStyle = null;
         answers.ownStyle = null;
-        changed.citationStyle = true;
       }
     }
   } else {
@@ -420,7 +397,6 @@ export function refit(state: AnswersState, ctx: FlowContext): AnswersState {
       ...answers,
       parts: answers.parts ? fullParts(answers.parts, caps) : null,
     },
-    changed,
   };
 }
 
@@ -432,52 +408,47 @@ const fullParts = (parts: readonly string[], caps: TemplateCaps): string[] => [
 
 export function changeKind(state: AnswersState, kind: ProjectKind, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers, kind };
-  const changed: Changed = { ...state.changed };
   const cur = templateOf(state.answers, ctx);
   if (!cur || cur.engine !== answers.engine || !cur.kinds.includes(kind)) {
     const next = defaultTemplate(ctx.templates, kind, ctx.match, answers.engine);
     if (next) {
       answers.templateId = next.id;
       answers.templateVariant = next.variant ?? null;
-      changed.template = true;
     }
   }
-  return refit({ answers, changed }, ctx);
+  return refit({ answers }, ctx);
 }
 
 export function changeEngine(state: AnswersState, engine: EngineKind, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers, engine };
-  const changed: Changed = { ...state.changed };
   const cur = templateOf(state.answers, ctx);
   if (!cur || cur.engine !== engine || !cur.kinds.includes(answers.kind)) {
     const next = defaultTemplate(ctx.templates, answers.kind, ctx.match, engine);
     if (next) {
       answers.templateId = next.id;
       answers.templateVariant = next.variant ?? null;
-      changed.template = true;
     }
   }
-  return refit({ answers, changed }, ctx);
+  return refit({ answers }, ctx);
 }
 
 export function changeTemplate(state: AnswersState, tpl: TemplateInfo, ctx: FlowContext): AnswersState {
   const answers: Answers = { ...state.answers, templateId: tpl.id, templateVariant: tpl.variant ?? null, engine: tpl.engine };
-  const changed: Changed = { ...state.changed, template: false };
-  return refit({ answers, changed }, ctx);
+  return refit({ answers }, ctx);
 }
 
 export function changeBodyFont(state: AnswersState, value: string | null, ctx: FlowContext): AnswersState {
   const caps = capsOf(state.answers, ctx);
   if (!caps) return state;
   if (value !== null && !fitFont(value, caps)) return state;
-  return { answers: { ...state.answers, bodyFont: value }, changed: { ...state.changed, bodyFont: false } };
+  return { answers: { ...state.answers, bodyFont: value } };
 }
 
 export function changeBodySize(state: AnswersState, value: number | null, ctx: FlowContext): AnswersState {
   const caps = capsOf(state.answers, ctx);
   if (!caps) return state;
   if (value !== null && !caps.sizes.includes(value)) return state;
-  return { answers: { ...state.answers, bodySize: value }, changed: { ...state.changed, bodySize: false } };
+  return { answers: { ...state.answers, bodySize: value } };
 }
 
 export function effectiveParts(answers: Answers, ctx: FlowContext): PartKey[] {
@@ -504,7 +475,6 @@ export function togglePart(state: AnswersState, key: PartKey, on: boolean, ctx: 
       ...state.answers,
       parts: sameAsDefault ? null : [...list, ...caps.alwaysParts],
     },
-    changed: { ...state.changed, parts: false },
   };
 }
 
@@ -517,7 +487,6 @@ export function changeCitationStyle(state: AnswersState, value: string | null, c
   }
   return {
     answers: { ...state.answers, citationStyle: value, ownStyle: null },
-    changed: { ...state.changed, citationStyle: false },
   };
 }
 
@@ -532,12 +501,10 @@ export function changeOwnStyle(
   if (file === null) {
     return {
       answers: { ...state.answers, citationStyle: null, ownStyle: null },
-      changed: { ...state.changed, citationStyle: false },
     };
   }
   return {
     answers: { ...state.answers, citationStyle: file.path, ownStyle: file },
-    changed: { ...state.changed, citationStyle: false },
   };
 }
 
@@ -577,15 +544,6 @@ export function setBackup(state: AnswersState, backup: boolean): AnswersState {
   return { ...state, answers: { ...state.answers, backup } };
 }
 
-/** Clear the "changed" marks of the step the user just opened. */
-export function clearChangedForStep(state: AnswersState, step: StepId): AnswersState {
-  if (step === "template") return { ...state, changed: { ...state.changed, template: false } };
-  if (step === "fonts")
-    return { ...state, changed: { ...state.changed, bodyFont: false, bodySize: false, parts: false } };
-  if (step === "cite") return { ...state, changed: { ...state.changed, citationStyle: false } };
-  return state;
-}
-
 /** Steps shown for the current answers: 18J is left out (dot too) when the template sets the style. */
 export function visibleSteps(answers: Answers, ctx: FlowContext | null): StepId[] {
   if (!ctx) return [...STEPS];
@@ -603,103 +561,6 @@ export function prevStep(step: StepId, answers: Answers, ctx: FlowContext | null
   const list = visibleSteps(answers, ctx);
   const i = list.indexOf(step);
   return i > 0 ? list[i - 1]! : null;
-}
-
-export function stepForAnswer(
-  key: "kind" | "about" | "engine" | "template" | "fonts" | "cite" | "where",
-  answers: Answers,
-  ctx: FlowContext | null,
-): StepId {
-  if (key === "cite") {
-    const visible = visibleSteps(answers, ctx);
-    if (!visible.includes("cite")) return "template";
-  }
-  return key;
-}
-
-export type AnswerChip = {
-  step: StepId;
-  /** Stable key for tests. */
-  key: string;
-  label: string;
-  changed: boolean;
-};
-
-export function answerChips(state: AnswersState, ctx: FlowContext): AnswerChip[] {
-  const a = state.answers;
-  const caps = capsOf(a, ctx);
-  const tpl = templateOf(a, ctx);
-  const chips: AnswerChip[] = [];
-  const info = ctx.kinds.find((k) => k.kind === a.kind);
-  chips.push({
-    step: "kind",
-    key: "kind",
-    label: KIND_SENTENCE[a.kind] ?? info?.label ?? a.kind,
-    changed: false,
-  });
-  chips.push({
-    step: "about",
-    key: "about",
-    label: t(a.language === "de" ? "newProject.about.german" : "newProject.about.english"),
-    changed: false,
-  });
-  chips.push({
-    step: "engine",
-    key: "engine",
-    label: t(a.engine === "latex" ? "newProject.engine.latex" : "newProject.engine.typst"),
-    changed: false,
-  });
-  chips.push({
-    step: "template",
-    key: "template",
-    label: tpl?.short_name ?? tpl?.name ?? a.templateId,
-    changed: !!state.changed.template,
-  });
-  const font = shortFontName(a.bodyFont ?? defaultFontName(caps)) || t("newProject.fonts.templateFont");
-  const size = a.bodySize ?? defaultBodySize(caps);
-  chips.push({
-    step: "fonts",
-    key: "fonts",
-    label: size == null ? font : t("newProject.answer.fontSize", { font, size }),
-    changed: !!(state.changed.bodyFont || state.changed.bodySize || state.changed.parts),
-  });
-  if (caps?.fixedStyle) {
-    chips.push({
-      step: "cite",
-      key: "cite",
-      label: t("newProject.answer.setByTemplate", { name: caps.fixedStyle.name }),
-      changed: false,
-    });
-  } else if (caps?.styleLocked) {
-    chips.push({
-      step: "cite",
-      key: "cite",
-      label: t("newProject.answer.noStyle"),
-      changed: false,
-    });
-  } else if (a.ownStyle && a.citationStyle === a.ownStyle.path) {
-    chips.push({
-      step: "cite",
-      key: "cite",
-      label: a.ownStyle.title,
-      changed: !!state.changed.citationStyle,
-    });
-  } else {
-    const id = a.citationStyle ?? defaultStyleId(caps, ctx, a.engine);
-    chips.push({
-      step: "cite",
-      key: "cite",
-      label: id ? styleName(id, ctx, caps) : "—",
-      changed: !!state.changed.citationStyle,
-    });
-  }
-  chips.push({
-    step: "where",
-    key: "where",
-    label: shortPath(prettyPath(a.location ?? ctx.defaultLocation)),
-    changed: false,
-  });
-  return chips;
 }
 
 /** "~/Research/2026/Thesis" → "~/Research/…/Thesis" when long. */

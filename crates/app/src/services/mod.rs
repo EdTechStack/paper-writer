@@ -22,6 +22,7 @@ pub mod library_cites;
 pub mod library_index;
 pub mod library_pdf;
 pub mod new_project_preview;
+mod new_project_sample;
 pub mod notes;
 pub mod overleaf;
 pub mod printed_pages;

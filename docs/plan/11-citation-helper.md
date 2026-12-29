@@ -67,7 +67,7 @@ for any other field.
 | N1 | What does New Project look like? | **The whole window, like onboarding:** question on the left, live page on the right, dots, Back. It replaces the 680 px sheet. | A bigger sheet is less change, but too narrow for question and page side by side. |
 | N2 | How do experienced users stay fast? | Every step is already answered. **⌘↩ creates the project from any step** once there is a title. | Without this, a sixth project would be annoying. |
 | N3 | What does it ask? | **Six steps** (§8). Things that depend on the template (student ID, supervisors) stay in Document Settings. | More steps feel like a form. Anything left out can be changed later. |
-| N4 | Is the page on the right real? | **Real for Typst** when the engine and template are installed. Otherwise, and for LaTeX, the ready-made template picture. | LaTeX takes seconds per change and may still be downloading. |
+| N4 | Is the page on the right real? | **Real** when the engine and template are installed (LaTeX a few seconds later). Otherwise the ready-made sample document. | LaTeX takes seconds per change and may still be downloading. |
 
 ---
 
@@ -205,7 +205,7 @@ Münster · APA"); clicking an entry jumps to its step. The page uses sample tex
 | 1 | What are you writing? | Master's, bachelor's, PhD, paper, seminar report, exposé (and Blank from Issue 12) | One card each: small picture of the pages, usual length, what is inside ("Title page, abstract, chapters, declaration") |
 | 2 | What is it about? | Working title, language, due date, page limit (optional) | The title appears on the page as you type. German changes the headings to "Inhaltsverzeichnis", "Einleitung" |
 | 3 | How do you want to write? | Typst, LaTeX | The **same sentence as source** in both, the same page beside it. "Can't be changed later" |
-| 4 | How should it look? | Template (pictures), font and size, parts such as list of figures or declaration | The page changes with each click; switched-on parts appear as small pages |
+| 4 | How should it look? | Template (pictures), font and size, parts such as list of figures or declaration | The page changes with each click; a switched-on part comes into view |
 | 5 | How do you cite? | Style picker from §7 | Sentence and list in that style. Left out when the template sets the style |
 | 6 | Where is it kept? | Folder, backup to GitHub | What is private, what is backed up, and that history is always on |
 

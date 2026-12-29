@@ -1,35 +1,44 @@
-//! New Project live page preview (Issue 11 §8, N4).
+//! New Project sample pages (Issue 11 §8, N4).
 //!
-//! Types the current choices (the same `CreateProjectParams` that create the
-//! project) to show a page beside each question:
-//! - Typst + installed engine + installed template: scaffold with sample text
-//!   into a scratch folder, compile with one warm engine, render selected pages
-//!   (title, contents, first chapter, switched-on parts). Newest request wins.
-//! - LaTeX or not installed: the template's ready-made picture (embedded too).
+//! Turns the current choices (the same `CreateProjectParams` that create the
+//! project) into a sample document whose pages the UI can scroll and zoom:
+//! - Typst with engine and template installed: scaffold with sample text into a
+//!   scratch folder, compile with one warm engine, all pages as SVG.
+//! - LaTeX with TeX installed: the same with a TeX build. It takes seconds, so
+//!   the first answer is the ready-made document and `build` asks for the real one.
+//! - Otherwise: the ready-made document shipped with the template (a PDF).
 //!
-//! The scratch folder is removed after every request, on close, and at the next
-//! start after a crash. The engine stops on `new_project_preview_close`.
+//! Newest request wins. Pages are served by content hash
+//! (`twpreview://new-project/…`) from the last few answers, so the old picture
+//! stays valid until the new one is on screen. Scratch files go away on close and
+//! at the next start after a crash.
 
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex as StdMutex};
 
-use base64::Engine as _;
-use engine_host::protocol::{LocalPackage, MarkerKind, PackageNamespace};
-use engine_host::{EngineConfig, EngineHost, OpenProject, Request, Response};
-use templates::{Scaffold, ScaffoldRequest};
+use engine_host::protocol::{DocumentInfo, LocalPackage, MarkerKind, PackageNamespace, RenderFormat, RenderedFormat};
+use engine_host::{EngineConfig, EngineHost, OpenProject, PageMeta, Request, Response};
+use latex_host::{LatexConfig, LatexHost};
+use templates::{Scaffold, ScaffoldRequest, TemplateManifest};
 use tokio::sync::{Mutex, oneshot};
 use tokio::task::JoinHandle;
 use tw_core::profile::Profile;
 use tw_core::project::{CreateProjectParams, EngineKind};
 use tw_core::{AppError, AppResult};
 
-use crate::commands::new_project::{NewProjectPreview, NewProjectPreviewPage, NewProjectPreviewReason};
+use crate::commands::engine::{PageInfo, hash_hex};
+use crate::commands::new_project::{NewProjectPreview, NewProjectPreviewMark, NewProjectPreviewReason};
+use crate::services::new_project_sample;
+use crate::services::write::engine::RenderedPage;
 use crate::state::AppState;
 
-/// PNG width of each preview page (sharp at the design's 300 px slot).
-pub const PREVIEW_WIDTH_PX: u32 = 480;
 const SCRATCH_DIR: &str = "new-project-preview";
+/// Answers whose pages stay available: the one on screen, the next one, one in between.
+const KEPT_ANSWERS: usize = 3;
+/// A sample document has 5 to 15 pages; an imported template may be a whole book.
+const MAX_PAGES: usize = 40;
 
 struct WarmEngine {
     bin: PathBuf,
@@ -40,6 +49,39 @@ struct WarmEngine {
 struct Inner {
     task: Option<JoinHandle<()>>,
     engine: Option<WarmEngine>,
+    /// The TeX build of the current task, to stop its processes.
+    tex: Option<Arc<LatexHost>>,
+    /// The choices whose quick TeX pass was already shown: their next build is the full one.
+    tex_draft: Option<String>,
+}
+
+/// Where one page's picture comes from.
+#[derive(Clone)]
+enum PageSource {
+    Image {
+        png: bool,
+        bytes: Arc<Vec<u8>>,
+    },
+    /// Rendered on demand at the requested scale.
+    Pdf {
+        file: Arc<PdfFile>,
+        page: u32,
+    },
+}
+
+/// A PDF in the scratch folder; removed with its last page.
+struct PdfFile(PathBuf);
+
+impl Drop for PdfFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// The pages of one sample document.
+struct Document {
+    pages: Vec<(PageMeta, PageSource)>,
+    marks: Vec<NewProjectPreviewMark>,
 }
 
 /// Per-app preview state (one warm engine, one current task).
@@ -48,6 +90,7 @@ pub struct PreviewState {
     next_id: AtomicU64,
     request_lock: Mutex<()>,
     inner: Mutex<Inner>,
+    pages: StdMutex<VecDeque<HashMap<u128, PageSource>>>,
 }
 
 impl PreviewState {
@@ -59,6 +102,7 @@ impl PreviewState {
             next_id: AtomicU64::new(1),
             request_lock: Mutex::new(()),
             inner: Mutex::new(Inner::default()),
+            pages: StdMutex::default(),
         }
     }
 
@@ -90,28 +134,85 @@ impl PreviewState {
         host
     }
 
+    /// Stop the current request with its TeX processes.
+    async fn stop_task(&self) {
+        let (task, tex) = {
+            let mut inner = self.inner.lock().await;
+            (inner.task.take(), inner.tex.take())
+        };
+        if let Some(tex) = tex {
+            tex.shutdown().await;
+        }
+        if let Some(task) = task {
+            task.abort();
+            let _ = task.await;
+        }
+    }
+
     async fn close(&self) {
         let _request = self.request_lock.lock().await;
-        let old = self.inner.lock().await.task.take();
-        if let Some(old) = old {
-            old.abort();
-            let _ = old.await;
-        }
+        self.stop_task().await;
         let engine = self.inner.lock().await.engine.take();
         if let Some(engine) = engine {
             engine.host.shutdown().await;
         }
+        self.pages.lock().expect("preview pages lock").clear();
         let _ = std::fs::remove_dir_all(scratch_root(&self.cache_dir));
+    }
+
+    /// Keep the document's pages for `twpreview://new-project/…` and describe them.
+    fn show(&self, document: Document) -> (Vec<PageInfo>, Vec<NewProjectPreviewMark>) {
+        let infos = document
+            .pages
+            .iter()
+            .map(|(m, _)| PageInfo { hash: hash_hex(m.hash), width_pt: m.width_pt, height_pt: m.height_pt })
+            .collect();
+        let sources: HashMap<u128, PageSource> =
+            document.pages.into_iter().map(|(m, source)| (m.hash, source)).collect();
+        let mut kept = self.pages.lock().expect("preview pages lock");
+        // The same document again (ready-made pages before every LaTeX build) must not push out the pages on screen.
+        kept.retain(|old| old.len() != sources.len() || !old.keys().all(|hash| sources.contains_key(hash)));
+        kept.push_back(sources);
+        while kept.len() > KEPT_ANSWERS {
+            kept.pop_front();
+        }
+        (infos, document.marks)
+    }
+
+    fn scratch_file(&self, name: &str) -> AppResult<PathBuf> {
+        let root = scratch_root(&self.cache_dir);
+        std::fs::create_dir_all(&root)?;
+        Ok(root.join(format!("{}-{}-{name}", std::process::id(), self.next_id.fetch_add(1, Ordering::SeqCst))))
     }
 }
 
 /// Runs one preview for the app state (called by the command).
-pub async fn preview(state: &AppState, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+pub async fn preview(state: &AppState, params: CreateProjectParams, build: bool) -> AppResult<NewProjectPreview> {
     let ctx = Ctx::from_state(state);
-    state.new_project_preview.clone().preview(ctx, params).await
+    state.new_project_preview.clone().preview(ctx, params, build).await
 }
 
-/// Stops the warm engine and cleans the scratch folder.
+/// One page picture by content hash; `scale` (px per pt) only matters for PDF pages.
+pub async fn page(state: &AppState, hash: u128, scale: f32) -> Option<RenderedPage> {
+    let source = {
+        let kept = state.new_project_preview.pages.lock().expect("preview pages lock");
+        kept.iter().rev().find_map(|pages| pages.get(&hash).cloned())?
+    };
+    match source {
+        PageSource::Image { png, bytes } => Some(RenderedPage { png, bytes }),
+        PageSource::Pdf { file, page } => {
+            let png = crate::services::blocking(move || {
+                pdf::PdfEngine::global().render_page(&file.0, page, scale, pdf::Priority::Visible)
+            })
+            .await
+            .inspect_err(|e| tracing::warn!(error = %e, page, "New Project page did not render"))
+            .ok()?;
+            Some(RenderedPage { png: true, bytes: Arc::new(png) })
+        }
+    }
+}
+
+/// Stops the engines and cleans the scratch folder.
 pub async fn close(state: &AppState) -> AppResult<()> {
     state.new_project_preview.close().await;
     Ok(())
@@ -136,34 +237,38 @@ struct Ctx {
     components_dir: PathBuf,
     components: Arc<components::ComponentsManager>,
     system_fonts: bool,
+    system_tex: Option<PathBuf>,
     profile: Profile,
     default_style: Option<String>,
 }
 
 impl Ctx {
     fn from_state(state: &AppState) -> Self {
+        let settings = state.settings();
         Self {
             components_dir: state.paths.components.clone(),
             components: state.components.clone(),
-            system_fonts: state.settings().editor.use_system_fonts,
+            system_fonts: settings.editor.use_system_fonts,
+            system_tex: settings.latex.use_system,
             profile: state.profile(),
-            default_style: state.settings().citations.default_style,
+            default_style: settings.citations.default_style,
         }
     }
 }
 
 impl PreviewState {
-    async fn preview(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+    async fn preview(
+        self: &Arc<Self>,
+        ctx: Ctx,
+        params: CreateProjectParams,
+        build: bool,
+    ) -> AppResult<NewProjectPreview> {
         let _replace = self.request_lock.lock().await;
-        let old = self.inner.lock().await.task.take();
-        if let Some(old) = old {
-            old.abort();
-            let _ = old.await;
-        }
+        self.stop_task().await;
         let (tx, rx) = oneshot::channel();
         let this = self.clone();
         let handle = tokio::spawn(async move {
-            let result = this.render(ctx, params).await;
+            let result = this.render(ctx, params, build).await;
             let _ = tx.send(result);
         });
         self.inner.lock().await.task = Some(handle);
@@ -171,7 +276,12 @@ impl PreviewState {
         rx.await.unwrap_or_else(|_| Err(AppError::cancelled()))
     }
 
-    async fn render(self: &Arc<Self>, ctx: Ctx, params: CreateProjectParams) -> AppResult<NewProjectPreview> {
+    async fn render(
+        self: &Arc<Self>,
+        ctx: Ctx,
+        params: CreateProjectParams,
+        build: bool,
+    ) -> AppResult<NewProjectPreview> {
         let (manifest, _) =
             templates::registry::manifest(&ctx.components_dir, &params.template_id).ok_or_else(|| {
                 AppError::not_found(format!("Template {} is not installed", params.template_id))
@@ -197,60 +307,81 @@ impl PreviewState {
             if let Some(plan) = &font {
                 crate::services::fonts::apply_to_scaffold(&mut scaffold, plan, &manifest_for_font);
             }
+            let style = scaffold_style(&scaffold);
+            new_project_sample::apply(&mut scaffold, manifest_for_font.engine, params.language, &style);
             Ok((params, scaffold, font))
         })
         .await?;
         let missing_faces = font.as_ref().map(|p| p.missing_faces.clone()).unwrap_or_default();
         let variant = selected_variant(&manifest, &params)?;
-        let installed = templates::registry::latest_installed(&ctx.components_dir, &params.template_id).is_some();
-        let bin = engine_host::engine_binary_path(&ctx.components_dir, &scaffold.engine_version);
-        let live =
-            params.engine == EngineKind::Typst && manifest.engine == EngineKind::Typst && installed && bin.is_file();
-        if !live {
-            let reason = if params.engine == EngineKind::Latex || manifest.engine == EngineKind::Latex {
-                NewProjectPreviewReason::Latex
-            } else if !installed {
-                NewProjectPreviewReason::TemplateMissing
+        let latex = params.engine == EngineKind::Latex || manifest.engine == EngineKind::Latex;
+
+        let mut building = false;
+        let built = if latex {
+            let dist = crate::services::latex::resolve_distribution(
+                &ctx.components_dir,
+                crate::services::latex::PINNED_VERSION,
+                ctx.system_tex.as_deref(),
+            );
+            match dist {
+                Some(dist) if build => match self.render_latex(&ctx, &params, &scaffold, dist).await {
+                    Ok((document, draft)) => {
+                        building = draft;
+                        Ok(document)
+                    }
+                    Err(e) => Err(Some(e)),
+                },
+                dist => {
+                    building = dist.is_some();
+                    Err(None)
+                }
+            }
+            .map_err(|e| (NewProjectPreviewReason::Latex, e))
+        } else {
+            let installed = templates::registry::latest_installed(&ctx.components_dir, &params.template_id).is_some();
+            let bin = engine_host::engine_binary_path(&ctx.components_dir, &scaffold.engine_version);
+            if !installed {
+                Err((NewProjectPreviewReason::TemplateMissing, None))
+            } else if !bin.is_file() {
+                Err((NewProjectPreviewReason::EngineMissing, None))
             } else {
-                NewProjectPreviewReason::EngineMissing
-            };
-            let mut preview = ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(reason))?;
-            preview.missing_faces = missing_faces;
-            return Ok(preview);
-        }
-        let mut preview = match self.render_live(&ctx, &params, scaffold, &manifest, bin).await {
-            Ok(preview) => preview,
-            Err(e) => {
-                tracing::warn!(error = %e, template = %params.template_id, "New Project live preview failed; using the ready-made picture");
-                ready_made(&ctx, &params, &manifest, variant.as_deref(), Some(NewProjectPreviewReason::Failed))?
+                self.render_typst(&ctx, &params, &scaffold, bin)
+                    .await
+                    .map_err(|e| (NewProjectPreviewReason::Failed, Some(e)))
             }
         };
-        preview.missing_faces = missing_faces;
-        Ok(preview)
+        let (document, reason) = match built {
+            Ok(document) => (document, None),
+            Err((reason, error)) => {
+                let reason = match error {
+                    Some(e) => {
+                        tracing::warn!(error = %e, detail = ?e.detail, template = %params.template_id, "New Project pages did not compile; using the ready-made ones");
+                        NewProjectPreviewReason::Failed
+                    }
+                    None => reason,
+                };
+                (self.ready_made(&ctx, &params, &manifest, variant.as_deref()).await?, Some(reason))
+            }
+        };
+        let (pages, marks) = self.show(document);
+        Ok(NewProjectPreview { live: reason.is_none(), building, pages, marks, reason, missing_faces })
     }
 
-    async fn render_live(
-        self: &Arc<Self>,
+    /// Write the sample project and open it in the warm engine (the folder lives as long as `Scratch`).
+    async fn open_typst(
+        &self,
         ctx: &Ctx,
         params: &CreateProjectParams,
-        mut scaffold: Scaffold,
-        manifest: &templates::TemplateManifest,
+        scaffold: &Scaffold,
         bin: PathBuf,
-    ) -> AppResult<NewProjectPreview> {
-        let scratch = Scratch::create(&self.cache_dir, self.next_id.fetch_add(1, Ordering::SeqCst))?;
-        apply_sample_text(&mut scaffold, params);
-        for file in &scaffold.files {
-            let path = scratch.path.join(&file.path);
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(path, &file.contents)?;
-        }
+    ) -> AppResult<(Scratch, Arc<EngineHost>)> {
+        let scratch = Scratch(self.scratch_file("typst")?);
+        write_files(&scratch.0, scaffold)?;
         let open = OpenProject {
-            root: scratch.path.clone(),
+            root: scratch.0.clone(),
             main: scaffold.main.clone(),
             inputs: engine_host::default_inputs(),
-            font_dirs: crate::services::fonts::project_font_dirs(&ctx.components, &scratch.path),
+            font_dirs: crate::services::fonts::project_font_dirs(&ctx.components, &scratch.0),
             system_fonts: ctx.system_fonts,
             package_cache: Some(ctx.components_dir.join("packages")),
             allow_package_downloads: false,
@@ -265,66 +396,152 @@ impl PreviewState {
         };
         let host = self.engine(bin).await;
         host.call(Request::Open(open)).await?;
+        Ok((scratch, host))
+    }
+
+    async fn render_typst(
+        &self,
+        ctx: &Ctx,
+        params: &CreateProjectParams,
+        scaffold: &Scaffold,
+        bin: PathBuf,
+    ) -> AppResult<Document> {
+        let (_scratch, host) = self.open_typst(ctx, params, scaffold, bin).await?;
         let compiled = match host.call(Request::Compile { rev: 1 }).await? {
             Response::Compiled(c) => c,
-            other => {
-                return Err(
-                    AppError::internal("Unexpected preview compiler response").with_detail(format!("{other:?}"))
-                );
-            }
+            other => return Err(unexpected(&other)),
         };
         if !compiled.ok {
-            let messages: Vec<String> = compiled.diagnostics.iter().map(|d| d.message.clone()).collect();
-            return Err(AppError::engine("The preview did not compile").with_detail(messages.join("\n")));
+            return Err(compile_error(&compiled.diagnostics));
         }
         let info = match host.call(Request::DocumentInfo).await? {
             Response::DocumentInfo(info) => info,
-            other => {
-                return Err(AppError::internal("Unexpected preview info response").with_detail(format!("{other:?}")));
-            }
+            other => return Err(unexpected(&other)),
         };
-        let mut chosen: Vec<(String, String, u32)> = Vec::new();
-        let mut add = |key: &str, label: &str, page: u32| {
-            if page < compiled.page_count && !chosen.iter().any(|(k, _, _)| k == key) {
-                chosen.push((key.to_string(), label.to_string(), page));
-            }
+        let shown = compiled.pages.len().min(MAX_PAGES);
+        let request = Request::RenderPages {
+            pages: (0..shown as u32).collect(),
+            format: RenderFormat::Svg { fallback_scale: 2.0 },
         };
-        add("title", "Title page", 0);
-        if let Some(toc) = info.markers.iter().find(|m| m.kind == MarkerKind::Part && m.key == "toc") {
-            add("contents", "Contents", toc.page);
-        }
-        add("chapter", "First chapter", info.front_matter_pages);
-        let mut part_markers: Vec<_> =
-            info.markers.iter().filter(|m| m.kind == MarkerKind::Part && m.key != "toc").collect();
-        part_markers.sort_by_key(|m| m.page);
-        for marker in part_markers {
-            let label = manifest
-                .front_matter
-                .iter()
-                .find(|i| i.key == marker.key)
-                .map(|i| i.label.clone())
-                .or_else(|| match marker.key.as_str() {
-                    "bibliography" => Some("Bibliography".into()),
-                    "appendix" => Some("Appendix".into()),
-                    _ => None,
+        let mut images: HashMap<u32, PageSource> = match host.call(request).await? {
+            Response::Rendered(pages) => pages
+                .into_iter()
+                .map(|p| {
+                    let png = matches!(p.format, RenderedFormat::Png);
+                    (p.page, PageSource::Image { png, bytes: Arc::new(p.bytes) })
                 })
-                .unwrap_or_else(|| marker.key.clone());
-            add(&marker.key, &label, marker.page);
+                .collect(),
+            other => return Err(unexpected(&other)),
+        };
+        let pages = compiled.pages[..shown]
+            .iter()
+            .enumerate()
+            .map(|(i, meta)| {
+                let source = images.remove(&(i as u32)).ok_or_else(|| AppError::engine("A page was not rendered"))?;
+                Ok((*meta, source))
+            })
+            .collect::<AppResult<Vec<_>>>()?;
+        Ok(Document { marks: marks_of(&info, pages.len()), pages })
+    }
+
+    async fn render_latex(
+        &self,
+        ctx: &Ctx,
+        params: &CreateProjectParams,
+        scaffold: &Scaffold,
+        dist: latex_host::dist::Distribution,
+    ) -> AppResult<(Document, bool)> {
+        let spec = scaffold.latex.ok_or_else(|| AppError::invalid("The template has no LaTeX settings"))?;
+        // One folder per template: with the helper files of the last build one quick pass
+        // shows the next font; the full build follows on the next request.
+        let variant = params.template_variant.as_deref().unwrap_or("default");
+        let root = scratch_root(&self.cache_dir).join(format!("tex-{}-{variant}", params.template_id));
+        let build_dir = root.join(".thesis/build");
+        let reused = build_dir.join(Path::new(&scaffold.main).with_extension("aux")).is_file();
+        let draft = {
+            let choices = Some(format!("{params:?}"));
+            let mut inner = self.inner.lock().await;
+            let shown = std::mem::replace(&mut inner.tex_draft, choices.clone());
+            reused && shown != choices
+        };
+        let mut config = LatexConfig::new(Some(dist), spec, ctx.components_dir.clone());
+        // A preview never downloads anything by itself.
+        config.auto_install = false;
+        config.font_dirs = crate::services::fonts::project_font_dirs(&ctx.components, &root);
+        let host = Arc::new(LatexHost::new(config));
+        self.inner.lock().await.tex = Some(host.clone());
+        let open = async || {
+            write_files(&root, scaffold)?;
+            host.call(Request::Open(OpenProject {
+                root: root.clone(),
+                main: scaffold.main.clone(),
+                inputs: engine_host::default_inputs(),
+                ..Default::default()
+            }))
+            .await?;
+            Ok::<(), AppError>(())
+        };
+        open().await?;
+        let result = if draft { host.compile_draft(1).await? } else { host.compile(1).await? };
+        let mut compiled = result.ok_or_else(AppError::cancelled)?;
+        if !compiled.ok && reused {
+            // A build stopped by the next click can leave half-written helper files: start clean once.
+            std::fs::remove_dir_all(&root)?;
+            open().await?;
+            compiled = host.compile(2).await?.ok_or_else(AppError::cancelled)?;
         }
-        let mut pages = Vec::with_capacity(chosen.len());
-        for (key, label, page) in chosen {
-            let png = match host.call(Request::RenderThumbnail { page, width_px: PREVIEW_WIDTH_PX }).await? {
-                Response::Thumbnail { png, .. } => png,
-                other => {
-                    return Err(
-                        AppError::internal("Unexpected preview picture response").with_detail(format!("{other:?}"))
-                    );
-                }
+        if !compiled.ok {
+            let _ = std::fs::remove_dir_all(&root);
+            return Err(compile_error(&compiled.diagnostics));
+        }
+        let built = build_dir.join(Path::new(&scaffold.main).with_extension("pdf"));
+        let file = Arc::new(PdfFile(self.scratch_file("pages.pdf")?));
+        std::fs::copy(&built, &file.0)?;
+        let first_chapter = scaffold.chapters.first().map(|(_, title)| title.clone()).unwrap_or_default();
+        let marks = {
+            let file = file.clone();
+            crate::services::blocking(move || {
+                Ok(marks_by_heading(&pdf::PdfEngine::global().full_text(&file.0)?, &first_chapter))
+            })
+            .await?
+        };
+        Ok((Document { pages: pdf_pages(&file, &compiled.pages), marks }, draft))
+    }
+
+    /// The document shipped with the template; an imported template only has its picture.
+    async fn ready_made(
+        &self,
+        ctx: &Ctx,
+        params: &CreateProjectParams,
+        manifest: &TemplateManifest,
+        variant: Option<&str>,
+    ) -> AppResult<Document> {
+        let id = &params.template_id;
+        if let Some((bytes, marks)) = templates::preview_document(id, variant) {
+            let file = Arc::new(PdfFile(self.scratch_file("ready.pdf")?));
+            std::fs::write(&file.0, bytes)?;
+            let pages = {
+                let file = file.clone();
+                crate::services::blocking(move || document_pages(&file.0)).await?
             };
-            pages.push(NewProjectPreviewPage { key, label, image: data_url(png) });
+            let marks = marks.into_iter().map(|(key, page)| NewProjectPreviewMark { key, page }).collect();
+            return Ok(Document { pages: pdf_pages(&file, &pages), marks });
         }
-        drop(scratch);
-        Ok(NewProjectPreview { live: true, sample: true, pages, reason: None, missing_faces: Vec::new() })
+        let png = templates::preview_bytes(&ctx.components_dir, id, variant)
+            .or_else(|| templates::preview_bytes(&ctx.components_dir, id, None))
+            .ok_or_else(|| AppError::not_found(format!("{} has no preview picture", manifest.name)))?;
+        // PNG header: width and height are big-endian at byte 16 and 20.
+        let side =
+            |at: usize| png.get(at..at + 4).and_then(|b| b.try_into().ok()).map(u32::from_be_bytes).filter(|v| *v > 0);
+        let ratio = f64::from(side(20).unwrap_or(842)) / f64::from(side(16).unwrap_or(595));
+        let (sha, _) = pdf::hash_bytes(&png);
+        let meta = PageMeta {
+            hash: u128::from_str_radix(sha.get(..32).unwrap_or_default(), 16).unwrap_or(1),
+            width_pt: 595.28,
+            height_pt: 595.28 * ratio,
+        };
+        let source = PageSource::Image { png: true, bytes: Arc::new(png) };
+        Ok(Document { pages: vec![(meta, source)], marks: marks_of(&DocumentInfo::default(), 1) })
     }
 
     #[cfg(test)]
@@ -333,7 +550,88 @@ impl PreviewState {
     }
 }
 
-fn selected_variant(manifest: &templates::TemplateManifest, params: &CreateProjectParams) -> AppResult<Option<String>> {
+fn unexpected(response: &Response) -> AppError {
+    AppError::internal("Unexpected preview engine response").with_detail(format!("{response:?}"))
+}
+
+fn compile_error(diagnostics: &[engine_host::Diagnostic]) -> AppError {
+    let messages: Vec<&str> = diagnostics.iter().map(|d| d.message.as_str()).collect();
+    AppError::engine("The preview did not compile").with_detail(messages.join("\n"))
+}
+
+/// Hash and size of every page of a PDF.
+fn document_pages(path: &Path) -> AppResult<Vec<PageMeta>> {
+    let engine = pdf::PdfEngine::global();
+    let sizes = engine.info(path)?.pages;
+    let hashes = engine.page_signatures(path)?;
+    Ok(hashes
+        .into_iter()
+        .zip(sizes)
+        .map(|(hash, size)| PageMeta { hash, width_pt: size.w.into(), height_pt: size.h.into() })
+        .collect())
+}
+
+fn pdf_pages(file: &Arc<PdfFile>, pages: &[PageMeta]) -> Vec<(PageMeta, PageSource)> {
+    let source = |page| PageSource::Pdf { file: file.clone(), page: page as u32 };
+    pages.iter().take(MAX_PAGES).enumerate().map(|(i, meta)| (*meta, source(i))).collect()
+}
+
+/// Title page, contents, first chapter and the switched-on parts, by page.
+fn marks_of(info: &DocumentInfo, pages: usize) -> Vec<NewProjectPreviewMark> {
+    let mut marks: Vec<NewProjectPreviewMark> = Vec::new();
+    let mut add = |key: &str, page: u32| {
+        if (page as usize) < pages && !marks.iter().any(|m| m.key == key) {
+            marks.push(NewProjectPreviewMark { key: key.into(), page });
+        }
+    };
+    add("title", 0);
+    let parts = || info.markers.iter().filter(|m| m.kind == MarkerKind::Part);
+    if let Some(toc) = parts().find(|m| m.key == "toc") {
+        add("contents", toc.page);
+    }
+    add("chapter", info.front_matter_pages);
+    for part in parts().filter(|m| m.key != "toc") {
+        add(&part.key, part.page);
+    }
+    marks
+}
+
+/// Headings our LaTeX templates print for each part (`twthesis.sty`), English and German.
+const LATEX_PARTS: [(&str, &[&str]); 7] = [
+    ("contents", &["Contents", "Inhaltsverzeichnis"]),
+    ("abstract", &["Abstract", "Zusammenfassung"]),
+    ("list-of-figures", &["List of Figures", "Abbildungsverzeichnis"]),
+    ("list-of-tables", &["List of Tables", "Tabellenverzeichnis"]),
+    ("acknowledgements", &["Acknowledgements", "Danksagung"]),
+    ("bibliography", &["Bibliography", "References", "Literatur"]),
+    ("declaration", &["Declaration of academic integrity", "Erklärung zur akademischen"]),
+];
+
+/// The same marks for a LaTeX document, from the heading at the top of each page
+/// (TeX writes no page number for the labels of a part).
+fn marks_by_heading(pages: &[String], first_chapter: &str) -> Vec<NewProjectPreviewMark> {
+    let starts = |text: &str, heading: &str| {
+        let text = text.trim_start().trim_start_matches(|c: char| c.is_ascii_digit() || c.is_whitespace());
+        !heading.is_empty() && text.starts_with(heading)
+    };
+    let find = |headings: &[&str]| pages.iter().position(|text| headings.iter().any(|h| starts(text, h)));
+    let mut marks = vec![("title", 0), ("chapter", find(&[first_chapter]).unwrap_or(0))];
+    marks.extend(LATEX_PARTS.iter().filter_map(|(key, headings)| Some((*key, find(headings)?))));
+    marks.into_iter().map(|(key, page)| NewProjectPreviewMark { key: key.into(), page: page as u32 }).collect()
+}
+
+fn write_files(root: &Path, scaffold: &Scaffold) -> AppResult<()> {
+    for file in &scaffold.files {
+        let path = root.join(&file.path);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, &file.contents)?;
+    }
+    Ok(())
+}
+
+fn selected_variant(manifest: &TemplateManifest, params: &CreateProjectParams) -> AppResult<Option<String>> {
     match &params.template_variant {
         Some(v) if manifest.variants.iter().any(|x| &x.id == v) => Ok(Some(v.clone())),
         Some(v) if !manifest.variants.is_empty() => {
@@ -341,33 +639,6 @@ fn selected_variant(manifest: &templates::TemplateManifest, params: &CreateProje
         }
         _ => Ok(manifest.variant_for(params.kind).map(|v| v.id.clone())),
     }
-}
-
-fn ready_made(
-    ctx: &Ctx,
-    params: &CreateProjectParams,
-    manifest: &templates::TemplateManifest,
-    variant: Option<&str>,
-    reason: Option<NewProjectPreviewReason>,
-) -> AppResult<NewProjectPreview> {
-    let png = templates::preview_bytes(&ctx.components_dir, &params.template_id, variant)
-        .or_else(|| templates::preview_bytes(&ctx.components_dir, &params.template_id, None))
-        .ok_or_else(|| AppError::not_found(format!("{} has no preview picture", manifest.name)))?;
-    Ok(NewProjectPreview {
-        live: false,
-        sample: true,
-        pages: vec![NewProjectPreviewPage {
-            key: "template".into(),
-            label: "Template preview".into(),
-            image: data_url(png),
-        }],
-        reason,
-        missing_faces: Vec::new(),
-    })
-}
-
-fn data_url(png: Vec<u8>) -> String {
-    format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
 }
 
 /// The citation style the scaffold wrote into `template.typ` (choice, Settings or template default).
@@ -385,83 +656,19 @@ fn scaffold_style(scaffold: &Scaffold) -> String {
     }
 }
 
-/// Fills the scaffold with the Rust sample text and the selected citation style's page wording.
-fn apply_sample_text(scaffold: &mut Scaffold, params: &CreateProjectParams) {
-    let lang = match params.language {
-        tw_core::project::Language::De => "de",
-        _ => "en",
-    };
-    let page = match tw_core::citation::page_wording(&scaffold_style(scaffold)) {
-        tw_core::citation::PageWording::Bare => "4".to_string(),
-        tw_core::citation::PageWording::Labelled if lang == "de" => "S. 4".to_string(),
-        tw_core::citation::PageWording::Labelled => "p. 4".to_string(),
-    };
-    let cite = format!("@harrow2015thesis[{page}]");
-    for (i, (file, title)) in scaffold.chapters.iter().enumerate() {
-        if let Some(entry) = scaffold.files.iter_mut().find(|f| f.path == Path::new(file)) {
-            entry.contents = sample_chapter(title, i, lang, &cite).into_bytes();
-        }
-    }
-    for entry in &mut scaffold.files {
-        let Some(name) = entry.path.file_name().and_then(|n| n.to_str()) else { continue };
-        let abstract_lang = if name == "abstract.typ" {
-            Some(lang)
-        } else {
-            name.strip_prefix("abstract-").and_then(|s| s.strip_suffix(".typ"))
-        };
-        if let Some(code) = abstract_lang
-            && entry.path.components().count() == 1
-        {
-            entry.contents = sample_abstract(code).into_bytes();
-        }
-    }
-}
-
-fn sample_abstract(lang: &str) -> String {
-    match lang {
-        "de" => "== Zusammenfassung\n\nDies ist ein Beispieltext. Er zeigt, wie die Zusammenfassung in Ihrem Projekt aussieht.\n".into(),
-        _ => "== Abstract\n\nThis is sample text. It shows how the abstract looks in your project.\n".into(),
-    }
-}
-
-fn sample_chapter(title: &str, index: usize, lang: &str, cite: &str) -> String {
-    if index == 0 {
-        // Board 18H: the same sentence as the Typst/LaTeX source boxes.
-        match lang {
-            "de" => format!("= Bürobriefe\n\nBriefe folgen einem *festen* Muster in vielen Büros {cite}.\n"),
-            _ => format!("= Office letters\n\nLetters follow a *fixed* pattern across many offices {cite}.\n"),
-        }
-    } else {
-        match lang {
-            "de" => format!("= {title}\n\nDies ist ein Beispieltext.\n"),
-            _ => format!("= {title}\n\nThis is sample text.\n"),
-        }
-    }
-}
-
-/// Scratch folder under the cache; always removed on Drop (also after errors).
-struct Scratch {
-    root: PathBuf,
-    path: PathBuf,
-}
-
-impl Scratch {
-    fn create(cache_dir: &Path, id: u64) -> AppResult<Self> {
-        let root = scratch_root(cache_dir);
-        let path = root.join(format!("preview-{}-{id}", std::process::id()));
-        std::fs::create_dir_all(&path)?;
-        Ok(Self { root, path })
-    }
-}
+/// Scratch project of one Typst request; always removed on Drop (also after errors).
+struct Scratch(PathBuf);
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_dir_all(&self.path)
+        if let Err(e) = std::fs::remove_dir_all(&self.0)
             && e.kind() != std::io::ErrorKind::NotFound
         {
-            tracing::warn!(error = %e, path = %self.path.display(), "could not remove New Project scratch folder");
+            tracing::warn!(error = %e, path = %self.0.display(), "could not remove New Project scratch folder");
         }
-        let _ = std::fs::remove_dir(&self.root);
+        if let Some(root) = self.0.parent() {
+            let _ = std::fs::remove_dir(root);
+        }
     }
 }
 
@@ -525,9 +732,14 @@ mod tests {
         true
     }
 
-    fn png_bytes(image: &str) -> Vec<u8> {
-        let b64 = image.strip_prefix("data:image/png;base64,").expect("png data URL");
-        base64::engine::general_purpose::STANDARD.decode(b64).unwrap()
+    /// Bytes of a page as the UI gets them.
+    async fn image(state: &AppState, page: &PageInfo) -> Vec<u8> {
+        let hash = crate::commands::engine::parse_hash_hex(&page.hash).unwrap();
+        super::page(state, hash, 2.0).await.expect("page is served").bytes.as_ref().clone()
+    }
+
+    fn marked<'a>(p: &'a NewProjectPreview, key: &str) -> &'a PageInfo {
+        &p.pages[p.marks.iter().find(|m| m.key == key).unwrap().page as usize]
     }
 
     fn scratch_path(state: &AppState) -> PathBuf {
@@ -548,16 +760,16 @@ mod tests {
         p.body_font = Some("Libertinus Serif".into());
         p.body_size = Some(12.0);
         p.parts = Some(vec!["abstract".into(), "toc".into(), "list-of-figures".into(), "bibliography".into()]);
-        let first = preview(&state, p.clone()).await.unwrap();
-        assert!(first.live && first.sample, "{first:?}");
-        let keys: Vec<&str> = first.pages.iter().map(|p| p.key.as_str()).collect();
+        let first = preview(&state, p.clone(), false).await.unwrap();
+        assert!(first.live, "{first:?}");
+        let keys: Vec<&str> = first.marks.iter().map(|m| m.key.as_str()).collect();
         for want in ["title", "contents", "chapter", "abstract", "list-of-figures", "bibliography"] {
             assert!(keys.contains(&want), "missing {want}: {keys:?}");
         }
         assert!(!keys.contains(&"list-of-tables"), "disabled part must not show: {keys:?}");
+        assert!(first.pages.len() >= 6, "every page is there: {}", first.pages.len());
         for page in &first.pages {
-            assert!(png_bytes(&page.image).starts_with(b"\x89PNG\r\n\x1a\n"), "{} is not a PNG", page.key);
-            assert!(!page.label.is_empty());
+            assert!(image(&state, page).await.starts_with(b"<svg"), "a live page is vector");
         }
         assert!(!scratch_path(&state).exists(), "scratch folder removed after the preview");
         assert!(state.new_project_preview.has_warm_engine().await);
@@ -565,10 +777,15 @@ mod tests {
         // The warm engine serves the next choice; the citation style visibly changes the chapter page.
         let mut p2 = p.clone();
         p2.citation_style = Some("ieee".into());
-        let second = preview(&state, p2).await.unwrap();
+        let second = preview(&state, p2, false).await.unwrap();
         assert!(second.live);
-        let chapter = |v: &NewProjectPreview| v.pages.iter().find(|p| p.key == "chapter").unwrap().image.clone();
-        assert_ne!(chapter(&first), chapter(&second), "changing the citation style must change the page");
+        assert_ne!(
+            marked(&first, "chapter").hash,
+            marked(&second, "chapter").hash,
+            "changing the citation style must change the page"
+        );
+        // The old picture is still on screen while the new one loads.
+        assert!(!image(&state, marked(&first, "chapter")).await.is_empty());
         assert!(!scratch_path(&state).exists());
 
         close(&state).await.unwrap();
@@ -580,23 +797,27 @@ mod tests {
     async fn ready_made_pictures_work_for_latex_and_missing_templates_offline() {
         let (_tmp, state) = test_state();
         let latex = params("latex-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Latex);
-        let picture = preview(&state, latex).await.unwrap();
-        assert!(!picture.live && picture.sample);
-        assert_eq!(picture.pages.len(), 1);
-        assert_eq!(picture.pages[0].key, "template");
+        let picture = preview(&state, latex, false).await.unwrap();
+        assert!(!picture.live);
+        assert!(picture.pages.len() >= 6, "the whole ready-made document: {}", picture.pages.len());
         assert_eq!(picture.reason, Some(NewProjectPreviewReason::Latex));
-        assert!(png_bytes(&picture.pages[0].image).starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(picture.marks.iter().any(|m| m.key == "contents") && marked(&picture, "chapter") != &picture.pages[0]);
+        let png = image(&state, &picture.pages[0]).await;
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+        let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        assert!(width >= 1190, "sharp at the size it is shown: {width} px");
 
         // Münster is not installed in a fresh state: the embedded ready-made picture works without engine or network.
         let uni = params("uni-ms-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Typst);
-        let picture = preview(&state, uni).await.unwrap();
+        let picture = preview(&state, uni, false).await.unwrap();
         assert!(!picture.live);
         assert_eq!(picture.reason, Some(NewProjectPreviewReason::TemplateMissing));
-        assert!(png_bytes(&picture.pages[0].image).starts_with(b"\x89PNG\r\n\x1a\n"));
+        assert!(picture.pages.len() >= 6 && !image(&state, &picture.pages[0]).await.is_empty());
 
         // Plain Report ready-made picture is embedded too.
         let bytes = templates::preview_bytes(&state.paths.components, "plain-report", None).unwrap();
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+        close(&state).await.unwrap();
         assert!(!scratch_path(&state).exists());
     }
 
@@ -605,15 +826,25 @@ mod tests {
         let (_tmp, state) = test_state();
         let mut p = params("plain-report", None, ProjectKind::Paper, EngineKind::Typst);
         p.parts = Some(vec!["no-such-part".into()]);
-        let err = preview(&state, p).await.unwrap_err();
+        let err = preview(&state, p, false).await.unwrap_err();
         assert!(err.message.contains("no document part"), "{err:?}");
         assert!(!scratch_path(&state).exists());
 
         let mut p = params("plain-report", None, ProjectKind::Paper, EngineKind::Typst);
         p.citation_style = Some("unknown-style".into());
-        let err = preview(&state, p).await.unwrap_err();
+        let err = preview(&state, p, false).await.unwrap_err();
         assert!(err.message.contains("Unknown citation style"), "{err:?}");
         assert!(!scratch_path(&state).exists());
+    }
+
+    #[test]
+    fn latex_marks_come_from_the_page_headings() {
+        let pages = ["On Office Letters", "Contents\n1 Introduction 3", "1 Introduction\nAn office", "Bibliography\n"];
+        let marks = marks_by_heading(&pages.map(String::from), "Introduction");
+        let got: Vec<(&str, u32)> = marks.iter().map(|m| (m.key.as_str(), m.page)).collect();
+        assert_eq!(got, [("title", 0), ("chapter", 2), ("contents", 1), ("bibliography", 3)]);
+        // A paper has no chapter pages: it starts on the first one.
+        assert_eq!(marks_by_heading(&["On Office Letters".into()], "Introduction")[1].page, 0);
     }
 
     #[test]
@@ -644,9 +875,9 @@ mod tests {
         p.body_font = Some("New Computer Modern".into());
         p.body_size = Some(12.0);
         p.parts = Some(manifest.front_matter.iter().map(|i| i.key.clone()).collect());
-        let preview = preview(&state, p).await.unwrap();
-        assert!(preview.live && preview.sample, "{preview:?}");
-        let keys: Vec<&str> = preview.pages.iter().map(|p| p.key.as_str()).collect();
+        let preview = preview(&state, p, false).await.unwrap();
+        assert!(preview.live, "{preview:?}");
+        let keys: Vec<&str> = preview.marks.iter().map(|m| m.key.as_str()).collect();
         for want in [
             "title",
             "contents",
@@ -680,9 +911,9 @@ mod tests {
         let mut second = first.clone();
         second.citation_style = Some("ieee".into());
         let s1 = state.clone();
-        let older = tokio::spawn(async move { preview(&s1, first).await });
+        let older = tokio::spawn(async move { preview(&s1, first, false).await });
         tokio::time::sleep(Duration::from_millis(5)).await;
-        let newer = preview(&state, second).await.unwrap();
+        let newer = preview(&state, second, false).await.unwrap();
         assert!(newer.live);
         let older = older.await.unwrap();
         assert!(matches!(&older, Err(e) if e.kind == tw_core::ErrorKind::Cancelled), "{older:?}");
@@ -707,8 +938,8 @@ mod tests {
         p.citation_style = Some("apa".into());
         p.body_font = Some(font.to_string_lossy().into_owned());
         p.body_size = Some(11.5);
-        let preview = preview(&state, p).await.unwrap();
-        assert!(preview.live && preview.sample, "{preview:?}");
+        let preview = preview(&state, p, false).await.unwrap();
+        assert!(preview.live, "{preview:?}");
         assert!(!preview.pages.is_empty());
         assert_eq!(preview.missing_faces, ["bold", "italic", "bold italic"]);
         assert!(!scratch_path(&state).exists());
@@ -729,10 +960,10 @@ mod tests {
         typical.citation_style = Some("apa".into());
         typical.body_font = Some("Libertinus Serif".into());
         typical.body_size = Some(11.5);
-        let first = preview(&state, typical.clone()).await.unwrap();
+        let first = preview(&state, typical.clone(), false).await.unwrap();
         assert!(first.live, "{first:?}");
         let t = std::time::Instant::now();
-        let warm = preview(&state, typical).await.unwrap();
+        let warm = preview(&state, typical, false).await.unwrap();
         let typical_ms = t.elapsed().as_secs_f64() * 1000.0;
         assert!(warm.live);
 
@@ -747,15 +978,190 @@ mod tests {
         installed_params.citation_style = Some("apa".into());
         installed_params.body_font = Some(family.clone());
         installed_params.body_size = Some(11.5);
-        let first = preview(&state, installed_params.clone()).await.unwrap();
+        let first = preview(&state, installed_params.clone(), false).await.unwrap();
         assert!(first.live, "installed {family}: {first:?}");
         let t = std::time::Instant::now();
-        let warm = preview(&state, installed_params).await.unwrap();
+        let warm = preview(&state, installed_params, false).await.unwrap();
         let installed_ms = t.elapsed().as_secs_f64() * 1000.0;
         assert!(warm.live);
         eprintln!(
             "warm preview: {typical_ms:.1} ms typical (Libertinus Serif), {installed_ms:.1} ms installed ({family})"
         );
+        close(&state).await.unwrap();
+    }
+
+    /// Another font changes a real LaTeX page; a build that is replaced leaves nothing running.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn latex_pages_are_built_for_the_choices() {
+        if std::env::var_os("TW_TEX_ROOT").is_none() {
+            eprintln!("skipped: set TW_TEX_ROOT");
+            return;
+        }
+        let (_tmp, state) = test_state();
+        let mut p = params("latex-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Latex);
+        let quick = preview(&state, p.clone(), false).await.unwrap();
+        assert!(!quick.live && quick.building, "ready-made pages first");
+        let t = std::time::Instant::now();
+        let first = preview(&state, p.clone(), true).await.unwrap();
+        let cold = t.elapsed();
+        assert!(first.live && !first.building, "{first:?}");
+        assert!(image(&state, marked(&first, "chapter")).await.starts_with(b"\x89PNG"));
+        p.body_size = Some(12.0);
+        let t = std::time::Instant::now();
+        let second = preview(&state, p.clone(), true).await.unwrap();
+        let draft = t.elapsed();
+        assert!(second.live && second.building, "one quick pass first: {second:?}");
+        assert_ne!(marked(&first, "chapter").hash, marked(&second, "chapter").hash);
+        let full = preview(&state, p.clone(), true).await.unwrap();
+        eprintln!("LaTeX pages: {cold:?} first, {draft:?} after a new size, {:?} complete", t.elapsed());
+        assert!(full.live && !full.building, "then the complete build: {full:?}");
+        assert_eq!(marked(&second, "chapter").hash, marked(&full, "chapter").hash);
+
+        // A build killed by the next click leaves half a helper file.
+        let aux = scratch_path(&state).join("tex-latex-thesis-master/.thesis/build/main.aux");
+        let text = std::fs::read_to_string(&aux).unwrap();
+        std::fs::write(&aux, format!("{}\n\\@writefile{{toc}}{{\\contentsline {{chap", &text[..text.len() / 2]))
+            .unwrap();
+        p.body_size = Some(11.0);
+        let after = preview(&state, p, true).await.unwrap();
+        assert!(after.live, "a broken helper file must not break the pages: {after:?}");
+        close(&state).await.unwrap();
+        assert!(!scratch_path(&state).exists());
+    }
+
+    /// Write the ready-made documents the app ships (`templates/<id>/previews`) and the engine
+    /// step's page, from the same sample text as the live pages:
+    /// `TW_WRITE_PREVIEWS=1 cargo test -p app --lib write_ready_made_documents -- --ignored`
+    /// (needs `TW_ENGINE_BIN`, `TW_COMPONENTS_MANIFEST` and `TW_TEX_ROOT`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "writes templates/*/previews and the engine step's page"]
+    async fn write_ready_made_documents() {
+        assert!(std::env::var_os("TW_WRITE_PREVIEWS").is_some() && engine_ready(), "set the variables above");
+        let (_tmp, state) = test_state();
+        assert!(install(&state, &["fonts-thesis", "styles-csl", "template:uni-ms-thesis"]).await);
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // The official logo must not ship with the app: draw the template's own placeholder.
+        let version = templates::registry::latest_installed(&state.paths.components, "uni-ms-thesis").unwrap();
+        let ms = templates::template_dir(&state.paths.components, "uni-ms-thesis", &version);
+        std::fs::copy(ms.join("assets/placeholder-logo.svg"), ms.join("extras/logo.svg")).unwrap();
+        let service = state.new_project_preview.clone();
+        let mut ctx = Ctx::from_state(&state);
+        ctx.profile.name = Some("Lena Hoffmann".into());
+        ctx.profile.university = Some("University of Münster".into());
+        ctx.profile.field = Some("History".into());
+        for (id, variant, kind, engine, dir) in [
+            ("uni-ms-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Typst, "uni-ms-thesis/adapter"),
+            (
+                "uni-ms-thesis",
+                Some("bachelor"),
+                ProjectKind::BachelorsThesis,
+                EngineKind::Typst,
+                "uni-ms-thesis/adapter",
+            ),
+            ("uni-ms-thesis", Some("expose"), ProjectKind::Expose, EngineKind::Typst, "uni-ms-thesis/adapter"),
+            ("plain-report", None, ProjectKind::SeminarReport, EngineKind::Typst, "plain-report"),
+            ("latex-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Latex, "latex-thesis"),
+            ("latex-thesis", Some("bachelor"), ProjectKind::BachelorsThesis, EngineKind::Latex, "latex-thesis"),
+            ("latex-thesis", Some("expose"), ProjectKind::Expose, EngineKind::Latex, "latex-thesis"),
+            ("acl-paper", None, ProjectKind::Paper, EngineKind::Latex, "acl-paper"),
+            ("ieee-conference", None, ProjectKind::Paper, EngineKind::Latex, "ieee-conference"),
+            ("latex-blank", None, ProjectKind::Paper, EngineKind::Latex, "latex-blank"),
+        ] {
+            let mut p = params(id, variant, kind, engine);
+            p.title = "On Office Letters".into();
+            p.due = chrono::NaiveDate::from_ymd_opt(2027, 2, 14);
+            let mut scaffold = templates::scaffold_project(&ScaffoldRequest {
+                params: p.clone(),
+                profile: ctx.profile.clone(),
+                components_dir: ctx.components_dir.clone(),
+                citation_style: None,
+                own_style: None,
+            })
+            .unwrap();
+            let style = scaffold_style(&scaffold);
+            new_project_sample::apply(&mut scaffold, engine, p.language, &style);
+            let name = variant.unwrap_or("default");
+            let out = repo.join("templates").join(dir).join("previews");
+            let pdf = out.join(format!("{name}.pdf"));
+            let marks = if engine == EngineKind::Typst {
+                let bin = engine_host::engine_binary_path(&ctx.components_dir, &scaffold.engine_version);
+                let (_scratch, host) = service.open_typst(&ctx, &p, &scaffold, bin).await.unwrap();
+                let Response::Compiled(c) = host.call(Request::Compile { rev: 1 }).await.unwrap() else { panic!() };
+                assert!(c.ok, "{id}: {:?}", c.diagnostics);
+                let Response::DocumentInfo(info) = host.call(Request::DocumentInfo).await.unwrap() else { panic!() };
+                let export = engine_host::protocol::ExportPdf {
+                    out: pdf.clone(),
+                    standard: None,
+                    pages: None,
+                    inputs: None,
+                    ident: Some(format!("{id}-{name}")),
+                };
+                host.call(Request::ExportPdf(export)).await.unwrap();
+                marks_of(&info, c.pages.len())
+            } else {
+                let dist = crate::services::latex::resolve_distribution(
+                    &ctx.components_dir,
+                    crate::services::latex::PINNED_VERSION,
+                    None,
+                )
+                .expect("set TW_TEX_ROOT");
+                let (document, _) =
+                    service.render_latex(&ctx, &p, &scaffold, dist).await.unwrap_or_else(|e| panic!("{id}: {e:?}"));
+                let PageSource::Pdf { file, .. } = &document.pages[0].1 else { panic!() };
+                std::fs::copy(&file.0, &pdf).unwrap();
+                document.marks
+            };
+            let marks: Vec<(String, u32)> = marks.into_iter().map(|m| (m.key, m.page)).collect();
+            std::fs::write(out.join(format!("{name}.json")), serde_json::to_string(&marks).unwrap() + "\n").unwrap();
+            // The gallery card is 140 px wide: three times that.
+            let width = pdf::PdfEngine::global().info(&pdf).unwrap().pages[0].w;
+            let png = pdf::PdfEngine::global().render_page(&pdf, 0, 420.0 / width, pdf::Priority::Normal).unwrap();
+            std::fs::write(out.join(format!("{name}.png")), png).unwrap();
+        }
+        // 18H: one page for both engines, the sentence of the two source boxes.
+        let bin = engine_host::engine_binary_path(&ctx.components_dir, tw_core::project::DEFAULT_TYPST_VERSION);
+        for (lang, heading, sentence, references, source) in [
+            (
+                "en",
+                "Office letters",
+                "Letters follow a *fixed* pattern across many offices \\[1, p.~4\\].",
+                "References",
+                "Dhaka: UPL, 2018.",
+            ),
+            (
+                "de",
+                "Bürobriefe",
+                "Briefe folgen einem *festen* Muster in vielen Büros \\[1, S.~4\\].",
+                "Literatur",
+                "Dhaka: UPL, 2018.",
+            ),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let main = format!(
+                "#set page(width: 420pt, height: 594pt, margin: (x: 48pt, top: 56pt, bottom: 48pt))\n\
+                 #set text(font: \"New Computer Modern\", size: 13pt, lang: \"{lang}\")\n\
+                 #set par(leading: 0.7em)\n#set heading(numbering: \"1\")\n\
+                 #show heading: set block(below: 1.1em)\n\
+                 = {heading}\n\n{sentence}\n\n#v(1fr)\n\
+                 #heading(numbering: none, text(15pt)[{references}])\n\
+                 #text(11pt, grid(columns: 2, column-gutter: 10pt, [\\[1\\]], [R. Khan, _On Office Letters_. {source}]))\n"
+            );
+            std::fs::write(dir.path().join("main.typ"), main).unwrap();
+            let host = service.engine(bin.clone()).await;
+            let open = OpenProject {
+                root: dir.path().to_path_buf(),
+                main: "main.typ".into(),
+                font_dirs: crate::services::fonts::project_font_dirs(&ctx.components, dir.path()),
+                ..Default::default()
+            };
+            host.call(Request::Open(open)).await.unwrap();
+            let Response::Compiled(c) = host.call(Request::Compile { rev: 1 }).await.unwrap() else { panic!() };
+            assert!(c.ok && c.pages.len() == 1, "{:?}", c.diagnostics);
+            let svg = Request::RenderPages { pages: vec![0], format: RenderFormat::Svg { fallback_scale: 2.0 } };
+            let Response::Rendered(pages) = host.call(svg).await.unwrap() else { panic!() };
+            let out = repo.join(format!("ui/src/features/projects/newProject/engine-page.{lang}.svg"));
+            std::fs::write(out, &pages[0].bytes).unwrap();
+        }
         close(&state).await.unwrap();
     }
 }

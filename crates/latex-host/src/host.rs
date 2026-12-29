@@ -156,6 +156,16 @@ impl LatexHost {
         self.run_build(rev, mode, None).await
     }
 
+    /// One pass with the helper files of the last build: new fonts and text at once,
+    /// while page numbers and lists may lag behind until the next [`Self::compile`].
+    pub async fn compile_draft(&self, rev: u64) -> Result<Option<CompileResult>, HostError> {
+        if !self.acquire_turn().await {
+            return Ok(None);
+        }
+        let _handover = Handover(self);
+        self.run_build(rev, Mode::Draft, None).await
+    }
+
     /// Wait for the single build slot (or become the waiting turn).
     async fn acquire_turn(&self) -> bool {
         let turn = {

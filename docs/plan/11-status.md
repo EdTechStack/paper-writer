@@ -58,6 +58,9 @@ Pull request for step 1: the owner said no to opening it with their login. Branc
 - 2026-12-27 18:10: `latex`, `picker`, `fonts`, `paste` merged (`397db89`); UI 1177 tests pass. The run stood still from 14:01 to 18:06 because the lead's session had ended.
 - Old thesis projects: a shipped `twthesis.sty` is updated when the style changes (Undo puts it back); a changed one is never touched.
 - Open for later: own `.csl` files have no Replace/Remove command. After choosing another style in New Project
-  the row of an own file is gone. LaTeX pages in New Project are ready-made pictures, not live.
+  the row of an own file is gone.
 - `cargo xtask snap` now fails a screen that never reports ready (18C under load wrote a picture without its sheet and counted as fine).
+- Owner try-out 2026-12-29: 18H shows one fixed page for both engines; 18I and 18M show the whole sample document (`PreviewPane` with `source`);
+  the answer buttons and the "changed" marks are gone (also state 18L-changed); LaTeX pages are built live (one quick pass, then complete).
+  Drag selection in Preview and reader uses one hit test (`~/lib/dragSelect`). Short Typst quotes are written as `#quote[…]` too.
 - `ROADMAP.md`: move **Quote with the citation** in the release that ships it (the website is built from it).

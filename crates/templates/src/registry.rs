@@ -72,7 +72,7 @@ pub fn known_template_ids(components_dir: &Path) -> Vec<String> {
 }
 
 /// Preview thumbnail for a gallery card: `previews/<variant>.png` or `preview.png`.
-pub fn preview_path(components_dir: &Path, id: &str, variant: Option<&str>) -> Option<PathBuf> {
+fn preview_path(components_dir: &Path, id: &str, variant: Option<&str>) -> Option<PathBuf> {
     let dir = template_dir(components_dir, id, &latest_installed(components_dir, id)?);
     let candidates = [
         Some(dir.join("previews").join(format!("{}.png", variant.unwrap_or("default")))),
@@ -82,20 +82,30 @@ pub fn preview_path(components_dir: &Path, id: &str, variant: Option<&str>) -> O
     candidates.into_iter().flatten().find(|p| p.is_file())
 }
 
-/// Ready-made preview picture bytes: installed file first, else the copy
-/// embedded in the app (works offline before the template is installed).
+/// Ready-made preview picture bytes: the copy embedded in the app (works before the
+/// template is installed and is never older than the app), else the installed file.
 pub fn preview_bytes(components_dir: &Path, id: &str, variant: Option<&str>) -> Option<Vec<u8>> {
-    if let Some(path) = preview_path(components_dir, id, variant)
-        && let Ok(bytes) = std::fs::read(path)
-    {
-        return Some(bytes);
-    }
     let candidates = [
         variant.map(|v| format!("{id}/previews/{v}.png")),
         Some(format!("{id}/previews/default.png")),
         Some(format!("{id}/preview.png")),
     ];
-    candidates.into_iter().flatten().find_map(|key| embedded::get(&key).map(<[u8]>::to_vec))
+    candidates
+        .into_iter()
+        .flatten()
+        .find_map(|key| embedded::get(&key).map(<[u8]>::to_vec))
+        .or_else(|| std::fs::read(preview_path(components_dir, id, variant)?).ok())
+}
+
+/// Part key (`title`, `chapter`, `abstract`, …) and its 0-based page.
+pub type PartPages = Vec<(String, u32)>;
+
+/// Ready-made sample document of a shipped template (PDF) and the page of each part in it.
+pub fn preview_document(id: &str, variant: Option<&str>) -> Option<(&'static [u8], PartPages)> {
+    let name = format!("{id}/previews/{}", variant.unwrap_or("default"));
+    let pdf = embedded::get(&format!("{name}.pdf"))?;
+    let marks = embedded::get(&format!("{name}.json")).and_then(|b| serde_json::from_slice(b).ok()).unwrap_or_default();
+    Some((pdf, marks))
 }
 
 /// The gallery (00D) in design order: Münster variants, Plain Report, the
@@ -123,9 +133,9 @@ pub fn list(components_dir: &Path, download_sizes: &HashMap<String, u64>) -> Vec
             universities: m.universities.clone(),
             installed,
             download_size,
-            preview_url: (preview_path(components_dir, &m.id, variant).is_some()
-                || preview_bytes(components_dir, &m.id, variant).is_some())
-            .then(|| format!("twthumb://template/{}/{}", m.id, variant.unwrap_or("default"))),
+            preview_url: preview_bytes(components_dir, &m.id, variant)
+                .is_some()
+                .then(|| format!("twthumb://template/{}/{}", m.id, variant.unwrap_or("default"))),
             coming_soon: false,
         };
         if m.variants.is_empty() {

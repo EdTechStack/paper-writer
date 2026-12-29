@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateProjectParams, NewProjectPreview } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
@@ -24,7 +24,7 @@ import {
   enterNewProject,
   ensureNewProject,
   flowAnswers,
-  flowChanged,
+  goToFlowStep,
   resetNewProjectForTests,
   seedNewProject,
   setFlowBackup,
@@ -128,12 +128,13 @@ function fontsFor(templateId: string | null) {
 
 const preview = (): NewProjectPreview => ({
   live: true,
-  sample: true,
-  pages: [
-    { key: "title", label: "Title page", image: "data:image/png;base64,title" },
-    { key: "contents", label: "Contents", image: "data:image/png;base64,contents" },
-    { key: "chapter", label: "First chapter", image: "data:image/png;base64,chapter" },
-    { key: "abstract", label: "Abstract", image: "data:image/png;base64,abstract" },
+  building: false,
+  pages: ["a", "b", "c", "d"].map((hash) => ({ hash, width_pt: 595.28, height_pt: 841.89 })),
+  marks: [
+    { key: "title", page: 0 },
+    { key: "abstract", page: 1 },
+    { key: "contents", page: 2 },
+    { key: "chapter", page: 3 },
   ],
 });
 
@@ -222,7 +223,7 @@ describe("New Project route", () => {
     await screen.findByRole("heading", { name: "Which template?" });
     // LaTeX templates for a thesis: LaTeX Thesis only; switch kind to Paper for ACL Paper
     expect(screen.getByRole("radio", { name: /LaTeX Thesis/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Master’s thesis/ }));
+    goToFlowStep("kind");
     await screen.findByRole("heading", { name: "What are you writing?" });
     fireEvent.click(screen.getByRole("radio", { name: /^Paper/ }));
     pressEnter(); // about
@@ -238,7 +239,6 @@ describe("New Project route", () => {
     pressEnter(); // where
     await screen.findByRole("heading", { name: "Where is it kept?" });
     expect(screen.getByRole("progressbar", { name: "New project steps" })).toHaveAttribute("aria-valuenow", "6");
-    expect(screen.getByRole("button", { name: /ACL · set by the template/ })).toBeInTheDocument();
   });
 
   it("⌘↩ from every step after the title creates, and gives the same project as clicking through", async () => {
@@ -381,8 +381,9 @@ describe("New Project route", () => {
       handlers({
         new_project_preview: () => ({
           live: false,
-          sample: true,
-          pages: [{ key: "template", label: "Template preview", image: "data:image/png;base64,t" }],
+          building: false,
+          pages: [{ hash: "t", width_pt: 595.28, height_pt: 841.89 }],
+          marks: [{ key: "title", page: 0 }],
           reason: "latex",
         }),
       }),
@@ -402,7 +403,7 @@ describe("New Project route", () => {
     });
     await screen.findByRole("heading", { name: "Where is it kept?" });
     expect(await screen.findByText("LaTeX is not downloaded yet")).toBeInTheDocument();
-    expect(await screen.findByText("With LaTeX the page does not change while you choose.")).toBeInTheDocument();
+    expect(await screen.findByText("They follow your choices as soon as LaTeX is installed.")).toBeInTheDocument();
     expect(screen.queryByText("Everything is installed. Your project opens right away.")).toBeNull();
   });
 
@@ -442,7 +443,7 @@ describe("New Project route", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("This file is not a font. Choose a .ttf or .otf file.");
   });
 
-  it("an own .csl style is only an answer, checked, stays, and drops to LaTeX with a changed mark", async () => {
+  it("an own .csl style is only an answer, checked, stays, and is dropped for LaTeX", async () => {
     await mount();
     pressEnter(); // about
     await screen.findByRole("heading", { name: "What is it about?" });
@@ -475,20 +476,18 @@ describe("New Project route", () => {
     expect(flowAnswers()?.ownStyle?.title).toBe("Uni Style");
 
     // row stays when going back and forward
-    fireEvent.click(screen.getByRole("button", { name: "Uni Münster" }));
+    goToFlowStep("template");
     await screen.findByRole("heading", { name: "Which template?" });
-    fireEvent.click(screen.getByRole("button", { name: "Uni Style" }));
+    goToFlowStep("cite");
     await screen.findByRole("heading", { name: "How do you cite?" });
     expect(await screen.findByRole("radio", { name: /Uni Style/ })).toHaveAttribute("aria-checked", "true");
 
-    // switching to LaTeX drops it and marks the style changed
-    fireEvent.click(screen.getByRole("button", { name: "Typst" }));
+    // switching to LaTeX drops it
+    goToFlowStep("engine");
     await screen.findByRole("heading", { name: "How do you want to write?" });
     fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
     await waitFor(() => expect(flowAnswers()?.ownStyle ?? null).toBeNull());
     expect(flowAnswers()?.citationStyle ?? null).toBeNull();
-    expect(flowChanged().citationStyle).toBe(true);
-    expect(screen.getByRole("button", { name: /Author and year/ })).toHaveAttribute("data-changed", "true");
   });
 
   it("where: without GitHub or backup off the rows tell the truth", async () => {
@@ -609,7 +608,7 @@ describe("New Project route", () => {
     expect(templatesCalls).toBeGreaterThan(templatesBefore);
   });
 
-  it("a prefill without a template keeps the chosen template and does not mark it changed", async () => {
+  it("a prefill without a template keeps the chosen template", async () => {
     await mount();
     pressEnter(); // about
     await screen.findByRole("heading", { name: "What is it about?" });
@@ -623,7 +622,36 @@ describe("New Project route", () => {
     openNewProject({ title: "Kept title" });
     await waitFor(() => expect(flowAnswers()?.title).toBe("Kept title"));
     expect(flowAnswers()?.templateId).toBe("plain-report");
-    expect(flowChanged().template).toBeFalsy();
+  });
+
+  it("the right side never repeats the answers and shows the same page for both engines", async () => {
+    await mount();
+    const right = () => document.querySelector<HTMLElement>(`[data-live-page]`)!;
+    const steps: [StepId, string][] = [
+      ["kind", "What are you writing?"],
+      ["about", "What is it about?"],
+      ["template", "Which template?"],
+      ["fonts", "Which font, which parts?"],
+      ["cite", "How do you cite?"],
+      ["where", "Where is it kept?"],
+    ];
+    for (const [step, heading] of steps) {
+      goToFlowStep(step);
+      await screen.findByRole("heading", { name: heading });
+      await waitFor(() => expect(right().dataset.step).toBe(step));
+      expect(right().textContent).not.toMatch(/Typst|Computer Modern|English|Master’s thesis/);
+      const viewer = right().querySelector("[data-sample-viewer]");
+      expect(!!viewer).toBe(step === "template" || step === "fonts");
+      if (viewer) await waitFor(() => expect(within(viewer as HTMLElement).getByRole("toolbar", { name: "Pages" })).toHaveTextContent("/ 4"));
+    }
+    goToFlowStep("engine");
+    await screen.findByRole("heading", { name: "How do you want to write?" });
+    await waitFor(() => expect(right().dataset.step).toBe("engine"));
+    const picture = () => right().querySelector<HTMLImageElement>("[data-engine-page]")!.src;
+    const typst = picture();
+    fireEvent.click(screen.getByRole("radio", { name: /^LaTeX/ }));
+    await waitFor(() => expect(flowAnswers()?.engine).toBe("latex"));
+    expect(picture()).toBe(typst);
   });
 
   const openStep = async (step: StepId, heading: string, answers: Partial<Answers> = {}) => {

@@ -16,7 +16,7 @@ pub use embedded::ensure_builtin;
 pub use import::{Imported, import};
 pub use model::*;
 pub use package::{FieldTarget, LatexTemplate, Placement, Side, TemplateManifest, tw_package_spec};
-pub use registry::{default_template, latex_default_template, list, preview_bytes, preview_path, template_dir};
+pub use registry::{default_template, latex_default_template, list, preview_bytes, preview_document, template_dir};
 pub use scaffold::{
     OwnStyle, Scaffold, ScaffoldFile, ScaffoldRequest, body_sizes, scaffold_project, thumbnail_path, validate_body_size,
 };

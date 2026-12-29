@@ -10,6 +10,7 @@ build = "build.rs"
 [dependencies]
 tw-core.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 specta.workspace = true
 toml.workspace = true
 chrono.workspace = true

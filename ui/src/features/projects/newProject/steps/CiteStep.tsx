@@ -4,7 +4,7 @@ import { call, commands } from "~/ipc/client";
 import { t } from "~/i18n";
 import { StyleList, StylePage } from "~/features/citations/styles/CitationStylePicker";
 import { buildGroups, cslError, TEMPLATE_DEFAULT, type CslError } from "~/features/citations/styles/model";
-import { AnswerChips, PreviewHint } from "../PreviewPanel";
+import { SampleNote } from "../PreviewPanel";
 import { defaultStyleId, type Answers, type FlowContext, type TemplateCaps } from "../model";
 import { flowAnswers, flowCaps, flowCtx, setFlowCitationStyle, setFlowOwnStyle } from "../store";
 import s from "./steps.module.css";
@@ -142,7 +142,7 @@ export function CiteStep() {
   );
 }
 
-/** Right half: the sample page of the pointed/checked style, answers and hint. */
+/** Right half: the sample page of the pointed/checked style. */
 export function CitePage() {
   const a = () => flowAnswers()!;
   const ctx = () => flowCtx()!;
@@ -161,8 +161,7 @@ export function CitePage() {
     <div class={`${np.live} ${s.citeLive}`} data-live-page data-step="cite">
       <div class={s.citePageWrap}>
         <StylePage row={pageRow()} class={s.citeStylePage} />
-        <AnswerChips active="cite" />
-        <PreviewHint step="cite" />
+        <SampleNote />
       </div>
     </div>
   );

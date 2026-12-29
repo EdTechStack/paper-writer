@@ -1,97 +1,115 @@
 /**
- * Right side of New Project (18F–18K): the live sample page, the ready-made
- * caption when it is one, the answer chips (click = jump to that step) and the
- * sample-text hint.
+ * Right side of New Project (18F–18K). Which template and which fonts: the whole
+ * sample document to scroll and zoom. How to write: one fixed page, because
+ * Typst and LaTeX give the same one. The other steps: the title page.
  */
-import { For, Show } from "solid-js";
+import { createEffect, For, Match, on, Show, Switch, type JSX } from "solid-js";
 import { Spinner } from "~/components";
 import { t } from "~/i18n";
-import type { NewProjectPreview, NewProjectPreviewPage } from "~/ipc/client";
+import type { NewProjectPreview } from "~/ipc/client";
+import { PreviewPane } from "~/features/preview/PreviewPane";
 import type { StepId } from "./model";
-import { flowChips, flowGoToAnswer, flowNarrow, flowSource, flowStep, flowTemplate } from "./store";
-import { flowPreview, flowPreviewError, flowPreviewLoading } from "./preview";
+import { flowAnswers, flowNarrow, flowSource, flowStep, flowTemplate } from "./store";
+import {
+  flowPreview,
+  flowPreviewBuilding,
+  flowPreviewError,
+  markedPage,
+  samplePageUrl,
+  STILL_SCALE,
+  type ShownPreview,
+} from "./preview";
+import enginePageDe from "./engine-page.de.svg";
+import enginePageEn from "./engine-page.en.svg";
 import p from "./PreviewPanel.module.css";
 import s from "./NewProject.module.css";
 
-/** Which pages a step shows large and which small (18M). */
-export function choosePreviewPages(
-  pages: readonly NewProjectPreviewPage[],
+/** Pages of the steps without a viewer: the title page, on step 2 with the page after it that names the parts. */
+export function stillPages(pv: Pick<NewProjectPreview, "pages" | "marks">, step: StepId, narrow = false): number[] {
+  const title = markedPage(pv, "title") ?? 0;
+  if (step !== "about" || narrow) return [title];
+  const second = markedPage(pv, "contents") ?? title + 1;
+  return second !== title && second < pv.pages.length ? [title, second] : [title];
+}
+
+/**
+ * Where the viewer goes when new pages arrive: the start (template) or the first
+ * chapter (fonts) of another template, the page of a part just switched on, else
+ * nowhere, so a new font shows at the place the reader looks at.
+ */
+export function viewerTarget(
+  before: Pick<ShownPreview, "template" | "marks" | "live"> | null,
+  next: Pick<ShownPreview, "template" | "marks" | "live">,
   step: StepId,
-  narrow = false,
-): { main: NewProjectPreviewPage[]; small: NewProjectPreviewPage[] } {
-  const pick = (...keys: string[]) =>
-    keys.map((key) => pages.find((page) => page.key === key)).filter((page): page is NewProjectPreviewPage => !!page);
-  const first = pages[0];
-  if (!first) return { main: [], small: [] };
-  if (step === "about") {
-    if (narrow) {
-      const hit = pick("title")[0];
-      return { main: hit ? [hit] : [first], small: [] };
-    }
-    const preferred = pick("title", "contents");
-    if (preferred.length === 0) return { main: pages.slice(0, 2), small: [] };
-    if (preferred.length === 1 && pages.length > 1) {
-      const other = pages.find((page) => page.key !== preferred[0]!.key);
-      return { main: other ? [preferred[0]!, other] : preferred, small: [] };
-    }
-    return { main: preferred, small: [] };
+): { page: number; animated: boolean } | null {
+  if (before?.template !== next.template) {
+    return { page: step === "fonts" ? (markedPage(next, "chapter") ?? 0) : 0, animated: false };
   }
-  if (step === "engine") {
-    const hit = pick("chapter", "title")[0];
-    return { main: hit ? [hit] : [first], small: [] };
-  }
-  if (step === "fonts") {
-    const main = pick("title", "chapter");
-    const chosen = main.length > 0 ? main : [first];
-    const order: Record<string, number> = {
-      abstract: 0,
-      contents: 1,
-      "list-of-figures": 2,
-      "list-of-tables": 3,
-      acknowledgements: 4,
-      appendix: 5,
-      declaration: 6,
-    };
-    const small = pages
-      .filter((page) => page.key !== "bibliography" && !chosen.some((c) => c.key === page.key))
-      .sort((a, b) => (order[a.key] ?? 9) - (order[b.key] ?? 9));
-    return { main: chosen, small };
-  }
-  if (step === "where") {
-    const hit = pick("title")[0];
-    return { main: hit ? [hit] : [first], small: [] };
-  }
-  const hit = pick("title")[0];
-  return { main: hit ? [hit] : [first], small: [] };
+  if (!before.live || !next.live) return null;
+  const added = next.marks.find((m) => !before.marks.some((b) => b.key === m.key));
+  return added ? { page: added.page, animated: true } : null;
 }
 
-type ReadyKind = "latex" | "missing" | "engine" | "failed";
-
-/** Ready-made reason comes from the typed backend code, never from English words. */
-function readyKind(pv: NewProjectPreview): ReadyKind {
-  switch (pv.reason) {
-    case "latex":
-      return "latex";
-    case "template-missing":
-      return "missing";
-    case "failed":
-      return "failed";
-    default:
-      return "engine";
-  }
+function Viewer(props: { step: StepId }) {
+  let reveal: ((page: number, animated?: boolean) => void) | undefined;
+  createEffect(
+    on(flowPreview, (pv, _, before: ShownPreview | null = null) => {
+      if (!pv?.pages.length) return before;
+      const target = viewerTarget(before, pv, props.step);
+      // After the pane has laid out the new pages.
+      if (target) queueMicrotask(() => reveal?.(target.page, target.animated));
+      return pv;
+    }),
+  );
+  return (
+    <div class={p.viewer} data-sample-viewer>
+      <PreviewPane
+        projectId="new-project"
+        variant="sample"
+        source={{
+          pages: () => flowPreview()?.pages ?? [],
+          url: (page, hash, scale) => samplePageUrl(page, hash, scale * (window.devicePixelRatio || 1)),
+          nav: (nav) => (reveal = nav.revealPage),
+        }}
+      />
+    </div>
+  );
 }
 
-export function ReadyMadeCaption() {
-  const pv = () => flowPreview();
-  const tpl = () => flowTemplate();
-  const kind = () => (pv() && !pv()!.live ? readyKind(pv()!) : null);
-  const name = () => tpl()?.short_name || tpl()?.name || "";
+function StillPages(props: { step: StepId }) {
+  const pages = () => {
+    const pv = flowPreview();
+    return pv?.pages.length ? stillPages(pv, props.step, flowNarrow()).map((i) => ({ i, hash: pv.pages[i]!.hash })) : [];
+  };
+  const size = () => {
+    if (props.step === "about" && (pages().length > 1 || flowNarrow())) return p.sizeAbout;
+    return props.step === "where" ? p.sizeWhere : undefined;
+  };
+  return (
+    <div class={`${p.stillPages} ${size() ?? ""}`}>
+      <For each={pages()} fallback={<div class={p.page} aria-hidden="true" />}>
+        {(page) => (
+          <img
+            class={p.page}
+            src={samplePageUrl(page.i, page.hash, STILL_SCALE)}
+            alt={t("newProject.preview.page")}
+            draggable={false}
+            data-still-page={page.i}
+          />
+        )}
+      </For>
+    </div>
+  );
+}
+
+function ReadyMadeCaption() {
+  const name = () => flowTemplate()?.short_name || flowTemplate()?.name || "";
   const why = () => {
-    switch (kind()) {
+    switch (flowPreview()?.reason) {
       case "latex":
         return t("newProject.where.readyMadeLatex");
-      case "missing":
-        return t("newProject.where.readyMadeMissing", { name: name() });
+      case "template-missing":
+        return t("newProject.where.readyMadeMissing");
       case "failed":
         return t("newProject.where.readyMadeFailed");
       default:
@@ -99,149 +117,86 @@ export function ReadyMadeCaption() {
     }
   };
   return (
-    <Show when={kind()}>
-      <div class={p.caption} data-ready-made>
-        <div class={p.captionTitle}>{t("newProject.where.readyMadeName", { name: name() })}</div>
-        <div class={p.captionBody}>{why()}</div>
-      </div>
-    </Show>
-  );
-}
-
-export function MissingFacesLine() {
-  const faces = () => flowPreview()?.missing_faces ?? [];
-  return (
-    <Show when={faces().length > 0}>
-      <div class={p.missingFaces} data-missing-faces>
-        {t("newProject.fonts.missingFaces", { faces: faces().join(", ") })}
-      </div>
-    </Show>
-  );
-}
-
-/** The chip list; clicking one jumps to its step. */
-export function AnswerChips(props: { active?: StepId; class?: string }) {
-  const chips = () => flowChips();
-  const active = () => props.active ?? flowStep();
-  return (
-    <div class={`${p.answers} ${props.class ?? ""}`} role="group" aria-label={t("newProject.answers.label")}>
-      <For each={chips()}>
-        {(chip) => (
-          <button
-            type="button"
-            class={p.answer}
-            classList={{ [p.answerActive!]: chip.step === active() }}
-            data-answer={chip.key}
-            data-changed={chip.changed || undefined}
-            aria-current={chip.step === active() ? "step" : undefined}
-            onClick={() => flowGoToAnswer(chip.key)}
-          >
-            <span>{chip.label}</span>
-            <Show when={chip.changed}>
-              <span class={p.changed}>{t("newProject.changed")}</span>
-            </Show>
-          </button>
-        )}
-      </For>
+    <div data-ready-made>
+      <div class={p.captionTitle}>{t("newProject.where.readyMadeName", { name: name() })}</div>
+      <div class={p.captionBody}>{why()}</div>
     </div>
   );
 }
 
-export function PreviewHint(props: { step?: StepId }) {
-  const step = () => props.step ?? flowStep();
-  const text = () => {
-    if (step() === "where") return t("newProject.answers.click");
-    if (step() === "kind" && !flowSource()) return t("newProject.suggested");
-    return t("newProject.sampleNote");
-  };
-  return <div class={p.hint}>{text()}</div>;
+export function SampleNote(props: { step?: StepId }) {
+  return (
+    <div class={p.hint}>
+      {t(props.step === "kind" && !flowSource() ? "newProject.suggested" : "newProject.sampleNote")}
+    </div>
+  );
 }
 
-/** The right panel with live pages for the current step. */
-export function PreviewPanel(props: { step?: StepId; status?: import("solid-js").JSX.Element }) {
+/** What the pages are: your choices, being built, or ready-made and why. */
+function Notes(props: { step: StepId }) {
+  const missing = () => flowPreview()?.missing_faces ?? [];
+  return (
+    <div class={p.notes} role="status">
+      <Switch fallback={<SampleNote step={props.step} />}>
+        <Match when={flowPreviewError()}>
+          {(reason) => <div class={p.hint}>{t("newProject.preview.failed", { reason: reason() })}</div>}
+        </Match>
+        <Match when={flowPreviewBuilding()}>
+          <div class={p.building} data-preview-building>
+            <Spinner size={12} tone="muted" />
+            <span>{t("newProject.preview.building")}</span>
+          </div>
+        </Match>
+        <Match when={flowPreview() && !flowPreview()!.live}>
+          <ReadyMadeCaption />
+        </Match>
+      </Switch>
+      <Show when={missing().length > 0}>
+        <div class={p.hint} data-missing-faces>
+          {t("newProject.fonts.missingFaces", { faces: missing().join(", ") })}
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function EnginePage() {
+  return (
+    <>
+      <div class={p.captionTitle}>{t("newProject.engine.bothPage")}</div>
+      <img
+        class={`${p.page} ${p.enginePage}`}
+        src={flowAnswers()?.language === "de" ? enginePageDe : enginePageEn}
+        alt={t("newProject.preview.page")}
+        draggable={false}
+        data-engine-page
+      />
+      <SampleNote />
+    </>
+  );
+}
+
+export function PreviewPanel(props: { step?: StepId; status?: JSX.Element }) {
   const step = () => props.step ?? flowStep();
-  const pv = () => flowPreview();
-  const pages = () => pv()?.pages ?? [];
-  const chosen = () => choosePreviewPages(pages(), step(), flowNarrow());
-  const ready = () => !!pv() && !pv()!.live;
-
-  const sizeClass = () => {
-    if (flowNarrow() && step() === "about") return p.sizeNarrow;
-    if (step() === "about" && chosen().main.length > 1) return p.sizeAbout;
-    if (step() === "fonts") return p.sizeFonts;
-    if (step() === "where") return ready() ? p.sizeWhereReady : p.sizeWhere;
-    if (step() === "engine") return p.sizeEngine;
-    return p.sizeSingle;
-  };
-
   return (
     <div class={s.live} data-live-page data-step={step()}>
-      <Show when={flowPreviewLoading()}>
-        <span class={p.cornerSpinner} data-preview-loading>
-          <Spinner size={14} label={t("newProject.preview.loading")} />
-        </span>
-      </Show>
-      <Show
-        when={pages().length > 0}
+      <Switch
         fallback={
-          <div class={`${p.blankPage} ${p.sizeSingle}`} aria-hidden="true">
-            <Show when={flowPreviewError()}>
-              <div class={p.failed}>{t("newProject.preview.failed", { reason: flowPreviewError() ?? "" })}</div>
-            </Show>
-          </div>
+          <>
+            <StillPages step={step()} />
+            {props.status}
+            <Notes step={step()} />
+          </>
         }
       >
-        <div class={`${p.pageArea} ${sizeClass()}`} classList={{ [p.ready!]: ready() }}>
-          <Show when={step() === "engine" && pv()!.live}>
-            <div class={p.bothTitle}>{t("newProject.engine.bothPage")}</div>
-          </Show>
-          <div class={p.mainPages}>
-            <For each={chosen().main}>
-              {(page) => (
-                <img
-                  class={p.pageImg}
-                  src={page.image}
-                  alt={t("newProject.preview.page") + " · " + page.label}
-                  draggable={false}
-                  data-page-key={page.key}
-                />
-              )}
-            </For>
-          </div>
-          <Show when={chosen().small.length > 0}>
-            <div class={p.smallPages}>
-              <For each={chosen().small}>
-                {(page) => (
-                  <div class={p.smallItem}>
-                    <img
-                      class={p.smallImg}
-                      src={page.image}
-                      alt={t("newProject.preview.page") + " · " + page.label}
-                      draggable={false}
-                      data-small-page-key={page.key}
-                    />
-                    <div class={p.smallLabel}>
-                      {page.key === "declaration"
-                        ? t("newProject.fonts.part.declaration")
-                        : page.label}
-                    </div>
-                  </div>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
-      </Show>
-      <Show when={props.status}>{props.status}</Show>
-      <ReadyMadeCaption />
-      <MissingFacesLine />
-      <Show when={flowPreviewError() && pages().length > 0}>
-        <div class={p.quietError} role="status">
-          {t("newProject.preview.failed", { reason: flowPreviewError() ?? "" })}
-        </div>
-      </Show>
-      <AnswerChips />
-      <PreviewHint step={step()} />
+        <Match when={step() === "engine"}>
+          <EnginePage />
+        </Match>
+        <Match when={step() === "template" || step() === "fonts"}>
+          <Viewer step={step()} />
+          <Notes step={step()} />
+        </Match>
+      </Switch>
     </div>
   );
 }
