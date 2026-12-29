@@ -73,10 +73,10 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
   let active = true;
   const held = new Map<string, string>(); // event.code → token
 
-  const emitModifiers = () => {
+  const emitModifiers = (down = false) => {
     const codes = [...held.keys()];
     const mods = heldModsFromCodes(codes);
-    opts.onModifiers(mods, codes);
+    opts.onModifiers(mods, codes, down);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -94,7 +94,7 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
       const code = e.code || e.key;
       if (token) held.set(code, token);
       else if (e.key === "AltGraph") held.set(code, "altgr");
-      emitModifiers();
+      emitModifiers(true);
       return;
     }
     // Any other key: the app never sees it.
@@ -121,7 +121,7 @@ export function startRecorder(opts: RecorderOptions): RecorderSession {
       e.stopPropagation();
       const code = e.code || e.key;
       held.delete(code);
-      emitModifiers();
+      emitModifiers(false);
     }
   };
 

@@ -347,6 +347,35 @@ describe("recording", () => {
     await waitFor(() => expect(row.textContent).not.toContain("Try other keys"));
   });
 
+  it("a refused key keeps its reason when the modifier is released; the next modifier down clears it", async () => {
+    setup();
+    const { container } = await renderPage();
+    await startRecording(container, "backup.now");
+    const row = rowOf(container, "backup.now").parentElement!;
+    fireEvent.keyDown(window, { key: "Meta", code: "MetaLeft" });
+    await tick();
+    expect(keyOf(container, "fixed:lcmd")).toHaveAttribute("data-active-modifier", "true");
+    press({ key: "q", code: "KeyQ", metaKey: true });
+    await waitFor(() => expect(row.textContent).toContain("macOS uses ⌘Q to quit. Try other keys."));
+    expect(row.textContent).toContain("⌘Q");
+
+    // Letting go of ⌘ changes only the held keys: the reason stays readable.
+    fireEvent.keyUp(window, { key: "Meta", code: "MetaLeft" });
+    await tick();
+    expect(keyOf(container, "fixed:lcmd")).not.toHaveAttribute("data-active-modifier");
+    expect(row.textContent).toContain("macOS uses ⌘Q to quit. Try other keys.");
+    expect(row.textContent).toContain("⌘Q");
+
+    // A new modifier key down counts as the next key: the reason clears at once.
+    fireEvent.keyDown(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(row.textContent).not.toContain("Try other keys");
+    expect(row.textContent).toContain("⇧");
+    fireEvent.keyUp(window, { key: "Shift", code: "ShiftLeft" });
+    await tick();
+    expect(row.textContent).not.toContain("Try other keys");
+  });
+
   it("removes the shortcut with bare Delete and Backspace while recording", async () => {
     setup();
     applyShortcuts({ "export.pdf": ["mod+e"] });

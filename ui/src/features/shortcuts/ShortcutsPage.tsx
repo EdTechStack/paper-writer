@@ -373,8 +373,11 @@ function ShortcutsEditor() {
     if (!r) return;
     recorder?.stop();
     const session = startRecorder({
-      onModifiers: (mods, codes) => {
+      onModifiers: (mods, codes, down) => {
         setHeld({ mods, codes });
+        // Releasing a modifier only changes the held keys. The last key's reason
+        // stays readable until the next key goes down (a modifier alone counts).
+        if (!down) return;
         setRecording((cur) =>
           cur && cur.commandId === r.commandId
             ? {
