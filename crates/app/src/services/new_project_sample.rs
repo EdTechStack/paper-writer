@@ -143,7 +143,11 @@ pub fn apply(scaffold: &mut Scaffold, engine: EngineKind, language: Language, st
         let Some(entry) = scaffold.files.iter_mut().find(|f| f.path == Path::new(file)) else { continue };
         let blocks = chapter(i, german);
         entry.contents = match engine {
-            EngineKind::Typst => typst(title, blocks, &cite),
+            // A blank page starts without a heading, and so does its sample.
+            EngineKind::Typst => {
+                let heading = entry.contents.starts_with(b"=").then_some(title.as_str());
+                typst(heading, blocks, &cite)
+            }
             EngineKind::Latex => latex(&String::from_utf8_lossy(&entry.contents), blocks, &cite),
         }
         .into_bytes();
@@ -213,8 +217,8 @@ fn latex_cite(scaffold: &Scaffold) -> String {
     }
 }
 
-fn typst(title: &str, blocks: &[Block], cite: &str) -> String {
-    let mut out = format!("= {title}\n");
+fn typst(title: Option<&str>, blocks: &[Block], cite: &str) -> String {
+    let mut out = title.map(|t| format!("= {t}\n")).unwrap_or_default();
     for block in blocks {
         out.push('\n');
         match block {
@@ -288,12 +292,13 @@ mod tests {
 
     #[test]
     fn both_engines_write_the_same_words() {
-        let t = typst("Introduction", FIRST_EN, "@k[p. 4]");
+        let t = typst(Some("Introduction"), FIRST_EN, "@k[p. 4]");
         assert!(
             t.starts_with("= Introduction\n")
                 && t.contains("== Question")
                 && t.contains("*fixed* pattern across many offices @k[p. 4],")
         );
+        assert!(typst(None, FIRST_EN, "@k").trim_start().starts_with("An office letter"));
         let l = latex("\\chapter{Introduction}\n\\label{chap:introduction}\n\n", FIRST_EN, "\\autocite[4]{k}");
         assert!(l.contains("\\label{chap:introduction}\n") && l.contains("\\section{Question}"));
         assert!(

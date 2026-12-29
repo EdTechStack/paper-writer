@@ -38,6 +38,10 @@ pub trait Notifier: Send + Sync + 'static {
     fn history_changed(&self, event: crate::commands::history::HistoryChanged) {
         tracing::debug!(?event, "history changed");
     }
+    /// Issue 12 `blocks://changed` (saved, imported, deleted or restored).
+    fn blocks_changed(&self) {
+        tracing::debug!("blocks changed");
+    }
 }
 
 pub struct LogNotifier;

@@ -8,6 +8,14 @@ import { registerScreen, useScreenReady, type ScreenContext } from "~/shell/scre
 import { openExportSheet } from "./ExportSheet";
 import { defaultStem, pickPreset, presetFileName, presetOptions, DEFAULT_PATTERN } from "./model";
 import { holdFreshForScreens, loadOverview, runningCount, startExport } from "./store";
+import { writeSession } from "~/features/write/session";
+import { whenManuscript } from "~/features/write/manuscriptApi";
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const until = async (cond: () => boolean, timeoutMs: number) => {
+  const start = performance.now();
+  while (!cond() && performance.now() - start < timeoutMs) await sleep(16);
+};
 
 const project = (ctx: ScreenContext) => ctx.mainProject?.id ?? "demo";
 const seminar = (ctx: ScreenContext) =>
@@ -56,6 +64,53 @@ registerScreen("06A-tex-xelatex", {
   setup: async (ctx) => {
     const id = seminar(ctx);
     if (id) await openExportSheet(id);
+  },
+});
+
+/** Issue 12 unfilled, 19E: Export pressed on the certificate with 2 empty fields. */
+registerScreen("19E", {
+  description: "Export sheet — fields are still empty",
+  route: (ctx) => ({
+    kind: "project",
+    projectId: ctx.projects.find((p) => p.title === "Experience Certificate")?.id ?? project(ctx),
+    view: "manuscript",
+  }),
+  setup: async (ctx) => {
+    const id = ctx.projects.find((p) => p.title === "Experience Certificate")?.id;
+    if (!id) return;
+    const api = await whenManuscript(id);
+    if (api) {
+      const session = writeSession(id);
+      api.setPane("preview");
+      api.open(session.info()?.main ?? "start.typ");
+      api.open("start.typ");
+      await until(() => api.openFile() === "start.typ" && api.fileLoaded("start.typ"), 8000);
+    }
+    const start = performance.now();
+    while (
+      !writeSession(id).diagnostics().some((d) => d.title.startsWith("Fill in:")) &&
+      performance.now() - start < 10000
+    ) {
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    await openExportSheet(id, { pressExport: true });
+  },
+});
+
+/** Issue 12 letters, 19E side frame: quiet missing-letter note inside the sheet. */
+registerScreen("19E-letters", {
+  description: "Export sheet with missing letters (run with --scenario missing-letters)",
+  route: (ctx) => ({ kind: "project", projectId: project(ctx), view: "manuscript" }),
+  setup: async (ctx) => {
+    const id = project(ctx);
+    const start = performance.now();
+    while (
+      !writeSession(id).diagnostics().some((d) => d.message.startsWith("Missing letters")) &&
+      performance.now() - start < 15000
+    ) {
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    await openExportSheet(id);
   },
 });
 

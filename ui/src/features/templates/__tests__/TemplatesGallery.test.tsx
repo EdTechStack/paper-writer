@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import { Toolbar } from "~/shell/Toolbar";
 import { setBootstrapForTests } from "~/shell/stores";
-import { LATEX_TEMPLATES, TEMPLATES, bootstrapFixture } from "~/features/projects/__tests__/fixtures";
+import { LATEX_TEMPLATES, TEMPLATES, TYPST_BLANK, bootstrapFixture } from "~/features/projects/__tests__/fixtures";
 import { setImportErrorForScreen, TemplatesGallery } from "../TemplatesGallery";
 
 describe("00D templates gallery", () => {
@@ -37,6 +37,15 @@ describe("00D templates gallery", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /All/ }));
     expect(await screen.findByText("Uni Münster: Master's Thesis")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Filter templates" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows Blank Typst after Plain Report, with the Import card on the next row", async () => {
+    mockCommands({ templates_list: () => [...TEMPLATES, TYPST_BLANK] });
+    render(() => <TemplatesGallery />);
+    expect(await screen.findByText("Blank Typst")).toBeInTheDocument();
+    expect(screen.getByText("Typst · One page, start from scratch")).toBeInTheDocument();
+    const keys = Array.from(document.querySelectorAll<HTMLElement>("[data-template-card]")).map((el) => el.dataset.flipKey);
+    expect(keys.slice(-3)).toEqual(["plain-report", "typst-blank", "__import"]);
   });
 
   it("filters the gallery to LaTeX and shows the engine badge", async () => {

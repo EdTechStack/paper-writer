@@ -54,7 +54,7 @@ fn main() {
         }
     }
 
-    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank"] {
+    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank", "typst-blank"] {
         let dir = root.join(id);
         let mut files = Vec::new();
         walk(&dir, &mut files);
@@ -76,7 +76,7 @@ fn main() {
     println!("cargo:rerun-if-changed={}", ms.join("adapter").display());
     println!("cargo:rerun-if-changed={}", ms.join("adapter/previews").display());
     println!("cargo:rerun-if-changed={}", ms.join("scaffold").display());
-    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank"] {
+    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank", "typst-blank"] {
         println!("cargo:rerun-if-changed={}", root.join(id).display());
     }
     for (_, path) in &entries {

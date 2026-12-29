@@ -37,6 +37,18 @@ pub struct CompileEvent {
     pub engine_label: Option<String>,
 }
 
+/// `engine://project-warnings`: warnings from project checks (empty fields),
+/// separate from compiler diagnostics. Emitted after typing, after a compile
+/// when it changed, and on `write_open`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
+#[tauri_specta(event_name = "engine://project-warnings")]
+pub struct ProjectWarningsEvent {
+    pub project_id: String,
+    /// Edit generation these warnings were computed for.
+    pub seq: u64,
+    pub warnings: Vec<DiagnosticDto>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct PageInfo {
     /// 32-char hex content hash; part of the `twpreview://` URL.
@@ -76,6 +88,14 @@ pub struct DiagnosticDto {
     pub col: u32,
     /// First fix = ⌘. / "Fix".
     pub fixes: Vec<QuickFix>,
+    /// Small meta line in the problem list ("王小明 · line 9", "Line 10"); fallback is "path · line N".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub meta: Option<String>,
+    /// Quiet note under the action in the problem list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
@@ -107,6 +127,12 @@ pub enum FixAction {
     ChooseFile { path: String },
     /// Missing file: create it (`doc_create_file`) and open it.
     CreateFile { path: String },
+    /// Missing letters: switch Settings › Editor › `use_system_fonts` on and compile again.
+    UseSystemFonts,
+    /// pdfLaTeX missing letters: change the project's compiler to LuaLaTeX.
+    SwitchToLuaLatex,
+    /// Project warning row: open the file and select this range (UTF-16).
+    SelectRange { path: String, from: u32, to: u32 },
     /// Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again.
     InstallPackage { package: String },
 }
@@ -391,6 +417,17 @@ pub async fn engine_page_text(
 #[specta::specta]
 pub async fn engine_restart(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<()> {
     svc::restart_engine(&state, project_id).await
+}
+
+/// Missing letters: switch Settings › Editor › "Use system fonts" on, reload the
+/// engine with system fonts, and compile again.
+#[tauri::command]
+#[specta::specta]
+pub async fn engine_use_system_fonts(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+) -> AppResult<tw_core::settings::Settings> {
+    svc::use_system_fonts(&state, project_id).await
 }
 
 /// Font families available to the project (Front Matter "Body font", unknown-font fix).

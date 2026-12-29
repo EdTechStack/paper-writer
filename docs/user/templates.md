@@ -20,12 +20,15 @@ Open **Templates** in the sidebar to see every installed template. Paper Writer 
 |---|---|---|
 | **Uni Münster: Master's Thesis**, **Bachelor's Thesis**, **Exposé** | Typst | Theses at the University of Münster |
 | **Plain Report** | Typst | Reports, seminar papers and quick starts |
+| **Blank Typst** | Typst | One-page letters and documents from scratch |
 | **LaTeX Thesis** | LaTeX (LuaLaTeX) | Bachelor's thesis, master's thesis, exposé |
 | **ACL Paper** | LaTeX (pdfLaTeX) | Conference papers in two columns |
 | **IEEE Conference** | LaTeX (pdfLaTeX) | IEEE-style conference papers |
 | **Blank LaTeX** | LaTeX (pdfLaTeX) | Starting from scratch |
 
 The University of Münster template is an **unofficial** community template by Florian Bohlken under the MIT license. It is not endorsed by the university. Check your examination office's requirements before you submit. The label **Unofficial** appears wherever you choose the template.
+
+**Blank Typst** and **Blank LaTeX** start from a single page without a title page, table of contents or chapters. In **Blank Typst** the first page shows the title and a short paragraph you can replace with your own text.
 
 The ACL and IEEE scaffolds only provide the layout. The ACL look-alike style (`twacl.sty`) is written by Paper Writer and licensed MIT. IEEE Conference uses `IEEEtran` from TeX Live.
 

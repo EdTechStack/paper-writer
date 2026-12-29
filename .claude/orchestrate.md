@@ -86,3 +86,9 @@ fresh `CARGO_TARGET_DIR` for the full test run (about 12 min; avoids PDFium time
 - Tauri command arguments must not be reserved words in JavaScript (`package`): the generated bindings break.
 - To test a real update, build with `tauri build --config` and an own `identifier` + lower `version`, copy the app away and
   start it with a temporary `HOME` that has the migration marker (`migrate_legacy.rs`), else it moves Keychain items.
+- One shared `target/` for many worktrees mixes their artifacts (foreign binary, odd test builds). Give the lead and every
+  worker an own one: `cp -cR <lead target> <worktree>/.context/target`, deleted after the merge. Watch the disk.
+- Snapshots: start Vite first and outside any pipe, warm it with one screen, then run two at a time. `--fresh` unpacks TeX
+  again (≈600 MB and up to a minute per demo folder): use it once per folder and delete `/tmp/tw-demo-*` afterwards.
+- A test that fails in every full run but passes alone is not "flaky" until you know why. Issue 12's was real.
+- Long runs on a laptop: check `pmset -g batt` before heavy steps and commit before the battery is low.

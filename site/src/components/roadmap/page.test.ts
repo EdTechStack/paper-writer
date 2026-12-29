@@ -99,7 +99,7 @@ describe("roadmap page model", () => {
   it("maps the real ROADMAP.md into its cards and 5 list sections", () => {
     const roadmap = parseRoadmap(realRoadmap);
     const cards = worksCards(roadmap);
-    expect(cards.map((item) => item.id)).toEqual(["finishing-touches"]);
+    expect(cards.map((item) => item.id)).toEqual(["reusable-blocks", "finishing-touches"]);
     expect(cards.every((item) => item.tag === "in progress")).toBe(true);
 
     const stages = laterStages(roadmap);

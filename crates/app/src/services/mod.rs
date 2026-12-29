@@ -5,6 +5,7 @@
 
 pub mod adopt;
 pub mod backup;
+pub mod blocks;
 pub mod citation_context;
 pub mod citation_style;
 pub mod diagnostics;
@@ -32,6 +33,7 @@ pub mod search;
 pub mod sync;
 pub mod template_preview;
 pub mod thumbnails;
+pub mod unfilled;
 pub mod updater;
 pub mod vcs;
 pub mod write;

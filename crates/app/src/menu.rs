@@ -71,6 +71,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             &PredefinedMenuItem::separator(app)?,
             &item("search.palette", "Search Everything…", Some("CmdOrCtrl+K"))?,
             &item("search.contextual", "Find", Some("CmdOrCtrl+F"))?,
+            // Issue 12: reusable blocks (no default shortcut).
+            &PredefinedMenuItem::separator(app)?,
+            &item("block.insert", "Insert Block…", None)?,
+            &item("block.save", "Save as Block…", None)?,
             // Issue 3b: no "Cite in Manuscript" (⇧⌘C): citing happens in the editor (`@`), Library Select mode and "Quote in Ch N".
         ],
     )?;

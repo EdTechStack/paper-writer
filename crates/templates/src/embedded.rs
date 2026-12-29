@@ -1,5 +1,6 @@
 //! Files from `templates/` compiled into the binary (see `build.rs`):
-//! the complete Plain Report package and the Münster metadata + scaffold.
+//! the complete Plain Report and Blank Typst packages and the Münster
+//! metadata + scaffold.
 
 use std::path::Path;
 
@@ -27,12 +28,13 @@ pub fn manifest(id: &str) -> AppResult<TemplateManifest> {
     TemplateManifest::parse(std::str::from_utf8(bytes).map_err(|e| AppError::invalid(e.to_string()))?)
 }
 
-/// Materialize the built-in templates (Plain Report + the LaTeX templates)
-/// into `<components>/templates/<id>/<version>/` (idempotent; rewrites files
-/// whose contents differ). Call at startup so the engine can resolve
-/// `@tw/plain-report:<version>` offline and the gallery has real previews.
+/// Materialize the built-in templates (Plain Report, Blank Typst + the LaTeX
+/// templates) into `<components>/templates/<id>/<version>/` (idempotent;
+/// rewrites files whose contents differ). Call at startup so the engine can
+/// resolve `@tw/plain-report:<version>` offline and the gallery has real previews.
 pub fn ensure_builtin(components_dir: &Path) -> AppResult<()> {
     ensure_template(components_dir, crate::PLAIN_REPORT_ID)?;
+    ensure_template(components_dir, crate::TYPST_BLANK_ID)?;
     for id in crate::LATEX_TEMPLATE_IDS {
         ensure_template(components_dir, id)?;
     }
@@ -68,6 +70,30 @@ mod tests {
         assert!(t.path().join("templates/plain-report/1.0.0/lib.typ").is_file());
         assert!(t.path().join("templates/latex-thesis/1.0.0/scaffold/main.tex").is_file());
         assert!(t.path().join("templates/acl-paper/1.0.0/scaffold/main.tex").is_file());
+    }
+
+    #[test]
+    fn typst_blank_is_complete_and_installs() {
+        let names: Vec<_> = files("typst-blank").map(|(k, _)| k).collect();
+        for needed in [
+            "template.toml",
+            "typst.toml",
+            "lib.typ",
+            "previews/default.png",
+            "scaffold/en/start.typ",
+            "scaffold/de/start.typ",
+            "scaffold/refs.bib",
+        ] {
+            assert!(names.contains(&needed), "{needed} missing from {names:?}");
+        }
+        let m = manifest("typst-blank").unwrap();
+        assert_eq!((m.name.as_str(), m.version.as_str(), m.top_heading_level), ("Blank Typst", "1.0.0", Some(2)));
+        assert!(m.builtin && !m.unofficial && m.front_matter.is_empty() && m.scaffold.chapters.len() == 1);
+        let t = tempfile::tempdir().unwrap();
+        ensure_builtin(t.path()).unwrap();
+        assert!(t.path().join("templates/typst-blank/1.0.0/lib.typ").is_file());
+        assert!(t.path().join("templates/typst-blank/1.0.0/previews/default.png").is_file());
+        assert!(t.path().join("templates/typst-blank/1.0.0/scaffold/en/start.typ").is_file());
     }
 
     #[test]

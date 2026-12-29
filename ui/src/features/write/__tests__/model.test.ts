@@ -229,7 +229,7 @@ describe("status bar", () => {
     expect(compileStatusLabel(compileStatus("idle", err, 0))).toBe("1 error · line 24");
     expect(diagnosticsLabel(err)).toBeNull(); // 03E: only the red counter
     const warn = compiled({ warnings: 2, diagnostics: [diag({ severity: "warning" }), diag({ severity: "warning" })] });
-    expect(diagnosticsLabel(warn)).toBe("2 warnings");
+    expect(diagnosticsLabel(warn)).toBe("2 warnings · line 24");
     expect(compileStatusLabel(compileStatus("idle", compiled({ errors: 3, diagnostics: [diag({}), diag({}), diag({ path: null })] }), 0))).toBe(
       "3 errors · line 24",
     );

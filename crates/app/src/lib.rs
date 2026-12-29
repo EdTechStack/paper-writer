@@ -112,6 +112,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::templates::templates_match_university,
             commands::templates::templates_import,
             commands::templates::templates_reveal_folder,
+            // Issue 12: reusable blocks
+            commands::blocks::blocks_list,
+            commands::blocks::blocks_text_markers,
+            commands::blocks::blocks_check,
+            commands::blocks::blocks_save,
+            commands::blocks::blocks_delete,
+            commands::blocks::blocks_undo_delete,
+            commands::blocks::blocks_import,
+            commands::blocks::blocks_reveal,
+            commands::blocks::blocks_render,
             commands::github::github_account,
             commands::github::github_sign_in,
             commands::github::github_cancel_sign_in,
@@ -146,6 +156,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::engine::engine_definition,
             commands::engine::engine_document_info,
             commands::engine::engine_restart,
+            commands::engine::engine_use_system_fonts,
             commands::engine::engine_fonts,
             commands::engine::engine_versions,
             commands::engine::engine_pin_version,
@@ -328,7 +339,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::FsChanged,
             events::VcsStatus,
             events::ComponentsChanged,
+            events::BlocksChanged,
             commands::engine::CompileEvent,
+            commands::engine::ProjectWarningsEvent,
             commands::engine::EngineStatusEvent,
             commands::engine::PackageProgressEvent,
             commands::outline::OutlineChanged,
@@ -434,6 +447,12 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         tw_demo::states_shell::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo shell state: {e}"))?;
         // 6b UI states: XeLaTeX export sheet, imported LaTeX template (cleared otherwise).
         tw_demo::scenarios_6b::apply(&paths, cli.screen.as_deref()).map_err(|e| format!("demo 6b state: {e}"))?;
+        // Issue 12: block menu states (empty / damaged / LaTeX blocks) and the
+        // one-page certificate project (blank for 19C/19A-none, fields for
+        // 19B*, 19D, 19E and the unfilled-fields scenario).
+        tw_demo::blocks::apply_screen(&paths, cli.screen.as_deref()).map_err(|e| format!("demo block state: {e}"))?;
+        tw_demo::blocks::apply_certificate_state(&paths, &store, cli.screen.as_deref(), cli.scenario.as_deref())
+            .map_err(|e| format!("demo certificate project: {e}"))?;
         if let Some(scenario) = cli.scenario.as_deref() {
             services::write::apply_demo_scenario(&paths, scenario).map_err(|e| format!("demo scenario: {e}"))?;
         }
@@ -445,6 +464,7 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
     }
     tracing::info!(ms = started.elapsed().as_millis() as u64, "startup: demo + registry ready");
     let mut state = AppState::new(cli, paths, store).map_err(|e| e.to_string())?;
+    services::unfilled::register();
     // Snapshot determinism: the demo components exist before the UI can open a
     // project, so the preview/status bar never show the pre-install state.
     commands::components::install_demo_before_window(&state);

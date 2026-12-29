@@ -1060,6 +1060,7 @@ mod tests {
             ),
             ("uni-ms-thesis", Some("expose"), ProjectKind::Expose, EngineKind::Typst, "uni-ms-thesis/adapter"),
             ("plain-report", None, ProjectKind::SeminarReport, EngineKind::Typst, "plain-report"),
+            ("typst-blank", None, ProjectKind::Paper, EngineKind::Typst, "typst-blank"),
             ("latex-thesis", Some("master"), ProjectKind::MastersThesis, EngineKind::Latex, "latex-thesis"),
             ("latex-thesis", Some("bachelor"), ProjectKind::BachelorsThesis, EngineKind::Latex, "latex-thesis"),
             ("latex-thesis", Some("expose"), ProjectKind::Expose, EngineKind::Latex, "latex-thesis"),

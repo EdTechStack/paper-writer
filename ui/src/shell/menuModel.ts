@@ -21,7 +21,8 @@ export const APP_MENU: Readonly<Record<MenuId, readonly Line[]>> = {
   edit: [
     "edit.undo", "edit.redo", "—",
     "edit.cut", "edit.copy", "edit.paste", "edit.select-all", "—",
-    "search.palette", "search.contextual",
+    "search.palette", "search.contextual", "—",
+    "block.insert", "block.save",
   ],
   view: [
     "view.toggle-sidebar", "view.toggle-inspector", "—",

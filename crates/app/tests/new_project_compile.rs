@@ -123,7 +123,8 @@ fn check_written_settings(project: &tw_core::project::Project, template: &str, h
         assert!(config.contains("citation-style: \"apa\""), "{template}");
         assert!(config.contains("body-size: 12"), "{template}");
         assert!(config.contains("body-font: \""), "{template}");
-        assert!(config.contains("list-of-figures: true"), "{template}");
+        // A blank page has no document parts.
+        assert_eq!(config.contains("list-of-figures: true"), template != "typst-blank", "{template}");
     }
 }
 
@@ -142,7 +143,7 @@ async fn every_typst_kind_compiles_with_style_font_and_parts() {
     let components = state.paths.components.clone();
     let bin = PathBuf::from(std::env::var("TW_ENGINE_BIN").unwrap());
     let host = EngineHost::new(EngineConfig::new(bin));
-    for template in ["plain-report", "uni-ms-thesis"] {
+    for template in ["plain-report", "typst-blank", "uni-ms-thesis"] {
         let (manifest, _) = templates::registry::manifest(&components, template).unwrap();
         for kind in kinds_for(&manifest) {
             let project = create_project(&state, &manifest, template, kind);

@@ -6,7 +6,7 @@ import { setReducedMotionOverride } from "~/design/motion";
 import { registerAction } from "~/shell/actions";
 import { router } from "~/shell/router";
 import { setBootstrapForTests } from "~/shell/stores";
-import { bootstrapFixture, DEMO, COUNTS, LATEX_TEMPLATES, project, TEMPLATES } from "../../__tests__/fixtures";
+import { bootstrapFixture, DEMO, COUNTS, LATEX_TEMPLATES, project, TEMPLATES, TYPST_BLANK } from "../../__tests__/fixtures";
 import { openNewProject } from "../../newProjectRequest";
 import type { Answers, StepId } from "../model";
 import {
@@ -606,6 +606,21 @@ describe("New Project route", () => {
     setInstallPhaseForTests("typst-engine", { status: "installed", bytes: 0, total: 0 });
     await waitFor(() => expect(previewCalls).toBeGreaterThan(previewBefore), { timeout: 3000 });
     expect(templatesCalls).toBeGreaterThan(templatesBefore);
+  });
+
+  it("offers Blank Typst for a paper, without parts, and creates with it", async () => {
+    mockCommands(handlers({ templates_list: () => [...templates(), TYPST_BLANK] }));
+    await mount();
+    fireEvent.click(screen.getByRole("radio", { name: /^Paper/ }));
+    goToFlowStep("about");
+    fireEvent.input(await screen.findByRole("textbox", { name: "Working title" }), { target: { value: "One page" } });
+    goToFlowStep("template");
+    await screen.findByRole("heading", { name: "Which template?" });
+    fireEvent.click(screen.getByRole("radio", { name: /Blank Typst/ }));
+    await waitFor(() => expect(flowAnswers()?.templateId).toBe("typst-blank"));
+    pressModEnter();
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ kind: "paper", engine: "typst", template_id: "typst-blank", template_variant: null });
   });
 
   it("a prefill without a template keeps the chosen template", async () => {

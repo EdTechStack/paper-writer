@@ -1,0 +1,6 @@
+[package]
+name = "typst-blank"
+version = "1.0.0"
+entrypoint = "lib.typ"
+authors = ["Paper Writer"]
+description = "Blank one-page Typst document, built into Paper Writer (offline fallback)."

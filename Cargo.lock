@@ -7267,7 +7267,9 @@ name = "templates"
 version = "0.10.0"
 dependencies = [
  "chrono",
+ "doc-tools",
  "dunce",
+ "engine-protocol",
  "hex",
  "insta",
  "latex-tools",
@@ -7281,6 +7283,8 @@ dependencies = [
  "tracing",
  "tw-core",
  "typst-syntax",
+ "typst-tools",
+ "ulid",
  "zip",
 ]
 

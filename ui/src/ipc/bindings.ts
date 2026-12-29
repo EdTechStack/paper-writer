@@ -186,6 +186,40 @@ export const commands = {
 	templatesImport: (path: string) => typedError<TemplateInfo, AppError>(__TAURI_INVOKE("templates_import", { path })),
 	/**  "Show in Finder" (00D): reveal the installed templates folder. */
 	templatesRevealFolder: () => typedError<null, AppError>(__TAURI_INVOKE("templates_reveal_folder")),
+	/**  Saved blocks plus damaged and newer-schema files, each as an entry. */
+	blocksList: () => typedError<BlockEntry[], AppError>(__TAURI_INVOKE("blocks_list")),
+	/**
+	 *  Field markers in block text for a syntax, with UTF-16 ranges. Math, code
+	 *  and raw text hold no fields; the save sheet asks this rule before it turns
+	 *  words into a field.
+	 */
+	blocksTextMarkers: (syntax: BlockSyntax, text: string) => typedError<BlockMarker[], AppError>(__TAURI_INVOKE("blocks_text_markers", { syntax, text })),
+	/**
+	 *  Check the selection in the open document: complete range, syntax, text,
+	 *  suggested name, needs and fields.
+	 */
+	blocksCheck: (request: BlockCheckRequest) => typedError<BlockCheck, AppError>(__TAURI_INVOKE("blocks_check", { request })),
+	/**
+	 *  Create, edit by id, replace or keep both. Returns `NameTaken` when the name
+	 *  is taken and no clash choice was given.
+	 */
+	blocksSave: (request: BlockSaveRequest) => typedError<BlockSaveOutcome, AppError>(__TAURI_INVOKE("blocks_save", { request })),
+	/**  Move a block file to the Trash. Undo with `blocks_undo_delete`. */
+	blocksDelete: (id: string) => typedError<BlockDeleted, AppError>(__TAURI_INVOKE("blocks_delete", { id })),
+	/**  Restore the file deleted with the matching token, under the same name. */
+	blocksUndoDelete: (token: string) => typedError<Block, AppError>(__TAURI_INVOKE("blocks_undo_delete", { token })),
+	/**
+	 *  Import block files from other folders: good ones are copied, damaged ones
+	 *  reported, newer ones copied untouched.
+	 */
+	blocksImport: (paths: string[]) => typedError<BlockImportItem[], AppError>(__TAURI_INVOKE("blocks_import", { paths })),
+	/**  "Show in Finder": reveal one file of the blocks folder. */
+	blocksReveal: (file: string) => typedError<null, AppError>(__TAURI_INVOKE("blocks_reveal", { file })),
+	/**
+	 *  Render a block for the open target document at the cursor: parts already
+	 *  escaped, fields with defaults, and `Inline` or `OwnLines`.
+	 */
+	blocksRender: (request: BlockRenderRequest) => typedError<BlockRender, AppError>(__TAURI_INVOKE("blocks_render", { request })),
 	/**  Current signed-in account (remembered locally; token in Keychain), if any. */
 	githubAccount: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_account")),
 	/**
@@ -270,6 +304,11 @@ export const commands = {
 	engineDocumentInfo: (projectId: string) => typedError<DocumentInfoDto, AppError>(__TAURI_INVOKE("engine_document_info", { projectId })),
 	/**  "Restart compiler" (clears the sticky crash state). */
 	engineRestart: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("engine_restart", { projectId })),
+	/**
+	 *  Missing letters: switch Settings › Editor › "Use system fonts" on, reload the
+	 *  engine with system fonts, and compile again.
+	 */
+	engineUseSystemFonts: (projectId: string) => typedError<Settings, AppError>(__TAURI_INVOKE("engine_use_system_fonts", { projectId })),
 	/**  Font families available to the project (Front Matter "Body font", unknown-font fix). */
 	engineFonts: (projectId: string) => typedError<string[], AppError>(__TAURI_INVOKE("engine_fonts", { projectId })),
 	engineVersions: (projectId: string) => typedError<EngineVersionDto[], AppError>(__TAURI_INVOKE("engine_versions", { projectId })),
@@ -348,8 +387,11 @@ export const commands = {
 	 */
 	overleafDiscard: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("overleaf_discard", { path })),
 	exportOverview: (projectId: string) => typedError<ExportOverview, AppError>(__TAURI_INVOKE("export_overview", { projectId })),
-	/**  Starts a background export; returns the job id immediately. */
-	exportRun: (projectId: string, options: ExportOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_run", { projectId, options })),
+	/**
+	 *  Starts a background export; returns the job id immediately, or the empty
+	 *  fields that need an answer first (`confirm_empty_fields: true` = Export Anyway).
+	 */
+	exportRun: (projectId: string, options: ExportOptions, confirmEmptyFields: boolean) => typedError<ExportStart, AppError>(__TAURI_INVOKE("export_run", { projectId, options, confirmEmptyFields })),
 	/**  Mark a preset as the project's default. */
 	exportSetDefaultPreset: (projectId: string, presetId: string) => typedError<null, AppError>(__TAURI_INVOKE("export_set_default_preset", { projectId, presetId })),
 	exportReveal: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("export_reveal", { path })),
@@ -619,12 +661,14 @@ export const commands = {
 
 /** Events */
 export const events = {
+	blocksChanged: makeEvent<BlocksChanged, BlocksChanged>("blocks://changed"),
 	componentsChanged: makeEvent<ComponentsChanged, ComponentsChanged>("components://changed"),
 	docExternal: makeEvent<DocExternal, DocExternal>("doc://external"),
 	docPatched: makeEvent<DocPatched, DocPatched>("doc://patched"),
 	docSaved: makeEvent<DocSaved, DocSaved>("doc://saved"),
 	engineCompiled: makeEvent<CompileEvent, CompileEvent>("engine://compiled"),
 	enginePackageProgress: makeEvent<PackageProgressEvent, PackageProgressEvent>("engine://package-progress"),
+	engineProjectWarnings: makeEvent<ProjectWarningsEvent, ProjectWarningsEvent>("engine://project-warnings"),
 	engineStatus: makeEvent<EngineStatusEvent, EngineStatusEvent>("engine://status"),
 	exportFinished: makeEvent<ExportFinished, ExportFinished>("export://finished"),
 	exportProgress: makeEvent<ExportProgress, ExportProgress>("export://progress"),
@@ -837,6 +881,190 @@ export type BiblatexStyle = {
 	style: string,
 	package: string | null,
 };
+
+/**  One saved block (the contents of `<data>/blocks/<slug>.toml`). */
+export type Block = {
+	id: string,
+	name: string,
+	syntax: BlockSyntax,
+	/**  Free BCP 47 tag (`en`, `de-AT`, …). */
+	language: string,
+	/**  The block text as the reader sees it for plain blocks; source otherwise. */
+	text: string,
+	fields?: BlockField[],
+	created: string,
+	updated: string,
+};
+
+/**
+ *  Result of `blocks_check`. When `complete` is false the selection cuts a
+ *  command, bracket or environment; `range` then is the smallest complete range
+ *  around it and all other fields describe that range.
+ */
+export type BlockCheck = {
+	complete: boolean,
+	/**  UTF-16 range to save (the selection itself when complete). */
+	range: BlockRange,
+	syntax: BlockSyntax,
+	text: string,
+	suggested_name: string,
+	needs: BlockNeeds,
+	/**  Field markers in `text`, in order, without defaults. */
+	fields: BlockField[],
+};
+
+/**  `blocks_check`: a selection in an open document. */
+export type BlockCheckRequest = {
+	project_id: string,
+	/**  Project-relative path of the open document. */
+	file: string,
+	/**  Selection start in UTF-16 code units. */
+	from: number,
+	/**  Selection end in UTF-16 code units. */
+	to: number,
+};
+
+/**  What to do when another block already has the name. */
+export type BlockClash = 
+/**  Overwrite the other block (it keeps its id and creation time). */
+"replace" | 
+/**  Save this block under a free name (`Name (2)`). */
+"keep-both";
+
+/**
+ *  Result of `blocks_delete`: the file went to the Trash and can be restored
+ *  with `blocks_undo_delete(token)`.
+ */
+export type BlockDeleted = {
+	token: string,
+	id: string,
+	name: string,
+	file: string,
+};
+
+/**  The editable contents of a block. */
+export type BlockDraft = {
+	name: string,
+	syntax: BlockSyntax,
+	language: string,
+	text: string,
+	fields?: BlockField[],
+};
+
+/**
+ *  What `blocks_list` returns: blocks and the files that can't be shown as
+ *  blocks, each as its own entry so one bad file never hides the others.
+ */
+export type BlockEntry = { kind: "block"; file: string; block: Block } | 
+/**  Unreadable, too large, a link, a duplicate id, or invalid content. */
+{ kind: "damaged"; file: string; reason: string } | 
+/**  `schema` is newer than [`SCHEMA`]; the file is left alone. */
+{ kind: "newer"; file: string; schema: number; name: string | null };
+
+/**  A field definition: its visible name and an optional starting text. */
+export type BlockField = {
+	name: string,
+	default?: string | null,
+};
+
+export type BlockImportItem = {
+	source: string,
+	outcome: BlockImportOutcome,
+};
+
+/**  Outcome of importing one file. */
+export type BlockImportOutcome = { kind: "imported"; file: string; block: Block } | 
+/**  A block with this id is already here; the existing one stays. */
+{ kind: "duplicate"; existing_file: string; existing_name: string } | 
+/**  Copied untouched and listed as `Newer`. */
+{ kind: "newer"; file: string; schema: number } | 
+/**  Not copied: the file is unreadable or not a block. */
+{ kind: "damaged"; reason: string };
+
+/**  One field marker in block text, with UTF-16 offsets (IPC units). */
+export type BlockMarker = {
+	name: string,
+	from: number,
+	to: number,
+};
+
+/**  What a block needs from the target project. */
+export type BlockNeeds = {
+	/**  Cited paper keys. */
+	citations: string[],
+	/**  Image paths. */
+	images: string[],
+	/**  Label references (`fig:x`, `tab:y`). */
+	labels: string[],
+	/**  Commands or functions the target project has to define. */
+	commands: string[],
+};
+
+/**
+ *  One ready piece of a rendered block. Literal text and `text` of a field are
+ *  already escaped for the target engine.
+ */
+export type BlockPart = { kind: "text"; text: string } | 
+/**
+ *  `name` is trimmed; `default` is the raw starting text; `text` is what to
+ *  insert (`escape(default)`, or the visible `⟦name⟧` marker without one).
+ */
+{ kind: "field"; name: string; default: string | null; text: string };
+
+/**  How a block goes into the target document. */
+export type BlockPlacement = 
+/**  A single paragraph inside the cursor's paragraph: put it at the cursor. */
+"inline" | 
+/**  Several paragraphs, a heading or other block content: blank lines around. */
+"own-lines";
+
+/**  UTF-16 range in an open document (CodeMirror units). */
+export type BlockRange = {
+	from: number,
+	to: number,
+};
+
+/**  Ready text for insertion plus where it goes. */
+export type BlockRender = {
+	placement: BlockPlacement,
+	parts: BlockPart[],
+	/**  All parts joined as literal text (`⟦Name⟧` for fields without default). */
+	text: string,
+};
+
+/**  `blocks_render`: a block and the open target document at the cursor. */
+export type BlockRenderRequest = {
+	block_id: string,
+	project_id: string,
+	/**  Project-relative path of the target document. */
+	file: string,
+	/**  Cursor in the target document, UTF-16 code units. */
+	cursor: number,
+};
+
+/**
+ *  Result of `blocks_save`. `NameTaken` is returned (not an error) when the
+ *  name is taken and `on_clash` was not given.
+ */
+export type BlockSaveOutcome = { kind: "saved"; block: Block; file: string } | { kind: "name-taken"; existing: Block; file: string };
+
+/**  `blocks_save`: create, edit by id, replace or keep both. */
+export type BlockSaveRequest = {
+	draft: BlockDraft,
+	/**  Edit this block in place. `None` creates a new block. */
+	id?: string | null,
+	/**  Required when the name is taken by another block. */
+	on_clash?: BlockClash | null,
+};
+
+/**
+ *  Language of a block's text. Plain blocks work in Typst and LaTeX; the other
+ *  two only in their own engine.
+ */
+export type BlockSyntax = "plain" | "typst" | "latex";
+
+/**  A block was saved, imported, deleted or restored; UI refetches `blocks_list`. */
+export type BlocksChanged = null;
 
 /**  Everything the first paint needs, in one call. */
 export type Bootstrap = {
@@ -1404,6 +1632,10 @@ export type DiagnosticDto = {
 	col: number,
 	/**  First fix = ⌘. / "Fix". */
 	fixes: QuickFix[],
+	/**  Small meta line in the problem list ("王小明 · line 9", "Line 10"); fallback is "path · line N". */
+	meta?: string | null,
+	/**  Quiet note under the action in the problem list. */
+	note?: string | null,
 };
 
 /**  One numbered change (`<tw-change-N>`) and where it ended up. */
@@ -1586,6 +1818,18 @@ export type EditorSettings = {
 	live_preview_user_set?: boolean,
 	/**  Spell-check dictionaries (`en_US`, `de_DE`); empty = off. */
 	spell_languages?: string[],
+};
+
+/**
+ *  One empty field in the export question. `from`/`to` are UTF-16 offsets in
+ *  `path` (the editor range to select for Go to First Field).
+ */
+export type EmptyField = {
+	name: string,
+	path: string,
+	from: number,
+	to: number,
+	line: number,
 };
 
 export type EngineKind = "typst" | 
@@ -1786,6 +2030,12 @@ export type ExportSettings = {
 	open_after_export?: boolean,
 };
 
+/**
+ *  What `export_run` did: started a background job, or asked about empty fields
+ *  before anything is written. A source bundle never asks.
+ */
+export type ExportStart = { kind: "started"; job_id: string } | { kind: "empty-fields"; fields: EmptyField[] };
+
 export type FieldKind = "text" | "email" | "select" | "date" | 
 /**  Read-only (University for Münster). */
 "fixed" | "image";
@@ -1875,6 +2125,12 @@ export type FixAction =
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
 { kind: "create-file"; path: string } | 
+/**  Missing letters: switch Settings › Editor › `use_system_fonts` on and compile again. */
+{ kind: "use-system-fonts" } | 
+/**  pdfLaTeX missing letters: change the project's compiler to LuaLaTeX. */
+{ kind: "switch-to-lua-latex" } | 
+/**  Project warning row: open the file and select this range (UTF-16). */
+{ kind: "select-range"; path: string; from: number; to: number } | 
 /**  Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again. */
 { kind: "install-package"; package: string };
 
@@ -3386,6 +3642,18 @@ export type ProjectSummary = {
 	read_only: boolean,
 };
 
+/**
+ *  `engine://project-warnings`: warnings from project checks (empty fields),
+ *  separate from compiler diagnostics. Emitted after typing, after a compile
+ *  when it changed, and on `write_open`.
+ */
+export type ProjectWarningsEvent = {
+	project_id: string,
+	/**  Edit generation these warnings were computed for. */
+	seq: number,
+	warnings: DiagnosticDto[],
+};
+
 /**  The project registry changed (create/archive/status/thumbnail). UI refetches `projects_list`. */
 export type ProjectsChanged = null;
 
@@ -4193,6 +4461,10 @@ export type WriteSession = {
 	read_only: boolean,
 	/**  Latest compile result, if the engine already compiled this project. */
 	last_compile: CompileEvent | null,
+	/**  Project warnings (empty fields) for the open document, if computed. */
+	project_warnings?: DiagnosticDto[] | null,
+	/**  Edit generation of `project_warnings`. */
+	project_warnings_seq?: number | null,
 	/**
 	 *  Opaque UI state blob saved with `write_ui_state_set` (tabs, split ratio,
 	 *  per-file cursor/scroll). Stored in `.thesis/ui.json`.

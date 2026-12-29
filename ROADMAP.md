@@ -21,6 +21,7 @@ How to edit (the site build checks this format and fails with a clear message):
 title: Coming soon.
 Being built right now, in the open. Follow every step on GitHub.
 
+- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [in progress]
 - **Finishing touches** — Smaller fixes and polish across writing, research and history, found by the first testers. [in progress]
 
 ## Up next

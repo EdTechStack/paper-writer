@@ -6,10 +6,153 @@
 //! [`FileEdit`]s through `store::str_byte_to_utf16` (the DocumentStore's
 //! conversion helpers; no other conversion code).
 
+use std::collections::BTreeMap;
 use std::ops::Range;
+use std::path::PathBuf;
+use std::sync::{OnceLock, RwLock};
 
-use crate::commands::engine::{FileEdit, FixAction, QuickFix};
+use crate::commands::engine::{DiagSeverity, DiagnosticDto, FileEdit, FixAction, QuickFix};
 use crate::services::write::store::str_byte_to_utf16;
+
+// ── Project warnings (seam for slice `unfilled`) ─────────────────────────────
+//
+// Warnings about the project that do not come from a compiler join the
+// compiler's diagnostics in one place: [`append_project_warnings`], called by
+// `WriteSession::convert_diagnostics` after the compiler diagnostics. Providers
+// are registered once (e.g. `unfilled` for empty block fields) and receive the
+// project files with their current text (open buffer or disk, so typing shows
+// up immediately). Each warning carries a byte range and becomes a warning
+// whose action "Select Field" opens the file and selects it.
+
+/// Project state shown to [`ProjectWarningProvider`]s.
+#[derive(Debug, Clone)]
+pub struct ProjectWarningContext {
+    pub root: PathBuf,
+    /// Project-relative paths of all files.
+    pub files: Vec<String>,
+    /// Files that belong to the document (main file and its includes), in
+    /// document order. Only these are checked for empty fields.
+    pub document_files: Vec<String>,
+    /// Current text of every prose file that contains a field marker (open
+    /// buffer or disk), by relative path.
+    pub texts: BTreeMap<String, String>,
+    /// The project compiles with LaTeX (else Typst).
+    pub latex: bool,
+}
+
+/// A warning about the project's text, not from a compiler. Byte range in `path`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectWarning {
+    /// Friendly title: "Fill in: Service period".
+    pub title: String,
+    /// Optional second line.
+    pub body: Option<String>,
+    /// Optional quiet note under the action.
+    pub note: Option<String>,
+    /// Project-relative path.
+    pub path: String,
+    /// Byte range in `path`'s current text; the action selects it.
+    pub range: Range<usize>,
+}
+
+impl ProjectWarning {
+    pub fn new(title: impl Into<String>, path: impl Into<String>, range: Range<usize>) -> Self {
+        Self { title: title.into(), body: None, note: None, path: path.into(), range }
+    }
+
+    pub fn body(mut self, body: impl Into<String>) -> Self {
+        self.body = Some(body.into());
+        self
+    }
+
+    pub fn note(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+}
+
+/// A source of project warnings (registered once at startup; e.g. empty fields).
+pub trait ProjectWarningProvider: Send + Sync {
+    fn warnings(&self, ctx: &ProjectWarningContext) -> Vec<ProjectWarning>;
+}
+
+static PROVIDERS: OnceLock<RwLock<Vec<Box<dyn ProjectWarningProvider>>>> = OnceLock::new();
+
+fn warning_providers() -> &'static RwLock<Vec<Box<dyn ProjectWarningProvider>>> {
+    PROVIDERS.get_or_init(|| RwLock::new(Vec::new()))
+}
+
+/// Register a provider for project warnings.
+pub fn register_project_warning_provider(provider: Box<dyn ProjectWarningProvider>) {
+    if let Ok(mut list) = warning_providers().write() {
+        list.push(provider);
+    }
+}
+
+/// Whether any project warning provider is registered (skips the text scan when not).
+pub fn has_project_warning_providers() -> bool {
+    warning_providers().read().map(|list| !list.is_empty()).unwrap_or(false)
+}
+
+/// Append the registered providers' warnings to `out` as typed diagnostics.
+/// `seq` is the compile sequence (stable ids); `first_id` keeps ids unique.
+pub fn append_project_warnings(ctx: &ProjectWarningContext, seq: u64, out: &mut Vec<DiagnosticDto>) {
+    let Ok(list) = warning_providers().read() else { return };
+    let refs: Vec<&dyn ProjectWarningProvider> = list.iter().map(|p| p.as_ref()).collect();
+    let first_id = out.len();
+    out.extend(project_warning_dtos(&refs, ctx, seq, first_id));
+}
+
+/// Turn providers' warnings into diagnostics (typed, with "Select Field").
+pub fn project_warning_dtos(
+    providers: &[&dyn ProjectWarningProvider],
+    ctx: &ProjectWarningContext,
+    seq: u64,
+    first_id: usize,
+) -> Vec<DiagnosticDto> {
+    let mut out = Vec::new();
+    for provider in providers {
+        for w in provider.warnings(ctx) {
+            let Some(text) = ctx.texts.get(&w.path) else { continue };
+            let start = clamp_boundary(text, w.range.start.min(text.len()));
+            let end = clamp_boundary(text, w.range.end.min(text.len()).max(start));
+            let (line, col) = crate::services::write::store::str_line_col(text, start);
+            let from = str_byte_to_utf16(text, start);
+            let to = str_byte_to_utf16(text, end);
+            let id = format!("{seq}-w{}", out.len() + first_id);
+            out.push(DiagnosticDto {
+                id,
+                severity: DiagSeverity::Warning,
+                title: w.title.clone(),
+                body: w.body.clone(),
+                suggestion: None,
+                message: w.title.clone(),
+                hints: Vec::new(),
+                path: Some(w.path.clone()),
+                from,
+                to,
+                line,
+                col,
+                fixes: vec![QuickFix {
+                    title: "Select Field".into(),
+                    edits: Vec::new(),
+                    action: Some(FixAction::SelectRange { path: w.path.clone(), from, to }),
+                }],
+                meta: Some(format!("Line {line}")),
+                note: w.note.clone(),
+            });
+        }
+    }
+    out
+}
+
+fn clamp_boundary(text: &str, mut at: usize) -> usize {
+    at = at.min(text.len());
+    while at > 0 && !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
 
 /// What a Typst message is about (drives quick fixes).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +174,17 @@ pub enum DiagKind {
     },
     UnknownFont {
         family: String,
+    },
+    /// Letters no installed font can print (Issue 12 §4).
+    MissingLetters {
+        count: u32,
+        letters: String,
+        /// Typst: Settings › Editor › `use_system_fonts` is already on.
+        system_fonts: bool,
+        /// LaTeX: the project uses pdfLaTeX (offer Switch to LuaLaTeX).
+        pdftex: bool,
+        /// The project compiles with LaTeX (not Typst).
+        latex: bool,
     },
     UnknownVariable {
         name: String,
@@ -78,6 +232,18 @@ fn backticked(msg: &str) -> Option<&str> {
 
 fn trim_label(s: &str) -> String {
     s.trim_start_matches('<').trim_end_matches('>').to_string()
+}
+
+/// `3 letters (王小明)` → `(3, "王小明")`.
+fn parse_missing_letters(rest: &str) -> Option<(u32, String)> {
+    let (count, tail) = rest.trim().split_once(' ')?;
+    let count: u32 = count.parse().ok()?;
+    let open = tail.find('(')?;
+    let close = tail.rfind(')')?;
+    if close <= open {
+        return None;
+    }
+    Some((count, tail[open + 1..close].to_string()))
 }
 
 /// Make an absolute path in a message project-relative.
@@ -162,6 +328,23 @@ pub fn humanize(
             Some("Typst falls back to another font. Pick an installed font."),
             UnknownFont { family },
         );
+    }
+    if let Some(rest) = m.strip_prefix("Missing letters: ")
+        && let Some((count, letters)) = parse_missing_letters(rest)
+    {
+        let word = if count == 1 { "letter" } else { "letters" };
+        let system_fonts = hints.iter().any(|h| h == "System fonts are on.");
+        let title = if system_fonts {
+            format!("{count} {word} can't be printed: {letters}")
+        } else {
+            format!("{count} {word} can't be printed with the installed fonts")
+        };
+        let body = system_fonts.then(|| "No font on this computer has them. Install a font that has them.".to_string());
+        return Humanized {
+            title,
+            body,
+            kind: MissingLetters { count, letters, system_fonts, pdftex: false, latex: false },
+        };
     }
     if m == "unclosed delimiter" {
         return h("Missing closing bracket", Some("A (, [ or { is opened here but never closed."), Other);
@@ -335,6 +518,22 @@ fn biblatex_missing_style(message: &str) -> Option<String> {
 pub fn humanize_latex(message: &str, _hints: &[String], project_root: Option<&std::path::Path>) -> Humanized {
     use DiagKind::*;
     let m = message.trim();
+
+    if let Some(rest) = m.strip_prefix("Missing letters") {
+        let pdftex = rest.starts_with(" (pdfLaTeX)");
+        let rest = rest.strip_prefix(" (pdfLaTeX)").unwrap_or(rest);
+        let rest = rest.trim_start_matches(':').trim();
+        if let Some((count, letters)) = parse_missing_letters(rest) {
+            let word = if count == 1 { "letter" } else { "letters" };
+            let title = format!("{count} {word} can't be printed: {letters}");
+            let body = if pdftex {
+                "pdfLaTeX can't print these letters. LuaLaTeX can use more fonts."
+            } else {
+                "No font on this computer has them. Choose or install a font that has them."
+            };
+            return h(title, Some(body), MissingLetters { count, letters, system_fonts: false, pdftex, latex: true });
+        }
+    }
 
     if let Some(style) = biblatex_missing_style(m) {
         let known =
@@ -625,6 +824,10 @@ pub struct FixOutput {
     /// Accent-mono suggestion after the body ("@corrigan2024segmentlevel").
     pub suggestion: Option<String>,
     pub fixes: Vec<QuickFix>,
+    /// Small meta line in the problem list ("王小明 · line 9", "Line 10").
+    pub meta: Option<String>,
+    /// Quiet note under the action in the problem list.
+    pub note: Option<String>,
 }
 
 pub trait QuickFixProvider: Send + Sync {
@@ -638,6 +841,7 @@ pub fn providers() -> Vec<Box<dyn QuickFixProvider>> {
         Box::new(LabelFix),
         Box::new(UnknownCommandFix),
         Box::new(FontFix),
+        Box::new(MissingLettersFix),
         Box::new(CaseFix),
         Box::new(MissingPackageFix),
         Box::new(MissingFileFix),
@@ -763,8 +967,12 @@ impl QuickFixProvider for UnknownCommandFix {
     fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
         let DiagKind::UnknownCommand { command } = t.kind else { return None };
         let near = latex_host::log::nearest_command(command)?;
-        let mut out =
-            FixOutput { body: Some("Did you mean".into()), suggestion: Some(format!("\\{near}")), fixes: Vec::new() };
+        let mut out = FixOutput {
+            body: Some("Did you mean".into()),
+            suggestion: Some(format!("\\{near}")),
+            fixes: Vec::new(),
+            ..Default::default()
+        };
         if let (Some(path), Some(text)) = (t.path, t.text)
             && let Some(edit) = replace_in_span(path, text, &t.range, &format!("\\{command}"), &format!("\\{near}"))
         {
@@ -798,6 +1006,45 @@ impl QuickFixProvider for FontFix {
         if let Some(first) = picks.first() {
             out.body = Some("Installed fonts include".into());
             out.suggestion = Some((*first).to_string());
+        }
+        Some(out)
+    }
+}
+
+/// Missing letters (Issue 12 §4): "Use System Fonts" when system fonts are off,
+/// "Switch to LuaLaTeX" for pdfLaTeX, and the letters + line for the problem list.
+pub struct MissingLettersFix;
+
+impl QuickFixProvider for MissingLettersFix {
+    fn fixes(&self, t: &FixTarget<'_>, _ctx: &FixContext) -> Option<FixOutput> {
+        let DiagKind::MissingLetters { letters, system_fonts, pdftex, latex, .. } = t.kind else { return None };
+        let line = t.text.map(|text| {
+            let at = t.range.start.min(text.len());
+            text[..at].matches('\n').count() as u32 + 1
+        });
+        let mut out = FixOutput::default();
+        if *latex {
+            out.meta = line.map(|l| format!("Line {l}"));
+            if *pdftex {
+                out.fixes.push(QuickFix {
+                    title: "Switch to LuaLaTeX".into(),
+                    edits: Vec::new(),
+                    action: Some(FixAction::SwitchToLuaLatex),
+                });
+            }
+        } else if *system_fonts {
+            out.meta = line.map(|l| format!("Line {l}"));
+        } else {
+            out.meta = Some(match line {
+                Some(l) => format!("{letters} · line {l}"),
+                None => letters.clone(),
+            });
+            out.note = Some("The document may look different on another computer.".into());
+            out.fixes.push(QuickFix {
+                title: "Use System Fonts".into(),
+                edits: Vec::new(),
+                action: Some(FixAction::UseSystemFonts),
+            });
         }
         Some(out)
     }
@@ -841,6 +1088,7 @@ impl QuickFixProvider for CaseFix {
             body: Some("The file exists with a different capitalization.".into()),
             suggestion: None,
             fixes: vec![QuickFix { title: "Fix capitalization".into(), edits: vec![edit], action: None }],
+            ..Default::default()
         })
     }
 }
@@ -891,13 +1139,12 @@ impl QuickFixProvider for MissingPackageFix {
             return None;
         }
         Some(FixOutput {
-            body: None,
-            suggestion: None,
             fixes: vec![QuickFix {
                 title: format!("Install {file}"),
                 edits: vec![],
                 action: Some(FixAction::InstallPackage { package: file.clone() }),
             }],
+            ..Default::default()
         })
     }
 }
@@ -925,7 +1172,7 @@ impl QuickFixProvider for MissingFileFix {
             edits: vec![],
             action: Some(FixAction::ChooseFile { path: path.clone() }),
         });
-        Some(FixOutput { body: None, suggestion: None, fixes })
+        Some(FixOutput { body: None, suggestion: None, fixes, ..Default::default() })
     }
 }
 
@@ -1181,6 +1428,63 @@ mod tests {
     }
 
     #[test]
+    fn missing_letters_speak_plain_words_and_offer_the_fix() {
+        let msg = "Missing letters: 3 letters (王小明)";
+        let off = humanize(msg, &["System fonts are off.".into()], None, &|_| false);
+        assert_eq!(off.title, "3 letters can't be printed with the installed fonts");
+        assert_eq!(off.body, None);
+        let text = "= Certificate\n\nThis is to certify that 王小明 served.\n";
+        let at = text.find('王').unwrap();
+        let yes = quick_fixes(
+            &FixTarget { kind: &off.kind, path: Some("main.typ"), text: Some(text), range: at..at + 3 },
+            &FixContext::default(),
+        );
+        assert_eq!(yes.meta.as_deref(), Some("王小明 · line 3"));
+        assert_eq!(yes.note.as_deref(), Some("The document may look different on another computer."));
+        assert_eq!(yes.fixes[0].title, "Use System Fonts");
+        assert!(yes.fixes[0].edits.is_empty());
+        assert_eq!(yes.fixes[0].action, Some(FixAction::UseSystemFonts));
+
+        let on = humanize(msg, &["System fonts are on.".into()], None, &|_| false);
+        assert_eq!(on.title, "3 letters can't be printed: 王小明");
+        assert_eq!(on.body.as_deref(), Some("No font on this computer has them. Install a font that has them."));
+        let no = quick_fixes(
+            &FixTarget { kind: &on.kind, path: Some("main.typ"), text: Some(text), range: at..at + 3 },
+            &FixContext::default(),
+        );
+        assert!(no.fixes.is_empty(), "no button when system fonts are already on");
+        assert_eq!(no.meta.as_deref(), Some("Line 3"));
+    }
+
+    #[test]
+    fn missing_letters_latex_offers_lualatex_for_pdflatex() {
+        let pdf = tex("Missing letters (pdfLaTeX): 3 letters (王小明)");
+        assert_eq!(pdf.title, "3 letters can't be printed: 王小明");
+        assert_eq!(pdf.body.as_deref(), Some("pdfLaTeX can't print these letters. LuaLaTeX can use more fonts."));
+        let text = "\\begin{document}\n王小明\n\\end{document}\n";
+        let at = text.find('王').unwrap();
+        let out = quick_fixes(
+            &FixTarget { kind: &pdf.kind, path: Some("main.tex"), text: Some(text), range: at..at + 9 },
+            &FixContext::default(),
+        );
+        assert_eq!(out.meta.as_deref(), Some("Line 2"));
+        assert_eq!(out.fixes[0].title, "Switch to LuaLaTeX");
+        assert_eq!(out.fixes[0].action, Some(FixAction::SwitchToLuaLatex));
+
+        let lua = tex("Missing letters: 3 letters (王小明)");
+        assert_eq!(lua.title, "3 letters can't be printed: 王小明");
+        assert_eq!(
+            lua.body.as_deref(),
+            Some("No font on this computer has them. Choose or install a font that has them.")
+        );
+        let out = quick_fixes(
+            &FixTarget { kind: &lua.kind, path: Some("main.tex"), text: Some(text), range: 0..0 },
+            &FixContext::default(),
+        );
+        assert!(out.fixes.is_empty(), "LuaLaTeX says to choose or install a font");
+    }
+
+    #[test]
     fn unknown_command_suggests_and_fixes() {
         let text = "See \\autocitee{corrigan2024segmentlevel}.";
         let start = text.find("\\autocitee").unwrap();
@@ -1244,5 +1548,56 @@ mod tests {
         );
         let _ = &mut c;
         assert!(out.fixes.iter().all(|f| f.title != "Fix capitalization"), "no false case fix");
+    }
+
+    /// Test provider for the project-warning seam (slice `unfilled` will replace it).
+    struct TestUnfilledProvider;
+
+    impl ProjectWarningProvider for TestUnfilledProvider {
+        fn warnings(&self, ctx: &ProjectWarningContext) -> Vec<ProjectWarning> {
+            let Some(text) = ctx.texts.get("main.typ") else { return Vec::new() };
+            text.match_indices("⟦Service period⟧")
+                .map(|(at, m)| {
+                    ProjectWarning::new("Fill in: Service period", "main.typ", at..at + m.len())
+                        .body("Nobody has typed this yet. It would be printed as it is.")
+                        .note("Used in the certificate.")
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn project_warning_provider_joins_the_list_with_select_range_action() {
+        let text = "= Certificate\n\nThis is to certify that 王小明 served from ⟦Service period⟧.\n";
+        let at = text.find("⟦Service period⟧").unwrap();
+        let mut texts = BTreeMap::new();
+        texts.insert("main.typ".to_string(), text.to_string());
+        let ctx = ProjectWarningContext {
+            root: PathBuf::from("/p"),
+            files: vec!["main.typ".into()],
+            document_files: vec!["main.typ".into()],
+            texts,
+            latex: false,
+        };
+        let providers: Vec<&dyn ProjectWarningProvider> = vec![&TestUnfilledProvider];
+        let out = project_warning_dtos(&providers, &ctx, 7, 0);
+        assert_eq!(out.len(), 1);
+        let d = &out[0];
+        assert_eq!(d.id, "7-w0");
+        assert_eq!(d.severity, DiagSeverity::Warning);
+        assert_eq!(d.title, "Fill in: Service period");
+        assert_eq!(d.body.as_deref(), Some("Nobody has typed this yet. It would be printed as it is."));
+        assert_eq!(d.note.as_deref(), Some("Used in the certificate."));
+        assert_eq!(d.path.as_deref(), Some("main.typ"));
+        assert_eq!(d.line, 3);
+        assert_eq!(d.meta.as_deref(), Some("Line 3"));
+        // UTF-16 offsets: the CJK name and the two markers are one UTF-16 unit each.
+        let from = text[..at].encode_utf16().count() as u32;
+        let to = from + "⟦Service period⟧".encode_utf16().count() as u32;
+        assert_eq!((d.from, d.to), (from, to));
+        assert_eq!(d.fixes.len(), 1);
+        assert_eq!(d.fixes[0].title, "Select Field");
+        assert!(d.fixes[0].edits.is_empty());
+        assert_eq!(d.fixes[0].action, Some(FixAction::SelectRange { path: "main.typ".into(), from, to }));
     }
 }

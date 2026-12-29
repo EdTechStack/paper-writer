@@ -8,6 +8,16 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ### Added
 
+- Reusable blocks: save a paragraph once and insert it into any project, with
+  fields to fill in later. One **+** button in the document bar opens chapters, figures and the
+  searchable block list; **Insert Block…** and **Save as Block…** sit in the Edit menu and ⌘K.
+  Fields in the editor are highlighted, Tab jumps between them, and the status bar counts empty
+  fields. Blocks are kept on this computer and can be imported on another one.
+- **Blank Typst** template: start a one-page Typst document without a title page or table of contents.
+- Letters that no installed font can print are reported in Typst and LaTeX, with **Use System Fonts**
+  (or **Switch to LuaLaTeX** for pdfLaTeX) and a quiet note in the export sheet.
+- Empty block fields show as **Fill in: …** warnings in the problem list, and exporting a PDF asks
+  before it writes one (**Go to First Field**, **Export Anyway**).
 - New Project asks one question at a time: what you write, title and field, Typst or LaTeX, template, font and parts,
   citation style, and where it is kept. A sample page beside the questions follows every choice, and ⌘↩ creates
   the project from any step once there is a title. For template and fonts it is the whole document, to scroll and zoom.

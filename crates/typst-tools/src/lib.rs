@@ -13,10 +13,12 @@ use std::ops::Range;
 use typst_syntax::{LinkedNode, SyntaxKind, ast};
 
 pub mod diffmark;
+mod placeholders;
 pub mod summarize;
 mod text;
 
-pub use text::{escape_markup, escape_string, plain_text};
+pub use placeholders::{FIELD_NAME_MAX, Placeholder, placeholders};
+pub use text::{escape_markup, escape_markup_blocks, escape_string, plain_text};
 
 /// Replace `range` (bytes, original text) with `text`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -545,8 +547,8 @@ pub fn reorder_includes(main: &str, order: &[&str]) -> Vec<Edit> {
 }
 
 /// Replace the body of the first level-1 heading (keeps label and formatting).
-pub fn rename_first_heading(text: &str, title: &str) -> Vec<Edit> {
-    let Some(h) = headings(text).into_iter().find(|h| h.level == 1) else {
+pub fn rename_first_heading(text: &str, title: &str, level: u8) -> Vec<Edit> {
+    let Some(h) = headings(text).into_iter().find(|h| h.level == level) else {
         return Vec::new();
     };
     let mut new = escape_markup(title.trim());

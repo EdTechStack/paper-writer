@@ -15,13 +15,13 @@ use std::time::Duration;
 use engine_host::PageMeta;
 use sha2::{Digest, Sha256};
 use tw_core::process::{self, ProcessTree};
-use tw_core::project::{BibTool, LatexSpec};
+use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 use crate::dist::Distribution;
 use crate::log::{self, ParsedLog};
 use crate::shadow;
 
-mod fmt;
+pub(crate) mod fmt;
 
 /// Extra passes after the first one (`Rerun to get cross-references right`).
 pub const MAX_RERUNS: u32 = 5;
@@ -498,8 +498,67 @@ fn tex_path(path: &Path) -> String {
 
 /// Write unsaved buffers into `.thesis/build/src/`.
 pub fn prepare_shadow(runner: &Runner, overlays: &BTreeMap<String, String>) -> Result<(), String> {
-    shadow::write_overlays(&runner.shadow_dir, overlays)?;
+    let mut patched = overlays.clone();
+    // pdfLaTeX has no glyphs for ⟦ ⟧ (U+27E6/U+27E7). Print them as [ ] in a
+    // shadow copy of the main file, never in the user's file, and only when a
+    // text file of the project contains a marker. The definitions go on the
+    // same line as \begin{document} (so every source line keeps its number) and
+    // never override a definition the writer already made.
+    if runner.spec.compiler == LatexCompiler::Pdflatex && project_has_field_marker(&runner.root, &patched) {
+        let main =
+            patched.get(&runner.main).cloned().or_else(|| std::fs::read_to_string(runner.root.join(&runner.main)).ok());
+        if let Some(text) = main
+            && let Some(text) = unicode_fields_shadow(&text)
+        {
+            patched.insert(runner.main.clone(), text);
+        }
+    }
+    shadow::write_overlays(&runner.shadow_dir, &patched)?;
     shadow::prepare_output_dirs(&runner.output_dir, &runner.main_text())
+}
+
+/// Does any LaTeX text file of the project (open overlay or disk) contain `⟦`?
+fn project_has_field_marker(root: &Path, overlays: &BTreeMap<String, String>) -> bool {
+    if overlays.values().any(|text| text.contains('⟦')) {
+        return true;
+    }
+    fn walk(dir: &Path, depth: u32) -> bool {
+        if depth > 8 {
+            return false;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "exports" || name == "node_modules" {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                if walk(&entry.path(), depth + 1) {
+                    return true;
+                }
+            } else if kind.is_file() {
+                let ext = entry.path().extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                if matches!(ext.as_str(), "tex" | "typ" | "txt" | "md" | "sty" | "cls")
+                    && std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains('⟦'))
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    walk(root, 0)
+}
+
+/// Shadow copy of a pdfLaTeX main file where `⟦` and `⟧` print as `[` and `]`.
+/// Nothing is added before `\begin{document}` that adds a line or removes one.
+pub fn unicode_fields_shadow(text: &str) -> Option<String> {
+    let at = fmt::begin_document(text)?;
+    let defs = "\\RequirePackage{inputenc}\
+                \\ifcsname u8:\\detokenize{⟦}\\endcsname\\else\\DeclareUnicodeCharacter{27E6}{[}\\fi\
+                \\ifcsname u8:\\detokenize{⟧}\\endcsname\\else\\DeclareUnicodeCharacter{27E7}{]}\\fi";
+    Some(format!("{}{}{}", &text[..at], defs, &text[at..]))
 }
 
 /// `tlmgr install <package>` into the managed distribution.
@@ -724,5 +783,31 @@ mod tests {
         };
         assert!(!keep(&d, false));
         assert!(keep(&d, true));
+    }
+
+    #[test]
+    fn pdflatex_field_markers_print_as_brackets_in_the_shadow_main() {
+        let main = "\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert!(shadow.contains("\\ifcsname u8:\\detokenize{⟦}\\endcsname"));
+        assert!(shadow.contains("\\ifcsname u8:\\detokenize{⟧}\\endcsname"));
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E6}{[}"));
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E7}{]}"));
+        assert_eq!(shadow.lines().count(), main.lines().count(), "no line shifts for errors or SyncTeX");
+        // \begin{document} keeps its own line, with the definitions before it on that line.
+        assert!(shadow.lines().nth(1).unwrap().ends_with("\\begin{document}"));
+        assert!(shadow.lines().nth(1).unwrap().starts_with("\\RequirePackage{inputenc}"));
+        assert_eq!(unicode_fields_shadow("no document environment"), None);
+    }
+
+    #[test]
+    fn unicode_fields_shadow_ignores_a_commented_begin_document() {
+        let main = "% \\begin{document}\n\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert_eq!(shadow.lines().count(), main.lines().count());
+        assert!(shadow.lines().next().unwrap().starts_with("% \\begin{document}"), "comment untouched");
+        let real = shadow.lines().nth(2).unwrap();
+        assert!(real.starts_with("\\RequirePackage{inputenc}"), "defs go on the real begin line: {real}");
+        assert!(real.ends_with("\\begin{document}"));
     }
 }

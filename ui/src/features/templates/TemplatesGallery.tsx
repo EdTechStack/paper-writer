@@ -376,6 +376,7 @@ function MiniTemplatePage(props: { template: TemplateInfo }) {
   const t = () => props.template;
   const layout = () => {
     if (t().id === "latex-blank") return "report";
+    if (t().id === "typst-blank") return "blank";
     if (t().badge === "Imported") return "title";
     if (t().universities.length > 0) return "title";
     if (t().badge === "IEEEtran" || t().id === "ieee-conference") return "ieee";
@@ -439,6 +440,16 @@ function MiniTemplatePage(props: { template: TemplateInfo }) {
               <div class={s.line} style={{ width: "60%" }} />
             </div>
           </div>
+        </div>
+      </Match>
+      <Match when={layout() === "blank"}>
+        <div class={s.miniReport} aria-hidden="true">
+          <div class={s.reportTitle}>{tr("shell.templates.preview.blankTitle")}</div>
+          <div class={s.reportByline}>{tr("shell.templates.preview.reportByline")}</div>
+          <div class={s.gap6} />
+          <div class={s.line} />
+          <div class={s.line} />
+          <div class={s.line} style={{ width: "55%" }} />
         </div>
       </Match>
       <Match when={layout() === "report"}>

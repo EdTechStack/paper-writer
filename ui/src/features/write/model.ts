@@ -18,6 +18,7 @@ import type {
 import { rubberband } from "~/design/motion";
 import { t, tn } from "~/i18n";
 import type { ViewMemo } from "./TypstEditor";
+import { warningSummary } from "./intel/diagnostics/summary";
 
 // ── File history (‹ › in the document bar, ⌘← / ⌘→, ⌃⌘← / ⌃⌘→) ─────────────
 
@@ -324,14 +325,14 @@ export function compileStatusLabel(s: CompileStatus): string {
   }
 }
 
-/** Second status item: "No errors" / "2 warnings"; hidden while errors are shown on the left (03E). */
+/** Second status item: "No errors" / "2 fields to fill" / "2 warnings · line 9"; hidden while errors show on the left (03E). */
 export function diagnosticsLabel(compile: CompileEvent | null): string | null {
   if (!compile) return null;
-  const warnings = compile.diagnostics.filter((d) => d.severity === "warning").length || compile.warnings;
+  const summary = warningSummary(compile.diagnostics, compile.warnings);
   const errors = compile.diagnostics.some((d) => d.severity === "error") || compile.errors > 0;
-  if (errors) return warnings ? tn("write.status.warnings", warnings) : null;
-  if (!warnings) return t("write.status.noErrors");
-  return tn("write.status.warnings", warnings);
+  if (errors) return summary.total ? tn("write.status.warnings", summary.total) : null;
+  if (!summary.total) return t("write.status.noErrors");
+  return summary.label;
 }
 
 /**
