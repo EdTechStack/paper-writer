@@ -151,7 +151,8 @@ export function citationText(input: CitationInput): string {
   const block = words >= BLOCK_QUOTE_WORDS;
   if (context.syntax === "typst") {
     if (block) return `#quote(attribution: [${cite}], block: true)[${escapeTypst(quote)}]`;
-    return `"${escapeTypst(inlineQuotes(quote))}" ${cite}`;
+    // Inline `#quote` prints the document language's quotation marks but no attribution, so the citation follows it.
+    return `#quote[${escapeTypst(inlineQuotes(quote))}] ${cite}`;
   }
   if (block) {
     // Like Typst's block quote: no quotation marks around the block; marks in the text stay

@@ -209,7 +209,7 @@ describe("insertQuote with a context captured by the picker", () => {
       { view, projectId: "p", context, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
       highlight,
     );
-    expect(view.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel[2]');
+    expect(view.state.doc.toString()).toBe('x #quote[the whole output] @corrigan2024segmentlevel[2]');
     view.destroy();
   });
 
@@ -242,7 +242,7 @@ describe("insertQuote with a context captured by the picker", () => {
       { view, projectId: "p", context, labels, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
       highlight(3),
     );
-    expect(view.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel[11]');
+    expect(view.state.doc.toString()).toBe('x #quote[the whole output] @corrigan2024segmentlevel[11]');
     view.destroy();
 
     const cover = new EditorView({ state: EditorState.create({ doc: "x @cor" }) });
@@ -250,7 +250,7 @@ describe("insertQuote with a context captured by the picker", () => {
       { view: cover, projectId: "p", context, labels, citekey: "corrigan2024segmentlevel", from: 2, to: 6 },
       highlight(0),
     );
-    expect(cover.state.doc.toString()).toBe('x "the whole output" @corrigan2024segmentlevel');
+    expect(cover.state.doc.toString()).toBe('x #quote[the whole output] @corrigan2024segmentlevel');
     cover.destroy();
   });
 });

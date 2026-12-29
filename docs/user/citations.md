@@ -22,7 +22,7 @@ The footer of the picker shows the key hints for the selected row, using the key
 
 LaTeX projects get the command your document actually uses: `\autocite{key}` with biblatex, `\citep{key}` with natbib, and `\cite{key}` with plain BibTeX. Pages are written the way the style expects: biblatex takes the bare number (it adds “p.” or “S.” itself, in the document language), while natbib and plain BibTeX take the labelled or bare page the style asks for, such as `p. 4` / `p. 4–5` in English and `S. 4` in German.
 
-The quote uses `\enquote{…}` when the document loads csquotes; otherwise it uses TeX quotes. A passage of 40 words or more becomes a block quote (`quote` environment in LaTeX, `quote` in Typst). Double quotes inside an inline quote become single ones.
+A short passage stays in your sentence, in quotation marks: `#quote[…]` in Typst; in LaTeX `\enquote{…}` when the document loads csquotes, otherwise TeX quotes. A passage of 40 words or more is set apart as a block quote (`#quote(block: true)[…]` in Typst, the `quote` environment in LaTeX). Double quotes inside an inline quote become single ones.
 
 Typing `@` in LaTeX works the same way: the same library group and key hints appear, with the citation command of the document's bibliography package. In plain BibTeX the picker shows three hints; biblatex and natbib add **⇧↩** for a citation inside the sentence.
 

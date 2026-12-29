@@ -30,7 +30,7 @@ const CTX: CiteContext = {
 };
 
 const SOURCE = "A letter from an office is never only a message.";
-const CITED = `"${SOURCE}" @khan2018[p. 4]`;
+const CITED = `#quote[${SOURCE}] @khan2018[p. 4]`;
 
 const base = (over: Partial<CopiedQuoteInput> = {}): CopiedQuoteInput => ({
   projectId: "p1",
@@ -352,7 +352,7 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
       .at(-1)!
       .click();
     expect(await until(() => view.state.doc.toString().includes("@khan2018book"))).toBe(true);
-    expect(view.state.doc.toString()).toBe(`Khan writes "A letter from an office is never only a message." @khan2018book[p. 4].`);
+    expect(view.state.doc.toString()).toBe(`Khan writes #quote[A letter from an office is never only a message.] @khan2018book[p. 4].`);
     expect(createdKeys).toEqual(["khan2018book"]);
 
     // Same key but another paper in the target: the command disambiguates a new key.
@@ -629,7 +629,7 @@ describe("quote paste in the manuscript (Issue 11 §4)", () => {
     const view = editor("", 0);
     paste(view, 'Khan writes "hello" here.');
     expect(await until(() => view.state.doc.toString().includes("@khan2018"))).toBe(true);
-    expect(view.state.doc.toString()).toBe('"Khan writes \'hello\' here." @khan2018[p. 4]');
+    expect(view.state.doc.toString()).toBe('#quote[Khan writes \'hello\' here.] @khan2018[p. 4]');
 
     // 40 words or more: block quote keeps the double quotes.
     clearCopiedQuote();

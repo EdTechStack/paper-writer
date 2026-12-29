@@ -26,7 +26,7 @@ describe("research format", () => {
       language: "en",
     };
     expect(citationText({ context, keys: ["k"], pages: { from: "1" }, quote: "uses #set and @key" })).toBe(
-      '"uses \\#set and \\@key" @k[p. 1]',
+      '#quote[uses \\#set and \\@key] @k[p. 1]',
     );
   });
 
@@ -82,14 +82,14 @@ describe("citationText (Issue 11 §1)", () => {
     // Typst labelled (APA).
     ["typst en cite", typst("en"), null, null, "@k"],
     ["typst en cite page", typst("en"), page, null, "@k[p. 4]"],
-    ["typst en quote", typst("en"), null, "the whole output", '"the whole output" @k'],
-    ["typst en quote page", typst("en"), page, "the whole output", '"the whole output" @k[p. 4]'],
+    ["typst en quote", typst("en"), null, "the whole output", '#quote[the whole output] @k'],
+    ["typst en quote page", typst("en"), page, "the whole output", '#quote[the whole output] @k[p. 4]'],
     ["typst de cite", typst("de"), null, null, "@k"],
     ["typst de cite page", typst("de"), page, null, "@k[S. 4]"],
-    ["typst de quote page", typst("de"), page, "the whole output", '"the whole output" @k[S. 4]'],
+    ["typst de quote page", typst("de"), page, "the whole output", '#quote[the whole output] @k[S. 4]'],
     // Typst bare (Chicago).
     ["typst bare en cite page", typst("en", "chicago-author-date", "bare"), page, null, "@k[4]"],
-    ["typst bare en quote page", typst("en", "chicago-author-date", "bare"), page, "text", '"text" @k[4]'],
+    ["typst bare en quote page", typst("en", "chicago-author-date", "bare"), page, "text", '#quote[text] @k[4]'],
     ["typst bare de cite page", typst("de", "chicago-author-date", "bare"), page, null, "@k[4]"],
     // biblatex: always a bare page; biblatex adds p. / S. itself.
     ["biblatex en cite", biblatex("en"), null, null, "\\autocite{k}"],
@@ -133,7 +133,7 @@ describe("citationText (Issue 11 §1)", () => {
   it("quotes of 40 words or more become block quotes; inline quotes turn inner double quotes into single", () => {
     const short = "he said \"hi\"";
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, quote: short })).toBe(
-      '"he said \'hi\'" @k[p. 4]',
+      '#quote[he said \'hi\'] @k[p. 4]',
     );
     expect(citationText({ context: biblatex("en"), keys: ["k"], pages: page, quote: short })).toBe(
       "\\enquote{he said 'hi'}~\\autocite[4]{k}",
@@ -160,14 +160,14 @@ describe("citationText (Issue 11 §1)", () => {
     expect(germanBlock).not.toContain('"');
     // German and French double quotes become single marks too; English “…” still works.
     expect(citationText({ context: typst("de"), keys: ["k"], quote: "„Hallo“ und «Welt» und “Hi”" })).toBe(
-      '"‚Hallo‘ und ‹Welt› und ‘Hi’" @k',
+      '#quote[‚Hallo‘ und ‹Welt› und ‘Hi’] @k',
     );
     expect(
       citationText({ context: biblatex("de"), keys: ["k"], pages: page, quote: "„Hallo“ und «Welt» und “Hi”" }),
     ).toBe("\\enquote{‚Hallo‘ und ‹Welt› und ‘Hi’}~\\autocite[4]{k}");
     // One word less stays inline.
     expect(citationText({ context: typst("en"), keys: ["k"], pages: page, quote: words(39) })).toBe(
-      `"${words(39)}" @k[p. 4]`,
+      `#quote[${words(39)}] @k[p. 4]`,
     );
   });
 

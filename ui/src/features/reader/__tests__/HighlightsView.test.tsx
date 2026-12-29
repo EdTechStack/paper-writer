@@ -159,7 +159,7 @@ describe("Highlights view (02B)", () => {
     fireEvent.dragStart(item, { dataTransfer: { setData } });
     expect(setData).toHaveBeenCalledWith(
       "text/plain",
-      '"their answers still cannot be traced to a source" @abernathy2020selecting[2]',
+      '#quote[their answers still cannot be traced to a source] @abernathy2020selecting[2]',
     );
     writeText.mockClear();
     fireEvent.keyDown(item, { key: "c", metaKey: true });

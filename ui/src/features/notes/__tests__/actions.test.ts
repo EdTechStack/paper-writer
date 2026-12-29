@@ -61,7 +61,7 @@ describe("Insert quote from a pasted note quote (Issue 11 §4)", () => {
     const body = "Compare with Lewis.\n\n> “A letter from an office is never only a message.”\n>\n> — @khan2018, p. 4\n";
     await insertQuote(detail(body));
     expect(replaced).toHaveLength(1);
-    expect(replaced[0]!.text).toBe('"A letter from an office is never only a message." @khan2018[p. 4]');
+    expect(replaced[0]!.text).toBe('#quote[A letter from an office is never only a message.] @khan2018[p. 4]');
     expect(replaced[0]!.text).not.toContain("—");
     expect(replaced[0]!.text).not.toContain("Khan 2018");
   });
@@ -97,7 +97,7 @@ describe("Insert quote from a pasted note quote (Issue 11 §4)", () => {
     });
     await insertQuote(detail("> “Quote.”\n>\n> — @khan2018\n"));
     expect(replaced).toHaveLength(1);
-    expect(replaced[0]!.text).toBe('"Quote." @khan2018');
+    expect(replaced[0]!.text).toBe('#quote[Quote.] @khan2018');
     expect(replaced[0]!.text).not.toContain("p.");
   });
 
@@ -130,7 +130,7 @@ describe("Insert quote from a pasted note quote (Issue 11 §4)", () => {
     });
     await insertQuote(detail("> “Quote.”\n>\n> — @khan2018, pp. 4455–4456\n"));
     expect(replaced).toHaveLength(1);
-    expect(replaced[0]!.text).toBe('"Quote." @khan2018[pp. 4455–4456]');
+    expect(replaced[0]!.text).toBe('#quote[Quote.] @khan2018[pp. 4455–4456]');
   });
 
   it("never inserts a key that is not in this project's library", async () => {
