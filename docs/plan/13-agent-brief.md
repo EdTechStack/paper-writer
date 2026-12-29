@@ -68,7 +68,7 @@ time: check that yours is free. Codes `20A` to `20M` are reserved for this issue
 beside a board hold states and exact values.
 
 **Approved by the owner 2026-12-27** (gate 2). File `01M6KMWEXRH83MJCS6E719RBDK`, page `p-C-0`, row at y 23360. Pictures:
-`.context/13/design/<code>.png` and side frames `<code>-notes.png` in the lead worktree `/Users/juliusluckefahr/conductor/workspaces/paper-writer/tel-aviv`.
+`.context/13/design/<code>.png` and side frames `<code>-notes.png` in the lead worktree `tel-aviv`.
 | Code | Board | Code | Board |
 |---|---|---|---|
 | 20A | a3BEM | 20H | a3HB7 |
