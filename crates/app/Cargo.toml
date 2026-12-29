@@ -86,9 +86,9 @@ zstd.workspace = true
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 tempfile.workspace = true
 semver = "1"
-# Font list + validation (same crates the Typst engine uses through typst-kit).
+# Font list + validation (both are also in the Typst engine's tree).
 fontdb = "0.23"
-ttf-parser = "0.25"
+skrifa = "0.42"
 
 [dev-dependencies]
 tempfile.workspace = true

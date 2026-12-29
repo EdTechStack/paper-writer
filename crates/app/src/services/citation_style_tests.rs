@@ -4,6 +4,7 @@
 use super::*;
 use crate::services::frontmatter::set_typography;
 use crate::services::frontmatter::tests::demo;
+use crate::services::latex::tests::install_stand_in_tex;
 use tw_core::citation::StylePlace;
 
 fn read(root: &Path, rel: &str) -> String {
@@ -260,6 +261,7 @@ async fn own_csl_file_is_checked_then_usable() {
 #[tokio::test]
 async fn latex_style_changes_without_touching_pages() {
     let d = demo();
+    install_stand_in_tex(&d.state);
     let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
     let session = d.state.write.get(&d.state, id).unwrap();
     let before_main = session.text("main.tex").await.unwrap().0;
@@ -358,6 +360,7 @@ async fn latex_style_change_and_undo_emit_a_citations_refresh() {
     }
 
     let d = demo();
+    install_stand_in_tex(&d.state);
     let events = Events::default();
     d.state.set_notifier(Arc::new(events.clone()));
     let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
@@ -457,6 +460,7 @@ async fn latex_style_reads_the_old_style_after_the_package_install() {
 #[tokio::test]
 async fn biblatex_without_style_is_numeric_and_undo_removes_the_option() {
     let d = demo();
+    install_stand_in_tex(&d.state);
     let id: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
     let session = d.state.write.get(&d.state, id).unwrap();
     let original = session.text("main.tex").await.unwrap().0;
@@ -572,6 +576,7 @@ async fn latex_thesis_project(
     paths.ensure().unwrap();
     let store = store::Store::open(&paths.db()).unwrap();
     let state = crate::state::AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+    install_stand_in_tex(&state);
     let params = CreateProjectParams {
         title: "Old thesis".into(),
         kind: ProjectKind::MastersThesis,
@@ -637,6 +642,7 @@ async fn changed_style_file_is_never_touched_and_unsafe_style_is_refused() {
         paths.ensure().unwrap();
         let store = store::Store::open(&paths.db()).unwrap();
         let state = crate::state::AppState::new(crate::cli::Cli::default(), paths, store).unwrap();
+        install_stand_in_tex(&state);
         (tmp, state)
     };
     let params = CreateProjectParams {

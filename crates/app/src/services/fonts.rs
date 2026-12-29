@@ -19,7 +19,10 @@ use std::time::UNIX_EPOCH;
 
 use components::ComponentsManager;
 use fontdb::{Database, Source, Stretch, Style as DbStyle};
-use ttf_parser::{Face, Permissions, PlatformId, Style as TtfStyle};
+use skrifa::raw::TableProvider;
+use skrifa::raw::tables::os2::SelectionFlags;
+use skrifa::string::StringId;
+use skrifa::{FontRef, MetadataProvider};
 use tw_core::citation::{CitationKind, styles as citation_styles};
 use tw_core::project::{CreateProjectParams, EngineKind, LatexCompiler, Manifest, code};
 use tw_core::{AppError, AppResult, ProjectId};
@@ -85,11 +88,11 @@ struct FontAxes {
 }
 
 impl FontAxes {
-    fn of(face: &Face) -> Self {
+    fn of(font: &FontRef) -> Self {
         let mut axes = FontAxes::default();
-        for axis in face.variation_axes() {
+        for axis in font.axes().iter() {
             axes.any = true;
-            match &axis.tag.to_bytes() {
+            match &axis.tag().to_be_bytes() {
                 b"wght" => axes.wght = true,
                 b"ital" | b"slnt" => axes.italic = true,
                 _ => {}
@@ -279,18 +282,9 @@ fn scan_db(db: &Database) -> Vec<FaceRecord> {
             Source::File(path) | Source::SharedFile(path, _) => path.clone(),
             Source::Binary(_) => continue,
         };
-        let Some(Some((family, restricted, text, axes))) = db.with_face_data(face.id, |data, index| {
-            let parsed = Face::parse(data, index).ok()?;
-            let family = typst_family_name(&parsed)?;
-            let restricted = parsed.tables().os2.is_some_and(|os2| os2.permissions() == Some(Permissions::Restricted));
-            let text = parsed.glyph_index('A').is_some()
-                && parsed.glyph_index('a').is_some()
-                && parsed.glyph_index('0').is_some();
-            Some((family, restricted, text, FontAxes::of(&parsed)))
-        }) else {
-            continue;
-        };
-        if restricted || !text || excluded_family(&family) {
+        let Some(Some(parsed)) = db.with_face_data(face.id, parse_face) else { continue };
+        let Some(family) = parsed.family else { continue };
+        if parsed.restricted || !parsed.text || excluded_family(&family) {
             continue;
         }
         out.push(FaceRecord {
@@ -300,8 +294,8 @@ fn scan_db(db: &Database) -> Vec<FaceRecord> {
             stretch: face.stretch,
             path,
             index: face.index,
-            variable: axes.variable(),
-            axes,
+            variable: parsed.variable,
+            axes: parsed.axes,
         });
     }
     out
@@ -1365,48 +1359,65 @@ struct ParsedFace {
 }
 
 fn parse_font_bytes(bytes: &[u8]) -> Vec<ParsedFace> {
-    let count = ttf_parser::fonts_in_collection(bytes).unwrap_or(1);
-    let mut out = Vec::new();
-    for index in 0..count {
-        let Ok(face) = Face::parse(bytes, index) else { continue };
-        let restricted = face.tables().os2.is_some_and(|os2| os2.permissions() == Some(Permissions::Restricted));
-        let text =
-            face.glyph_index('A').is_some() && face.glyph_index('a').is_some() && face.glyph_index('0').is_some();
-        let style = match face.style() {
-            TtfStyle::Normal => DbStyle::Normal,
-            TtfStyle::Italic => DbStyle::Italic,
-            TtfStyle::Oblique => DbStyle::Oblique,
-        };
-        let axes = FontAxes::of(&face);
-        out.push(ParsedFace {
-            family: typst_family_name(&face),
-            index,
-            style,
-            weight: face.weight().to_number(),
-            restricted,
-            text,
-            variable: axes.variable(),
-            axes,
-        });
+    let count = FontRef::fonts(bytes).count() as u32;
+    (0..count).filter_map(|index| parse_face(bytes, index)).collect()
+}
+
+/// `None` = not a font Typst could load (it needs `head`, `hhea` and `maxp` too).
+fn parse_face(bytes: &[u8], index: u32) -> Option<ParsedFace> {
+    let font = FontRef::from_index(bytes, index).ok()?;
+    font.head().ok()?;
+    font.hhea().ok()?;
+    font.maxp().ok()?;
+    let os2 = font.os2().ok();
+    let style = match &os2 {
+        Some(os2) if os2.fs_selection().contains(SelectionFlags::ITALIC) => DbStyle::Italic,
+        Some(os2) if os2.version() >= 4 && os2.fs_selection().contains(SelectionFlags::OBLIQUE) => DbStyle::Oblique,
+        _ => DbStyle::Normal,
+    };
+    // Symbol fonts also map letters, to pictures.
+    let charmap = font.charmap();
+    let text = !charmap.is_symbol() && ['A', 'a', '0'].into_iter().all(|c| charmap.map(c).is_some());
+    let axes = FontAxes::of(&font);
+    Some(ParsedFace {
+        family: typst_family_name(&font),
+        index,
+        style,
+        weight: os2.as_ref().map_or(400, |os2| os2.us_weight_class()),
+        restricted: os2.as_ref().is_some_and(|os2| embedding_restricted(os2.version(), os2.fs_type())),
+        text,
+        variable: axes.variable(),
+        axes,
+    })
+}
+
+/// OS/2 `fsType`: may the font not be embedded? Up to version 2 the most permissive
+/// flag counts, from version 3 on exactly one flag is set.
+fn embedding_restricted(version: u16, fs_type: u16) -> bool {
+    match fs_type & 0xF {
+        0 => false,
+        flags if version <= 2 => flags & (4 | 8) == 0,
+        flags => flags == 2,
     }
-    out
 }
 
 // Typst 0.15.1's own family naming (text/font/info.rs + exceptions.rs): it uses
 // name id 1 with style suffixes trimmed, plus a small PostScript-name exception
 // list. A config name must be the name Typst knows, or Typst falls back silently.
-fn typst_find_name(face: &Face, wanted: u16) -> Option<String> {
-    face.names().into_iter().find_map(|entry| {
-        if entry.name_id != wanted {
-            return None;
+fn typst_find_name(font: &FontRef, wanted: StringId) -> Option<String> {
+    let name = font.name().ok()?;
+    let strings = name.string_data();
+    name.name_record().iter().filter(|record| record.name_id() == wanted).find_map(|record| {
+        let start = record.string_offset().to_u32() as usize;
+        let coded = strings.as_bytes().get(start..start + usize::from(record.length()))?;
+        match (record.platform_id(), record.encoding_id()) {
+            (0, _) | (3, 0 | 1) => {
+                let units: Vec<u16> = coded.as_chunks::<2>().0.iter().map(|b| u16::from_be_bytes(*b)).collect();
+                String::from_utf16(&units).ok()
+            }
+            (1, 0) => Some(decode_mac_roman(coded)),
+            _ => None,
         }
-        if let Some(text) = entry.to_string() {
-            return Some(text);
-        }
-        if entry.platform_id == PlatformId::Macintosh && entry.encoding_id == 0 {
-            return Some(decode_mac_roman(entry.name));
-        }
-        None
     })
 }
 
@@ -1426,14 +1437,14 @@ fn decode_mac_roman(coded: &[u8]) -> String {
 }
 
 /// Typst's family name for a face (also used for picked files).
-fn typst_family_name(face: &Face) -> Option<String> {
-    let postscript = typst_find_name(face, ttf_parser::name_id::POST_SCRIPT_NAME);
+fn typst_family_name(font: &FontRef) -> Option<String> {
+    let postscript = typst_find_name(font, StringId::POSTSCRIPT_NAME);
     if let Some(ps) = postscript.as_deref()
         && let Some((_, family)) = TYPST_FAMILY_OVERRIDES.iter().find(|(key, _)| *key == ps)
     {
         return Some((*family).to_string());
     }
-    let family = typst_find_name(face, ttf_parser::name_id::FAMILY)?;
+    let family = typst_find_name(font, StringId::FAMILY_NAME)?;
     Some(typographic_family(&family).to_string())
 }
 
@@ -1867,6 +1878,22 @@ mod tests {
         assert!(cleared.contains("\\twset{body-font-bold}{}"), "{cleared}");
         assert!(!cleared.contains(FONT_BLOCK_START), "{cleared}");
         assert_eq!(cleared, set_latex_font_faces(&cleared, "", &FontFiles::default()), "idempotent");
+    }
+
+    #[test]
+    fn embedding_flags_follow_the_os2_version() {
+        // Version 2 and older: any more permissive flag wins. Later: exactly "restricted".
+        assert!(embedding_restricted(2, 2) && !embedding_restricted(2, 2 | 4) && !embedding_restricted(2, 0));
+        assert!(embedding_restricted(4, 2) && !embedding_restricted(4, 4) && !embedding_restricted(4, 8));
+        assert!(!embedding_restricted(4, 0x100), "the no-subsetting flag is not a ban");
+    }
+
+    #[test]
+    fn a_damaged_font_file_is_refused() {
+        let bytes = std::fs::read(fixture("TWTestFancy-Regular.ttf")).unwrap();
+        assert_eq!(parse_font_bytes(&bytes).len(), 1);
+        assert!(parse_font_bytes(&bytes[..40]).is_empty());
+        assert!(parse_font_bytes(b"not a font").is_empty());
     }
 
     #[test]

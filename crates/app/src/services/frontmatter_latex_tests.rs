@@ -456,6 +456,7 @@ async fn foreign_typography_reads_and_patches_the_preamble() {
 #[tokio::test]
 async fn chicago_biblatex_style_name_maps_to_the_picker_id() {
     let d = project("latex-thesis", Some("master"), ProjectKind::MastersThesis);
+    crate::services::latex::tests::install_stand_in_tex(&d.state);
     let f = set_typography(&d.state, d.id, None, None, Some("chicago-author-date".into())).await.unwrap();
     assert_eq!(f.typography.citation_style, "chicago-author-date");
     let row = f.typography.citation_styles.iter().find(|s| s.id == "chicago-author-date").unwrap();
@@ -463,6 +464,7 @@ async fn chicago_biblatex_style_name_maps_to_the_picker_id() {
     assert_eq!(f.typography.citation_styles.iter().filter(|s| s.id == "chicago-authordate").count(), 0);
 
     let d = seminar();
+    crate::services::latex::tests::install_stand_in_tex(&d.state);
     crate::services::citation_style::set_style(&d.state, d.id, "chicago-author-date").await.unwrap();
     let f = get(&d.state, d.id).await.unwrap();
     assert_eq!(f.typography.citation_style, "chicago-author-date");

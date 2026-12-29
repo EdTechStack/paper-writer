@@ -243,4 +243,4 @@ pub async fn reveal_log(state: &AppState, project_id: ProjectId) -> AppResult<()
 
 #[cfg(test)]
 #[path = "latex_tests.rs"]
-mod tests;
+pub(crate) mod tests;
