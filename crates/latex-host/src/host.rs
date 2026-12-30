@@ -952,18 +952,19 @@ mod tests {
 
     #[test]
     fn shadow_paths_map_back_to_project_files() {
-        let root = Path::new("/project");
+        // A full path as the system writes it: `/project` is not one on Windows.
+        let root = if cfg!(windows) { "C:/project" } else { "/project" };
         let text = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n";
         let overlays = BTreeMap::from([("main.tex".to_string(), text.to_string())]);
         let d = log::LogDiagnostic {
             severity: engine_host::protocol::Severity::Error,
-            file: Some("/project/.thesis/build/src/main.tex".into()),
+            file: Some(format!("{root}/.thesis/build/src/main.tex")),
             line: Some(3),
             message: "Undefined control sequence".into(),
             detail: Vec::new(),
             layout: false,
         };
-        let span = to_diagnostic(root, &overlays, "main.tex", &d).span.expect("span");
+        let span = to_diagnostic(Path::new(root), &overlays, "main.tex", &d).span.expect("span");
         assert_eq!(span.path, "main.tex", "a shadow main maps to the project file");
     }
 

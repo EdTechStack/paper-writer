@@ -18,6 +18,7 @@ use tw_core::{AppError, AppResult, fsutil, names};
 
 use crate::bib::{self, REFS_BIB};
 use crate::citekey::{self, CitekeyInput};
+use crate::import::resolve::is_pdf_file;
 use crate::model::{Attachment, Highlight, PaperFile, ReadingState, pdf_rel_path};
 
 /// Collection dot colors (sidebar): the design's three blues, four muted blues and a
@@ -35,6 +36,13 @@ const BIB_BASE: &str = ".thesis/library/refs.bib.base";
 /// Removed papers wait here for "Undo" (`<token>/papers/*.toml`, `<token>/pdf/*.pdf`).
 const TRASH: &str = ".thesis/library/trash";
 
+// Test-only pause after the PDF was stored and inspected, before the paper is updated.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static AFTER_PDF_STORED: std::cell::RefCell<Option<Box<dyn Fn()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 pub struct LibraryService {
     root: PathBuf,
 }
@@ -49,6 +57,15 @@ pub enum Added {
     Duplicate {
         citekey: String,
     },
+}
+
+/// Outcome of [`LibraryService::add_pdf_to_paper`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PdfJoin {
+    /// The paper had no PDF; this file is now its primary PDF.
+    Added { sha: String },
+    /// The paper already has a PDF; nothing was replaced.
+    AlreadyHasPdf,
 }
 
 /// Outcome of [`LibraryService::sync_bib`].
@@ -218,6 +235,49 @@ impl LibraryService {
         paper.schema = crate::model::PAPER_SCHEMA;
         self.save(&paper)?;
         Ok(Added::Added { citekey: paper.citekey })
+    }
+
+    /// Add a PDF to an existing paper that has none. A paper that already has a PDF
+    /// keeps it (nothing is replaced). `file_name` is shown in the reader only and
+    /// defaults to the file's own name; `source_url` records where it came from.
+    pub fn add_pdf_to_paper(
+        &self,
+        citekey: &str,
+        pdf: &Path,
+        source_url: Option<String>,
+        file_name: Option<String>,
+    ) -> AppResult<PdfJoin> {
+        if !is_pdf_file(pdf) {
+            return Err(AppError::invalid("This file is not a PDF."));
+        }
+        // Hash, copy and inspect the PDF first; the paper is only read and saved inside
+        // `update` so edits made while the file is being stored are kept.
+        let sha = self.store_pdf(pdf)?;
+        let pages = pdf::PdfEngine::global().info(&self.pdf_path(&sha)).map(|i| i.page_count).unwrap_or(0);
+        #[cfg(test)]
+        AFTER_PDF_STORED.with(|hook| {
+            if let Some(hook) = hook.borrow().as_ref() {
+                hook();
+            }
+        });
+        let file_name = file_name.filter(|n| !n.trim().is_empty()).or_else(|| Some(file_name_of(pdf)));
+        let mut join = PdfJoin::AlreadyHasPdf;
+        self.update(citekey, |paper| {
+            if paper.primary_pdf().is_some() {
+                return Ok(());
+            }
+            paper.attachments.push(Attachment {
+                sha: sha.clone(),
+                pages,
+                primary: true,
+                source_url: source_url.clone(),
+                file_name: file_name.clone(),
+                ..Default::default()
+            });
+            join = PdfJoin::Added { sha: sha.clone() };
+            Ok(())
+        })?;
+        Ok(join)
     }
 
     /// Existing paper with this DOI / arXiv id / PDF sha16, if any (dedupe before resolving).

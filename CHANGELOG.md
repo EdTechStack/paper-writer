@@ -8,6 +8,9 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ### Added
 
+- Save papers from your browser: a browser extension for Chrome, Edge and Search (macOS) saves the
+  paper you are looking at with its PDF and BibTeX, with setup in three steps. It reads the page
+  only while its panel is open and hands papers only to the app on this computer.
 - Reusable blocks: save a paragraph once and insert it into any project, with
   fields to fill in later. One **+** button in the document bar opens chapters, figures and the
   searchable block list; **Insert Block…** and **Save as Block…** sit in the Edit menu and ⌘K.

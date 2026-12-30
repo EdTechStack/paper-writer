@@ -13,6 +13,7 @@ import { Create, Import, Plus, SearchLarge, SelectMode } from "~/design/icons";
 import { flip, markZoomSource, move, setInstant } from "~/design/motion";
 import { call, commands, type LibraryFilter, type SearchScope } from "~/ipc/client";
 import { subscribeFileDrops } from "~/features/folder/dragDrop";
+import { BrowserLink } from "~/features/browser/BrowserLink";
 import { isTextTarget, registerAction } from "~/shell/actions";
 import type { Route } from "~/shell/router";
 import { openPaper as openInReader, openPapers } from "~/features/reader";
@@ -684,6 +685,7 @@ function EmptyLibrary(props: { projectId: string; dropping: boolean }) {
           <button type="button" class={s.emptyLink} onClick={() => openZoteroImport(props.projectId)}>
             {t("research.importFromZotero")}
           </button>
+          <BrowserLink variant="empty" />
         </div>
       </div>
     </section>

@@ -12,6 +12,7 @@ import { errorText, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
 import e from "./Editor.module.css";
+import { BrowserSection } from "~/features/browser/BrowserSection";
 import { LibrarySections } from "./Library";
 
 /** Mirrors `CitationSettings::default()` (crates/core/src/settings.rs). */
@@ -50,6 +51,7 @@ export function CitationsPane() {
 
   return (
     <>
+      <BrowserSection />
       <SSection title={t("shell.settings.citations.citeKeysSection")}>
         <SRow
           title={t("shell.settings.citations.pattern")}

@@ -830,12 +830,14 @@ mod tests {
 
     #[test]
     fn absolute_opened_files_are_tracked_for_missing_characters() {
-        let log = "This is LuaHBTeX\n\
-                   (/tmp/proj/.thesis/build/src/chapters/one.tex)\n\
-                   Missing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n";
-        let p = parse(log);
+        // A full path as the system writes it: `/tmp` is not one on Windows.
+        let chapter = format!("{}/proj/.thesis/build/src/chapters/one.tex", if cfg!(windows) { "C:" } else { "/tmp" });
+        let log = format!(
+            "This is LuaHBTeX\n({chapter})\nMissing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n"
+        );
+        let p = parse(&log);
         let w = p.diagnostics.iter().find(|d| d.message.starts_with("Missing letters")).expect("warning");
-        assert_eq!(w.file.as_deref(), Some("/tmp/proj/.thesis/build/src/chapters/one.tex"));
+        assert_eq!(w.file.as_deref(), Some(chapter.as_str()));
         // System class files are absolute too and must not steal the location.
         let log = "(./main.tex\n\
                    (/usr/share/texlive/article.cls\n\

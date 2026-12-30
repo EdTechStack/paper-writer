@@ -10,6 +10,19 @@
 .stage {
   padding-bottom: 44px;
 }
+/* 21F: four cards + browser card still leave the progress dots on a 930 window. */
+.compact {
+  padding-bottom: 0;
+}
+.compact .titleBlock {
+  padding-top: 20px;
+}
+.compact .content {
+  padding-top: 28px;
+}
+.compact .actions {
+  padding-top: 24px;
+}
 .stageHero {
   padding-top: 16px;
 }

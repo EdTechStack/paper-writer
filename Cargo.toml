@@ -16,6 +16,7 @@ publish = false
 # internal
 tw-core = { path = "crates/core" }
 store = { path = "crates/store" }
+browser = { path = "crates/browser" }
 components = { path = "crates/components" }
 engine-protocol = { path = "crates/engine-protocol" }
 engine-host = { path = "crates/engine-host" }

@@ -1,0 +1,548 @@
+/* 21D/21E drawn pictures: 240×150, HTML/CSS/SVG from the tokens. */
+.picture {
+  position: relative;
+  flex-shrink: 0;
+  width: 240px;
+  height: 150px;
+  overflow: clip;
+  border-radius: 12px;
+  background: var(--c-canvas);
+  box-sizing: border-box;
+}
+.window {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  width: 208px;
+  height: 132px;
+  border-radius: 9px;
+  background: var(--c-bg);
+  box-shadow: 0 0 0 0.5px var(--c-hairline), 0 4px 12px var(--c-shadow-soft);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.titlebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 208px;
+  height: 18px;
+  border-radius: 9px 9px 0 0;
+  background: var(--c-track);
+}
+.dot {
+  position: absolute;
+  top: 6.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.dotClose {
+  left: 7px;
+  background: var(--c-traffic-close);
+}
+.dotMin {
+  left: 16px;
+  background: var(--c-traffic-min);
+}
+.dotMax {
+  left: 25px;
+  background: var(--c-traffic-max);
+}
+.tab {
+  position: absolute;
+  top: 5px;
+  left: 38px;
+  width: 52px;
+  height: 13px;
+  border-radius: 5px 5px 0 0;
+  background: var(--c-bg);
+}
+.windowTitle {
+  position: absolute;
+  top: 3px;
+  left: 76px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: pre;
+}
+
+/* Grey text lines in the miniature windows. */
+.line {
+  position: absolute;
+  display: block;
+  height: 5px;
+  border-radius: 2.5px;
+  background: var(--c-separator);
+}
+.h7 {
+  height: 7px;
+  border-radius: 3.5px;
+}
+.w110 { width: 110px; }
+.w160 { width: 160px; }
+.w140 { width: 140px; }
+.w150 { width: 150px; }
+.w40 { width: 40px; }
+.w46 { width: 46px; }
+.w36 { width: 36px; }
+.w60 { width: 60px; }
+.w108 { width: 108px; }
+.w90 { width: 90px; }
+.w100 { width: 100px; }
+.w30 { width: 30px; }
+.w42 { width: 42px; }
+.w48 { width: 48px; }
+
+/* Address picture (Chrome / Edge step 1). */
+.pillField {
+  position: absolute;
+  top: 30px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  width: 184px;
+  height: 22px;
+  padding-left: 11px;
+  border-radius: 11px;
+  background: var(--c-field);
+  box-sizing: border-box;
+}
+.addressText {
+  color: var(--c-text);
+  font-family: var(--f-code);
+  font-size: 9.5px;
+  line-height: 13px;
+  white-space: pre;
+}
+.addressHighlight {
+  position: absolute;
+  top: 30px;
+  left: 12px;
+  width: 184px;
+  height: 22px;
+  border: 2px solid var(--c-accent);
+  border-radius: 11px;
+  box-shadow: 0 0 0 3px var(--c-accent-ring-soft);
+  box-sizing: border-box;
+}
+.px32 { left: 16px; }
+.py88 { top: 70px; }
+.py104 { top: 86px; }
+.py116 { top: 98px; }
+.py128 { top: 110px; }
+
+/* Shared labels / toggle. */
+.labelBold {
+  position: absolute;
+  top: 24px;
+  left: 12px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: pre;
+}
+.toggle {
+  position: absolute;
+  display: block;
+  width: 20px;
+  height: 11px;
+  border-radius: 5.5px;
+  background: var(--c-accent);
+}
+.knob {
+  position: absolute;
+  top: 1.5px;
+  left: 10.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-bg);
+}
+.toggleSmall {
+  width: 20px;
+  height: 10.67px;
+  border-radius: 5.33px;
+}
+.toggleSmall .knob {
+  top: 1.33px;
+  left: 9.33px;
+  width: 8px;
+  height: 8px;
+}
+.toggleRight {
+  top: 25.5px;
+  left: 180px;
+}
+.highlight {
+  position: absolute;
+  border: 2px solid var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-ring-soft);
+  box-sizing: border-box;
+}
+
+/* Chrome step 2: Developer mode at the top right. */
+.labelDevRight {
+  position: absolute;
+  top: 25px;
+  left: 114px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 8.5px;
+  line-height: 11px;
+  white-space: pre;
+}
+.hlDevRight {
+  top: 20px;
+  left: 109px;
+  width: 96px;
+  height: 22px;
+  border-radius: 8px;
+}
+.extCard {
+  position: absolute;
+  top: 52px;
+  display: block;
+  width: 57px;
+  height: 56px;
+  border: 1px solid var(--c-separator);
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+.card1 { left: 12px; }
+.card2 { left: 75px; }
+.card3 { left: 138px; }
+.extCard i {
+  position: absolute;
+  left: 7px;
+  display: block;
+  border-radius: 2.5px;
+  background: var(--c-separator);
+}
+.extCard .lineStrong {
+  top: 10px;
+  width: 28px;
+  height: 5px;
+}
+.extCard .lineMid {
+  top: 22px;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+}
+.extCard .lineSoft {
+  top: 31px;
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+/* Edge step 2: Developer mode at the left, at the bottom. */
+.edgeSidebar {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  display: block;
+  width: 124px;
+  height: 114px;
+  background: var(--c-canvas);
+}
+.edgeSidebarTitle {
+  position: absolute;
+  top: 24px;
+  left: 8px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 10px;
+  line-height: 13px;
+  white-space: pre;
+}
+.exLine1 {
+  top: 44px;
+  left: 8px;
+  width: 60px;
+  height: 5.33px;
+}
+.exLine2 {
+  top: 56px;
+  left: 8px;
+  width: 48px;
+  height: 5.33px;
+}
+.labelDevLeft {
+  position: absolute;
+  top: 100.67px;
+  left: 10px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 10px;
+  line-height: 13px;
+  white-space: pre;
+}
+.toggleLeft {
+  top: 100.67px;
+  left: 96px;
+}
+.hlDevLeft {
+  top: 94px;
+  left: 4px;
+  width: 116px;
+  height: 25.33px;
+  border-radius: 8px;
+}
+.edgeCard1,
+.edgeCard2 {
+  top: 26px;
+  left: 130.67px;
+  width: 70px;
+  height: 44px;
+  border-radius: 6.67px;
+  border-width: 1px;
+}
+.edgeCard2 {
+  top: 78px;
+}
+.edgeCard1 i,
+.edgeCard2 i {
+  left: 8px;
+}
+.edgeCard1 .lineStrong,
+.edgeCard2 .lineStrong {
+  top: 9.33px;
+  width: 36px;
+  height: 5.33px;
+}
+.edgeCard1 .lineMid,
+.edgeCard2 .lineMid {
+  top: 21.33px;
+  width: 52px;
+  height: 4px;
+}
+.edgeCard1 .lineSoft,
+.edgeCard2 .lineSoft {
+  top: 30px;
+  width: 44px;
+  height: 4px;
+}
+
+/* Drag picture (Chrome / Edge step 3). */
+.dropZone {
+  position: absolute;
+  top: 44px;
+  left: 12px;
+  width: 184px;
+  height: 76px;
+  border: 1.5px dashed var(--c-accent-tint-1);
+  border-radius: 9px;
+  background: var(--c-accent-soft);
+  box-sizing: border-box;
+}
+.folderDrag {
+  position: absolute;
+  top: 14px;
+  left: 72px;
+}
+.pointerDrag {
+  position: absolute;
+  top: 36px;
+  left: 104px;
+  width: 13px;
+  height: 17px;
+}
+.dropLabel {
+  position: absolute;
+  top: 56px;
+  left: 64px;
+  color: var(--c-accent-text);
+  font-family: var(--f-ui);
+  font-size: 8.5px;
+  font-weight: 600;
+  line-height: 11px;
+  white-space: pre;
+}
+
+/* Search step 1: Settings › Extensions. */
+.searchSidebar {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  display: block;
+  width: 70px;
+  height: 114px;
+  background: var(--c-canvas);
+}
+.spx26 { left: 10px; }
+.spy48 { top: 30px; }
+.spy62 { top: 44px; }
+.spy100 { top: 82px; }
+.spx100 { left: 84px; }
+.spy50 { top: 32px; }
+.spy68 { top: 50px; }
+.spy80 { top: 62px; }
+.spy92 { top: 74px; }
+.searchSelected {
+  position: absolute;
+  top: 56.5px;
+  left: 11px;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: pre;
+}
+.hlSearchSelected {
+  top: 54px;
+  left: 6px;
+  width: 58px;
+  height: 17px;
+  border-radius: 5px;
+}
+
+/* Search step 2: Load Unpacked. */
+.loadButton {
+  position: absolute;
+  top: 22px;
+  left: 121px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 75px;
+  height: 19px;
+  border-radius: 9.5px;
+  background: var(--c-bg);
+  box-shadow: 0 0 0 0.5px var(--c-hairline);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 8.5px;
+  line-height: 11px;
+  white-space: pre;
+}
+.hlLoadUnpacked {
+  top: 22px;
+  left: 121px;
+  width: 75px;
+  height: 19px;
+  border-radius: 10px;
+}
+.pointerLoad {
+  top: 34px;
+  left: 180px;
+  width: 13px;
+  height: 17px;
+}
+.listRow {
+  position: absolute;
+  left: 12px;
+  display: block;
+  width: 184px;
+  height: 17px;
+  border: 1px solid var(--c-separator);
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+.listRow .line {
+  top: 5px;
+  left: 7px;
+  width: 50px;
+  border-radius: 2.5px;
+}
+.lr1 { top: 52px; }
+.lr2 { top: 74px; }
+.lr3 { top: 96px; }
+.pointer {
+  position: absolute;
+  display: block;
+  width: 13px;
+  height: 17px;
+}
+
+/* Search step 3: choose the folder. */
+.fileWindow {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 208px;
+  height: 134px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--c-bg);
+  box-shadow: 0 0 0 0.5px var(--c-hairline), 0 8px 20px var(--c-shadow-soft);
+  box-sizing: border-box;
+}
+.fileSidebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 62px;
+  height: 134px;
+  border-top-left-radius: 10px;
+  background: var(--c-sidebar);
+}
+.fpx25 { left: 9px; }
+.fpy32 { top: 16px; }
+.fpy46 { top: 30px; }
+.fpy60 { top: 44px; }
+.fileSelected {
+  position: absolute;
+  top: 10px;
+  left: 70px;
+  width: 130px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--c-accent);
+}
+.fileFolder1 {
+  position: absolute;
+  top: 14px;
+  left: 75px;
+}
+.fileFolder2 {
+  position: absolute;
+  top: 38px;
+  left: 75px;
+}
+.fileFolder3 {
+  position: absolute;
+  top: 56px;
+  left: 75px;
+}
+.fileSelectedText {
+  position: absolute;
+  top: 14.5px;
+  left: 94px;
+  color: var(--c-bg);
+  font-family: var(--f-ui);
+  font-size: 8.5px;
+  line-height: 11px;
+  white-space: pre;
+}
+.fpx112 { left: 96px; }
+.fpy57 { top: 41px; }
+.fpy75 { top: 59px; }
+.loadExtButton {
+  position: absolute;
+  top: 82px;
+  left: 116px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 19px;
+  border-radius: 9.5px;
+  background: var(--c-accent);
+  color: var(--c-bg);
+  font-family: var(--f-ui);
+  font-size: 8.5px;
+  line-height: 11px;
+  white-space: pre;
+}
+.pointerLoadExt {
+  top: 94px;
+  left: 178px;
+  width: 13px;
+  height: 17px;
+}

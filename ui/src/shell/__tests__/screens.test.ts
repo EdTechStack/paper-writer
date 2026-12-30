@@ -24,6 +24,7 @@ import "~/features/launch";
 import "~/features/projects";
 import "~/features/recovery";
 import "~/features/frontmatter";
+import "~/features/browser/screens";
 import "~/features/library/screens";
 import "~/features/history/screens";
 import "~/features/citations";

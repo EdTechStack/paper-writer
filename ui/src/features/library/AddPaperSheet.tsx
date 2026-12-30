@@ -16,6 +16,7 @@ import { projectLabel } from "./Cells";
 import { ChevronSmall, FileCheck, FoundCheck, PencilSmall } from "./icons";
 import { splitScheme } from "./model";
 import { addPaper, closeAddPaper, openZoteroImport } from "./requests";
+import { BrowserLink } from "~/features/browser/BrowserLink";
 import { addBatch, bumpTick, collections, loadCollections, markFresh, navProjectId, refreshNav } from "./store";
 import s from "./AddPaperSheet.module.css";
 
@@ -455,6 +456,7 @@ export function AddPaperSheet() {
           {t("research.addPaper")}
         </Button>
       </div>
+      <BrowserLink variant="sheet" />
 
       <MenuPopover
         open={menu() === "collection"}

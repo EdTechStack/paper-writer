@@ -13,6 +13,7 @@ use crate::model::{HighlightColor, HighlightKind, PaperFile};
 
 pub mod arxiv;
 pub mod bibtex_file;
+pub mod browser;
 pub mod crossref;
 pub mod http;
 pub mod meta;

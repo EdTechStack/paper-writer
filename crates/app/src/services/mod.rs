@@ -6,6 +6,8 @@
 pub mod adopt;
 pub mod backup;
 pub mod blocks;
+pub mod browser_connect;
+pub mod browser_inbox;
 pub mod citation_context;
 pub mod citation_style;
 pub mod diagnostics;

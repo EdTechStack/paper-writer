@@ -5,6 +5,7 @@ import { installErrorReporting } from "./features/recovery/reportErrors";
 import "./design/tokens.css";
 import "./design/typography.css";
 import "./design/base.css";
+import "~/features/browser/showPaper";
 import { App } from "./shell/App";
 import { afterFirstPaint, featuresReady } from "./shell/startup";
 import { notesWindowParams } from "./features/notes/window";

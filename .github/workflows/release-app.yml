@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
-          ./ui/node_modules/.bin/tauri build --target ${{ matrix.target }} --bundles app,dmg
+          bash scripts/tauri-build.sh --target ${{ matrix.target }} --bundles app,dmg
 
       - name: Check ad-hoc signatures (app and PDFium dylib)
         run: |
@@ -90,6 +90,7 @@ jobs:
           target_dir="${CARGO_TARGET_DIR:-target}"
           bundles="$target_dir/${{ matrix.target }}/release/bundle"
           app="$(find "$bundles/macos" -maxdepth 1 -name '*.app' -print -quit)"
+          bash scripts/check-mac-app.sh "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           dylib="$app/Contents/Frameworks/libpdfium.dylib"
           test -f "$dylib"
@@ -183,7 +184,8 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] || { echo "::error::TAURI_SIGNING_PRIVATE_KEY missing (owner-setup step 4)"; exit 1; }
-          ./ui/node_modules/.bin/tauri build --bundles nsis
+          bash scripts/tauri-build.sh --bundles nsis
+          test -f target/release/extension/manifest.json || { echo "::error::browser extension missing from the Windows build"; exit 1; }
 
       # Code signing by SignPath Foundation (docs/plan/08-launch-checklist.md).
       # Skipped until the organization id is set; the installer is unsigned then.

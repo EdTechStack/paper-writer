@@ -106,6 +106,10 @@ pub struct AppState {
     pub updater: Arc<crate::services::updater::UpdaterService>,
     /// Issue 11: New Project live preview (warm engine + scratch folder).
     pub new_project_preview: Arc<crate::services::new_project_preview::PreviewState>,
+    /// Issue 14: browser connections (the `seen/` watcher).
+    pub browser: Arc<crate::services::browser_connect::BrowserService>,
+    /// Issue 14: papers handed over by the browser helper.
+    pub browser_inbox: Arc<crate::services::browser_inbox::BrowserInbox>,
     notifier: OnceLock<Arc<dyn Notifier>>,
 }
 
@@ -178,6 +182,8 @@ impl AppState {
             vcs,
             updater,
             new_project_preview,
+            browser: Arc::default(),
+            browser_inbox: Arc::default(),
             notifier: OnceLock::new(),
         })
     }
@@ -226,6 +232,7 @@ impl AppState {
     /// Registry changed: drop caches and tell the UI to refetch `projects_list`.
     pub fn projects_changed(&self) {
         *self.palette_projects.write().expect("palette lock") = None;
+        crate::services::browser_inbox::sync_facts(self);
         self.notifier().projects_changed();
     }
 

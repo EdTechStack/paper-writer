@@ -7,7 +7,7 @@ import { KEY_LABELS } from "~/shell/shortcuts";
  * matched through a highlight (01E) grow and are measured.
  */
 import { createVirtualizer } from "@tanstack/solid-virtual";
-import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { cx } from "~/components";
 import { CheckBold } from "~/design/icons";
 import { flip, insertRow, toggleLane } from "~/design/motion";
@@ -22,6 +22,8 @@ import { call, commands } from "~/ipc/client";
 import s from "./PaperList.module.css";
 
 type Item = { kind: "pending"; p: PendingImport } | { kind: "paper"; row: AllPapersRow; key: string } | { kind: "footer" };
+
+type Slot = { index: number; start: number };
 
 export type PaperListProps = {
   lib: Library;
@@ -97,6 +99,9 @@ export function PaperList(props: PaperListProps) {
     overscan: 8,
     initialRect: { width: 880, height: 760 },
   });
+
+  const slots = createMemo(() => new Map<string | number | bigint, Slot>(virtualizer.getVirtualItems().map((vi) => [vi.key, { index: vi.index, start: vi.start }])));
+  const slotKeys = () => [...slots().keys()];
 
   /** Keep the focused row in view (arrow keys). */
   createEffect(
@@ -196,16 +201,19 @@ export function PaperList(props: PaperListProps) {
         aria-label={lib.across() ? t("library.allPapersTable") : t("library.table")}
       >
         <div class={s.spacer} role="presentation" style={{ height: `${virtualizer.getTotalSize()}px` }}>
-          <For each={virtualizer.getVirtualItems()}>
-            {(vi) => {
-              const item = () => items()[vi.index];
+          {/* One element per paper, not per position: a reused element keeps being measured for
+              the paper it had before, and the rows end up on top of each other. */}
+          <For each={slotKeys()}>
+            {(key) => {
+              const vi = createMemo<Slot>((prev) => slots().get(key) ?? prev, slots().get(key)!);
+              const item = () => items()[vi().index];
               return (
                 <div
                   role="presentation"
                   class={s.slot}
-                  data-index={vi.index}
+                  data-index={vi().index}
                   ref={(el) => queueMicrotask(() => el.isConnected && virtualizer.measureElement(el))}
-                  style={{ transform: `translateY(${vi.start}px)` }}
+                  style={{ transform: `translateY(${vi().start}px)` }}
                 >
                   <Show when={item()}>
                     {(it) => (

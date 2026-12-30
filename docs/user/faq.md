@@ -30,8 +30,9 @@ back online.
 **What leaves my computer?**
 Only what you choose: the projects you back up to GitHub, the metadata lookups and paper downloads
 you start, component and update downloads, and Typst packages needed by a compile. There is no
-telemetry and no crash upload. Files local to a project stay in `~/Thesis`; the index and logs are
-described in [Troubleshooting](troubleshooting.md).
+telemetry and no crash upload. The browser extension reads a page only while its panel is open and
+hands papers only to the Paper Writer app on this computer. Files local to a project stay in
+`~/Thesis`; the index and logs are described in [Troubleshooting](troubleshooting.md).
 
 **Where are my projects?**
 In `~/Thesis` by default. Each project is a folder with plain files and a local git repository.

@@ -12,6 +12,7 @@ path = "seed.rs"
 
 [dependencies]
 tw-core.workspace = true
+browser.workspace = true
 store.workspace = true
 vcs.workspace = true
 github.workspace = true

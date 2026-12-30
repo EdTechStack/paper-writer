@@ -5,6 +5,7 @@ pub mod about;
 pub mod adopt;
 pub mod app;
 pub mod blocks;
+pub mod browser;
 pub mod citations;
 pub mod components;
 pub mod diff;

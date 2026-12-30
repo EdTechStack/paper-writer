@@ -582,6 +582,17 @@ export const commands = {
 	/**  Retry offline/failed items now. */
 	importRetry: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("import_retry", { projectId })),
 	importCancel: (batchId: string) => typedError<null, AppError>(__TAURI_INVOKE("import_cancel", { batchId })),
+	/**  Installed browsers and whether they are connected. */
+	browserConnections: () => typedError<BrowserConnections, AppError>(__TAURI_INVOKE("browser_connections")),
+	/**  Write the browser's registration and the extension folder (nothing is written before this). */
+	browserConnect: (browser: BrowserId) => typedError<BrowserConnection, AppError>(__TAURI_INVOKE("browser_connect", { browser })),
+	browserDisconnect: (browser: BrowserId) => typedError<BrowserConnection, AppError>(__TAURI_INVOKE("browser_disconnect", { browser })),
+	/**  Step 1: copy the address of the extensions page (browsers don't let other apps open it). */
+	browserCopyAddress: (browser: BrowserId) => typedError<null, AppError>(__TAURI_INVOKE("browser_copy_address", { browser })),
+	/**  Step 3: show the extension folder, selected, in the file manager. */
+	browserShowFolder: (browser: BrowserId) => typedError<null, AppError>(__TAURI_INVOKE("browser_show_folder", { browser })),
+	/**  "Try it with this paper": open an arXiv page in that browser. */
+	browserTry: (browser: BrowserId) => typedError<null, AppError>(__TAURI_INVOKE("browser_try", { browser })),
 	/**  List (07A/07B/03B); `project_id: None` = All Notes (00H). */
 	notesList: (projectId: string | null, query: NotesQuery) => typedError<NotesPage, AppError>(__TAURI_INVOKE("notes_list", { projectId, query })),
 	noteGet: (projectId: string, id: string) => typedError<NoteDetail, AppError>(__TAURI_INVOKE("note_get", { projectId, id })),
@@ -683,6 +694,8 @@ export const commands = {
 /** Events */
 export const events = {
 	blocksChanged: makeEvent<BlocksChanged, BlocksChanged>("blocks://changed"),
+	browserChanged: makeEvent<BrowserChanged, BrowserChanged>("browser://changed"),
+	browserShowPaper: makeEvent<BrowserShowPaper, BrowserShowPaper>("browser://show-paper"),
 	componentsChanged: makeEvent<ComponentsChanged, ComponentsChanged>("components://changed"),
 	docExternal: makeEvent<DocExternal, DocExternal>("doc://external"),
 	docPatched: makeEvent<DocPatched, DocPatched>("doc://patched"),
@@ -1119,6 +1132,44 @@ export type BootstrapCache = {
 	/**  Sidebar counts, collections, outline and first chapter pages of the last project. */
 	nav: CachedNav | null,
 };
+
+/**  A browser was connected, removed, or its extension said hello. */
+export type BrowserChanged = BrowserConnections;
+
+export type BrowserConnection = {
+	id: BrowserId,
+	/**  "Chrome", "Edge", "Search". */
+	name: string,
+	state: BrowserState,
+	/**  RFC 3339 time of the extension's last sign of life. */
+	last_seen: string | null,
+	/**  `chrome://extensions`; `None` where the page has no address (Search). */
+	extensions_address: string | null,
+	/**  Name of the folder to drag ("Paper Writer for Chrome"). */
+	folder_name: string,
+};
+
+export type BrowserConnections = {
+	/**  The app runs from the disk image: "Move Paper Writer to Applications first". */
+	move_app_first: boolean,
+	/**  Installed browsers we support, in a fixed order. */
+	browsers: BrowserConnection[],
+};
+
+export type BrowserId = "chrome" | "edge" | "search";
+
+/**  "Show in Paper Writer" in the browser's panel: open this paper in the Library. */
+export type BrowserShowPaper = {
+	project_id: string,
+	/**  `None`: only bring the project's Library to the front. */
+	citekey: string | null,
+};
+
+export type BrowserState = "not-connected" | 
+/**  Set up in the app; the extension has not said hello yet. */
+"waiting" | "connected" | 
+/**  It said hello before, but not for a long time. */
+"silent";
 
 export type CachedChapter = {
 	number: number,

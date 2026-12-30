@@ -6,8 +6,9 @@
 #   scripts/linux.sh bash                       # look around (needs a terminal)
 #
 # The checkout is mounted at its own path. Everything built on Linux stays out of it: the target
-# folder, vendor/, components/dist, ui/node_modules and ui/dist are Docker volumes of this checkout,
-# so Mac and Linux builds never overwrite each other. Files the box must hand over go to `.context/`.
+# folder, vendor/, components/dist, ui/node_modules, ui/dist and the extension's node_modules and
+# dist are Docker volumes of this checkout, so Mac and Linux builds never overwrite each other.
+# Files the box must hand over go to `.context/`.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image=paper-writer-linux
@@ -19,7 +20,7 @@ args=(--rm --init -w "$root" -v "$root:$root" -v "$common:$common:ro"
   -v "$name-target:/target" -v tw-linux-cargo:/cargo -v tw-linux-pnpm:/pnpm
   -e "CARGO_BUILD_JOBS=${TW_LINUX_JOBS:-4}")
 own=(/target /cargo /pnpm)
-for dir in vendor components/dist ui/node_modules ui/dist; do
+for dir in vendor components/dist ui/node_modules ui/dist extension/node_modules extension/dist; do
   mkdir -p "$root/$dir"
   args+=(-v "$name-${dir//\//-}:$root/$dir")
   own+=("$root/$dir")

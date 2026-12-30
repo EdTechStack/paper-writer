@@ -31,6 +31,7 @@ export const docsNav: DocsNavGroup[] = [
       { slug: "library-and-reader", title: "Library and reader" },
       { slug: "notes-and-highlights", title: "Notes and highlights" },
       { slug: "zotero", title: "Importing from Zotero" },
+      { slug: "browser", title: "Save papers from your browser" },
     ],
   },
   {

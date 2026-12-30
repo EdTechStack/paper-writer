@@ -42,11 +42,11 @@ only what is left.
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
 | W1 | How is it installed? | **Without the store.** The app brings the extension along and guides the user: switch on Chrome's "Developer mode", drag the folder in. | Free and without waiting for Google. The price: about a minute instead of two clicks, Developer mode must stay on, and managed computers may forbid it. The store can be added later without changing the extension (§5). |
-| W2 | What does a click do? | **Save at once**, then show the result with Undo. | "Very easy to use". Alternative: show first, then a Save button: one click more for every paper. |
+| W2 | What does a click do? | **Save at once**, then show the result with Undo. While the panel stays open it follows the page by itself, but only shows what it found: saving takes the icon or "Save this paper". | Confirmed 2026-12-27. |
 | W3 | Which project? | **The one opened last in the app**, always visible in the panel and changeable there. | Papers belong to a project; there is no shared library. Alternative: ask every time. |
-| W4 | Which permissions? | **Only the page you click on.** If a publisher keeps its PDFs on another address, the panel asks once for that address. | "Read all your data on all websites" is a scary message. Downside: one extra click at some publishers. |
+| W4 | Which permissions? | **All websites**, read only while the panel is open. | Owner, 2026-12-27: needed so that the panel follows by itself. Replaces "only the page you click on" and the question about other addresses. |
 | W5 | Where does the BibTeX come from? | **DOI or arXiv id → our own lookup.** Then the page's own data, then the PDF. BibTeX that the user pastes is taken as it is. | BibTeX from publishers is often incomplete or badly written. The result is always an entry in `refs.bib`. |
-| W6 | Which browsers? | **Chrome, Edge and Brave are tested and promised.** Other Chrome-based ones (Arc, Vivaldi, Opera, Chromium) "should work". | Firefox and Safari need their own packages: later. |
+| W6 | Which browsers? | **Chrome and Edge are tested and promised. Search (macOS) is tested and must work.** Other Chrome-based ones are not promised. **Safari: not now** (needs a paid Apple Developer account). | Owner, 2026-12-27. |
 | W7 | App is closed | **Saved anyway**, added when the app opens next. The panel says so and offers "Open Paper Writer". | Nothing is lost. Alternative: always start the app, which interrupts reading. |
 
 **Why not simpler without the store?** On Windows and Mac, Chrome accepts extensions from outside only from its own store or as an
@@ -68,6 +68,48 @@ Each of these can change the plan. Write down the results here before design sta
       Flatpak, which may block this.
 - [ ] PDFs from arXiv, ACM, IEEE, Springer, Elsevier, Wiley and one university login: which work with the page permission only,
       which need the extra question, which don't work.
+
+### Results (2026-12-26, macOS, Chrome 159, throwaway profile)
+| Question | Result |
+|---|---|
+| Click opens the panel and may read the page | **Works** (`action.onClicked` + `sidePanel.open()` + `activeTab`). If the page is still loading, the right to read is lost on the next address: the panel must say "Page is still loading, click again". |
+| Fixed `key` → same id | **Works.** The helper gets `chrome-extension://<id>/` as its argument. |
+| Chrome starts an ad-hoc signed, not notarized program | **Works** with a small test program built here. Not yet tried with the app from a downloaded disk image. |
+| Large PDF | 70 MB in 1 MB pieces: 2.4 s. A 2 MB paper: 0.1 s. |
+| Tab that is a PDF | **Works** with the page permission. |
+| PDF dropped on the panel | **Works** as a simulated drop. Finder and download list: by hand (owner). |
+| No helper | Clear error: "Specified native messaging host not found". |
+
+| Publisher | Entry | PDF with the page permission only |
+|---|---|---|
+| arXiv, ACL, PLOS, bioRxiv, Frontiers | yes | yes |
+| NeurIPS | no DOI on the page; title and authors only | yes |
+| ACM, IEEE | yes | yes, with **one address rule each**: no `citation_pdf_url` tag. ACM's rule fits the whole `/doi/` platform. |
+| MDPI | yes | no: the PDF lies on another address. With access to all sites it works. The failed fetch does not say which address it was. |
+| Taylor & Francis | yes | 403 for the paper tried (it is sold there) |
+| Wiley | yes | no: refused, also with access to all sites |
+| Elsevier, Oxford, Springer, Nature | not tested | robot check or 503 for the automated browser: by hand (owner) |
+
+### Owner's try and version 2 (2026-12-27)
+The owner tried version 1 in Chrome and in **Search** (`github.com/driceroland/Search`, open source, macOS, built on Safari's engine).
+
+| Found by the owner | Answer (proven in version 2 unless it says otherwise) |
+|---|---|
+| The panel must follow the page by itself; a second click makes no sense | The panel follows tab changes and new addresses. **It only looks; a paper is saved by the icon or by "Save this paper".** Needs access to all sites (changes W4), used only while the panel is open. |
+| ScienceDirect: no PDF on the article page. With the PDF open it came, but without an entry | The page has no PDF tag. Now **an opened PDF joins the paper you just looked at**: same number in the address (PII, DOI, arXiv), or opened from that page (`openerTabId`, `referrer`). Proven with ACL, arXiv and NeurIPS; ScienceDirect by the owner. In the app the DOI in the PDF's text must agree, else it is a paper of its own. |
+| ScienceDirect's PDF | Works only when fetched inside its own tab (the panel gets a check page). So for an open PDF: its tab first, then the panel. |
+| University login, PDF dropped from Finder and from Chrome | Work (owner). |
+| Search: "Helper not found" | Search reads the helper folders of Chrome, Chromium, Edge, Brave and Arc, but not the test profile's. It also ignores `key`: **the id comes from the folder's path** (SHA-256 of the real path). The app must register that id as well. |
+| Springer | Site was down (owner). Still open. |
+
+For the build: every message has a number and the answer names it (Search returns or loses the first messages of a port; say `hello` again until it is
+answered). PDF pieces are **256 KB** (1 MB hangs in Search). The hidden folder `<data>/browser/extension/` is hard to choose in a file dialog.
+
+**Safari:** no side panel, so a popover that closes when you click elsewhere, with "Keep open in a window" for dropping. No native messaging helper: Safari
+talks to a small signed part inside the app. Without an Apple Developer account the user must switch on "Allow unsigned extensions" again
+[after every start of Safari](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension.md). A test app is built, not yet tried in Safari.
+
+Open: Windows, Linux (AppImage, `.deb`, Snap and Flatpak browsers), Edge, Safari by hand, Springer and Nature.
 
 ## 2. Step 1: The app takes papers from the browser
 **How they talk:** Chrome's *native messaging*. Chrome starts a small helper and speaks to it directly. No open port, no
@@ -180,7 +222,7 @@ Finder. Dragging would be impossible.
 - [ ] Works on macOS, Windows and Linux with Chrome and Edge, after an app update and after moving the app.
 
 ## Non-goals
-Firefox and Safari, phones, saving whole web pages, many papers at once from a search result, reading or marking in the browser,
+Firefox, Safari (later, with an Apple Developer account), phones, saving whole web pages, many papers at once from a search result, reading or marking in the browser,
 citing into Google Docs, getting around paywalls, choosing collections or tags in the panel.
 
 ## Risks

@@ -17,6 +17,7 @@ pub mod history;
 pub mod history_latex;
 pub mod research;
 pub mod scenarios_6b;
+pub mod states_browser;
 pub mod states_keyring;
 pub mod states_recovery;
 pub mod states_shell;

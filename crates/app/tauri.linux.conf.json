@@ -81,6 +81,7 @@
           "xdg-utils"
         ],
         "desktopTemplate": "linux/desktop-template.hbs",
+        "postRemoveScript": "linux/rpm-post-remove.sh",
         "files": {
           "/usr/share/metainfo/io.github.edtechstack.paperwriter.metainfo.xml": "linux/io.github.edtechstack.paperwriter.metainfo.xml",
           "/usr/share/icons/hicolor/16x16/apps/paper-writer.png": "icons/hicolor/16x16/apps/paper-writer.png",
