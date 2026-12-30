@@ -10,7 +10,7 @@ import { cx } from "~/components/lib/overlay";
 import { t, tn } from "~/i18n";
 import type { CompileEvent, DiagnosticDto, EngineState, PackageProgressEvent } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { announce } from "~/shell/LiveRegion";
 import { COMPILING_DELAY_MS, compileStatus, compileStatusLabel, formatWords, packageLabel } from "./model";
 import { warningSummary } from "./intel/diagnostics/summary";

@@ -9,6 +9,7 @@ pub mod devinput;
 pub mod edit_keys;
 pub mod events;
 pub mod graphics;
+pub mod keyboard_layout;
 pub mod logging;
 pub mod menu;
 pub mod migrate_legacy;
@@ -87,6 +88,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::settings::settings_update,
             commands::settings::profile_get,
             commands::settings::profile_update,
+            commands::shortcuts::shortcuts_get,
+            commands::shortcuts::shortcuts_set,
+            commands::shortcuts::menu_set_shortcuts,
+            commands::shortcuts::menu_set_project_open,
+            keyboard_layout::keyboard_layout,
+            commands::project_settings::project_settings_get,
+            commands::project_settings::project_settings_update,
             commands::projects::projects_list,
             commands::projects::projects_create,
             commands::projects::projects_open,
@@ -333,6 +341,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             events::ProjectsChanged,
             commands::updater::UpdaterChanged,
             events::MenuAction,
+            commands::shortcuts::ShortcutsChanged,
             events::CaptionEvent,
             caption::CaptionLayout,
             caption::CompositedChanged,
@@ -410,10 +419,12 @@ pub fn prepare(mut cli: Cli) -> Result<(AppState, Option<tracing_appender::non_b
         let _ = std::fs::remove_dir_all(paths.data.parent().unwrap_or(&paths.data));
     }
     paths.ensure().map_err(|e| format!("create app data dirs: {e}"))?;
-    let filter = tw_core::fsutil::read_toml_or_default::<tw_core::settings::Settings>(&paths.settings())
-        .map(|s| s.log_filter)
-        .unwrap_or_else(|_| "info".into());
+    let (settings_for_filter, dropped_settings) = tw_core::settings::read_settings(&paths.settings());
+    let filter = settings_for_filter.log_filter;
     let log_guard = logging::init(&paths, &filter);
+    for message in &dropped_settings {
+        tracing::warn!(target: "settings", "{message}");
+    }
     crash::install(&paths, cli.demo);
     match migration {
         Some(Ok(o)) if !o.already_migrated => tracing::info!(
@@ -508,10 +519,8 @@ pub fn run() {
         "startup: state ready"
     );
     // Linux WebKitGTK: pick the graphics environment before any webview exists.
-    let mut settings = state.settings();
-    graphics::apply_startup(&state.paths, &state.cli, &mut settings);
+    graphics::apply_startup(&state);
     graphics::tune_text_rendering();
-    *state.settings.write().expect("settings lock") = settings;
     let builder = specta_builder();
 
     let host = tauri::Builder::default();

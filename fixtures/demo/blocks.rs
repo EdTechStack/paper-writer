@@ -262,6 +262,7 @@ pub fn apply_certificate_state(
         field: Some("Informatics".into()),
         due: None,
         page_limit: None,
+        writing: Default::default(),
         created: now,
         engine: EngineSpec { kind: EngineKind::Typst, version: "0.15.1".into(), main: "main.typ".into(), latex: None },
         template: TemplateRef { id: "typst-blank".into(), version: "1.0.0".into(), variant: None },

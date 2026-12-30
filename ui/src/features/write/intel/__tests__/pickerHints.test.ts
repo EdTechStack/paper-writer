@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { completionStatus, startCompletion } from "@codemirror/autocomplete";
 import type { CiteCandidate, CiteContext } from "~/ipc/client";
 import { isMac } from "~/lib/platform";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { type CompletionProvider, type EditorContext } from "../../seams";
 import { applyAlternative, completionExtension } from "../completion/extension";
 import { createLatexCitesProvider, latexCitationResponse, singleCiteCommandAt } from "../completion/latexCites";

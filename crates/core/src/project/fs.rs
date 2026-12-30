@@ -11,6 +11,7 @@ use chrono::{DateTime, Utc};
 use super::{
     COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITATTRIBUTES, GITIGNORE,
     LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectKind, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    WritingConfig,
 };
 use crate::{AppError, AppResult, ProjectId, fsutil, product};
 
@@ -51,6 +52,17 @@ impl Project {
         files: ProjectFiles,
         parent: &Path,
         now: DateTime<Utc>,
+    ) -> AppResult<Project> {
+        Self::create_with_writing(params, files, parent, now, WritingConfig::default())
+    }
+
+    /// Like [`Self::create`], with the project's `[writing]` part filled (Issue 13 §4).
+    pub fn create_with_writing(
+        params: &CreateProjectParams,
+        files: ProjectFiles,
+        parent: &Path,
+        now: DateTime<Utc>,
+        writing: WritingConfig,
     ) -> AppResult<Project> {
         let title = params.title.trim();
         if title.is_empty() {
@@ -112,6 +124,7 @@ impl Project {
             },
             vcs: VcsConfig::default(),
             export: Default::default(),
+            writing,
             collections: Vec::new(),
             extra: toml::Table::new(),
         };
@@ -355,6 +368,18 @@ mod tests {
                 shell_escape: false,
             }),
         }
+    }
+
+    #[test]
+    fn create_with_writing_writes_the_optional_section() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writing = WritingConfig { spell_languages: Some(vec!["de_DE".into()]), ..Default::default() };
+        let p =
+            Project::create_with_writing(&params("Deutsch"), files(), tmp.path(), Utc::now(), writing.clone()).unwrap();
+        let raw = std::fs::read_to_string(p.root.join(MANIFEST_FILE)).unwrap();
+        assert!(raw.contains("[writing]") && raw.contains("spell_languages = [\"de_DE\"]"), "{raw}");
+        let opened = Project::open(&p.root).unwrap();
+        assert_eq!(opened.manifest.writing, writing);
     }
 
     #[test]

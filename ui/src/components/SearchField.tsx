@@ -21,6 +21,8 @@ export type SearchFieldProps = {
   value?: string;
   onInput?: (value: string) => void;
   inputRef?: (el: HTMLInputElement) => void;
+  /** Shows a clear button while text is typed. */
+  clearable?: boolean;
   class?: string;
 };
 
@@ -28,7 +30,7 @@ export type SearchFieldProps = {
 export function SearchField(props: SearchFieldProps) {
   let btn: HTMLButtonElement | undefined;
   onMount(() => btn && onCleanup(bindPress(btn)));
-  const cls = () => cx(s.field, s[props.variant ?? "sidebar"], props.class);
+  const cls = () => cx(s.field, s[props.variant ?? "sidebar"], props.clearable && s.clearable, props.class);
   const hint = () => (
     <Show when={props.shortcut}>
       <Kbd keys={props.shortcut!} class={props.variant === "toolbar" ? s.kbdCode : undefined} />

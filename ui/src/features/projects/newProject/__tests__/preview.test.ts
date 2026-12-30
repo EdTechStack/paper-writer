@@ -351,7 +351,9 @@ describe("preview debounce and close guard", () => {
       styles: [],
       defaultStyleSetting: null,
       defaultLocation: "~/Thesis",
-    latexReady: false,
+      defaultEngine: "typst" as const,
+      defaultBackup: true,
+      latexReady: false,
       profile: {},
     };
     resetNewProjectForTests();

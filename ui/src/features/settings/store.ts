@@ -6,6 +6,7 @@
 import { createSignal, untrack } from "solid-js";
 import { call, commands, type AppError, type Profile, type Result, type Settings } from "~/ipc/client";
 import { bootstrap } from "~/shell/stores";
+import { isAllPane, isProjectPane, type PaneId } from "./panes";
 
 const [settingsDoc, setSettingsDoc] = createSignal<Settings>({});
 const [profileDoc, setProfileDoc] = createSignal<Profile>({});
@@ -108,6 +109,29 @@ export function consumeSettingsScrollEnd(): boolean {
   return true;
 }
 
+/** "⌘," opens the last page used; a project page only while a project is open. */
+const [lastPage, setLastPage] = createSignal<PaneId>("general");
+const [lastAllPage, setLastAllPage] = createSignal<PaneId>("general");
+export function noteSettingsPage(id: PaneId) {
+  setLastPage(id);
+  if (isAllPane(id)) setLastAllPage(id);
+}
+export function lastSettingsPage(hasProject: boolean): PaneId {
+  const page = lastPage();
+  return !hasProject && isProjectPane(page) ? lastAllPage() : page;
+}
+
+/** Deep links (20M): open the panel with a search already typed. */
+const [pendingSearch, setPendingSearch] = createSignal<string | null>(null);
+export function requestSettingsSearch(query: string) {
+  setPendingSearch(query);
+}
+export function consumeSettingsSearch(): string | null {
+  const q = pendingSearch();
+  if (q !== null) setPendingSearch(null);
+  return q;
+}
+
 /** Test hook. */
 export function resetSettingsStoreForTests(s: Settings = {}, p: Profile = {}) {
   setSettingsDoc(s);
@@ -115,6 +139,9 @@ export function resetSettingsStoreForTests(s: Settings = {}, p: Profile = {}) {
   setLoaded(false);
   setGraphicsForced(false);
   setScrollEnd(false);
+  setLastPage("general");
+  setLastAllPage("general");
+  setPendingSearch(null);
 }
 
 /** Readable message for an inline error. */

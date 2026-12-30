@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearMocks, mockCommands } from "~/ipc/mock";
 import type { Settings } from "~/ipc/client";
@@ -12,7 +12,7 @@ import "../index";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-describe("Settings › Citations default style (Issue 11)", () => {
+describe("Settings › New projects: default citation style (Issue 11)", () => {
   afterEach(() => {
     clearMocks();
     closeCitationStyleSheet();
@@ -33,16 +33,16 @@ describe("Settings › Citations default style (Issue 11)", () => {
     });
     render(() => (
       <>
-        <SettingsPanel arg="citations" close={() => {}} />
+        <SettingsPanel arg="new-projects" close={() => {}} />
         <CitationStyleSheetHost />
       </>
     ));
     await tick();
-    const trigger = await screen.findByRole("button", { name: "Citation style for new projects: Template default" });
+    const trigger = await screen.findByRole("button", { name: "Citation style: Template default" });
     fireEvent.click(trigger);
-    const rows = await screen.findAllByRole("radio");
-    expect(rows[0]!.getAttribute("aria-label")).toContain("Template default");
-    expect(rows[0]).toHaveAttribute("aria-checked", "true");
+    const first = await screen.findByRole("radio", { name: /^Template default/ });
+    expect(first).toHaveAttribute("aria-checked", "true");
+    expect(within(first.closest<HTMLElement>("[role=dialog]")!).getAllByRole("radio")[0]).toBe(first);
     fireEvent.click(screen.getByRole("radio", { name: /^IEEE\./ }));
     await waitFor(() => expect(saved.length).toBe(1));
     expect(saved[0]!.citations?.default_style).toBe("ieee");

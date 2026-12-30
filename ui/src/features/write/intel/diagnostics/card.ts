@@ -8,7 +8,7 @@
 import { t } from "~/i18n";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { move } from "~/design/motion";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { DiagnosticDto } from "~/ipc/client";
 import type { DiagEntry } from "./model";
 import { splitTitle } from "./model";
@@ -143,10 +143,13 @@ export class DiagnosticCard extends WidgetType {
     if (actions.childElementCount) {
       actions.append(el("div", "tw-diag-spacer"));
       if (this.entry.fixes.length) {
-        const kbd = el("kbd", "tw-diag-kbd");
-        kbd.textContent = KEY_LABELS.quickFix;
-        kbd.title = t("write.diag.applyFix");
-        actions.append(kbd);
+        const quickFix = KEY_LABELS.quickFix;
+        if (quickFix) {
+          const kbd = el("kbd", "tw-diag-kbd");
+          kbd.textContent = quickFix;
+          kbd.title = t("write.diag.applyFix");
+          actions.append(kbd);
+        }
       }
       card.append(actions);
     }

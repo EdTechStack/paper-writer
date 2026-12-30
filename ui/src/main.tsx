@@ -47,7 +47,7 @@ if (!isMac) {
   });
   mountCaptionButtons(infoWindow === "about");
   // On the Mac the native menu closes them; the main window has the shell's keyboard map.
-  if (infoWindow || previewProject || notesWindowParams()) closeWindowOnCtrlW();
+  if (infoWindow || previewProject || notesWindowParams()) void closeWindowOnCtrlW();
 }
 if (infoWindow === "about") {
   // The stand-alone About window (13A): no shell, no sidebar.

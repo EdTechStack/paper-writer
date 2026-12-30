@@ -1,14 +1,6 @@
-import {
-  actionLabel,
-  comboLabel,
-  filterShortcutGroups,
-  KEYMAP,
-  matchShortcut,
-  SHORTCUTS,
-  shortcutGroups,
-  type ActionId,
-  type Combo,
-} from "../keyboardMap";
+import { actionLabel, COMMANDS, comboLabel, type Combo } from "../keyboardMap";
+import { parseKeyText, normalizeKeyText } from "../keyText";
+import { matchCommand, matchShortcut, SHORTCUTS } from "../shortcuts";
 
 function key(code: string, extra: Partial<KeyboardEvent> = {}) {
   return { code, key: "", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, ...extra } as KeyboardEvent;
@@ -26,6 +18,9 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
     "[": { code: "BracketLeft", key: "[" },
     "]": { code: "BracketRight", key: "]" },
     ",": { code: "Comma", key: "," },
+    "/": { code: "Slash", key: "/" },
+    ".": { code: "Period", key: "." },
+    ";": { code: "Semicolon", key: ";" },
   },
   // ABC-QWERTZ: + at "]", − at Slash, [ = ⌥5, ] = ⌥6, = = ⇧0, _ = ⇧−.
   qwertz: {
@@ -36,6 +31,9 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
     "[": { code: "Digit5", key: "[", alt: true },
     "]": { code: "Digit6", key: "]", alt: true },
     ",": { code: "Comma", key: "," },
+    "/": { code: "Digit7", key: "/", shift: true },
+    ".": { code: "Period", key: "." },
+    ";": { code: "Semicolon", key: ";" },
   },
 };
 
@@ -43,17 +41,19 @@ const CHAR_KEYS: Record<Layout, Record<string, { code: string; key: string; shif
 function eventFor(c: Combo, layout: Layout): KeyboardEvent {
   const shift = !!c.shift;
   const alt = !!c.alt;
+  const mods = { metaKey: !c.bare, ctrlKey: !!c.ctrl };
   if (c.key) {
     if (/^[a-z]$/.test(c.key)) {
       let code = `Key${c.key.toUpperCase()}`;
       // QWERTZ swaps the physical Y and Z keys (no binding uses them today).
       if (layout === "qwertz" && c.key === "y") code = "KeyZ";
       if (layout === "qwertz" && c.key === "z") code = "KeyY";
-      return key(code, { key: shift ? c.key.toUpperCase() : c.key, shiftKey: shift, altKey: alt });
+      return key(code, { ...mods, key: shift ? c.key.toUpperCase() : c.key, shiftKey: shift, altKey: alt });
     }
     const phys = CHAR_KEYS[layout][c.key];
     if (!phys) throw new Error(`no ${layout} key for ${c.key}`);
     return key(phys.code, {
+      ...mods,
       key: phys.key,
       shiftKey: shift || !!phys.shift,
       altKey: alt || !!phys.alt,
@@ -62,7 +62,7 @@ function eventFor(c: Combo, layout: Layout): KeyboardEvent {
   const code = c.code!;
   const produced =
     code.startsWith("Digit") ? code.slice(5) : code === "NumpadAdd" ? "+" : code === "NumpadSubtract" ? "-" : code;
-  return key(code, { key: produced, shiftKey: shift, altKey: alt, ctrlKey: !!c.ctrl });
+  return key(code, { ...mods, key: produced, shiftKey: shift, altKey: alt });
 }
 
 describe("keyboard map", () => {
@@ -77,10 +77,13 @@ describe("keyboard map", () => {
     expect(matchShortcut(key("Digit0", { key: "0" }))).toBe("view.zoom-reset");
   });
 
-  it("fires every binding on both a US and an ABC-QWERTZ keyboard (key + code pairs)", () => {
-    for (const [combo, action] of KEYMAP) {
-      for (const layout of ["us", "qwertz"] as const) {
-        expect(matchShortcut(eventFor(combo, layout)), `${layout} ${comboLabel(combo)}`).toBe(action);
+  it("fires every command default on both a US and an ABC-QWERTZ keyboard (key + code pairs)", () => {
+    for (const cmd of COMMANDS.filter((c) => !c.locked)) {
+      for (const text of cmd.defaults.mac ?? []) {
+        const combo = parseKeyText(text)!;
+        for (const layout of ["us", "qwertz"] as const) {
+          expect(matchCommand(eventFor(combo, layout), cmd.place), `${layout} ${cmd.id} ${text}`).toBe(cmd.id);
+        }
       }
     }
   });
@@ -115,43 +118,33 @@ describe("keyboard map", () => {
     expect(comboLabel({ key: "k", code: "KeyK", alt: true })).toBe("⌥⌘K");
   });
 
-  it("derives the keys of every bound row from the bindings (one source, no drift)", () => {
-    const rows = shortcutGroups().flatMap((g) => g.rows);
-    const covered = new Set(rows.flatMap((r) => r.actions));
-    for (const id of Object.keys(SHORTCUTS) as ActionId[]) expect([...covered], id).toContain(id);
-    for (const row of rows) {
-      expect(row.keys.length, row.id).toBeGreaterThan(0);
-      expect(row.label).not.toBe("");
+  it("keeps every command with an id, label, short name, group and place", () => {
+    const ids = COMMANDS.map((cmd) => cmd.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const cmd of COMMANDS) {
+      expect(cmd.id, cmd.id).not.toBe("");
+      expect(cmd.label, cmd.id).not.toBe("");
+      expect(cmd.short, cmd.id).not.toBe("");
+      expect(cmd.group, cmd.id).toBeTruthy();
+      expect(cmd.place, cmd.id).toBeTruthy();
+      for (const platform of ["mac", "windows", "linux"] as const) {
+        for (const text of cmd.defaults[platform] ?? []) {
+          expect(parseKeyText(text), `${cmd.id} ${platform} ${text}`).not.toBeNull();
+          expect(normalizeKeyText(text), `${cmd.id} ${platform} ${text}`).not.toBeNull();
+        }
+      }
     }
-    // Editor-owned rows keep their literal keys; bound rows borrow the map's.
-    expect(rows.find((r) => r.id === "search.palette")?.keys).toEqual(["⌘K"]);
-    expect(rows.find((r) => r.id === "help.shortcuts")?.keys).toEqual(["⌥⌘K"]);
-    expect(rows.find((r) => r.id === "view.zoom")?.keys).toEqual(["⌘+", "⌘−", "⌘0"]);
-    expect(rows.find((r) => r.id === "editor.cite")?.keys).toEqual(["@"]);
+    // Bound rows borrow their keys from the one store.
+    expect(SHORTCUTS["search.palette"]).toBe("⌘K");
+    expect(SHORTCUTS["help.shortcuts"]).toBe("⌥⌘K");
+    expect(SHORTCUTS["view.zoom-in"]).toBe("⌘+");
+    expect(SHORTCUTS["view.zoom-out"]).toBe("⌘−");
+    expect(SHORTCUTS["view.zoom-reset"]).toBe("⌘0");
     expect(actionLabel("search.palette")).toBe("Search Everything…");
   });
 
-  it("groups every row exactly once", () => {
-    const ids = shortcutGroups().flatMap((g) => g.rows.map((r) => r.id));
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it("shows a range as first and last key", () => {
-    const area = shortcutGroups().flatMap((g) => g.rows).find((r) => r.id === "go.areas");
-    expect(area?.keys).toEqual(["⌘1", "–", "⌘8"]);
-  });
-
-  it("shows both file-history bindings on one row", () => {
-    const row = shortcutGroups().flatMap((g) => g.rows).find((r) => r.id === "go.file-step");
-    expect(row?.keys).toEqual(["⌃⌘←", "⌃⌘→"]);
-  });
-
-  it("filters by label and by key sequence", () => {
-    expect(filterShortcutGroups("zoom").map((r) => r.id)).toEqual(["view.zoom"]);
-    expect(filterShortcutGroups("⌘0").map((r) => r.id)).toEqual(["view.zoom"]);
-    expect(filterShortcutGroups("⌥⌘K").map((r) => r.id)).toEqual(["help.shortcuts"]);
-    expect(filterShortcutGroups("go to definition").map((r) => r.id)).toEqual(["editor.definition"]);
-    expect(filterShortcutGroups("nothing matches this")).toEqual([]);
-    expect(filterShortcutGroups("  ").length).toBe(shortcutGroups().flatMap((g) => g.rows).length);
+  it("shows both file-history bindings and every default of a command", () => {
+    expect(SHORTCUTS["go.file-back"]).toBe("⌃⌘← / ⌘←");
+    expect(SHORTCUTS["go.file-forward"]).toBe("⌃⌘→ / ⌘→");
   });
 });

@@ -34,12 +34,32 @@ pub struct Manifest {
     /// `[[export.presets]]` (Issue 2 §7.1); empty = the default presets.
     #[serde(default, skip_serializing_if = "ExportConfig::is_empty")]
     pub export: ExportConfig,
+    /// `[writing]` (Issue 13 §4): project-only writing settings; missing keys = same as all projects.
+    #[serde(default, skip_serializing_if = "WritingConfig::is_empty")]
+    pub writing: WritingConfig,
     /// Legacy `[[collections]]` (Issue 3): read so `vcs::migrate` can move them to
     /// `library/collections.toml`. Never written; [`CollectionsFile`] owns the new file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<CollectionDef>,
     #[serde(flatten)]
     pub extra: toml::Table,
+}
+
+/// `[writing]` in `thesis.toml` (Issue 13 §4): project-only writing settings.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct WritingConfig {
+    /// Spell-check languages only for this project; `None` = Settings › Editor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spell_languages: Option<Vec<String>>,
+    /// Unknown keys, preserved round-trip.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl WritingConfig {
+    pub fn is_empty(&self) -> bool {
+        self.spell_languages.is_none() && self.extra.is_empty()
+    }
 }
 
 /// One `[[collections]]` entry. Papers list their collection ids in `library/papers/<key>.toml`.
@@ -293,6 +313,12 @@ impl ExportConfig {
         self.presets.is_empty() && self.extra.is_empty()
     }
 
+    /// The project's own default preset mark (`default = true` in `[[export.presets]]`).
+    /// `None` = the project has no default of its own (use the general setting).
+    pub fn project_default(&self) -> Option<String> {
+        self.presets.iter().find(|p| p.default).map(|p| p.id.clone())
+    }
+
     /// The configured presets, or [`ExportPreset::defaults`] when there are none.
     /// Exactly one preset is the default (the first marked one, else the first).
     pub fn effective_presets(&self) -> Vec<ExportPreset> {
@@ -401,7 +427,18 @@ impl Manifest {
         let prev: toml_edit::DocumentMut = old
             .parse()
             .map_err(|e| crate::AppError::internal("Could not read the old thesis.toml").with_detail(format!("{e}")))?;
-        for key in ["title", "short_title", "language", "field", "due", "page_limit", "engine", "template", "outline"] {
+        for key in [
+            "title",
+            "short_title",
+            "language",
+            "field",
+            "due",
+            "page_limit",
+            "engine",
+            "template",
+            "outline",
+            "writing",
+        ] {
             replace(&mut cur, &prev, key);
         }
         // Only the presets are Writing data; other [export] keys stay as they are.
@@ -480,6 +517,9 @@ chapters = [
 remote = "https://github.com/lenahoffmann/masters-thesis.git"
 auto_backup = "hourly"
 version_on_export = true
+
+[writing]
+spell_languages = ["de_DE"]
 "#;
 
     #[test]
@@ -558,6 +598,7 @@ name = "Current submission"
         assert_eq!(m.template.id, "uni-ms-thesis");
         assert_eq!(m.outline.chapters.len(), 2);
         assert_eq!(m.export.presets[0].name, "Old review");
+        assert_eq!(m.writing.spell_languages, Some(vec!["de_DE".to_string()]));
         // Identity and backup settings are never rolled back.
         assert_eq!(m.id.to_string(), "01JC8ZK6Q3MZ2T5YH0A1B2C3D4");
         assert_eq!(m.status, ProjectStatus::Submitted);
@@ -625,5 +666,88 @@ format = "zip"
         assert!(out.contains("[[export.presets]]"), "{out}");
         assert_eq!(Manifest::parse(&out).unwrap(), m);
         assert!(m.extra.get("export").is_none(), "typed, not in extra");
+    }
+    #[test]
+    fn restore_writing_removes_a_writing_part_absent_from_the_old_file() {
+        let old = SAMPLE.replace("\n[writing]\nspell_languages = [\"de_DE\"]\n", "");
+        let current = SAMPLE.replace("\"de_DE\"", "\"en_US\"");
+        let out = Manifest::restore_writing_from(&current, &old).unwrap();
+        let m = Manifest::parse(&out).unwrap();
+        assert_eq!(m.writing.spell_languages, None);
+        assert!(!out.contains("[writing]"), "{out}");
+    }
+
+    /// Every `Manifest` field is classified: true = a setting people can change
+    /// in Settings (Project / Writing / Export); false = identity, format, or
+    /// document content handled elsewhere. Adding a field must fail this test
+    /// (the destructuring pattern is exhaustive) until somebody decides.
+    #[test]
+    fn every_manifest_field_is_classified_as_setting_or_not() {
+        let m = Manifest::parse(SAMPLE).unwrap();
+        let Manifest {
+            schema,
+            id,
+            title,
+            short_title,
+            kind,
+            status,
+            language,
+            field,
+            due,
+            page_limit,
+            created,
+            engine,
+            template,
+            outline,
+            vcs,
+            export,
+            writing,
+            collections,
+            extra,
+        } = m;
+        let decisions: [(&str, bool); 19] = [
+            ("schema", false),
+            ("id", false),
+            ("title", false),
+            ("short_title", false),
+            ("kind", true),
+            ("status", true),
+            ("language", false),
+            ("field", true),
+            ("due", true),
+            ("page_limit", true),
+            ("created", false),
+            ("engine", false),
+            ("template", false),
+            ("outline", false),
+            ("vcs", false),
+            ("export", true),
+            ("writing", true),
+            ("collections", false),
+            ("extra", false),
+        ];
+        assert_eq!(decisions.len(), 19);
+        assert!(decisions.iter().filter(|(_, is_setting)| *is_setting).count() > 0);
+        let _ = (
+            schema,
+            id,
+            title,
+            short_title,
+            kind,
+            status,
+            language,
+            field,
+            due,
+            page_limit,
+            created,
+            engine,
+            template,
+            outline,
+            vcs,
+            export,
+            writing,
+            collections,
+            extra,
+        );
     }
 }

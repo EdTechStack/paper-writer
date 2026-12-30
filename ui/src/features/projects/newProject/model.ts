@@ -88,6 +88,10 @@ export type FlowContext = {
   styles: CitationStyle[];
   defaultStyleSetting: string | null;
   defaultLocation: string;
+  /** Settings › New projects › Writing engine, else the last project's or the onboarding answer. */
+  defaultEngine: EngineKind;
+  /** Settings › New projects › Back up to GitHub. */
+  defaultBackup: boolean;
   /** A TeX installation is there (the app's own or the user's): nothing to download. */
   latexReady: boolean;
   profile: Profile;
@@ -304,7 +308,7 @@ export function defaultAnswers(ctx: FlowContext, engine: EngineKind, prefill?: N
     citationStyle: null,
     ownStyle: null,
     location: null,
-    backup: true,
+    backup: ctx.defaultBackup,
     github: prefill?.github ?? null,
   };
 }

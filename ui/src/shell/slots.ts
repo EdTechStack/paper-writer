@@ -21,18 +21,23 @@ export function registerOverlay(id: string, component: Component) {
 export { registered as registeredOverlays };
 
 // ── Slots ────────────────────────────────────────────────────────────────────
-export type SlotContentProps<A> = { arg: A | undefined; close: () => void };
+export type SlotContentProps<A> = { arg: A | undefined; openSeq?: number; close: () => void };
 
 function createSlot<A = undefined>() {
   const [isOpen, setOpen] = createSignal(false);
   const [arg, setArg] = createSignal<A | undefined>(undefined);
+  const [openSeq, setOpenSeq] = createSignal(0);
   const [content, setContent] = createSignal<Component<SlotContentProps<A>> | null>(null);
   return {
     isOpen,
     arg,
+    openSeq,
     content,
     open(a?: A) {
+      // Every open(page) is a new request even when the page text is unchanged;
+      // open() has no page, so a panel resolves its current/last page.
       setArg(() => a);
+      setOpenSeq((n) => n + 1);
       setOpen(true);
     },
     close() {

@@ -34,6 +34,7 @@ export function featuresReady(): Promise<unknown> {
   features = painted.then(() =>
     Promise.all([
       import("~/features/settings"),
+      import("~/features/shortcuts"),
       import("~/features/palette"),
       import("~/features/onboarding"),
       import("~/features/recovery"),

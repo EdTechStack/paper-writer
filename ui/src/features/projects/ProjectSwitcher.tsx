@@ -1,13 +1,13 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Kbd } from "~/components";
 import { t } from "~/i18n";
-import type { SlotContentProps } from "~/shell/slots";
-import { Check, Doc, GridMenu, Plus } from "~/design/icons";
+import { settings as settingsSlot, type SlotContentProps } from "~/shell/slots";
+import { Check, Doc, DocumentSettings, GridMenu, Plus } from "~/design/icons";
 import type { ProjectSummary } from "~/ipc/client";
-import { SHORTCUTS } from "~/shell/actions";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { router } from "~/shell/router";
-import { now, projects } from "~/shell/stores";
-import { openProject } from "./actions";
+import { now, projectById, projects } from "~/shell/stores";
+import { openProject, openProjectSetup } from "./actions";
 import { switcherMeta, switcherTitle } from "./format";
 import { openNewProject } from "./newProjectRequest";
 import s from "./ProjectSwitcher.module.css";
@@ -17,7 +17,7 @@ export const SWITCHER_ROWS = 4;
 
 export type SwitcherRow =
   | { id: string; kind: "project"; project: ProjectSummary; current: boolean }
-  | { id: "all-projects" | "new-project"; kind: "action" };
+  | { id: "project-settings" | "all-projects" | "new-project"; kind: "action" };
 
 /** Pure row model (unit-tested): current first, then by recency; typing filters all projects. */
 export function switcherRows(list: readonly ProjectSummary[], currentId: string | null, query: string, at: Date): SwitcherRow[] {
@@ -33,6 +33,7 @@ export function switcherRows(list: readonly ProjectSummary[], currentId: string 
     ? sorted.filter((p) => `${p.title} ${p.short_title ?? ""} ${switcherMeta(p, at)}`.toLowerCase().includes(q))
     : sorted.slice(0, SWITCHER_ROWS);
   const rows: SwitcherRow[] = matches.map((p) => ({ id: p.id, kind: "project", project: p, current: p.id === currentId }));
+  if (currentId) rows.push({ id: "project-settings", kind: "action" });
   rows.push({ id: "all-projects", kind: "action" }, { id: "new-project", kind: "action" });
   return rows;
 }
@@ -58,7 +59,12 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
 
   const choose = (id: string) => {
     props.close();
-    if (id === "all-projects") router.navigate({ kind: "home", filter: "all" });
+    if (id === "project-settings") {
+      const pid = currentId();
+      const p = pid ? projectById(pid) : undefined;
+      if (p?.read_only) void openProjectSetup(p.id, p.path);
+      else if (pid) settingsSlot.open("project");
+    } else if (id === "all-projects") router.navigate({ kind: "home", filter: "all" });
     else if (id === "new-project") openNewProject();
     else {
       const row = projectRows().find((r) => r.id === id);
@@ -147,6 +153,21 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
       </Show>
       <div class={s.footer}>
         <div class={s.separator} role="separator" />
+        <Show when={currentId()}>
+          <div
+            id={rowId("project-settings")}
+            role="menuitem"
+            class={s.action}
+            classList={{ [s.active!]: activeId() === "project-settings" }}
+            onPointerMove={() => setActive("project-settings")}
+            onClick={() => choose("project-settings")}
+          >
+            <span class={s.icon}>
+              <DocumentSettings color="var(--c-text-3)" />
+            </span>
+            <span class={s.actionLabel}>{t("menu.project.settings")}</span>
+          </div>
+        </Show>
         <div
           id={rowId("all-projects")}
           role="menuitem"
@@ -159,7 +180,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <GridMenu color="var(--c-text-3)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.allProjects")}</span>
-          <Kbd keys={SHORTCUTS["go.all-projects"]!} />
+          <Show when={SHORTCUTS["go.all-projects"]}>{(keys) => <Kbd keys={keys()} />}</Show>
         </div>
         <div
           id={rowId("new-project")}
@@ -173,7 +194,7 @@ export function ProjectSwitcher(props: SlotContentProps<undefined>) {
             <Plus size={16} color="var(--c-accent)" />
           </span>
           <span class={s.actionLabel}>{t("shell.switcher.newProject")}</span>
-          <Kbd keys={SHORTCUTS["project.new"]!} />
+          <Show when={SHORTCUTS["project.new"]}>{(keys) => <Kbd keys={keys()} />}</Show>
         </div>
       </div>
     </div>

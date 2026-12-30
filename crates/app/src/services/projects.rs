@@ -10,8 +10,8 @@ use tw_core::{
     AppError, AppResult, ErrorKind, ProjectId, fsutil,
     project::{
         Chapter, CreateProjectParams, DEFAULT_TYPST_VERSION, EngineKind, EngineSpec, Language, MANIFEST_FILE, Manifest,
-        Outline, Project, ProjectFiles, ProjectFilter, ProjectKind, ProjectList, ProjectSort, ProjectStatus,
-        ProjectSummary, TemplateRef, VcsConfig,
+        ManifestChange, Outline, Project, ProjectFiles, ProjectFilter, ProjectKind, ProjectList, ProjectSort,
+        ProjectStatus, ProjectSummary, TemplateRef, VcsConfig, WritingConfig,
     },
 };
 
@@ -45,13 +45,17 @@ pub fn list(state: &AppState, filter: ProjectFilter, sort: ProjectSort) -> AppRe
     Ok(ProjectList { projects, counts })
 }
 
-/// The engine a new project starts on (G11): the last created project's,
-/// else the onboarding choice, else Typst.
+/// The engine a new project starts on (G11): the one chosen in Settings › New
+/// projects, else the last created project's, else the onboarding choice, else Typst.
 pub fn default_engine(state: &AppState) -> EngineKind {
+    let settings = state.settings();
+    if let Some(engine) = settings.general.new_project_engine {
+        return engine;
+    }
     if let Ok(Some(last)) = state.store.last_created_project() {
         return last.engine;
     }
-    match state.settings().onboarding.engine.as_deref() {
+    match settings.onboarding.engine.as_deref() {
         Some("latex") => EngineKind::Latex,
         _ => EngineKind::Typst,
     }
@@ -64,6 +68,7 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
     let store = state.store.clone();
     let now = state.now();
     let p2 = params.clone();
+    let writing = writing_for_new_project(params.language, &state.settings().editor.spell_languages);
     let components = state.components.clone();
     let components_dir = state.paths.components.clone();
     let profile = state.profile();
@@ -93,7 +98,7 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
             main: scaffold.main,
             latex: scaffold.latex,
         };
-        let project = Project::create(&p2, files, &parent, Utc::now())?;
+        let project = Project::create_with_writing(&p2, files, &parent, Utc::now(), writing)?;
         // Version history is on from the first keystroke, GitHub or not.
         vcs::init(&project.root, &author)?;
         let summary = store.reindex_and_upsert(&project.root)?;
@@ -131,12 +136,10 @@ pub async fn create(state: &AppState, params: CreateProjectParams) -> AppResult<
 /// later projects never share it.
 fn remote_choice(state: &AppState, params: &CreateProjectParams, root: &Path) -> AppResult<RemoteChoice> {
     let requested = params.github.as_ref().and_then(|g| g.remote.clone());
-    let mut settings = state.settings();
-    let bound =
-        (settings.onboarding.pending_repo).take_if(|p| requested.as_ref().is_none_or(|url| *url == p.clone_url));
+    let bound = state.update_settings(|settings| {
+        Ok((settings.onboarding.pending_repo).take_if(|p| requested.as_ref().is_none_or(|url| *url == p.clone_url)))
+    })?;
     if let Some(pending) = bound {
-        fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-        *state.settings.write().expect("settings lock") = settings;
         return Ok(RemoteChoice::Existing { url: pending.clone_url.clone(), pending: Some(pending) });
     }
     if let Some(url) = requested {
@@ -295,13 +298,14 @@ pub async fn set_status(state: &AppState, id: ProjectId, status: ProjectStatus) 
     let rec = state.store.require_project(id)?;
     let store = state.store.clone();
     blocking(move || {
-        if let Ok(mut project) = Project::open(&rec.path) {
-            project.manifest.status = status;
-            project.save_manifest()?;
+        if Project::open(&rec.path).is_ok() {
+            // Keep comments and unknown keys; only the status changes.
+            tw_core::project::edit_manifest(&rec.path, &ManifestChange::Status(status))?;
         }
         store.set_project_status(id, status)
     })
     .await?;
+    state.vcs.note_paths(id, &[MANIFEST_FILE.to_string()]);
     state.projects_changed();
     Ok(())
 }
@@ -360,6 +364,25 @@ pub async fn import_folder(state: &AppState, path: PathBuf) -> AppResult<Project
     .await?;
     state.projects_changed();
     Ok(summary)
+}
+
+/// Spell-check languages a new project starts with (Issue 13 §4): when the
+/// general list is empty (spelling is off for all projects), every language
+/// starts off (`None`). Otherwise German → German only; English + German →
+/// both; English → inherit the general setting when it already includes
+/// English, else an explicit English override.
+pub(crate) fn writing_for_new_project(language: Language, general: &[String]) -> WritingConfig {
+    let languages = if general.is_empty() {
+        None
+    } else {
+        match language {
+            Language::De => Some(vec!["de_DE".to_string()]),
+            Language::EnDe => Some(vec!["en_US".to_string(), "de_DE".to_string()]),
+            Language::En if general.iter().any(|l| l == "en_US") => None,
+            Language::En => Some(vec!["en_US".to_string()]),
+        }
+    };
+    WritingConfig { spell_languages: languages, ..Default::default() }
 }
 
 fn manifest_for_folder(path: &Path, now: chrono::DateTime<Utc>) -> AppResult<Manifest> {
@@ -423,6 +446,7 @@ fn manifest_for_folder(path: &Path, now: chrono::DateTime<Utc>) -> AppResult<Man
         outline: Outline { chapters },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: Vec::new(),
         extra: Default::default(),
     })
@@ -550,6 +574,41 @@ mod tests {
         assert!(state.settings().onboarding.pending_repo.is_some());
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn remote_choice_with_nothing_pending_needs_no_settings_write() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        paths.ensure().unwrap();
+        let store = store::Store::open(&paths.db()).unwrap();
+        let state = AppState::new(crate::cli::Cli::default(), paths.clone(), store).unwrap();
+        let params = CreateProjectParams {
+            title: "T".into(),
+            kind: ProjectKind::MastersThesis,
+            engine: EngineKind::Typst,
+            template_id: "plain-report".into(),
+            template_variant: None,
+            field: None,
+            due: None,
+            language: Language::En,
+            location: None,
+            github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
+        };
+        let root = tmp.path().join("thesis");
+        let config_dir = paths.settings().parent().unwrap().to_path_buf();
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let choice = remote_choice(&state, &params, &root);
+        std::fs::set_permissions(&config_dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(choice.unwrap(), RemoteChoice::Create { .. }), "no pending repo: no write needed");
+    }
+
     #[test]
     fn humanizes_folder_names() {
         assert_eq!(humanize("my-thesis"), "My thesis");
@@ -558,7 +617,7 @@ mod tests {
     }
 
     #[test]
-    fn default_engine_follows_last_project_then_onboarding_then_typst() {
+    fn default_engine_follows_settings_then_last_project_then_onboarding_then_typst() {
         let tmp = tempfile::tempdir().unwrap();
         let paths = tw_core::Paths::under(tmp.path());
         paths.ensure().unwrap();
@@ -602,7 +661,12 @@ mod tests {
             read_only: false,
         };
         state.store.upsert_project(&last, None).unwrap();
-        assert_eq!(default_engine(&state), EngineKind::Typst, "last created project wins");
+        assert_eq!(default_engine(&state), EngineKind::Typst, "last created project wins over onboarding");
+
+        let mut settings = state.settings();
+        settings.general.new_project_engine = Some(EngineKind::Latex);
+        *state.settings.write().unwrap() = settings;
+        assert_eq!(default_engine(&state), EngineKind::Latex, "the choice in Settings wins");
     }
 
     #[test]

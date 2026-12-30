@@ -14,11 +14,16 @@ import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
 import { attachDragSelect } from "~/lib/dragSelect";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { matchCommand, SHORTCUTS } from "~/shell/shortcuts";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
 import { relativeTime } from "~/features/projects/format";
 import { useScreenReady } from "~/shell/screens";
+
+const previewLabel = () => {
+  const key = SHORTCUTS["view.preview-window"];
+  return key ? t("preview.openWindow", { previewWindow: key }) : t("preview.openWindowPlain");
+};
 import { now } from "~/shell/stores";
 import { cursorSync, editorNav, perfProbe, setPreviewNav, type PreviewNav } from "~/features/write/seams";
 import { previewUrl, writeSession } from "~/features/write/session";
@@ -437,17 +442,12 @@ export function PreviewPane(props: PreviewPaneProps) {
       selectPage(current());
       return;
     }
-    if (!mod || !zoomable()) return;
-    if (e.key === "=" || e.key === "+") {
-      e.preventDefault();
-      zoomBy(1);
-    } else if (e.key === "-") {
-      e.preventDefault();
-      zoomBy(-1);
-    } else if (e.key === "0") {
-      e.preventDefault();
-      applyZoom(null);
-    }
+    const id = matchCommand(e, "everywhere");
+    if (!zoomable() || (id !== "view.zoom-in" && id !== "view.zoom-out" && id !== "view.zoom-reset")) return;
+    e.preventDefault();
+    if (id === "view.zoom-in") zoomBy(1);
+    else if (id === "view.zoom-out") zoomBy(-1);
+    else applyZoom(null);
   };
 
   const onScroll = () => {
@@ -778,7 +778,7 @@ export function PreviewPane(props: PreviewPaneProps) {
             <IconButton
               class={s.popOut}
               variant="plain"
-              label={t("preview.openWindow", { previewWindow: SHORTCUTS["view.preview-window"]! })}
+              label={previewLabel()}
               icon={<PopOut />}
               onClick={popOut}
             />

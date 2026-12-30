@@ -9,7 +9,8 @@ import { EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, placeholder as cmPlaceholder } from "@codemirror/view";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
 import { cx } from "~/components";
-import { editorKeys } from "~/lib/editorKeys";
+import { editorKeys as stockEditorKeys } from "~/lib/editorKeys";
+import { editorKeys } from "~/shell/shortcuts";
 import { continueList, toggleBold, toggleItalic } from "./editor/commands";
 import { noteCompletion, type CompletionDeps } from "./editor/completion";
 import { noteInteractions, type InteractionDeps } from "./editor/interactions";
@@ -60,12 +61,11 @@ export function NoteBody(props: NoteBodyProps) {
     props.completion && !props.readOnly ? noteCompletion(props.completion) : [],
     props.projectId && !props.readOnly ? notePasteExtension(props.projectId) : [],
     props.interactions ? noteInteractions(props.interactions) : [],
+    editorKeys("editor", { "editor.bold": toggleBold, "editor.italic": toggleItalic }),
     keymap.of([
       ...(props.extraKeys ?? []),
-      { key: "Mod-b", run: toggleBold },
-      { key: "Mod-i", run: toggleItalic },
       { key: "Enter", run: continueList },
-      ...editorKeys([...defaultKeymap, ...historyKeymap]),
+      ...stockEditorKeys([...defaultKeymap, ...historyKeymap]),
     ]),
     EditorView.updateListener.of((u) => {
       if (u.docChanged && !applying) props.onChange?.(u.state.doc.toString());

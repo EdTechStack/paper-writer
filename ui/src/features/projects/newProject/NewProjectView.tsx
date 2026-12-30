@@ -8,7 +8,7 @@ import { Button, Kbd } from "~/components";
 import { Stage, overlayOpen, usePage } from "~/components/Stage";
 import { t } from "~/i18n";
 import { bootstrap } from "~/shell/stores";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { router } from "~/shell/router";
 import { screenCode, useScreenReady } from "~/shell/screens";
 import {

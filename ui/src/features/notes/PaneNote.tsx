@@ -10,7 +10,7 @@ import { createResource, Show } from "solid-js";
 import { IconButton } from "~/components";
 import { ChevronLeft, PopOut } from "~/design/icons";
 import { useScreenReady } from "~/shell/screens";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { NoteBody } from "./NoteBody";
 import { noteDeps, quoteAttribution } from "./noteDeps";

@@ -1,43 +1,78 @@
 /**
- * Settings (10A): registers the panel content into the shell's settings slot,
- * the Issue 1 panes (General, Account) + placeholder panes, and deep links.
- * Imported once for its side effects (see `main.tsx`).
+ * Settings (Issue 13 §4): registers the panel content into the shell's
+ * settings slot, the panes, and the deep links. Imported once for its side
+ * effects (see `main.tsx`).
  */
+import { createEffect, createRoot } from "solid-js";
+import { call, commands, type SafeGraphicsAuto } from "~/ipc/client";
 import { settings } from "~/shell/slots";
+import { registerAction } from "~/shell/actions";
 import { setProjectNav } from "~/shell/projectNav";
+import { router } from "~/shell/router";
+import { projectById } from "~/shell/stores";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
+import { openProjectSetup } from "~/features/projects/actions";
 import { AccountPane } from "./panes/Account";
 import { GeneralPane } from "./panes/General";
+import { NewProjectsPane } from "./panes/NewProjects";
 import { EditorPane, patchEditor } from "./panes/Editor";
 import { ExportPane } from "./panes/Export";
 import { LatexPane } from "./panes/Latex";
 import { CitationsPane } from "./panes/Citations";
-import { LibraryPane } from "./panes/Library";
+import { ProjectPane } from "./panes/Project";
+import { ProjectWritingPane } from "./panes/ProjectWriting";
 import { registerSettingsPane, setPlaceholderNotes, type PaneId } from "./panes";
 import { SettingsPanel } from "./SettingsPanel";
-import type { SafeGraphicsAuto } from "~/ipc/client";
+import {
+  loadProjectSettings,
+  openProjectId,
+  updateProjectSetting,
+} from "./projectSettings";
 import {
   loadSettings,
   patchGeneral,
   requestGraphicsSection,
   requestSettingsScrollEnd,
+  requestSettingsSearch,
   updateSettings,
 } from "./store";
 
 export { registerSettingsPane, type PaneId } from "./panes";
-export { SPane, SRow, SSection } from "./SettingsSearch";
+export { resolvePaneId } from "./panes";
+export { SPane, SRow, SSection, SBlock } from "./SettingsSearch";
 
 settings.register(SettingsPanel);
+// Issue 13: "Project Settings…" works only while a project is open; without one it does nothing.
+registerAction("project.settings", () => {
+  const pid = openProjectId();
+  if (!pid) return;
+  const p = projectById(pid);
+  if (p?.read_only) void openProjectSetup(p.id, p.path);
+  else settings.open("project");
+});
+// The Mac File menu greys the item out on All Projects (the PC menu and ⌘K do the same in UI).
+createRoot(() => {
+  let last: boolean | null = null;
+  createEffect(() => {
+    const r = router.current();
+    const open = r.kind === "project" || r.kind === "reader";
+    if (open === last) return;
+    last = open;
+    void call(commands.menuSetProjectOpen(open));
+  });
+});
 registerSettingsPane("general", GeneralPane);
+registerSettingsPane("new-projects", NewProjectsPane);
 registerSettingsPane("editor", EditorPane);
 registerSettingsPane("latex", LatexPane);
 registerSettingsPane("citations", CitationsPane);
-registerSettingsPane("library", LibraryPane);
 registerSettingsPane("export", ExportPane);
 registerSettingsPane("account", AccountPane);
+registerSettingsPane("project", ProjectPane);
+registerSettingsPane("project-writing", ProjectWritingPane);
 
-// 10A is drawn over the project Library (01A) with COLLECTIONS. The counts and
-// collections are design copy for the screenshot only (Issue 3 makes them live).
+// 20H–20M are drawn over the project Library with COLLECTIONS. The counts and
+// collections are design copy for the screenshot only.
 const behindSettings = (ctx: ScreenContext) => ({
   kind: "project" as const,
   projectId: ctx.mainProject?.id ?? "demo",
@@ -95,19 +130,80 @@ registerScreen("10A-general", {
   setup: open("general"),
 });
 registerScreen("10A-citations", {
-  description: "Settings › Citations",
+  description: "Settings › Citations & library",
   route: behindSettings,
   setup: open("citations", false),
 });
 registerScreen("10A-library", {
-  description: "Settings › Library & PDFs",
+  description: "Settings › Citations & library (old id library)",
   route: behindSettings,
-  setup: open("library", false),
+  setup: open("library" as PaneId, false),
 });
 registerScreen("10A-account", {
   description: "Settings › Account",
   route: behindSettings,
   setup: open("account"),
+});
+
+// ── Issue 13 §4: boards 20H–20M ─────────────────────────────────────────────
+registerScreen("20H", {
+  description: "Settings › New projects (20H)",
+  route: behindSettings,
+  setup: open("new-projects", false),
+});
+registerScreen("20I", {
+  description: "Settings › This project › Project (20I)",
+  route: behindSettings,
+  setup: async (ctx) => {
+    const id = ctx.mainProject?.id;
+    if (id) {
+      await loadProjectSettings(id);
+      await updateProjectSetting(id, { setting: "field", value: "Computer Science" });
+      await updateProjectSetting(id, { setting: "due", value: "2027-03-15" });
+      await updateProjectSetting(id, { setting: "page_limit", value: 80 });
+    }
+    open("project", false)();
+  },
+});
+registerScreen("20J", {
+  description: "Settings › This project › Writing (20J)",
+  route: behindSettings,
+  setup: async (ctx) => {
+    const id = ctx.mainProject?.id;
+    if (id) {
+      await loadProjectSettings(id);
+      await updateProjectSetting(id, { setting: "spell_languages", value: ["de_DE"] });
+    }
+    open("project-writing", false)();
+  },
+});
+registerScreen("20K", {
+  description: "Settings › This project › Backup (20K)",
+  route: behindSettings,
+  setup: open("project-backup", false),
+});
+registerScreen("20L", {
+  description: "Settings › General, no open project (20L)",
+  route: { kind: "home", filter: "all" },
+  setup: () => {
+    setPlaceholderNotes(false);
+    settings.open("general");
+  },
+});
+registerScreen("20M", {
+  description: "Settings › Search (20M)",
+  route: behindSettings,
+  setup: async (ctx) => {
+    await loadSettings();
+    await updateSettings(patchEditor({ font_size: 14, spell_languages: ["en_US", "de_DE"] }));
+    const id = ctx.mainProject?.id;
+    if (id) {
+      await loadProjectSettings(id);
+      await updateProjectSetting(id, { setting: "spell_languages", value: ["de_DE"] });
+    }
+    requestSettingsSearch("language");
+    open("editor", false)();
+  },
 });
 
 // 17B Linux — No keyring (approved board): the state comes from the backend demo seam.

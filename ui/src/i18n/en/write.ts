@@ -124,6 +124,7 @@ export const write = {
   // Preview
   "preview.title": "Preview",
   "preview.openWindow": "Open preview in a new window ({previewWindow})",
+  "preview.openWindowPlain": "Open preview in a new window",
   "preview.restarting": "Restarting compiler…",
   "preview.stopped": "Compiler stopped",
   "preview.restart": "Restart",
@@ -198,7 +199,7 @@ export const write = {
   "frontmatter.pickDate": "Pick a date",
   "frontmatter.today": "Today",
   "frontmatter.clear": "Clear",
-  "frontmatter.writtenTo": "Every change is written to",
+  "frontmatter.writtenTo": "Written to",
   "frontmatter.editingMode": "Editing mode",
   "frontmatter.form": "Form",
   "frontmatter.typst": "Typst",

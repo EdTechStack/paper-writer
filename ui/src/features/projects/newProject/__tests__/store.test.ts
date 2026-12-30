@@ -16,6 +16,7 @@ import {
   flowSource,
   flowStep,
   resetNewProjectForTests,
+  setFlowBackup,
   setFlowTitle,
   stepForCreateError,
 } from "../store";
@@ -99,6 +100,28 @@ describe("new project store", () => {
     await ensureNewProject();
     expect(flowAnswers()?.engine).toBe("latex");
     expect(flowAnswers()?.templateId).toBe("latex-thesis");
+  });
+
+  it("starts with the engine and backup choice from Settings › New projects, and follows a later change", async () => {
+    const settings = (backup: boolean) =>
+      setBootstrapForTests(bootstrapFixture({ settings: { general: { new_project_backup: backup } } }));
+    settings(false);
+    mockCommands({ ...handlers(), new_project_default_engine: () => "latex" });
+    await ensureNewProject();
+    expect(flowAnswers()).toMatchObject({ engine: "latex", backup: false });
+
+    // Changed in Settings while the flow still stands on its first question.
+    settings(true);
+    mockCommands(handlers());
+    await ensureNewProject();
+    expect(flowAnswers()).toMatchObject({ engine: "typst", backup: true });
+
+    // Own answers stay: a later step keeps the engine, a flipped switch keeps the backup.
+    flowNext();
+    setFlowBackup(false);
+    mockCommands({ ...handlers(), new_project_default_engine: () => "latex" });
+    await ensureNewProject();
+    expect(flowAnswers()).toMatchObject({ engine: "typst", backup: false });
   });
 
   it("keeps the answers and step after closing until the app quits", async () => {

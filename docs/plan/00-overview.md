@@ -866,6 +866,8 @@ wait for the owner's merge.
 
 - **Merge small and early.** First the steps that change shared ground, in any order: 11 step 1 (one insert function), 13 step 1 (one
   keyboard map), 14's duplicate fix. Every other branch takes `main` in after each of these merges.
+- **Issue 13 comes as one pull request** (owner, 2026-12-26), so its key map does not land early. Until then the others add their
+  commands to today's `keyboardMap.ts`; whoever merges second moves them into the new map.
 - **Nobody waits for a feature.** 13's page "New projects" uses the plain style menu until 11's style picker is merged; 11's New
   Project uses today's settings until that page exists; 14 puts its row into today's Library & PDFs pane. Whoever merges second
   connects the two and says so in the pull request.

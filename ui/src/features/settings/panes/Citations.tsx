@@ -1,20 +1,18 @@
 /**
- * Settings › Citations (Issue 3 §10): default style for new projects, cite key
- * pattern (live example), "Citation autocomplete", "Show cite key under paper
- * titles", "Keep refs.bib in sync" (always on, informational). Optimistic with
- * rollback + inline error (`updateSettings`).
+ * Settings › Citations & library (Issue 13 §4): one page for 0.9.0's
+ * "Citations" and "Library & PDFs". The default citation style moved to New
+ * projects; "Citation autocomplete" and "Show cite key under paper titles" live
+ * once, on Editor. Cite key pattern, refs.bib sync and the library rows stay.
  */
-import { createSignal, onMount } from "solid-js";
+import { createSignal } from "solid-js";
 import { Select, Toggle } from "~/components";
 import type { CitationSettings, Settings } from "~/ipc/client";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
-import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
-import { openCitationStyleSheet } from "~/features/citations/styles/request";
-import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
 import s from "../SettingsPanel.module.css";
 import e from "./Editor.module.css";
+import { LibrarySections } from "./Library";
 
 /** Mirrors `CitationSettings::default()` (crates/core/src/settings.rs). */
 export const CITATION_DEFAULTS: Required<CitationSettings> = {
@@ -42,12 +40,6 @@ export function patchCitations(patch: CitationSettings) {
 
 export function CitationsPane() {
   const c = (): Required<CitationSettings> => ({ ...CITATION_DEFAULTS, ...settingsDoc().citations });
-  onMount(() => void loadStyleTable());
-  const defaultName = () => {
-    const id = c().default_style;
-    if (!id) return t("citations.picker.templateDefault");
-    return styleTable().find((x) => x.id === id)?.name ?? id;
-  };
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
   const change = (key: string, patch: CitationSettings) => {
     setErrors((x) => ({ ...x, [key]: null }));
@@ -58,23 +50,7 @@ export function CitationsPane() {
 
   return (
     <>
-      <SSection title={t("shell.settings.citations.styleSection")}>
-        <SRow
-          title={t("shell.settings.citations.style")}
-          subtitle={t("shell.settings.citations.styleSubtitle")}
-          keywords="csl ieee apa chicago bibliography"
-          error={errors().style}
-          control={
-            <CitationStyleRowButton
-              variant="settings"
-              label={t("shell.settings.citations.style")}
-              name={defaultName()}
-              onClick={() =>
-                openCitationStyleSheet({ kind: "default", current: c().default_style ?? null })
-              }
-            />
-          }
-        />
+      <SSection title={t("shell.settings.citations.citeKeysSection")}>
         <SRow
           title={t("shell.settings.citations.pattern")}
           subtitle={`For new papers — e.g. ${citekeyExample(c().citekey_pattern)}`}
@@ -83,7 +59,7 @@ export function CitationsPane() {
               {t("shell.settings.citations.patternRich")} <span class={s.codeAccent}>{citekeyExample(c().citekey_pattern)}</span>
             </>
           }
-          keywords="bibtex key format citekey"
+          keywords="bibtex key format citekey cite key pattern citation"
           error={errors().pattern}
           control={
             <Select
@@ -96,56 +72,16 @@ export function CitationsPane() {
             />
           }
         />
-      </SSection>
-      <SSection title={t("shell.settings.citations.writingSection")}>
-        <SRow
-          title={t("shell.settings.citations.autocomplete")}
-          subtitle="Trigger on @ — suggests papers from your library as you type."
-          richSubtitle={
-            <>
-              {t("shell.settings.citations.autocompleteRichBefore")} <span class={s.codeAccent}>@</span> {t("shell.settings.citations.autocompleteRichAfter")}
-            </>
-          }
-          keywords="cite suggest completion"
-          error={errors().autocomplete}
-          control={
-            <Toggle
-              size="sm"
-              label={t("shell.settings.citations.autocomplete")}
-              checked={c().autocomplete}
-              onChange={(v) => void change("autocomplete", { autocomplete: v })}
-            />
-          }
-        />
-        <SRow
-          title={t("shell.settings.citations.citeKeys")}
-          subtitle="e.g. @abernathy2020selecting in the library, notes and reader."
-          richSubtitle={
-            <>
-              {t("shell.settings.citations.citeKeysRichBefore")} <span class={s.codeAccent}>{t("shell.settings.citations.citeKeyExample")}</span> {t("shell.settings.citations.citeKeysRichAfter")}
-            </>
-          }
-          error={errors().keys}
-          control={
-            <Toggle
-              size="sm"
-              label={t("shell.settings.citations.citeKeys")}
-              checked={c().show_cite_keys}
-              onChange={(v) => void change("keys", { show_cite_keys: v })}
-            />
-          }
-        />
-      </SSection>
-      <SSection title={t("shell.settings.citations.bibliographySection")}>
         <SRow
           title={t("shell.settings.citations.sync")}
           subtitle="Always on: refs.bib is rewritten whenever a paper changes, and edits to it flow back."
-          keywords="bibtex export"
+          keywords="bibtex export refs.bib bibliography sync"
           control={
             <Toggle size="sm" label={t("shell.settings.citations.sync")} checked disabled class={e.lockedOn} onChange={() => {}} />
           }
         />
       </SSection>
+      <LibrarySections />
     </>
   );
 }

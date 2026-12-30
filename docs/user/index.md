@@ -15,6 +15,7 @@ New here? Start with [Getting started](getting-started.md).
 
 - [Getting started](getting-started.md) — install, start a project, write and export.
 - [Creating a project](new-project.md) — the seven New Project steps and what can change later.
+- [Your own shortcuts](keyboard-shortcuts.md) — change any shortcut, see it on your keyboard, reset.
 - [Templates](templates.md) — built-in and imported templates for Typst and LaTeX.
 - [Reusable blocks](blocks.md) — save a paragraph once, insert it anywhere, fill its fields with Tab.
 - [Typst basics](typst-basics.md) — the markup you need for a thesis.
@@ -43,4 +44,5 @@ The sidebar also shows **Outline** while you write and **Collections** while you
 view. Settings and the ⌘K search palette are available everywhere.
 
 This guide shows Mac keys. On Windows press **Ctrl** for **⌘**, **Alt** for **⌥** and **Shift** for
-**⇧**; **Help › Keyboard Shortcuts** lists the keys of your computer.
+**⇧**; **Help › Keyboard Shortcuts** lists the keys of your computer. The keys in this guide are the
+standard keys; you can change them in [Your own shortcuts](keyboard-shortcuts.md).

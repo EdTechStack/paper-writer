@@ -8,7 +8,7 @@ readingTime: 4
 
 Choose **New Project** on the projects home, in the project switcher, from the menu (**⌘⇧N**, **Ctrl+Shift+N** on Windows and Linux) or on a template card in **Templates**. The project is set up in seven steps. On the left is one question; on the right a sample page changes with your answers.
 
-Your profile answers most questions for you: the kind of project, your language, your field and your university template. The writing engine follows your last project or your onboarding choice, and **Settings › Citations** supplies the default citation style. The answers are suggested; change any of them.
+Your profile answers most questions for you: the kind of project, your language, your field and your university template. **Settings › New projects** holds the starting answers for the folder, writing engine, citation style and backup. Until you choose an engine there, it follows your last project or your onboarding choice. The answers are suggested; change any of them.
 
 Use **Back** to change an earlier answer.
 

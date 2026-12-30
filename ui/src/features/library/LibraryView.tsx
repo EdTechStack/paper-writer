@@ -21,8 +21,14 @@ import { useNarrowWindow } from "~/features/tables/narrow";
 import { useScreenReady } from "~/shell/screens";
 import { projectById, projects } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { isMac } from "~/lib/platform";
+
+const addPaperLabel = () => {
+  const key = SHORTCUTS["library.add-paper"];
+  const text = t("research.addPaper");
+  return key ? `${text} ${key}` : text;
+};
 import { openCollectionPicker } from "./collections";
 import { ALL_SCOPES, createLibrary, type LibraryInit } from "./controller";
 import { beginRowDrag } from "./dragRows";
@@ -317,11 +323,11 @@ function LibraryScreen(props: { projectId: string | null; select?: string }) {
         forceFocus={focusSearch && searching()}
       />
       <Show when={empty()}>
-        <Button variant="create" label={`${t("research.addPaper")} ${SHORTCUTS["library.add-paper"]}`} icon={<Create />} onClick={addPaper} />
+        <Button variant="create" label={addPaperLabel()} icon={<Create />} onClick={addPaper} />
       </Show>
     </>
   );
-  const actions = <Button variant="create" label={`${t("research.addPaper")} ${SHORTCUTS["library.add-paper"]}`} icon={<Create />} onClick={addPaper} />;
+  const actions = <Button variant="create" label={addPaperLabel()} icon={<Create />} onClick={addPaper} />;
   useToolbar(() => ({
     title: lib.across() ? "All Papers" : "Library",
     subtitle: subtitle(),

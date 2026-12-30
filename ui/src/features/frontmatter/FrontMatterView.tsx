@@ -12,6 +12,7 @@
  * Clicks never open the source here.
  */
 import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch, untrack } from "solid-js";
+import { Button } from "~/components/Button";
 import { EmptyState } from "~/components/EmptyState";
 import { SegmentedControl } from "~/components/SegmentedControl";
 import { TypeOut } from "~/components/TypeOut";
@@ -23,6 +24,7 @@ import { writeSession } from "~/features/write/session";
 import type { PreviewOverlay } from "~/features/preview/api";
 import { call, commands, events, inTauri, type DocumentInfoDto, type PageInfo } from "~/ipc/client";
 import type { Route } from "~/shell/router";
+import { settings as settingsSlot } from "~/shell/slots";
 import { useScreenReady } from "~/shell/screens";
 import { useToolbar } from "~/shell/toolbarStore";
 import { t } from "~/i18n";
@@ -313,6 +315,9 @@ export function FrontMatterScreen(props: { projectId: string }) {
               <TypeOut text={[`${t("frontmatter.writtenTo")} `, { text: store.form()?.path ?? "template.typ", class: s.mono }]} />
             </div>
           </div>
+          <Button variant="link" onClick={() => settingsSlot.open("project")}>
+            {t("shell.settings.frontmatter.projectSettings")}
+          </Button>
           <SegmentedControl
             label={t("frontmatter.editingMode")}
             variant="toolbar"

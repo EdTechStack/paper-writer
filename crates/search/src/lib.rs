@@ -22,7 +22,7 @@ mod tests {
         let actions = actions_provider();
         let r = search("new proj", &[&actions]);
         assert_eq!(r.items[0].id, "action:project.new");
-        assert_eq!(r.items[0].shortcut.as_deref(), Some("⌘⇧N"));
+        assert_eq!(r.items[0].shortcut, None, "shortcut hints come from the UI map");
         assert!(!r.items[0].matches.is_empty());
         // Indices point at matched characters of the title.
         let title: Vec<char> = r.items[0].title.chars().collect();
@@ -44,6 +44,7 @@ mod tests {
             "project.new",
             "go.all-projects",
             "settings.open",
+            "project.settings",
             "go.library",
             "go.export",
             "version.save",
@@ -76,7 +77,7 @@ mod tests {
             .into_iter()
             .find(|i| i.id == "action:help.shortcuts")
             .expect("shortcuts item");
-        assert_eq!(item.shortcut.as_deref(), Some("⌥⌘K"));
+        assert_eq!(item.shortcut, None, "shortcut hints come from the UI map");
     }
 
     #[test]

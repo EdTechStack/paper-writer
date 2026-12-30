@@ -8,6 +8,7 @@ use std::time::Duration;
 use super::*;
 use crate::events::{FsChanged, VcsStatus};
 use crate::services::frontmatter::tests::demo;
+use tw_core::project::MANIFEST_FILE;
 
 #[test]
 fn filename_pattern() {
@@ -138,6 +139,43 @@ async fn default_preset_is_written_to_thesis_toml() {
     assert_eq!(ids, [("submission", false), ("review", true), ("source", false)]);
     assert!(std::fs::read_to_string(d.thesis_root.join("thesis.toml")).unwrap().contains("[[export.presets]]"));
     assert_eq!(set_default_preset(&d.state, d.thesis, "nope").await.unwrap_err().kind, tw_core::ErrorKind::NotFound);
+}
+
+#[tokio::test]
+async fn default_export_is_project_mark_then_general_then_first() {
+    let d = demo();
+    // General default only: the project has no mark of its own (pickPreset uses the general one).
+    {
+        let mut s = d.state.settings();
+        s.export.default_preset = Some("source".into());
+        *d.state.settings.write().unwrap() = s;
+    }
+    let ov = overview(&d.state, d.thesis).await.unwrap();
+    let chosen: Vec<_> = ov.presets.iter().filter(|p| p.is_default).map(|p| p.id.as_str()).collect();
+    assert_eq!(chosen, ["source"], "no project mark → the general default is the chosen default");
+    assert!(
+        read_manifest(&d.thesis_root).unwrap().export.project_default().is_none(),
+        "overview marking the general default does not write a project mark"
+    );
+
+    // Project mark wins over the general setting.
+    set_default_preset(&d.state, d.thesis, "review").await.unwrap();
+    let ov = overview(&d.state, d.thesis).await.unwrap();
+    let marked: Vec<_> = ov.presets.iter().filter(|p| p.is_default).map(|p| p.id.as_str()).collect();
+    assert_eq!(marked, ["review"]);
+
+    // Clearing the mark removes presets written only for it; general fallback is back.
+    crate::services::project_settings::update(
+        &d.state,
+        d.thesis,
+        crate::commands::project_settings::ProjectSettingChange::DefaultPreset(None),
+    )
+    .await
+    .unwrap();
+    let ov = overview(&d.state, d.thesis).await.unwrap();
+    let chosen: Vec<_> = ov.presets.iter().filter(|p| p.is_default).map(|p| p.id.as_str()).collect();
+    assert_eq!(chosen, ["source"], "general fallback is back and marked as the chosen default");
+    assert!(!std::fs::read_to_string(d.thesis_root.join("thesis.toml")).unwrap().contains("[[export.presets]]"));
 }
 
 #[tokio::test]

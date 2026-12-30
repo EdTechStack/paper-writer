@@ -8,6 +8,8 @@ readingTime: 4
 
 Paper Writer keeps your citations tied to your library. Each paper has a cite key, `refs.bib` stays in sync automatically, and the **Citations** view shows what is missing before you submit.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Cite a paper
 
 In **Manuscript**, type `@` and the first letters of an author, title or key. A list of papers from your library appears.
@@ -36,7 +38,7 @@ New keys follow the pattern `{author}{year}{shorttitle}`, for example `@abernath
 
 Imported keys from BibTeX, Zotero or Better BibTeX are kept as they are. To rename a key, click the pencil next to it, change it and confirm. Paper Writer renames the paper file, updates `refs.bib` and offers to update every citation in the manuscript.
 
-You can change the default pattern in **Settings › Citations**. There you can also choose the **Citation style for new projects** — **Template default** keeps the style your template sets (for example IEEE in Plain Report or author–year in LaTeX Thesis). Once a project exists, its style lives in **Document Settings**.
+You can change the default pattern and keep refs.bib in sync in **Settings › Citations & library**. **Citation autocomplete** and **Show cite key under paper titles** are under **Settings › Editor**. The **Citation style** for new projects is under **Settings › New projects**: **Template default** keeps the style your template sets (for example IEEE in Plain Report or author–year in LaTeX Thesis). Once a project exists, its style lives in **Document Settings**.
 
 ## Choose the citation style
 
@@ -49,7 +51,7 @@ One document has one citation style. Open **Document Settings** and click the **
 - Typst projects can add your university's `.csl` file with **Add your university's style file**. The file is checked first; a bad or dependent file changes nothing and says why. A good file is copied into `styles/` and selected.
 - When a publisher template sets the style (ACL, IEEE Conference), the same sheet is read-only and says so.
 - LaTeX projects offer only styles LaTeX can print (no Harvard). If a package cannot be installed offline, the style stays unchanged and the sheet says why; **Try Again** runs the same choice.
-- The same picker is used for **New Project** and for the default style in **Settings › Citations** (first row **Template default**).
+- The same picker is used for **New Project** and for the default style in **Settings › New projects** (first row **Template default**).
 
 The Citations inspector shows entries in the document's style. It has no style control of its own; change the style in **Document Settings**.
 

@@ -27,6 +27,7 @@ mod new_project_sample;
 pub mod notes;
 pub mod overleaf;
 pub mod printed_pages;
+pub mod project_settings;
 pub mod projects;
 pub mod reader;
 pub mod search;

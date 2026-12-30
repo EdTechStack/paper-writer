@@ -68,6 +68,11 @@ export function toIsoDate(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** Local calendar day of a Date (not UTC: shortly after midnight in Germany this is already "today"). */
+export function toLocalIsoDate(date: Date): string {
+  return toIsoDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
 /** Last path segment ("figures/uni-ms-logo.svg" → "uni-ms-logo.svg"). */
 export function fileName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;

@@ -25,7 +25,7 @@ import {
   shortAuthorYear,
   type CopiedQuoteInput,
 } from "~/features/research";
-import { isTextTarget } from "~/shell/actions";
+import { matchCommand } from "~/shell/shortcuts";
 import type { HighlightColor, HighlightDto, ReaderDoc, TextLayer } from "~/ipc/client";
 import { colorVar, highlightMeta, noteText, sectionAt } from "./format";
 import {
@@ -51,6 +51,7 @@ import {
   type Box,
   type Insets,
 } from "./geometry";
+import { blockedTarget, plainEvent } from "./keyTarget";
 import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
@@ -801,18 +802,21 @@ export function PdfView(props: PdfViewProps) {
     }),
   );
 
-  // Shortcuts while the pill shows: 1–4 colors, N note, Q quote, ⌫ delete, Esc.
+  // Shortcuts while the pill shows: colors, note, quote (from the map), ⌫ delete, Esc.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
       const p = pill();
-      if (!p || e.metaKey || e.ctrlKey || e.altKey || isTextTarget(e.target)) return;
+      if (!p || blockedTarget(e.target)) return;
       const colors: HighlightColor[] = ["yellow", "green", "blue", "pink"];
-      const n = Number(e.key);
-      if (n >= 1 && n <= 4) void act.color(colors[n - 1]!);
-      else if (e.key === "n" || e.key === "N") void act.note();
-      else if (e.key === "q" || e.key === "Q") void act.quote();
-      else if ((e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
-      else if (e.key === "Escape") {
+      const id = matchCommand(e, "reader");
+      if (id === "reader.note") void act.note();
+      else if (id === "reader.quote") void act.quote();
+      else if (id?.startsWith("reader.highlight-")) {
+        const n = Number(id.slice("reader.highlight-".length));
+        if (n >= 1 && n <= 4) void act.color(colors[n - 1]!);
+        else return;
+      } else if (plainEvent(e) && (e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
+      else if (plainEvent(e) && e.key === "Escape") {
         setPill(null);
         st.setSelected(null);
         window.getSelection()?.removeAllRanges();

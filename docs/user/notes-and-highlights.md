@@ -8,6 +8,8 @@ readingTime: 4
 
 Highlights mark passages in a paper. Notes turn those passages and your own reading into something you can write with. Both live in the project and are included in History and GitHub backup.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Highlights
 
 Select text in the reader and pick a colour:

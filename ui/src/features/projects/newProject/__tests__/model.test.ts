@@ -158,6 +158,8 @@ function makeCtx(opts: { templates?: TemplateInfo[]; cover?: string | null; font
     styles: STYLES,
     defaultStyleSetting: opts.cover ?? null,
     defaultLocation: "~/Thesis",
+    defaultEngine: "typst",
+    defaultBackup: true,
     latexReady: false,
     profile: { name: "Lena Hoffmann", university: "University of Münster", field: "Computer Science", degree: "master", writing_language: "english" },
   };

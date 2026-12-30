@@ -1,8 +1,17 @@
 import { ChevronLeft, ChevronRight } from "~/design/icons";
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { IconButton } from "./IconButton";
 import s from "./NavArrows.module.css";
+
+const backLabel = () => {
+  const key = SHORTCUTS["nav.back"];
+  return key ? t("common.back", { back: key }) : t("shell.action.back");
+};
+const forwardLabel = () => {
+  const key = SHORTCUTS["nav.forward"];
+  return key ? t("common.forward", { forward: key }) : t("shell.action.forward");
+};
 
 export type NavArrowsProps = {
   canBack: boolean;
@@ -18,14 +27,14 @@ export function NavArrows(props: NavArrowsProps) {
     <div role="group" aria-label={t("common.navigation")} class={props.class ? `${s.arrows} ${props.class}` : s.arrows}>
       <IconButton
         variant="nav"
-        label={t("common.back", { back: SHORTCUTS["nav.back"]! })}
+        label={backLabel()}
         icon={<ChevronLeft />}
         disabled={!props.canBack}
         onClick={() => props.onBack()}
       />
       <IconButton
         variant="nav"
-        label={t("common.forward", { forward: SHORTCUTS["nav.forward"]! })}
+        label={forwardLabel()}
         icon={<ChevronRight />}
         disabled={!props.canForward}
         onClick={() => props.onForward()}

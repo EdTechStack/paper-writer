@@ -103,7 +103,7 @@ function SettingsHost() {
                 <DevPlaceholder title="Settings" issue="Issue 1 (10A)" />
               }
             >
-              {(c) => <Dynamic component={c()} arg={settings.arg()} close={settings.close} />}
+              {(c) => <Dynamic component={c()} arg={settings.arg()} openSeq={settings.openSeq()} close={settings.close} />}
             </Show>
             <IconButton
               class={s.settingsClose}

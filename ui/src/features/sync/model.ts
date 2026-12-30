@@ -2,7 +2,7 @@
  * Pure copy and small derivations for the sync surfaces (10B, 05D, 00J,
  * sidebar cloud). Everything takes `now` explicitly so screenshots and
  * tests are deterministic. Plain language: versions are *backed up*; "commit",
- * "push" and "repository" only appear in Settings › Sync & Backup rows.
+ * "push" and "repository" only appear in Settings › This project › Backup rows.
  */
 import { defaultFolder, joinNative, nativeName } from "~/lib/paths";
 import type {

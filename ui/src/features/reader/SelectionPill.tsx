@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 /**
  * Glass selection pill (02A): "Highlight ● ● ● ●  | Add note | Quote in Ch 3".
  * Appears above the selection, originating from it (rule 3). For a selected
@@ -33,6 +33,11 @@ export function SelectionPill(props: SelectionPillProps) {
     e.preventDefault();
     e.stopPropagation();
   };
+  const keyOf = (id: string) => SHORTCUTS[id]?.split(" / ")[0];
+  const withKey = (text: string, id: string, sep = " · ") => {
+    const key = keyOf(id);
+    return key ? `${text}${sep}${key}` : text;
+  };
   return (
     <div
       ref={(el) => props.ref?.(el)}
@@ -46,25 +51,29 @@ export function SelectionPill(props: SelectionPillProps) {
       <span class={s.pillLabel}>{t("research.highlight2")}</span>
       <div class={s.dots}>
         <For each={COLORS}>
-          {(c, i) => (
-            <button
-              type="button"
-              class={s.dot}
-              classList={{ [s.dotCurrent!]: props.color === c }}
-              data-color={c}
-              aria-label={`${COLOR_LABEL[c]} (${i() + 1})`}
-              title={`${COLOR_LABEL[c]} · ${i() + 1}`}
-              onClick={() => props.onColor(c)}
-            />
-          )}
+          {(c, i) => {
+            const id = `reader.highlight-${i() + 1}`;
+            const key = () => keyOf(id);
+            return (
+              <button
+                type="button"
+                class={s.dot}
+                classList={{ [s.dotCurrent!]: props.color === c }}
+                data-color={c}
+                aria-label={key() ? `${COLOR_LABEL[c]} (${key()})` : COLOR_LABEL[c]}
+                title={key() ? `${COLOR_LABEL[c]} · ${key()}` : COLOR_LABEL[c]}
+                onClick={() => props.onColor(c)}
+              />
+            );
+          }}
         </For>
       </div>
       <div class={s.pillDivider} />
-      <button type="button" class={s.addNote} title={t("research.addNoteN")} onClick={() => props.onNote()}>
+      <button type="button" class={s.addNote} title={withKey(t("research.addNoteN"), "reader.note")} onClick={() => props.onNote()}>
         {props.mode === "existing" ? "Edit note" : "Add note"}
       </button>
       <div class={s.pillDivider} />
-      <button type="button" class={s.pillAction} title={`${props.quoteLabel} · Q`} onClick={() => props.onQuote()}>
+      <button type="button" class={s.pillAction} title={withKey(props.quoteLabel, "reader.quote")} onClick={() => props.onQuote()}>
         {props.quoteLabel}
       </button>
       <Show when={props.mode === "existing"}>

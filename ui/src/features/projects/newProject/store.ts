@@ -112,12 +112,13 @@ export const flowTemplate = (): TemplateInfo | undefined => {
 };
 
 async function loadContext(): Promise<FlowContext | null> {
-  const [b, listRes, stylesRes, kindsRes, latexRes] = await Promise.all([
+  const [b, listRes, stylesRes, kindsRes, latexRes, engineRes] = await Promise.all([
     refreshBootstrap(),
     call(commands.templatesList()),
     call(commands.citationsStyles()),
     call(commands.newProjectKinds()),
     call(commands.latexStatus()),
+    call(commands.newProjectDefaultEngine()),
   ]);
   const profile = b?.profile ?? {};
   const matchRes = profile.university ? await call(commands.templatesMatchUniversity(profile.university)) : null;
@@ -138,6 +139,8 @@ async function loadContext(): Promise<FlowContext | null> {
     styles: stylesRes.ok ? stylesRes.data : [],
     defaultStyleSetting: b?.settings?.citations?.default_style ?? null,
     defaultLocation: b?.settings?.general?.default_project_location ?? b?.default_folder ?? "~/Thesis",
+    defaultEngine: engineRes.ok ? engineRes.data : "typst",
+    defaultBackup: b?.settings?.general?.new_project_backup ?? true,
     latexReady: !installsFrozen() && latexRes.ok && !!(latexRes.data?.managed || latexRes.data?.use_system),
     profile,
   };
@@ -169,21 +172,23 @@ export async function refreshContext(): Promise<FlowContext | null> {
     if (oldField && answers.field === oldField && c.profile.field && c.profile.field !== oldField) {
       answers.field = c.profile.field;
     }
-    setState(refit({ answers }, c));
+    // So do the starting answers from Settings › New projects.
+    if (before && answers.backup === before.defaultBackup) answers.backup = c.defaultBackup;
+    const next = refit({ answers }, c);
+    const engineUntouched = step() === "kind" && answers.engine === before?.defaultEngine;
+    setState(engineUntouched && answers.engine !== c.defaultEngine ? changeEngine(next, c.defaultEngine, c) : next);
   }
   retryDeadInstalls();
   return c;
 }
 
-async function defaultEngine(prefill?: NewProjectPrefill | null): Promise<EngineKind> {
+function defaultEngine(c: FlowContext, prefill?: NewProjectPrefill | null): EngineKind {
   if (prefill?.engine) return prefill.engine;
   if (prefill?.templateId) {
-    const c = ctx();
-    const tpl = c?.templates.find((x) => x.id === prefill.templateId);
+    const tpl = c.templates.find((x) => x.id === prefill.templateId);
     if (tpl) return tpl.engine;
   }
-  const r = await call(commands.newProjectDefaultEngine());
-  return r.ok ? r.data : "typst";
+  return c.defaultEngine;
 }
 
 /**
@@ -194,9 +199,7 @@ export async function ensureNewProject(): Promise<void> {
   const c = await refreshContext();
   if (!c) return;
   if (state()) return;
-  const engine = await defaultEngine(null);
-  if (state()) return;
-  setState({ answers: defaultAnswers(c, engine, null) });
+  setState({ answers: defaultAnswers(c, defaultEngine(c), null) });
   setStep("kind");
 }
 
@@ -207,15 +210,13 @@ export async function enterNewProject(): Promise<void> {
   if (!c) return;
   if (!prefill) {
     if (!state()) {
-      const engine = await defaultEngine(null);
-      if (state()) return;
-      setState({ answers: defaultAnswers(c, engine, null) });
+      setState({ answers: defaultAnswers(c, defaultEngine(c), null) });
       setStep("kind");
       setSource(null);
     }
     return;
   }
-  let engine = await defaultEngine(prefill);
+  let engine = defaultEngine(c, prefill);
   let effective = prefill;
   if (!prefill.engine && prefill.templateId) {
     const tpl = c.templates.find((x) => x.id === prefill.templateId);

@@ -7,12 +7,21 @@
  */
 import { onMount, Show } from "solid-js";
 import { ChevronLeftSmall, ChevronRightSmall } from "~/design/icons";
-import { SHORTCUTS } from "~/shell/actions";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { sidebarCollapsed } from "~/shell/ui";
 import { Tooltip } from "~/components/Tooltip";
 import { t } from "~/i18n";
 import type { Breadcrumb } from "./model";
 import s from "./DocumentBar.module.css";
+
+const backTitle = () => {
+  const key = SHORTCUTS["go.file-back"];
+  return key ? t("write.docBar.backTitle", { shortcut: key }) : t("write.docBar.back");
+};
+const forwardTitle = () => {
+  const key = SHORTCUTS["go.file-forward"];
+  return key ? t("write.docBar.forwardTitle", { shortcut: key }) : t("write.docBar.forward");
+};
 
 export type DocumentBarProps = {
   crumb: Breadcrumb | null;
@@ -46,7 +55,7 @@ export function DocumentBar(props: DocumentBarProps) {
             type="button"
             class={s.arrow}
             aria-label={t("write.docBar.back")}
-            title={t("write.docBar.backTitle", { shortcut: SHORTCUTS["go.file-back"] ?? "" })}
+            title={backTitle()}
             disabled={!props.canBack}
             onClick={() => props.onBack()}
           >
@@ -56,7 +65,7 @@ export function DocumentBar(props: DocumentBarProps) {
             type="button"
             class={s.arrow}
             aria-label={t("write.docBar.forward")}
-            title={t("write.docBar.forwardTitle", { shortcut: SHORTCUTS["go.file-forward"] ?? "" })}
+            title={forwardTitle()}
             disabled={!props.canForward}
             onClick={() => props.onForward()}
           >

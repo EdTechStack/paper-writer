@@ -9,6 +9,8 @@ readingTime: 4
 Open **Export** in the sidebar or press **⇧⌘E**. The export page shows presets, the page budget and
 the last exports of this project.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Presets
 
 The first time you export, three presets are written to `thesis.toml`:

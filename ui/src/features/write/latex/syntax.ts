@@ -9,10 +9,10 @@
  * auto-closes with `\end{x}`; ⌘/ toggles `%`.
  */
 import { ensureSyntaxTree, foldService, StreamLanguage, syntaxTree } from "@codemirror/language";
-import { EditorSelection, Prec, type EditorState, type Extension, type Range, type Text, type TransactionSpec } from "@codemirror/state";
-import { Decoration, EditorView, keymap, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, type EditorState, type Extension, type Range, type Text, type TransactionSpec } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
-import { headingKey } from "~/shell/keyboardMap";
+import { editorKeys, type EditorHandlers } from "~/shell/shortcuts";
 import { stateCommand, toggleComment } from "../editor/format";
 import s from "./latex.module.css";
 
@@ -254,10 +254,10 @@ const environmentInput = EditorView.inputHandler.of((view, from, to, text) => {
   return true;
 });
 
-/** ⌘/ toggles `%` (the Typst `//` keymap is lower precedence). */
+/** Toggle `%` line comments (the Typst `//` keymap is lower precedence). */
 export const latexCommentCommand = stateCommand((state) => toggleComment(state, "%"));
 
-/** ⌘B / ⌘I wrap the selection in a LaTeX command (never Typst's `*…*`). */
+/** Bold / Italic wrap the selection in a LaTeX command (never Typst's `*…*`). */
 export function wrapLatexCommand(state: EditorState, command: string): TransactionSpec {
   return state.changeByRange((range) => {
     const body = state.sliceDoc(range.from, range.to);
@@ -269,10 +269,25 @@ export function wrapLatexCommand(state: EditorState, command: string): Transacti
   });
 }
 
+/** Figure wraps the selection in a `figure` environment, leaving the cursor in the caption. */
+export function wrapLatexFigure(state: EditorState): TransactionSpec {
+  return state.changeByRange((range) => {
+    const body = state.sliceDoc(range.from, range.to).trim() || "\\includegraphics{}";
+    const head = "\\begin{figure}\n  \\centering\n  ";
+    const mid = "\n  \\caption{";
+    const tail = "}\n\\end{figure}";
+    const insert = `${head}${body}${mid}${tail}`;
+    return {
+      changes: { from: range.from, to: range.to, insert },
+      range: EditorSelection.cursor(range.from + head.length + body.length + mid.length),
+    };
+  });
+}
+
 const SECTION_COMMANDS = ["section", "subsection", "subsubsection", "paragraph"] as const;
 const HEADING = /^(\s*\\)(section|subsection|subsubsection|paragraph|chapter)(\*?\s*(?:\[[^\]]*\])?\s*\{)/;
 
-/** ⌥⌘1–4 / Alt+1–4: set the sectioning command of the selected line(s). */
+/** Set the sectioning command of the selected line(s). */
 export function setLatexHeading(state: EditorState, level: number): TransactionSpec {
   const command = SECTION_COMMANDS[Math.max(0, Math.min(level - 1, SECTION_COMMANDS.length - 1))]!;
   const lines = new Set<number>();
@@ -292,19 +307,20 @@ export function setLatexHeading(state: EditorState, level: number): TransactionS
   return { changes };
 }
 
-const latexKeys = Prec.high(
-  keymap.of([
-    { key: "Mod-/", run: latexCommentCommand },
-    { key: "Mod-b", run: stateCommand((state) => wrapLatexCommand(state, "textbf")) },
-    { key: "Mod-i", run: stateCommand((state) => wrapLatexCommand(state, "emph")) },
-    { key: headingKey(1), run: stateCommand((state) => setLatexHeading(state, 1)) },
-    { key: headingKey(2), run: stateCommand((state) => setLatexHeading(state, 2)) },
-    { key: headingKey(3), run: stateCommand((state) => setLatexHeading(state, 3)) },
-    { key: headingKey(4), run: stateCommand((state) => setLatexHeading(state, 4)) },
-  ]),
-);
+const latexFormatHandlers: EditorHandlers = {
+  "editor.bold": stateCommand((state) => wrapLatexCommand(state, "textbf")),
+  "editor.italic": stateCommand((state) => wrapLatexCommand(state, "emph")),
+  "editor.comment": latexCommentCommand,
+  "editor.heading-1": stateCommand((state) => setLatexHeading(state, 1)),
+  "editor.heading-2": stateCommand((state) => setLatexHeading(state, 2)),
+  "editor.heading-3": stateCommand((state) => setLatexHeading(state, 3)),
+  "editor.heading-4": stateCommand((state) => setLatexHeading(state, 4)),
+  "editor.figure": stateCommand(wrapLatexFigure),
+};
 
-/** LaTeX language mode, token colours, folding, auto-close and `%` comments. */
+const latexKeys = editorKeys("editor", latexFormatHandlers);
+
+/** LaTeX language mode, token colours, folding, auto-close, `%` comments and format keys. */
 export function latexSyntax(): Extension {
   return [
     StreamLanguage.define(stex),

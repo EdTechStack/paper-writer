@@ -241,6 +241,8 @@ export function bootstrapFixture(over: Partial<Bootstrap> = {}): Bootstrap {
     app_version: "0.1.0",
     platform: "macos",
     default_folder: "~/Thesis",
+    default_typst_version: "0.15.1",
+    shortcuts: {},
     ...over,
   } as Bootstrap;
 }

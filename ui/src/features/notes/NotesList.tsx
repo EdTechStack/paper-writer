@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 /**
  * The notes list column (07A, 07B, 00H; Paper JU2-0 / QQ6-0 / YMU-0): one 52 px
  * header with title + subtitle, the filter & sort button and a 150 px search
@@ -186,7 +186,7 @@ export function NotesList(props: NotesListProps) {
               autocomplete="off"
               aria-label={props.searchPlaceholder}
             />
-            <Show when={searching()} fallback={<span class={s.kbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>}>
+            <Show when={searching()} fallback={<Show when={SHORTCUTS["search.contextual"]}>{(find) => <span class={s.kbd}>{t("research.f", { find: find() })}</span>}</Show>} >
               <button
                 type="button"
                 class={s.clear}
@@ -235,11 +235,16 @@ export function NotesList(props: NotesListProps) {
                   <div class={s.emptyIcon} aria-hidden="true">
                     <Notes size={18} />
                   </div>
-                  <p class={s.emptyText}>{t("notes.empty")}</p>
+                  <Show
+                    when={SHORTCUTS["reader.note"]?.split(" / ")[0]}
+                    fallback={<p class={s.emptyText}>{t("notes.emptyPlain")}</p>}
+                  >
+                    {(noteKey) => <p class={s.emptyText}>{t("notes.empty", { note: noteKey() })}</p>}
+                  </Show>
                   <Button variant="primary" size={30} icon={<Plus />} onClick={props.onNew}>
                     {t("research.newNote")}
                   </Button>
-                  <p class={s.emptyHint}>{t("notes.newNoteHint", { newNote: SHORTCUTS["note.new"]! })}</p>
+                  <Show when={SHORTCUTS["note.new"]}>{(key) => <p class={s.emptyHint}>{t("notes.newNoteHint", { newNote: key() })}</p>}</Show>
                 </>
               }
             >

@@ -229,10 +229,10 @@ reason = "Edit Entry sheet uses the real BibTeX/fields of the seeded reference; 
 reason = "Select mode checks real bibliography rows with real cite keys/years; the artboard's rows are mock copy"
 
 [exceptions."10A"]
-reason = "Settings panel content matches; the Library behind it is the real 128-paper table with its inspector where the artboard draws a mock list"
+reason = "Issue 13 redrew Settings (boards 20H–20M replace 10A); this link opens the Editor page over the real Library"
 
 [exceptions."10B"]
-reason = "Sync & Backup shows the real seeded GitHub account, repository and backup time; the artboard's account/repo text is mock"
+reason = "Issue 13 redrew Settings (board 20K replaces 10B); this link opens the Backup page with the seeded repository and backup time"
 
 [exceptions."11A"]
 reason = "Content matches; the onboarding stage sits 4 px higher because the footer is 6 px taller than the artboard's 72 px"
@@ -253,4 +253,44 @@ reason = "GitHub access steps follow the real device-code/installation flow; the
 reason = "Bring your papers mirrors the real import flow; counts come from the seeded library"
 
 [exceptions."12A"]
-reason = "Keyboard Shortcuts sheet matches 12A; the Manuscript and its preview behind it render the real compiled page instead of the artboard's placeholder"
+reason = "Issue 13 made the Keyboard Shortcuts sheet a Settings page (board 20A replaces 12A); this link opens that page"
+
+# ── Issue 13: Settings and own shortcuts ─────────────────────────────────────
+[exceptions."20A"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"'
+
+[exceptions."20B"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"'
+
+[exceptions."20C"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"'
+
+[exceptions."20D"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"'
+
+[exceptions."20E"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"; on a Mac the page shows the Mac keyboard, the board shows Windows'
+
+[exceptions."20F"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"'
+
+[exceptions."20G"]
+reason = 'Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row, key outlines are quieter, the right-side modifier keys have only a blue outline, the filter looks like "Search settings"; the snapshot window is 1520×930, the board is 1100×720'
+
+[exceptions."20H"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
+
+[exceptions."20I"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
+
+[exceptions."20J"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
+
+[exceptions."20K"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
+
+[exceptions."20L"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
+
+[exceptions."20M"]
+reason = "Owner review 2026-12-29 wins over the board: the panel stays below the toolbar row; the view behind it shows the real demo data"
