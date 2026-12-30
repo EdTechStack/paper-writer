@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 /**
  * 03H/03K Paper right pane (Manuscript toolbar › Paper, 3b §B6): a compact,
  * read-only view of a paper. Its title opens the picker (Follow cursor, papers
@@ -219,7 +219,7 @@ function PaneReader(props: { projectId: string; citekey: string; initialPage?: n
                 onFitScale={setScale}
                 fitScaleRange={[MIN, MAX]}
                 quoteLabel="Quote here"
-                onQuote={(h) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, text: h.text })}
+                onQuote={(h, lastPage) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, lastPage, text: h.text })}
                 pagerZoom={{
                   percent: Math.round(scale() * 100),
                   onOut: () => step(-1),
@@ -285,7 +285,7 @@ function PaperSearch(props: { model: PickerModel }) {
           autocomplete="off"
           aria-label={t("research.searchPapers2")}
         />
-        <span class={s.searchKbd}>{t("research.f", { find: SHORTCUTS["search.contextual"]! })}</span>
+        <Show when={SHORTCUTS["search.contextual"]}>{(find) => <span class={s.searchKbd}>{t("research.f", { find: find() })}</span>}</Show>
       </label>
       <Popover
         open={q().trim().length > 0}

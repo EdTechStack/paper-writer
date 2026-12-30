@@ -9,7 +9,7 @@ import { Button, EmptyState, SegmentedControl } from "~/components";
 import { toast } from "~/components/Toast";
 import { Clock, MilestoneFlag } from "~/design/icons";
 import { t } from "~/i18n";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { call, commands, type HistoryEntry } from "~/ipc/client";
 import { settings } from "~/shell/slots";
 import type { Route } from "~/shell/router";
@@ -41,6 +41,11 @@ import {
 import { Timeline } from "./Timeline";
 import { WritingCompare } from "./WritingCompare";
 import s from "./HistoryView.module.css";
+
+const startText = () => {
+  const save = SHORTCUTS["version.save"];
+  return save ? t("history.start.text", { save }) : t("history.start.textPlain");
+};
 
 export function HistoryView(props: { route: Route }) {
   const projectId = () => (props.route.kind === "project" ? props.route.projectId : "");
@@ -86,7 +91,7 @@ export function HistoryView(props: { route: Route }) {
         <Show when={list() && action}>
           <span class={s.subAfter}>
             <span class={s.subDot}>·</span>
-            <button type="button" class={s.subLink} onClick={() => (action === "retry" ? void retryBackup() : settings.open("sync"))}>
+            <button type="button" class={s.subLink} onClick={() => (action === "retry" ? void retryBackup() : settings.open("project-backup"))}>
               {action === "retry" ? t("history.retry") : t("history.setUp")}
             </button>
           </span>
@@ -200,7 +205,7 @@ export function HistoryView(props: { route: Route }) {
                     <Clock />
                   </span>
                   <h2 class={s.startTitle}>{t("history.start.title")}</h2>
-                  <p class={s.startText}>{t("history.start.text", { save: SHORTCUTS["version.save"]! })}</p>
+                  <p class={s.startText}>{startText()}</p>
                 </Show>
               </div>
             }
@@ -214,7 +219,7 @@ export function HistoryView(props: { route: Route }) {
                       <Clock />
                     </span>
                     <h2 class={s.startTitle}>{t("history.start.title")}</h2>
-                    <p class={s.startText}>{t("history.start.text", { save: SHORTCUTS["version.save"]! })}</p>
+                    <p class={s.startText}>{startText()}</p>
                   </div>
                 }
               >

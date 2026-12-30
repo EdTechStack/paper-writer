@@ -9,6 +9,8 @@ readingTime: 4
 Start with the plain-language message in the app. Error rows explain what failed and usually offer a
 retry. This page covers the problems that need more than a click.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## macOS will not open the app
 
 Paper Writer is ad-hoc signed, so macOS blocks the first launch.
@@ -118,6 +120,20 @@ network once.
   opens `<project>/.thesis/build/last.log`.
 - **PDF/A unavailable** — PDF/A needs pdfLaTeX or LuaLaTeX. Switch the compiler for the export or
   export a normal PDF.
+
+## Letters missing from the fonts
+
+Some letters, for example a Chinese name, are not in the fonts that come with Paper Writer. The
+editor marks them and the problem list says **"3 letters can't be printed with the installed fonts"**.
+
+- **Use System Fonts** turns on system fonts for every project and compiles again. The document may
+  look different on another computer because other computers have other fonts.
+- If system fonts are already on, install a font that has the letters. The warning then names the
+  letters and says to install one.
+- In a LaTeX project with pdfLaTeX, choose **Switch to LuaLaTeX** (or change the compiler in
+  **Document Settings**). LuaLaTeX can use more fonts. With LuaLaTeX or XeLaTeX, choose or install a
+  font that has the letters.
+- The export sheet repeats the note before you export. It does not block the export.
 
 ## History or backup looks wrong
 

@@ -1,6 +1,6 @@
 % A small, self-written ACL-style look-alike (MIT). Not the official acl.sty.
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{twacl}[2026/12/05 Paper Writer ACL-style paper]
+\ProvidesPackage{twacl}[2026/12/29 Paper Writer ACL-style paper]
 
 \RequirePackage{times}
 \RequirePackage[margin=1in]{geometry}
@@ -8,10 +8,13 @@
 \RequirePackage{booktabs}
 \RequirePackage{microtype}
 
+\setlength{\columnsep}{0.6cm}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{6pt plus 2pt minus 1pt}
+\sloppy
 
-\renewcommand{\maketitle}{%
+% The title runs across the page, the text below it in two columns.
+\renewcommand{\maketitle}{\twocolumn[%
   \begin{center}
     {\LARGE\bfseries \@title\par}
     \vspace{0.8em}
@@ -19,7 +22,7 @@
     \vspace{0.4em}
     {\normalsize \@date\par}
   \end{center}
-  \vspace{1em}}
+  \vspace{1em}]}
 
 \renewenvironment{abstract}{%
   \begin{center}{\bfseries Abstract}\end{center}

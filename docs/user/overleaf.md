@@ -8,9 +8,11 @@ readingTime: 4
 
 Paper Writer can bring an Overleaf project to your Mac and can write an Overleaf-ready source bundle. There is no live sync and nothing is pushed back to Overleaf.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Import from Overleaf
 
-Choose **File › Import from Overleaf…**, or click **Overleaf** on the projects page or in the New Project sheet.
+Choose **File › Import from Overleaf…**, or click **Overleaf** on the projects page.
 
 ### Zip file
 

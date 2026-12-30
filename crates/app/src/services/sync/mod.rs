@@ -247,7 +247,7 @@ fn record_remote(root: &std::path::Path, url: &str) -> AppResult<()> {
 /// (relink an existing repository, then push).
 pub async fn connect(state: &AppState, project_id: ProjectId, target: ConnectTarget) -> AppResult<github::RepoSetup> {
     if !state.github.is_connected() {
-        return Err(AppError::auth("Connect GitHub in Settings › Account first"));
+        return Err(AppError::auth("Connect GitHub in Settings › All projects › Account first"));
     }
     let root = state.store.require_project(project_id)?.path;
     let setup = match target {

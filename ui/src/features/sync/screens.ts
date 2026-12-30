@@ -1,6 +1,6 @@
 /**
- * Deep links for the sync surfaces: 10B (Settings › Sync & Backup), 05D (sync
- * conflict review) and 00J (Open from GitHub sheet).
+ * Deep links for the sync surfaces: 10B (Settings › This project › Backup),
+ * 05D (sync conflict review) and 00J (Open from GitHub sheet).
  */
 import { settings } from "~/shell/slots";
 import { setProjectNav } from "~/shell/projectNav";
@@ -24,11 +24,11 @@ function seedNav() {
 }
 
 registerScreen("10B", {
-  description: "Settings › Sync & Backup",
+  description: "Settings › This project › Backup",
   route: (ctx) => ({ kind: "project", projectId: project(ctx), view: "library" }),
   setup: async () => {
     seedNav();
-    settings.open("sync");
+    settings.open("project-backup");
   },
 });
 

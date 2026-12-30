@@ -374,6 +374,23 @@ pub(crate) fn perl_in(dirs: &[&str]) -> Option<PathBuf> {
 /// How to get `tex_package` from the system's package manager. Fedora has one package per
 /// TeX package; Debian and Ubuntu ship them in groups, most of them in `texlive-latex-extra`.
 pub fn distro_hint(tex_package: &str) -> String {
+    let [debian, fedora] = distro_commands(tex_package);
+    format!("Ubuntu or Debian: {debian}. Fedora: {fedora}.")
+}
+
+/// The one command for this computer's distribution, when it uses apt or dnf.
+pub fn distro_command(tex_package: &str) -> Option<String> {
+    let [debian, fedora] = distro_commands(tex_package);
+    if Path::new("/usr/bin/apt").exists() {
+        Some(debian)
+    } else if Path::new("/usr/bin/dnf").exists() {
+        Some(fedora)
+    } else {
+        None
+    }
+}
+
+fn distro_commands(tex_package: &str) -> [String; 2] {
     let debian = match tex_package {
         "algorithm2e" | "algorithmicx" | "algorithms" | "algpseudocode" | "siunitx" | "physics" | "mhchem" => {
             "texlive-science"
@@ -386,10 +403,8 @@ pub fn distro_hint(tex_package: &str) -> String {
         "libertine" | "newpx" | "newtx" | "xcharter" | "ebgaramond" => "texlive-fonts-extra",
         _ => "texlive-latex-extra",
     };
-    format!(
-        "Ubuntu or Debian: sudo apt install {debian}. Fedora: sudo dnf install texlive-{}.",
-        if tex_package == "tikz" { "pgf" } else { tex_package }
-    )
+    let fedora = if tex_package == "tikz" { "pgf" } else { tex_package };
+    [format!("sudo apt install {debian}"), format!("sudo dnf install texlive-{fedora}")]
 }
 
 /// Install `packages` into `dist` with `tlmgr` against the pinned HTTPS mirror.
@@ -442,6 +457,77 @@ pub async fn tlmgr_install(dist: &Distribution, packages: &[String]) -> Result<(
         let stdout = String::from_utf8_lossy(&output.stdout);
         Err(DistError::Tlmgr { package: packages.join(", "), detail: format!("{stderr}\n{stdout}").trim().to_string() })
     }
+}
+
+/// The TeX files that prove `package` is installed when `tlmgr` does not
+/// know the user's own installation (MiKTeX, Debian/Ubuntu TeX Live).
+fn package_files(package: &str) -> Vec<String> {
+    let mut files: Vec<String> = if package.starts_with("biblatex-") {
+        tw_core::citation::styles()
+            .into_iter()
+            .filter_map(|s| s.biblatex)
+            .filter(|b| b.package.as_deref() == Some(package))
+            .map(|b| format!("{}.bbx", b.style))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    if files.is_empty() {
+        if let Some(style) = package.strip_prefix("biblatex-") {
+            files.push(format!("{style}.bbx"));
+        } else {
+            files.push(format!("{package}.sty"));
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
+}
+
+async fn kpsewhich_has(dist: &Distribution, file: &str) -> bool {
+    let kpsewhich = dist.tool("kpsewhich");
+    if !kpsewhich.is_file() && !kpsewhich.is_symlink() {
+        return false;
+    }
+    let mut cmd = tokio::process::Command::new(&kpsewhich);
+    cmd.arg(file).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    process::clean_env(cmd.as_std_mut(), &[]);
+    process::isolate(cmd.as_std_mut());
+    cmd.env("PATH", process::search_path(&dist.bin_dir));
+    let Ok(child) = crate::spawn_command(cmd) else { return false };
+    let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await else {
+        return false;
+    };
+    out.status.success() && !String::from_utf8_lossy(&out.stdout).trim().is_empty()
+}
+
+/// Is the TeX Live package `package` installed in `dist`?
+pub async fn package_installed(dist: &Distribution, package: &str) -> bool {
+    let tlmgr = dist.tool("tlmgr");
+    if tlmgr.is_file() || tlmgr.is_symlink() {
+        let mut cmd = tokio::process::Command::new(&tlmgr);
+        cmd.args(["info", "--only-installed", "--data", "name", package])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        process::clean_env(cmd.as_std_mut(), &[]);
+        process::isolate(cmd.as_std_mut());
+        cmd.env("PATH", process::search_path(&dist.bin_dir));
+        if let Ok(child) = crate::spawn_command(cmd)
+            && let Ok(Ok(out)) = tokio::time::timeout(Duration::from_secs(10), child.wait_with_output()).await
+            && out.status.success()
+            && String::from_utf8_lossy(&out.stdout).split_whitespace().any(|n| n == package)
+        {
+            return true;
+        }
+    }
+    for file in package_files(package) {
+        if kpsewhich_has(dist, &file).await {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -591,6 +677,24 @@ mod tests {
             "Debian has no texlive-booktabs"
         );
         assert!(distro_hint("todonotes").contains("apt install texlive-latex-extra."));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn package_installed_finds_biblatex_style_with_kpsewhich() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let bin = t.path().join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(
+            bin.join("kpsewhich"),
+            b"#!/bin/sh\nif [ \"$1\" = \"apa.bbx\" ]; then echo /tex/apa.bbx; exit 0; fi\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(bin.join("kpsewhich"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let dist = Distribution { kind: DistKind::System, bin_dir: bin, label: "own TeX".into() };
+        assert!(package_installed(&dist, "biblatex-apa").await);
+        assert!(!package_installed(&dist, "biblatex-unknown").await);
     }
 
     #[cfg(target_os = "linux")]

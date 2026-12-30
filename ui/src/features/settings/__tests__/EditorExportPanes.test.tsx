@@ -95,13 +95,15 @@ describe("Settings › Editor", () => {
     expect(settingsDoc().editor?.wrap_lines).toBe(true);
   });
 
-  it("shows the default compiler read-only outside a project", async () => {
+  it("no longer shows the Typst compiler row (moved to New projects and This project › Writing)", async () => {
     mocks();
     await loadSettings();
     render(() => <EditorPane />);
     await tick();
-    expect(screen.getByText("(default)")).toBeInTheDocument();
+    expect(screen.queryByText("Typst version")).toBeNull();
     expect(screen.queryByRole("button", { name: "Change…" })).toBeNull();
+    expect(screen.getByText("Citation autocomplete")).toBeInTheDocument();
+    expect(screen.getByText("Show cite key under paper titles")).toBeInTheDocument();
   });
 
   it("pins another Typst version after the layout warning", async () => {

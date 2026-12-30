@@ -1,0 +1,298 @@
+/* Paper 18F–18K "Window": 1520×930, question left (760, pad-left 96), live page right. */
+.root {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+}
+.dragStrip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 34px;
+  z-index: 2;
+}
+.backRow {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.back {
+  position: absolute;
+  top: 48px;
+  left: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding-right: 6px;
+  border-radius: var(--r-chip);
+  color: var(--c-text-3);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 510;
+  pointer-events: auto;
+  transition: color var(--fade-fast);
+}
+.back:hover {
+  color: var(--c-text);
+}
+.close {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: var(--sh-control);
+  color: var(--c-text-2);
+  pointer-events: auto;
+  transition: background-color var(--fade-fast);
+}
+.close:hover {
+  background: var(--c-secondary-hover);
+}
+.close:focus-visible,
+.back:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.page {
+  display: flex;
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  will-change: transform, opacity;
+}
+.leaving {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.question {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 760px;
+  height: 100%;
+  padding-top: 104px;
+  /* Room for the footer and the dots (72 + 40 + 12), which stay in place. */
+  padding-bottom: 124px;
+  padding-left: 96px;
+}
+.questionBody {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  width: 560px;
+  min-height: 0;
+}
+/* A short window scrolls the answers between title and buttons. The side padding keeps focus rings whole. */
+.stepScroll {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -32px;
+  padding: 0 32px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.stepScroll > * {
+  flex-shrink: 0;
+}
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 560px;
+}
+.title {
+  margin: 0;
+  color: var(--c-text);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 40px;
+}
+/* Focus rests here on the last step without being a control: no ring. */
+.title:focus,
+.title:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.subtitle {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 15px;
+  line-height: 22px;
+}
+.live {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 8px 8px 8px 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f2f4f9;
+}
+.footer {
+  position: absolute;
+  bottom: 72px;
+  left: 96px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.createNow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px #0000001f, 0 1px 3px #0000000f;
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background-color var(--fade-fast), color var(--fade-fast);
+}
+.createNow:hover {
+  background: var(--c-secondary-hover);
+}
+.createNow:focus-visible,
+.createPrimary:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.createNowPale,
+.createNowPale:hover {
+  color: var(--c-text-5);
+}
+.createPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 216px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--c-accent);
+  box-shadow: var(--sh-primary-lg);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 18px;
+  cursor: pointer;
+}
+.createPrimary.createNowPale,
+.createPrimary.createNowPale:hover {
+  background: #b9cbf7;
+  box-shadow: none;
+  color: #ffffff;
+}
+.kbdHint {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: #0000000d;
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 16px;
+}
+.kbdOnPrimary {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding-inline: 7px;
+  border-radius: 6px;
+  background: #ffffff2e;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 16px;
+}
+.serverError {
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff3f2;
+  color: var(--c-danger-text);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.progress {
+  position: absolute;
+  bottom: 34px;
+  left: 96px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Only the 18L-narrow picture: a 1100 px window inside the 1520 px snapshot. */
+.narrowPicture {
+  width: 1100px;
+  height: 930px;
+}
+.narrow .question {
+  width: 560px;
+  padding-right: 40px;
+  padding-left: 40px;
+}
+.narrow .questionBody {
+  width: 480px;
+}
+.narrow .footer,
+.narrow .progress {
+  left: 40px;
+}
+:global([data-chrome="pc"]) .dragStrip {
+  height: var(--toolbar-h);
+}
+:global([data-chrome="pc"]) .back {
+  top: 20px;
+  left: max(20px, var(--chrome-leading));
+}
+:global([data-chrome="pc"]) .close {
+  top: 20px;
+  right: max(20px, var(--chrome-trailing));
+}

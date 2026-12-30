@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 /**
  * The note editor pane (07A JRE-0, 07B QNU-0, 00H YKI-0): toolbar band with the
  * "1 of 2 matches ⌃ ⌄" pill (07B) and the tool group [Pin | Copy link | ⋯],
@@ -22,6 +22,12 @@ import { PaperHighlights } from "./PaperHighlights";
 import { editedLabel, findMatches, projectLabel, sourceDetail, usageLabel, wikiLink } from "./model";
 import { noteDeps, quoteAttribution } from "./noteDeps";
 import type { NoteSession } from "./session";
+
+const newNoteLabel = () => {
+  const key = SHORTCUTS["note.new"];
+  const text = t("research.newNote");
+  return key ? `${text} ${key}` : text;
+};
 import { deleteNote } from "./store";
 import { openNotesWindow } from "./window";
 import s from "./NoteEditor.module.css";
@@ -285,7 +291,7 @@ export function NoteEditor(props: NoteEditorProps) {
         </Show>
         <Button
           variant="create"
-          label={`${t("research.newNote")} ${SHORTCUTS["note.new"]}`}
+          label={newNoteLabel()}
           icon={<Create />}
           onClick={() => props.onNew()}
         />
@@ -327,6 +333,7 @@ export function NoteEditor(props: NoteEditorProps) {
                 <Properties detail={x()} />
                 <NoteBody
                   doc={props.session.doc()}
+                  projectId={pid}
                   variant="note"
                   class={s.body}
                   attribution={attribution() ?? null}

@@ -8,6 +8,7 @@ pub mod fonts;
 pub mod ide;
 pub mod info;
 pub mod markers;
+pub mod missing;
 pub mod refs;
 pub mod render;
 pub mod strings;
@@ -145,6 +146,33 @@ pub fn span_range(world: &EngineWorld, span: impl Into<DiagSpan>) -> Option<Sour
         package,
         start: range.start as u32,
         end: range.end as u32,
+        line: line as u32 + 1,
+        col: col as u32 + 1,
+    })
+}
+
+/// Source range of `len` bytes at byte `offset` inside `span` (the second part
+/// of a `(Span, u16)` text span, e.g. a glyph's source position).
+pub fn span_sub_range(world: &EngineWorld, span: typst::syntax::Span, offset: u32, len: usize) -> Option<SourceRange> {
+    let id = span.id()?;
+    let range = world.range(span)?;
+    let source = world.source(id).ok()?;
+    let text = source.text();
+    let mut start = (range.start + offset as usize).min(range.end).min(text.len());
+    while start > 0 && !text.is_char_boundary(start) {
+        start -= 1;
+    }
+    let mut end = (start + len).min(text.len());
+    while end > start && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let (line, col) = source.lines().byte_to_line_column(start).unwrap_or((0, 0));
+    let (path, package) = file_path(id);
+    Some(SourceRange {
+        path,
+        package,
+        start: start as u32,
+        end: end as u32,
         line: line as u32 + 1,
         col: col as u32 + 1,
     })

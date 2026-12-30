@@ -13,11 +13,13 @@ import { isMac } from "~/lib/platform";
  */
 import { createEffect, createResource, createSignal, on, onMount, Show } from "solid-js";
 import { render } from "solid-js/web";
+import { ToastHost } from "~/components";
+import { adoptCopiedQuote } from "~/features/research/copiedQuote";
 import { cursorSync, setCursorSync, setEditorNav, editorNav } from "~/features/write/seams";
 import { call, commands, events, inTauri, type NoteListItem } from "~/ipc/client";
 import { useScreenReady } from "~/shell/screens";
 import { projectById, projects, refetchProjects } from "~/shell/stores";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import { canQuote, citeNote, insertQuote, openNoteInPdf } from "./actions";
 import { ChapterNotesHeader, createChapterNotes } from "./ChapterNotes";
 import { NoteBody } from "./NoteBody";
@@ -163,6 +165,7 @@ export function NotesWindow(props: NotesWindowProps) {
                 </header>
                 <NoteBody
                   doc={session.doc()}
+                  projectId={() => props.projectId}
                   variant="window"
                   class={s.noteBody}
                   attribution={attribution() ?? null}
@@ -198,6 +201,12 @@ export function NotesWindow(props: NotesWindowProps) {
   );
 }
 
+/** The copied quote source arrives from the main window via `write://quote-copied`. */
+export function listenCopiedQuote() {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  void events.writeQuoteCopied.listen((e) => adoptCopiedQuote(e.payload));
+}
+
 /** Boot the Notes window webview (`#notes-window=<projectId>[&note=<id>]`). */
 export function mountNotesWindow(root: HTMLElement) {
   const params = notesWindowParams();
@@ -209,6 +218,8 @@ export function mountNotesWindow(root: HTMLElement) {
       const c = e.payload;
       if (c.project_id === projectId) setCursorSync({ projectId, path: c.path, offset: c.offset });
     });
+    // The copied quote source from the main window's reader (Issue 11 §4).
+    listenCopiedQuote();
     void events.windowNotes.listen((e) => {
       if (e.payload.project_id === projectId && e.payload.open && e.payload.note_id)
         setRequested(e.payload.note_id);
@@ -226,5 +237,13 @@ export function mountNotesWindow(root: HTMLElement) {
       },
     });
   }
-  return render(() => <NotesWindow projectId={projectId} initialNote={noteId} />, root);
+  return render(
+    () => (
+      <>
+        <NotesWindow projectId={projectId} initialNote={noteId} />
+        <ToastHost />
+      </>
+    ),
+    root,
+  );
 }

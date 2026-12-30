@@ -12,14 +12,14 @@ use chrono::{DateTime, Utc};
 use engine_host::{PageRange, PdfStandard, Request, Response};
 use serde::{Deserialize, Serialize};
 use tw_core::project::{
-    EngineKind, ExportPreset, LatexCompiler, LatexSpec, MANIFEST_FILE, Manifest, PresetFormat, ProjectKind,
+    EngineKind, ExportPreset, LatexCompiler, LatexSpec, Manifest, ManifestChange, PresetFormat, ProjectKind,
 };
 use tw_core::settings::ExportSettings;
 use tw_core::{AppError, AppResult, ProjectId, product};
 
 use crate::commands::export::{
     ExportFinished, ExportFormat, ExportOptions, ExportOverview, ExportPresetDto, ExportProgress, ExportRecordDto,
-    PageBudget,
+    ExportStart, PageBudget,
 };
 use crate::events::WriteEvent;
 use crate::services::write::WriteSession;
@@ -308,7 +308,20 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
     let root = session.root().to_path_buf();
     let m = read_manifest(&root)?;
     let settings = state.settings().export;
-    let presets = m.export.effective_presets();
+    let marked = m.export.project_default();
+    let mut presets = m.export.effective_presets();
+    // One truth for the Export page: the overview marks the chosen default (project mark,
+    // else Settings › Export, else the first preset). Settings › Writing still reads the
+    // project's own mark from project settings (`marked`), which this never writes.
+    let chosen_id = marked
+        .clone()
+        .or_else(|| {
+            settings.default_preset.as_deref().filter(|id| presets.iter().any(|p| p.id == *id)).map(str::to_string)
+        })
+        .unwrap_or_else(|| presets[0].id.clone());
+    for p in &mut presets {
+        p.default = p.id == chosen_id;
+    }
     let hook_ctx = HookCtx::new(state, project_id, &root);
     let diff_against = presets.iter().find_map(|p| p.diff_against.clone());
     let (base, version, built_from, milestones_available) = crate::services::blocking(move || {
@@ -321,9 +334,9 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
         ))
     })
     .await?;
-    let default = presets.iter().find(|p| p.default).cloned().unwrap_or_else(|| presets[0].clone());
+    let default = presets.iter().find(|p| p.id == chosen_id).cloned().unwrap_or_else(|| presets[0].clone());
     let date = state.now().format("%Y-%m-%d").to_string();
-    let file_stem = file_stem(&settings.filename_pattern, short_name(m.kind), version, None, &date);
+    let stem = |version| file_stem(&settings.filename_pattern, short_name(m.kind), version, None, &date);
     let index = ExportIndex::load(&root);
     let estimated_bytes = index.records.iter().find(|r| r.preset_id == default.id).map(|r| r.bytes);
     let folder = export_folder(&settings, &root);
@@ -331,7 +344,8 @@ pub async fn overview(state: &AppState, project_id: ProjectId) -> AppResult<Expo
         state.components.installed().get("typst-engine", &m.engine.version).and_then(|c| short_sha(&c.sha256));
     Ok(ExportOverview {
         title: sheet_title(&m.title),
-        file_stem,
+        file_stem: stem(None),
+        milestone_file_stem: stem(version),
         presets: presets.iter().map(|p| preset_dto(p, base.as_deref())).collect(),
         last_exports: index.records.iter().map(ExportRecord::dto).collect(),
         budget: budget(state, &session, &m).await,
@@ -419,14 +433,41 @@ pub async fn run(state: &AppState, project_id: ProjectId, options: ExportOptions
     Ok(id)
 }
 
+/// Export with the empty-field rule: a PDF waits for the question until
+/// `confirm_empty_fields` is true; a source bundle starts directly. The check
+/// reads the open buffers, so unsaved typing is what gets exported and asked about.
+pub async fn start(
+    state: &AppState,
+    project_id: ProjectId,
+    options: ExportOptions,
+    confirm_empty_fields: bool,
+) -> AppResult<ExportStart> {
+    let job = prepare(state, project_id, options)?;
+    if job.format != ExportFormat::Zip && !confirm_empty_fields {
+        let ctx = job.session.project_warning_context().await;
+        let fields = crate::services::unfilled::empty_fields(&ctx);
+        if !fields.is_empty() {
+            return Ok(ExportStart::EmptyFields { fields });
+        }
+    }
+    let id = job.id.clone();
+    crate::services::write::spawn(async move { job.run().await });
+    Ok(ExportStart::Started { job_id: id })
+}
+
 fn prepare(state: &AppState, project_id: ProjectId, o: ExportOptions) -> AppResult<Job> {
     let session = state.write.get(state, project_id)?;
     let root = session.root().to_path_buf();
     let m = read_manifest(&root)?;
     let settings = state.settings().export;
-    let preset = m
-        .export
-        .effective_presets()
+    let effective = m.export.effective_presets();
+    let marked = m.export.project_default();
+    let chosen_id = marked
+        .or_else(|| {
+            settings.default_preset.as_deref().filter(|id| effective.iter().any(|p| p.id == *id)).map(str::to_string)
+        })
+        .unwrap_or_else(|| effective[0].id.clone());
+    let preset = effective
         .into_iter()
         .find(|p| p.id == o.preset_id)
         .ok_or_else(|| AppError::not_found(format!("No export preset {}", o.preset_id)))?;
@@ -445,7 +486,7 @@ fn prepare(state: &AppState, project_id: ProjectId, o: ExportOptions) -> AppResu
     let stem = match o.file_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         Some(name) => file_stem(name, short_name(m.kind), version, None, ""),
         None => {
-            let suffix = (!preset.default).then_some(preset.id.as_str());
+            let suffix = (preset.id != chosen_id).then_some(preset.id.as_str());
             let date = state.now().format("%Y-%m-%d").to_string();
             file_stem(&settings.filename_pattern, short_name(m.kind), version, suffix, &date)
         }
@@ -485,7 +526,7 @@ fn prepare(state: &AppState, project_id: ProjectId, o: ExportOptions) -> AppResu
         diff_base: o.diff_base,
         diff: state.diff.clone(),
         components_dir: state.components.components_dir().to_path_buf(),
-        font_dirs: state.components.font_dirs(),
+        font_dirs: crate::services::fonts::project_font_dirs(&state.components, &root),
         engine_version: m.engine.version.clone(),
         latex: if m.engine.kind == EngineKind::Latex { m.engine.latex } else { None },
         tex_system: state.settings().latex.use_system,
@@ -911,19 +952,11 @@ pub async fn set_default_preset(state: &AppState, project_id: ProjectId, preset_
     set_default_preset_in(session.root(), preset_id)
 }
 
-/// Mark `preset_id` as the default; writes the effective presets to
-/// `thesis.toml` the first time (so they become editable).
+/// Mark `preset_id` as the project's default export (Issue 13 §4): writes the
+/// effective presets the first time and keeps comments/unknown keys via the
+/// shared manifest edit path.
 pub fn set_default_preset_in(root: &Path, preset_id: &str) -> AppResult<()> {
-    let mut m = read_manifest(root)?;
-    let mut presets = m.export.effective_presets();
-    if !presets.iter().any(|p| p.id == preset_id) {
-        return Err(AppError::not_found(format!("No export preset {preset_id}")));
-    }
-    for p in &mut presets {
-        p.default = p.id == preset_id;
-    }
-    m.export.presets = presets;
-    tw_core::fsutil::write_toml_atomic_backup(&root.join(MANIFEST_FILE), &m)?;
+    tw_core::project::edit_manifest(root, &ManifestChange::DefaultPreset(Some(preset_id.to_string())))?;
     Ok(())
 }
 

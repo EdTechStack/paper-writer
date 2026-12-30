@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS, SHORTCUTS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 /**
  * Several papers open in the reader (3b §B2, 02A/02C): the title becomes a
  * popup ("Open papers · N", one row per paper with its page, "Opened together
@@ -12,6 +12,15 @@ import { authorYear } from "./ReaderView";
 import { openList, savedView, switchPaper } from "./api";
 import { acquirePaperStore } from "./store";
 import s from "./Reader.module.css";
+
+const paperKeys = () => {
+  const next = KEY_LABELS.nextPaper;
+  const close = SHORTCUTS["window.close"];
+  if (next && close) return t("research.nextWClose", { nextPaper: next, closeWindow: close });
+  if (next) return t("research.nextOnly", { nextPaper: next });
+  if (close) return t("research.closeOnly", { closeWindow: close });
+  return "";
+};
 
 export function OpenPapersMenu(props: { open: boolean; anchor: HTMLElement | undefined; current: string; currentPage: number; onClose: () => void }) {
   const list = () => openList();
@@ -67,7 +76,7 @@ export function OpenPapersMenu(props: { open: boolean; anchor: HTMLElement | und
         </For>
         <div class={s.openFooter}>
           <span>{list()?.origin ?? ""}</span>
-          <span class={s.openKeys}>{t("research.nextWClose", { nextPaper: KEY_LABELS.nextPaper, closeWindow: SHORTCUTS["window.close"]! })}</span>
+          <Show when={paperKeys()}>{(hint) => <span class={s.openKeys}>{hint()}</span>}</Show>
         </div>
       </div>
     </Popover>

@@ -34,7 +34,8 @@ pub struct BackupJob {
 }
 
 /// Shown (toast) when a new project's backup needs the browser steps.
-pub const NEEDS_ACCESS: &str = "Backup needs access to a GitHub repository — finish in Settings › Account";
+pub const NEEDS_ACCESS: &str =
+    "Backup needs access to a GitHub repository — finish in Settings › This project › Backup";
 
 enum Outcome {
     Pushed(String),

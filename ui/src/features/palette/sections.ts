@@ -51,6 +51,12 @@ export function sectionOrder(id: string): number {
 
 export const ACTION_PREFIX = "action:";
 export const PROJECT_PREFIX = "project:";
+export const PROJECT_SETTINGS_ACTION = `${ACTION_PREFIX}project.settings`;
+
+/** "Project Settings…" is absent from ⌘K while no project is open (review C12). */
+export function paletteItemVisible(id: string, hasOpenProject: boolean): boolean {
+  return hasOpenProject || id !== PROJECT_SETTINGS_ACTION;
+}
 
 /**
  * Palette actions that are not (yet) global UI actions in `~/shell/actions`.
@@ -67,6 +73,12 @@ export function runAction(item: Pick<PaletteItem, "id">) {
   const extra = EXTRA_ACTIONS[id];
   if (extra) extra();
   else dispatch(id, "ui");
+}
+
+/** Route helper for the palette filter: is a project open right now? */
+export function paletteHasOpenProject(): boolean {
+  const r = router.current();
+  return r.kind === "project" || r.kind === "reader";
 }
 
 /** `project:<ulid>` → open the project (Manuscript, as on launch). */

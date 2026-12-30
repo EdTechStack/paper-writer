@@ -11,12 +11,13 @@ import { useScreenReady } from "~/shell/screens";
 import { bootstrap, now, projects, refetchProjects, setProjectsQuery } from "~/shell/stores";
 import { useToolbar } from "~/shell/toolbarStore";
 import { ComingLater } from "~/shell/Window";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import {
   hiddenProjects,
   importProjectFolder,
   locateProject,
   openProject,
+  openProjectSettings,
   removeProject,
   revealProject,
   setArchived,
@@ -28,6 +29,12 @@ import { ProjectThumb } from "./ProjectThumb";
 import { openOpenFromGithub } from "~/features/sync/openFromGithubRequest";
 import { openOverleafSheet } from "~/features/adopt/request";
 import s from "./ProjectsHome.module.css";
+
+const newProjectLabel = () => {
+  const key = SHORTCUTS["project.new"];
+  const text = t("shell.projects.new");
+  return key ? `${text} ${key}` : text;
+};
 
 /** "+" on the dashed New Project tile (14, Paper 00B). */
 const PlusTile = createIcon("plus-tile", 14, 14, (sw) => <path d="M7 2v10M2 7h10" stroke-width={sw(1.6)} stroke-linecap="round" />);
@@ -150,7 +157,7 @@ function ProjectsBrowser(props: { filter: ProjectFilter }) {
         <Button
           ref={(el) => (newButton = el)}
           variant="create"
-          label={`${t("shell.projects.new")} ${SHORTCUTS["project.new"]}`}
+          label={newProjectLabel()}
           icon={<Create />}
           onClick={() => setNewMenu((v) => !v)}
         />
@@ -419,6 +426,7 @@ export function menuEntries(p: ProjectSummary): MenuEntry[] {
   const archived = p.archived || p.status === "archived";
   return [
     { id: "open", label: "Open", disabled: p.missing },
+    { id: "project-settings", label: t("menu.project.settings"), disabled: p.missing },
     { id: "reveal", label: t("folder.reveal"), disabled: p.missing },
     { kind: "separator" },
     { id: "submitted", label: p.status === "submitted" ? "Mark as Writing" : "Mark as Submitted", disabled: archived },
@@ -430,6 +438,7 @@ export function menuEntries(p: ProjectSummary): MenuEntry[] {
 
 function runMenu(id: string, p: ProjectSummary) {
   if (id === "open") openProject(p);
+  else if (id === "project-settings") openProjectSettings(p);
   else if (id === "reveal") revealProject(p.id);
   else if (id === "submitted") void toggleSubmitted(p);
   else if (id === "archive") void setArchived(p, !(p.archived || p.status === "archived"));

@@ -26,7 +26,8 @@ describe("updates without in-place install", () => {
     });
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     render(() => <UpdatesSection />);
-    expect(screen.getByText("Update available · v0.9.1")).toBeInTheDocument();
+    expect(screen.getByText("Check for updates automatically")).toBeInTheDocument();
+    expect(screen.getByText(/Update available · v0\.9\.1/)).toBeInTheDocument();
     expect(screen.getByText(/Get the new version from the releases page/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Restart to Update" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Download" }));

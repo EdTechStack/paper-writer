@@ -40,6 +40,8 @@ export function bootstrapFixture(over: Partial<Bootstrap> = {}): Bootstrap {
   return {
     profile: { name: "Lena Hoffmann" },
     settings: {},
+    shortcuts: {},
+    default_typst_version: "0.15.1",
     recent_project: null,
     components: { components: [], latest_typst: "0.15.1", typst_ready: false, offline: false },
     github: null,

@@ -8,6 +8,15 @@
 import { completionProviders, previewNav } from "./seams";
 import { writeSession } from "./session";
 import { manuscriptApi, whenManuscript, type ManuscriptApi } from "./manuscriptApi";
+import { insertBlockIntoView } from "~/features/blocks/insert";
+import { toast } from "~/components";
+import { t } from "~/i18n";
+import { call, commands } from "~/ipc/client";
+import { loadCitationContext } from "~/features/research/actions";
+import { projectTitle, quoteToastTitle, rememberCopiedQuote, resolveCopiedQuote, shortAuthorYear } from "~/features/research/copiedQuote";
+import { citationText, normalizeQuote } from "~/features/research/format";
+import { saveQuoteHighlight } from "~/features/research/quotePaste";
+import { pasteAsPlainText } from "./intel/paste";
 import { openAppMenu } from "~/shell/AppMenu";
 import { registerScreen, type ScreenContext } from "~/shell/screens";
 import { now } from "~/shell/stores";
@@ -31,6 +40,44 @@ function latexProject(ctx: ScreenContext) {
     ctx.projects.find((p) => p.engine === "latex" && p.kind === "seminar-report") ??
     ctx.projects.find((p) => p.engine === "latex")
   );
+}
+
+/** One-page certificate project (seeded only for 19C / 19A-none). */
+function certificateProject(ctx: ScreenContext) {
+  return ctx.projects.find((p) => p.title === "Experience Certificate");
+}
+
+/** Open a file of a project like the design and wait for the editor + first compile. */
+async function prepareProject(api: ManuscriptApi, pid: string, file: string, waitCompile = true): Promise<ManuscriptApi> {
+  const session = writeSession(pid);
+  api.setPane("preview");
+  api.open(session.info()?.main ?? file);
+  api.open(file);
+  api.markEdited(file, now().getTime());
+  await until(() => api.openFile() === file && api.fileLoaded(file) && !!api.view(), 8000);
+  await sleep(100);
+  if (waitCompile) await until(() => !!session.compile(), 8000);
+  return api;
+}
+
+/** Open the Add menu from the + button and wait until its DOM is there. */
+async function openAddMenuForScreen(api: ManuscriptApi, focusSearch = false) {
+  api.openAddMenu(focusSearch);
+  await until(() => !!document.querySelector("[data-block-menu]"), 3000);
+  await sleep(150);
+}
+
+/** Wait for the block list to arrive and focus a row (shows the hover state + "…"). */
+async function focusBlockRow(name: string) {
+  await until(() => {
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-block-row]")];
+    return rows.some((r) => r.textContent?.includes(name));
+  }, 3000);
+  const row = [...document.querySelectorAll<HTMLElement>("[data-block-row]")].find((r) =>
+    r.textContent?.includes(name),
+  );
+  row?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  await sleep(100);
 }
 
 const latexRoute = (ctx: ScreenContext) => ({
@@ -103,6 +150,31 @@ async function cursorOnLatexLine(api: ManuscriptApi, lineNo: number, beforeEnd =
   await sleep(50);
 }
 
+/** Open the problem list from the status bar diagnostics counter (19D). */
+async function openProblemList() {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('footer[aria-label="Status"] button')];
+  const counter = buttons.find((b) => /\b(warnings?|errors?)\b/i.test(b.textContent ?? ""));
+  counter?.click();
+  await sleep(200);
+}
+
+/** Put the cursor on the missing-letter diagnostic so its inline card opens. */
+async function revealMissingLetters(api: ManuscriptApi, pid: string, path: string) {
+  const d = writeSession(pid)
+    .diagnostics()
+    .find((x) => x.message.startsWith("Missing letters") && (x.path === path || !!x.path?.endsWith(`/${path}`)));
+  if (d) {
+    let offset = d.from;
+    const view = api.view();
+    if (offset === 0 && d.line > 0 && view && d.line <= view.state.doc.lines) {
+      offset = view.state.doc.line(d.line).from;
+    }
+    api.reveal({ path, offset, center: false });
+    await sleep(80);
+  }
+  await until(() => !!document.querySelector(".tw-diag-card"), 4000);
+}
+
 /** The 03E demo typo from `fixtures/demo/seed.rs` (compile-error scenario). */
 export const DEMO_TYPO = { bad: "corrigan2024sirg", good: "corrigan2024segmentlevel" } as const;
 
@@ -159,6 +231,80 @@ async function lastGoodBuild(api: ManuscriptApi, pid: string) {
   }, 8000);
 }
 
+/** 18D: copy a real highlight of the demo paper (printed label p. 6794) and paste it before the TODO. */
+async function quotePasted18D(ctx: ScreenContext) {
+  const pid = ctx.mainProject?.id;
+  const api = await prepare(ctx);
+  if (!api || !pid) return;
+  const view = api.view();
+  if (!view) return;
+  const key = "brattle2024input";
+  const [hl, detail] = await Promise.all([
+    call(commands.highlightsList(pid, key)),
+    call(commands.libraryPaper(pid, key)),
+  ]);
+  if (!hl.ok || !detail.ok) return;
+  const h =
+    hl.data.find((x) => x.kind !== "area" && x.page === 3 && x.text.includes("Fewer, better-ranked")) ??
+    hl.data.find((x) => x.kind !== "area" && x.page === 3) ??
+    hl.data.find((x) => x.kind !== "area");
+  if (!h) return;
+  const p = detail.data;
+  const clean = normalizeQuote(h.text);
+  const source = await resolveCopiedQuote(
+    rememberCopiedQuote({
+      projectId: pid,
+      citekey: key,
+      text: clean,
+      clipboard: clean,
+      page: h.page,
+      lastPage: h.page,
+      rects: h.rects,
+      section: h.section,
+      prefix: "",
+      suffix: "",
+      color: h.color,
+      highlightId: h.id,
+      area: false,
+      paperTitle: p.row.title,
+      paperShort: shortAuthorYear(p.authors, p.row.authors_short, p.row.year),
+      sourceProjectTitle: projectTitle(pid),
+    }),
+  );
+  if (!source) return;
+  const context = await loadCitationContext(pid, CHAPTER);
+  if (!context) return;
+  const text = citationText({ context, keys: [key], pages: source.pages, quote: source.text, form: "normal" });
+  const doc = view.state.doc;
+  const lineNo = Math.min(26, doc.lines);
+  const from = doc.line(lineNo).from;
+  const beforeRev = writeSession(pid).compile()?.rev ?? 0;
+  view.dispatch({
+    changes: { from, to: from, insert: `${text}\n\n` },
+    selection: { anchor: from + text.length },
+    userEvent: "input.paste",
+    scrollIntoView: true,
+  });
+  view.focus();
+  await sleep(120);
+  await until(() => {
+    const c = writeSession(pid).compile();
+    return !!c && c.ok && c.rev > beforeRev;
+  }, 12000);
+  const saved = await saveQuoteHighlight(pid, source, CHAPTER, text, lineNo);
+  toast.show({
+    title: quoteToastTitle(source, context),
+    meta: saved ? t("research.quote.highlightSaved") : undefined,
+    actions: [
+      {
+        label: t("research.quote.pastePlain"),
+        onClick: () => void pasteAsPlainText(source, pid, CHAPTER, from, text),
+      },
+    ],
+  });
+  await sleep(300);
+}
+
 export function registerWriteScreens() {
   // 09S: the six write/export states on one board (design harness only).
   registerScreen("09S", {
@@ -186,14 +332,20 @@ export function registerWriteScreens() {
       openAppMenu("file");
     },
   });
-  // Issue 3: the same state shows "From your Library" above "References" (03I).
+  // Issue 3: the same state shows "From your Library" above "References" (03I);
+  // Issue 11: four key hints on one line, ⇧↩ cites inside the sentence.
   registerScreen("03I", {
-    description: "Manuscript: cite from your Library (@asa → library group above References)",
+    description: "Manuscript: cite from your Library (@asa → library group above References, four key hints)",
     route,
     setup: async (ctx) => {
       const api = await prepare(ctx);
       if (api) await cursorOnLine24(api, { complete: true, error: false });
     },
+  });
+  registerScreen("18D", {
+    description: "Manuscript: quote pasted from the reader with its citation and the 'Paste as plain text' toast",
+    route,
+    setup: quotePasted18D,
   });
   registerScreen("03E", {
     description: "Manuscript: compile error (run with --scenario compile-error)",
@@ -294,6 +446,190 @@ export function registerWriteScreens() {
       v.focus();
       v.dispatch({ selection: { anchor: line.from + 4, head: line.from + 30 }, scrollIntoView: true });
       await sleep(100);
+    },
+  });
+  // Issue 12 unfilled: the certificate with one typed name (王小明) and one
+  // empty field (Service period): both warnings, problem list open (19D).
+  registerScreen("19D", {
+    description: "Manuscript: empty field and missing letters, problem list open",
+    route: (ctx) => ({
+      kind: "project",
+      projectId: ctx.projects.find((p) => p.title === "Experience Certificate")?.id ?? "demo",
+      view: "manuscript",
+    }),
+    setup: async (ctx) => {
+      const pid = ctx.projects.find((p) => p.title === "Experience Certificate")?.id;
+      if (!pid) return;
+      const api = await whenManuscript(pid);
+      if (!api) return;
+      const session = writeSession(pid);
+      api.setPane("preview");
+      api.open(session.info()?.main ?? "start.typ");
+      api.open("start.typ");
+      await until(() => api.openFile() === "start.typ" && api.fileLoaded("start.typ") && !!api.view(), 8000);
+      await sleep(100);
+      await until(() => !!session.compile(), 8000);
+      const view = api.view();
+      if (!view) return;
+      const text = view.state.doc.toString();
+      const name = text.indexOf("⟦Name⟧");
+      if (name >= 0) view.dispatch({ changes: { from: name, to: name + "⟦Name⟧".length, insert: "王小明" } });
+      const line9 = view.state.doc.line(9);
+      api.reveal({ path: "start.typ", offset: Math.min(line9.from + 28, line9.to), center: false });
+      await until(() => {
+        const ds = writeSession(pid).diagnostics();
+        return (
+          ds.some((d) => d.message.startsWith("Missing letters")) &&
+          ds.some((d) => d.title === "Fill in: Service period") &&
+          !ds.some((d) => d.title === "Fill in: Name")
+        );
+      }, 15000);
+      await sleep(150);
+      await openProblemList();
+    },
+  });
+  // Issue 12 letters: missing letters in a Typst project (run with --scenario missing-letters).
+  registerScreen("19D-letters", {
+    description: "Manuscript: letters without a font, inline card and problem list (run with --scenario missing-letters)",
+    route,
+    setup: async (ctx) => {
+      const pid = ctx.mainProject?.id;
+      const api = await prepare(ctx, CHAPTER);
+      if (!api || !pid) return;
+      await until(
+        () => writeSession(pid).diagnostics().some((d) => d.message.startsWith("Missing letters") && d.path === CHAPTER),
+        15000,
+      );
+      await revealMissingLetters(api, pid, CHAPTER);
+      await openProblemList();
+    },
+  });
+  // Issue 12 letters: pdfLaTeX project with a letter it cannot print.
+  registerScreen("19D-tex", {
+    description: "Manuscript: missing letters in a pdfLaTeX project (run with --scenario missing-letters)",
+    route: latexRoute,
+    setup: async (ctx) => {
+      const pid = latexProject(ctx)?.id;
+      const api = await prepare(ctx, CHAPTER_TEX);
+      if (!api || !pid) return;
+      await until(() => writeSession(pid).diagnostics().some((d) => d.message.startsWith("Missing letters")), 60000);
+      await until(() => writeSession(pid).status() !== "compiling", 30000);
+      await revealMissingLetters(api, pid, CHAPTER_TEX);
+      await openProblemList();
+    },
+  });
+
+  // ── Issue 12: block menu and filling in a block (19A, 19C) ────────────────
+  const openBlocks = async (ctx: ScreenContext) => {
+    const api = await prepare(ctx);
+    if (!api) return null;
+    const v = api.view();
+    if (v && v.state.doc.lines >= 25) {
+      api.reveal({ path: CHAPTER, offset: v.state.doc.line(25).from, center: false });
+      await sleep(80);
+    }
+    await openAddMenuForScreen(api);
+    return api;
+  };
+
+  registerScreen("19A", {
+    description: "Manuscript: one + button opens the Add menu with the blocks (Experience certificate hovered)",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (api) await focusBlockRow("Experience certificate");
+    },
+  });
+  registerScreen("19A-empty", {
+    description: "Manuscript: Add menu with no blocks yet (explains blocks with one example)",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(() => !!document.querySelector("[data-block-menu]")?.textContent?.includes("Write it once"), 3000);
+      await sleep(100);
+    },
+  });
+  registerScreen("19A-none", {
+    description: "Manuscript: blank Typst document, no file open — New Section, figure and blocks greyed",
+    route: (ctx) => ({
+      kind: "project" as const,
+      projectId: certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo",
+      view: "manuscript" as const,
+    }),
+    setup: async (ctx) => {
+      const cert = certificateProject(ctx);
+      if (!cert) return;
+      const api = await whenManuscript(cert.id);
+      if (!api) return;
+      await prepareProject(api, cert.id, "start.typ", true);
+      api.closeFile();
+      await until(() => api.openFile() === null, 3000);
+      await sleep(100);
+      await openAddMenuForScreen(api);
+      await until(() => !!document.querySelector("[data-block-row]"), 3000);
+      await sleep(150);
+    },
+  });
+  registerScreen("19A-damaged", {
+    description: "Manuscript: Add menu with a damaged block file and one made with a newer version",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(() => !!document.querySelector("[data-block-menu]")?.textContent?.includes("cover-letter-opening"), 3000);
+      await sleep(100);
+    },
+  });
+  registerScreen("19A-latex", {
+    description: "Manuscript: Add menu in a Typst project with three LaTeX blocks not shown",
+    route,
+    setup: async (ctx) => {
+      const api = await openBlocks(ctx);
+      if (!api) return;
+      await until(
+        () => !!document.querySelector("[data-block-menu]")?.textContent?.includes("LaTeX blocks are not shown"),
+        3000,
+      );
+      await sleep(100);
+    },
+  });
+  registerScreen("19C", {
+    description: "Manuscript: a certificate block was just inserted into a blank Typst page; Name field selected",
+    route: (ctx) => ({
+      kind: "project" as const,
+      projectId: certificateProject(ctx)?.id ?? ctx.mainProject?.id ?? "demo",
+      view: "manuscript" as const,
+    }),
+    setup: async (ctx) => {
+      const cert = certificateProject(ctx);
+      if (!cert) return;
+      const api = await whenManuscript(cert.id);
+      if (!api) return;
+      await prepareProject(api, cert.id, "start.typ", true);
+      const v = api.view();
+      if (!v || v.state.doc.lines < 7) return;
+      const beforeRev = writeSession(cert.id).compile()?.rev ?? 0;
+      v.focus();
+      v.dispatch({ selection: { anchor: v.state.doc.line(9).from }, scrollIntoView: true });
+      await sleep(80);
+      const listed = await call(commands.blocksList());
+      const entry = listed.ok
+        ? listed.data.find((e) => e.kind === "block" && e.block.name === "Experience certificate")
+        : undefined;
+      if (!entry || entry.kind !== "block") return;
+      const res = await insertBlockIntoView(v, cert.id, "start.typ", entry.block.id);
+      if (!res.ok) {
+        console.error("[19C] insert block:", res.message);
+        return;
+      }
+      await sleep(500);
+      await until(() => {
+        const s = writeSession(cert.id);
+        const c = s.compile();
+        return s.status() !== "compiling" && (c?.rev ?? 0) > beforeRev && !!c?.ok;
+      }, 10000);
+      await sleep(400);
     },
   });
 }

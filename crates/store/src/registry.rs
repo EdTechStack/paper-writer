@@ -235,6 +235,11 @@ impl Store {
         self.read(|c| Ok(query_list(c, &where_sql, "last_opened DESC")?.into_iter().next()))
     }
 
+    /// The project created last (highest `added`), archived allowed, missing skipped.
+    pub fn last_created_project(&self) -> AppResult<Option<ProjectSummary>> {
+        self.read(|c| Ok(query_list(c, "missing = 0", "added DESC")?.into_iter().next()))
+    }
+
     /// Sidebar counts. ACROSS PROJECTS counts stay 0 here (Issue 3 fills papers/notes).
     pub fn project_counts(&self) -> AppResult<ProjectCounts> {
         let sql = format!(

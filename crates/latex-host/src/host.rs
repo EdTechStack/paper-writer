@@ -118,7 +118,7 @@ enum Turn {
 }
 
 fn not_installed() -> HostError {
-    HostError::Engine("LaTeX is not installed. Open Settings › LaTeX to install TeX Live.".into())
+    HostError::Engine("LaTeX is not installed. Open Settings › All projects › LaTeX to install TeX Live.".into())
 }
 
 impl LatexHost {
@@ -154,6 +154,16 @@ impl LatexHost {
         let _handover = Handover(self);
         let mode = self.mode().await;
         self.run_build(rev, mode, None).await
+    }
+
+    /// One pass with the helper files of the last build: new fonts and text at once,
+    /// while page numbers and lists may lag behind until the next [`Self::compile`].
+    pub async fn compile_draft(&self, rev: u64) -> Result<Option<CompileResult>, HostError> {
+        if !self.acquire_turn().await {
+            return Ok(None);
+        }
+        let _handover = Handover(self);
+        self.run_build(rev, Mode::Draft, None).await
     }
 
     /// Wait for the single build slot (or become the waiting turn).
@@ -215,7 +225,7 @@ impl LatexHost {
         let program = dist.tool(self.config.spec.compiler.program());
         if !program.is_file() {
             return Err(HostError::Engine(format!(
-                "{} is missing from {}. Reinstall LaTeX in Settings › LaTeX.",
+                "{} is missing from {}. Reinstall LaTeX in Settings › All projects › LaTeX.",
                 self.config.spec.compiler.program(),
                 dist.bin_dir.display()
             )));
@@ -539,6 +549,86 @@ impl LatexHost {
                 package_needed(&mut outcome.parsed, &file, own_tex(&name));
             }
         }
+        // Missing biblatex style package: install when allowed, then build again once.
+        else if let Some(style) = outcome.parsed.missing_styles.first().cloned() {
+            let package = tw_core::citation::biblatex_package_for_style(&style);
+            let name = package.clone().unwrap_or_else(|| format!("biblatex-{style}"));
+            let can_install = self.config.auto_install && dist.kind != DistKind::System;
+            let message = format!("Package biblatex Error: Style '{style}' not found.");
+            if can_install {
+                match self.config.install_mode {
+                    InstallMode::Offline => {
+                        style_needed(
+                            &mut outcome.parsed,
+                            &style,
+                            format!("{message} Connect to the internet to install {name}."),
+                        );
+                    }
+                    InstallMode::Pending => {
+                        let spec = package.clone().unwrap_or_else(|| name.clone());
+                        let _ = self.events.send(HostEvent::Engine(engine_protocol_event(&spec, 0, None, false)));
+                        style_needed(&mut outcome.parsed, &style, message);
+                        outcome.parsed.fatal = true;
+                    }
+                    InstallMode::Auto => {
+                        if let Some(package) = package.clone() {
+                            #[cfg(target_os = "linux")]
+                            let missing_perl = dist::perl_path().is_none();
+                            #[cfg(not(target_os = "linux"))]
+                            let missing_perl = false;
+                            if missing_perl {
+                                style_needed(&mut outcome.parsed, &style, format!("{message} {}", dist::PERL_MISSING));
+                            } else {
+                                let _ = self
+                                    .events
+                                    .send(HostEvent::Engine(engine_protocol_event(&package, 0, None, false)));
+                                let installed = build::install_package(
+                                    &dist,
+                                    &package,
+                                    self.running.clone(),
+                                    build::INSTALL_TIMEOUT,
+                                )
+                                .await;
+                                let _ = self.events.send(HostEvent::Engine(engine_protocol_event(
+                                    &package,
+                                    1,
+                                    Some(1),
+                                    true,
+                                )));
+                                if installed.is_ok() {
+                                    self.cancelled.store(false, Ordering::SeqCst);
+                                    outcome = match runner.run(mode).await {
+                                        Ok(outcome) => outcome,
+                                        Err(e) => return Err(map_build_error(e)),
+                                    };
+                                    if outcome.cancelled || self.cancelled.load(Ordering::SeqCst) {
+                                        return Ok(None);
+                                    }
+                                } else {
+                                    style_needed(
+                                        &mut outcome.parsed,
+                                        &style,
+                                        format!("{message} Connect to the internet to install {name}."),
+                                    );
+                                }
+                            }
+                        } else {
+                            style_needed(&mut outcome.parsed, &style, message);
+                        }
+                    }
+                }
+            } else if dist.is_distro() {
+                style_needed(&mut outcome.parsed, &style, format!("{message} {}", dist::distro_hint(&name)));
+            } else {
+                style_needed(
+                    &mut outcome.parsed,
+                    &style,
+                    format!(
+                        "{message} Install the package {name} in your own TeX installation (tlmgr install {name})."
+                    ),
+                );
+            }
+        }
 
         // Always keep the newest log for Settings › LaTeX › "Show build log".
         let _ = std::fs::write(root.join(".thesis").join("build").join("last.log"), &outcome.final_log);
@@ -549,7 +639,7 @@ impl LatexHost {
             .diagnostics
             .iter()
             .filter(|d| build::keep(d, self.config.layout_warnings))
-            .map(|d| to_diagnostic(&root, &overlays, d))
+            .map(|d| to_diagnostic(&root, &overlays, &runner.main, d))
             .collect();
         if !outcome.parsed.fatal && outcome.pdf.is_none() {
             diagnostics.push(Diagnostic {
@@ -648,6 +738,31 @@ fn package_needed(parsed: &mut log::ParsedLog, file: &str, message: String) {
     parsed.fatal = true;
 }
 
+/// Replace the duplicate biblatex-style errors with one located diagnostic.
+fn style_needed(parsed: &mut log::ParsedLog, style: &str, message: String) {
+    let needle = format!("Style '{style}' not found");
+    let at = parsed
+        .diagnostics
+        .iter()
+        .find(|d| d.severity == Severity::Error && d.file.is_some() && d.message.contains(&needle))
+        .or_else(|| parsed.diagnostics.iter().find(|d| d.severity == Severity::Error && d.file.is_some()))
+        .map(|d| (d.file.clone(), d.line));
+    let (at_file, at_line) = at.unwrap_or((None, None));
+    parsed.diagnostics.retain(|d| d.severity != Severity::Error);
+    parsed.diagnostics.insert(
+        0,
+        log::LogDiagnostic {
+            severity: Severity::Error,
+            file: at_file,
+            line: at_line,
+            message,
+            detail: Vec::new(),
+            layout: false,
+        },
+    );
+    parsed.fatal = true;
+}
+
 /// 1-based inclusive ranges → 0-based page indices (clamped, input order).
 fn selected_pages(ranges: &[engine_host::PageRange], total: u32) -> Vec<u32> {
     let mut out = Vec::new();
@@ -677,7 +792,7 @@ fn map_build_error(error: BuildError) -> HostError {
             if Path::new(&program).is_file() {
                 HostError::Engine(format!("Could not start TeX: {program}"))
             } else {
-                HostError::Engine(format!("{program} is missing. Reinstall LaTeX in Settings › LaTeX."))
+                HostError::Engine(format!("{program} is missing. Reinstall LaTeX in Settings › All projects › LaTeX."))
             }
         }
         BuildError::Timeout => HostError::Engine("TeX took too long and was stopped.".into()),
@@ -689,14 +804,93 @@ fn engine_protocol_event(spec: &str, done: u64, total: Option<u64>, complete: bo
     engine_host::EngineEvent::PackageProgress { spec: spec.to_string(), downloaded: done, total, done: complete }
 }
 
-fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, d: &log::LogDiagnostic) -> Diagnostic {
+/// Project-relative path for a file named by the TeX log (TeX often writes an
+/// absolute path for `\include`d files or the shadow main; diagnostics and
+/// overlays use project-relative paths).
+fn project_relative(root: &Path, file: &str) -> String {
+    crate::shadow::project_relative(file, root).unwrap_or_else(|| file.trim_start_matches("./").replace('\\', "/"))
+}
+
+fn project_text(root: &Path, overlays: &BTreeMap<String, String>, rel: &str) -> Option<String> {
+    overlays.get(rel).cloned().or_else(|| tw_core::fsutil::read_text(root.join(rel)).ok())
+}
+
+/// Where `letters` first appear in `main` or a file it includes (in document
+/// order), as `(relative path, text, from, to)`. Used when TeX named a file
+/// that does not contain the letters (LuaLaTeX names no file at all).
+fn find_letters_in_includes(
+    root: &Path,
+    overlays: &BTreeMap<String, String>,
+    main: &str,
+    letters: &str,
+) -> Option<(String, String, usize, usize)> {
+    let main_rel = project_relative(root, main);
+    let main_text = project_text(root, overlays, &main_rel)?;
+    let mut visited = std::collections::HashSet::from([main_rel.clone()]);
+    find_letters_in_file(root, overlays, &main_rel, &main_text, letters, &mut visited, 0)
+}
+
+fn find_letters_in_file(
+    root: &Path,
+    overlays: &BTreeMap<String, String>,
+    path: &str,
+    text: &str,
+    letters: &str,
+    visited: &mut std::collections::HashSet<String>,
+    depth: u32,
+) -> Option<(String, String, usize, usize)> {
+    if let Some((from, to)) = first_run(text, 0, letters) {
+        return Some((path.to_string(), text.to_string(), from, to));
+    }
+    if depth >= 8 {
+        return None;
+    }
+    for input in build::fmt::inputs(text) {
+        for candidate in [input.clone(), format!("{input}.tex")] {
+            let Some(rel) = crate::shadow::safe_relative(&candidate) else { continue };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            if !visited.insert(rel.clone()) {
+                continue;
+            }
+            let Some(child) = project_text(root, overlays, &rel) else { continue };
+            if let Some(hit) = find_letters_in_file(root, overlays, &rel, &child, letters, visited, depth + 1) {
+                return Some(hit);
+            }
+        }
+    }
+    None
+}
+
+/// The first run of `letters` in `text` at or after byte `from`.
+fn first_run(text: &str, from: usize, letters: &str) -> Option<(usize, usize)> {
+    let rest = text.get(from..)?;
+    let start = rest.find(|c| letters.contains(c))?;
+    let len = rest[start..].find(|c| !letters.contains(c)).unwrap_or(rest.len() - start);
+    Some((from + start, from + start + len))
+}
+
+fn to_diagnostic(root: &Path, overlays: &BTreeMap<String, String>, main: &str, d: &log::LogDiagnostic) -> Diagnostic {
     let mut span = None;
-    if let Some(file) = &d.file
-        && let Some(text) = overlays.get(file).cloned().or_else(|| tw_core::fsutil::read_text(root.join(file)).ok())
-    {
-        let (start, end) = build::line_span(&text, d.line.unwrap_or(0));
-        let line = d.line.unwrap_or(0).max(1);
-        span = Some(SourceRange { path: file.clone(), package: None, start, end, line, col: 0 });
+    if let Some(raw_file) = &d.file {
+        let named = project_relative(root, raw_file);
+        if let Some(text) = project_text(root, overlays, &named) {
+            let (mut start, mut end) = build::line_span(&text, d.line.unwrap_or(0));
+            let mut line = d.line.unwrap_or(0).max(1);
+            let mut path = named.clone();
+            // TeX names a line at best (LuaLaTeX not even that): find the letters.
+            if let Some(letters) = log::missing_letters(&d.message) {
+                if let Some((from, to)) = first_run(&text, start as usize, letters) {
+                    line += text[start as usize..from].matches('\n').count() as u32;
+                    (start, end) = (from as u32, to as u32);
+                } else if let Some((hit, hit_text, from, to)) = find_letters_in_includes(root, overlays, main, letters)
+                {
+                    path = hit;
+                    line = hit_text[..from].matches('\n').count() as u32 + 1;
+                    (start, end) = (from as u32, to as u32);
+                }
+            }
+            span = Some(SourceRange { path, package: None, start, end, line, col: 0 });
+        }
     }
     Diagnostic { severity: d.severity, message: d.message.clone(), hints: d.detail.clone(), span, trace: Vec::new() }
 }
@@ -734,6 +928,69 @@ mod tests {
 
     fn spec(compiler: LatexCompiler, bibliography: BibTool, shell_escape: bool) -> LatexSpec {
         LatexSpec { compiler, bibliography, shell_escape }
+    }
+
+    #[test]
+    fn missing_letters_are_marked_where_they_stand() {
+        let text = "\\section{Name}\nFirst.\nThis is 王小明 here.\n";
+        let overlays = BTreeMap::from([("a.tex".to_string(), text.to_string())]);
+        // pdfLaTeX names the line, LuaLaTeX names none.
+        for line in [Some(3), None] {
+            let d = log::LogDiagnostic {
+                severity: engine_host::protocol::Severity::Warning,
+                file: Some("a.tex".into()),
+                line,
+                message: "Missing letters: 3 letters (王小明)".into(),
+                detail: Vec::new(),
+                layout: false,
+            };
+            let span = to_diagnostic(Path::new("/nowhere"), &overlays, "a.tex", &d).span.unwrap();
+            assert_eq!(&text[span.start as usize..span.end as usize], "王小明");
+            assert_eq!(span.line, 3, "{line:?}");
+        }
+    }
+
+    #[test]
+    fn shadow_paths_map_back_to_project_files() {
+        let root = Path::new("/project");
+        let text = "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n";
+        let overlays = BTreeMap::from([("main.tex".to_string(), text.to_string())]);
+        let d = log::LogDiagnostic {
+            severity: engine_host::protocol::Severity::Error,
+            file: Some("/project/.thesis/build/src/main.tex".into()),
+            line: Some(3),
+            message: "Undefined control sequence".into(),
+            detail: Vec::new(),
+            layout: false,
+        };
+        let span = to_diagnostic(root, &overlays, "main.tex", &d).span.expect("span");
+        assert_eq!(span.path, "main.tex", "a shadow main maps to the project file");
+    }
+
+    #[test]
+    fn missing_letters_search_included_files_when_they_are_not_in_the_named_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(tmp.path().join("chapters")).unwrap();
+        std::fs::write(
+            tmp.path().join("main.tex"),
+            "\\documentclass{article}\n\\begin{document}\n\\include{chapters/one}\n\\end{document}\n",
+        )
+        .unwrap();
+        let chapter = "\\section{One}\n\nThis is 王小明 here.\n";
+        std::fs::write(tmp.path().join("chapters/one.tex"), chapter).unwrap();
+        let overlays = BTreeMap::new();
+        let d = log::LogDiagnostic {
+            severity: engine_host::protocol::Severity::Warning,
+            file: Some("main.tex".into()),
+            line: None,
+            message: "Missing letters: 3 letters (王小明)".into(),
+            detail: Vec::new(),
+            layout: false,
+        };
+        let span = to_diagnostic(tmp.path(), &overlays, "main.tex", &d).span.expect("span in the included chapter");
+        assert_eq!(span.path, "chapters/one.tex");
+        assert_eq!(span.line, 3);
+        assert_eq!(&chapter[span.start as usize..span.end as usize], "王小明");
     }
 
     #[cfg(unix)]

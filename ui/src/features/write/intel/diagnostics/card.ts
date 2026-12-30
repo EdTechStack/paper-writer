@@ -8,10 +8,31 @@
 import { t } from "~/i18n";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { move } from "~/design/motion";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
+import type { DiagnosticDto } from "~/ipc/client";
 import type { DiagEntry } from "./model";
 import { splitTitle } from "./model";
 import { packageNeed } from "./latex";
+
+/**
+ * Title and body the inline card shows. Missing letters have a shorter card
+ * title and explain the cause in one sentence (19D side frame); the problem
+ * list keeps the longer title, meta line and button note.
+ */
+export function cardCopy(dto: DiagnosticDto): { title: string; body: string | null; suggestion: string | null } {
+  if (dto.fixes.some((f) => f.action?.kind === "use-system-fonts")) {
+    const m = /^(\d+)\s+(letters?)\s/.exec(dto.title);
+    const letters = dto.meta?.split(" · line ")[0] ?? "";
+    if (m && letters) {
+      return {
+        title: `${m[1]} ${m[2]} can't be printed`,
+        body: `The installed fonts don't have ${letters}. With your computer's fonts they print, but the document may look different on another computer.`,
+        suggestion: null,
+      };
+    }
+  }
+  return { title: dto.title, body: dto.body ?? null, suggestion: dto.suggestion ?? null };
+}
 
 export type CardActions = {
   fix: (view: EditorView, entry: DiagEntry, index: number) => void;
@@ -37,6 +58,8 @@ export class DiagnosticCard extends WidgetType {
     return (
       other.entry.dto.id === this.entry.dto.id &&
       other.entry.dto.title === this.entry.dto.title &&
+      other.entry.dto.body === this.entry.dto.body &&
+      other.entry.dto.meta === this.entry.dto.meta &&
       other.entry.fixes.map((f) => f.title).join("\u0000") ===
         this.entry.fixes.map((f) => f.title).join("\u0000") &&
       other.token === this.token &&
@@ -55,18 +78,19 @@ export class DiagnosticCard extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const { dto } = this.entry;
+    const copy = cardCopy(dto);
     const row = el("div", "tw-diag-cardRow");
     const card = el("div", `tw-diag-card tw-diag-card-${dto.severity}`);
     card.setAttribute("role", dto.severity === "error" ? "alert" : "status");
     card.addEventListener("mousedown", (e) => e.preventDefault());
 
     const title = el("div", "tw-diag-cardTitle");
-    const parts = splitTitle(dto.title, this.token);
+    const parts = splitTitle(copy.title, this.token);
     if (parts) {
       const code = el("span", "tw-diag-code");
       code.textContent = parts[1];
       title.append(parts[0], code, parts[2]);
-    } else title.textContent = dto.title;
+    } else title.textContent = copy.title;
     // The compiler's original message ("Details") is one click on the title away;
     // 03E's actions row shows only the fixes. Without fixes a "Details" link appears.
     const hasDetails = !!dto.message && dto.message !== dto.title;
@@ -77,12 +101,12 @@ export class DiagnosticCard extends WidgetType {
     }
     card.append(title);
 
-    if (dto.body || dto.suggestion) {
+    if (copy.body || copy.suggestion) {
       const body = el("div", "tw-diag-cardBody");
-      if (dto.body) body.append(dto.suggestion ? `${dto.body} ` : dto.body);
-      if (dto.suggestion) {
+      if (copy.body) body.append(copy.suggestion ? `${copy.body} ` : copy.body);
+      if (copy.suggestion) {
         const s = el("span", "tw-diag-suggestion");
-        s.textContent = dto.suggestion;
+        s.textContent = copy.suggestion;
         body.append(s, "?");
       }
       card.append(body);
@@ -119,10 +143,13 @@ export class DiagnosticCard extends WidgetType {
     if (actions.childElementCount) {
       actions.append(el("div", "tw-diag-spacer"));
       if (this.entry.fixes.length) {
-        const kbd = el("kbd", "tw-diag-kbd");
-        kbd.textContent = KEY_LABELS.quickFix;
-        kbd.title = t("write.diag.applyFix");
-        actions.append(kbd);
+        const quickFix = KEY_LABELS.quickFix;
+        if (quickFix) {
+          const kbd = el("kbd", "tw-diag-kbd");
+          kbd.textContent = quickFix;
+          kbd.title = t("write.diag.applyFix");
+          actions.append(kbd);
+        }
       }
       card.append(actions);
     }

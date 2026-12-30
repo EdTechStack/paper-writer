@@ -12,7 +12,7 @@ It works with **Chrome** and **Edge** on macOS, Windows and Linux, and with **Se
 
 ## Set up Chrome or Edge
 
-In Paper Writer, open **Settings › Library & PDFs** and click **Connect** next to Chrome or Edge. Paper Writer opens a sheet with three steps.
+In Paper Writer, open **Settings › Citations & library** and click **Connect** next to Chrome or Edge. Paper Writer opens a sheet with three steps.
 
 1. **Open the extensions page.** Paste `chrome://extensions` (Chrome) or `edge://extensions` (Edge) into the browser's address bar.
 2. **Switch on Developer mode.** Chrome and Edge need this for extensions that do not come from their store.
@@ -71,7 +71,7 @@ Keep Paper Writer up to date. Each app update brings the matching extension. Whe
 
 ## Disconnect
 
-In Paper Writer, open **Settings › Library & PDFs**, open the menu next to the browser and choose **Disconnect**. Then remove **Paper Writer** on the browser's extensions page (`chrome://extensions`, `edge://extensions`, or Search's Extensions).
+In Paper Writer, open **Settings › Citations & library**, open the menu next to the browser and choose **Disconnect**. Then remove **Paper Writer** on the browser's extensions page (`chrome://extensions`, `edge://extensions`, or Search's Extensions).
 
 If you uninstalled Paper Writer before disconnecting, the leftover registration file does no harm: the browser just finds no program. To remove it yourself:
 

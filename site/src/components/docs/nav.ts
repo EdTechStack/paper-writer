@@ -10,6 +10,8 @@ export const docsNav: DocsNavGroup[] = [
     label: "Get started",
     items: [
       { slug: "getting-started", title: "Getting started" },
+      { slug: "new-project", title: "Creating a project" },
+      { slug: "keyboard-shortcuts", title: "Your own shortcuts" },
       { slug: "templates", title: "Templates" },
       { slug: "faq", title: "FAQ" },
     ],
@@ -20,6 +22,7 @@ export const docsNav: DocsNavGroup[] = [
       { slug: "typst-basics", title: "Typst basics" },
       { slug: "latex-basics", title: "LaTeX basics" },
       { slug: "citations", title: "Citations" },
+      { slug: "blocks", title: "Reusable blocks" },
     ],
   },
   {

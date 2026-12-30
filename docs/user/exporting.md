@@ -9,6 +9,8 @@ readingTime: 4
 Open **Export** in the sidebar or press **⇧⌘E**. The export page shows presets, the page budget and
 the last exports of this project.
 
+The keys in this guide are the standard keys. You can change them in [Your own shortcuts](keyboard-shortcuts.md).
+
 ## Presets
 
 The first time you export, three presets are written to `thesis.toml`:
@@ -33,6 +35,16 @@ one export without saving a new preset. Changing a preset in the sheet saves it 
 For LaTeX, PDF/A needs **pdfLaTeX** or **LuaLaTeX**. XeLaTeX projects can still export a normal PDF;
 the app explains why PDF/A is unavailable instead of producing an invalid file.
 
+## Empty fields
+
+If a field from a block is still empty (`⟦Service period⟧`), the problem list shows **Fill in:
+Service period** with **Select Field**, which selects the marker in the text. A PDF export then asks
+before it writes anything: each empty field is listed with its line (and its file when they are in
+more than one file). **Go to First Field** selects the
+first one, **Export Anyway** writes the PDF with the marker in it, and **Cancel** stops the export. A
+source bundle is written without asking. In Typst the marker prints as `⟦…⟧`; pdfLaTeX prints it as
+`[…]` so the page still builds.
+
 ## Page budget
 
 The header shows pages, words, references and chapters. If the project sets a page limit, the budget
@@ -42,7 +54,8 @@ stop.
 ## File name and folder
 
 The file name follows the pattern in **Settings › Export** (default
-`{short}_v{version}{-preset}`), for example `Thesis_v24.pdf`. `{short}`, `{version}`, `{preset}`,
+`{short}_v{version}{-preset}`), for example `Thesis_v24.pdf` for an export saved as a milestone and
+`Thesis.pdf` for any other: only a milestone has a version number. `{short}`, `{version}`, `{preset}`,
 `{-preset}` and `{date}` are available. The export folder defaults to the project's `exports`
 folder; you can pick another folder for one export.
 

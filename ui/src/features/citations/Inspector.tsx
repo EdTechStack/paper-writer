@@ -6,12 +6,12 @@ import { t } from "~/i18n";
  * (syntax-colored, Copy), Open Paper / Edit Entry.
  */
 import { createSignal, For, lazy, onCleanup, Show } from "solid-js";
-import { Button, SegmentedControl, toast } from "~/components";
+import { Button, toast } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { Check, CopyBib } from "~/design/icons";
 import { move, setInstant, Swap } from "~/design/motion";
 import { rememberSelection } from "~/features/notes/store";
-import type { CitationDetail, CitationIssue, CitationRow, CiteStyle, StyledRun } from "~/ipc/client";
+import type { CitationDetail, CitationIssue, CitationRow, StyledRun } from "~/ipc/client";
 import { router } from "~/shell/router";
 import { openAddPaper } from "../research/addPaperRequest";
 import { addToLibrary, applyFixKey, fetchFromCrossref, FIX_LABEL, openUsage } from "./fixes";
@@ -20,9 +20,6 @@ import { createCitationDetail } from "./store";
 import s from "./Inspector.module.css";
 
 const EditEntrySheet = lazy(() => import("./EditEntrySheet").then((m) => ({ default: m.EditEntrySheet })));
-
-const [style, setStyle] = createSignal<CiteStyle>("ieee");
-export { setStyle as setInspectorStyle };
 
 /** IEEE output starts with its label "[14] ": shown in its own column (hanging indent). */
 export function splitLabel(runs: readonly StyledRun[]): { label: string | null; runs: StyledRun[] } {
@@ -44,7 +41,6 @@ export function CitationInspector(props: {
   const detail = createCitationDetail(
     () => props.projectId,
     () => props.citekey,
-    style,
   );
   // Keep the previous entry on screen while the next one loads (no flash).
   const shown = (): CitationDetail | null => detail.latest ?? null;
@@ -195,16 +191,6 @@ function Bibliography(props: { detail: CitationDetail | null; row: CitationRow }
     <>
       <div class={s.styleRow}>
         <div class={s.eyebrow}>{t("research.inYourBibliography")}</div>
-        <SegmentedControl
-          variant="mini"
-          label={t("research.citationStyle")}
-          value={style()}
-          onChange={setStyle}
-          options={[
-            { value: "ieee", label: "IEEE" },
-            { value: "apa", label: "APA" },
-          ]}
-        />
       </div>
       <div class={s.formatted}>
         <Show when={parts()} fallback={<div class={s.formattedPending}>{t("research.formatting")}</div>}>

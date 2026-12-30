@@ -1,13 +1,13 @@
 /**
- * Settings › General (Issue 1 §7.5): default project location, open last
- * project on launch, launch quote, UI language (English only in v1), app icon
- * (Issue 6c) and "Reset onboarding". Every change is optimistic with rollback + inline error.
+ * Settings › All projects › General (Issue 1 §7.5 + Issue 13): updates, launch
+ * quote, UI language (English only in v1), app icon (Issue 6c), open last
+ * project on launch and "Reset onboarding". Every change is optimistic with
+ * rollback + inline error. The default folder moved to New projects.
  */
-import { createResource, createSignal, onMount, Show } from "solid-js";
+import { createSignal, onMount, Show } from "solid-js";
 import { Button, Select, Toggle } from "~/components";
 import { call, commands, inTauri } from "~/ipc/client";
 import { isLinux } from "~/lib/platform";
-import { cloudService, defaultFolder } from "~/lib/paths";
 import { settings as settingsSlot } from "~/shell/slots";
 import { router } from "~/shell/router";
 import { SRow, SSection } from "../SettingsSearch";
@@ -24,10 +24,10 @@ export function tildify(path: string, home: string | undefined): string {
   return path === h ? "~" : path.startsWith(`${h}/`) ? `~${path.slice(h.length)}` : path;
 }
 
-async function pickFolder(): Promise<string | null> {
+export async function pickFolder(title = "Default location for new projects"): Promise<string | null> {
   if (!inTauri) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const picked = await open({ directory: true, multiple: false, title: "Default location for new projects" });
+  const picked = await open({ directory: true, multiple: false, title });
   return typeof picked === "string" ? picked : null;
 }
 
@@ -101,11 +101,6 @@ export function SafeGraphicsRow() {
 }
 
 export function GeneralPane() {
-  const [home] = createResource(async () => {
-    if (!inTauri) return undefined;
-    const { homeDir } = await import("@tauri-apps/api/path");
-    return homeDir().catch(() => undefined);
-  });
   const general = () => settingsDoc().general ?? {};
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
   const setError = (key: string, msg: string | null) => setErrors((e) => ({ ...e, [key]: msg }));
@@ -113,18 +108,6 @@ export function GeneralPane() {
   const change = (key: string, patch: Parameters<typeof patchGeneral>[0]) => {
     setError(key, null);
     return updateSettings(patchGeneral(patch), (e) => setError(key, errorText(e)));
-  };
-
-  const location = () => {
-    const l = general().default_project_location;
-    return l ? tildify(l, home()) : defaultFolder();
-  };
-
-  const cloud = () => cloudService(general().default_project_location ?? "");
-
-  const chooseLocation = async () => {
-    const path = await pickFolder();
-    if (path) void change("location", { default_project_location: path });
   };
 
   const [resetting, setResetting] = createSignal(false);
@@ -145,44 +128,6 @@ export function GeneralPane() {
   return (
     <>
       <UpdatesSection />
-      <SSection title={t("shell.settings.general.projects")}>
-        <SRow
-          title={t("shell.settings.general.location")}
-          subtitle={cloud() ? t("shell.settings.general.cloudHint", { service: cloud()! }) : `New projects are created in ${location()}.`}
-          keywords="folder directory path where save"
-          error={errors().location}
-          control={
-            <div class={s.controls}>
-              <Show when={general().default_project_location}>
-                <Button
-                  variant="link"
-                  tone="muted"
-                  onClick={() => void change("location", { default_project_location: null })}
-                >
-                  {t("shell.settings.general.useDefault", { folder: defaultFolder() })}
-                </Button>
-              </Show>
-              <Button variant="link" onClick={() => void chooseLocation()}>
-                {t("shell.settings.choose")}
-              </Button>
-            </div>
-          }
-        />
-        <SRow
-          title={t("shell.settings.general.openLast")}
-          subtitle="Otherwise Paper Writer starts on All Projects."
-          keywords="startup reopen restore"
-          error={errors().openLast}
-          control={
-            <Toggle
-              size="sm"
-              label={t("shell.settings.general.openLast")}
-              checked={general().open_last_project_on_launch ?? true}
-              onChange={(v) => void change("openLast", { open_last_project_on_launch: v })}
-            />
-          }
-        />
-      </SSection>
       <SSection title={t("shell.settings.general.appearance")}>
         <SRow
           title={t("shell.settings.general.quote")}
@@ -200,8 +145,9 @@ export function GeneralPane() {
         />
         <SRow
           title={t("shell.settings.general.language")}
-          subtitle="More languages are on the way. Paper Writer is English only for now."
-          keywords="locale interface ui english deutsch"
+          subtitle={t("shell.settings.general.languageHint")}
+          searchSubtitle={t("shell.settings.general.languageSearchHint")}
+          keywords="locale interface ui english deutsch app language"
           control={
             <Select
               label={t("shell.settings.general.language")}
@@ -232,7 +178,21 @@ export function GeneralPane() {
           <SafeGraphicsRow />
         </SSection>
       </Show>
-      <SSection title={t("shell.settings.general.onboarding")}>
+      <SSection title={t("shell.settings.general.start")}>
+        <SRow
+          title={t("shell.settings.general.openLast")}
+          subtitle="Otherwise Paper Writer starts on All Projects."
+          keywords="startup reopen restore"
+          error={errors().openLast}
+          control={
+            <Toggle
+              size="sm"
+              label={t("shell.settings.general.openLast")}
+              checked={general().open_last_project_on_launch ?? true}
+              onChange={(v) => void change("openLast", { open_last_project_on_launch: v })}
+            />
+          }
+        />
         <SRow
           title={t("shell.settings.general.reset")}
           subtitle="Walk through the welcome steps again. Projects and settings stay as they are."

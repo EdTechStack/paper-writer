@@ -20,7 +20,9 @@
 //! top edge, an hbox's `v` is its baseline.
 
 use std::io::Read;
-use std::path::{Component, Path, PathBuf};
+use std::path::Path;
+
+use crate::shadow::normalize_relative;
 
 const SP_PER_POINT: f64 = 65781.76;
 
@@ -528,50 +530,9 @@ fn parse_node(kind: Kind, rest: &str, page: u32, parent: Option<usize>) -> Optio
     })
 }
 
-/// `root`-relative path of an `Input:` entry. Relative entries are already
-/// project-relative; absolute ones below `<root>/.thesis/build/src` (the shadow
-/// tree) or `<root>` are mapped back.
+/// `root`-relative path of an `Input:` entry (shared with the TeX log parser).
 fn input_relative(raw: &str, root: &Path) -> Option<String> {
-    let path = Path::new(raw);
-    if !path.is_absolute() {
-        return normalize_relative(path);
-    }
-    let shadow = root.join(".thesis").join("build").join("src");
-    if let Some(rel) = strip_prefix_normalized(path, &shadow) {
-        return Some(rel);
-    }
-    strip_prefix_normalized(path, root)
-}
-
-fn strip_prefix_normalized(path: &Path, prefix: &Path) -> Option<String> {
-    let path = normalize_path(path)?;
-    let prefix = normalize_path(prefix)?;
-    let rel = path.strip_prefix(prefix).ok()?;
-    normalize_relative(rel)
-}
-
-fn normalize_path(path: &Path) -> Option<PathBuf> {
-    let mut out = PathBuf::new();
-    for c in path.components() {
-        match c {
-            Component::Prefix(p) => out.push(p.as_os_str()),
-            Component::RootDir => out.push(std::path::MAIN_SEPARATOR.to_string()),
-            Component::CurDir => {}
-            Component::ParentDir => {
-                if !out.pop() {
-                    return None;
-                }
-            }
-            Component::Normal(part) => out.push(part),
-        }
-    }
-    Some(out)
-}
-
-fn normalize_relative(path: &Path) -> Option<String> {
-    let p = normalize_path(path)?;
-    let rel = p.strip_prefix(std::path::MAIN_SEPARATOR.to_string()).unwrap_or(&p);
-    (!rel.as_os_str().is_empty()).then(|| rel.to_string_lossy().replace('\\', "/"))
+    crate::shadow::project_relative(raw, root)
 }
 
 #[cfg(test)]

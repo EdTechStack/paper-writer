@@ -43,6 +43,9 @@
   font-size: 11px;
   line-height: 14px;
   color: var(--c-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mono {
   font-family: var(--f-code);

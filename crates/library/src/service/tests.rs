@@ -448,3 +448,18 @@ rects = [[1.0, 2.0, 3.0, 4.0]]
     assert!(!p.attachments[0].version_changed);
     assert!(!p.highlights[0].not_found);
 }
+
+#[test]
+fn paper_files_stay_byte_identical_when_saved() {
+    let (_d, svc) = project();
+    let mut p = paper("abernathy2020", "Retrieval-Grounded Generation", "Abernathy", 2020);
+    p.attachments.push(Attachment { sha: "0123456789abcdef".into(), pages: 19, primary: true, ..Default::default() });
+    svc.save(&p).unwrap();
+    let path = svc.paper_path("abernathy2020");
+    let before = fs::read_to_string(&path).unwrap();
+    // Load and save again: the printed-page fields are gone; no new key appears.
+    let loaded = svc.paper("abernathy2020").unwrap();
+    svc.save(&loaded).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), before);
+    assert!(!before.contains("first_page"), "{before}");
+}

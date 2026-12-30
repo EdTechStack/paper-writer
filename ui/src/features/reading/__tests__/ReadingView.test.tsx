@@ -3,8 +3,10 @@ import { clearMocks, mockCommands } from "~/ipc/mock";
 import type { PaperRow, ReadingQueue, ReadingRow } from "~/ipc/client";
 import { takeZoomSource } from "~/design/motion";
 import { resetReaderStoresForTests } from "~/features/reader/store";
+import { pauseShortcuts, resetShortcut, resetShortcutsForTests, setShortcut } from "~/shell/shortcuts";
 import { ReadingView } from "../ReadingView";
 import { resetReadingStoreForTests } from "../store";
+import { pressKey } from "../../write/__tests__/keyEvents";
 
 function row(citekey: string, title: string, page = 0, state: PaperRow["reading"] = "unread"): ReadingRow {
   const paper: PaperRow = {
@@ -50,6 +52,8 @@ beforeEach(() => {
   reorders = [];
   queueCalls = 0;
   mockCommands({
+    shortcuts_set: () => ({}),
+    menu_set_shortcuts: () => null,
     reading_queue: () => {
       queueCalls += 1;
       return QUEUE;
@@ -69,6 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   clearMocks();
+  resetShortcutsForTests({});
   resetReaderStoresForTests();
   resetReadingStoreForTests();
 });
@@ -106,12 +111,54 @@ describe("Reading queue (01D)", () => {
     expect(takeZoomSource()?.el).toBe(rowEl);
   });
 
-  it("reorders up next with ⌥↓ and writes the queue order", async () => {    render(() => <ReadingView route={{ kind: "project", projectId: "p1", view: "reading" }} />);
+  it("reorders up next with ⌥↓ and writes the queue order", async () => {
+    render(() => <ReadingView route={{ kind: "project", projectId: "p1", view: "reading" }} />);
     const toolwright = (await screen.findByText("Gadget")).closest("[tabindex]") as HTMLElement;
-    fireEvent.keyDown(toolwright, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(toolwright, { key: "ArrowDown", code: "ArrowDown", altKey: true });
     await waitFor(() => expect(reorders).toEqual([["dagnino2023fewshot", "dunsmore2023external", "dahlgren2020tokenlevel"]]));
     // Optimistic: the row moved right away.
-    const titles = screen.getAllByText(/^(Gadget|Compass|Mosaic)$/).map((e) => e.textContent);
-    expect(titles).toEqual(["Compass", "Gadget", "Mosaic"]);
+    const keys = () => [...document.querySelectorAll("[data-next-key]")].map((el) => el.getAttribute("data-next-key"));
+    expect(keys()).toEqual(["dagnino2023fewshot", "dunsmore2023external", "dahlgren2020tokenlevel"]);
+  });
+
+  it("move up/down follow the map, old keys do nothing, reset restores, paused does nothing", async () => {
+    render(() => <ReadingView route={{ kind: "project", projectId: "p1", view: "reading" }} />);
+    await screen.findByText("Gadget");
+    const rowEl = (key: string) => document.querySelector(`[data-next-key="${key}"]`) as HTMLElement;
+    const keys = () => [...document.querySelectorAll("[data-next-key]")].map((el) => el.getAttribute("data-next-key"));
+    const FREE = "shift+f8";
+    // Selected row moves down with the new key.
+    const gadget = rowEl("dunsmore2023external");
+    fireEvent.click(gadget);
+    await setShortcut("reading.move-down", FREE);
+    pressKey(gadget, FREE);
+    await waitFor(() => expect(reorders).toEqual([["dagnino2023fewshot", "dunsmore2023external", "dahlgren2020tokenlevel"]]));
+    expect(keys()).toEqual(["dagnino2023fewshot", "dunsmore2023external", "dahlgren2020tokenlevel"]);
+    // Old Alt+Down does nothing now.
+    reorders = [];
+    pressKey(rowEl("dunsmore2023external"), "alt+down");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reorders).toEqual([]);
+    // Reset brings Alt+Down back.
+    await resetShortcut("reading.move-down");
+    pressKey(rowEl("dunsmore2023external"), "alt+down");
+    await waitFor(() => expect(reorders).toEqual([["dagnino2023fewshot", "dahlgren2020tokenlevel", "dunsmore2023external"]]));
+    // Move up with a new key; old Alt+Up dead.
+    reorders = [];
+    fireEvent.click(rowEl("dahlgren2020tokenlevel"));
+    await setShortcut("reading.move-up", FREE);
+    pressKey(rowEl("dahlgren2020tokenlevel"), "alt+up");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reorders).toEqual([]);
+    pressKey(rowEl("dahlgren2020tokenlevel"), FREE);
+    await waitFor(() => expect(reorders).toEqual([["dahlgren2020tokenlevel", "dagnino2023fewshot", "dunsmore2023external"]]));
+    await resetShortcut("reading.move-up");
+    // Paused shortcuts move nothing.
+    reorders = [];
+    const resume = pauseShortcuts();
+    pressKey(rowEl("dahlgren2020tokenlevel"), "alt+down");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(reorders).toEqual([]);
+    resume();
   });
 });

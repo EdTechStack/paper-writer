@@ -2,6 +2,7 @@ import { createSignal, lazy, onCleanup, onMount, Show, Suspense, type Component 
 import { ToastHost } from "~/components/Toast";
 import { call, commands } from "~/ipc/client";
 import { installKeyboard } from "./actions";
+import { installShortcutEvents } from "./shortcuts";
 import { listenBackupNotices } from "./backupNotices";
 import { installDefaultActions } from "./defaults";
 import { registerShellScreens } from "./devScreens";
@@ -51,6 +52,7 @@ export const App: Component = () => {
         .then(() => void boot());
     }, 0);
     onCleanup(installKeyboard());
+    installShortcutEvents();
     // Restore the saved UI zoom before the first content paint (⌘+ / ⌘−).
     initZoom();
     listenStoreEvents();

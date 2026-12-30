@@ -1,5 +1,5 @@
 import { t } from "~/i18n";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 /**
  * Library table (01A/01B/01E/01I, 00G): sortable header row (checkbox column in
  * Select mode) + virtualized rows (pending

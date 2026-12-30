@@ -3,6 +3,8 @@ import { toast } from "~/components/Toast";
 import { clearMocks, mockCommands, type Handlers } from "~/ipc/mock";
 import type { ExportOptions, ExportRecordDto, ProjectSummary } from "~/ipc/client";
 import { resetSettingsStoreForTests } from "~/features/settings/store";
+import { SHORTCUTS } from "~/shell/shortcuts";
+import { setEditorNav } from "~/features/write/seams";
 import { setProjectsForTests } from "~/shell/stores";
 import { ExportSheetHost, openExportSheet } from "../ExportSheet";
 import { ExportView } from "../ExportView";
@@ -51,16 +53,24 @@ const OPTS: ExportOptions = {
 };
 
 let runs: Array<{ projectId: string; options: ExportOptions }> = [];
+let confirms: boolean[] = [];
 let opened: string[] = [];
+
+const EMPTY_FIELDS = [
+  { name: "Name", path: "main.typ", from: 100, to: 108, line: 9 },
+  { name: "Service period", path: "main.typ", from: 140, to: 158, line: 10 },
+];
 
 function mocks(extra: Handlers = {}) {
   runs = [];
+  confirms = [];
   opened = [];
   mockCommands({
     export_overview: () => OVERVIEW,
     export_run: (a) => {
       runs.push({ projectId: a.projectId as string, options: a.options as ExportOptions });
-      return "job-1";
+      confirms.push(a.confirmEmptyFields as boolean);
+      return { kind: "started", job_id: "job-1" };
     },
     export_open: (a) => void opened.push(a.path as string),
     export_reveal: () => null,
@@ -74,6 +84,7 @@ afterEach(() => {
   resetExportStoreForTests();
   resetSettingsStoreForTests();
   setProjectsForTests([], null);
+  setEditorNav(null);
   toast.list().forEach((t) => toast.dismiss(t.id));
   vi.useRealTimers();
 });
@@ -83,7 +94,7 @@ describe("export toast flow", () => {
     mocks();
     setOverviewForTests("p1", { ...OVERVIEW, last_exports: [] });
     const job = await startExport("p1", OPTS, "Thesis_v24.pdf");
-    expect(job).toBe("job-1");
+    expect(job).toEqual({ kind: "started", job_id: "job-1" });
     expect(runningCount("p1")).toBe(1);
     const id = toast.list().at(-1)!.id;
     expect(toast.list().at(-1)!.title).toBe("Exporting…");
@@ -102,12 +113,12 @@ describe("export toast flow", () => {
   });
 
   it("buffers events that arrive before export_run resolves", async () => {
-    let resolve!: (v: string) => void;
-    mocks({ export_run: () => new Promise<string>((r) => (resolve = r)) });
+    let resolve!: (v: { kind: "started"; job_id: string }) => void;
+    mocks({ export_run: () => new Promise<{ kind: "started"; job_id: string }>((r) => (resolve = r)) });
     const started = startExport("p1", OPTS, "Thesis.pdf");
     await tick();
     handleFinished({ job_id: "job-1", project_id: "p1", record: RECORD, error: null, summary: null });
-    resolve("job-1");
+    resolve({ kind: "started", job_id: "job-1" });
     await started;
     expect(toast.list().at(-1)!.title).toBe("Exported Thesis_v24.pdf");
     expect(toast.list().at(-1)!.meta).toBe("42 pages");
@@ -177,7 +188,9 @@ describe("export sheet (06A)", () => {
         link_color: "screen",
       },
     });
-    expect(toast.list().at(-1)!.meta).toBe("When to Retrieve.pdf");
+    await waitFor(() =>
+      expect(toast.list().some((t) => t.title === "Exporting…" && t.meta === "When to Retrieve.pdf")).toBe(true),
+    );
   });
 
   it("renders Cancel as a shared secondary button", async () => {
@@ -188,6 +201,16 @@ describe("export sheet (06A)", () => {
     const cancel = screen.getByRole("button", { name: "Cancel" });
     expect(cancel.className).toMatch(/secondary/);
     expect(cancel.className).not.toMatch(/plain/);
+  });
+
+  it("puts the version in the file name only while Save as milestone is on", async () => {
+    mocks({ export_overview: () => ({ ...OVERVIEW, milestones_available: true }) });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p4");
+    await tick();
+    expect(screen.getByRole("button", { name: "Thesis_v25 .pdf" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Save as milestone" }));
+    expect(screen.getByRole("button", { name: "Thesis .pdf" })).toBeInTheDocument();
   });
 
   it("blocks an invalid page range", async () => {
@@ -210,11 +233,15 @@ describe("export page (09A)", () => {
     await waitFor(() => expect(screen.getByText("86")).toBeInTheDocument());
     expect(screen.getByText("6 pages over the limit")).toBeInTheDocument();
     expect(screen.getByRole("meter").firstElementChild!.getAttribute("data-tone")).toBe("danger");
-    expect(screen.getByText("Thesis_v24.pdf", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText("Thesis.pdf", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
+    const pdfButton = screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` });
+    expect(pdfButton).toHaveAttribute("title", `Export PDF (${SHORTCUTS["export.pdf"]})`);
 
     fireEvent.click(screen.getByRole("radio", { name: /Source bundle/ }));
-    expect(screen.getByRole("button", { name: "Export ZIP" })).toBeInTheDocument();
-    expect(screen.getByText("Thesis_v24-source.zip")).toBeInTheDocument();
+    const zipButton = screen.getByRole("button", { name: "Export ZIP" });
+    expect(zipButton).toHaveAttribute("title", "Export ZIP");
+    expect(screen.getByText("Thesis-source.zip")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Export ZIP" }));
     await waitFor(() => expect(runs).toHaveLength(1));
     expect(runs[0]!.options.preset_id).toBe("source");
@@ -245,8 +272,12 @@ describe("export page (09A)", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /Supervisor review/ }));
     expect(screen.getByRole("button", { name: "Changes since v22" })).toBeInTheDocument();
+    // The footer names the file that is written: with the number only as a milestone.
+    expect(screen.getByText("Thesis-review.pdf")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Save as milestone" }));
-    fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(screen.getByText("Thesis_v25-review.pdf")).toBeInTheDocument();
+    const pdfKey = SHORTCUTS["export.pdf"]!;
+    fireEvent.click(screen.getByRole("button", { name: `Export PDF (${pdfKey})` }));
 
     await waitFor(() => expect(runs).toHaveLength(1));
     expect(runs[0]!.options).toMatchObject({
@@ -359,6 +390,130 @@ describe("export page · no exports yet (09S)", () => {
     expect(await screen.findByText("No exports yet")).toBeInTheDocument();
     expect(screen.getByText("Your exported PDFs show up here, each with the version it was built from.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export PDF…" })).toBeInTheDocument();
+    expect(screen.getByText(SHORTCUTS["export.pdf"]!)).toBeInTheDocument();
     expect(screen.getByRole("meter")).toBeInTheDocument();
+  });
+});
+
+describe("export · fields still empty (19E)", () => {
+  function emptyFirst(extra: Handlers = {}) {
+    mocks({
+      export_run: (a) => {
+        runs.push({ projectId: a.projectId as string, options: a.options as ExportOptions });
+        confirms.push(a.confirmEmptyFields as boolean);
+        return a.confirmEmptyFields
+          ? { kind: "started", job_id: "job-1" }
+          : { kind: "empty-fields", fields: EMPTY_FIELDS };
+      },
+      ...extra,
+    });
+  }
+
+  it("asks from the sheet, names the fields and lines, and Export Anyway starts the PDF", async () => {
+    emptyFirst();
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1");
+    await tick();
+    const toastsBefore = toast.list().length;
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(screen.getByText("In the PDF they would read ⟦Name⟧ and ⟦Service period⟧.")).toBeInTheDocument();
+    expect(screen.getByText("Name")).toBeInTheDocument();
+    expect(screen.getByText("Service period")).toBeInTheDocument();
+    expect(screen.getByText("Line 9")).toBeInTheDocument();
+    expect(screen.getByText("Line 10")).toBeInTheDocument();
+    expect(confirms).toEqual([false]);
+    expect(runningCount("p1")).toBe(0);
+    expect(toast.list().length).toBe(toastsBefore);
+
+    fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
+    await waitFor(() => expect(runs).toHaveLength(2));
+    expect(confirms).toEqual([false, true]);
+    expect(toast.list().at(-1)!.title).toBe("Exporting…");
+  });
+
+  it("Go to First Field selects the marker and closes the sheet", async () => {
+    emptyFirst();
+    const open = vi.fn();
+    setEditorNav({ open });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1");
+    await tick();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Go to First Field" }));
+    expect(open).toHaveBeenCalledWith({
+      path: "main.typ",
+      select: { from: 100, to: 108 },
+      center: true,
+      flash: true,
+    });
+  });
+
+  it("asks from the Export page and can go to the first field", async () => {
+    emptyFirst();
+    const open = vi.fn();
+    setEditorNav({ open });
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` }));
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to First Field" }));
+    expect(open).toHaveBeenCalledWith({
+      path: "main.typ",
+      select: { from: 100, to: 108 },
+      center: true,
+      flash: true,
+    });
+    expect(screen.queryByText("2 fields are still empty")).toBeNull();
+  });
+
+  it("Export Anyway from the Export page starts the export", async () => {
+    emptyFirst();
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Export Anyway" }));
+    await waitFor(() => expect(confirms).toEqual([false, true]));
+    expect(runs).toHaveLength(2);
+  });
+
+  it("names the file beside the line when the fields are in more than one file", async () => {
+    mocks({
+      export_run: () => ({
+        kind: "empty-fields",
+        fields: [
+          { name: "Name", path: "start.typ", from: 1, to: 9, line: 9 },
+          { name: "Service period", path: "chapters/end.typ", from: 4, to: 22, line: 4 },
+        ],
+      }),
+    });
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1", { pressExport: true });
+    await tick();
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(screen.getByText("start.typ · Line 9")).toBeInTheDocument();
+    expect(screen.getByText("chapters/end.typ · Line 4")).toBeInTheDocument();
+  });
+
+  it("opens directly on the question for the 19E deep link", async () => {
+    emptyFirst();
+    render(() => <ExportSheetHost />);
+    await openExportSheet("p1", { pressExport: true });
+    await tick();
+    expect(await screen.findByText("2 fields are still empty")).toBeInTheDocument();
+    expect(confirms).toEqual([false]);
+  });
+
+  it("Cancel backs out without starting an export", async () => {
+    emptyFirst();
+    render(() => <ExportView route={{ kind: "project", projectId: "p3", view: "export" }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: `Export PDF (${SHORTCUTS["export.pdf"]})` }));
+    await screen.findByText("2 fields are still empty");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByText("2 fields are still empty")).toBeNull());
+    expect(confirms).toEqual([false]);
   });
 });

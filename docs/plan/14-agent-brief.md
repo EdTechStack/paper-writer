@@ -31,7 +31,7 @@ three steps with pictures. The run ends with a reviewed branch; no release, no s
   user's profile, no start of the installed Search. Tests get their roots as parameters and use temp folders. Tests against a real Chrome use a
   throwaway `--user-data-dir` (a helper registered in `<user-data-dir>/NativeMessagingHosts` is found there on the Mac).
 - Robot checks on publisher sites are never worked around. Tests use saved small HTML pages written by us, not copies of publishers' pages.
-- The throwaway code of step 0 is in the lead worktree: `/Users/juliusluckefahr/conductor/workspaces/paper-writer/bangalore/.context/14/spike` (read
+- The throwaway code of step 0 is in the lead worktree: `.context/14/spike` (read
   only): `ext/` (read.js, panel.js: page reading, joining, both PDF ways, port handling), `host/host.py`, `scenario.mjs` (drives real Chrome over the
   CDP pipe, `Extensions.loadUnpacked` + `Extensions.triggerAction`), `search_probe.py`. Take what works, write it properly.
 
@@ -90,7 +90,7 @@ General: calm, native macOS feel, the app's tokens, plain words, no technical te
 8. **21H Extension icon.** From the app icon `@_`: 128, 48, 32, 16 px, on light and dark browser toolbars; 16 px must be readable.
 
 **Boards approved by the owner on 2026-12-28 (gate 2), with one change of words: "BibTeX" instead of "Entry"** everywhere the user reads it ("BibTeX and PDF found on
-this page", "Saved without BibTeX", "with its PDF and BibTeX", "Already in your library. Its BibTeX was not changed."). The boards still show the old word. Icon: white tile as drawn. Row at y 24600, page "Full Design". PNGs: `/Users/juliusluckefahr/conductor/workspaces/paper-writer/bangalore/.context/14/design/<code>.png`,
+this page", "Saved without BibTeX", "with its PDF and BibTeX", "Already in your library. Its BibTeX was not changed."). The boards still show the old word. Icon: white tile as drawn. Row at y 24600, page "Full Design". PNGs: `.context/14/design/<code>.png`,
 side frames `-states`, `-left`, `-right`, `-sheet`; small icons `ext-16/32/48/128.svg`.
 | Code | Title | Node | Slice |
 |---|---|---|---|

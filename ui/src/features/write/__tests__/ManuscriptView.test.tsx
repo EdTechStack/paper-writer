@@ -4,6 +4,7 @@ import { createSignal } from "solid-js";
 import { motionIdle, setReducedMotionOverride, tapMotion } from "~/design/motion";
 import type { CompileEvent, DocChange, EngineState, OutlineDto, WriteSession } from "~/ipc/client";
 import { clearMocks, mockCommands } from "~/ipc/mock";
+import { toast } from "~/components";
 import { Toolbar } from "~/shell/Toolbar";
 import { projectNav } from "~/shell/projectNav";
 import { dispatch } from "~/shell/actions";
@@ -11,11 +12,18 @@ import { setSidebarCollapsed, sidebarCollapsed } from "~/shell/ui";
 import { setWriteSessionForTests, type WriteSessionStore } from "../session";
 import ManuscriptView from "../ManuscriptView";
 import { manuscriptApi } from "../manuscriptApi";
+import { pendingBlockSheet, takeBlockSheetRequest } from "~/features/blocks/seams";
+import { openInEditor } from "../nav";
 import { openFile, registerFileViewer } from "../seams";
 import { setPreviewWindowOpen } from "../previewWindow";
 
 // The wasm parser is tested by the syntax slice; jsdom cannot fetch it.
 vi.mock("../syntax", () => ({ typstSyntax: () => [] }));
+
+// jsdom has no text layout; CodeMirror measures it when an editor scrolls to a target.
+if (typeof Range !== "undefined" && !Range.prototype.getClientRects) {
+  Range.prototype.getClientRects = (() => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} })) as never;
+}
 
 const PID = "p1";
 const CH3 = "chapters/03-retrieval.typ";
@@ -113,6 +121,26 @@ describe("Manuscript view", () => {
     vi.restoreAllMocks();
   });
 
+  // "Go to First Field" on the Export page: the jump waits until the Manuscript is there.
+  it.each(["ready", "late"] as const)("selects the target of a jump from another page (session %s)", async (when) => {
+    const session = fakeSession(null);
+    const [info, setInfo] = createSignal(when === "ready" ? session.info() : undefined);
+    setWriteSessionForTests(PID, { ...session, info });
+    const from = TEXT[CH3]!.indexOf("language");
+    openInEditor({ path: CH3, select: { from, to: from + "language".length }, center: true, flash: true }, PID);
+    render(() => <ManuscriptView route={{ kind: "project", projectId: PID, view: "manuscript" }} />);
+    if (when === "late") {
+      await new Promise((r) => setTimeout(r, 50));
+      setInfo(session.info());
+    }
+    await waitFor(() => {
+      const view = manuscriptApi()?.view();
+      const sel = view?.state.selection.main;
+      expect(view && sel && view.state.sliceDoc(sel.from, sel.to)).toBe("language");
+      expect(view!.contentDOM.contains(document.activeElement)).toBe(true);
+    });
+  });
+
   it("migrates the tab state to one open file: document bar, heading, status bar and outline", async () => {
     setSidebarCollapsed(true);
     setWriteSessionForTests(PID, fakeSession({ project_id: PID, rev: 1, ok: true, duration_ms: 38, pages: [], diagnostics: [], errors: 0, warnings: 0, stale: false, built_at: null }));
@@ -128,8 +156,15 @@ describe("Manuscript view", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(openFile()).toEqual({ projectId: PID, path: CH3 });
     expect(screen.getByRole("button", { name: "Back to previous file" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /New chapter/ })).toBeEnabled();
-    expect(screen.getByRole("button", { name: /Add figure/ })).not.toHaveAttribute("aria-disabled");
+    const add = screen.getByRole("button", { name: "Add" });
+    expect(add).toBeEnabled();
+    expect(add).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(add);
+    expect(add).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByRole("button", { name: "New Chapter" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add Figure…" })).not.toHaveAttribute("aria-disabled");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(add).toHaveAttribute("aria-expanded", "false"));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Retrieval Strategies"));
     expect(screen.getByText("Compiled in 38 ms")).toBeInTheDocument();
     expect(screen.getByText("No errors")).toBeInTheDocument();
@@ -170,8 +205,11 @@ describe("Manuscript view", () => {
     manuscriptApi()!.open("refs.bib");
     await waitFor(() => expect(bar).toHaveTextContent("refs.bib"));
     expect(bar).not.toHaveTextContent("Chapter");
-    // Add figure needs a .typ file.
-    expect(screen.getByRole("button", { name: /Add figure/ })).toHaveAttribute("aria-disabled", "true");
+    // Add Figure and the blocks need a .typ or .tex file.
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("button", { name: "Add Figure…" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Open a text file first")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(manuscriptApi()!.view()?.state.doc.toString()).toBe(TEXT["refs.bib"]));
 
     fireEvent.click(screen.getByRole("button", { name: "Back to previous file" }));
@@ -313,6 +351,71 @@ describe("Manuscript view", () => {
     await waitFor(() => expect(sidebarCollapsed()).toBe(false));
     // Reversed mid-exit: it settles back to rest from where it is (never re-enters from +16).
     await waitFor(() => expect(taps.some((to) => to.x === 0 && to.opacity === 1)).toBe(true));
+  });
+
+  it("block.insert opens the menu with the cursor in search; + opens it without; block.save checks the selection", async () => {
+    setSidebarCollapsed(true);
+    setWriteSessionForTests(PID, fakeSession(null));
+    const check = vi.fn(() => ({
+      complete: true,
+      range: { from: 0, to: 5 },
+      syntax: "plain",
+      text: "Large",
+      suggested_name: "Large",
+      needs: { citations: [], images: [], labels: [], commands: [] },
+      fields: [],
+    }));
+    mockCommands({
+      doc_open: (a) => ({ path: a.path, text: TEXT[a.path as string] ?? "", rev: 1, dirty: false, conflict: false }),
+      doc_edit: (a) => (a.baseRev as number) + 1,
+      doc_save: () => null,
+      doc_close: () => null,
+      outline_get: () => OUTLINE,
+      engine_document_info: () => ({ page_count: 1, headings: [], labels: [], figures: [], cited_keys: [], front_matter_pages: 0, body_words: 0 }),
+      write_ui_state_set: () => null,
+      preview_window_is_open: () => false,
+      files_open_default: () => null,
+      blocks_list: () => [],
+      blocks_text_markers: () => [],
+      blocks_check: check,
+    });
+    render(() => (
+      <>
+        <Toolbar />
+        <ManuscriptView route={{ kind: "project", projectId: PID, view: "manuscript" }} />
+      </>
+    ));
+    await waitFor(() => expect(manuscriptApi()?.view()?.state.doc.length).toBeGreaterThan(10));
+
+    // + opens the menu without the cursor in the search field.
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const search = await screen.findByPlaceholderText("Search blocks");
+    expect(search).not.toHaveFocus();
+    expect(document.activeElement).not.toBe(search);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByPlaceholderText("Search blocks")).toBeNull());
+
+    // Insert Block… (Edit menu / ⌘K) opens the same menu with the cursor there.
+    dispatch("block.insert");
+    const search2 = await screen.findByPlaceholderText("Search blocks");
+    await waitFor(() => expect(search2).toHaveFocus());
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByPlaceholderText("Search blocks")).toBeNull());
+
+    // Save as Block… without a selection says what is missing.
+    dispatch("block.save");
+    expect(toast.list().at(-1)?.title).toBe("Select some text first");
+    expect(check).not.toHaveBeenCalled();
+    expect(pendingBlockSheet()).toBeNull();
+
+    // With a selection: blocks_check runs and the sheet receives the check.
+    const v = manuscriptApi()!.view()!;
+    v.dispatch({ selection: { anchor: 0, head: 5 } });
+    dispatch("block.save");
+    await waitFor(() => expect(check).toHaveBeenCalledWith({ request: { project_id: PID, file: CH3, from: 0, to: 5 } }));
+    await waitFor(() => expect(pendingBlockSheet()).not.toBeNull());
+    expect(pendingBlockSheet()).toMatchObject({ mode: "new", projectId: PID, file: CH3, language: "en" });
+    takeBlockSheetRequest();
   });
 
   it("shows the red error counter and hides 'No errors' (03E)", async () => {

@@ -18,6 +18,8 @@ const CACHE_FILE: &str = "bootstrap.json";
 pub struct Bootstrap {
     pub profile: Profile,
     pub settings: Settings,
+    /// The user's own shortcuts, so the first paint already shows the right keys.
+    pub shortcuts: crate::commands::shortcuts::ShortcutChanges,
     pub recent_project: Option<ProjectSummary>,
     pub components: components::ComponentsOverview,
     pub github: Option<github::GithubAccount>,
@@ -31,6 +33,8 @@ pub struct Bootstrap {
     pub platform: String,
     /// Where new projects go without a choice in Settings, as people read it ("~/Thesis").
     pub default_folder: String,
+    /// Typst version a new project starts with (`tw_core::project::DEFAULT_TYPST_VERSION`).
+    pub default_typst_version: String,
 }
 
 /// Cached first-paint data of the last run (write-after-paint, read-next-launch).
@@ -82,6 +86,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
     let out = Ok(Bootstrap {
         profile: state.profile(),
         settings: state.settings(),
+        shortcuts: tw_core::settings::readable_shortcuts(&state.settings().shortcuts),
         recent_project: state.store.recent_project()?,
         components: crate::commands::components::overview(&state),
         github: state.github.account(),
@@ -91,6 +96,7 @@ pub async fn app_bootstrap(state: State<'_, AppState>) -> AppResult<Bootstrap> {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         platform: std::env::consts::OS.to_string(),
         default_folder: tw_core::paths::display(&tw_core::Paths::system().projects_default),
+        default_typst_version: tw_core::project::DEFAULT_TYPST_VERSION.to_string(),
     });
     tracing::info!(
         ms = state.started.elapsed().as_millis() as u64,

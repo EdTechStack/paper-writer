@@ -11,6 +11,7 @@ import { call, commands, inTauri, type AppError, type ProjectSummary } from "~/i
 import { optimistic } from "~/lib/optimistic";
 import { cloudService, defaultFolder } from "~/lib/paths";
 import { router } from "~/shell/router";
+import { settings as settingsSlot } from "~/shell/slots";
 import { refetchProjects, setProjectStatus } from "~/shell/stores";
 import { openAdoptSheet } from "~/features/adopt/request";
 
@@ -67,6 +68,20 @@ export function openProjectDirect(id: string) {
   void call(commands.projectsOpen(id)).then((r) => {
     if (!r.ok) fail("Couldn’t open the project")(r.error);
   });
+}
+
+/**
+ * "Project Settings…" from All Projects: open that project first, then Settings › Project.
+ * A project that still needs LaTeX setup (`read_only`) shows the Set up sheet instead.
+ */
+export function openProjectSettings(p: Pick<ProjectSummary, "id" | "path" | "missing" | "read_only">) {
+  if (p.missing) return;
+  if (p.read_only) {
+    void openProjectSetup(p.id, p.path);
+    return;
+  }
+  openProjectDirect(p.id);
+  settingsSlot.open("project");
 }
 
 /** `read_only` project (old foreign LaTeX): detect and show the Set up sheet; fall back to opening. */

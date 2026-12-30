@@ -31,6 +31,8 @@ pub enum ConfigValue {
     Include(String),
     /// `image("figures/logo.svg")` (the logo field)
     Image(String),
+    /// `path("styles/mla.csl")` (a CSL style file inside the project)
+    Path(String),
     /// `(a, b)`
     Array(Vec<ConfigValue>),
     /// `(key: value, …)` in source order
@@ -273,6 +275,10 @@ fn value_of(expr: ast::Expr, src: &str) -> ConfigValue {
                     ast::Arg::Pos(Expr::Str(s)) => ConfigValue::Image(s.get().to_string()),
                     _ => raw(),
                 },
+                "path" if args.len() == 1 => match &args[0] {
+                    ast::Arg::Pos(Expr::Str(s)) => ConfigValue::Path(s.get().to_string()),
+                    _ => raw(),
+                },
                 _ => raw(),
             }
         }
@@ -367,6 +373,7 @@ pub fn to_typst(value: &ConfigValue) -> String {
         ConfigValue::None => "none".into(),
         ConfigValue::Include(p) => format!("include {}", typst_string(p)),
         ConfigValue::Image(p) => format!("image({})", typst_string(p)),
+        ConfigValue::Path(p) => format!("path({})", typst_string(p)),
         ConfigValue::Array(items) => match items.len() {
             0 => "()".into(),
             1 => format!("({},)", to_typst(&items[0])),

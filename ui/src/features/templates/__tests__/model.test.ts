@@ -1,5 +1,13 @@
-import { LATEX_TEMPLATES, TEMPLATES } from "~/features/projects/__tests__/fixtures";
-import { galleryCards, galleryOrder, gallerySubtitle, matchesEngine, matchesFilter, shortCredit, templateMeta } from "../model";
+import { LATEX_TEMPLATES, TEMPLATES, TYPST_BLANK } from "~/features/projects/__tests__/fixtures";
+import {
+  galleryCards,
+  galleryOrder,
+  gallerySubtitle,
+  matchesEngine,
+  matchesFilter,
+  shortCredit,
+  templateMeta,
+} from "../model";
 
 describe("templates gallery model", () => {
   it("orders university templates, then LaTeX, then built-ins (Paper 00D)", () => {
@@ -10,6 +18,21 @@ describe("templates gallery model", () => {
       "ACL Paper",
       "Plain Report",
     ]);
+  });
+  it("orders Blank Typst after Plain Report and labels its card", () => {
+    const list = [...TEMPLATES, TYPST_BLANK];
+    expect(galleryOrder(list).map((t) => t.name)).toEqual([
+      "Uni Münster: Master's Thesis",
+      "Uni Münster: Bachelor's Thesis",
+      "Uni Münster: Exposé",
+      "ACL Paper",
+      "Plain Report",
+      "Blank Typst",
+    ]);
+    expect(templateMeta(TYPST_BLANK)).toBe("Typst · One page, start from scratch");
+    expect(TYPST_BLANK.badge).toBe("Built-in");
+    expect(list.filter((t) => matchesFilter(t, "papers")).map((t) => t.id)).toContain("typst-blank");
+    expect(list.filter((t) => matchesFilter(t, "theses")).map((t) => t.id)).toContain("typst-blank");
   });
   it("filters All | Theses | Papers", () => {
     expect(TEMPLATES.filter((t) => matchesFilter(t, "theses")).map((t) => t.variant ?? t.id)).toEqual([

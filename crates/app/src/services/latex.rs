@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use tw_core::project::EngineKind;
-use tw_core::{AppError, AppResult, ProjectId, fsutil};
+use tw_core::{AppError, AppResult, ProjectId};
 
 use crate::commands::latex::{LatexStatus, TexDistributionDto, TexSource};
 use crate::state::AppState;
@@ -21,6 +21,107 @@ pub(crate) fn resolve_distribution(
     use_system: Option<&Path>,
 ) -> Option<latex_host::dist::Distribution> {
     use_system.and_then(latex_host::dist::distribution_at).or_else(|| latex_host::dist::find(components_dir, version))
+}
+
+/// Install a TeX package before an edit (for example a biblatex style) with
+/// the existing package-progress events. Offline or failed → plain error; the
+/// caller must leave the document unchanged.
+pub(crate) async fn ensure_package(state: &AppState, project_id: ProjectId, package: &str) -> AppResult<()> {
+    let session = state.write.get(state, project_id)?;
+    let manifest = crate::services::frontmatter::read_manifest(session.root())?;
+    let settings = state.settings();
+    let dist = resolve_distribution(
+        state.components.components_dir(),
+        &manifest.engine.version,
+        settings.latex.use_system.as_deref(),
+    )
+    .ok_or_else(|| AppError::invalid(format!("The TeX package {package} needs LaTeX. Install LaTeX first.")))?;
+    if latex_host::dist::package_installed(&dist, package).await {
+        return Ok(());
+    }
+    let notifier = state.notifier();
+    let progress = |done: bool| {
+        notifier.write_event(crate::events::WriteEvent::PackageProgress(
+            crate::commands::engine::PackageProgressEvent {
+                project_id: project_id.to_string(),
+                spec: package.to_string(),
+                downloaded: u64::from(done),
+                total: done.then_some(1),
+                done,
+            },
+        ));
+    };
+    progress(false);
+    let result = if matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX)) {
+        Err("offline".to_string())
+    } else {
+        latex_host::dist::tlmgr_install(&dist, std::slice::from_ref(&package.to_string()))
+            .await
+            .map_err(|e| e.to_string())
+    };
+    progress(true);
+    let demo_offline = matches!(state.cli.scenario.as_deref(), Some(tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX));
+    result.map_err(|detail| {
+        let own_tex = dist.kind == latex_host::dist::DistKind::System;
+        let offline = tlmgr_error_is_offline(&detail, demo_offline);
+        let message = if own_tex {
+            own_tex_install_message(package, dist.is_distro())
+        } else {
+            format!("The TeX package {package} could not be installed. Connect to the internet and try again.")
+        };
+        let code = if own_tex {
+            crate::services::citation_style::code::OWN_TEX
+        } else if offline {
+            crate::services::citation_style::code::OFFLINE
+        } else {
+            crate::services::citation_style::code::INSTALL_FAILED
+        };
+        AppError::network(message).with_detail(code)
+    })
+}
+
+fn own_tex_install_message(package: &str, distro: bool) -> String {
+    if distro {
+        let how = latex_host::dist::distro_command(package)
+            .map(|command| format!("Install it with: {command}"))
+            .unwrap_or_else(|| latex_host::dist::distro_hint(package));
+        format!("The TeX package {package} could not be installed. {how}")
+    } else {
+        format!(
+            "The TeX package {package} could not be installed. Install it in your own TeX installation (tlmgr install {package})."
+        )
+    }
+}
+
+fn tlmgr_error_is_offline(detail: &str, demo: bool) -> bool {
+    if demo || detail.trim() == "offline" {
+        return true;
+    }
+    let lower = detail.to_ascii_lowercase();
+    [
+        "could not resolve",
+        "unable to resolve",
+        "temporary failure in name resolution",
+        "failed to connect",
+        "could not connect",
+        "cannot connect",
+        "connection refused",
+        "connection timed out",
+        "timed out",
+        "network is unreachable",
+        "network down",
+        "network error",
+        "no route to host",
+        "failed to download",
+        "could not download",
+        "unable to download",
+        "download of",
+        "ssl connect error",
+        "tls handshake",
+        "proxy connect",
+    ]
+    .iter()
+    .any(|pattern| lower.contains(pattern))
 }
 
 fn dto(source: TexSource, d: &latex_host::dist::Distribution) -> TexDistributionDto {
@@ -88,11 +189,10 @@ pub async fn status(state: &AppState) -> AppResult<LatexStatus> {
 }
 
 fn save_latex(state: &AppState, f: impl FnOnce(&mut tw_core::settings::LatexSettings)) -> AppResult<()> {
-    let mut settings = state.settings();
-    f(&mut settings.latex);
-    fsutil::write_toml_atomic(&state.paths.settings(), &settings)?;
-    *state.settings.write().expect("settings lock") = settings;
-    Ok(())
+    state.update_settings(|settings| {
+        f(&mut settings.latex);
+        Ok(())
+    })
 }
 
 pub async fn use_system(state: &AppState, path: Option<String>) -> AppResult<LatexStatus> {
@@ -142,4 +242,4 @@ pub async fn reveal_log(state: &AppState, project_id: ProjectId) -> AppResult<()
 
 #[cfg(test)]
 #[path = "latex_tests.rs"]
-mod tests;
+pub(crate) mod tests;

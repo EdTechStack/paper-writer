@@ -23,7 +23,8 @@ export type Route =
   | { kind: "templates" }
   | { kind: "project"; projectId: string; view: ProjectView; params?: Record<string, string> }
   | { kind: "reader"; projectId: string; citekey: string; mode: "paper" | "highlights" }
-  | { kind: "onboarding"; step: string };
+  | { kind: "onboarding"; step: string }
+  | { kind: "new-project"; source?: string };
 
 export const PROJECT_VIEWS: readonly ProjectView[] = [
   "library",
@@ -183,6 +184,7 @@ export type ViewKey =
   | "templates"
   | "reader"
   | "onboarding"
+  | "new-project"
   | `project:${ProjectView}`
   /** Cross-project home views (Issue 3: All Papers, All Notes); fall back to "home". */
   | "home:all-papers"
@@ -217,5 +219,5 @@ export function viewFor(route: Route): Component<{ route: Route }> | undefined {
 
 /** Which chrome the route uses: onboarding (11A–11G) and the full-window reader (02A/02B) have no sidebar. */
 export function layoutFor(route: Route): "window" | "bare" {
-  return route.kind === "onboarding" || route.kind === "reader" ? "bare" : "window";
+  return route.kind === "onboarding" || route.kind === "new-project" || route.kind === "reader" ? "bare" : "window";
 }

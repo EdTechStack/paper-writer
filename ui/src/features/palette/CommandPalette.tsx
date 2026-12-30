@@ -13,10 +13,17 @@ import type { PaletteItem, PaletteSection } from "~/ipc/client";
 import type { SlotContentProps } from "~/shell/slots";
 import { t, tn } from "~/i18n";
 import { useScreenReady } from "~/shell/screens";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS, SHORTCUTS } from "~/shell/shortcuts";
 import { Matched, paletteIcon } from "./Highlight";
 import { createPaletteSearch, currentProjectId, defaultSearch, type SearchFn } from "./search";
-import { groupItems, paletteSection, runPaletteItem, type PaletteRowProps } from "./sections";
+import {
+  groupItems,
+  paletteHasOpenProject,
+  paletteItemVisible,
+  paletteSection,
+  runPaletteItem,
+  type PaletteRowProps,
+} from "./sections";
 import s from "./CommandPalette.module.css";
 
 const [initialQuery, setInitialQuery] = createSignal("");
@@ -34,6 +41,10 @@ export function DefaultRow(props: PaletteRowProps) {
   const twoLine = () => !!props.item.subtitle;
   const Icon = () => paletteIcon(props.item.icon);
   const enter = () => paletteSection(props.item.section)?.enterLabel ?? "Open";
+  const shortcut = () =>
+    props.item.id.startsWith("action:")
+      ? SHORTCUTS[props.item.id.slice("action:".length) as keyof typeof SHORTCUTS]
+      : props.item.shortcut;
   return (
     <>
       <span class={s.icon}>
@@ -50,7 +61,7 @@ export function DefaultRow(props: PaletteRowProps) {
       <span class={s.trailing}>
         <Show
           when={props.selected}
-          fallback={<Show when={props.item.shortcut}>{(k) => <span class={s.shortcut}>{k()}</span>}</Show>}
+          fallback={<Show when={shortcut()}>{(k) => <span class={s.shortcut}>{k()}</span>}</Show>}
         >
           <span class={s.enter}>{enter()} {KEY_LABELS.enter}</span>
         </Show>
@@ -76,9 +87,13 @@ export function CommandPalette(props: SlotContentProps<undefined>) {
   });
 
   const groups = createMemo(() => {
-    const all = groupItems(search.results()?.items ?? []);
+    const open = paletteHasOpenProject();
+    const all = groupItems(search.results()?.items ?? []).map((g) => ({
+      ...g,
+      items: g.items.filter((item) => paletteItemVisible(item.id, open)),
+    }));
     const f = filter();
-    return f ? all.filter((g) => g.section === f) : all;
+    return (f ? all.filter((g) => g.section === f) : all).filter((g) => g.items.length > 0);
   });
   /** The Tab scope also scopes the backend query (up to 50 rows of one section). */
   const setFilter = (f: PaletteSection | null) => {

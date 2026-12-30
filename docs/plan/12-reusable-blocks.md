@@ -24,15 +24,24 @@
 
 So the answer to the question in the discussion is: templates yes, reusable blocks no.
 
-Two findings that matter for certificates (checked 2026-12-26 with the Typst 0.15.1 engine):
-- **Bangla prints as empty boxes, with no warning.** The bundled fonts have no Bangla letters, and "Use system fonts" is off
-  by default. With system fonts on, the same text prints correctly on the Mac. This affects every script the bundled
-  fonts lack.
+Two findings (checked 2026-12-26 with the Typst 0.15.1 engine):
+- **Letters without a font print as empty boxes, with no warning.** The bundled fonts lack some symbols and whole scripts (an
+  author's name in Chinese, for example), and "Use system fonts" is off by default. With system fonts on, the same text prints
+  correctly on the Mac.
 - **There is no blank Typst document.** "Blank LaTeX" exists; Typst always starts with a title page and a table of
   contents. A one-page letter can't be made without editing code.
 
-## Owner decisions (recommendation first)
-**Decided 2026-12-26:** B2 (an inserted block is an independent copy), as recommended. The others are confirmed at gate 1.
+## Owner decisions (all made at gate 1, 2026-12-26)
+Scope: **all three steps in one run**. B1, B2, B3, B5 and B7 as recommended. Changed or added at gate 1:
+- **Languages:** English and German only, "no other languages for now". No Bangla work, test or docs. The warning for missing
+  letters stays, because it is about any letter a font lacks.
+- **B4, field defaults:** a field starts **empty** (marker, warning until filled). A switch per field, **Start with this text**, keeps the
+  selected words as its default. Reason: an old name must never be exported unnoticed.
+- **Save as Block…** is only in menus (Edit, ⌘K, block menu); nothing pops up at the selection.
+- **Export with empty fields** asks first and can go on anyway.
+- **One + button** (gate 2 feedback, 2026-12-26): New chapter, Add figure and Insert block share one + button and one menu in the document
+  bar. Where §1 and §5 speak of a button next to Add figure, this wins.
+- No push and no pull request without the owner's word.
 
 | # | Decision | Recommendation | Why / alternatives |
 |---|---|---|---|
@@ -40,8 +49,8 @@ Two findings that matter for certificates (checked 2026-12-26 with the Typst 0.1
 | B2 | Is an inserted block still connected to the original? | **No, it is a copy.** Editing a block never changes a document. | A signed certificate or submitted thesis must not change later. "Define once, change everywhere" is the separate roadmap item *Live graphs and variables*. |
 | B3 | Typst and LaTeX | A block belongs to the engine it was saved from. **Blocks that are only plain text work in both.** | Most bios and declarations are plain text. We don't convert Typst ⇄ LaTeX (Issue 6, D8). |
 | B4 | Fields in this issue? | **Yes, as step 2.** Step 1 (save and insert) ships first and is useful alone. | Fields are what makes it work for certificates, and the Tab mechanism is already there. |
-| B5 | Do we ship ready-made blocks? | **Not at first.** The empty state explains the idea with one example. | A declaration has legal wording that differs per university; a wrong one does harm. Certificate texts in Bangla need a native reviewer: ask the discussion's author. |
-| B6 | Bangla fonts and the blank document | **Do both here (step 3).** They are small, and without them the request behind this issue does not work. | Alternative: a separate fix. The missing-letters warning is worth having even if blocks never ship. |
+| B5 | Do we ship ready-made blocks? | **Not at first.** The empty state explains the idea with one example. | A declaration has legal wording that differs per university; a wrong one does harm. |
+| B6 | Missing letters and the blank document | **Do both here (step 3).** They are small, and a one-page letter needs the blank document. | Alternative: a separate fix. The missing-letters warning is worth having even if blocks never ship. |
 | B7 | Name in the app | **Block** ("Save as Block…", "Insert Block…"). | Snippet and macro sound technical; Template already means something else. |
 
 ---
@@ -81,7 +90,7 @@ schema = 1
 id = "01JF…"                    # ULID
 name = "Experience certificate, main paragraph"
 syntax = "plain"                # plain | typst | latex
-language = "en"                 # free BCP 47 tag, so "bn" is possible
+language = "en"                 # free BCP 47 tag, so "de-AT" is possible
 created = 2026-12-26T10:00:00Z
 updated = 2026-12-26T10:00:00Z
 text = '''
@@ -101,8 +110,8 @@ default = "Assistant Teacher"
 - [ ] A newer `schema` is shown as "Made with a newer version" and left alone.
 
 ## 3. Step 2: Fields
-- [ ] In the save sheet: select words → **Make this a field**. The words become the default value; the user gives the field
-      a name. The user never types the marker.
+- [ ] In the save sheet: select words → **Make this a field**. The user gives the field a name; the words become the marker. The switch
+      **Start with this text** (off) keeps the words as the default. The user never types the marker.
 - [ ] Marker in the file: `⟦Name⟧`. Rejected: `${…}` (math in Typst and LaTeX), `<<…>>` (becomes a Typst label), `{{…}}`
       (normal LaTeX), `[[…]]` (note links). `⟦ ⟧` inside math is left alone: it is a real symbol in logic and semantics.
 - [ ] On insert, the first field is selected; Tab and ⇧Tab move, Esc ends. The same field name twice is typed once and
@@ -113,14 +122,14 @@ default = "Assistant Teacher"
       list ("Fill in: Service period", click jumps there), and Export asks before it writes a PDF: "2 fields are still
       empty." pdfLaTeX can't print `⟦`; the user must see this message, not "Unicode character not set up".
 
-## 4. Step 3: One-page documents and other scripts
+## 4. Step 3: One-page documents and missing letters
 - [ ] **Blank Typst** template, embedded like `plain-report`: page, font, language and citation style; no title page, no
       table of contents, no chapters folder. Counterpart to "Blank LaTeX", same project kinds.
 - [ ] **Missing letters are reported.** The engine already lays out every glyph; when letters have no font, it adds a
       warning with the first affected place: "12 letters can't be printed with the installed fonts. **Use system fonts**".
       One click turns the setting on and compiles again. Export repeats the warning. Needs a new engine build, no protocol
       change.
-- [ ] If system fonts don't help either, name the script and link the user docs ("install a Bangla font").
+- [ ] If system fonts are already on, the warning names the letters and says to install a font that has them.
 - [ ] LaTeX: the log parser already reads "Missing character" lines (`latex-host/src/log/mod.rs`); give them the same plain
       wording, and offer LuaLaTeX when the project uses pdfLaTeX.
 
@@ -138,8 +147,7 @@ default = "Assistant Teacher"
       unchanged.
 - [ ] The certificate: blank document → insert block → Tab through name, designation and period → export. Nothing outside the
       fields has to be edited. An empty field stops the export with a question.
-- [ ] The same certificate in Bangla prints with correct letter joins (ক্ষ, ত্র, জ্ঞ) on macOS, Windows and Linux, checked by
-      someone who reads Bangla. With system fonts off there is a warning, never a silent box.
+- [ ] A letter that no installed font has gives a warning in Typst and LaTeX, never a silent box.
 - [ ] 200 blocks: the menu opens within 100 ms. A damaged file does not hide the others.
 - [ ] Editing or deleting a block changes no project file (checked with `git status`).
 
@@ -147,7 +155,7 @@ default = "Assistant Teacher"
 1. **Certificate and CV templates.** "Same sections, different order for each organisation" is what Document Parts already do
    for a thesis: parts with a fixed text that can be switched and reordered. A certificate template = parts (heading, body,
    duties, signature) + fields. Decide after we see which blocks people really save.
-2. **Bangla as document language** (dates, numerals, spelling, hyphenation). Today only English and German exist.
+2. **More document languages** (dates, numerals, spelling, hyphenation). Today only English and German exist.
 3. **Design your own template** from blocks (roadmap, Exploring).
 
 ## Non-goals
@@ -158,5 +166,4 @@ blocks, a block marketplace, converting between Typst and LaTeX, blocks in notes
 - **Scope.** The discussion mixes blocks, forms and full templates. Step 1 must ship and be used before anything from "Later".
 - **Blocks are the first text users write outside a project**, so it is not backed up. Say so in the docs; if people lose
   blocks, sync through a GitHub repository is the next step.
-- System fonts differ per computer, so a document with them can look different elsewhere. The warning text says this. A
-  bundled Bangla font as an optional download is the fallback if it becomes a real problem.
+- System fonts differ per computer, so a document with them can look different elsewhere. The warning text says this.

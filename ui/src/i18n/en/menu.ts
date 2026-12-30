@@ -15,6 +15,7 @@ export const menu = {
   "menu.project.new": "New Project…",
   "menu.project.open": "Open…",
   "menu.project.import-overleaf": "Import from Overleaf…",
+  "menu.project.settings": "Project Settings…",
   "menu.library.add-paper": "Add Paper…",
   "menu.note.new": "New Note",
   "menu.library.import-zotero": "Import from Zotero…",
@@ -35,6 +36,8 @@ export const menu = {
   "menu.edit.select-all": "Select All",
   "menu.search.palette": "Search Everything…",
   "menu.search.contextual": "Find",
+  "menu.block.insert": "Insert Block…",
+  "menu.block.save": "Save as Block…",
 
   "menu.view.toggle-sidebar": "Toggle Sidebar",
   "menu.view.toggle-inspector": "Toggle Inspector",

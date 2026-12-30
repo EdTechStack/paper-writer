@@ -94,6 +94,91 @@ pub struct CreateProjectParams {
     pub location: Option<PathBuf>,
     /// Bind the repo prepared during onboarding 11F / create one if GitHub is connected.
     pub github: Option<GithubBinding>,
+    /// Citation style id from `tw_core::citation`; `None` = template default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub citation_style: Option<String>,
+    /// Body font family; only templates with `[typography]` support it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub body_font: Option<String>,
+    /// Body size in pt; only templates with `[typography]` support it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub body_size: Option<f64>,
+    /// Switched-on document part keys (in template order); `None` = template defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub parts: Option<Vec<String>>,
+    /// Target page count written to `thesis.toml`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub page_limit: Option<u32>,
+    /// Abstract languages in page order; only templates with the abstract `languages` option support it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub abstract_languages: Option<Vec<String>>,
+}
+
+/// What each project kind is, how long it usually is and what it contains
+/// (New Project step 1). Data, never a made-up list in the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct ProjectKindInfo {
+    pub kind: ProjectKind,
+    /// Plain name: "Master's thesis".
+    pub label: String,
+    /// Usual length: "60–100 pages".
+    pub pages: String,
+    /// What is inside: "Title page, abstract, chapters, declaration."
+    pub contains: String,
+}
+
+/// New Project options for all six project kinds, in design order.
+pub fn project_kinds() -> Vec<ProjectKindInfo> {
+    let info = |kind, label: &str, pages: &str, contains: &str| ProjectKindInfo {
+        kind,
+        label: label.into(),
+        pages: pages.into(),
+        contains: contains.into(),
+    };
+    vec![
+        info(
+            ProjectKind::MastersThesis,
+            "Master's thesis",
+            "60–100 pages",
+            "Title page, abstract, chapters, declaration.",
+        ),
+        info(
+            ProjectKind::BachelorsThesis,
+            "Bachelor's thesis",
+            "30–60 pages",
+            "Title page, abstract, chapters, declaration.",
+        ),
+        info(
+            ProjectKind::PhdDissertation,
+            "PhD thesis",
+            "150–300 pages",
+            "Title page, abstract, parts and chapters, publications.",
+        ),
+        info(ProjectKind::Paper, "Paper", "6–12 pages", "Title, abstract, two columns, references."),
+        info(ProjectKind::SeminarReport, "Seminar report", "10–20 pages", "Title page, sections, references."),
+        info(ProjectKind::Expose, "Exposé", "3–10 pages", "Question, method, schedule, references."),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kinds_have_data_for_every_purpose() {
+        let all = project_kinds();
+        assert_eq!(all.len(), ProjectKind::ALL.len());
+        for kind in ProjectKind::ALL {
+            let row = all.iter().find(|k| k.kind == kind).unwrap_or_else(|| panic!("no info for {kind:?}"));
+            assert!(!row.label.is_empty() && !row.pages.is_empty() && !row.contains.is_empty());
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]

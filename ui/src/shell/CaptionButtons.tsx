@@ -16,6 +16,7 @@ import { call, commands, events, inTauri } from "~/ipc/client";
 import { isLinux, isWindows } from "~/lib/platform";
 import { registerAction } from "./actions";
 import { captionGroups, isDragRegionPath, layout, refreshCaptionChrome, windowState } from "./captionLayout";
+import { matchCommand, refreshShortcutsFromIpc } from "./shortcuts";
 import s from "./CaptionButtons.module.css";
 
 type Which = "minimize" | "maximize" | "close";
@@ -274,10 +275,15 @@ export function mountCaptionButtons(closeOnly: boolean) {
   render(() => <CaptionButtons closeOnly={closeOnly} />, host);
 }
 
-/** For the small windows, which have no shell keyboard. */
-export function closeWindowOnCtrlW() {
+/**
+ * For the small windows, which have no shell keyboard: close on the user's
+ * Close Window key (Ctrl+W is standard). Wait for this window's shortcuts first.
+ */
+export async function closeWindowOnCtrlW(): Promise<void> {
+  await refreshShortcutsFromIpc();
   window.addEventListener("keydown", (e) => {
-    if (!e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "w") return;
+    if (e.defaultPrevented || e.isComposing) return;
+    if (matchCommand(e, "everywhere") !== "window.close") return;
     e.preventDefault();
     if (inTauri) void currentWindow().then((w) => w.close());
   });

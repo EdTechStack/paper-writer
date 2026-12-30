@@ -77,8 +77,13 @@ impl ThumbJob {
         let result = match engine {
             EngineKind::Typst if self.engines.is_installed(engine_version) => {
                 let host = self.engines.get(engine_version);
-                render_project_thumbnail(&host, root, self.components.components_dir(), self.components.font_dirs())
-                    .await
+                render_project_thumbnail(
+                    &host,
+                    root,
+                    self.components.components_dir(),
+                    crate::services::fonts::project_font_dirs(&self.components, root),
+                )
+                .await
             }
             EngineKind::Typst => Err(tw_core::AppError::not_found("Typst is not installed")),
             EngineKind::Latex => self.render_latex(root).await,

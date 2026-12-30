@@ -37,11 +37,18 @@ pub fn drag(app: &AppHandle, points: Vec<[f64; 2]>, alt: bool) -> Result<(), Str
     Ok(())
 }
 
-/// One real key press (macOS `NSEvent`) with the characters `text`, posted to
-/// the main window. The probe types through this path so key handling runs like
-/// a user's keyboard, not only a programmatic document change.
+/// One real key press (a CoreGraphics keyboard event turned into `NSEvent`) posted to the
+/// main window through `NSApplication::sendEvent`, so the menu and WebKit behave like a
+/// user's keyboard on the current layout. The text is either a key chord (`mod+e`,
+/// `mod+shift+e`, `alt+left`) or plain typed characters.
 pub fn key(app: &AppHandle, text: &str) -> Result<(), String> {
-    let window = app.get_webview_window("main").ok_or("no main window")?;
+    // The focused window takes a real key press (a small window closes itself); main is the fallback.
+    let window = app
+        .webview_windows()
+        .into_values()
+        .find(|w| w.is_focused().unwrap_or(false))
+        .or_else(|| app.get_webview_window("main"))
+        .ok_or("no focused or main window")?;
     let (tx, rx) = std::sync::mpsc::channel();
     let text = text.to_string();
     window
@@ -52,43 +59,121 @@ pub fn key(app: &AppHandle, text: &str) -> Result<(), String> {
     rx.recv_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?
 }
 
-/// macOS virtual key code for ASCII characters the probe types (US layout).
+/// macOS virtual key code for ASCII characters (US layout).
 #[cfg(target_os = "macos")]
-fn key_code(text: &str) -> u16 {
-    match text.chars().next() {
-        Some(' ') => 49,
-        Some('.') => 47,
-        Some(',') => 43,
-        Some('\'') => 39,
-        Some('-') => 27,
-        Some('a') => 0,
-        Some('b') => 11,
-        Some('c') => 8,
-        Some('d') => 2,
-        Some('e') => 14,
-        Some('f') => 3,
-        Some('g') => 5,
-        Some('h') => 4,
-        Some('i') => 34,
-        Some('j') => 38,
-        Some('k') => 40,
-        Some('l') => 37,
-        Some('m') => 46,
-        Some('n') => 45,
-        Some('o') => 31,
-        Some('p') => 35,
-        Some('q') => 12,
-        Some('r') => 15,
-        Some('s') => 1,
-        Some('t') => 17,
-        Some('u') => 32,
-        Some('v') => 9,
-        Some('w') => 13,
-        Some('x') => 7,
-        Some('y') => 16,
-        Some('z') => 6,
-        _ => 0,
-    }
+fn key_code(text: &str) -> Option<u16> {
+    let code = match text.chars().next()?.to_ascii_lowercase() {
+        ' ' => 49,
+        '.' => 47,
+        ',' => 43,
+        '\'' => 39,
+        '-' => 27,
+        '=' => 24,
+        '[' => 33,
+        ']' => 30,
+        '\\' => 42,
+        ';' => 41,
+        '/' => 44,
+        '`' => 50,
+        '1' => 18,
+        '2' => 19,
+        '3' => 20,
+        '4' => 21,
+        '5' => 23,
+        '6' => 22,
+        '7' => 26,
+        '8' => 28,
+        '9' => 25,
+        '0' => 29,
+        'a' => 0,
+        'b' => 11,
+        'c' => 8,
+        'd' => 2,
+        'e' => 14,
+        'f' => 3,
+        'g' => 5,
+        'h' => 4,
+        'i' => 34,
+        'j' => 38,
+        'k' => 40,
+        'l' => 37,
+        'm' => 46,
+        'n' => 45,
+        'o' => 31,
+        'p' => 35,
+        'q' => 12,
+        'r' => 15,
+        's' => 1,
+        't' => 17,
+        'u' => 32,
+        'v' => 9,
+        'w' => 13,
+        'x' => 7,
+        'y' => 16,
+        'z' => 6,
+        _ => return None,
+    };
+    Some(code)
+}
+
+#[cfg(target_os = "macos")]
+fn named_key_code(code: &str) -> Option<u16> {
+    let code = match code {
+        "ArrowLeft" => 123,
+        "ArrowRight" => 124,
+        "ArrowDown" => 125,
+        "ArrowUp" => 126,
+        "Space" => 49,
+        "Enter" => 36,
+        "Tab" => 48,
+        "Escape" => 53,
+        "Backspace" => 51,
+        "Delete" => 117,
+        "Home" => 115,
+        "End" => 119,
+        "PageUp" => 116,
+        "PageDown" => 121,
+        "Insert" => 114,
+        "F1" => 122,
+        "F2" => 120,
+        "F3" => 99,
+        "F4" => 118,
+        "F5" => 96,
+        "F6" => 97,
+        "F7" => 98,
+        "F8" => 100,
+        "F9" => 101,
+        "F10" => 109,
+        "F11" => 103,
+        "F12" => 111,
+        "F13" => 105,
+        "F14" => 107,
+        "F15" => 113,
+        "F16" => 106,
+        "F17" => 64,
+        "F18" => 79,
+        "F19" => 80,
+        "F20" => 90,
+        "Numpad0" => 82,
+        "Numpad1" => 83,
+        "Numpad2" => 84,
+        "Numpad3" => 85,
+        "Numpad4" => 86,
+        "Numpad5" => 87,
+        "Numpad6" => 88,
+        "Numpad7" => 89,
+        "Numpad8" => 91,
+        "Numpad9" => 92,
+        "NumpadAdd" => 69,
+        "NumpadSubtract" => 78,
+        "NumpadMultiply" => 67,
+        "NumpadDivide" => 75,
+        "NumpadDecimal" => 65,
+        "NumpadEnter" => 76,
+        "NumpadEqual" => 81,
+        _ => return None,
+    };
+    Some(code)
 }
 
 #[derive(Clone, Copy)]
@@ -149,40 +234,176 @@ fn post(_wv: &tauri::webview::PlatformWebview, _p: [f64; 2], _phase: Phase, _alt
 }
 
 #[cfg(target_os = "macos")]
-fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), String> {
-    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType, NSView, NSWindow};
-    use objc2_foundation::{NSPoint, NSProcessInfo, NSString};
-    use objc2_web_kit::WKWebView;
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGEventCreateKeyboardEvent(
+        source: *mut std::ffi::c_void,
+        virtual_key: u16,
+        key_down: bool,
+    ) -> *mut std::ffi::c_void;
+    fn CGEventSetFlags(event: *mut std::ffi::c_void, flags: u64);
+    fn CGEventKeyboardSetUnicodeString(event: *mut std::ffi::c_void, length: usize, string: *const u16);
+    fn CFRelease(value: *const std::ffi::c_void);
+}
 
+#[cfg(target_os = "macos")]
+fn post_key(wv: &tauri::webview::PlatformWebview, text: &str) -> Result<(), String> {
+    use objc2::rc::Retained;
+    use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSView, NSWindow};
+    use objc2_web_kit::WKWebView;
+    use tw_core::settings::{KeyToken, parse_key_text};
+
+    fn shifted_char(c: char) -> char {
+        match c {
+            '[' => '{',
+            ']' => '}',
+            '\\' => '|',
+            ';' => ':',
+            '\'' => '"',
+            ',' => '<',
+            '.' => '>',
+            '/' => '?',
+            '-' => '_',
+            '=' => '+',
+            '`' => '~',
+            '1' => '!',
+            '2' => '@',
+            '3' => '#',
+            '4' => '$',
+            '5' => '%',
+            '6' => '^',
+            '7' => '&',
+            '8' => '*',
+            '9' => '(',
+            '0' => ')',
+            other => other,
+        }
+    }
+
+    /// The virtual key code on this Mac's layout, plus the modifiers the layout needs to
+    /// type the character (Shift, Option). The system layout decides: ABC-QWERTZ puts `/` on
+    /// Shift+7 and `[` on Option+5, not on the US keys.
+    fn layout_key(c: char) -> Option<(u16, NSEventModifierFlags)> {
+        let (vk, shift, option) = crate::keyboard_layout::system_char_key(c)?;
+        let mut flags = NSEventModifierFlags::empty();
+        if shift {
+            flags |= NSEventModifierFlags::Shift;
+        }
+        if option {
+            flags |= NSEventModifierFlags::Option;
+        }
+        Some((vk, flags))
+    }
+
+    fn parse_press(text: &str) -> Result<(String, String, u16, NSEventModifierFlags), String> {
+        let chord = match parse_key_text(text) {
+            Ok(chord) => chord,
+            Err(e) if text.contains('+') => return Err(e),
+            Err(_) => {
+                let mut flags = NSEventModifierFlags::empty();
+                if let Some(c) = text.chars().next().filter(|_| text.chars().count() == 1)
+                    && let Some((vk, extra)) = layout_key(c)
+                {
+                    flags |= extra;
+                    return Ok((text.to_string(), text.to_string(), vk, flags));
+                }
+                let code = key_code(text).ok_or_else(|| format!("no key code for `{text}`"))?;
+                return Ok((text.to_string(), text.to_string(), code, flags));
+            }
+        };
+        let mut flags = NSEventModifierFlags::empty();
+        if chord.mods.mod_key {
+            flags |= NSEventModifierFlags::Command;
+        }
+        if chord.mods.alt {
+            flags |= NSEventModifierFlags::Option;
+        }
+        if chord.mods.shift {
+            flags |= NSEventModifierFlags::Shift;
+        }
+        if chord.mods.ctrl {
+            flags |= NSEventModifierFlags::Control;
+        }
+        let (chars, code) = match &chord.key {
+            KeyToken::Char(c) => {
+                // Digits follow the physical key (never the shifted sign); letters and signs
+                // follow what the layout prints.
+                let original = *c;
+                let layout = if original.is_ascii_digit() {
+                    None
+                } else {
+                    let lookup = if original.is_ascii_alphabetic() {
+                        original.to_ascii_lowercase()
+                    } else if chord.mods.shift {
+                        shifted_char(original)
+                    } else {
+                        original
+                    };
+                    let found = layout_key(lookup);
+                    if let Some((_, extra)) = found {
+                        flags |= extra;
+                    }
+                    found
+                };
+                let c = if chord.mods.shift { shifted_char(original) } else { original };
+                let c = if chord.mods.shift && c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c };
+                let code = if original.is_ascii_digit() {
+                    key_code(&original.to_string())
+                } else {
+                    layout
+                        .map(|(vk, _)| vk)
+                        .or_else(|| key_code(&c.to_string()))
+                        .or_else(|| key_code(&c.to_ascii_lowercase().to_string()))
+                };
+                (c.to_string(), code)
+            }
+            KeyToken::Named(name) => {
+                let chars = match *name {
+                    "Space" => " ".to_string(),
+                    "Enter" => "\r".to_string(),
+                    "Tab" => "\t".to_string(),
+                    "Escape" => "\u{1b}".to_string(),
+                    "Backspace" => "\u{8}".to_string(),
+                    _ => String::new(),
+                };
+                (chars, named_key_code(name))
+            }
+        };
+        let code = code.ok_or_else(|| format!("no key code for `{text}`"))?;
+        Ok((chars.clone(), chars, code, flags))
+    }
+
+    let (chars, _ignoring, code, flags) = parse_press(text)?;
     unsafe {
         let wk: &WKWebView = &*(wv.inner() as *const WKWebView);
         let window: &NSWindow = &*(wv.ns_window() as *const NSWindow);
-        let view: &NSView = wk;
+        let _: &NSView = wk;
+        let mtm = objc2::MainThreadMarker::new().ok_or("not on the main thread")?;
+        let nsapp = NSApplication::sharedApplication(mtm);
         if !window.isKeyWindow() {
-            if let Some(mtm) = objc2::MainThreadMarker::new() {
-                #[allow(deprecated)]
-                objc2_app_kit::NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
-            }
+            #[allow(deprecated)]
+            nsapp.activateIgnoringOtherApps(true);
             window.makeKeyAndOrderFront(None);
         }
-        let _ = view;
-        let chars = NSString::from_str(text);
-        let code = key_code(text);
-        for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
-            let ev = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
-                kind,
-                NSPoint::new(0.0, 0.0),
-                NSEventModifierFlags::empty(),
-                NSProcessInfo::processInfo().systemUptime(),
-                window.windowNumber(),
-                None,
-                &chars,
-                &chars,
-                false,
-                code,
-            )
-            .ok_or("NSEvent creation failed")?;
-            window.sendEvent(&ev);
+        // Build the event from CoreGraphics so it carries the real characters, ignoring modifiers
+        // and flag bits a hardware key sends (menu key equivalents match it like a user's key).
+        for key_down in [true, false] {
+            let cg = CGEventCreateKeyboardEvent(std::ptr::null_mut(), code, key_down);
+            if cg.is_null() {
+                return Err("CGEvent creation failed".into());
+            }
+            CGEventSetFlags(cg, flags.bits() as u64);
+            // With a modifier the layout itself gives the characters: a menu ignores or mixes up
+            // key equivalents (⌘E for ⇧⌘E) when they are set by hand.
+            let typed = !flags.intersects(NSEventModifierFlags::Command | NSEventModifierFlags::Control);
+            if typed && !chars.is_empty() {
+                let utf16: Vec<u16> = chars.encode_utf16().collect();
+                CGEventKeyboardSetUnicodeString(cg, utf16.len(), utf16.as_ptr());
+            }
+            let ev: Option<Retained<NSEvent>> = objc2::msg_send![objc2::class!(NSEvent), eventWithCGEvent: cg];
+            CFRelease(cg);
+            let ev = ev.ok_or("NSEvent creation failed")?;
+            nsapp.sendEvent(&ev);
         }
     }
     Ok(())

@@ -10,12 +10,22 @@ import { t } from "~/i18n";
  * change; margin notes follow through `state.emitScroll` (one transform).
  */
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, untrack } from "solid-js";
-import { createPresence } from "~/components";
+import { createPresence, toast } from "~/components";
 import type { AnimationPlaybackControls } from "motion";
 import { move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
-import { normalizeQuote } from "~/features/research";
-import { isTextTarget } from "~/shell/actions";
+import {
+  citationPages,
+  citationText,
+  citeTarget,
+  loadCitationContext,
+  normalizeQuote,
+  projectTitle,
+  rememberCopiedQuote,
+  shortAuthorYear,
+  type CopiedQuoteInput,
+} from "~/features/research";
+import { matchCommand } from "~/shell/shortcuts";
 import type { HighlightColor, HighlightDto, ReaderDoc, TextLayer } from "~/ipc/client";
 import { colorVar, highlightMeta, noteText, sectionAt } from "./format";
 import {
@@ -41,14 +51,16 @@ import {
   type Box,
   type Insets,
 } from "./geometry";
+import { blockedTarget, plainEvent } from "./keyTarget";
 import { PdfPage } from "./PdfPage";
 import { markNavigation } from "./perf";
 import { Pager, type PagerZoom } from "./Pager";
 import { SelectionPill } from "./SelectionPill";
-import { clampDrag, hitTestWord } from "./selection";
+import { attachDragSelect } from "~/lib/dragSelect";
+import { areaCopyKey, selectionPageRange } from "./selection";
 import type { ReaderState } from "./state";
 import { lastColor, setLastColor, type PaperStore } from "./store";
-import { contextOf, pageText, wordsOf, type Word } from "./textLayer";
+import { contextOf, pageText, wordsOf } from "./textLayer";
 import s from "./PdfView.module.css";
 
 export type PdfViewProps = {
@@ -72,7 +84,8 @@ export type PdfViewProps = {
   initialY?: number;
   /** "Quote in Ch 3". */
   quoteLabel: string;
-  onQuote: (h: HighlightDto) => void;
+  /** `lastPage` is set when the quoted selection spans two pages. */
+  onQuote: (h: HighlightDto, lastPage?: number) => void;
   /** Called once the first page is sharp (screen gates). */
   onReady?: () => void;
   /** Extra content inside the page column (03H margin badges). */
@@ -83,7 +96,7 @@ export type PdfViewProps = {
   initialFit?: boolean;
 };
 
-type NewSelection = { page: number; rects: Box[]; text: string };
+type NewSelection = { page: number; lastPage: number; rects: Box[]; text: string };
 type Pill = { kind: "new"; sel: NewSelection } | { kind: "existing"; id: string };
 
 /** Left edge of the column inside the reader body (`[data-reader-body]`), for margin leaders. `width` only makes the caller re-run it on resize. */
@@ -402,6 +415,7 @@ export function PdfView(props: PdfViewProps) {
     scroller.addEventListener("gesturestart", onGestureStart);
     scroller.addEventListener("gesturechange", onGestureChange);
     scroller.addEventListener("gestureend", onGestureEnd);
+    onCleanup(attachDragSelect(scroller, (e) => !e.altKey && st.tool() !== "area"));
     onCleanup(() => {
       ro.disconnect();
       cancelAnimationFrame(raf);
@@ -445,66 +459,12 @@ export function PdfView(props: PdfViewProps) {
   };
   let altAnchor: { node: Node; offset: number } | null = null;
 
-  // Our own drag selection (owner review 4b #5): the pointer maps to the nearest text
-  // position in reading order, so whitespace below a line never makes the endpoint jump above.
-  type TextPos = { page: number; index: number; offset: number; node: Node };
-  let dragAnchor: (TextPos & { clientY: number }) | null = null;
-
-  const wordsOn = (page: number): Word[] => {
-    const layer = texts.get(page);
-    return layer ? wordsOf(layer) : [];
-  };
-  const spanText = (page: number, index: number): Node | null => {
-    const el = scroller.querySelector<HTMLElement>(`[data-page="${page}"] [data-text-layer]`);
-    const span = el?.children[index] as HTMLElement | undefined;
-    return span?.firstChild ?? null;
-  };
-  const textPosOn = (page: number, x: number, y: number): TextPos | null => {
-    const el = scroller.querySelector<HTMLElement>(`[data-page="${page}"]`);
-    const words = wordsOn(page);
-    if (!el || !words.length) return null;
-    const p = toPt(el, x, y);
-    const hit = hitTestWord(words, p.x, p.y);
-    if (!hit) return null;
-    const node = spanText(page, hit.index);
-    if (!node) return null;
-    return { page, index: hit.index, offset: Math.min(hit.offset, node.textContent?.length ?? hit.offset), node };
-  };
-  /** Page under the pointer, else the nearest text page above/below it (gaps between pages). */
-  const textPageAt = (x: number, y: number, fallback: number): number | null => {
-    const hit = pageAt(x, y);
-    if (hit && texts.has(hit.page)) return hit.page;
-    const rect = scroller.getBoundingClientRect();
-    const cy = scroller.scrollTop + (y - rect.top);
-    const boxes = layout().boxes;
-    let best: number | null = null;
-    let bestD = Infinity;
-    for (const b of boxes) {
-      if (!texts.has(b.page)) continue;
-      const d = cy < b.top ? b.top - cy : cy > b.top + b.height ? cy - (b.top + b.height) : 0;
-      if (d < bestD) {
-        bestD = d;
-        best = b.page;
-      }
-    }
-    return best ?? (texts.has(fallback) ? fallback : null);
-  };
-  const textPosAt = (x: number, y: number, fallback: number): TextPos | null => {
-    const page = textPageAt(x, y, fallback);
-    return page === null ? null : textPosOn(page, x, y);
-  };
-
   const onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     const hit = pageAt(e.clientX, e.clientY);
     down = { x: e.clientX, y: e.clientY, page: hit?.page ?? null, alt: e.altKey };
     altAnchor = null;
-    dragAnchor = null;
     if (props.readOnly) return;
-    if (!e.altKey && st.tool() !== "area" && hit) {
-      const pos = textPosOn(hit.page, e.clientX, e.clientY);
-      if (pos) dragAnchor = { ...pos, clientY: e.clientY };
-    }
     if (e.altKey && st.tool() !== "area" && hit) {
       altAnchor = caretAt(e.clientX, e.clientY);
       if (altAnchor) {
@@ -535,27 +495,6 @@ export function PdfView(props: PdfViewProps) {
       if (to) window.getSelection()?.setBaseAndExtent(altAnchor.node, altAnchor.offset, to.node, to.offset);
       return;
     }
-    if (dragAnchor && down && e.buttons === 1) {
-      const to = textPosAt(e.clientX, e.clientY, dragAnchor.page);
-      if (to) {
-        const draggingDown = e.clientY >= dragAnchor.clientY;
-        const cmp = to.page - dragAnchor.page || to.index - dragAnchor.index;
-        // Moving down never ends above the anchor (and vice versa); keep the last valid
-        // selection instead of letting WebKit snap to an earlier line.
-        if ((draggingDown && cmp < 0) || (!draggingDown && cmp > 0)) {
-          e.preventDefault();
-          return;
-        }
-        const index = to.page === dragAnchor.page ? clampDrag(dragAnchor.index, to.index, draggingDown) : to.index;
-        const node = index === to.index ? to.node : spanText(dragAnchor.page, index);
-        if (node) {
-          const offset = index === to.index ? to.offset : dragAnchor.offset;
-          window.getSelection()?.setBaseAndExtent(dragAnchor.node, dragAnchor.offset, node, offset);
-          e.preventDefault();
-        }
-        return;
-      }
-    }
     if (e.buttons === 0) setHovered(highlightAt(e.clientX, e.clientY));
   };
 
@@ -563,7 +502,6 @@ export function PdfView(props: PdfViewProps) {
     const start = down;
     down = null;
     altAnchor = null;
-    dragAnchor = null;
     const a = area();
     if (a) {
       setArea(null);
@@ -592,12 +530,101 @@ export function PdfView(props: PdfViewProps) {
     }
   };
 
-  /** The selection's rects on its first page, in pt. */
+  /** Remember the copied selection (clean text on the clipboard; source in memory). */
+  function rememberSelection(ns: NewSelection) {
+    const detail = props.store.detail().data;
+    const layer = texts.get(ns.page);
+    const ctx = layer ? contextOf(pageText(layer), ns.text) : { prefix: "", suffix: "" };
+    const b = bounds(ns.rects);
+    return rememberCopiedQuote({
+      projectId: props.store.projectId,
+      citekey: props.doc.citekey,
+      text: ns.text,
+      clipboard: ns.text,
+      page: ns.page,
+      lastPage: ns.lastPage,
+      rects: ns.rects,
+      section: b ? sectionAt(props.doc.sections, ns.page, b.y0) : null,
+      prefix: ctx.prefix,
+      suffix: ctx.suffix,
+      color: lastColor(),
+      highlightId: null,
+      area: false,
+      paperTitle: detail?.row.title ?? props.doc.citekey,
+      paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
+      sourceProjectTitle: projectTitle(props.store.projectId),
+    });
+  }
+
+  /** Prepared citation of the selected area highlight (made when it is selected). */
+  type PreparedArea = { id: string; clipboard: string; input: CopiedQuoteInput };
+  let preparedArea: PreparedArea | null = null;
+  let areaSeq = 0;
+
+  async function prepareAreaCopy(h: HighlightDto): Promise<PreparedArea | null> {
+    const detail = props.store.detail().data;
+    const target = await citeTarget(props.store.projectId);
+    const context = target ? await loadCitationContext(props.store.projectId, target.path) : null;
+    if (!context) return null;
+    const pages = await citationPages(props.store.projectId, h.citekey, h.page);
+    const text = citationText({ context, keys: [h.citekey], pages, quote: null });
+    return {
+      id: h.id,
+      clipboard: text,
+      input: {
+        projectId: props.store.projectId,
+        citekey: props.doc.citekey,
+        text: "",
+        clipboard: text,
+        page: h.page,
+        lastPage: h.page,
+        rects: h.rects,
+        section: h.section,
+        prefix: "",
+        suffix: "",
+        color: h.color,
+        highlightId: h.id,
+        area: true,
+        paperTitle: detail?.row.title ?? props.doc.citekey,
+        paperShort: detail ? shortAuthorYear(detail.authors, detail.row.authors_short, detail.row.year) : props.doc.citekey,
+        sourceProjectTitle: projectTitle(props.store.projectId),
+      },
+    };
+  }
+
+  function copyFailed() {
+    toast.show({ title: t("research.quote.copyFailed"), tone: "error" });
+  }
+
+  /** Write the citation at once (inside the key gesture); remember the source only on success. */
+  function copyAreaHighlight(h: HighlightDto) {
+    const p = preparedArea;
+    if (!p || p.id !== h.id) {
+      copyFailed();
+      return;
+    }
+    try {
+      const write = navigator.clipboard?.writeText(p.clipboard);
+      if (!write) {
+        copyFailed();
+        return;
+      }
+      void Promise.resolve(write).then(
+        () => rememberCopiedQuote(p.input),
+        () => copyFailed(),
+      );
+    } catch {
+      copyFailed();
+    }
+  }
+
+  /** The selection's rects on its first page, in pt; `lastPage` remembers a two-page range. */
   function readSelection(range: Range): NewSelection | null {
+    const rangePages = selectionPageRange(range);
     const startEl = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) as Element | null;
     const pageEl = startEl?.closest<HTMLElement>("[data-page]");
-    if (!pageEl) return null;
-    const page = Number(pageEl.dataset.page);
+    if (!pageEl || !rangePages) return null;
+    const { page, lastPage } = rangePages;
     const layerEl = pageEl.querySelector("[data-text-layer]");
     const origin = pageEl.getBoundingClientRect();
     const spans = layerEl ? [...layerEl.children] : [];
@@ -622,7 +649,7 @@ export function PdfView(props: PdfViewProps) {
     );
     const text = normalizeQuote(range.toString());
     if (!pdfRects.length || !text) return null;
-    return { page, rects: pdfRects, text };
+    return { page, lastPage, rects: pdfRects, text };
   }
 
   function openSectionDraft(ns: NewSelection) {
@@ -692,7 +719,7 @@ export function PdfView(props: PdfViewProps) {
       const p = pill();
       if (p?.kind === "new") {
         const h = await createFrom(p.sel, lastColor());
-        if (h) props.onQuote(h);
+        if (h) props.onQuote(h, p.sel.lastPage);
       } else if (p?.kind === "existing") {
         const h = pillHighlight();
         setPill(null);
@@ -717,6 +744,54 @@ export function PdfView(props: PdfViewProps) {
     document.addEventListener("selectionchange", onSel);
     onCleanup(() => document.removeEventListener("selectionchange", onSel));
   });
+  // ⌘C in the paper: clean plain text on the clipboard and the source in memory.
+  onMount(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (!scroller.contains(range.commonAncestorContainer)) return;
+      const ns = readSelection(range);
+      if (!ns) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", ns.text);
+      rememberSelection(ns);
+    };
+    document.addEventListener("copy", onCopy);
+    onCleanup(() => document.removeEventListener("copy", onCopy));
+  });
+
+  // ⌘C on a selected area highlight copies its citation only.
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!areaCopyKey(e)) return;
+      const p = pill();
+      if (p?.kind !== "existing") return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      const h = (props.store.highlights().data ?? []).find((x) => x.id === p.id);
+      if (!h || h.kind !== "area") return;
+      e.preventDefault();
+      copyAreaHighlight(h);
+    };
+    window.addEventListener("keydown", onKey, true);
+    onCleanup(() => window.removeEventListener("keydown", onKey, true));
+  });
+
+  // Area highlights get their citation when selected, so ⌘C writes the clipboard at once.
+  createEffect(() => {
+    const id = st.selected();
+    const list = props.store.highlights().data ?? [];
+    const h = id ? list.find((x) => x.id === id) : null;
+    const seq = ++areaSeq;
+    preparedArea = null;
+    if (!h || h.kind !== "area") return;
+    void prepareAreaCopy(h).then((p) => {
+      if (seq !== areaSeq) return;
+      if (p && p.id === h.id) preparedArea = p;
+    });
+  });
+
   // Selecting a card in the margin shows its pill too.
   createEffect(
     on(st.selected, (id) => {
@@ -727,18 +802,21 @@ export function PdfView(props: PdfViewProps) {
     }),
   );
 
-  // Shortcuts while the pill shows: 1–4 colors, N note, Q quote, ⌫ delete, Esc.
+  // Shortcuts while the pill shows: colors, note, quote (from the map), ⌫ delete, Esc.
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
       const p = pill();
-      if (!p || e.metaKey || e.ctrlKey || e.altKey || isTextTarget(e.target)) return;
+      if (!p || blockedTarget(e.target)) return;
       const colors: HighlightColor[] = ["yellow", "green", "blue", "pink"];
-      const n = Number(e.key);
-      if (n >= 1 && n <= 4) void act.color(colors[n - 1]!);
-      else if (e.key === "n" || e.key === "N") void act.note();
-      else if (e.key === "q" || e.key === "Q") void act.quote();
-      else if ((e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
-      else if (e.key === "Escape") {
+      const id = matchCommand(e, "reader");
+      if (id === "reader.note") void act.note();
+      else if (id === "reader.quote") void act.quote();
+      else if (id?.startsWith("reader.highlight-")) {
+        const n = Number(id.slice("reader.highlight-".length));
+        if (n >= 1 && n <= 4) void act.color(colors[n - 1]!);
+        else return;
+      } else if (plainEvent(e) && (e.key === "Backspace" || e.key === "Delete") && p.kind === "existing") act.remove();
+      else if (plainEvent(e) && e.key === "Escape") {
         setPill(null);
         st.setSelected(null);
         window.getSelection()?.removeAllRanges();

@@ -44,8 +44,17 @@ fn main() {
         let rel = f.strip_prefix(&ms).unwrap().to_string_lossy().replace('\\', "/");
         entries.push((format!("uni-ms-thesis/{rel}"), f));
     }
+    let previews = ms.join("adapter/previews");
+    if previews.is_dir() {
+        let mut files = Vec::new();
+        walk(&previews, &mut files);
+        for f in files {
+            let rel = f.strip_prefix(&previews).unwrap().to_string_lossy().replace('\\', "/");
+            entries.push((format!("uni-ms-thesis/previews/{rel}"), f));
+        }
+    }
 
-    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank"] {
+    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank", "typst-blank"] {
         let dir = root.join(id);
         let mut files = Vec::new();
         walk(&dir, &mut files);
@@ -65,8 +74,9 @@ fn main() {
 
     println!("cargo:rerun-if-changed={}", plain.display());
     println!("cargo:rerun-if-changed={}", ms.join("adapter").display());
+    println!("cargo:rerun-if-changed={}", ms.join("adapter/previews").display());
     println!("cargo:rerun-if-changed={}", ms.join("scaffold").display());
-    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank"] {
+    for id in ["latex-thesis", "acl-paper", "ieee-conference", "latex-blank", "typst-blank"] {
         println!("cargo:rerun-if-changed={}", root.join(id).display());
     }
     for (_, path) in &entries {

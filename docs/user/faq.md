@@ -19,7 +19,8 @@ the `.rpm` on Fedora, or the AppImage anywhere.
 **Are the shortcuts the same on Windows?**
 This guide shows Mac keys. On Windows press **Ctrl** for **⌘**, **Alt** for **⌥** and **Shift** for
 **⇧**. A few differ, for example **Alt+←** and **Alt+→** for Back and Forward. **Help › Keyboard
-Shortcuts** lists the keys of your computer.
+shortcuts** lists the keys of your computer. These are the standard keys; you can
+change them in [Your own shortcuts](keyboard-shortcuts.md).
 
 **Does it work offline?**
 Writing, reading, history and exporting work offline once the components are installed. The first

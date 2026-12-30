@@ -62,14 +62,32 @@ export function UpdatesSection() {
     return status() ? versionLine(status()!) : "";
   };
 
+  const subtitle = () => {
+    const st = state();
+    switch (st?.state) {
+      case "ready":
+        return `${title()} · ${t("shell.settings.updates.readyHint")}`;
+      case "download":
+        return `${title()} · ${t("shell.settings.updates.downloadHint")}`;
+      case "downloading":
+        return detail();
+      case "checking":
+      case "error":
+        return title();
+      default:
+        return detail();
+    }
+  };
+
   return (
     <Show when={state()?.state !== "not_configured" && status()}>
       <SSection title={t("shell.settings.updates.section")}>
         <SRow
-          title={title()}
-          subtitle={detail()}
-          keywords="update upgrade version release download install restart check"
+          title={t("shell.settings.updates.auto")}
+          subtitle={subtitle()}
+          keywords="update upgrade version release download install restart check automatic daily background"
           tone={state()?.state === "error" ? "danger" : undefined}
+          error={autoError()}
           badge={
             <Switch>
               <Match when={state()?.state === "checking"}>
@@ -84,9 +102,9 @@ export function UpdatesSection() {
             </Switch>
           }
           control={
-            <Switch>
-              <Match when={state()?.state === "ready"}>
-                <div class={s.actions}>
+            <div class={s.actions}>
+              <Switch>
+                <Match when={state()?.state === "ready"}>
                   <Button
                     variant="link"
                     onClick={() => {
@@ -99,10 +117,8 @@ export function UpdatesSection() {
                   <Button variant="primary" onClick={() => void restartToUpdate()}>
                     {t("shell.settings.updates.restart")}
                   </Button>
-                </div>
-              </Match>
-              <Match when={state()?.state === "download"}>
-                <div class={s.actions}>
+                </Match>
+                <Match when={state()?.state === "download"}>
                   <Button
                     variant="link"
                     onClick={() => {
@@ -121,38 +137,30 @@ export function UpdatesSection() {
                   >
                     {t("shell.settings.updates.download")}
                   </Button>
-                </div>
-              </Match>
-              <Match when={state()?.state === "downloading"}>
-                <div class={s.progress} aria-hidden="true">
-                  <div class={s.fill} style={{ width: `${Math.round(downloadProgress() * 100)}%` }} />
-                </div>
-              </Match>
-              <Match when={state()?.state === "error"}>
-                <Button variant="secondary" onClick={() => void checkForUpdates()}>
-                  {t("shell.settings.updates.retry")}
-                </Button>
-              </Match>
-              <Match when={true}>
-                <Button variant="secondary" disabled={busy()} onClick={() => void checkForUpdates()}>
-                  {t("shell.settings.updates.checkNow")}
-                </Button>
-              </Match>
-            </Switch>
-          }
-        />
-        <SRow
-          title={t("shell.settings.updates.auto")}
-          subtitle={t("shell.settings.updates.autoHint")}
-          keywords="automatic daily background update"
-          error={autoError()}
-          control={
-            <Toggle
-              size="sm"
-              label={t("shell.settings.updates.auto")}
-              checked={settingsDoc().general?.check_updates_automatically ?? true}
-              onChange={setAuto}
-            />
+                </Match>
+                <Match when={state()?.state === "downloading"}>
+                  <div class={s.progress} aria-hidden="true">
+                    <div class={s.fill} style={{ width: `${Math.round(downloadProgress() * 100)}%` }} />
+                  </div>
+                </Match>
+                <Match when={state()?.state === "error"}>
+                  <Button variant="secondary" onClick={() => void checkForUpdates()}>
+                    {t("shell.settings.updates.retry")}
+                  </Button>
+                </Match>
+                <Match when={true}>
+                  <Button variant="secondary" disabled={busy()} onClick={() => void checkForUpdates()}>
+                    {t("shell.settings.updates.checkNow")}
+                  </Button>
+                </Match>
+              </Switch>
+              <Toggle
+                size="sm"
+                label={t("shell.settings.updates.auto")}
+                checked={settingsDoc().general?.check_updates_automatically ?? true}
+                onChange={setAuto}
+              />
+            </div>
           }
         />
       </SSection>

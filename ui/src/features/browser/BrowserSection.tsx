@@ -1,5 +1,5 @@
 /**
- * Settings › Library & PDFs: "Save papers from your browser" (boards 21C + side
+ * Settings › Citations & library: "Save papers from your browser" (boards 21C + side
  * states). One row per installed browser; all state comes from Rust.
  */
 import { For, onCleanup, onMount, Show, createSignal } from "solid-js";
@@ -141,7 +141,7 @@ function Row(props: { browser: BrowserConnection; menuFor: BrowserId | null; set
   );
 }
 
-/** Standalone section: put it at the top of Settings › Library & PDFs. */
+/** Standalone section: put it at the top of Settings › Citations & library. */
 export function BrowserSection() {
   const [menuFor, setMenuFor] = createSignal<BrowserId | null>(null);
 

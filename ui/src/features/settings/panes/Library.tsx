@@ -1,15 +1,15 @@
 /**
- * Settings › Library & PDFs (Issue 3 §10): open-access PDFs, metadata sources,
- * Unpaywall email, Import from Zotero…, Rebuild search index, PDF cache size +
- * limit + Clear. Settings rows persist via `updateSettings`; the maintenance rows
- * call `library_rebuild_index` / `pdf_cache_info` / `pdf_cache_clear`.
+ * Settings › All projects › Citations & library, library half (Issue 3 §10):
+ * open-access PDFs, metadata sources, Unpaywall email, Import from Zotero…,
+ * Rebuild search index, PDF cache size + limit + Clear. Settings rows persist
+ * via `updateSettings`; the maintenance rows call `library_rebuild_index` /
+ * `pdf_cache_info` / `pdf_cache_clear`.
  */
 import { createResource, createSignal, Show, untrack } from "solid-js";
 import { Button, Select, Spinner, toast, Toggle } from "~/components";
 import { call, commands, type LibrarySettings, type MetadataSources, type Settings } from "~/ipc/client";
 import { dispatch } from "~/shell/actions";
 import { SRow, SSection } from "../SettingsSearch";
-import { BrowserSection } from "~/features/browser/BrowserSection";
 import { errorText, profileDoc, settingsDoc, updateSettings } from "../store";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
@@ -37,7 +37,8 @@ export function patchLibrary(patch: LibrarySettings) {
   return (doc: Settings): Settings => ({ ...doc, library: { ...doc.library, ...patch } });
 }
 
-export function LibraryPane() {
+/** The Library half of "Citations & library" (Issue 13: one page for both). */
+export function LibrarySections() {
   const lib = (): Required<LibrarySettings> => ({ ...LIBRARY_DEFAULTS, ...settingsDoc().library });
   const sources = (): Required<MetadataSources> => ({ crossref: true, arxiv: true, semantic_scholar: true, ...lib().sources });
   const [errors, setErrors] = createSignal<Record<string, string | null>>({});
@@ -84,7 +85,6 @@ export function LibraryPane() {
 
   return (
     <>
-      <BrowserSection />
       <SSection title={t("shell.settings.library.pdfsSection")}>
         <SRow
           title={t("shell.settings.library.openAccess")}

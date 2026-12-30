@@ -1,6 +1,7 @@
 //! Domain types shared by every crate: ids, errors, paths, the project manifest
 //! (`thesis.toml`), user settings (`settings.toml`) and profile (`profile.toml`).
 
+pub mod citation;
 pub mod error;
 pub mod fsutil;
 pub mod ids;

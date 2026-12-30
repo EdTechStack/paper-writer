@@ -185,6 +185,7 @@ pub async fn apply(state: &AppState, params: AdoptParams) -> AppResult<ProjectSu
                 outline: Outline { chapters: outline(&chapters) },
                 vcs: VcsConfig::default(),
                 export: Default::default(),
+                writing: Default::default(),
                 collections: Vec::new(),
                 extra: Default::default(),
             }
@@ -249,6 +250,7 @@ pub fn write_needs_setup(root: &Path, now: DateTime<Utc>) -> AppResult<bool> {
         outline: Outline { chapters: outline(&found.chapters) },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        writing: Default::default(),
         collections: Vec::new(),
         extra: Default::default(),
     };

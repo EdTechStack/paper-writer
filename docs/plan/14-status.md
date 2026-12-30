@@ -26,10 +26,11 @@ Release app for the owner: `~/Paper Writer Test/Paper Writer.app` (delete it aft
 registrations now let every Search id in, `ids::ids_in_search`); a title alone was called BibTeX (`entry_present`); rows lay on top of each other after the first
 papers (`PaperList`, one element per paper); the 16 and 32 px icons are the logo's own shape (`cargo xtask icons`). `search_owner.py` repeats the owner's Search case.
 The owner's own Search connected on 2026-12-29 with these fixes.
-**Open:** Windows and Linux checks and package sizes on the joined code (need a push);
-Windows: does "Show in Paper Writer" bring the window to the front; B2 and B3 from `main`; Issue 13's page "Citations & library" is the final place of 21C.
+**Merged with `main` on 2026-12-30** (Issues 11, 12, 13; nine files, both sides kept). The browser section now stands at the top of Issue 13's page
+"Citations & library". Checked after the merge: clippy, 1516 Rust, 1622 UI, 212 extension, 192 site tests, `full.mjs` (Chrome) and `search_owner.py` (Search).
+**Open:** AppImage over its 100 MB limit (see below); Windows: does "Show in Paper Writer" bring the window to the front; Edge by hand; B2 and B3 (another chat).
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
-AppImage: 86 KiB over its 100 MB limit on 2026-12-29 (run 52551731874, everything else green); packed with zstd level 22 instead of 19 since then.
+AppImage: 86 KiB over its 100 MB limit on 2026-12-29 (run 52551731874, everything else green); zstd level 22 instead of 19 saved only 4 KiB. The owner decides: a higher limit, or save space.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
 `ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
 the time limit of the cache, on a busy Mac). Not part of this issue: tell the owner at the end.

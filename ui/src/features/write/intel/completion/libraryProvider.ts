@@ -13,11 +13,11 @@
  * "Citation autocomplete" off (Settings › Citations) = only on ⌃Space.
  */
 import { t, tn } from "~/i18n";
-import { call, commands, events, inTauri, type CiteCandidate } from "~/ipc/client";
+import { call, commands, events, inTauri, type CiteCandidate, type CiteContext } from "~/ipc/client";
+import { citationText, fallbackCiteContext } from "~/features/research/format";
 import { settingsDoc } from "~/features/settings/store";
 import { bootstrap } from "~/shell/stores";
-import { isMac } from "~/lib/platform";
-import { KEY_LABELS } from "~/shell/keyboardMap";
+import { KEY_LABELS } from "~/shell/shortcuts";
 import type { CompletionProvider, CompletionRequest, CompletionResponse, CompletionRow } from "../../seams";
 import { rankMatches } from "./fuzzy";
 import { citeQuery, REFS_TRIGGER } from "./refsProvider";
@@ -26,7 +26,13 @@ export const LIBRARY_PROVIDER_ID = "library";
 export const LIBRARY_PRIORITY = 10;
 export const LIBRARY_GROUP = "From your Library";
 // Key names are longer than glyphs, so the PC line drops a word to fit the popup.
-export const LIBRARY_HINTS = `${KEY_LABELS.enter} cite · ${KEY_LABELS.altEnter} ${isMac ? "with page" : "page"} · ${KEY_LABELS.modEnter} quote`;
+export const LIBRARY_HINTS = t("write.cite.hintsProse", {
+  enter: KEY_LABELS.enter,
+  pageCite: KEY_LABELS.altEnter,
+  page: t("write.cite.hintPage"),
+  quote: KEY_LABELS.modEnter,
+  sentence: KEY_LABELS.shiftEnter,
+});
 
 const LIMIT_EMPTY = 3;
 const LIMIT_TYPED = 5;
@@ -34,13 +40,20 @@ const LIMIT_TYPED = 5;
 export type LibraryDeps = {
   candidates: (projectId: string) => Promise<CiteCandidate[] | null>;
   onChanged?: (cb: (projectId: string) => void) => void;
+  context?: (projectId: string, path: string) => Promise<CiteContext | null>;
   /** Settings › Citations › "Citation autocomplete". */
   autocomplete?: () => boolean;
 };
 
+const DEFAULT_CONTEXT: CiteContext = fallbackCiteContext("main.typ");
+
 const defaultDeps: LibraryDeps = {
   candidates: async (pid) => {
     const r = await call(commands.citeCandidates(pid));
+    return r.ok ? r.data : null;
+  },
+  context: async (pid, path) => {
+    const r = await call(commands.citationsContext(pid, path));
     return r.ok ? r.data : null;
   },
   onChanged: (cb) => {
@@ -63,14 +76,18 @@ export function candidateMeta(c: CiteCandidate): string {
   return [c.authors_short, venueYear, tail].filter(Boolean).join(" · ");
 }
 
-export function libraryRow(c: CiteCandidate): CompletionRow {
+export function libraryRow(c: CiteCandidate, context: CiteContext = DEFAULT_CONTEXT): CompletionRow {
   return {
     title: c.title || c.citekey,
     meta: candidateMeta(c),
     subtitle: `@${c.citekey}`,
     thumb: { kind: "paper", highlighted: c.highlight_count > 0 },
-    apply: `@${c.citekey}`,
-    alternatives: { alt: `@${c.citekey}[p. \${}]`, mod: `@${c.citekey}` },
+    apply: citationText({ context, keys: [c.citekey] }),
+    alternatives: {
+      alt: citationText({ context, keys: [c.citekey], pages: { from: "${}" } }),
+      mod: `@${c.citekey}`,
+      shift: citationText({ context, keys: [c.citekey], form: "prose" }),
+    },
     group: LIBRARY_GROUP,
   };
 }
@@ -80,13 +97,14 @@ export function libraryResponse(
   req: Pick<CompletionRequest, "offset">,
   query: string,
   candidates: readonly CiteCandidate[],
+  context: CiteContext = DEFAULT_CONTEXT,
 ): CompletionResponse | null {
   if (!candidates.length) return null;
   const ranked = rankMatches(candidates, query, (c) => ({
     primary: [c.citekey, c.authors[0]],
     secondary: [c.authors.slice(1).join(", "), c.title],
   }));
-  const rows = ranked.slice(0, query ? LIMIT_TYPED : LIMIT_EMPTY).map(libraryRow);
+  const rows = ranked.slice(0, query ? LIMIT_TYPED : LIMIT_EMPTY).map((c) => libraryRow(c, context));
   if (!rows.length) return null;
   return {
     from: req.offset - query.length - 1,
@@ -147,7 +165,15 @@ export function createLibraryProvider(deps: LibraryDeps = defaultDeps): LibraryP
       if (query.includes(":")) return null;
       const list = loaded.get(req.projectId) ?? (await load(req.projectId));
       if (req.signal.aborted) return null;
-      return libraryResponse(req, query, list);
+      let context: CiteContext | null;
+      try {
+        context = (await deps.context?.(req.projectId, req.path)) ?? null;
+      } catch {
+        context = null;
+      }
+      if (req.signal.aborted) return null;
+      // A failed context command still leaves a plain citation of the file's syntax.
+      return libraryResponse(req, query, list, context ?? fallbackCiteContext(req.path));
     },
   };
 }

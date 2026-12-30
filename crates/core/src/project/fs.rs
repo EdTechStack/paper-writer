@@ -10,7 +10,8 @@ use chrono::{DateTime, Utc};
 
 use super::{
     COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITATTRIBUTES, GITIGNORE,
-    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectKind, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    WritingConfig,
 };
 use crate::{AppError, AppResult, ProjectId, fsutil, product};
 
@@ -52,9 +53,23 @@ impl Project {
         parent: &Path,
         now: DateTime<Utc>,
     ) -> AppResult<Project> {
+        Self::create_with_writing(params, files, parent, now, WritingConfig::default())
+    }
+
+    /// Like [`Self::create`], with the project's `[writing]` part filled (Issue 13 §4).
+    pub fn create_with_writing(
+        params: &CreateProjectParams,
+        files: ProjectFiles,
+        parent: &Path,
+        now: DateTime<Utc>,
+        writing: WritingConfig,
+    ) -> AppResult<Project> {
         let title = params.title.trim();
         if title.is_empty() {
             return Err(AppError::invalid("Please enter a working title"));
+        }
+        if params.page_limit == Some(0) {
+            return Err(AppError::invalid("Page limit must be at least 1"));
         }
         match (params.engine, files.latex) {
             (EngineKind::Latex, Some(_)) if files.main.ends_with(".tex") => {}
@@ -65,9 +80,8 @@ impl Project {
             (EngineKind::Typst, _) => return Err(AppError::invalid("A Typst project needs a .typ main file")),
         }
         std::fs::create_dir_all(parent)?;
-        let base = folder_slug(title, params.kind.slug());
-        let root = unique_dir(parent, &base);
-        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(&base).to_string();
+        let root = new_project_dir(parent, title, params.kind);
+        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(params.kind.slug()).to_string();
         let staging = parent.join(format!(".{folder}.creating-{}", std::process::id()));
         if staging.exists() {
             std::fs::remove_dir_all(&staging)?;
@@ -83,7 +97,7 @@ impl Project {
             language: params.language,
             field: params.field.clone().filter(|f| !f.trim().is_empty()),
             due: params.due,
-            page_limit: None,
+            page_limit: params.page_limit,
             created: now,
             engine: EngineSpec {
                 kind: params.engine,
@@ -110,6 +124,7 @@ impl Project {
             },
             vcs: VcsConfig::default(),
             export: Default::default(),
+            writing,
             collections: Vec::new(),
             extra: toml::Table::new(),
         };
@@ -275,6 +290,11 @@ pub fn folder_slug(title: &str, fallback: &str) -> String {
     if s.is_empty() { fallback.to_string() } else { crate::names::portable_slug(s) }
 }
 
+/// The folder a new project gets inside `parent` (New Project shows it before Create).
+pub fn new_project_dir(parent: &Path, title: &str, kind: ProjectKind) -> PathBuf {
+    unique_dir(parent, &folder_slug(title.trim(), kind.slug()))
+}
+
 /// `parent/base`, or `parent/base-2`, `-3`, … if taken.
 pub fn unique_dir(parent: &Path, base: &str) -> PathBuf {
     let first = parent.join(base);
@@ -309,6 +329,12 @@ mod tests {
             language: Language::En,
             location: None,
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         }
     }
 
@@ -342,6 +368,18 @@ mod tests {
                 shell_escape: false,
             }),
         }
+    }
+
+    #[test]
+    fn create_with_writing_writes_the_optional_section() {
+        let tmp = tempfile::tempdir().unwrap();
+        let writing = WritingConfig { spell_languages: Some(vec!["de_DE".into()]), ..Default::default() };
+        let p =
+            Project::create_with_writing(&params("Deutsch"), files(), tmp.path(), Utc::now(), writing.clone()).unwrap();
+        let raw = std::fs::read_to_string(p.root.join(MANIFEST_FILE)).unwrap();
+        assert!(raw.contains("[writing]") && raw.contains("spell_languages = [\"de_DE\"]"), "{raw}");
+        let opened = Project::open(&p.root).unwrap();
+        assert_eq!(opened.manifest.writing, writing);
     }
 
     #[test]

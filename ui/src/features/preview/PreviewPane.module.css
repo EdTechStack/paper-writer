@@ -31,6 +31,12 @@
   background: linear-gradient(in oklab 180deg, #eef2fb 0%, #f5f6fa 100%);
 }
 
+/* New Project draws its own card around the pages. */
+.sample .canvas {
+  background: none;
+  border-radius: 0;
+}
+
 .spreadHeader {
   display: flex;
   flex-shrink: 0;

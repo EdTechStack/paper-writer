@@ -21,13 +21,14 @@ How to edit (the site build checks this format and fails with a clear message):
 title: Coming soon.
 Being built right now, in the open. Follow every step on GitHub.
 
+- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [in progress]
 - **Finishing touches** — Smaller fixes and polish across writing, research and history, found by the first testers. [in progress]
+- **Your own shortcuts and clearer Settings** — Change any shortcut on a picture of your keyboard, and see in Settings what changes all projects or only this one. [in progress]
 
 ## Up next
 title: Faster every day.
 Small things that save time on every page you write.
 
-- **Your own shortcuts** — Change any shortcut and see every combination on an on-screen keyboard.
 - **Quote with the citation** — Mark a sentence in a paper and paste it into your text with the correct citation already attached.
 - **Templates for your university** — Ready-made templates for the largest German universities and the biggest publishers, plus a simple way for students and faculties to request their own.
 - **Import from the browser** — A browser extension that sends the paper you are looking at straight into your library.

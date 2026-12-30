@@ -33,7 +33,7 @@ function seedNav() {
   });
 }
 
-/** 21C: open Settings › Library & PDFs at the browser section. */
+/** 21C: open Settings › Citations & library at the browser section. */
 function openBrowserSettings(extra?: () => void) {
   seedNav();
   extra?.();
@@ -48,7 +48,7 @@ function screen21C(code: string, description: string, extra?: () => void) {
   });
 }
 
-screen21C("21C", "Settings › Library & PDFs: Save papers from your browser (none connected)");
+screen21C("21C", "Settings › Citations & library: Save papers from your browser (none connected)");
 screen21C("21C.waiting", "Browser row: setup started, waiting for Chrome", () => {});
 screen21C("21C.connected", "Browser row: Chrome connected, last used today");
 screen21C("21C.menu", "Browser row: menu open (Set up again…, Disconnect)", () => requestRowMenu("chrome"));

@@ -121,6 +121,11 @@ export class TypstTree {
     return out;
   }
 
+  /** True when a caret at UTF-16 `pos` sits in prose (Issue 11 §4). */
+  proseAt(pos: number): boolean {
+    return this.tree.proseAt(this.tree.utf16ToByte(pos));
+  }
+
   /** Foldable ranges (heading sections, multi-line blocks), sorted by `from`. */
   foldRanges(read?: TextSource): FoldRange[] {
     const raw = this.tree.foldRanges();

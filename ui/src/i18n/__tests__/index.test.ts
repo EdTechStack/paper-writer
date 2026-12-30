@@ -1,7 +1,9 @@
 import { about } from "../en/about";
+import { blocks } from "../en/blocks";
 import { common } from "../en/common";
 import { history } from "../en/history";
 import { menu } from "../en/menu";
+import { newProject } from "../en/newProject";
 import { research } from "../en/research";
 import { shell } from "../en/shell";
 import { write } from "../en/write";
@@ -13,7 +15,7 @@ const texts = (entry: Entry): string[] => (typeof entry === "string" ? [entry] :
 describe("i18n catalog", () => {
   it("merges the area catalogs without duplicate keys", () => {
     const seen = new Map<string, string>();
-    for (const [area, catalog] of Object.entries({ common, shell, menu, write, research, history, about })) {
+    for (const [area, catalog] of Object.entries({ common, shell, menu, write, research, history, about, blocks, newProject })) {
       for (const key of Object.keys(catalog)) {
         expect(seen.get(key), `duplicate key ${key} in ${area}`).toBeUndefined();
         seen.set(key, area);
@@ -70,10 +72,10 @@ describe("t()", () => {
 
 describe("tn()", () => {
   it("picks one/other and injects {count}", () => {
-    expect(tn("shell.shortcuts.results", 1)).toBe("1 shortcut");
-    expect(tn("shell.shortcuts.results", 0)).toBe("0 shortcuts");
-    expect(tn("shell.shortcuts.results", 12)).toBe("12 shortcuts");
-    expect(tn("shell.shortcuts.results", 3, { count: "3" })).toBe("3 shortcuts");
+    expect(tn("shortcuts.confirm.button", 1)).toBe("Reset 1 shortcut");
+    expect(tn("shortcuts.confirm.button", 0)).toBe("Reset 0 shortcuts");
+    expect(tn("shortcuts.confirm.button", 12)).toBe("Reset 12 shortcuts");
+    expect(tn("shortcuts.confirm.button", 3, { count: "3" })).toBe("Reset 3 shortcuts");
   });
 
   it("rejects a plain (non-plural) key", () => {

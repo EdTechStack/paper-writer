@@ -390,6 +390,12 @@ async fn discard_only_removes_imported_unregistered_folders() {
         language: Language::En,
         location: None,
         github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let files = ProjectFiles {
         files: vec![("main.typ".into(), b"= Hi\n".to_vec())],

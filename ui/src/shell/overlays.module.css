@@ -23,7 +23,8 @@
   width: 980px;
   height: 680px;
   max-width: calc(100% - 48px);
-  max-height: calc(100% - 48px);
+  /* Always clear of the toolbar row, where the window buttons are. */
+  max-height: calc(100% - 2 * var(--toolbar-h));
   padding: 8px;
   overflow: clip;
   border-radius: var(--r-window);

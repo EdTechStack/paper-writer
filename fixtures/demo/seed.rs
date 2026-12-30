@@ -11,6 +11,7 @@
 //! (chapter 3 + Table 3.1 exactly as in artboard 03A) and are embedded here, so
 //! the binary seeds without the repo checkout.
 
+pub mod blocks;
 pub mod foreign_latex;
 pub mod history;
 pub mod history_latex;
@@ -34,7 +35,7 @@ use tw_core::{
     profile::{Degree, Profile, WritingLanguage},
     project::{
         BibTool, Chapter, EngineKind, EngineSpec, Language, LatexCompiler, LatexSpec, MANIFEST_FILE, Manifest, Outline,
-        ProjectKind, ProjectStatus, TemplateRef, VcsConfig, fs::write_gitignore,
+        ProjectKind, ProjectStatus, TemplateRef, VcsConfig, WritingConfig, fs::write_gitignore,
     },
     settings::Settings,
 };
@@ -373,6 +374,8 @@ pub fn seed(paths: &Paths, store: &Store) -> AppResult<SeedReport> {
     let started = std::time::Instant::now();
     paths.ensure()?;
     std::fs::create_dir_all(&paths.projects_default)?;
+    // Issue 12: four saved blocks on this computer (19A/19B boards).
+    blocks::seed(paths)?;
     let author = vcs::Author { name: Some("Lena Hoffmann".into()), email: Some(EMAIL.into()), time: None };
     let mut report = SeedReport { projects: vec![] };
     let projects = projects();
@@ -531,6 +534,10 @@ fn write_remote_caches(paths: &Paths) -> AppResult<()> {
 /// `--demo --scenario=compile-error` (artboard 03E) and its LaTeX twin (03E-tex).
 pub const SCENARIO_COMPILE_ERROR: &str = "compile-error";
 pub const SCENARIO_COMPILE_ERROR_TEX: &str = "compile-error-tex";
+/// 19D / 19E: a Chinese author name the bundled fonts lack (Typst and pdfLaTeX).
+pub const SCENARIO_MISSING_LETTERS: &str = "missing-letters";
+/// 19D / 19E unfilled fields: a Blank Typst certificate with two empty fields.
+pub const SCENARIO_UNFILLED_FIELDS: &str = "unfilled-fields";
 /// 03M: the seminar paper needs `algorithm2e`, which the dev TeX does not ship.
 pub const SCENARIO_INSTALL_PACKAGE_TEX: &str = "install-package-tex";
 /// 03M-offline: same missing package, but the install fails offline.
@@ -572,6 +579,25 @@ pub fn compile_error_tex_typo() -> (&'static str, &'static str, &'static str) {
 /// Root of the seeded Master's thesis.
 pub fn masters_thesis_root(paths: &Paths) -> PathBuf {
     paths.projects_default.join("masters-thesis")
+}
+
+/// 19D-letters / 19E-letters: the Typst thesis mentions 王小明 on line 9 of
+/// chapter 3 (the bundled fonts lack CJK letters). Returns (file, clean, with name).
+pub fn missing_letters_typst_edit() -> (&'static str, &'static str, &'static str) {
+    (
+        "chapters/03-retrieval.typ",
+        "at inference time @bellweather2020hidden.",
+        "at inference time 王小明 @bellweather2020hidden.",
+    )
+}
+
+/// 19D-tex: the pdfLaTeX seminar paper mentions 王小明 on line 20 of chapter 3.
+pub fn missing_letters_tex_edit() -> (&'static str, &'static str, &'static str) {
+    (
+        "chapters/03-dense-retrieval.tex",
+        "act as negatives for each query \\autocite{ballard2020twotower}.",
+        "act as negatives for each query 王小明 \\autocite{ballard2020twotower}.",
+    )
 }
 
 /// Root of the seeded seminar paper (the demo LaTeX project).
@@ -704,6 +730,12 @@ fn write_project(root: &Path, p: &DemoProject) -> AppResult<Option<DemoLibrary>>
         outline: Outline { chapters },
         vcs: VcsConfig::default(),
         export: Default::default(),
+        // Issue 13 §4 board 20J: one demo project has German spell check as its own setting.
+        writing: if p.id == "01JC8ZK6Q3MZ2T5YH0A1B2C3D5" {
+            WritingConfig { spell_languages: Some(vec!["de_DE".into()]), ..Default::default() }
+        } else {
+            Default::default()
+        },
         collections: library.as_ref().map(|l| l.collections.clone()).unwrap_or_default(),
         extra: Default::default(),
     };
@@ -1031,6 +1063,11 @@ mod tests {
         assert_eq!((keys.len() as u32, notes as u32), (ALL_PAPERS, ALL_NOTES));
         let m = Manifest::parse(&std::fs::read_to_string(root.join("thesis.toml")).unwrap()).unwrap();
         assert_eq!(m.collections.len(), 4);
+        // Board 20J: one demo project (the Exposé "Adaptive Retrieval") has German spell check as its own setting.
+        let expose = report.projects.iter().find(|(_, r)| r.ends_with("expose-adaptive-retrieval")).unwrap();
+        let expose_m = Manifest::parse(&std::fs::read_to_string(expose.1.join("thesis.toml")).unwrap()).unwrap();
+        assert_eq!(expose_m.writing.spell_languages, Some(vec!["de_DE".to_string()]));
+        assert_eq!(m.writing.spell_languages, None);
         let seminar = report.projects.iter().find(|(_, r)| r.ends_with(SEMINAR_PAPER_FOLDER)).unwrap();
         // App-made LaTeX project: `[engine.latex]` makes it editable once the
         // write-latex slice lands; on this branch LaTeX still opens read-only.
@@ -1092,6 +1129,14 @@ mod tests {
         let m = Manifest::parse(MASTERS_THESIS_FILES[0].1).unwrap();
         assert_eq!(m.id.to_string(), MASTERS_THESIS_ID);
         assert_eq!(m.outline.chapters.len(), 6);
+        // Issue 13 §4 board 20I: every Project page field has a value on the demo thesis.
+        assert_eq!(m.kind, ProjectKind::MastersThesis);
+        assert_eq!(m.field.as_deref(), Some("Informatics"));
+        assert!(m.due.is_some());
+        assert_eq!(m.page_limit, Some(80));
+        assert_eq!(m.status, ProjectStatus::Writing);
+        assert_eq!(m.writing.spell_languages, None, "the main thesis follows the general spell languages");
+        assert_eq!(m.export.project_default(), None, "default export is same as all projects (20J)");
     }
 
     #[test]

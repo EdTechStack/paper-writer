@@ -8,19 +8,25 @@ import { Button, Select, Toggle } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { inTauri, type ExportSettings, type Settings } from "~/ipc/client";
 import { DEFAULT_PATTERN, expandPattern, shortName, unknownTokens } from "~/features/export/model";
-import { overviewEntry } from "~/features/export/store";
 import { router } from "~/shell/router";
 import { now, projectById } from "~/shell/stores";
-import { SHORTCUTS } from "~/shell/keyboardMap";
+import { SHORTCUTS } from "~/shell/shortcuts";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, settingsDoc, updateSettings } from "../store";
 import { tildify } from "./General";
 import { t } from "~/i18n";
 import s from "../SettingsPanel.module.css";
+
+const presetSubtitle = () => {
+  const key = SHORTCUTS["export.pdf"];
+  return key
+    ? t("shell.settings.export.presetSubtitle", { shortcut: key })
+    : t("shell.settings.export.presetSubtitlePlain");
+};
 import x from "./Export.module.css";
 
-/** Built-in presets (`[[export.presets]]` defaults) when no project is open. */
-const BUILTIN_PRESETS = [
+/** Built-in presets (`[[export.presets]]` defaults); this page is for all projects. */
+export const BUILTIN_PRESETS = [
   { value: "submission", label: "University submission" },
   { value: "review", label: "Supervisor review" },
   { value: "source", label: "Source bundle" },
@@ -82,9 +88,9 @@ export function ExportPane() {
   };
 
   const presets = () => {
-    const id = currentProjectId();
-    const list = id ? overviewEntry(id)?.data?.presets : undefined;
-    return list?.length ? list.map((p) => ({ value: p.id, label: p.name })) : BUILTIN_PRESETS;
+    const known = BUILTIN_PRESETS.map((p) => ({ value: p.value, label: p.label }));
+    const current = ex().default_preset;
+    return current && !known.some((p) => p.value === current) ? [...known, { value: current, label: current }] : known;
   };
   const presetValue = () => ex().default_preset ?? presets()[0]?.value ?? "submission";
 
@@ -144,7 +150,7 @@ export function ExportPane() {
         />
         <SRow
           title={t("shell.settings.export.preset")}
-          subtitle={`What ${SHORTCUTS["export.pdf"]} exports when the project has no default of its own.`}
+          subtitle={presetSubtitle()}
           keywords="preset submission review shortcut"
           error={errors().preset}
           control={

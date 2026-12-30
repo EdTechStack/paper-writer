@@ -1,18 +1,17 @@
 /** The keyboard map as Windows and Linux see it (every other test runs as the Mac). */
-type KeyMap = typeof import("../keyboardMap");
-let map: KeyMap;
+let store: typeof import("../shortcuts");
 let editorKeys: typeof import("~/lib/editorKeys").editorKeys;
 
 beforeAll(async () => {
   vi.resetModules();
   vi.stubEnv("VITE_TW_PLATFORM", "windows");
-  map = await import("../keyboardMap");
+  store = await import("../shortcuts");
   ({ editorKeys } = await import("~/lib/editorKeys"));
 });
 afterAll(() => vi.unstubAllEnvs());
 
 const press = (code: string, key: string, mods = "") =>
-  map.matchShortcut({
+  store.matchShortcut({
     code,
     key,
     ctrlKey: mods.includes("C"),
@@ -63,29 +62,26 @@ describe("keyboard map on a PC", () => {
   });
 
   it("writes words in the order Ctrl, Alt, Shift", () => {
-    expect(map.SHORTCUTS["project.new"]).toBe("Ctrl+Shift+N");
-    expect(map.SHORTCUTS["go.file-back"]).toBe("Alt+Shift+←");
-    expect(map.SHORTCUTS["view.zoom-in"]).toBe("Ctrl++");
-    expect(map.SHORTCUTS["view.zoom-out"]).toBe("Ctrl+-");
-    expect(map.KEY_LABELS.prevPaper).toBe("Ctrl+Shift+Tab");
-    expect(map.KEY_LABELS.redo).toBe("Ctrl+Y");
-    const all = [...Object.values(map.SHORTCUTS), ...Object.values(map.KEY_LABELS)].join(" ");
+    expect(store.SHORTCUTS["project.new"]).toBe("Ctrl+Shift+N");
+    expect(store.SHORTCUTS["go.file-back"]).toBe("Alt+Shift+←");
+    expect(store.SHORTCUTS["view.zoom-in"]).toBe("Ctrl++");
+    expect(store.SHORTCUTS["view.zoom-out"]).toBe("Ctrl+-");
+    expect(store.KEY_LABELS.prevPaper).toBe("Ctrl+Shift+Tab");
+    expect(store.KEY_LABELS.redo).toBe("Ctrl+Y");
+    const all = [...Object.values(store.SHORTCUTS), ...Object.values(store.KEY_LABELS)].join(" ");
     expect(all).not.toMatch(/[⌘⌥⇧⌃⌫⎋↩⇥−]|Ctrl\+Alt/);
   });
 
-  it("lists full screen and undo, not Quick Look (16D)", () => {
-    const rows = map.shortcutGroups().flatMap((g) => g.rows);
-    const keys = (id: string) => rows.find((r) => r.id === id)?.keys;
-    expect(keys("view.fullscreen")).toEqual(["F11"]);
-    expect(keys("editor.undo-redo")).toEqual(["Ctrl+Z", "Ctrl+Y"]);
-    expect(keys("editor.heading")).toEqual(["Alt+1", "–", "Alt+4"]);
-    expect(rows.find((r) => r.id === "reader.quick-look")).toMatchObject({ label: "Open paper", keys: ["Enter"] });
+  it("uses F11 for full screen and Alt+K for Keyboard Shortcuts", () => {
+    expect(store.SHORTCUTS["view.fullscreen"]).toBe("F11");
+    expect(store.SHORTCUTS["help.shortcuts"]).toBe("Alt+K");
+    expect(store.SHORTCUTS["export.pdf"]).toBe("Ctrl+Shift+E");
   });
 
   it("clears CodeMirror's keys that would swallow AltGr or Back/Forward", () => {
     const run = () => true;
     const stock = ["Ctrl-Alt-[", "Mod-Alt-g", "Alt-ArrowLeft", "Alt-ArrowUp", "Mod-y"].map((key) => ({ key, run }));
     expect(editorKeys(stock).map((b) => b.key)).toEqual(["Alt-ArrowUp", "Mod-y", "Ctrl-Shift-z"]);
-    expect(editorKeys(stock, true)).toBe(stock);
+    expect(editorKeys(stock, true)).toEqual(stock);
   });
 });
