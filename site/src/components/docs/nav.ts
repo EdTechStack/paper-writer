@@ -12,6 +12,7 @@ export const docsNav: DocsNavGroup[] = [
       { slug: "getting-started", title: "Getting started" },
       { slug: "new-project", title: "Creating a project" },
       { slug: "keyboard-shortcuts", title: "Your own shortcuts" },
+      { slug: "settings", title: "Settings" },
       { slug: "templates", title: "Templates" },
       { slug: "faq", title: "FAQ" },
     ],

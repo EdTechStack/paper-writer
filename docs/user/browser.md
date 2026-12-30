@@ -30,8 +30,6 @@ In Paper Writer, click **Connect** next to Search. The sheet has three steps for
 
 Leave the folder where Paper Writer made it. A copy in another place works too, but it does not get updates.
 
-Search reads Chromium's helper folder. Paper Writer writes the registration for Search there.
-
 ## Save a paper
 
 Open a paper in the browser and click the Paper Writer icon. The panel opens and saves the paper at once. Press **Undo** if it was the wrong one.

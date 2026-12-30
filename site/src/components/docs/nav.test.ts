@@ -19,7 +19,7 @@ describe("docs nav matches docs/user", () => {
 
   it("keeps the design groups and order", () => {
     expect(docsNav.map((group) => group.label)).toEqual(["Get started", "Writing", "Research", "Share and submit", "Help"]);
-    expect(docsNav[0]!.items.map((item) => item.title)).toEqual(["Getting started", "Creating a project", "Your own shortcuts", "Templates", "FAQ"]);
+    expect(docsNav[0]!.items.map((item) => item.title)).toEqual(["Getting started", "Creating a project", "Your own shortcuts", "Settings", "Templates", "FAQ"]);
     expect(docsNav[4]!.items.map((item) => item.title)).toEqual(["Troubleshooting", "Keyring on Linux", "Report a bug"]);
   });
 

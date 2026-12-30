@@ -69,7 +69,8 @@ Control-click the app and choose **Open**. See [Troubleshooting](troubleshooting
 The app checks after launch and once a day, and **Settings › General** has **Check Now**. When a
 version is ready, click **Restart to Update**. On Linux, the `.deb`, `.rpm` and AppImage update in
 place; for the `.deb` and `.rpm` the system asks for your password. If the package type is unknown or the password prompt is
-not available, the row shows **Download** instead. You can turn the automatic check off.
+not available, the row shows **Download** instead. You can turn the automatic check off. The Typst compiler has its own
+[update](troubleshooting.md#update-the-typst-compiler) on the Mac and on Windows.
 
 **How do I uninstall?**
 Projects always stay in `~/Thesis`. On the Mac, quit the app and drag it to the Trash; delete

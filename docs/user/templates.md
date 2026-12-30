@@ -10,7 +10,7 @@ Open **Templates** in the sidebar to see every installed template. Paper Writer 
 
 ## Pick a template
 
-- In the **New Project** sheet, pick the kind (thesis, paper, report, exposé) and the writing engine. The template list follows your choice.
+- In [**New Project**](new-project.md), say what you are writing and choose Typst or LaTeX. The fourth step shows the templates that fit, each as a whole document you can scroll through.
 - In a project, open **Document Settings** and use **Template** to switch templates or variants. Paper Writer maps the fields by key and lists any values it cannot carry over before you confirm.
 - **Templates** in the sidebar filters by **All**, **Theses** or **Papers**, and by engine: **Any engine**, **Typst** or **LaTeX**.
 

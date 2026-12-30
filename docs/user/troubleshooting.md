@@ -121,10 +121,18 @@ network once.
 - **PDF/A unavailable** — PDF/A needs pdfLaTeX or LuaLaTeX. Switch the compiler for the export or
   export a normal PDF.
 
+## Update the Typst compiler
+
+The Typst compiler is downloaded separately, so on the Mac and on Windows it has its own update. Open **Settings ›
+Account**. If the row **Typst compiler** shows **Update**, click it. Your projects keep their Typst version.
+
+On Linux the compiler is part of the package and is updated together with the app.
+
 ## Letters missing from the fonts
 
 Some letters, for example a Chinese name, are not in the fonts that come with Paper Writer. The
-editor marks them and the problem list says **"3 letters can't be printed with the installed fonts"**.
+editor marks them and the problem list says **"3 letters can't be printed with the installed fonts"**. In Typst projects this needs the compiler
+that came with 0.11.0; [update it](#update-the-typst-compiler) if you installed Typst earlier.
 
 - **Use System Fonts** turns on system fonts for every project and compiles again. The document may
   look different on another computer because other computers have other fonts.
