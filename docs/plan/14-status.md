@@ -28,7 +28,9 @@ papers (`PaperList`, one element per paper); the 16 and 32 px icons are the logo
 The owner's own Search connected on 2026-12-29 with these fixes.
 **Merged with `main` on 2026-12-30** (Issues 11, 12, 13; nine files, both sides kept). The browser section now stands at the top of Issue 13's page
 "Citations & library". Checked after the merge: clippy, 1516 Rust, 1622 UI, 212 extension, 192 site tests, `full.mjs` (Chrome) and `search_owner.py` (Search).
-**Open:** AppImage over its 100 MB limit (see below); Windows: does "Show in Paper Writer" bring the window to the front; Edge by hand; B2 and B3 (another chat).
+**Pull request:** #43, opened 2026-12-30. Windows, Linux and all other checks were green there; two LaTeX log tests of Issue 12 got a path that is full on Windows too,
+and the Mac job was stopped at its 45 minutes with every test passed (no cache was left, and `main`'s own nightly was stopped the same way), so its limit is now 90.
+**Open:** Linux packages over their limits (after the merge: AppImage 101.5 of 100 MB, deb 25.2 and rpm 25.9 of 25 MB), the owner decides; Windows: does "Show in Paper Writer" bring the window to the front; Edge by hand; B2 and B3 (another chat).
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
 AppImage: 86 KiB over its 100 MB limit on 2026-12-29 (run 52551731874, everything else green); zstd level 22 instead of 19 saved only 4 KiB. The owner decides: a higher limit, or save space.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label

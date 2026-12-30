@@ -204,7 +204,9 @@ jobs:
     needs: changes
     if: always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || needs.changes.outputs.rust != 'false')
     runs-on: macos-latest
-    timeout-minutes: 45
+    # Without a cache a slow machine needs more than 45 minutes. A stopped run on
+    # main also saves no cache, so every later run would start without one.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
