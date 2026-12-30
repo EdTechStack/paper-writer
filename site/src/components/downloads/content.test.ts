@@ -36,7 +36,7 @@ describe("downloads specs map product data to rendered strings", () => {
     expect(downloadSpecs().map((s) => s.value)).toEqual([
       "macOS 14, Windows 11 or Linux",
       "Apple silicon, x64 and ARM64",
-      "From 13 MB, updates itself",
+      "From 15 MB, updates itself",
       "MIT or Apache 2.0",
     ]);
   });

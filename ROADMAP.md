@@ -21,17 +21,13 @@ How to edit (the site build checks this format and fails with a clear message):
 title: Coming soon.
 Being built right now, in the open. Follow every step on GitHub.
 
-- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [in progress]
 - **Finishing touches** — Smaller fixes and polish across writing, research and history, found by the first testers. [in progress]
-- **Your own shortcuts and clearer Settings** — Change any shortcut on a picture of your keyboard, and see in Settings what changes all projects or only this one. [in progress]
 
 ## Up next
 title: Faster every day.
 Small things that save time on every page you write.
 
-- **Quote with the citation** — Mark a sentence in a paper and paste it into your text with the correct citation already attached.
 - **Templates for your university** — Ready-made templates for the largest German universities and the biggest publishers, plus a simple way for students and faculties to request their own.
-- **Import from the browser** — A browser extension that sends the paper you are looking at straight into your library.
 - **Your PDFs in your backup** — Keep full PDFs in your GitHub backup with Git LFS, so a new Mac has everything.
 
 ## Exploring
@@ -87,3 +83,8 @@ Every milestone was reviewed screen by screen before it shipped. The full change
 - **Open source and the first Mac release** — The full source under MIT or Apache 2.0, with in-app updates. [shipped]
 - **Windows** — A native Windows 11 app for x64 and Arm. A per-user installer, no admin rights needed. [shipped]
 - **Linux** — AppImage, .deb and .rpm, at home in GNOME and KDE on Wayland and X11. [shipped]
+- **Quote with the citation** — Copy a sentence in a paper and paste it into your text with the correct citation and page already attached. [shipped]
+- **New Project, step by step** — One question at a time, with a sample page that follows every choice: template, font and citation style. [shipped]
+- **Reusable blocks** — Save a paragraph once, insert it into any project from the + menu, and fill its fields with Tab. [shipped]
+- **Your own shortcuts and clearer Settings** — Change any shortcut on a picture of your keyboard, and see in Settings what changes all projects or only this one. [shipped]
+- **Import from the browser** — A browser extension for Chrome and Edge that sends the paper you are looking at straight into your library, with PDF and BibTeX. [shipped]

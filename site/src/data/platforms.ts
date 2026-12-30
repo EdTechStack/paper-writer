@@ -45,7 +45,7 @@ export const platforms: Record<PlatformId, Platform> = {
     status: "Available now",
     requires: "Windows 11",
     runsOn: "x64",
-    downloadMb: 13,
+    downloadMb: 15,
   },
   linux: {
     id: "linux",
@@ -56,7 +56,7 @@ export const platforms: Record<PlatformId, Platform> = {
     status: "Available now",
     requires: "Ubuntu, Debian or Fedora",
     runsOn: "x64 AppImage",
-    downloadMb: 100,
+    downloadMb: 102,
   },
 };
 

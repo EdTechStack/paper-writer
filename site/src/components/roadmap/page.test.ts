@@ -99,11 +99,7 @@ describe("roadmap page model", () => {
   it("maps the real ROADMAP.md into its cards and 5 list sections", () => {
     const roadmap = parseRoadmap(realRoadmap);
     const cards = worksCards(roadmap);
-    expect(cards.map((item) => item.id)).toEqual([
-      "reusable-blocks",
-      "finishing-touches",
-      "your-own-shortcuts-and-clearer-settings",
-    ]);
+    expect(cards.map((item) => item.id)).toEqual(["finishing-touches"]);
     expect(cards.every((item) => item.tag === "in progress")).toBe(true);
 
     const stages = laterStages(roadmap);
@@ -118,7 +114,7 @@ describe("roadmap page model", () => {
     const totals = stages.map((stage) =>
       numberedGroups(stage).reduce((count, group) => count + group.items.length, 0),
     );
-    expect(totals).toEqual([4, 4, 10, 3, 9]);
+    expect(totals).toEqual([2, 4, 10, 3, 14]);
     for (const stage of stages) {
       const numbers = numberedGroups(stage).flatMap((group) => group.items.map((entry) => entry.number));
       expect(numbers).toEqual(numbers.map((_, index) => String(index + 1).padStart(2, "0")));
