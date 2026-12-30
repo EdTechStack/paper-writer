@@ -55,6 +55,11 @@ pub struct VcsStatus {
 #[tauri_specta(event_name = "components://changed")]
 pub struct ComponentsChanged;
 
+/// A block was saved, imported, deleted or restored; UI refetches `blocks_list`.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
+#[tauri_specta(event_name = "blocks://changed")]
+pub struct BlocksChanged;
+
 // ── Issue 2: documents (conventions: `commands::write`) ──────────────────────
 
 /// A file open in the `DocumentStore` changed outside the editor.
@@ -107,6 +112,7 @@ pub struct DocSaved {
 #[derive(Debug, Clone)]
 pub enum WriteEvent {
     Compiled(crate::commands::engine::CompileEvent),
+    ProjectWarnings(crate::commands::engine::ProjectWarningsEvent),
     EngineStatus(crate::commands::engine::EngineStatusEvent),
     PackageProgress(crate::commands::engine::PackageProgressEvent),
     OutlineChanged(crate::commands::outline::OutlineChanged),

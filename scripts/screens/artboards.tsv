@@ -1,6 +1,5 @@
 00A	Launch	HU4-0	HU5-0
 00B	Projects	HUR-0	HUS-0
-00C	New Thesis — Sheet	I0X-0	I0Y-0
 00D	Templates	MON-0	NU9-0
 00E	Project switcher	MOL-0	NJO-0
 00F	Search — ⌘K palette	MOK-0	N9I-0
@@ -34,7 +33,7 @@
 03F	Write — Folder	WVD-0	WVE-0
 03G	Write — Selecting in the preview	XBI-0	XBJ-0
 03H	Write — Paper pane	ZXI-0	ZXJ-0
-03I	Write — Cite from your Library	10CR-0	10CS-0
+03I	Write — Cite from your Library	1ZRC-0	1ZRD-0
 03J	Write — Note opened in the pane	148R-0	148S-0
 03K	Write — Paper pane: choose paper	14LG-0	14LH-0
 03L	Write — Repair banner	1GYK-0	1GYL-0
@@ -54,7 +53,7 @@
 07A	Notes	JRC-0	JRD-0
 07B	Notes — Search results	QBY-0	QNT-0
 07S	States — Notes, highlights & citations	1I2M-0	1I2N-0
-08A	Citations	JXT-0	JXU-0
+08A	Citations	2623-0	2624-0
 08B	Citations — Edit Entry sheet	10P5-0	10P6-0
 08C	Citations — Select mode	158Q-0	158R-0
 09A	Export	K6A-0	K6B-0
@@ -86,6 +85,21 @@ ICON	App Icon — Liquid Glass	Q5F-0	Q5G-0
 17C	Linux — Safe graphics	a34YN	a34YO
 17C-changed	Linux — Safe graphics — Switched on	a34YN	a34YO
 17C-auto	Linux — Safe graphics — Turned on by app	a34YN	a34YO
+18A	Citation style — Picker	a36OF	a36QF
+18B	Citation style — LaTeX	a36OG	a383T
+18C	Citation style — Set by the template	a36OH	a38V7
+18D	Write — Quote pasted	a36OI	a39TQ
+18F	New Project — What are you writing?	a36OK	a3AHI
+18G	New Project — What is it about?	a36OL	a3AOH
+18H	New Project — How do you want to write?	a36OM	a3AT0
+18I	New Project — Which template?	a36ON	a3AVA
+18M	New Project — Which font, which parts?	a3OVA	a3OVB
+18J	New Project — How do you cite?	a36OO	a3B1K
+18K	New Project — Where is it kept?	a36OP	a3B65
+18L	New Project — States: LaTeX still downloading	a36OQ	a3B96
+18L-offline	New Project — States: offline	a36OQ	a3B96
+18L-narrow	New Project — States: narrow 1100 px	a36OQ	a3B96
+18L-style	New Project — States: template sets the style	a36OQ	a3BBR
 20A	Settings — Keyboard shortcuts	a3BEM	a3BEN
 20B	Settings — Keyboard shortcuts, recording	a3CGS	a3CGT
 20C	Settings — Keyboard shortcuts, already used	a3DA5	a3DA6

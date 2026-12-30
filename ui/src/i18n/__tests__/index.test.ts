@@ -1,7 +1,9 @@
 import { about } from "../en/about";
+import { blocks } from "../en/blocks";
 import { common } from "../en/common";
 import { history } from "../en/history";
 import { menu } from "../en/menu";
+import { newProject } from "../en/newProject";
 import { research } from "../en/research";
 import { shell } from "../en/shell";
 import { write } from "../en/write";
@@ -13,7 +15,7 @@ const texts = (entry: Entry): string[] => (typeof entry === "string" ? [entry] :
 describe("i18n catalog", () => {
   it("merges the area catalogs without duplicate keys", () => {
     const seen = new Map<string, string>();
-    for (const [area, catalog] of Object.entries({ common, shell, menu, write, research, history, about })) {
+    for (const [area, catalog] of Object.entries({ common, shell, menu, write, research, history, about, blocks, newProject })) {
       for (const key of Object.keys(catalog)) {
         expect(seen.get(key), `duplicate key ${key} in ${area}`).toBeUndefined();
         seen.set(key, area);

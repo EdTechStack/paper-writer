@@ -333,6 +333,7 @@ export function NoteEditor(props: NoteEditorProps) {
                 <Properties detail={x()} />
                 <NoteBody
                   doc={props.session.doc()}
+                  projectId={pid}
                   variant="note"
                   class={s.body}
                   attribution={attribution() ?? null}

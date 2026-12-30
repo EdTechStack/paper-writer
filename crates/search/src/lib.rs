@@ -57,6 +57,8 @@ mod tests {
             "help.report-bug",
             "help.discussions",
             "app.about",
+            "block.insert",
+            "block.save",
         ] {
             assert!(ACTIONS.iter().any(|a| a.0 == id), "{id}");
         }

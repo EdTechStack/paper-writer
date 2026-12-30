@@ -16,17 +16,12 @@ import { LibrarySections } from "./Library";
 
 /** Mirrors `CitationSettings::default()` (crates/core/src/settings.rs). */
 export const CITATION_DEFAULTS: Required<CitationSettings> = {
-  default_style: "ieee",
+  default_style: null,
+  default_style_user_set: false,
   citekey_pattern: "{author}{year}{shorttitle}",
   autocomplete: true,
   show_cite_keys: true,
 };
-
-export const STYLES = [
-  { value: "ieee", label: "IEEE" },
-  { value: "apa", label: "APA 7th" },
-  { value: "chicago-author-date", label: "Chicago (author-date)" },
-] as const;
 
 /** Patterns offered (tokens `{author}`, `{year}`, `{shorttitle}`; Issue 3 §1.2). */
 export const PATTERNS = ["{author}{year}{shorttitle}", "{author}{year}", "{author}_{year}", "{author}{shorttitle}{year}"];

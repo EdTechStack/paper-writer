@@ -161,6 +161,24 @@ export const commands = {
 	projectsRevealInFinder: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("projects_reveal_in_finder", { id })),
 	/**  Existing Typst folder → adds `thesis.toml` and registers it. */
 	projectsImportFolder: (path: string) => typedError<ProjectSummary, AppError>(__TAURI_INVOKE("projects_import_folder", { path })),
+	/**  What each project kind is, how long it usually is and what it contains. */
+	newProjectKinds: () => typedError<ProjectKindInfo[], AppError>(__TAURI_INVOKE("new_project_kinds")),
+	/**  Engine for a new project (G11): last created project, else onboarding, else Typst. */
+	newProjectDefaultEngine: () => typedError<EngineKind, AppError>(__TAURI_INVOKE("new_project_default_engine")),
+	/**  Name of the folder `projects_create` would make for this title, kind and place. */
+	newProjectFolder: (title: string, kind: ProjectKind, location: string | null) => typedError<string, AppError>(__TAURI_INVOKE("new_project_folder", { title, kind, location })),
+	/**
+	 *  Sample pages for the choices in `params`. Newest request wins; older ones are cancelled.
+	 *  LaTeX answers at once with ready-made pages unless `build` allows a compile of some seconds.
+	 */
+	newProjectPreview: (params: CreateProjectParams, build: boolean) => typedError<NewProjectPreview, AppError>(__TAURI_INVOKE("new_project_preview", { params, build })),
+	/**  Stop the warm preview engine and remove the scratch folder (flow closed). */
+	newProjectPreviewClose: () => typedError<null, AppError>(__TAURI_INVOKE("new_project_preview_close")),
+	/**
+	 *  Font families for New Project (`template_id`, optional `template_variant`) or
+	 *  Document Settings (`project_id`).
+	 */
+	fontsList: (projectId: string | null, templateId: string | null, templateVariant: string | null) => typedError<FontsList, AppError>(__TAURI_INVOKE("fonts_list", { projectId, templateId, templateVariant })),
 	componentsStatus: () => typedError<ComponentsOverview, AppError>(__TAURI_INVOKE("components_status")),
 	/**
 	 *  Resolve what `ids` (e.g. `["typst-engine", "fonts-thesis", "template:uni-ms-thesis"]`,
@@ -189,6 +207,40 @@ export const commands = {
 	templatesImport: (path: string) => typedError<TemplateInfo, AppError>(__TAURI_INVOKE("templates_import", { path })),
 	/**  "Show in Finder" (00D): reveal the installed templates folder. */
 	templatesRevealFolder: () => typedError<null, AppError>(__TAURI_INVOKE("templates_reveal_folder")),
+	/**  Saved blocks plus damaged and newer-schema files, each as an entry. */
+	blocksList: () => typedError<BlockEntry[], AppError>(__TAURI_INVOKE("blocks_list")),
+	/**
+	 *  Field markers in block text for a syntax, with UTF-16 ranges. Math, code
+	 *  and raw text hold no fields; the save sheet asks this rule before it turns
+	 *  words into a field.
+	 */
+	blocksTextMarkers: (syntax: BlockSyntax, text: string) => typedError<BlockMarker[], AppError>(__TAURI_INVOKE("blocks_text_markers", { syntax, text })),
+	/**
+	 *  Check the selection in the open document: complete range, syntax, text,
+	 *  suggested name, needs and fields.
+	 */
+	blocksCheck: (request: BlockCheckRequest) => typedError<BlockCheck, AppError>(__TAURI_INVOKE("blocks_check", { request })),
+	/**
+	 *  Create, edit by id, replace or keep both. Returns `NameTaken` when the name
+	 *  is taken and no clash choice was given.
+	 */
+	blocksSave: (request: BlockSaveRequest) => typedError<BlockSaveOutcome, AppError>(__TAURI_INVOKE("blocks_save", { request })),
+	/**  Move a block file to the Trash. Undo with `blocks_undo_delete`. */
+	blocksDelete: (id: string) => typedError<BlockDeleted, AppError>(__TAURI_INVOKE("blocks_delete", { id })),
+	/**  Restore the file deleted with the matching token, under the same name. */
+	blocksUndoDelete: (token: string) => typedError<Block, AppError>(__TAURI_INVOKE("blocks_undo_delete", { token })),
+	/**
+	 *  Import block files from other folders: good ones are copied, damaged ones
+	 *  reported, newer ones copied untouched.
+	 */
+	blocksImport: (paths: string[]) => typedError<BlockImportItem[], AppError>(__TAURI_INVOKE("blocks_import", { paths })),
+	/**  "Show in Finder": reveal one file of the blocks folder. */
+	blocksReveal: (file: string) => typedError<null, AppError>(__TAURI_INVOKE("blocks_reveal", { file })),
+	/**
+	 *  Render a block for the open target document at the cursor: parts already
+	 *  escaped, fields with defaults, and `Inline` or `OwnLines`.
+	 */
+	blocksRender: (request: BlockRenderRequest) => typedError<BlockRender, AppError>(__TAURI_INVOKE("blocks_render", { request })),
 	/**  Current signed-in account (remembered locally; token in Keychain), if any. */
 	githubAccount: () => typedError<GithubAccount | null, AppError>(__TAURI_INVOKE("github_account")),
 	/**
@@ -273,6 +325,11 @@ export const commands = {
 	engineDocumentInfo: (projectId: string) => typedError<DocumentInfoDto, AppError>(__TAURI_INVOKE("engine_document_info", { projectId })),
 	/**  "Restart compiler" (clears the sticky crash state). */
 	engineRestart: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("engine_restart", { projectId })),
+	/**
+	 *  Missing letters: switch Settings › Editor › "Use system fonts" on, reload the
+	 *  engine with system fonts, and compile again.
+	 */
+	engineUseSystemFonts: (projectId: string) => typedError<Settings, AppError>(__TAURI_INVOKE("engine_use_system_fonts", { projectId })),
 	/**  Font families available to the project (Front Matter "Body font", unknown-font fix). */
 	engineFonts: (projectId: string) => typedError<string[], AppError>(__TAURI_INVOKE("engine_fonts", { projectId })),
 	engineVersions: (projectId: string) => typedError<EngineVersionDto[], AppError>(__TAURI_INVOKE("engine_versions", { projectId })),
@@ -325,6 +382,11 @@ export const commands = {
 	latexRemove: () => typedError<LatexStatus, AppError>(__TAURI_INVOKE("latex_remove")),
 	/**  "Show build log": reveal `<project>/.thesis/build/last.log` in Finder. */
 	latexRevealLog: (projectId: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_reveal_log", { projectId })),
+	/**
+	 *  Install one TeX package for a project (diagnostic quick fix for a missing
+	 *  biblatex style). Emits `engine://package-progress`; leaves files unchanged on failure.
+	 */
+	latexInstallPackage: (projectId: string, packageName: string) => typedError<null, AppError>(__TAURI_INVOKE("latex_install_package", { projectId, packageName })),
 	/**  `None` = not a LaTeX folder that needs setup (the caller falls back to `projects_import_folder`). */
 	adoptDetect: (path: string) => typedError<AdoptDetection | null, AppError>(__TAURI_INVOKE("adopt_detect", { path })),
 	/**  Write `thesis.toml` (+ `.gitignore` if none), start history, import `.bib` entries, register. */
@@ -346,8 +408,11 @@ export const commands = {
 	 */
 	overleafDiscard: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("overleaf_discard", { path })),
 	exportOverview: (projectId: string) => typedError<ExportOverview, AppError>(__TAURI_INVOKE("export_overview", { projectId })),
-	/**  Starts a background export; returns the job id immediately. */
-	exportRun: (projectId: string, options: ExportOptions) => typedError<string, AppError>(__TAURI_INVOKE("export_run", { projectId, options })),
+	/**
+	 *  Starts a background export; returns the job id immediately, or the empty
+	 *  fields that need an answer first (`confirm_empty_fields: true` = Export Anyway).
+	 */
+	exportRun: (projectId: string, options: ExportOptions, confirmEmptyFields: boolean) => typedError<ExportStart, AppError>(__TAURI_INVOKE("export_run", { projectId, options, confirmEmptyFields })),
 	/**  Mark a preset as the project's default. */
 	exportSetDefaultPreset: (projectId: string, presetId: string) => typedError<null, AppError>(__TAURI_INVOKE("export_set_default_preset", { projectId, presetId })),
 	exportReveal: (path: string) => typedError<null, AppError>(__TAURI_INVOKE("export_reveal", { path })),
@@ -418,8 +483,12 @@ export const commands = {
 	libraryExportBibtex: (projectId: string, citekeys: string[]) => typedError<string, AppError>(__TAURI_INVOKE("library_export_bibtex", { projectId, citekeys })),
 	/**  All Papers "Add to project…" (PDFs are cloned, not copied). Returns the number added. */
 	libraryAddToProject: (fromProject: string, citekeys: string[], toProject: string) => typedError<number, AppError>(__TAURI_INVOKE("library_add_to_project", { fromProject, citekeys, toProject })),
+	/**  Add one paper to another project; returns the cite key it has there (added or existing duplicate). */
+	libraryAddToProjectKey: (fromProject: string, citekey: string, toProject: string) => typedError<string, AppError>(__TAURI_INVOKE("library_add_to_project_key", { fromProject, citekey, toProject })),
 	/**  Merge duplicates (`merge` is folded into `keep`; its citations are rewritten). */
 	libraryMerge: (projectId: string, keep: string, merge: string) => typedError<null, AppError>(__TAURI_INVOKE("library_merge", { projectId, keep, merge })),
+	/**  §5: printed label of every PDF page and where the labels come from. */
+	libraryPrintedPages: (projectId: string, citekey: string) => typedError<PrintedPages, AppError>(__TAURI_INVOKE("library_printed_pages", { projectId, citekey })),
 	/**  §8: download one paper's missing PDF (source_url, arXiv or open-access DOI). */
 	libraryDownloadPdf: (projectId: string, citekey: string) => typedError<PaperDetail, AppError>(__TAURI_INVOKE("library_download_pdf", { projectId, citekey })),
 	/**  §8: "Download missing PDFs (12)" — queued in the background, progress on `import://progress`. */
@@ -455,9 +524,31 @@ export const commands = {
 	 *  Returns the number of projects rebuilt.
 	 */
 	libraryRebuildIndex: (projectId: string | null) => typedError<number, AppError>(__TAURI_INVOKE("library_rebuild_index", { projectId })),
+	/**  The one list of citation styles (Issue 11). */
+	citationsStyles: () => typedError<CitationStyle[], AppError>(__TAURI_INVOKE("citations_styles")),
+	/**  Everything the style picker needs for this document (same shape for Typst and LaTeX). */
+	citationsPicker: (projectId: string) => typedError<StylePicker, AppError>(__TAURI_INVOKE("citations_picker", { projectId })),
+	/**
+	 *  What an insertion into `path` needs: syntax, bibliography package, csquotes,
+	 *  style, page wording and main language, from the live document text.
+	 */
+	citationsContext: (projectId: string, path: string) => typedError<CiteContext, AppError>(__TAURI_INVOKE("citations_context", { projectId, path })),
+	/**
+	 *  Change the document's citation style (Issue 11 §2), rewriting recognised
+	 *  page texts in all chapters and returning an undo token.
+	 */
+	citationsSetStyle: (projectId: string, style: string) => typedError<StyleChange, AppError>(__TAURI_INVOKE("citations_set_style", { projectId, style })),
+	/**  Undo a style change on the current text (never overwrites later typing). */
+	citationsUndoStyle: (projectId: string, token: string) => typedError<StyleUndo, AppError>(__TAURI_INVOKE("citations_undo_style", { projectId, token })),
+	/**  Check an own `.csl` file for New Project; nothing is written. */
+	citationsCheckStyleFile: (path: string) => typedError<StyleFile, AppError>(__TAURI_INVOKE("citations_check_style_file", { path })),
+	/**  Add an own `.csl` style file to the project (`styles/<name>.csl`). */
+	citationsAddStyleFile: (projectId: string, path: string) => typedError<StyleFile, AppError>(__TAURI_INVOKE("citations_add_style_file", { projectId, path })),
+	/**  Suggested citation style for a field of study (`None` = no hint). */
+	citationsHint: (field: string) => __TAURI_INVOKE<string | null>("citations_hint", { field }),
 	citationsList: (projectId: string, filter: CitationFilter, search: string | null) => typedError<CitationsPage, AppError>(__TAURI_INVOKE("citations_list", { projectId, filter, search })),
 	/**  Inspector: formatted reference (IEEE/APA via the engine), USED IN, BibTeX. */
-	citationsDetail: (projectId: string, citekey: string, style: CiteStyle) => typedError<CitationDetail, AppError>(__TAURI_INVOKE("citations_detail", { projectId, citekey, style })),
+	citationsDetail: (projectId: string, citekey: string) => typedError<CitationDetail, AppError>(__TAURI_INVOKE("citations_detail", { projectId, citekey })),
 	/**  One-click fixes ("Did you mean …?", Fetch from Crossref, Merge, Add to library). */
 	citationsFix: (projectId: string, citekey: string, fix: CitationFix) => typedError<null, AppError>(__TAURI_INVOKE("citations_fix", { projectId, citekey, fix })),
 	citationsEntryGet: (projectId: string, citekey: string) => typedError<EntryForm, AppError>(__TAURI_INVOKE("citations_entry_get", { projectId, citekey })),
@@ -591,12 +682,14 @@ export const commands = {
 
 /** Events */
 export const events = {
+	blocksChanged: makeEvent<BlocksChanged, BlocksChanged>("blocks://changed"),
 	componentsChanged: makeEvent<ComponentsChanged, ComponentsChanged>("components://changed"),
 	docExternal: makeEvent<DocExternal, DocExternal>("doc://external"),
 	docPatched: makeEvent<DocPatched, DocPatched>("doc://patched"),
 	docSaved: makeEvent<DocSaved, DocSaved>("doc://saved"),
 	engineCompiled: makeEvent<CompileEvent, CompileEvent>("engine://compiled"),
 	enginePackageProgress: makeEvent<PackageProgressEvent, PackageProgressEvent>("engine://package-progress"),
+	engineProjectWarnings: makeEvent<ProjectWarningsEvent, ProjectWarningsEvent>("engine://project-warnings"),
 	engineStatus: makeEvent<EngineStatusEvent, EngineStatusEvent>("engine://status"),
 	exportFinished: makeEvent<ExportFinished, ExportFinished>("export://finished"),
 	exportProgress: makeEvent<ExportProgress, ExportProgress>("export://progress"),
@@ -619,6 +712,7 @@ export const events = {
 	windowOpenPaper: makeEvent<OpenPaperRequest, OpenPaperRequest>("window://open-paper"),
 	windowPreview: makeEvent<PreviewWindowEvent, PreviewWindowEvent>("window://preview"),
 	writeCursor: makeEvent<CursorSyncEvent, CursorSyncEvent>("write://cursor"),
+	writeQuoteCopied: makeEvent<QuoteCopiedEvent, QuoteCopiedEvent>("write://quote-copied"),
 	writeReveal: makeEvent<RevealSourceEvent, RevealSourceEvent>("write://reveal"),
 };
 
@@ -799,7 +893,200 @@ export type BibEntryDto = {
 	file: string,
 };
 
+/**  The citation machinery declared by a LaTeX document (`None` = plain BibTeX). */
+export type BibPackage = "biblatex" | "natbib" | "none";
+
 export type BibTool = "biber" | "bibtex" | "none";
+
+/**  The biblatex style and the TeX package that provides it (`None` = base biblatex). */
+export type BiblatexStyle = {
+	style: string,
+	package: string | null,
+};
+
+/**  One saved block (the contents of `<data>/blocks/<slug>.toml`). */
+export type Block = {
+	id: string,
+	name: string,
+	syntax: BlockSyntax,
+	/**  Free BCP 47 tag (`en`, `de-AT`, …). */
+	language: string,
+	/**  The block text as the reader sees it for plain blocks; source otherwise. */
+	text: string,
+	fields?: BlockField[],
+	created: string,
+	updated: string,
+};
+
+/**
+ *  Result of `blocks_check`. When `complete` is false the selection cuts a
+ *  command, bracket or environment; `range` then is the smallest complete range
+ *  around it and all other fields describe that range.
+ */
+export type BlockCheck = {
+	complete: boolean,
+	/**  UTF-16 range to save (the selection itself when complete). */
+	range: BlockRange,
+	syntax: BlockSyntax,
+	text: string,
+	suggested_name: string,
+	needs: BlockNeeds,
+	/**  Field markers in `text`, in order, without defaults. */
+	fields: BlockField[],
+};
+
+/**  `blocks_check`: a selection in an open document. */
+export type BlockCheckRequest = {
+	project_id: string,
+	/**  Project-relative path of the open document. */
+	file: string,
+	/**  Selection start in UTF-16 code units. */
+	from: number,
+	/**  Selection end in UTF-16 code units. */
+	to: number,
+};
+
+/**  What to do when another block already has the name. */
+export type BlockClash = 
+/**  Overwrite the other block (it keeps its id and creation time). */
+"replace" | 
+/**  Save this block under a free name (`Name (2)`). */
+"keep-both";
+
+/**
+ *  Result of `blocks_delete`: the file went to the Trash and can be restored
+ *  with `blocks_undo_delete(token)`.
+ */
+export type BlockDeleted = {
+	token: string,
+	id: string,
+	name: string,
+	file: string,
+};
+
+/**  The editable contents of a block. */
+export type BlockDraft = {
+	name: string,
+	syntax: BlockSyntax,
+	language: string,
+	text: string,
+	fields?: BlockField[],
+};
+
+/**
+ *  What `blocks_list` returns: blocks and the files that can't be shown as
+ *  blocks, each as its own entry so one bad file never hides the others.
+ */
+export type BlockEntry = { kind: "block"; file: string; block: Block } | 
+/**  Unreadable, too large, a link, a duplicate id, or invalid content. */
+{ kind: "damaged"; file: string; reason: string } | 
+/**  `schema` is newer than [`SCHEMA`]; the file is left alone. */
+{ kind: "newer"; file: string; schema: number; name: string | null };
+
+/**  A field definition: its visible name and an optional starting text. */
+export type BlockField = {
+	name: string,
+	default?: string | null,
+};
+
+export type BlockImportItem = {
+	source: string,
+	outcome: BlockImportOutcome,
+};
+
+/**  Outcome of importing one file. */
+export type BlockImportOutcome = { kind: "imported"; file: string; block: Block } | 
+/**  A block with this id is already here; the existing one stays. */
+{ kind: "duplicate"; existing_file: string; existing_name: string } | 
+/**  Copied untouched and listed as `Newer`. */
+{ kind: "newer"; file: string; schema: number } | 
+/**  Not copied: the file is unreadable or not a block. */
+{ kind: "damaged"; reason: string };
+
+/**  One field marker in block text, with UTF-16 offsets (IPC units). */
+export type BlockMarker = {
+	name: string,
+	from: number,
+	to: number,
+};
+
+/**  What a block needs from the target project. */
+export type BlockNeeds = {
+	/**  Cited paper keys. */
+	citations: string[],
+	/**  Image paths. */
+	images: string[],
+	/**  Label references (`fig:x`, `tab:y`). */
+	labels: string[],
+	/**  Commands or functions the target project has to define. */
+	commands: string[],
+};
+
+/**
+ *  One ready piece of a rendered block. Literal text and `text` of a field are
+ *  already escaped for the target engine.
+ */
+export type BlockPart = { kind: "text"; text: string } | 
+/**
+ *  `name` is trimmed; `default` is the raw starting text; `text` is what to
+ *  insert (`escape(default)`, or the visible `⟦name⟧` marker without one).
+ */
+{ kind: "field"; name: string; default: string | null; text: string };
+
+/**  How a block goes into the target document. */
+export type BlockPlacement = 
+/**  A single paragraph inside the cursor's paragraph: put it at the cursor. */
+"inline" | 
+/**  Several paragraphs, a heading or other block content: blank lines around. */
+"own-lines";
+
+/**  UTF-16 range in an open document (CodeMirror units). */
+export type BlockRange = {
+	from: number,
+	to: number,
+};
+
+/**  Ready text for insertion plus where it goes. */
+export type BlockRender = {
+	placement: BlockPlacement,
+	parts: BlockPart[],
+	/**  All parts joined as literal text (`⟦Name⟧` for fields without default). */
+	text: string,
+};
+
+/**  `blocks_render`: a block and the open target document at the cursor. */
+export type BlockRenderRequest = {
+	block_id: string,
+	project_id: string,
+	/**  Project-relative path of the target document. */
+	file: string,
+	/**  Cursor in the target document, UTF-16 code units. */
+	cursor: number,
+};
+
+/**
+ *  Result of `blocks_save`. `NameTaken` is returned (not an error) when the
+ *  name is taken and `on_clash` was not given.
+ */
+export type BlockSaveOutcome = { kind: "saved"; block: Block; file: string } | { kind: "name-taken"; existing: Block; file: string };
+
+/**  `blocks_save`: create, edit by id, replace or keep both. */
+export type BlockSaveRequest = {
+	draft: BlockDraft,
+	/**  Edit this block in place. `None` creates a new block. */
+	id?: string | null,
+	/**  Required when the name is taken by another block. */
+	on_clash?: BlockClash | null,
+};
+
+/**
+ *  Language of a block's text. Plain blocks work in Typst and LaTeX; the other
+ *  two only in their own engine.
+ */
+export type BlockSyntax = "plain" | "typst" | "latex";
+
+/**  A block was saved, imported, deleted or restored; UI refetches `blocks_list`. */
+export type BlocksChanged = null;
 
 /**  Everything the first paint needs, in one call. */
 export type Bootstrap = {
@@ -934,8 +1221,12 @@ export type CitationCounts = {
 export type CitationDetail = {
 	row: CitationRow,
 	authors: Author[],
-	/**  IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in `style`. */
+	/**  IN YOUR BIBLIOGRAPHY: formatted by the engine (`FormatReferences`) in the document's style. */
 	formatted: StyledRun[],
+	/**  The document's citation style id (`apa`, `chicago-author-date`, `styles/own.csl`). */
+	style: string,
+	/**  Style name shown in the inspector (unknown ids as they are). */
+	style_name: string,
 	/**  USED IN: manuscript places + notes that cite it. */
 	used_in: UsageDto[],
 	notes: NoteRef[],
@@ -969,6 +1260,19 @@ export type CitationIssue = {
 	fix: FixKind | null,
 };
 
+/**  How a style names its sources in the text. */
+export type CitationKind = 
+/**  (Khan, 2018, p. 4) */
+"author-date" | 
+/**  (Khan 4) */
+"author-page" | 
+/**  [1, p. 4] */
+"numeric" | 
+/**  (Hof26) */
+"label" | 
+/**  Footnote ending in 4. */
+"notes";
+
 export type CitationRow = {
 	citekey: string,
 	/**  Order in the compiled bibliography (`[14]`); `None` = "[?]" (unknown key) or uncited. */
@@ -987,14 +1291,29 @@ export type CitationRow = {
 
 /**  Settings › Citations (Issue 3 §10). */
 export type CitationSettings = {
-	/**  CSL style id known to Typst for new projects (`ieee`, `apa`, `chicago-author-date`). */
-	default_style?: string,
+	/**  Style for new projects (Issue 11 G2); `None` = Template default. */
+	default_style?: string | null,
+	/**  The user picked `default_style` themselves (Issue 11): an old stored `ieee` reads as `None` once. */
+	default_style_user_set?: boolean,
 	/**  Cite key pattern; tokens `{author}`, `{year}`, `{shorttitle}` (Issue 3 §1.2). */
 	citekey_pattern?: string,
 	/**  "Citation autocomplete": trigger the library `@` provider while typing. */
 	autocomplete?: boolean,
 	/**  "Show cite key under paper titles" (library, notes, reader). */
 	show_cite_keys?: boolean,
+};
+
+/**  One citation style (see the table in `docs/plan/11-citation-helper.md` §7). */
+export type CitationStyle = {
+	id: string,
+	/**  Name shown in the UI (styles, picker, Document Settings). */
+	name: string,
+	/**  CSL name Typst understands (`None` = Typst cannot do this style). */
+	typst_name?: string | null,
+	/**  biblatex style + TeX package (`None` = LaTeX cannot do this style). */
+	biblatex?: BiblatexStyle | null,
+	kind: CitationKind,
+	page_wording: PageWording,
 };
 
 export type CitationStyleOption = {
@@ -1027,7 +1346,27 @@ export type CiteCandidate = {
 	reading: ReadingState,
 };
 
-export type CiteStyle = "ieee" | "apa";
+/**
+ *  Everything an insertion needs (Issue 11). Read from the live document text
+ *  of the open project, never from a UI cache.
+ */
+export type CiteContext = {
+	/**  Typst or LaTeX, decided by the target file. */
+	syntax: CiteSyntax,
+	/**  LaTeX bibliography package (`None` for Typst or plain BibTeX). */
+	bib_package?: BibPackage | null,
+	/**  csquotes is loaded (LaTeX only). */
+	csquotes: boolean,
+	/**  Current style id of the document (unknown ids are shown as they are). */
+	style: string,
+	/**  Page wording already resolved (biblatex is always `bare`). */
+	page_wording: PageWording,
+	/**  Main document language (`en`, `de`). */
+	language: string,
+};
+
+/**  The engine the target file uses. */
+export type CiteSyntax = "typst" | "latex";
 
 export type CitedChip = {
 	/**  "Ch 3" (or the file name for non-chapter files). */
@@ -1240,6 +1579,18 @@ export type CreateProjectParams = {
 	location: string | null,
 	/**  Bind the repo prepared during onboarding 11F / create one if GitHub is connected. */
 	github: GithubBinding | null,
+	/**  Citation style id from `tw_core::citation`; `None` = template default. */
+	citation_style?: string | null,
+	/**  Body font family; only templates with `[typography]` support it. */
+	body_font?: string | null,
+	/**  Body size in pt; only templates with `[typography]` support it. */
+	body_size?: number | null,
+	/**  Switched-on document part keys (in template order); `None` = template defaults. */
+	parts?: string[] | null,
+	/**  Target page count written to `thesis.toml`. */
+	page_limit?: number | null,
+	/**  Abstract languages in page order; only templates with the abstract `languages` option support it. */
+	abstract_languages?: string[] | null,
 };
 
 /**  Cursor-sync bar geometry (pt, page-relative). */
@@ -1307,6 +1658,10 @@ export type DiagnosticDto = {
 	col: number,
 	/**  First fix = ⌘. / "Fix". */
 	fixes: QuickFix[],
+	/**  Small meta line in the problem list ("王小明 · line 9", "Line 10"); fallback is "path · line N". */
+	meta?: string | null,
+	/**  Quiet note under the action in the problem list. */
+	note?: string | null,
 };
 
 /**  One numbered change (`<tw-change-N>`) and where it ended up. */
@@ -1491,6 +1846,18 @@ export type EditorSettings = {
 	spell_languages?: string[],
 };
 
+/**
+ *  One empty field in the export question. `from`/`to` are UTF-16 offsets in
+ *  `path` (the editor range to select for Go to First Field).
+ */
+export type EmptyField = {
+	name: string,
+	path: string,
+	from: number,
+	to: number,
+	line: number,
+};
+
 export type EngineKind = "typst" | 
 /**
  *  LaTeX (Issue 6). Editable only with an `[engine.latex]` table (app-made projects);
@@ -1602,8 +1969,13 @@ export type ExportOptions = {
 export type ExportOverview = {
 	/**  Sheet title without extension ("When to Retrieve"; click to rename). */
 	title: string,
-	/**  Default file name without extension from the filename pattern (`Thesis_v24`). */
+	/**
+	 *  Default file name without extension from the filename pattern, for an export that
+	 *  saves no milestone (`Thesis`).
+	 */
 	file_stem: string,
+	/**  The same for an export that becomes the next milestone (`Thesis_v25`). */
+	milestone_file_stem: string,
 	presets: ExportPresetDto[],
 	last_exports: ExportRecordDto[],
 	budget: PageBudget,
@@ -1683,6 +2055,12 @@ export type ExportSettings = {
 	default_preset?: string | null,
 	open_after_export?: boolean,
 };
+
+/**
+ *  What `export_run` did: started a background job, or asked about empty fields
+ *  before anything is written. A source bundle never asks.
+ */
+export type ExportStart = { kind: "started"; job_id: string } | { kind: "empty-fields"; fields: EmptyField[] };
 
 export type FieldKind = "text" | "email" | "select" | "date" | 
 /**  Read-only (University for Münster). */
@@ -1772,9 +2150,74 @@ export type FixAction =
 /**  Missing file: let the user pick an existing file to reference instead. */
 { kind: "choose-file"; path: string } | 
 /**  Missing file: create it (`doc_create_file`) and open it. */
-{ kind: "create-file"; path: string };
+{ kind: "create-file"; path: string } | 
+/**  Missing letters: switch Settings › Editor › `use_system_fonts` on and compile again. */
+{ kind: "use-system-fonts" } | 
+/**  pdfLaTeX missing letters: change the project's compiler to LuaLaTeX. */
+{ kind: "switch-to-lua-latex" } | 
+/**  Project warning row: open the file and select this range (UTF-16). */
+{ kind: "select-range"; path: string; from: number; to: number } | 
+/**  Missing TeX package (`biblatex-apa`): install it (with package-progress) and compile again. */
+{ kind: "install-package"; package: string };
 
 export type FixKind = "fetch-crossref" | "fix-key" | "merge" | "add-to-library";
+
+/**  A citation style the template fixes (ACL, IEEE, …). */
+export type FixedStyleFact = {
+	/**  Picker id (`plainnat`, `ieee`, …). */
+	id: string,
+	/**  Plain name ("ACL", "IEEE"). */
+	name: string,
+	kind: CitationKind,
+};
+
+/**  One font family in `fonts_list`. */
+export type FontFamilyInfo = {
+	name: string,
+	/**  In the template's `[typography] body_font` list. */
+	typical: boolean,
+	/**  Shipped with the installed `fonts-thesis` package. */
+	bundled: boolean,
+	/**  Stored in the project's `fonts/` folder. */
+	in_project: boolean,
+	/**  Found in this computer's font folders. */
+	installed: boolean,
+	files: FontFiles,
+	/**  Faces this family does not have: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
+};
+
+/**
+ *  File names of one family's four usual faces (the files in `fonts/` when the
+ *  font lives in the project, else the font folder / system file name).
+ */
+export type FontFiles = {
+	regular: string | null,
+	bold: string | null,
+	italic: string | null,
+	bold_italic: string | null,
+	/**  Face index inside a `.ttc`/`.otc` collection. */
+	regular_index?: number | null,
+	bold_index?: number | null,
+	italic_index?: number | null,
+	bold_italic_index?: number | null,
+};
+
+/**
+ *  `fonts_list`: families, the fixed-font reason (if any), sizes allowed and the
+ *  template facts for New Project.
+ */
+export type FontsList = {
+	families: FontFamilyInfo[],
+	/**  Template's usual families in template order. */
+	typical: string[],
+	/**  `Some` when the template cannot use a chosen font (pdfLaTeX or fixed font). */
+	fixed: string | null,
+	/**  Body sizes in pt (6–24 in 0.5 steps, or 10/11/12 for a standard LaTeX class). */
+	sizes: (number | null)[],
+	/**  Template facts (parts, styles, abstract languages, defaults) when known. */
+	facts: TemplateFacts | null,
+};
 
 export type FormField = {
 	/**  Key in `config` (`title`, `first-assessor`). */
@@ -1874,8 +2317,11 @@ export type GeneralSettings = {
 	safe_graphics_user_set?: boolean,
 	/**  Why Paper Writer turned safe graphics on by itself. */
 	safe_graphics_auto?: SafeGraphicsAuto | null,
-	/**  Settings › New projects › Writing engine (default for new projects). */
-	new_project_engine?: EngineKind,
+	/**
+	 *  Settings › New projects › Writing engine. `None` = not chosen there: the last
+	 *  project's engine, else the onboarding answer.
+	 */
+	new_project_engine?: EngineKind | null,
 	/**  Settings › New projects › Back up to GitHub by default. */
 	new_project_backup?: boolean,
 };
@@ -2491,6 +2937,41 @@ export type NewNote = {
 	link: NoteLinkInput | null,
 };
 
+/**
+ *  `new_project_preview`: every page of the sample document for the current choices. The page
+ *  images are at `twpreview://new-project/<page>.svg?h=<hash>&s=<scale>`.
+ */
+export type NewProjectPreview = {
+	/**  `true` = compiled for these choices; `false` = the template's ready-made pages. */
+	live: boolean,
+	/**  LaTeX needs seconds: these pages stand in (ready-made, or one quick pass), ask again with `build`. */
+	building: boolean,
+	pages: PageInfo[],
+	marks: NewProjectPreviewMark[],
+	/**  Why the pages are ready-made (LaTeX, template/engine missing, failed). */
+	reason?: NewProjectPreviewReason | null,
+	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
+};
+
+/**  A page the preview can name: `title`, `contents`, `chapter` or a part key (`abstract`, `list-of-figures`, …). */
+export type NewProjectPreviewMark = {
+	key: string,
+	/**  0-based page. */
+	page: number,
+};
+
+/**  Why a preview shows the template's ready-made pages instead of live ones. */
+export type NewProjectPreviewReason = 
+/**  LaTeX is not installed, or its pages are still being built. */
+"latex" | 
+/**  The template is not installed yet. */
+"template-missing" | 
+/**  The Typst compiler is not installed yet. */
+"engine-missing" | 
+/**  The live page did not compile. */
+"failed";
+
 export type NoteBucket = "pinned" | "this-week" | "earlier";
 
 /**  One changed note in the 05F list and its rendered-markdown diff. */
@@ -2797,6 +3278,13 @@ export type PageTextDto = {
 	runs: TextRunDto[],
 };
 
+/**  How the app writes a page inside the citation. */
+export type PageWording = 
+/**  "p. 4" / "pp. 4–5" (or "S." in German). */
+"labelled" | 
+/**  "4" / "4–5". */
+"bare";
+
 /**  Rich second line of a palette row (00F). `matches` = char indices in `text` to bold/accent. */
 export type PaletteExtra = 
 /**
@@ -3091,6 +3579,20 @@ export type PerfStats = {
 	engine_running: boolean,
 };
 
+/**  One row of the style picker for a project. */
+export type PickerStyle = {
+	/**  Style id to pass to `citations_set_style` (`apa`, `styles/own.csl`, …). */
+	id: string,
+	/**  Name shown in the picker (CSL title for own files). */
+	name: string,
+	/**  How the style cites in the text. */
+	kind: CitationKind,
+	/**  Is this the document's current style? */
+	current: boolean,
+	/**  The template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
+};
+
 /**
  *  `window://preview`: the project's preview window opened or closed (main window
  *  switches its right pane default to Folder while it is open).
@@ -3108,6 +3610,18 @@ export type PreviewWindowState = {
 	height: number | null,
 	/**  1.0 = 100 %; `None` = fit width. */
 	zoom: number | null,
+};
+
+export type PrintedPageSource = "label" | "text" | "entry" | "pdf";
+
+export type PrintedPages = {
+	/**
+	 *  One label per PDF page; `""` = no printed number on that page (cover sheet,
+	 *  word label). Empty Vec = no printed pages at all (web page, no PDF).
+	 */
+	labels: string[],
+	/**  Which rule produced the labels; `None` when there are no labels. */
+	source: PrintedPageSource | null,
 };
 
 /**  `profile.toml`, filled during onboarding 11B (all fields optional: "I'll do this later"). */
@@ -3142,6 +3656,20 @@ export type ProjectFile = {
 export type ProjectFilter = "all" | "theses" | "papers-reports" | "archive";
 
 export type ProjectKind = "masters-thesis" | "bachelors-thesis" | "phd-dissertation" | "paper" | "seminar-report" | "expose";
+
+/**
+ *  What each project kind is, how long it usually is and what it contains
+ *  (New Project step 1). Data, never a made-up list in the UI.
+ */
+export type ProjectKindInfo = {
+	kind: ProjectKind,
+	/**  Plain name: "Master's thesis". */
+	label: string,
+	/**  Usual length: "60–100 pages". */
+	pages: string,
+	/**  What is inside: "Title page, abstract, chapters, declaration." */
+	contains: string,
+};
 
 export type ProjectList = {
 	projects: ProjectSummary[],
@@ -3203,6 +3731,18 @@ export type ProjectSummary = {
 	read_only: boolean,
 };
 
+/**
+ *  `engine://project-warnings`: warnings from project checks (empty fields),
+ *  separate from compiler diagnostics. Emitted after typing, after a compile
+ *  when it changed, and on `write_open`.
+ */
+export type ProjectWarningsEvent = {
+	project_id: string,
+	/**  Edit generation these warnings were computed for. */
+	seq: number,
+	warnings: DiagnosticDto[],
+};
+
 /**  The project registry changed (create/archive/status/thumbnail). UI refetches `projects_list`. */
 export type ProjectsChanged = null;
 
@@ -3223,6 +3763,27 @@ export type QuickFix = {
 	edits: FileEdit[],
 	/**  Or/and a UI command. */
 	action: FixAction | null,
+};
+
+/**
+ *  `write://quote-copied`: the main window copied a quote in the reader
+ *  (Issue 11 §4). Emitted by the UI so the Notes window knows the source.
+ */
+export type QuoteCopiedEvent = {
+	project_id: string,
+	citekey: string,
+	/**  Normalized quote text; empty for an area highlight. */
+	text: string,
+	/**  Plain text put on the clipboard. */
+	clipboard: string,
+	/**  0-based PDF page. */
+	page: number,
+	last_page: number,
+	area: boolean,
+	highlight_id: string | null,
+	paper_title: string,
+	paper_short: string,
+	source_project_title: string,
 };
 
 export type QuotedHighlight = {
@@ -3630,6 +4191,60 @@ export type StagedLibraryImport = {
 	items: number,
 };
 
+/**  What `citations_set_style` changed (Issue 11 §2). */
+export type StyleChange = {
+	old_style: string,
+	new_style: string,
+	/**  Number of recognised page texts rewritten. */
+	adjusted: number,
+	/**  Page texts that are not one of the recognised forms. */
+	unrecognised: StylePlace[],
+	/**  Token for `citations_undo_style`. */
+	undo_token: string,
+};
+
+/**  A style file added to the project (`styles/<name>.csl`). */
+export type StyleFile = {
+	/**  Style id to pass to `citations_set_style` (`styles/<name>.csl`). */
+	id: string,
+	/**  Name shown in the picker (from the file name). */
+	name: string,
+	/**  Project-relative path (`styles/<name>.csl`). */
+	path: string,
+};
+
+/**
+ *  What the style picker needs for a document: the styles this document can
+ *  use in display order, plus own CSL files (Typst only). Same shape for both engines.
+ */
+export type StylePicker = {
+	styles: PickerStyle[],
+	own_files: StyleFile[],
+	/**  Current style id. */
+	current: string,
+	/**  The template locks the citation style. */
+	set_by_template: boolean,
+};
+
+/**  A page text that could not be rewritten (or restored), for the toast detail list. */
+export type StylePlace = {
+	/**  Project-relative file (`chapters/03-retrieval.typ`). */
+	file: string,
+	/**  Chapter label ("Ch 3") or the file stem. */
+	chapter: string,
+	/**  1-based line of the page text. */
+	line: number,
+	/**  The page text as written. */
+	text: string,
+};
+
+/**  What `citations_undo_style` restored. */
+export type StyleUndo = {
+	restored: number,
+	/**  Places whose text changed after the style change (never overwritten). */
+	failed: StylePlace[],
+};
+
 /**  A run of formatted reference text (Libertinus 15/22; italic venue). */
 export type StyledRun = {
 	text: string,
@@ -3680,6 +4295,27 @@ export type TemplateBadge = {
 	update_available: string | null,
 };
 
+/**  Facts a template + variant gives New Project, read from its `TemplateManifest`. */
+export type TemplateFacts = {
+	engine: EngineKind,
+	kinds: ProjectKind[],
+	parts: TemplatePartFact[],
+	/**  Always-on parts (`toc`, `bibliography`) that ride along when parts are set. */
+	always_parts: string[],
+	/**  Languages the abstract supports (`en`, `de`; empty = no second abstract). */
+	abstract_languages: string[],
+	typical_fonts: string[],
+	default_font: string | null,
+	default_size: number | null,
+	/**  Plain reason when the template fixes its font (pdfLaTeX or fixed font). */
+	fixed_font_reason: string | null,
+	/**  Styles the template prints well, in display order (first = template default). */
+	citation_styles: string[],
+	fixed_style: FixedStyleFact | null,
+	/**  Body sizes the template allows in pt; empty = the template sets its size. */
+	sizes: (number | null)[],
+};
+
 /**  One gallery card (00D) = one template variant. */
 export type TemplateInfo = {
 	id: string,
@@ -3715,6 +4351,20 @@ export type TemplateOption = {
 	name: string,
 	unofficial: boolean,
 	current: boolean,
+};
+
+/**  One `[[front_matter]]` entry of a template (Issue 11 §8, New Project 18M). */
+export type TemplatePartFact = {
+	key: string,
+	/**  Template label ("Abstract", "List of figures", …). */
+	label: string,
+	/**  On by default for a new project. */
+	default: boolean,
+	/**
+	 *  Offered as a switch on the New Project fonts page (generated slots like
+	 *  `toc` and `bibliography` are not switched there).
+	 */
+	toggle: boolean,
 };
 
 export type TexDistributionDto = {
@@ -3798,6 +4448,10 @@ export type Typography = {
 	font_options: string[],
 	size_options: (number | null)[],
 	citation_styles: CitationStyleOption[],
+	/**  Publisher template sets the style (ACL, IEEE); the row is read-only. */
+	set_by_template: boolean,
+	/**  Faces of the chosen font that are missing: `bold`, `italic`, `bold italic`. */
+	missing_faces?: string[],
 };
 
 export type UniversityMatch = {
@@ -3901,6 +4555,10 @@ export type WriteSession = {
 	read_only: boolean,
 	/**  Latest compile result, if the engine already compiled this project. */
 	last_compile: CompileEvent | null,
+	/**  Project warnings (empty fields) for the open document, if computed. */
+	project_warnings?: DiagnosticDto[] | null,
+	/**  Edit generation of `project_warnings`. */
+	project_warnings_seq?: number | null,
 	/**
 	 *  Opaque UI state blob saved with `write_ui_state_set` (tabs, split ratio,
 	 *  per-file cursor/scroll). Stored in `.thesis/ui.json`.

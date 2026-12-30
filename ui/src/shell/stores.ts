@@ -37,6 +37,13 @@ export async function loadBootstrap(): Promise<Bootstrap | null> {
   return r.ok ? r.data : null;
 }
 
+/** Read profile, settings, components and the GitHub account again (the boot copy goes stale). */
+export async function refreshBootstrap(): Promise<Bootstrap | null> {
+  const r = await call(commands.appBootstrap());
+  if (r.ok && r.data) setBootstrap(r.data);
+  return bootstrap();
+}
+
 /**
  * Paint real content before the live commands answer: the previous run's project
  * cards and the last project's sidebar counts, collections and outline.

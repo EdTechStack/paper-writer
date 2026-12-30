@@ -74,6 +74,7 @@ const TABLE: Row[] = [
   { field: "export.open_after_export", page: "export" },
   // Settings › citations
   { field: "citations.default_style", page: "new-projects" },
+  { field: "citations.default_style_user_set", page: "new-projects" },
   { field: "citations.citekey_pattern", page: "citations" },
   { field: "citations.autocomplete", page: "editor" },
   { field: "citations.show_cite_keys", page: "editor" },

@@ -154,6 +154,7 @@ export function AllSet(props: StepProps) {
       templateId: tid,
       templateVariant,
       github: repo ? { remote: repo.clone_url, private: repo.private } : null,
+      source: t("newProject.source.onboarding"),
     });
   };
 

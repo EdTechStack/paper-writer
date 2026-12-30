@@ -93,6 +93,7 @@ export function PaneNote(props: PaneNoteProps) {
               </div>
               <NoteBody
                 doc={session.doc()}
+                projectId={() => props.projectId}
                 variant="card"
                 attribution={attribution() ?? null}
                 placeholder={t("research.writeCiteWithLinkNotesWith")}

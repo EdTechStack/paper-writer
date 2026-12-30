@@ -12,6 +12,7 @@ import { router, registerView } from "~/shell/router";
 import { registerWriteScreens } from "./screens";
 import { installEditorNav } from "./nav";
 import { installPreviewWindowBridge, openPreviewWindow } from "./previewWindow";
+import "~/features/blocks/insertActions";
 import { QuickOpenHost } from "./QuickOpen";
 import { StatesBoard } from "./StatesBoard";
 import { quickOpen } from "./quickOpenModel";

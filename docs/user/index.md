@@ -14,8 +14,10 @@ New here? Start with [Getting started](getting-started.md).
 ## The guide
 
 - [Getting started](getting-started.md) — install, start a project, write and export.
+- [Creating a project](new-project.md) — the seven New Project steps and what can change later.
 - [Your own shortcuts](keyboard-shortcuts.md) — change any shortcut, see it on your keyboard, reset.
 - [Templates](templates.md) — built-in and imported templates for Typst and LaTeX.
+- [Reusable blocks](blocks.md) — save a paragraph once, insert it anywhere, fill its fields with Tab.
 - [Typst basics](typst-basics.md) — the markup you need for a thesis.
 - [LaTeX basics](latex-basics.md) — engines, packages and the LaTeX editor.
 - [Citations](citations.md) — cite with @, keys, `refs.bib` and the Citations view.

@@ -27,8 +27,14 @@ window buttons free); width and height grow together; key outlines and legend at
 the full ⌘ blue while pointing at a key or row (a row shows exactly its keys); the right ⌘ ⌥ ⇧ (Ctrl, Shift on a PC) only get a blue outline; the pointer does nothing while new keys are pressed;
 the filter is the same field as "Search settings".
 
+## Merge with Issues 11 and 12 (2026-12-30)
+Both were merged into `main` first. Beyond the text conflicts: "Insert Block…" and "Save as Block…" are changeable commands (menu bar
+too), ⇧⌘V is a fixed key ("Paste as plain text"), the default citation style on New projects uses Issue 11's picker, and New Project
+takes engine and backup from Settings › New projects. `new_project_engine` is unset until chosen there; until then the last project or
+the onboarding answer decides, as Issue 11 planned.
+
 ## Open
-- Linux tests and pictures, real Windows and Linux keyboards: need CI (or Docker for Linux).
+- Real Windows and Linux keyboards by hand. Tests and pictures of both systems run in CI and were looked at (2026-12-29).
 - US and AZERTY on the Mac: only by tests with their layouts; ABC-QWERTZ was tried for real.
 - When the system can't name the layout, the picture shows US labels; it does not learn from pressed keys yet.
 - Old, not from this issue: `03M` never reaches "Installing…" in its picture, also on `main`.

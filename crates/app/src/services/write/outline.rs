@@ -19,7 +19,7 @@ impl WriteSession {
     pub async fn outline(&self) -> AppResult<OutlineDto> {
         let manifest = self.manifest()?;
         let main_text = self.text_opt(&manifest.engine.main).await.unwrap_or_default();
-        let top_level = doc_tools::top_heading_level(lang_of(&manifest.engine.main), &main_text);
+        let top_level = self.top_heading_level(&manifest, lang_of(&manifest.engine.main), &main_text);
         let mut chapters = Vec::with_capacity(manifest.outline.chapters.len());
         for (i, c) in manifest.outline.chapters.iter().enumerate() {
             chapters.push(self.chapter_dto(c, i, top_level).await);
@@ -84,6 +84,18 @@ impl WriteSession {
             .ok_or_else(|| AppError::not_found("Chapter not found").with_detail(file.to_string()))
     }
 
+    /// Top heading level: the template's `top_heading_level` (one-page Typst
+    /// documents use sections), else the document's own class/heading rule.
+    fn top_heading_level(&self, manifest: &Manifest, lang: doc_tools::Lang, main_text: &str) -> u8 {
+        if lang == doc_tools::Lang::Typst
+            && let Some(level) = templates::registry::manifest(self.components.components_dir(), &manifest.template.id)
+                .and_then(|(t, _)| t.top_heading_level)
+        {
+            return level.max(1);
+        }
+        doc_tools::top_heading_level(lang, main_text)
+    }
+
     /// Include command for a project with no chapters yet: the template's
     /// `[latex] include` (`input` for article templates, `include` for theses).
     fn template_include_style(&self, manifest: &Manifest, lang: doc_tools::Lang) -> doc_tools::IncludeKind {
@@ -117,7 +129,7 @@ impl WriteSession {
         let n = manifest.outline.chapters.len() + 1;
         let lang = lang_of(&manifest.engine.main);
         let main_text = self.text_opt(&manifest.engine.main).await.unwrap_or_default();
-        let top_level = doc_tools::top_heading_level(lang, &main_text);
+        let top_level = self.top_heading_level(&manifest, lang, &main_text);
         let mut file = format!("chapters/{n:02}-{slug}.{}", lang.extension());
         let mut k = 2;
         while self.abs(&file).exists() {
@@ -135,7 +147,9 @@ impl WriteSession {
         }
         let label = slug.chars().take(24).collect::<String>().trim_end_matches('-').to_string();
         let content = match lang {
-            doc_tools::Lang::Typst => format!("{preamble}= {title} <ch:{label}>\n\n"),
+            doc_tools::Lang::Typst => {
+                format!("{preamble}{} {title} <ch:{label}>\n\n", "=".repeat(top_level as usize))
+            }
             doc_tools::Lang::Latex if top_level == 2 => {
                 format!("\\section{{{}}}\\label{{sec:{label}}}\n\n", doc_tools::escape_text(lang, title))
             }
@@ -175,9 +189,11 @@ impl WriteSession {
         let manifest = self.manifest()?;
         Self::chapter_index(&manifest, file)?;
         let lang = lang_of(file);
-        // 1. Heading (AST edit, keeps the label).
+        let main_text = self.text_opt(&manifest.engine.main).await.unwrap_or_default();
+        let top_level = self.top_heading_level(&manifest, lang, &main_text);
+        // 1. Heading at the document's top level (AST edit, keeps the label).
         let (text, _) = self.text(file).await?;
-        let edits = doc_tools::rename_first_heading(lang, &text, title);
+        let edits = doc_tools::rename_first_heading(lang, &text, title, top_level);
         if !edits.is_empty() {
             self.apply_edits(file, edits, EditOrigin::Outline).await?;
         }

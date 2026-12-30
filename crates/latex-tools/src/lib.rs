@@ -10,11 +10,13 @@ mod analysis;
 pub mod detect;
 pub mod ide;
 pub mod parts;
+mod placeholders;
 pub mod preamble;
 mod syntax;
 pub mod text;
 pub mod token;
 
+pub use placeholders::{FIELD_NAME_MAX, Placeholder, decode_marker_name, marker_allowed, placeholders};
 pub use text::{escape_text, plain_text, plain_to_tex, tex_to_plain};
 pub use token::{NodeKind, SyntaxNode, SyntaxTree, Token, TokenKind, parse, tokenize};
 
@@ -64,6 +66,9 @@ pub struct Citation {
     pub line: u32,
     /// Command name without backslash (`autocite`, `citep*`, `cite`).
     pub command: String,
+    /// Byte range of the page text (the postnote optional argument, trimmed);
+    /// `None` when the command has no optional argument.
+    pub page_range: Option<Range<usize>>,
 }
 
 /// `\ref`, `\eqref`, `\autoref`, `\cref`/`\Cref`, `\pageref` (one per key).

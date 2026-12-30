@@ -32,6 +32,8 @@ pub struct ParsedLog {
     pub fatal: bool,
     /// `.sty`/`.cls` files TeX could not find (`siunitx.sty`).
     pub missing_files: Vec<String>,
+    /// biblatex styles TeX could not find (`apa` in `Style 'apa' not found`).
+    pub missing_styles: Vec<String>,
 }
 
 impl ParsedLog {
@@ -124,6 +126,9 @@ pub fn parse(log: &str) -> ParsedLog {
             if let Some(missing) = missing_file_in(&message) {
                 push_unique(&mut out.missing_files, missing);
             }
+            if let Some(style) = missing_style_in(&message) {
+                push_unique(&mut out.missing_styles, style);
+            }
             pending = Some(Pending { file: current_file.clone(), line: line_no, message, detail });
             continue;
         }
@@ -155,6 +160,12 @@ pub fn parse(log: &str) -> ParsedLog {
             }
             if let Some(missing) = missing_file_in(&message) {
                 push_unique(&mut out.missing_files, missing);
+            }
+            if let Some(style) = missing_style_in(&message) {
+                if out.missing_styles.contains(&style) {
+                    continue;
+                }
+                push_unique(&mut out.missing_styles, style);
             }
             let file = Some(file);
             let key = dedup_key(&file, Some(line_no), &message);
@@ -263,7 +274,103 @@ pub fn parse(log: &str) -> ParsedLog {
         }
     }
     finish(&mut pending, &mut out, &mut seen);
+    merge_missing_letters(&mut out);
     out
+}
+
+/// Merge every "Missing character" line and pdfLaTeX "Unicode character … not
+/// set up" error into one warning (Issue 12 §4), like the Typst engine does.
+fn merge_missing_letters(out: &mut ParsedLog) {
+    let mut count: u32 = 0;
+    let mut letters: Vec<char> = Vec::new();
+    let mut first: Option<(Option<String>, Option<u32>)> = None;
+    let mut pdftex = false;
+    let mut detail = Vec::new();
+    let mut kept = Vec::with_capacity(out.diagnostics.len());
+    for d in out.diagnostics.drain(..) {
+        if let Some((c, is_pdftex)) = missing_letter_in(&d.message) {
+            // Spaces, control characters and joiners are not letters.
+            if c.is_whitespace() || c.is_control() || is_joiner(c) {
+                continue;
+            }
+            pdftex |= is_pdftex;
+            count += 1;
+            if letters.len() < 11 && !letters.contains(&c) {
+                letters.push(c);
+            }
+            if first.is_none() {
+                first = Some((d.file.clone(), d.line));
+            }
+            if detail.len() < 4 && !detail.contains(&d.message) {
+                detail.push(d.message.clone());
+            }
+            continue;
+        }
+        kept.push(d);
+    }
+    out.diagnostics = kept;
+    if count > 0 {
+        let more = letters.len() > 10;
+        let list: String = letters.iter().take(10).collect();
+        let list = if more { format!("{list}…") } else { list };
+        let word = if count == 1 { "letter" } else { "letters" };
+        let prefix = if pdftex { "Missing letters (pdfLaTeX)" } else { "Missing letters" };
+        let (file, line) = first.unwrap_or((None, None));
+        out.diagnostics.push(LogDiagnostic {
+            severity: Severity::Warning,
+            file,
+            line,
+            message: format!("{prefix}: {count} {word} ({list})"),
+            detail,
+            layout: false,
+        });
+    }
+    // A pdfLaTeX "Unicode character not set up" error becomes this warning; it
+    // is fatal only when another real error remains.
+    out.fatal = out.errors() > 0;
+}
+
+/// The missing letter in a LuaTeX `Missing character: There is no 王 in font …`
+/// line or a pdfLaTeX `Unicode character 王 (U+738B) not set up …` error.
+/// Returns `(letter, is_pdftex)`.
+fn missing_letter_in(message: &str) -> Option<(char, bool)> {
+    if message.starts_with("Missing character:") {
+        let rest = message.strip_prefix("Missing character: There is no ")?;
+        let end = rest.find(" in font").unwrap_or(rest.len());
+        let text = rest[..end].trim();
+        // TikZ sets stray characters in `nullfont`, and pdfTeX writes bytes as
+        // `^^e4`: neither names a letter of the document.
+        if text.starts_with("^^") || rest[end..].contains("font nullfont") {
+            return None;
+        }
+        let c = text.chars().next()?;
+        return Some((c, false));
+    }
+    if message.contains("Unicode character")
+        && (message.contains("not set up for use with LaTeX")
+            || message.contains("LaTeX Error")
+            || message.contains("inputenc"))
+    {
+        let at = message.find("Unicode character ")? + "Unicode character ".len();
+        let rest = &message[at..];
+        let end = rest.find(" (U+").unwrap_or(rest.len());
+        let c = rest[..end].trim().chars().next()?;
+        return Some((c, true));
+    }
+    None
+}
+
+/// The letters listed in a merged "Missing letters: 3 letters (王小明)" warning.
+pub fn missing_letters(message: &str) -> Option<&str> {
+    if !message.starts_with("Missing letters") {
+        return None;
+    }
+    let (_, list) = message.strip_suffix(')')?.rsplit_once(" (")?;
+    Some(list.trim_end_matches('…'))
+}
+
+fn is_joiner(c: char) -> bool {
+    matches!(c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}')
 }
 
 fn finish(pending: &mut Option<Pending>, out: &mut ParsedLog, seen: &mut Vec<(Option<String>, Option<u32>, String)>) {
@@ -293,18 +400,35 @@ fn dedup_key(_file: &Option<String>, line: Option<u32>, message: &str) -> String
     format!("{}:{m}", line.unwrap_or(0))
 }
 
-/// `(./chapters/01.tex` → `chapters/01.tex`.
+/// `(./chapters/01.tex` → `chapters/01.tex`; an absolute `.tex` path (LuaLaTeX
+/// opens included files through `TEXINPUTS`, e.g. the shadow tree) is kept
+/// absolute and mapped back by the host. System `.cls`/`.sty` files are ignored
+/// so they never steal the location of document diagnostics.
 fn opened_file(line: &str) -> Option<String> {
-    let mut rest = line;
-    while let Some(at) = rest.find("(./") {
-        let start = at + 3;
-        let tail = &rest[start..];
-        let end = tail.find(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '[').unwrap_or(tail.len());
+    let mut from = 0usize;
+    while let Some(rel) = line[from..].find('(') {
+        let at = from + rel;
+        let mut start = at + 1;
+        let quoted = line[start..].starts_with('"');
+        if quoted {
+            start += 1;
+        }
+        let tail = &line[start..];
+        let end = if quoted {
+            tail.find('"').unwrap_or(tail.len())
+        } else {
+            tail.find(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == '[').unwrap_or(tail.len())
+        };
         let path = &tail[..end];
-        if path.ends_with(".tex") || path.ends_with(".sty") || path.ends_with(".cls") {
+        let is_tex = path.ends_with(".tex");
+        let project = path.starts_with("./") || (std::path::Path::new(path).is_absolute() && is_tex);
+        if project && (is_tex || path.ends_with(".sty") || path.ends_with(".cls")) {
             return Some(clean_path(path));
         }
-        rest = &rest[start..];
+        from = at + 1;
+        if from >= line.len() {
+            break;
+        }
     }
     None
 }
@@ -398,6 +522,14 @@ fn missing_file_in(message: &str) -> Option<String> {
     };
     let file = message[start..end].trim();
     (file.ends_with(".sty") || file.ends_with(".cls")).then(|| file.to_string())
+}
+
+/// `Package biblatex Error: Style 'apa' not found.` → `apa`.
+fn missing_style_in(message: &str) -> Option<String> {
+    let rest = message.split("Package biblatex Error: Style '").nth(1)?;
+    let end = rest.find('\'')?;
+    let style = &rest[..end];
+    rest[end..].contains("not found").then(|| style.trim().to_string())
 }
 
 fn package_warning(line: &str) -> Option<(&str, &str)> {
@@ -678,6 +810,78 @@ mod tests {
     fn epstopdf_shell_escape_notice_is_not_a_warning() {
         let p = parse("Package epstopdf Warning: Shell escape feature is not enabled.\n");
         assert!(p.diagnostics.is_empty(), "{:?}", p.diagnostics);
+    }
+
+    #[test]
+    fn missing_characters_merge_into_one_warning() {
+        let log = "Missing character: There is no 王 (U+738B) in font Libertinus Serif!\n\
+                   Missing character: There is no 王 in font Libertinus Serif!\n\
+                   Missing character: There is no 小 in font Libertinus Serif!\n\
+                   Missing character: There is no 　 in font Libertinus Serif!\n";
+        let p = parse(log);
+        assert!(!p.fatal);
+        let missing: Vec<_> = p.diagnostics.iter().filter(|d| d.message.starts_with("Missing letters")).collect();
+        assert_eq!(missing.len(), 1, "{:?}", p.diagnostics);
+        let d = missing[0];
+        assert_eq!(d.severity, Severity::Warning);
+        assert_eq!(d.message, "Missing letters: 3 letters (王小)");
+        assert_eq!(d.detail.len(), 3, "the distinct raw lines stay in Details");
+    }
+
+    #[test]
+    fn absolute_opened_files_are_tracked_for_missing_characters() {
+        let log = "This is LuaHBTeX\n\
+                   (/tmp/proj/.thesis/build/src/chapters/one.tex)\n\
+                   Missing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n";
+        let p = parse(log);
+        let w = p.diagnostics.iter().find(|d| d.message.starts_with("Missing letters")).expect("warning");
+        assert_eq!(w.file.as_deref(), Some("/tmp/proj/.thesis/build/src/chapters/one.tex"));
+        // System class files are absolute too and must not steal the location.
+        let log = "(./main.tex\n\
+                   (/usr/share/texlive/article.cls\n\
+                   Missing character: There is no 王 (U+738B) in font [lmroman10-regular]!\n";
+        let p = parse(log);
+        let w = p.diagnostics.iter().find(|d| d.message.starts_with("Missing letters")).expect("warning");
+        assert_eq!(w.file.as_deref(), Some("main.tex"));
+    }
+
+    #[test]
+    fn nullfont_and_byte_notation_are_not_missing_letters() {
+        let p = parse(
+            "Missing character: There is no ; in font nullfont!\nMissing character: There is no ^^e4 in font cmr10!\n",
+        );
+        assert!(p.diagnostics.iter().all(|d| !d.message.starts_with("Missing letters")), "{:?}", p.diagnostics);
+        assert_eq!(p.diagnostics.len(), 2);
+    }
+
+    #[test]
+    fn pdflatex_unicode_character_error_becomes_a_missing_letters_warning() {
+        let log =
+            "./main.tex:12: Package inputenc Error: Unicode character 王 (U+738B) not set up for use with LaTeX.\n";
+        let p = parse(log);
+        assert!(!p.fatal, "the inputenc error is a warning, not a dead build");
+        assert_eq!(p.errors(), 0);
+        let d = &p.diagnostics[0];
+        assert_eq!(d.severity, Severity::Warning);
+        assert_eq!(d.message, "Missing letters (pdfLaTeX): 1 letter (王)");
+        assert_eq!(d.file.as_deref(), Some("main.tex"));
+        assert_eq!(d.line, Some(12));
+
+        // Newer pdfLaTeX splits the sentence over two lines (file:line form):
+        let split = "/tmp/x/main.tex:12: LaTeX Error: Unicode character 王 (U+738B)\n               not set up for use with LaTeX.\n/demo/main.tex:12: LaTeX Error: Unicode character 小 (U+5C0F)\n               not set up for use with LaTeX.\n";
+        let p = parse(split);
+        assert!(!p.fatal, "split form is still only a warning");
+        assert_eq!(p.errors(), 0);
+        assert_eq!(p.diagnostics.len(), 1);
+        assert_eq!(p.diagnostics[0].message, "Missing letters (pdfLaTeX): 2 letters (王小)");
+        assert_eq!(p.diagnostics[0].line, Some(12));
+    }
+
+    #[test]
+    fn missing_biblatex_style_is_parsed_once() {
+        let log = "(./main.tex:1: Package biblatex Error: Style 'apa' not found.\n(./main.tex:2: Package biblatex Error: Style 'apa' not found.\n";
+        let p = parse(log);
+        assert_eq!(p.missing_styles, ["apa"]);
     }
 
     #[test]

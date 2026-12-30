@@ -224,15 +224,22 @@ export function pickPreset(
 export const DEFAULT_PATTERN = "{short}_v{version}{-preset}";
 
 /**
- * File name a preset would produce (09A footer "Saves Thesis_v24.pdf").
- * `file_stem` is the default preset's name; for other presets the
+ * The pattern's name for an export: only one that saves a milestone carries the version number.
+ */
+export function defaultStem(o: Pick<ExportOverview, "file_stem" | "milestone_file_stem">, milestone: boolean): string {
+  return milestone ? o.milestone_file_stem : o.file_stem;
+}
+
+/**
+ * File name a preset would produce (09A footer "Saves Thesis.pdf").
+ * `stem` (`defaultStem`) is the default preset's name; for other presets the
  * `{-preset}` token adds "-<id>" (exact when the pattern ends with it, as the
  * default pattern does; otherwise the backend's name may differ slightly).
  */
-export function presetFileName(o: Pick<ExportOverview, "file_stem">, preset: ExportPresetDto, pattern: string): string {
+export function presetFileName(stem: string, preset: ExportPresetDto, pattern: string): string {
   const ext = formatExt(preset.format);
-  if (preset.is_default || !pattern.trimEnd().endsWith("{-preset}")) return `${o.file_stem}${ext}`;
-  return `${o.file_stem}-${slugPart(preset.id)}${ext}`;
+  if (preset.is_default || !pattern.trimEnd().endsWith("{-preset}")) return `${stem}${ext}`;
+  return `${stem}-${slugPart(preset.id)}${ext}`;
 }
 
 /** "Export PDF" / "Export ZIP". */
@@ -276,7 +283,7 @@ export type SheetState = {
   format: ExportFormat;
   /** Title field without extension. */
   fileName: string;
-  /** Pattern default (`ExportOverview.file_stem`). */
+  /** Pattern default (`defaultStem()`). */
   defaultStem: string;
   /** `null` = settings/default folder. */
   folder: string | null;
@@ -297,11 +304,12 @@ export function initialSheetState(
   preset: ExportPresetDto | undefined,
 ): SheetState {
   const blocked = preset?.format === "pdf-a" && o.pdfa_blocked;
+  const stem = defaultStem(o, o.milestones_available);
   return {
     presetId: preset?.id ?? "",
     format: blocked ? "pdf" : (preset?.format ?? "pdf"),
-    fileName: o.file_stem,
-    defaultStem: o.file_stem,
+    fileName: stem,
+    defaultStem: stem,
     folder: null,
     embedFonts: true,
     bookmarks: true,

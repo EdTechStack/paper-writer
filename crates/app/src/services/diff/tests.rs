@@ -102,6 +102,22 @@ fn compare_stats_files_and_overlays() {
 }
 
 #[test]
+fn diff_plan_reads_the_projects_own_font_folder() {
+    let d = demo();
+    let root = d.thesis_root.clone();
+    let base = commit_all(&root, "before fonts");
+    std::fs::create_dir_all(root.join("fonts")).unwrap();
+    std::fs::write(root.join("fonts/TW-Test.ttf"), b"placeholder").unwrap();
+    let p = plan(&root, d.thesis, &base.to_string(), "now", None, &d.state.components, "diff").unwrap();
+    let prepared = p.prepared.expect("diff plan prepared");
+    assert!(
+        prepared.open.font_dirs.iter().any(|dir| dir == &root.join("fonts")),
+        "comparison missed the project fonts folder: {:?}",
+        prepared.open.font_dirs
+    );
+}
+
+#[test]
 fn location_labels() {
     use engine_host::protocol::HeadingInfo;
     let h = |level, number: Option<&str>, page| HeadingInfo {
@@ -207,7 +223,7 @@ async fn rendered_diff_of_the_demo_thesis() {
         bin,
         root.clone(),
         components,
-        d.state.components.font_dirs(),
+        crate::services::fonts::project_font_dirs(&d.state.components, &root),
         overlays,
         ReviewExport { out: out.clone(), standard: None, pages: None, inputs, ident: Some(d.thesis.to_string()) },
     )

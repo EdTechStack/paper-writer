@@ -56,12 +56,25 @@ impl Settings {
         if !self.editor.live_preview_user_set {
             self.editor.live_preview = LivePreview::Keystroke;
         }
+        // Issue 11: the old default "ieee" never had an effect. Read it once as
+        // "Template default" (`None`); any other stored choice is kept.
+        if !self.citations.default_style_user_set {
+            if self.citations.default_style.as_deref() == Some("ieee") {
+                self.citations.default_style = None;
+            }
+            if self.citations.default_style.is_some() {
+                self.citations.default_style_user_set = true;
+            }
+        }
     }
 
     /// Before saving a copy edited by the UI: remember that the user chose Live preview.
     pub fn note_user_change(&mut self, previous: &Settings) {
         if self.editor.live_preview != previous.editor.live_preview {
             self.editor.live_preview_user_set = true;
+        }
+        if self.citations.default_style != previous.citations.default_style {
+            self.citations.default_style_user_set = true;
         }
         // Board 17C: once the student flips safe graphics, their choice wins
         // over automatic detection; the automatic reason is cleared. A state
@@ -99,8 +112,9 @@ pub struct GeneralSettings {
     pub safe_graphics_user_set: bool,
     /// Why Paper Writer turned safe graphics on by itself.
     pub safe_graphics_auto: Option<SafeGraphicsAuto>,
-    /// Settings › New projects › Writing engine (default for new projects).
-    pub new_project_engine: EngineKind,
+    /// Settings › New projects › Writing engine. `None` = not chosen there: the last
+    /// project's engine, else the onboarding answer.
+    pub new_project_engine: Option<EngineKind>,
     /// Settings › New projects › Back up to GitHub by default.
     pub new_project_backup: bool,
 }
@@ -171,7 +185,7 @@ impl Default for GeneralSettings {
             safe_graphics_mode: false,
             safe_graphics_user_set: false,
             safe_graphics_auto: None,
-            new_project_engine: EngineKind::Typst,
+            new_project_engine: None,
             new_project_backup: true,
         }
     }
@@ -262,8 +276,10 @@ impl Default for ExportSettings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(default)]
 pub struct CitationSettings {
-    /// CSL style id known to Typst for new projects (`ieee`, `apa`, `chicago-author-date`).
-    pub default_style: String,
+    /// Style for new projects (Issue 11 G2); `None` = Template default.
+    pub default_style: Option<String>,
+    /// The user picked `default_style` themselves (Issue 11): an old stored `ieee` reads as `None` once.
+    pub default_style_user_set: bool,
     /// Cite key pattern; tokens `{author}`, `{year}`, `{shorttitle}` (Issue 3 §1.2).
     pub citekey_pattern: String,
     /// "Citation autocomplete": trigger the library `@` provider while typing.
@@ -275,7 +291,8 @@ pub struct CitationSettings {
 impl Default for CitationSettings {
     fn default() -> Self {
         Self {
-            default_style: "ieee".into(),
+            default_style: None,
+            default_style_user_set: false,
             citekey_pattern: "{author}{year}{shorttitle}".into(),
             autocomplete: true,
             show_cite_keys: true,
@@ -710,6 +727,31 @@ mod live_preview_tests {
 }
 
 #[cfg(test)]
+mod citation_default_tests {
+    use super::*;
+
+    #[test]
+    fn old_ieee_default_becomes_template_default_once() {
+        let mut old: Settings = toml::from_str("[citations]\ndefault_style = \"ieee\"\n").unwrap();
+        old.migrate();
+        assert_eq!(old.citations.default_style, None);
+        let mut other: Settings = toml::from_str("[citations]\ndefault_style = \"apa\"\n").unwrap();
+        other.migrate();
+        assert_eq!(other.citations.default_style.as_deref(), Some("apa"));
+        // An explicit IEEE choice made after the migration stays.
+        let prev = Settings::default();
+        let mut next = prev.clone();
+        next.citations.default_style = Some("ieee".into());
+        next.note_user_change(&prev);
+        let text = toml::to_string(&next).unwrap();
+        let mut back: Settings = toml::from_str(&text).unwrap();
+        back.migrate();
+        assert_eq!(back.citations.default_style.as_deref(), Some("ieee"));
+        assert_eq!(Settings::default().citations.default_style, None);
+    }
+}
+
+#[cfg(test)]
 mod updater_tests {
     use super::*;
 
@@ -821,22 +863,22 @@ mod new_project_defaults_tests {
     #[test]
     fn old_files_keep_todays_new_project_defaults() {
         let old: Settings = toml::from_str("[general]\nshow_launch_quote = false\n").unwrap();
-        assert_eq!(old.general.new_project_engine, EngineKind::Typst);
+        assert_eq!(old.general.new_project_engine, None);
         assert!(old.general.new_project_backup);
-        assert_eq!(Settings::default().general.new_project_engine, EngineKind::Typst);
+        assert_eq!(Settings::default().general.new_project_engine, None);
         assert!(Settings::default().general.new_project_backup);
     }
 
     #[test]
     fn new_project_defaults_round_trip() {
         let mut s = Settings::default();
-        s.general.new_project_engine = EngineKind::Latex;
+        s.general.new_project_engine = Some(EngineKind::Latex);
         s.general.new_project_backup = false;
         let text = toml::to_string(&s).unwrap();
         assert!(text.contains("new_project_engine = \"latex\""), "{text}");
         assert!(text.contains("new_project_backup = false"), "{text}");
         let back: Settings = toml::from_str(&text).unwrap();
-        assert_eq!(back.general.new_project_engine, EngineKind::Latex);
+        assert_eq!(back.general.new_project_engine, Some(EngineKind::Latex));
         assert!(!back.general.new_project_backup);
     }
 }

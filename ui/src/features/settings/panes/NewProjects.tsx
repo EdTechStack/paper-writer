@@ -2,19 +2,23 @@
  * Settings › New projects (Issue 13 §4, board 20H): the six starting answers
  * for a new project. "Existing projects don’t change." Values live where
  * settings-core says: folder, engine and backup in `settings.toml`, writing
- * language in `profile.toml`, citation style in `settings.toml [citations]`,
+ * language in `profile.toml`, citation style in `settings.toml [citations]`
+ * (Issue 11: null = the template's own style). The engine follows the last
+ * project or the onboarding answer until it is chosen here.
  * Typst version = the bundled default from the Rust bootstrap (read-only).
  */
-import { createResource, createSignal, Show } from "solid-js";
+import { createResource, createSignal, onMount, Show } from "solid-js";
 import { Button, SegmentedControl, Select, Toggle } from "~/components";
-import { inTauri, type EngineKind, type Profile, type WritingLanguage } from "~/ipc/client";
+import { call, commands, inTauri, type EngineKind, type Profile, type WritingLanguage } from "~/ipc/client";
 import { cloudService, defaultFolder } from "~/lib/paths";
 import { bootstrap } from "~/shell/stores";
 import { SRow, SSection } from "../SettingsSearch";
 import { errorText, patchGeneral, profileDoc, settingsDoc, updateProfile, updateSettings } from "../store";
-import { patchCitations, STYLES } from "./Citations";
 import { pickFolder, tildify } from "./General";
 import { t } from "~/i18n";
+import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
+import { openCitationStyleSheet } from "~/features/citations/styles/request";
+import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
 import s from "../SettingsPanel.module.css";
 
 async function homeDir(): Promise<string | undefined> {
@@ -32,13 +36,22 @@ export function NewProjectsPane() {
     setError(key, null);
     return updateSettings(patchGeneral(patch), (e) => setError(key, errorText(e)));
   };
-  const changeCitations = (key: string, patch: Parameters<typeof patchCitations>[0]) => {
-    setError(key, null);
-    return updateSettings(patchCitations(patch), (e) => setError(key, errorText(e)));
-  };
   const changeProfile = (key: string, patch: Partial<Profile>) => {
     setError(key, null);
     return updateProfile((p) => ({ ...p, ...patch }), (e) => setError(key, errorText(e)));
+  };
+
+  // What New Project starts with while nothing is chosen here.
+  const [startEngine] = createResource(async () => {
+    const r = await call(commands.newProjectDefaultEngine());
+    return r.ok ? r.data : undefined;
+  });
+  onMount(() => void loadStyleTable());
+  const defaultStyle = () => settingsDoc().citations?.default_style ?? null;
+  const styleName = () => {
+    const id = defaultStyle();
+    if (!id) return t("citations.picker.templateDefault");
+    return styleTable().find((x) => x.id === id)?.name ?? id;
   };
 
   const location = () => {
@@ -103,7 +116,7 @@ export function NewProjectsPane() {
           <SegmentedControl<EngineKind>
             variant="settings"
             label={t("shell.settings.newProjects.engine")}
-            value={general().new_project_engine ?? "typst"}
+            value={general().new_project_engine ?? startEngine() ?? "typst"}
             onChange={(v) => void changeGeneral("engine", { new_project_engine: v })}
             options={[
               { value: "typst", label: "Typst" },
@@ -120,15 +133,14 @@ export function NewProjectsPane() {
       />
       <SRow
         title={t("shell.settings.newProjects.citationStyle")}
+        subtitle={t("shell.settings.newProjects.citationStyleHint")}
         keywords="citation style csl ieee apa chicago bibliography"
-        error={errors().style}
         control={
-          <Select
-            class={s.select150}
+          <CitationStyleRowButton
+            variant="settings"
             label={t("shell.settings.newProjects.citationStyle")}
-            value={settingsDoc().citations?.default_style ?? "ieee"}
-            options={STYLES.map((o) => ({ value: o.value as string, label: o.label }))}
-            onChange={(v) => void changeCitations("style", { default_style: v })}
+            name={styleName()}
+            onClick={() => openCitationStyleSheet({ kind: "default", current: defaultStyle() })}
           />
         }
       />

@@ -1,0 +1,75 @@
+/* Right side of New Project (18F–18K): sample pages and the note below them. */
+.stillPages {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+}
+.page {
+  display: block;
+  flex-shrink: 0;
+  width: 420px;
+  height: 594px;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: var(--sh-page);
+  object-fit: contain;
+}
+.enginePage {
+  margin-top: 14px;
+}
+.sizeAbout .page {
+  width: 300px;
+  height: 424px;
+}
+.sizeWhere .page {
+  width: 360px;
+  height: 509px;
+}
+/* The whole sample document: scroll, page pill, zoom. */
+.viewer {
+  display: flex;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+}
+.notes {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 24px 0;
+  text-align: center;
+}
+.viewer + .notes {
+  padding-block: 10px 14px;
+}
+.captionTitle {
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.captionBody {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.building {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+.hint {
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 16px;
+}
+.enginePage + .hint {
+  padding-top: 8px;
+}

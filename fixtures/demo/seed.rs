@@ -11,6 +11,7 @@
 //! (chapter 3 + Table 3.1 exactly as in artboard 03A) and are embedded here, so
 //! the binary seeds without the repo checkout.
 
+pub mod blocks;
 pub mod foreign_latex;
 pub mod history;
 pub mod history_latex;
@@ -372,6 +373,8 @@ pub fn seed(paths: &Paths, store: &Store) -> AppResult<SeedReport> {
     let started = std::time::Instant::now();
     paths.ensure()?;
     std::fs::create_dir_all(&paths.projects_default)?;
+    // Issue 12: four saved blocks on this computer (19A/19B boards).
+    blocks::seed(paths)?;
     let author = vcs::Author { name: Some("Lena Hoffmann".into()), email: Some(EMAIL.into()), time: None };
     let mut report = SeedReport { projects: vec![] };
     let projects = projects();
@@ -530,6 +533,10 @@ fn write_remote_caches(paths: &Paths) -> AppResult<()> {
 /// `--demo --scenario=compile-error` (artboard 03E) and its LaTeX twin (03E-tex).
 pub const SCENARIO_COMPILE_ERROR: &str = "compile-error";
 pub const SCENARIO_COMPILE_ERROR_TEX: &str = "compile-error-tex";
+/// 19D / 19E: a Chinese author name the bundled fonts lack (Typst and pdfLaTeX).
+pub const SCENARIO_MISSING_LETTERS: &str = "missing-letters";
+/// 19D / 19E unfilled fields: a Blank Typst certificate with two empty fields.
+pub const SCENARIO_UNFILLED_FIELDS: &str = "unfilled-fields";
 /// 03M: the seminar paper needs `algorithm2e`, which the dev TeX does not ship.
 pub const SCENARIO_INSTALL_PACKAGE_TEX: &str = "install-package-tex";
 /// 03M-offline: same missing package, but the install fails offline.
@@ -571,6 +578,25 @@ pub fn compile_error_tex_typo() -> (&'static str, &'static str, &'static str) {
 /// Root of the seeded Master's thesis.
 pub fn masters_thesis_root(paths: &Paths) -> PathBuf {
     paths.projects_default.join("masters-thesis")
+}
+
+/// 19D-letters / 19E-letters: the Typst thesis mentions 王小明 on line 9 of
+/// chapter 3 (the bundled fonts lack CJK letters). Returns (file, clean, with name).
+pub fn missing_letters_typst_edit() -> (&'static str, &'static str, &'static str) {
+    (
+        "chapters/03-retrieval.typ",
+        "at inference time @bellweather2020hidden.",
+        "at inference time 王小明 @bellweather2020hidden.",
+    )
+}
+
+/// 19D-tex: the pdfLaTeX seminar paper mentions 王小明 on line 20 of chapter 3.
+pub fn missing_letters_tex_edit() -> (&'static str, &'static str, &'static str) {
+    (
+        "chapters/03-dense-retrieval.tex",
+        "act as negatives for each query \\autocite{ballard2020twotower}.",
+        "act as negatives for each query 王小明 \\autocite{ballard2020twotower}.",
+    )
 }
 
 /// Root of the seeded seminar paper (the demo LaTeX project).

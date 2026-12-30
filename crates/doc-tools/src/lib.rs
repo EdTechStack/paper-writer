@@ -103,6 +103,9 @@ pub struct Citation {
     pub key_range: Range<usize>,
     /// 1-based line of the citation.
     pub line: u32,
+    /// Byte range of the page text in the citation supplement / optional argument
+    /// (`p. 4` in `@key[p. 4]` or `\cite[p. 4]{key}`), trimmed.
+    pub page_range: Option<Range<usize>>,
 }
 
 /// A cross-reference (`@key`, `\ref{key}`, …).
@@ -195,11 +198,11 @@ pub fn scan_citations(lang: Lang, text: &str) -> Vec<Citation> {
     match lang {
         Lang::Typst => typst_tools::scan_citations(text)
             .into_iter()
-            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line })
+            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line, page_range: c.page_range })
             .collect(),
         Lang::Latex => latex_tools::scan_citations(text)
             .into_iter()
-            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line })
+            .map(|c| Citation { key: c.key, key_range: c.key_range, line: c.line, page_range: c.page_range })
             .collect(),
     }
 }
@@ -295,10 +298,11 @@ pub fn reorder_includes(lang: Lang, main: &str, order: &[&str]) -> Vec<Edit> {
     }
 }
 
-/// Replace the body of the first level-1 heading.
-pub fn rename_first_heading(lang: Lang, text: &str, title: &str) -> Vec<Edit> {
+/// Replace the body of the first heading at the document's top level
+/// (`level` 1 = `=`, 2 = `==`; LaTeX keeps its own sectioning rule).
+pub fn rename_first_heading(lang: Lang, text: &str, title: &str, level: u8) -> Vec<Edit> {
     match lang {
-        Lang::Typst => typst_tools::rename_first_heading(text, title).into_iter().map(Edit::from).collect(),
+        Lang::Typst => typst_tools::rename_first_heading(text, title, level).into_iter().map(Edit::from).collect(),
         Lang::Latex => latex_tools::rename_first_heading(text, title).into_iter().map(Edit::from).collect(),
     }
 }
@@ -311,11 +315,52 @@ pub fn plain_text(lang: Lang, text: &str) -> String {
     }
 }
 
-/// Escape user text for the language's markup.
+/// Escape user text for the language's markup. A Typst fragment keeps its
+/// spaces; several paragraphs use the block rule (line starts escaped too).
 pub fn escape_text(lang: Lang, text: &str) -> String {
     match lang {
+        Lang::Typst if text.contains(['\n', '\r']) => typst_tools::escape_markup_blocks(text),
         Lang::Typst => typst_tools::escape_markup(text),
         Lang::Latex => latex_tools::escape_text(text),
+    }
+}
+
+/// Escape a whole plain block (paragraphs and line starts preserved), for the
+/// blocks feature.
+pub fn escape_block_text(lang: Lang, text: &str) -> String {
+    match lang {
+        Lang::Typst => typst_tools::escape_markup_blocks(text),
+        Lang::Latex => latex_tools::escape_text(text),
+    }
+}
+
+/// Escape a field name that sits inside `⟦…⟧` in markup of `lang`. The
+/// engine's `placeholders` scanner reads the plain name back.
+pub fn escape_marker_name(lang: Lang, name: &str) -> String {
+    match lang {
+        Lang::Typst => typst_tools::escape_markup(name),
+        Lang::Latex => latex_tools::escape_text(name),
+    }
+}
+
+/// One `⟦Name⟧` field marker outside math, code, raw and verbatim text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placeholder {
+    pub name: String,
+    /// Byte range of the whole marker, brackets included.
+    pub range: Range<usize>,
+}
+
+/// Every field marker of `text` (Issue 12 §3). One implementation per engine:
+/// Typst reads its syntax tree, LaTeX tracks math/verbatim tokens.
+pub fn placeholders(lang: Lang, text: &str) -> Vec<Placeholder> {
+    match lang {
+        Lang::Typst => {
+            typst_tools::placeholders(text).into_iter().map(|p| Placeholder { name: p.name, range: p.range }).collect()
+        }
+        Lang::Latex => {
+            latex_tools::placeholders(text).into_iter().map(|p| Placeholder { name: p.name, range: p.range }).collect()
+        }
     }
 }
 

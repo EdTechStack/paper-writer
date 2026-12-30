@@ -1,0 +1,402 @@
+/* 19A Block menu ("Add"): 360 wide, glass radius 14, padding 6. */
+.popover {
+  padding: 6px;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--c-text);
+  outline: none;
+}
+.menu:focus,
+.menu:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Create rows + actions: 28 high, radius 7, padding-inline 10, 13/16. */
+.menuRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--c-text);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+  white-space: pre;
+  transition: background-color var(--fade-fast);
+}
+.menuRow:hover:not(:disabled):not([aria-disabled]) {
+  background: var(--c-fill-hover);
+}
+.menuRow:focus-visible {
+  background: var(--c-fill-hover);
+  box-shadow: var(--sh-focus);
+  outline: none;
+}
+.menuRow:disabled,
+.menuRow[aria-disabled] {
+  cursor: default;
+}
+.menuRow:disabled .rowLabel,
+.menuRow[aria-disabled] .rowLabel {
+  color: #a1a1a6;
+}
+.menuRow:disabled .rowIcon,
+.menuRow[aria-disabled] .rowIcon {
+  color: #a1a1a6;
+}
+.rowIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.rowLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+.rowWrap {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+}
+.hint {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: pre;
+}
+.hintOverlay {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* Eyebrow "BLOCKS": hairline top, 10/6 padding. */
+.heading {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+  padding: 10px 10px 6px;
+  border-top: 0.5px solid var(--c-hairline);
+  color: #8a8a8e;
+  font-size: 11px;
+  font-weight: 590;
+  letter-spacing: 0.04em;
+  line-height: 14px;
+  text-transform: uppercase;
+  white-space: pre;
+}
+
+/* Search: 30 high, radius 8, fill #0000000B, icon 12. */
+.search {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--c-fill-search);
+}
+.search:focus-within {
+  background: var(--c-bg);
+  box-shadow: var(--sh-focus);
+}
+.searchIcon {
+  flex-shrink: 0;
+  color: var(--c-text-3);
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 16px;
+}
+.searchInput::placeholder {
+  color: #8a8a8e;
+}
+
+/* Only the block rows scroll, after about six rows. */
+.list {
+  display: flex;
+  flex-direction: column;
+  max-height: 294px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.list::-webkit-scrollbar {
+  width: 8px;
+}
+.list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: #0000001f;
+  background-clip: content-box;
+}
+
+/* Block row: radius 9, padding 7/8/7/10, gap 10. */
+.row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 49px;
+  border-radius: 9px;
+  transition: background-color var(--fade-fast);
+}
+.row:hover,
+.row:focus-within,
+.rowActive {
+  background: var(--c-accent-soft);
+}
+.row.rowDisabled:hover {
+  background: transparent;
+}
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px 7px 10px;
+  border-radius: 9px;
+  text-align: left;
+}
+.row:has(.more) .rowMain {
+  padding-right: 0;
+}
+/* Focus shows the same accent-soft row + "…" as hover (visible focus, no extra ring). */
+.rowMain:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.rowMain:disabled {
+  cursor: default;
+}
+.rowTop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.rowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--c-text);
+  font-size: 13px;
+  font-weight: 590;
+  line-height: 17px;
+}
+.lang {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--c-fill-search);
+  color: var(--c-text-3);
+  font-size: 10.5px;
+  line-height: 14px;
+  white-space: pre;
+}
+.rowActive .lang,
+.row:hover .lang {
+  background: var(--c-bg);
+}
+.firstLine {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 16px;
+}
+/* A field in the first line: amber dashed chip ("Name", "Designation"). */
+.fieldChip {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 4px;
+  border: 1px dashed #c9861a;
+  border-radius: 4px;
+  background: #fff1d6;
+  color: #8a5100;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: pre;
+  vertical-align: baseline;
+}
+/* "…" on hover, active row and keyboard focus. */
+.more {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  margin-right: 8px;
+  border-radius: 6px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-doc-tile);
+  color: var(--c-text-2);
+  opacity: 0;
+  transition: opacity var(--fade-fast);
+}
+.row:hover .more,
+.row:focus-within .more,
+.rowActive .more {
+  opacity: 1;
+}
+.more:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus), var(--sh-doc-tile);
+}
+.rowDisabled .rowName,
+.rowDisabled .firstLine {
+  color: #a1a1a6;
+}
+
+/* Damaged / newer files: never inserted, can only be shown in the file manager. */
+.badRow {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 7px 8px 7px 10px;
+}
+.badText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.badName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 590;
+  line-height: 17px;
+}
+.badLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #a15c00;
+  font-size: 12px;
+  line-height: 16px;
+}
+.warnDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--c-warning);
+}
+.reveal {
+  flex-shrink: 0;
+  border-radius: 4px;
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 16px;
+  white-space: pre;
+}
+.reveal:hover {
+  text-decoration: underline;
+}
+.reveal:focus-visible {
+  outline: none;
+  box-shadow: var(--sh-focus);
+}
+.notShown {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-top: 0.5px solid var(--c-hairline);
+  color: var(--c-text-3);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* Empty state: explains the idea with one example (no ready-made blocks). */
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+.emptyTitle {
+  color: var(--c-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.emptyBody {
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--c-sidebar);
+}
+.exampleLabel {
+  color: var(--c-text-3);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+.exampleText {
+  color: var(--c-text);
+  font-family: "Libertinus Serif", var(--f-serif, serif);
+  font-size: 14px;
+  line-height: 19px;
+}
+.noResult {
+  padding: 14px 12px;
+  color: var(--c-text-3);
+  font-size: 12.5px;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Save Selection / Import: hairline top, 6 px padding. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--c-hairline);
+}
+.actions .menuRow:disabled {
+  color: #a1a1a6;
+}

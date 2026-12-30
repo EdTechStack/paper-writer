@@ -10,6 +10,11 @@ const ROOT = join(process.cwd(), "src/features");
 /** Fixed standard/system keys that stay as they are, with the reason each comparison stays. */
 const ALLOWED: Array<{ file: string; literal: string; reason: string }> = [
   { file: "reader/HighlightsView.tsx", literal: "c", reason: "fixed ⌘C copies a focused highlight as a quote" },
+  { file: "blocks/fields.tsx", literal: " ", reason: "fixed Space opens a field chip" },
+  { file: "citations/styles/CitationStylePicker.tsx", literal: " ", reason: "fixed Space picks a style" },
+  { file: "reader/selection.ts", literal: "c", reason: "fixed ⌘C copies a selected area highlight" },
+  { file: "research/quotePaste.ts", literal: "v", reason: "fixed ⇧⌘V pastes plain text (edit.paste-plain)" },
+  { file: "write/intel/diagnostics/ProblemList.tsx", literal: " ", reason: "fixed Space opens a problem" },
   { file: "folder/FolderPane.tsx", literal: " ", reason: "fixed Space opens the focused file / Quick Look" },
   { file: "library/LibraryView.tsx", literal: " ", reason: "fixed Space toggles selection / Quick Look" },
   { file: "about/AcknowledgementsPanel.tsx", literal: "f", reason: "fixed ⌘F focuses the info window search field" },

@@ -211,7 +211,7 @@ async fn general_settings_change_leaves_every_thesis_toml_identical() {
     // Same persistence as Settings › General: only settings.toml changes.
     let mut settings = d.state.settings();
     settings.editor.spell_languages = vec!["de_DE".into()];
-    settings.general.new_project_engine = tw_core::project::EngineKind::Latex;
+    settings.general.new_project_engine = Some(tw_core::project::EngineKind::Latex);
     settings.general.new_project_backup = false;
     tw_core::fsutil::write_toml_atomic(&d.state.paths.settings(), &settings).unwrap();
     *d.state.settings.write().unwrap() = settings;

@@ -1,16 +1,11 @@
-import { createContext, createEffect, onCleanup, Show, useContext, type JSX } from "solid-js";
+import { createEffect, onCleanup, Show, type JSX } from "solid-js";
 import { Button } from "~/components";
+import { usePage } from "~/components/Stage";
 import { AppMark } from "./AppMark";
 import s from "./StepLayout.module.css";
 
-/** Provided by the onboarding view for each rendered step page. */
-export type PageContext = {
-  id: string;
-  /** Register the step's primary action (Enter triggers it); `null` while disabled/busy. */
-  setPrimary: (run: (() => void) | null) => void;
-};
-
-export const PageCtx = createContext<PageContext>();
+/** Provided by the shared stage for each rendered step page. */
+export type { PageContext } from "~/components/Stage";
 
 export type PrimaryAction = {
   label: string;
@@ -40,7 +35,7 @@ export type StepLayoutProps = {
  * actions (280×40 primary + secondary link).
  */
 export function StepLayout(props: StepLayoutProps) {
-  const page = useContext(PageCtx);
+  const page = usePage();
 
   createEffect(() => {
     const p = props.primary;

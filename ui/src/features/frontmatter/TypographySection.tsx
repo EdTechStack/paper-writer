@@ -1,5 +1,12 @@
+import { createEffect, createSignal, on, onMount } from "solid-js";
 import type { MenuEntry } from "~/components/Menu";
 import { t } from "~/i18n";
+import { CitationStyleRowButton } from "~/features/citations/styles/CitationStyleRow";
+import { exampleText, examplesFor } from "~/features/citations/styles/examples";
+import { citationStyleRevision, openCitationStyleSheet } from "~/features/citations/styles/request";
+import { loadStyleTable, styleTable } from "~/features/citations/styles/table";
+import { call, commands } from "~/ipc/client";
+import { projectById } from "~/shell/stores";
 import type { FormContext } from "./context";
 import { RowLabel } from "./FieldRows";
 import { citationLabel, fontLabel, sizeLabel } from "./model";
@@ -10,6 +17,43 @@ import s from "./FieldRows.module.css";
 export function TypographySection(props: { ctx: FormContext }) {
   const typo = () => props.ctx.store.form()!.typography;
   const frozen = () => props.ctx.store.frozen();
+  const [pickerRow, setPickerRow] = createSignal<{ id: string; name: string } | null>(null);
+  const refreshPicker = () => {
+    void call(commands.citationsPicker(props.ctx.projectId)).then((r) => {
+      if (!r.ok) return;
+      const row = r.data.styles.find((x) => x.current);
+      setPickerRow(row ? { id: row.id, name: row.name } : null);
+    });
+  };
+  onMount(() => {
+    void loadStyleTable(true);
+    refreshPicker();
+  });
+  createEffect(
+    on(
+      citationStyleRevision,
+      () => {
+        void props.ctx.store.refetch();
+        refreshPicker();
+      },
+      { defer: true },
+    ),
+  );
+  const engine = () => {
+    const e = projectById(props.ctx.projectId)?.engine;
+    return e === "latex" ? "latex" : "typst";
+  };
+  const citationRow = () => {
+    const id = typo().citation_style;
+    const fallback = citationLabel(typo());
+    const picked = pickerRow();
+    const name =
+      picked?.id === id
+        ? picked.name
+        : (styleTable().find((x) => x.id === id)?.name ?? fallback);
+    const ex = examplesFor(engine(), id);
+    return { id, name, example: exampleText(ex?.row ?? ex?.single ?? []) };
+  };
 
   const fontItems = (): MenuEntry[] => [
     { kind: "header", label: t("frontmatter.font") },
@@ -45,13 +89,14 @@ export function TypographySection(props: { ctx: FormContext }) {
       </div>
       <div class={s.row}>
         <RowLabel icon="quote" label={t("frontmatter.citations")} />
-        <RowSelect
+        <CitationStyleRowButton
+          variant="document"
           label={t("frontmatter.citations")}
-          value={citationLabel(typo())}
-          items={typo().citation_styles.map((c) => ({ id: c.id, label: c.label, checked: c.id === typo().citation_style }))}
+          name={citationRow().name}
+          example={citationRow().example}
+          locked={typo().set_by_template}
           disabled={frozen()}
-          menuWidth={260}
-          onSelect={(id) => void props.ctx.store.setTypography({ citation_style: id })}
+          onClick={() => openCitationStyleSheet({ kind: "document", projectId: props.ctx.projectId })}
         />
       </div>
     </section>

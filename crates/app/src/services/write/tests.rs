@@ -7,10 +7,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use components::{ComponentsManager, ManagerConfig};
+use tw_core::profile::Profile;
+use tw_core::project::{CreateProjectParams, EngineKind, Language, Project, ProjectFiles, ProjectKind};
 use tw_core::settings::{EditorSettings, LivePreview};
 use tw_core::{ErrorKind, ProjectId};
 
 use super::*;
+use crate::commands::engine::ProjectWarningsEvent;
 use crate::commands::write::{ConflictChoice, DocChange};
 use crate::events::{DocExternalKind, FsChanged, VcsStatus, WriteEvent};
 use crate::state::Notifier;
@@ -38,6 +41,17 @@ impl Events {
             .iter()
             .filter_map(|e| match e {
                 WriteEvent::Compiled(c) => Some(c.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+    fn project_warnings(&self) -> Vec<ProjectWarningsEvent> {
+        self.0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                WriteEvent::ProjectWarnings(w) => Some(w.clone()),
                 _ => None,
             })
             .collect()
@@ -152,6 +166,15 @@ fn ch(from: u32, to: u32, insert: &str) -> DocChange {
 
 const INTRO: &str = "chapters/01-intro.typ";
 
+#[test]
+fn use_system_fonts_turns_the_existing_setting_on_once() {
+    let mut settings = tw_core::settings::Settings::default();
+    assert!(!settings.editor.use_system_fonts);
+    assert!(enable_system_fonts(&mut settings), "first use changes the setting");
+    assert!(settings.editor.use_system_fonts);
+    assert!(!enable_system_fonts(&mut settings), "already on: nothing to save");
+}
+
 #[tokio::test]
 async fn read_only_session_opens_but_rejects_edits() {
     let t = tempfile::tempdir().unwrap();
@@ -210,6 +233,30 @@ async fn edit_save_debounce_and_stale_base_rev() {
     );
     let snap = s.open_doc(INTRO).await.unwrap();
     assert!(!snap.dirty);
+}
+
+#[tokio::test]
+async fn apply_edits_at_rejects_a_stale_revision() {
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, _) = session(t.path(), LivePreview::Pause);
+    let (_, rev) = s.text(INTRO).await.unwrap();
+    assert_eq!(rev, 0);
+    // Typing first moves the revision; edits computed for the old text are refused.
+    s.apply_edits(INTRO, vec![ByteEdit { range: 0..0, text: "Typed. ".into() }], EditOrigin::Research).await.unwrap();
+    let err = s
+        .apply_edits_at(INTRO, rev, vec![ByteEdit { range: 0..0, text: "Stale. ".into() }], EditOrigin::FrontMatter)
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Conflict);
+    assert!(s.text(INTRO).await.unwrap().0.starts_with("Typed. "));
+    assert!(!s.text(INTRO).await.unwrap().0.contains("Stale."));
+    // The fresh revision applies.
+    let (_, fresh) = s.text(INTRO).await.unwrap();
+    s.apply_edits_at(INTRO, fresh, vec![ByteEdit { range: 0..0, text: "Fresh. ".into() }], EditOrigin::FrontMatter)
+        .await
+        .unwrap();
+    assert!(s.text(INTRO).await.unwrap().0.starts_with("Fresh. Typed. "));
 }
 
 #[tokio::test]
@@ -755,4 +802,208 @@ async fn latex_chapter_rename_move_delete_edit_the_main_file() {
     s.delete_chapter("chapters/02-approach.tex").await.unwrap();
     let main = std::fs::read_to_string(t.path().join("p/main.tex")).unwrap();
     assert!(!main.contains("02-approach"), "{main}");
+}
+
+#[tokio::test]
+async fn typst_blank_uses_sections_and_word_count() {
+    let t = tempfile::tempdir().unwrap();
+    let components = t.path().join("components");
+    templates::ensure_builtin(&components).unwrap();
+    let params = CreateProjectParams {
+        title: "One page".into(),
+        kind: ProjectKind::Paper,
+        engine: EngineKind::Typst,
+        template_id: "typst-blank".into(),
+        template_variant: None,
+        field: Some("Computer Science".into()),
+        due: chrono::NaiveDate::from_ymd_opt(2027, 2, 14),
+        language: Language::En,
+        location: None,
+        github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
+    };
+    let req = templates::ScaffoldRequest {
+        params: params.clone(),
+        profile: Profile::default(),
+        components_dir: components.clone(),
+        citation_style: None,
+        own_style: None,
+    };
+    let sc = templates::scaffold_project(&req).unwrap();
+    let files = ProjectFiles {
+        files: sc.files.into_iter().map(|f| (f.path, f.contents)).collect(),
+        chapters: sc.chapters,
+        template_version: sc.template_version,
+        engine_version: sc.engine_version,
+        main: sc.main,
+        latex: None,
+    };
+    let project = Project::create(&params, files, &t.path().join("Thesis"), chrono::Utc::now()).unwrap();
+    let events = Arc::new(Events::default());
+    let comps = Arc::new(ComponentsManager::new(ManagerConfig::from_env(components)));
+    let s = WriteSession::new(
+        ProjectId::new(),
+        project.root.clone(),
+        events,
+        comps,
+        EditorSettings::default(),
+        tw_core::settings::LatexSettings::default(),
+        None,
+        false,
+        Default::default(),
+    );
+    let o = s.outline().await.unwrap();
+    assert_eq!(o.top_level, 2, "one-page document: top headings are sections");
+    assert_eq!(o.chapters.len(), 1);
+    assert_eq!(o.chapters[0].file, "start.typ");
+    assert!(o.chapters[0].words > 0, "starter paragraph counts");
+    assert_eq!(o.total_words, o.chapters[0].words);
+
+    let created = s.create_chapter("Second").await.unwrap();
+    assert_eq!(created.file, "chapters/02-second.typ");
+    let content = std::fs::read_to_string(project.root.join(&created.file)).unwrap();
+    assert!(content.starts_with("== Second <ch:second>"), "{content}");
+    let main = std::fs::read_to_string(project.root.join("main.typ")).unwrap();
+    assert!(main.contains("#include \"chapters/02-second.typ\""), "{main}");
+    let o = s.outline().await.unwrap();
+    assert_eq!(o.chapters.len(), 2);
+    assert_eq!(o.chapters[1].title, "Second");
+
+    // Renaming a section in a Blank Typst document renames its `==` heading too.
+    let renamed = s.rename_chapter(&created.file, "Renamed Section").await.unwrap();
+    assert_eq!(renamed.chapters[1].file, "chapters/02-renamed-section.typ");
+    assert_eq!(renamed.chapters[1].title, "Renamed Section");
+    let content = std::fs::read_to_string(project.root.join("chapters/02-renamed-section.typ")).unwrap();
+    assert!(content.starts_with("== Renamed Section <ch:second>"), "{content}");
+    assert!(!project.root.join(&created.file).exists());
+}
+
+/// Issue 12 §3: a newly typed ⟦field⟧ becomes a project warning in about 60 ms,
+/// without waiting for an engine compile (LaTeX builds can take seconds).
+#[tokio::test]
+async fn field_warning_follows_typing_without_waiting_for_the_engine() {
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, ev) = session(t.path(), LivePreview::Pause);
+    let doc = s.open_doc(INTRO).await.unwrap();
+    s.edit(INTRO, doc.rev, vec![ch(0, 0, "⟦Name⟧ ")]).await.unwrap();
+    let start = std::time::Instant::now();
+    let mut found = false;
+    while start.elapsed() < Duration::from_secs(2) {
+        if ev.project_warnings().iter().any(|w| {
+            w.warnings.iter().any(|d| {
+                d.title == "Fill in: Name"
+                    && d.severity == DiagSeverity::Warning
+                    && d.fixes.iter().any(|f| f.title == "Select Field")
+            })
+        }) {
+            found = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    assert!(found, "field warning did not arrive before any engine compile");
+    assert!(ev.compiled().is_empty(), "project warnings never send a fake compile event");
+}
+
+/// The bug from review: a build that started at seq 5 must still reach the UI
+/// after typing moved the session to seq 9; warnings travel on their own event.
+#[tokio::test]
+async fn compile_result_of_seq_5_still_reaches_the_ui_after_typing_to_seq_9() {
+    use std::sync::atomic::Ordering;
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    project(&t.path().join("p"));
+    let (s, ev) = session(t.path(), LivePreview::Pause);
+    let baseline = CompileEvent {
+        project_id: s.project_id.to_string(),
+        rev: 5,
+        ok: true,
+        duration_ms: 1,
+        pages: Vec::new(),
+        diagnostics: Vec::new(),
+        errors: 0,
+        warnings: 0,
+        stale: false,
+        built_at: None,
+        engine_label: None,
+    };
+    *s.last_event.lock().unwrap() = Some(baseline.clone());
+    let doc = s.open_doc(INTRO).await.unwrap();
+    s.edit(INTRO, doc.rev, vec![ch(0, 0, "⟦Name⟧ ")]).await.unwrap();
+    s.seq.store(9, Ordering::SeqCst);
+    ev.take();
+    s.refresh_project_warnings(false).await;
+    let events = ev.take();
+    assert!(
+        events.iter().all(|e| !matches!(e, WriteEvent::Compiled(_))),
+        "typing must not push a fake compile result (rev 8) that drops the real rev 5"
+    );
+    let warnings: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            WriteEvent::ProjectWarnings(w) => Some(w.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].seq, 9);
+    assert_eq!(warnings[0].warnings[0].title, "Fill in: Name");
+    assert_eq!(s.last_compile_event().unwrap().rev, 5, "compile rev stays 5");
+
+    // The in-flight build's result for seq 5 arrives afterwards and is still emitted.
+    s.notifier.write_event(WriteEvent::Compiled(baseline));
+    let compiled = ev.compiled();
+    assert_eq!(compiled.last().unwrap().rev, 5, "the result of seq 5 still reaches the UI");
+}
+
+/// Issue 12 §3: project warnings follow main + its includes in document order;
+/// a loose notes.typ with ⟦…⟧ is not part of the document and never asks.
+#[tokio::test]
+async fn project_warning_context_reads_document_files_in_order_only() {
+    crate::services::unfilled::register();
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("p");
+    project(&root);
+    std::fs::write(root.join("chapters/01-intro.typ"), "= Introduction\n\nFirst included file has ⟦First⟧.\n").unwrap();
+    std::fs::write(root.join("chapters/02-method.typ"), "= Method\n\nSecond included file has ⟦Second⟧.\n").unwrap();
+    std::fs::write(root.join("notes.typ"), "A loose note with ⟦Loose⟧.\n").unwrap();
+    let (s, _ev) = session(t.path(), LivePreview::Pause);
+    let ctx = s.project_warning_context().await;
+    assert_eq!(ctx.document_files[0], "main.typ");
+    assert!(ctx.document_files.contains(&"chapters/01-intro.typ".to_string()));
+    assert!(ctx.document_files.contains(&"chapters/02-method.typ".to_string()));
+    assert!(!ctx.document_files.contains(&"notes.typ".to_string()));
+    let pos = |p: &str| ctx.document_files.iter().position(|x| x == p).unwrap();
+    assert!(pos("chapters/01-intro.typ") < pos("chapters/02-method.typ"), "document order");
+    assert!(!ctx.texts.contains_key("notes.typ"), "loose notes.typ is not read for fields");
+    let warnings = crate::services::unfilled::warnings_in(&ctx);
+    let titles: Vec<_> = warnings.iter().map(|w| w.title.as_str()).collect();
+    assert_eq!(titles, ["Fill in: First", "Fill in: Second"]);
+    assert_eq!(warnings[0].path, "chapters/01-intro.typ");
+    assert_eq!(warnings[1].path, "chapters/02-method.typ");
+}
+
+#[test]
+fn includes_resolve_like_the_engines_do() {
+    use doc_tools::Lang::{Latex, Typst};
+    let files: Vec<String> =
+        ["main.typ", "chapters/a.typ", "chapters/b.typ", "paper/main.tex", "paper/ch/one.tex", "paper/ch/two.tex"]
+            .map(String::from)
+            .to_vec();
+    let typst = |from: &str, raw: &str| resolve_include("main.typ", from, raw, Typst, &files);
+    assert_eq!(typst("main.typ", "chapters/a.typ").as_deref(), Some("chapters/a.typ"));
+    assert_eq!(typst("chapters/a.typ", "b.typ").as_deref(), Some("chapters/b.typ"));
+    assert_eq!(typst("chapters/a.typ", "/chapters/b.typ").as_deref(), Some("chapters/b.typ"));
+    assert_eq!(typst("main.typ", "../main.typ"), None, "never outside the project");
+    let latex = |from: &str, raw: &str| resolve_include("paper/main.tex", from, raw, Latex, &files);
+    assert_eq!(latex("paper/main.tex", "ch/one").as_deref(), Some("paper/ch/one.tex"));
+    assert_eq!(latex("paper/ch/one.tex", "ch/two").as_deref(), Some("paper/ch/two.tex"), "relative to the main file");
+    assert_eq!(latex("paper/ch/one.tex", "two.tex").as_deref(), Some("paper/ch/two.tex"), "subfiles and import");
 }

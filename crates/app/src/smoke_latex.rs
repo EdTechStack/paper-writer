@@ -46,6 +46,12 @@ pub async fn flow(state: &AppState) -> Result<(), String> {
         language: Language::En,
         location: Some(parent.clone()),
         github: None,
+        citation_style: None,
+        body_font: None,
+        body_size: None,
+        parts: None,
+        page_limit: None,
+        abstract_languages: None,
     };
     let files = ProjectFiles {
         files: vec![(

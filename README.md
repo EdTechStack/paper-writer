@@ -135,7 +135,7 @@ The user guide is in [docs/user](docs/user/index.md), also published at
 - [Typst basics](docs/user/typst-basics.md) · [LaTeX basics](docs/user/latex-basics.md)
 - [Importing from Zotero](docs/user/zotero.md) · [Overleaf import and export](docs/user/overleaf.md)
 - [Citations](docs/user/citations.md) · [Library and reader](docs/user/library-and-reader.md)
-- [Notes and highlights](docs/user/notes-and-highlights.md) · [Templates](docs/user/templates.md)
+- [Notes and highlights](docs/user/notes-and-highlights.md) · [Templates](docs/user/templates.md) · [Reusable blocks](docs/user/blocks.md)
 - [Report a bug](docs/user/report-a-bug.md)
 - [GitHub backup explained](docs/user/github-backup.md)
 - [Exporting for submission](docs/user/exporting.md)

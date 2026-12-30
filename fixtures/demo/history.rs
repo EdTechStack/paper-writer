@@ -418,6 +418,8 @@ impl PapersMode {
 
 /// Papers whose introduction is a ★ event (held back before v22.2).
 const FUTURE_PAPERS: [&str; 2] = ["ballard2020twotower", "drayton2024stresstesting"];
+/// The one of them the chapters cite from the start.
+const CITED_EARLY: &str = "ballard2020twotower";
 const REMOVED_PAPER: &str = "halloran2023budgeted";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -926,6 +928,11 @@ impl Builder<'_> {
                 self.working.get(&rel).cloned().unwrap_or_else(|| p.to_toml().into_bytes())
             };
             files.insert(rel, bytes);
+        }
+        // The chapters cite it before it joins the library: its entry is in refs.bib from the
+        // start, so every version compiles.
+        if !mode.added_two() {
+            papers.extend(self.lib.papers.iter().filter(|p| p.citekey == CITED_EARLY).cloned());
         }
         files.insert("refs.bib".into(), bib::render(&papers, &self.lib.foreign_bib).into_bytes());
         files

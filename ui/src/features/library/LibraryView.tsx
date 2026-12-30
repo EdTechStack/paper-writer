@@ -169,17 +169,19 @@ function LibraryScreen(props: { projectId: string | null; select?: string }) {
   createEffect(() => {
     if (!wantsFilterMenu || lib.state.loading || lib.detailLoading()) return;
     let last: Element | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    onCleanup(() => clearTimeout(timer));
     const openWhenSettled = () => {
       const button = document.querySelector('[aria-label="Filter & sort"]');
       if (!button || button !== last) {
         last = button;
-        setTimeout(openWhenSettled, 50);
+        timer = setTimeout(openWhenSettled, 50);
         return;
       }
       wantsFilterMenu = false;
       requestFilterSortMenu();
     };
-    setTimeout(openWhenSettled, 50);
+    timer = setTimeout(openWhenSettled, 50);
   });
 
   const searching = () => lib.search().trim().length > 0;

@@ -1,12 +1,12 @@
 /**
- * Document bar (03A "Document Bar", Issue 2b §B4): the 34 px row above the
- * editor where the tabs used to be. Left: ‹ › file history while the sidebar is
- * collapsed; the open file as a plain-language breadcrumb ("Chapter 3 ·
- * Retrieval Strategies", or "refs.bib") with the unsaved dot. Right: "＋ New
- * chapter" and "＋ Add figure".
+ * Document bar (03A "Document Bar", Issue 2b §B4; Issue 12): the 34 px row
+ * above the editor where the tabs used to be. Left: ‹ › file history while the
+ * sidebar is collapsed; the open file as a plain-language breadcrumb ("Chapter
+ * 3 · Retrieval Strategies", or "refs.bib") with the unsaved dot. Right: ONE
+ * round 28 px "+" button ("Add") that opens the chapter / figure / block menu.
  */
-import { Show } from "solid-js";
-import { ChevronLeftSmall, ChevronRightSmall, Plus } from "~/design/icons";
+import { onMount, Show } from "solid-js";
+import { ChevronLeftSmall, ChevronRightSmall } from "~/design/icons";
 import { SHORTCUTS } from "~/shell/shortcuts";
 import { sidebarCollapsed } from "~/shell/ui";
 import { Tooltip } from "~/components/Tooltip";
@@ -33,18 +33,20 @@ export type DocumentBarProps = {
   canForward: boolean;
   onBack: () => void;
   onForward: () => void;
-  onNewChapter: (anchor: HTMLElement) => void;
-  /** "New chapter" / "New section" (article-class LaTeX). */
-  newChapterLabel: string;
-  onAddFigure: () => void;
-  /** Add figure needs a `.typ` file in the editor. */
-  figureEnabled: boolean;
+  /** Opens the Add menu from the + button (the button is the popover anchor). */
+  onAdd: (anchor: HTMLElement) => void;
+  /** The + button mounted; lets deep links and Insert Block… anchor the menu before a click. */
+  onAddReady?: (anchor: HTMLElement) => void;
+  /** The Add menu is open (pressed look on the + button). */
+  addOpen?: boolean;
   readOnly?: boolean;
 };
 
 export function DocumentBar(props: DocumentBarProps) {
-  let newChapter!: HTMLButtonElement;
-  const figureOk = () => props.figureEnabled;
+  let addButton!: HTMLButtonElement;
+  onMount(() => {
+    if (addButton) props.onAddReady?.(addButton);
+  });
   return (
     <div class={s.bar} role="toolbar" aria-label={t("write.docBar.label")}>
       <Show when={sidebarCollapsed()}>
@@ -91,25 +93,20 @@ export function DocumentBar(props: DocumentBarProps) {
       </div>
       <Show when={!props.readOnly}>
         <div class={s.actions}>
-          <button
-            ref={newChapter}
-            type="button"
-            class={s.action}
-            onClick={() => props.onNewChapter(newChapter)}
-          >
-            <Plus size={10} />
-            <span>{props.newChapterLabel}</span>
-          </button>
-          <Tooltip content={t("write.docBar.addFigureHint")} placement="bottom" disabled={figureOk()}>
+          <Tooltip content={t("blocks.menu.add")} placement="bottom">
             <button
+              ref={addButton}
               type="button"
-              class={s.action}
-              // aria-disabled (not `disabled`) so the tooltip still gets the hover.
-              aria-disabled={!figureOk() || undefined}
-              onClick={() => figureOk() && props.onAddFigure()}
+              class={s.add}
+              classList={{ [s.addOpen!]: !!props.addOpen }}
+              aria-label={t("blocks.menu.add")}
+              aria-haspopup="dialog"
+              aria-expanded={!!props.addOpen}
+              onClick={() => props.onAdd(addButton)}
             >
-              <Plus size={10} />
-              <span>{t("write.docBar.addFigure")}</span>
+              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                <path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+              </svg>
             </button>
           </Tooltip>
         </div>

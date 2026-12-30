@@ -52,6 +52,9 @@ pub static ACTIONS: LazyLock<Vec<ActionRow>> = LazyLock::new(|| {
         // Issue 4 (ids match crates/app/src/menu.rs and the UI actions).
         ("history.compare-last", "Compare with last milestone".into(), "compare-arrow", "diff changes version history"),
         ("history.restore", "Restore…".into(), "feature-history", "undo revert older version draft"),
+        // Issue 12: reusable blocks (no default shortcut).
+        ("block.insert", "Insert Block…".into(), "plus", "block reusable insert saved text"),
+        ("block.save", "Save as Block…".into(), "doc", "block reusable save selection paragraph"),
         ("backup.now", "Back up now".into(), "sync", "github backup save copy"),
         // Issue 3 (ids match crates/app/src/menu.rs).
         ("library.add-paper", "Add Paper…".into(), "plus", "import doi arxiv pdf reference"),

@@ -3,7 +3,7 @@
  * button and Last exports (the fresh row keeps a green tint for 10 s).
  */
 import { createEffect, createMemo, createSignal, For, on, onMount, Show, untrack } from "solid-js";
-import { Button, EmptyState, MenuPopover, Spinner, Toggle } from "~/components";
+import { Button, EmptyState, MenuPopover, Sheet, Spinner, Toggle } from "~/components";
 import { cx } from "~/components/lib/overlay";
 import { ChevronUpDown, ExportSmall } from "~/design/icons";
 import { DrawnCheck } from "~/features/write/DrawnCheck";
@@ -12,6 +12,7 @@ import { move, setInstant } from "~/design/motion";
 import {
   call,
   commands,
+  type EmptyField,
   type ExportOverview,
   type ExportPresetDto,
   type ExportRecordDto,
@@ -32,6 +33,7 @@ import {
   exportLabel,
   pickPreset,
   presetDescription,
+  defaultStem,
   presetFileName,
   presetOptions,
   presetsFor,
@@ -40,6 +42,8 @@ import {
   lastExportSubtitle,
 } from "./model";
 import { freshRecordId, loadOverview, overviewEntry, reveal, runningCount, startExport } from "./store";
+import { EmptyFieldsBody } from "./ExportSheet";
+import { editorNav } from "~/features/write/seams";
 import s from "./ExportView.module.css";
 
 /** Rows shown before "Show all". */
@@ -105,8 +109,11 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
   const selected = () => presets().find((p) => p.id === selectedId()) ?? fallback();
   const fresh = createMemo(() => o().last_exports.find((r) => r.id === freshRecordId()) ?? null);
   const [saveMilestone, setSaveMilestone] = createSignal(false);
+  const savesMilestone = () => saveMilestone() && o().milestones_available;
+  const stem = () => defaultStem(o(), savesMilestone());
   const [milestones, setMilestones] = createSignal<string[]>([]);
   const [diffBase, setDiffBase] = createSignal<string | null>(null);
+  const [emptyFields, setEmptyFields] = createSignal<EmptyField[] | null>(null);
   const builtFrom = () => o().built_from.replace(/^built from /, "");
   /** The preset's own base, resolved by the backend ("PDF · diff v22" → "v22"). */
   const presetBase = (p: ExportPresetDto | undefined) =>
@@ -143,21 +150,35 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
     return format === "pdf" || format === "pdf-a" ? withShortcut(base, "export.pdf") : base;
   };
 
-  const exportNow = () => {
+  const exportNow = (confirmEmptyFields = false) => {
     const p = selected();
     if (!p || blocked(p)) return;
     void startExport(
       props.projectId,
       presetOptions(p, {
         diffBase: p.diff_against ? base() : null,
-        saveMilestone: saveMilestone() && o().milestones_available,
+        saveMilestone: savesMilestone(),
         milestoneName: null,
       }),
-      presetFileName(o(), p, pattern()),
-    );
+      presetFileName(stem(), p, pattern()),
+      undefined,
+      confirmEmptyFields,
+    ).then((r) => {
+      if (r?.kind === "empty-fields") setEmptyFields(r.fields);
+    });
+  };
+  const goToFirst = (field: EmptyField) => {
+    setEmptyFields(null);
+    void editorNav.open({
+      path: field.path,
+      select: { from: field.from, to: field.to },
+      center: true,
+      flash: true,
+    });
   };
 
   return (
+    <>
     <div class={s.column}>
       <Budget overview={o()} />
 
@@ -202,7 +223,7 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
               when={fresh()}
               fallback={
                 <>
-                  {t("export.savesPrefix")} <b>{selected() ? presetFileName(o(), selected()!, pattern()) : ""}</b>
+                  {t("export.savesPrefix")} <b>{selected() ? presetFileName(stem(), selected()!, pattern()) : ""}</b>
                   <Show when={o().built_from}> · {o().built_from}</Show> · {engineLine()}
                 </>
               }
@@ -219,7 +240,7 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
             label={exportButtonLabel()}
             icon={runningCount(props.projectId) > 0 ? <Spinner size={12} tone="onAccent" /> : <ExportSmall />}
             disabled={!selected() || !!blocked(selected())}
-            onClick={exportNow}
+            onClick={() => exportNow()}
           >
             {exportLabel(selected()?.format)}
           </Button>
@@ -246,6 +267,28 @@ function ExportColumn(props: { projectId: string; overview: ExportOverview }) {
         <LastExports records={o().last_exports} />
       </Show>
     </div>
+    <Sheet
+      open={!!emptyFields()}
+      onClose={() => setEmptyFields(null)}
+      width={560}
+      top="22vh"
+      labelledBy="export-sheet-title"
+    >
+      <Show when={emptyFields()}>
+        {(fields) => (
+          <EmptyFieldsBody
+            fields={fields()}
+            onCancel={() => setEmptyFields(null)}
+            onAnyway={() => {
+              setEmptyFields(null);
+              exportNow(true);
+            }}
+            onGoFirst={() => goToFirst(fields()[0]!)}
+          />
+        )}
+      </Show>
+    </Sheet>
+    </>
   );
 }
 

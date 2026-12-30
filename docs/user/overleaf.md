@@ -12,7 +12,7 @@ The keys in this guide are the standard keys. You can change them in [Your own s
 
 ## Import from Overleaf
 
-Choose **File › Import from Overleaf…**, or click **Overleaf** on the projects page or in the New Project sheet.
+Choose **File › Import from Overleaf…**, or click **Overleaf** on the projects page.
 
 ### Zip file
 

@@ -148,6 +148,13 @@ pub struct HlSpec {
     pub section: Option<String>,
 }
 
+/// Demo paper whose PDF carries printed page labels (its `pages` range start).
+pub const LABELED_PAPER: &str = "brattle2024input";
+/// Demo paper whose printed page numbers appear only in the footer text (no PDF
+/// labels, no `pages` in its catalog entry).
+pub const FOOTER_PAPER: &str = "cresswell2022conditioning";
+pub const FOOTER_START: u32 = 4452;
+
 /// Everything about one paper besides its catalogue row.
 #[derive(Debug, Clone)]
 pub struct PaperPlan {
@@ -278,7 +285,11 @@ fn section_of(pages: &[Page], h: usize, page: u32) -> Option<String> {
 pub fn build_paper(r: &Row, plan: PaperPlan, pdfs: &mut BTreeMap<String, Vec<u8>>) -> PaperFile {
     let header = venue_line(r);
     let pages = generic_pages(r, &plan, &header);
-    let (streams, rects) = pdf::layout(&pages);
+    let footer_start = (r.key == FOOTER_PAPER).then_some(FOOTER_START);
+    let (streams, rects) = match footer_start {
+        Some(start) => pdf::layout_with_footer_start(&pages, start),
+        None => pdf::layout(&pages),
+    };
     let mut attachments = Vec::new();
     for label in &plan.versions {
         let mut alt = streams.clone();
@@ -300,7 +311,13 @@ pub fn build_paper(r: &Row, plan: PaperPlan, pdfs: &mut BTreeMap<String, Vec<u8>
             ..Default::default()
         });
     }
-    let primary = pdf::build(&streams, r.title, &short_authors(r));
+    let labeled_start = (r.key == LABELED_PAPER)
+        .then(|| r.pages.and_then(|p| p.split("--").next()).and_then(|s| s.trim().parse::<u32>().ok()))
+        .flatten();
+    let primary = match labeled_start {
+        Some(start) => pdf::build_with_page_labels(&streams, r.title, &short_authors(r), start),
+        None => pdf::build(&streams, r.title, &short_authors(r)),
+    };
     let label = if plan.versions.is_empty() {
         match r.arxiv {
             Some(_) => format!("arXiv v{}", 1 + text::fnv(r.key) % 3),

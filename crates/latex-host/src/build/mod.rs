@@ -15,13 +15,13 @@ use std::time::Duration;
 use engine_host::PageMeta;
 use sha2::{Digest, Sha256};
 use tw_core::process::{self, ProcessTree};
-use tw_core::project::{BibTool, LatexSpec};
+use tw_core::project::{BibTool, LatexCompiler, LatexSpec};
 
 use crate::dist::Distribution;
 use crate::log::{self, ParsedLog};
 use crate::shadow;
 
-mod fmt;
+pub(crate) mod fmt;
 
 /// Extra passes after the first one (`Rerun to get cross-references right`).
 pub const MAX_RERUNS: u32 = 5;
@@ -376,7 +376,8 @@ impl Runner {
         let bcf = self.output_dir.join(format!("{stem}.bcf"));
         let bib_program = match self.spec.bibliography {
             BibTool::Biber if bcf.exists() => Some("biber"),
-            BibTool::Bibtex if aux.contains("\\bibdata") => Some("bibtex"),
+            // No citations → no .bbl: an empty thebibliography errors in IEEEtran.
+            BibTool::Bibtex if aux.contains("\\bibdata") && cites_something(&self.output_dir, &aux) => Some("bibtex"),
             _ => None,
         };
         let mut ran = false;
@@ -386,6 +387,16 @@ impl Runner {
             let _one = BIBER.lock().await;
             self.run_helper(tool, stem.clone()).await;
             ran = true;
+        }
+        if matches!(self.spec.bibliography, BibTool::Bibtex)
+            && aux.contains("\\bibdata")
+            && !cites_something(&self.output_dir, &aux)
+        {
+            let bbl = self.output_dir.join(format!("{stem}.bbl"));
+            if std::fs::remove_file(&bbl).is_ok() {
+                // The old bibliography would still print in the next pass; run it once more.
+                ran = true;
+            }
         }
         let makeindex = self.output_dir.join(format!("{stem}.idx"));
         if makeindex.exists() {
@@ -487,8 +498,67 @@ fn tex_path(path: &Path) -> String {
 
 /// Write unsaved buffers into `.thesis/build/src/`.
 pub fn prepare_shadow(runner: &Runner, overlays: &BTreeMap<String, String>) -> Result<(), String> {
-    shadow::write_overlays(&runner.shadow_dir, overlays)?;
+    let mut patched = overlays.clone();
+    // pdfLaTeX has no glyphs for ⟦ ⟧ (U+27E6/U+27E7). Print them as [ ] in a
+    // shadow copy of the main file, never in the user's file, and only when a
+    // text file of the project contains a marker. The definitions go on the
+    // same line as \begin{document} (so every source line keeps its number) and
+    // never override a definition the writer already made.
+    if runner.spec.compiler == LatexCompiler::Pdflatex && project_has_field_marker(&runner.root, &patched) {
+        let main =
+            patched.get(&runner.main).cloned().or_else(|| std::fs::read_to_string(runner.root.join(&runner.main)).ok());
+        if let Some(text) = main
+            && let Some(text) = unicode_fields_shadow(&text)
+        {
+            patched.insert(runner.main.clone(), text);
+        }
+    }
+    shadow::write_overlays(&runner.shadow_dir, &patched)?;
     shadow::prepare_output_dirs(&runner.output_dir, &runner.main_text())
+}
+
+/// Does any LaTeX text file of the project (open overlay or disk) contain `⟦`?
+fn project_has_field_marker(root: &Path, overlays: &BTreeMap<String, String>) -> bool {
+    if overlays.values().any(|text| text.contains('⟦')) {
+        return true;
+    }
+    fn walk(dir: &Path, depth: u32) -> bool {
+        if depth > 8 {
+            return false;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else { return false };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "exports" || name == "node_modules" {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else { continue };
+            if kind.is_dir() {
+                if walk(&entry.path(), depth + 1) {
+                    return true;
+                }
+            } else if kind.is_file() {
+                let ext = entry.path().extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                if matches!(ext.as_str(), "tex" | "typ" | "txt" | "md" | "sty" | "cls")
+                    && std::fs::read_to_string(entry.path()).is_ok_and(|text| text.contains('⟦'))
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+    walk(root, 0)
+}
+
+/// Shadow copy of a pdfLaTeX main file where `⟦` and `⟧` print as `[` and `]`.
+/// Nothing is added before `\begin{document}` that adds a line or removes one.
+pub fn unicode_fields_shadow(text: &str) -> Option<String> {
+    let at = fmt::begin_document(text)?;
+    let defs = "\\RequirePackage{inputenc}\
+                \\ifcsname u8:\\detokenize{⟦}\\endcsname\\else\\DeclareUnicodeCharacter{27E6}{[}\\fi\
+                \\ifcsname u8:\\detokenize{⟧}\\endcsname\\else\\DeclareUnicodeCharacter{27E7}{]}\\fi";
+    Some(format!("{}{}{}", &text[..at], defs, &text[at..]))
 }
 
 /// `tlmgr install <package>` into the managed distribution.
@@ -580,9 +650,57 @@ pub fn keep(d: &log::LogDiagnostic, layout_warnings: bool) -> bool {
     !d.layout || layout_warnings
 }
 
+/// Whether the `.aux` or one it includes (`\\include` writes one per chapter) holds a citation.
+fn cites_something(output_dir: &Path, aux: &str) -> bool {
+    aux.contains("\\citation")
+        || aux.lines().filter_map(|l| l.trim().strip_prefix("\\@input{")?.strip_suffix('}')).any(|chapter| {
+            std::fs::read_to_string(output_dir.join(chapter)).is_ok_and(|text| text.contains("\\citation"))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn citations_in_included_chapters_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let aux = "\\relax\n\\@input{chapters/01.aux}\n\\bibdata{refs}\n";
+        std::fs::create_dir_all(dir.path().join("chapters")).unwrap();
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\relax\n").unwrap();
+        assert!(!cites_something(dir.path(), aux));
+        std::fs::write(dir.path().join("chapters/01.aux"), "\\citation{khan}\n").unwrap();
+        assert!(cites_something(dir.path(), aux));
+        assert!(cites_something(dir.path(), "\\citation{khan}\n"));
+    }
+
+    #[tokio::test]
+    async fn removing_the_last_citation_removes_the_stale_bbl() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().to_path_buf();
+        let build = root.join(".thesis/build");
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::write(build.join("main.aux"), "\\relax\n\\bibdata{refs}\n").unwrap();
+        std::fs::write(build.join("main.bbl"), "\\begin{thebibliography}{1}\n\\end{thebibliography}\n").unwrap();
+        let dist = Distribution { kind: crate::dist::DistKind::Env, bin_dir: root.join("bin"), label: "fake".into() };
+        let spec = LatexSpec {
+            compiler: tw_core::project::LatexCompiler::Pdflatex,
+            bibliography: BibTool::Bibtex,
+            shell_escape: false,
+        };
+        let runner = Runner::new(
+            dist,
+            root,
+            "main.tex".into(),
+            spec,
+            Arc::new(StdMutex::new(None)),
+            Arc::new(AtomicBool::new(false)),
+            Duration::from_secs(10),
+            Vec::new(),
+        );
+        assert!(runner.run_helpers().await, "removing .bbl requires another TeX pass");
+        assert!(!build.join("main.bbl").exists(), "stale bibliography must be gone");
+    }
 
     #[test]
     fn line_span_is_the_reported_line() {
@@ -665,5 +783,31 @@ mod tests {
         };
         assert!(!keep(&d, false));
         assert!(keep(&d, true));
+    }
+
+    #[test]
+    fn pdflatex_field_markers_print_as_brackets_in_the_shadow_main() {
+        let main = "\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert!(shadow.contains("\\ifcsname u8:\\detokenize{⟦}\\endcsname"));
+        assert!(shadow.contains("\\ifcsname u8:\\detokenize{⟧}\\endcsname"));
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E6}{[}"));
+        assert!(shadow.contains("\\DeclareUnicodeCharacter{27E7}{]}"));
+        assert_eq!(shadow.lines().count(), main.lines().count(), "no line shifts for errors or SyncTeX");
+        // \begin{document} keeps its own line, with the definitions before it on that line.
+        assert!(shadow.lines().nth(1).unwrap().ends_with("\\begin{document}"));
+        assert!(shadow.lines().nth(1).unwrap().starts_with("\\RequirePackage{inputenc}"));
+        assert_eq!(unicode_fields_shadow("no document environment"), None);
+    }
+
+    #[test]
+    fn unicode_fields_shadow_ignores_a_commented_begin_document() {
+        let main = "% \\begin{document}\n\\documentclass{article}\n\\begin{document}\nFrom ⟦Service period⟧.\n\\end{document}\n";
+        let shadow = unicode_fields_shadow(main).unwrap();
+        assert_eq!(shadow.lines().count(), main.lines().count());
+        assert!(shadow.lines().next().unwrap().starts_with("% \\begin{document}"), "comment untouched");
+        let real = shadow.lines().nth(2).unwrap();
+        assert!(real.starts_with("\\RequirePackage{inputenc}"), "defs go on the real begin line: {real}");
+        assert!(real.ends_with("\\begin{document}"));
     }
 }

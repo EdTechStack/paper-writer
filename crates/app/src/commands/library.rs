@@ -160,6 +160,18 @@ pub async fn library_add_to_project(
     svc::add_to_project(&state, from_project, citekeys, to_project).await
 }
 
+/// Add one paper to another project; returns the cite key it has there (added or existing duplicate).
+#[tauri::command]
+#[specta::specta]
+pub async fn library_add_to_project_key(
+    state: State<'_, AppState>,
+    from_project: ProjectId,
+    citekey: String,
+    to_project: ProjectId,
+) -> AppResult<String> {
+    svc::add_to_project_key(&state, from_project, citekey, to_project).await
+}
+
 /// Merge duplicates (`merge` is folded into `keep`; its citations are rewritten).
 #[tauri::command]
 #[specta::specta]
@@ -299,6 +311,17 @@ pub async fn paper_note_update(
 #[specta::specta]
 pub async fn cite_candidates(state: State<'_, AppState>, project_id: ProjectId) -> AppResult<Vec<CiteCandidate>> {
     svc::cite_candidates(&state, project_id).await
+}
+
+/// §5: printed label of every PDF page and where the labels come from.
+#[tauri::command]
+#[specta::specta]
+pub async fn library_printed_pages(
+    state: State<'_, AppState>,
+    project_id: ProjectId,
+    citekey: String,
+) -> AppResult<crate::services::printed_pages::PrintedPages> {
+    crate::services::printed_pages::printed_pages(&state, project_id, citekey).await
 }
 
 /// §8: download one paper's missing PDF (source_url, arXiv or open-access DOI).

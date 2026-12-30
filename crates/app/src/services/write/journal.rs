@@ -120,14 +120,32 @@ pub fn recover(root: &Path, rel: &str, disk: &str) -> Recovery {
 /// shows over "Showing last successful build". Idempotent; a typo already saved
 /// to disk is reverted first.
 pub fn apply_demo_scenario(paths: &tw_core::Paths, scenario: &str) -> tw_core::AppResult<()> {
+    if scenario == tw_demo::SCENARIO_UNFILLED_FIELDS {
+        // Already seeded by `tw_demo::blocks::apply_certificate_state` before the registry is verified.
+        return Ok(());
+    }
     if matches!(scenario, tw_demo::SCENARIO_INSTALL_PACKAGE_TEX | tw_demo::SCENARIO_OFFLINE_PACKAGE_TEX) {
         return apply_package_scenario(paths);
     }
-    let (root, (rel, good, broken)) = match scenario {
+    if scenario == tw_demo::SCENARIO_MISSING_LETTERS {
+        journal_replace(&tw_demo::masters_thesis_root(paths), tw_demo::missing_letters_typst_edit())?;
+        journal_replace(&tw_demo::seminar_paper_root(paths), tw_demo::missing_letters_tex_edit())?;
+        tracing::info!(scenario, "demo scenario: missing letters in Typst and LaTeX chapters");
+        return Ok(());
+    }
+    let (root, edit) = match scenario {
         tw_demo::SCENARIO_COMPILE_ERROR => (tw_demo::masters_thesis_root(paths), tw_demo::compile_error_typo()),
         tw_demo::SCENARIO_COMPILE_ERROR_TEX => (tw_demo::seminar_paper_root(paths), tw_demo::compile_error_tex_typo()),
         _ => return Err(tw_core::AppError::invalid(format!("Unknown demo scenario {scenario}"))),
     };
+    journal_replace(&root, edit)?;
+    tracing::info!(scenario, file = edit.0, "demo scenario: unsaved edit in {}", edit.0);
+    Ok(())
+}
+
+/// Journal `broken` in place of `good` in `rel` (unsaved edit); a previously
+/// saved broken variant is reverted first so the scenario stays idempotent.
+fn journal_replace(root: &Path, (rel, good, broken): (&str, &str, &str)) -> tw_core::AppResult<()> {
     let path = root.join(rel);
     let mut disk = std::fs::read_to_string(&path)?;
     if !disk.contains(good) && disk.contains(broken) {
@@ -136,10 +154,9 @@ pub fn apply_demo_scenario(paths: &tw_core::Paths, scenario: &str) -> tw_core::A
     }
     let at = disk
         .find(good)
-        .ok_or_else(|| tw_core::AppError::invalid(format!("The open chapter does not contain the {scenario} line")))?;
-    let mut j = Journal::create(&root, rel, &disk)?;
+        .ok_or_else(|| tw_core::AppError::invalid("The open chapter does not contain the scenario line".to_string()))?;
+    let mut j = Journal::create(root, rel, &disk)?;
     j.append(&[ByteEdit { range: at..at + good.len(), text: broken.to_string() }])?;
-    tracing::info!(scenario, file = rel, "demo scenario: unsaved typo in {rel}");
     Ok(())
 }
 
@@ -220,6 +237,41 @@ mod tests {
         apply_demo_scenario(&paths, tw_demo::SCENARIO_COMPILE_ERROR_TEX).unwrap();
         let Recovery::Replayed(text) = recover(&root, rel, &disk) else { panic!("no journal") };
         assert_eq!(text.matches("\\autocitee").count(), 1);
+    }
+
+    #[test]
+    fn missing_letters_scenario_journals_the_author_in_typst_and_latex() {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = tw_core::Paths::under(tmp.path());
+        let typst_root = tw_demo::masters_thesis_root(&paths);
+        for (rel, text) in tw_demo::MASTERS_THESIS_FILES {
+            let p = typst_root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        let tex_root = tw_demo::seminar_paper_root(&paths);
+        for (rel, text) in tw_demo::SEMINAR_PAPER_FILES {
+            let p = tex_root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, text).unwrap();
+        }
+        apply_demo_scenario(&paths, tw_demo::SCENARIO_MISSING_LETTERS).unwrap();
+        let (rel, good, _) = tw_demo::missing_letters_typst_edit();
+        let disk = std::fs::read_to_string(typst_root.join(rel)).unwrap();
+        assert!(disk.contains(good), "disk stays clean");
+        let Recovery::Replayed(text) = recover(&typst_root, rel, &disk) else { panic!("no typst journal") };
+        let line9 = text.lines().nth(8).unwrap();
+        assert!(line9.contains("王小明"), "{line9}");
+        let (rel, good, _) = tw_demo::missing_letters_tex_edit();
+        let disk = std::fs::read_to_string(tex_root.join(rel)).unwrap();
+        assert!(disk.contains(good), "disk stays clean");
+        let Recovery::Replayed(text) = recover(&tex_root, rel, &disk) else { panic!("no latex journal") };
+        let line20 = text.lines().nth(19).unwrap();
+        assert!(line20.contains("王小明"), "{line20}");
+        // Idempotent: a second run leaves one journal edit, not two.
+        apply_demo_scenario(&paths, tw_demo::SCENARIO_MISSING_LETTERS).unwrap();
+        let Recovery::Replayed(text) = recover(&tex_root, rel, &disk) else { panic!("no latex journal") };
+        assert_eq!(text.matches("王小明").count(), 1);
     }
 
     #[test]

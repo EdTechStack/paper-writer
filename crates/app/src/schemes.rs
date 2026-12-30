@@ -62,7 +62,15 @@ pub fn resolve_thumb(state: &AppState, uri: &str) -> Option<PathBuf> {
         ThumbTarget::Other(kind, rest) if kind == "paper" => crate::services::reader::resolve_paper_thumb(state, &rest),
         ThumbTarget::Other(kind, rest) if kind == "template" => {
             let (id, variant) = rest.split_once('/').unwrap_or((rest.as_str(), "default"));
-            templates::preview_path(&state.paths.components, id, Some(variant))
+            let bytes = templates::preview_bytes(&state.paths.components, id, Some(variant))?;
+            let dir = state.paths.cache.join("template-previews");
+            std::fs::create_dir_all(&dir).ok()?;
+            let path = dir.join(format!("{id}-{variant}.png"));
+            // An app update can bring a new picture: compare, never keep the old one.
+            if std::fs::read(&path).ok().as_deref() != Some(&bytes[..]) {
+                tw_core::fsutil::write_atomic(&path, &bytes).ok()?;
+            }
+            Some(path)
         }
         ThumbTarget::Other(..) => None,
     }
@@ -235,25 +243,39 @@ pub fn parse_diff_preview(uri: &str) -> Option<DiffPreviewTarget> {
     Some(DiffPreviewTarget { key, page, hash: crate::commands::engine::parse_hash_hex(&hash).ok()? })
 }
 
+/// A New Project sample page: `twpreview://new-project/<page>.svg?h=<hash>&s=<px per pt>`
+/// (Windows: `http://twpreview.localhost/new-project/…`). Returns hash and scale.
+pub fn parse_new_project_preview(uri: &str) -> Option<(u128, f32)> {
+    let url = url::Url::parse(uri).ok()?;
+    let first = url.path_segments()?.next().unwrap_or_default().to_string();
+    let host = url.host_str()?;
+    let key = if host == "twpreview.localhost" || host == "localhost" { first.as_str() } else { host };
+    if key != "new-project" {
+        return None;
+    }
+    let query = |name: &str| url.query_pairs().find(|(k, _)| k == name).map(|(_, v)| v.to_string());
+    let hash = query("h").filter(|h| h.len() == 32)?;
+    let scale = query("s").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).unwrap_or(2.0);
+    Some((crate::commands::engine::parse_hash_hex(&hash).ok()?, scale.clamp(1.0, 6.0)))
+}
+
 /// Serve a preview page by content hash (immutable): app-side cache, else the
 /// project's engine. A page whose hash no longer exists is a 404, never a
 /// different (stale) image.
 pub async fn twpreview(state: &AppState, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
     let uri = request.uri().to_string();
-    if let Some(d) = parse_diff_preview(&uri) {
-        return match crate::services::diff::page(state, &d.key, d.page, d.hash).await {
-            Some(page) => Response::builder()
-                .header("Content-Type", if page.png { "image/png" } else { "image/svg+xml" })
-                .header("Cache-Control", "public, max-age=31536000, immutable")
-                .header("Access-Control-Allow-Origin", "*")
-                .body(page.bytes.as_ref().clone())
-                .unwrap_or_else(|_| not_found()),
-            None => not_found(),
-        };
-    }
-    let Some(t) = parse_preview(&uri) else { return not_found() };
-    let Some(session) = state.write.existing(t.project_id) else { return not_found() };
-    match session.rendered_page(t.page, t.hash, t.png).await {
+    let page = if let Some(d) = parse_diff_preview(&uri) {
+        crate::services::diff::page(state, &d.key, d.page, d.hash)
+            .await
+            .map(|p| crate::services::write::engine::RenderedPage { png: p.png, bytes: p.bytes })
+    } else if let Some((hash, scale)) = parse_new_project_preview(&uri) {
+        crate::services::new_project_preview::page(state, hash, scale).await
+    } else {
+        let Some(t) = parse_preview(&uri) else { return not_found() };
+        let Some(session) = state.write.existing(t.project_id) else { return not_found() };
+        session.rendered_page(t.page, t.hash, t.png).await
+    };
+    match page {
         Some(page) => Response::builder()
             .header("Content-Type", if page.png { "image/png" } else { "image/svg+xml" })
             .header("Cache-Control", "public, max-age=31536000, immutable")
@@ -420,6 +442,22 @@ mod tests {
         assert_eq!(parse_preview(&format!("twpreview://{id}/x.svg?h={hash}")), None);
         assert_eq!(parse_preview(&format!("twpreview://{id}/3.svg?h=zz")), None);
         assert_eq!(parse_preview("twpreview://not-an-id/0.svg?h=000000000000000000000000000000ff"), None);
+    }
+
+    #[test]
+    fn parses_new_project_preview_urls() {
+        let hash = "000000000000000000000000000000ff";
+        assert_eq!(parse_new_project_preview(&format!("twpreview://new-project/3.svg?h={hash}&s=4")), Some((255, 4.0)));
+        assert_eq!(
+            parse_new_project_preview(&format!("http://twpreview.localhost/new-project/3.svg?h={hash}")),
+            Some((255, 2.0))
+        );
+        assert_eq!(
+            parse_new_project_preview(&format!("twpreview://new-project/3.svg?h={hash}&s=900")),
+            Some((255, 6.0))
+        );
+        assert_eq!(parse_new_project_preview("twpreview://new-project/3.svg?h=ff"), None);
+        assert_eq!(parse_new_project_preview(&format!("twpreview://01JC8ZK6Q3MZ2T5YH0A1B2C3D1/3.svg?h={hash}")), None);
     }
 
     #[test]

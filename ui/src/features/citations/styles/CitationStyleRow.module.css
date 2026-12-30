@@ -1,0 +1,87 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  text-align: left;
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  cursor: pointer;
+  outline: none;
+}
+.trigger:focus-visible {
+  box-shadow: var(--sh-focus);
+}
+.trigger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.spacer {
+  flex-grow: 1;
+}
+.name {
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.example {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--c-text-3);
+  font-family: var(--f-serif);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron {
+  flex-shrink: 0;
+  color: var(--c-text-4);
+}
+
+/* 04A Document Settings value column: grey field 30 high, radius 8. */
+.document {
+  flex: 1;
+  gap: 8px;
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: var(--r-field);
+  background: #f2f2f4;
+  transition: background-color var(--fade-fast);
+}
+.document:hover:not(:disabled) {
+  background: var(--c-fill-hover);
+}
+.document .name {
+  font-size: 13px;
+  line-height: 18px;
+}
+.document .example {
+  font-size: 13px;
+  line-height: 18px;
+}
+.document.locked {
+  background: transparent;
+}
+.document.locked .name {
+  color: var(--c-text);
+}
+
+/* 10A Settings control: white pill 28 high, radius 14. */
+.settings {
+  flex-shrink: 0;
+  gap: 6px;
+  height: 28px;
+  padding-left: 12px;
+  padding-right: 10px;
+  border-radius: 14px;
+  background: var(--c-bg);
+  box-shadow: var(--sh-control);
+}
+.settings .name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.settings .chevron {
+  color: var(--c-text-4);
+}

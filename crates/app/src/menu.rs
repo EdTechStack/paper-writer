@@ -32,6 +32,8 @@ pub const MENU_ITEM_IDS: &[&str] = &[
     "export.pdf",
     "search.palette",
     "search.contextual",
+    "block.insert",
+    "block.save",
     "view.toggle-sidebar",
     "view.toggle-inspector",
     "view.preview-window",
@@ -320,6 +322,10 @@ fn build_with_keys<R: Runtime>(
             &PredefinedMenuItem::separator(app)?,
             &item("search.palette", "Search Everything…")?,
             &item("search.contextual", "Find")?,
+            // Issue 12: reusable blocks (no default shortcut).
+            &PredefinedMenuItem::separator(app)?,
+            &item("block.insert", "Insert Block…")?,
+            &item("block.save", "Save as Block…")?,
             // Issue 3b: no "Cite in Manuscript" (⇧⌘C): citing happens in the editor (`@`), Library Select mode and "Quote in Ch N".
         ],
     )?;

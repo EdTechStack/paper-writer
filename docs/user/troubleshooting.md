@@ -121,6 +121,20 @@ network once.
 - **PDF/A unavailable** — PDF/A needs pdfLaTeX or LuaLaTeX. Switch the compiler for the export or
   export a normal PDF.
 
+## Letters missing from the fonts
+
+Some letters, for example a Chinese name, are not in the fonts that come with Paper Writer. The
+editor marks them and the problem list says **"3 letters can't be printed with the installed fonts"**.
+
+- **Use System Fonts** turns on system fonts for every project and compiles again. The document may
+  look different on another computer because other computers have other fonts.
+- If system fonts are already on, install a font that has the letters. The warning then names the
+  letters and says to install one.
+- In a LaTeX project with pdfLaTeX, choose **Switch to LuaLaTeX** (or change the compiler in
+  **Document Settings**). LuaLaTeX can use more fonts. With LuaLaTeX or XeLaTeX, choose or install a
+  font that has the letters.
+- The export sheet repeats the note before you export. It does not block the export.
+
 ## History or backup looks wrong
 
 - **Only on this Mac** means no repository is linked. History still works locally.

@@ -21,9 +21,11 @@
  */
 import { byPlatform } from "~/lib/platform";
 import { about } from "./en/about";
+import { blocks } from "./en/blocks";
 import { common } from "./en/common";
 import { history } from "./en/history";
 import { menu } from "./en/menu";
+import { newProject } from "./en/newProject";
 import { research } from "./en/research";
 import { shell } from "./en/shell";
 import { write } from "./en/write";
@@ -35,7 +37,7 @@ export type Entry = string | Plural | PlatformText | PlatformPlural;
 export type Catalog = Record<string, Entry>;
 
 /** Merged English catalog: the app's only locale in v1. */
-export const en = { ...common, ...shell, ...write, ...research, ...history, ...about, ...menu };
+export const en = { ...common, ...shell, ...write, ...research, ...history, ...about, ...menu, ...blocks, ...newProject };
 
 type Wording<T> = T extends { readonly mac: infer M } ? M : T;
 type KeysWhere<T, V> = { [K in keyof T]-?: Wording<T[K]> extends V ? K : never }[keyof T];

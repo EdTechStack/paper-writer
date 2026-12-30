@@ -24,6 +24,10 @@ export type ManuscriptApi = {
   markEdited: (path: string, at: number) => void;
   /** The file is open and loaded into an editor model. */
   fileLoaded: (path: string) => boolean;
+  /** Close the open file (the editor shows "No file open"; deep links 19A-none). */
+  closeFile: () => void;
+  /** Open the document bar's Add menu (deep links 19A…); true puts the cursor in the search field. */
+  openAddMenu: (focusSearch: boolean) => void;
 };
 
 const [api, setApi] = createSignal<ManuscriptApi | null>(null);

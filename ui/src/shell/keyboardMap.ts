@@ -54,7 +54,9 @@ export type ActionId =
   | `edit.${EditAction}`
   | "note.new"
   | "library.add-paper"
-  | "library.import-zotero";
+  | "library.import-zotero"
+  | "block.insert"
+  | "block.save";
 
 export type Combo = {
   /**
@@ -170,6 +172,8 @@ export const COMMANDS: readonly Command[] = [
   { id: "editor.quick-fix", label: t("shell.shortcuts.row.quickFix"), short: "Quick fix", group: "writing", place: "editor", defaults: both(["mod+."]) },
   { id: "editor.spelling", label: t("shell.shortcuts.row.spelling"), short: "Spelling", group: "writing", place: "editor", defaults: both(["mod+;"]) },
   { id: "editor.definition", label: t("shell.shortcuts.row.definition"), short: "Definition", group: "writing", place: "editor", defaults: both(["f12"]) },
+  { id: "block.insert", label: t("menu.block.insert"), short: "Add block", group: "writing", place: "everywhere", defaults: none() },
+  { id: "block.save", label: t("menu.block.save"), short: "Save block", group: "writing", place: "everywhere", defaults: none() },
 
   // ── Research ───────────────────────────────────────────────────────────────
   { id: "library.add-paper", label: t("shell.shortcuts.row.addPaper"), short: "Add paper", group: "research", place: "everywhere", defaults: both(["mod+shift+a"]) },
@@ -222,6 +226,7 @@ export const COMMANDS: readonly Command[] = [
   { id: "edit.cut", label: t("menu.edit.cut"), short: "Cut", group: "general", place: "everywhere", defaults: both(["mod+x"]), locked: true },
   { id: "edit.copy", label: t("menu.edit.copy"), short: "Copy", group: "general", place: "everywhere", defaults: both(["mod+c"]), locked: true },
   { id: "edit.paste", label: t("menu.edit.paste"), short: "Paste", group: "general", place: "everywhere", defaults: both(["mod+v"]), locked: true },
+  { id: "edit.paste-plain", label: t("shell.command.pastePlain"), short: "Paste plain", group: "general", place: "everywhere", defaults: both(["mod+shift+v"]), locked: true },
   { id: "edit.select-all", label: t("menu.edit.select-all"), short: "All", group: "general", place: "everywhere", defaults: both(["mod+a"]), locked: true },
 
   // ── Fixed: system keys ─────────────────────────────────────────────────────
@@ -346,6 +351,8 @@ const ACTION_LABEL: Record<string, string> = {
   "export.pdf": t("shell.action.exportPdf"),
   "search.palette": t("shell.action.searchPalette"),
   "search.contextual": t("shell.action.find"),
+  "block.insert": t("menu.block.insert"),
+  "block.save": t("menu.block.save"),
   "note.new": t("shell.action.newNote"),
   "library.add-paper": t("shell.action.addPaper"),
   "view.toggle-sidebar": t("shell.action.toggleSidebar"),

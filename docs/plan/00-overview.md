@@ -48,7 +48,7 @@ The design encodes a lot of product behavior. This is the distilled feature list
 App
 ├── Launch screen (quote + loader)                                    [00A]
 ├── Onboarding (8 steps, first run only)                              [11A–11G]
-├── Projects home  (All Projects / Theses / Papers & Reports /        [00B, 00C, 00D, 00E]
+├── Projects home  (All Projects / Theses / Papers & Reports /        [00B, 00D, 00E, 18F–18M]
 │                   Archive / All Papers / All Notes / Templates)
 └── Project workspace (sidebar is per project)
     ├── RESEARCH
@@ -80,7 +80,7 @@ The sidebar's lower section is **contextual**: Research views (Library/Reading/N
 | App Icon: Liquid Glass | 1 (dropped 2026-12-05; replaced by the `@_` icons on page "Icon", Issue 6c) | | 03A Write | 2 |
 | 00A Launch | 1 | | 03B Write: Notes beside the text | 3 |
 | 00B Projects | 1 | | 03C Preview window | 2, 2b |
-| 00C New Thesis: Sheet | 1 | | 03D Notes window | 3 |
+| 00C New Thesis: Sheet | 1 (replaced by the New Project steps 18F–18M, Issue 11) | | 03D Notes window | 3 |
 | 00D Templates | 1 | | 03E Write: Compile error | 2 |
 | 00E Project switcher | 1 | | 04A Document Settings | 2, 2b |
 | 00F Search: ⌘K palette | 3 (shell in 1) | | 05A History | 4 |
@@ -120,7 +120,7 @@ The first-party university template is the **unofficial** University of Münster
 | 11B About you | University "Technical University of Munich", chip "✓ TU Munich template available", field "Informatics" | "University of Münster", chip "✓ Münster template available", field "Computer Science" |
 | 11D Setting up Typst | "TU Munich template · Title page, margins and fonts set up for you" | "Münster thesis template · Title page, margins and fonts set up for you" |
 | 11G All set | "Template · TU Munich thesis" | "Template · Münster thesis (unofficial)" |
-| 00C New project sheet | Template "TU Munich" | "Uni Münster" |
+| 00C New project sheet (now 18I, Issue 11) | Template "TU Munich" | "Uni Münster" |
 | 00D Templates | "TU Munich — Master's Thesis" (Default), "TU Munich — Bachelor's Thesis" (University) | "Uni Münster: Master's Thesis" (Default), "Uni Münster: Bachelor's Thesis" (University), plus "Uni Münster: Exposé" (University). Each has a small "Unofficial" pill and a "by Florian Bohlken · MIT" credit line in the template detail. |
 | 04A Document Settings | "Template: TU Munich", University "Technical University of Munich", Degree "M.Sc. Informatics", title page in Libertinus Serif | "Template: Uni Münster", University "University of Münster" (fixed by the template), Degree "Master of Science", title page as rendered by the Münster template (New Computer Modern / NCM Sans, centered logo) |
 | Demo profile / seed | Lena Hoffmann · TU Munich · Informatics | Lena Hoffmann · University of Münster · Computer Science |
@@ -285,6 +285,8 @@ The **"Unofficial"** label must be visible wherever the template is chosen (00C 
 │   ├── dicts/<lang>/<lang>.{aff,dic}  # spellbook dictionaries (`dict:<lang>`, packed by components/lib/pack-dicts.sh)
 │   ├── packages/              # Typst Universe package cache (@preview/*), managed by engine
 │   └── cache/font-index.json  # engine's font face index (path+size+mtime keyed), safe to delete
+├── blocks/                    # reusable blocks (Issue 12): readable, copyable user data
+│   └── <slug>.toml            # one file per block; format below
 └── cache/                     # thumbnails, pdf tiles (LRU, max 1 GB), safe to delete
 ~/Library/Logs/Paper Writer/  # rolling logs (7 days)
 Keychain (through /usr/bin/security, so ad-hoc updates never prompt): service "Paper Writer GitHub", account "github:<login>",
@@ -301,6 +303,41 @@ On Linux the same files live under the XDG folders (each overridable, relative v
 Default projects folder is `~/Thesis`. Secrets go to the Secret Service (GNOME Keyring or KWallet ≥ 6); without one
 the sign-in is session-only (never a plain file) and the quiet notice says so. `crates/core/src/paths.rs` owns these
 places; no other crate builds platform paths.
+
+**Reusable blocks (`<data>/blocks/<slug>.toml`, Issue 12; `crates/templates/src/blocks/`).** One small TOML file per
+block, owned by no project and independent of every inserted copy. The file name is a portable slug of the block name
+(`tw_core::names`); files are written atomically (`tw_core::fsutil`), never through a path stored inside a block.
+
+```toml
+schema = 1
+id = "01JC8ZK6Q3MZ2T5YH0A1B2C3D6"  # ULID
+name = "Experience certificate"
+syntax = "plain"                    # plain | typst | latex
+language = "en"                     # free BCP 47 tag (de-AT is fine)
+created = 2026-11-04T16:20:00Z
+updated = 2026-11-05T13:36:00Z
+text = '''
+This is to certify that ⟦Name⟧ served as ⟦Designation⟧ at our school from ⟦Service period⟧.'''
+
+[[fields]]                          # optional; one per ⟦…⟧ field used in the text
+name = "Name"                       # no default: inserts the visible ⟦Name⟧ marker
+[[fields]]
+name = "Designation"
+default = "Assistant Teacher"       # "Start with this text"
+[[fields]]
+name = "Service period"
+```
+
+- `plain` text is stored unescaped (what the reader sees) and escaped on render for Typst or LaTeX; `typst` and `latex`
+  text is source for its own engine only. `⟦Name⟧` is a field only outside math, code, raw and verbatim text. Straight
+  quotes and shorthands (`--`, `---`, `...`, `~`; TeX's `` ` ``, `''`, `\ldots`, `\dots`) are normalized to the
+  reader-visible typographic glyphs in the block's language when checking and saving, so normal prose becomes plain.
+- `schema` above 1 means "made with a newer version": the file is listed and left alone. Unreadable, too large (over
+  1 MB), linked or duplicate-id files are listed as damaged; they are never overwritten or deleted. The folder holds
+  200 files without trouble; listing is a single read of the folder.
+- Deleting a block moves its file to the Trash; Undo writes the same bytes back under the same file name. Import copies
+  good files, copies newer-schema files untouched and refuses damaged ones. Blocks are not in a project's git backup;
+  "Show in Finder" and Import are the way to move them. Rejected field markers: `${…}`, `<<…>>`, `{{…}}`, `[[…]]`.
 
 ### 5.2 Project folder (a git repository; default parent `~/Thesis/`)
 
@@ -634,7 +671,7 @@ Icons: copy the exact SVG paths from Paper into `ui/src/design/icons/*.tsx` (16�
 
 > Issue 6 removes every LaTeX use of this pattern. The component prop (`comingSoon`) stays for future features.
 
-Disabled element at **45% opacity**, `cursor: default`, no hover, plus a pill: Geist Mono 10px uppercase +0.06em, text `--c-text-3`, bg `#0000000B`, radius 999, padding 2×7, label **COMING SOON**. Tooltip: "LaTeX support is on the way. Typst works today." Applies to: onboarding 11C (LaTeX + Both cards), New Project sheet radio, LaTeX templates in 00D (ACL, IEEE), "Import from Overleaf", any LaTeX badge on a project card (opening a LaTeX project shows an inline banner instead of the editor). Use `--c-text-3` text and skip the accent color on disabled items.
+Disabled element at **45% opacity**, `cursor: default`, no hover, plus a pill: Geist Mono 10px uppercase +0.06em, text `--c-text-3`, bg `#0000000B`, radius 999, padding 2×7, label **COMING SOON**. Tooltip: "LaTeX support is on the way. Typst works today." Applies to: onboarding 11C (LaTeX + Both cards), New Project engine card (18H), LaTeX templates in 00D (ACL, IEEE), "Import from Overleaf", any LaTeX badge on a project card (opening a LaTeX project shows an inline banner instead of the editor). Use `--c-text-3` text and skip the accent color on disabled items.
 
 ---
 

@@ -496,6 +496,8 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let v = vcs::max_version(&d.thesis_root).unwrap().unwrap();
     assert_eq!(ov.built_from, format!("built from v{v}"));
     assert!(ov.milestones_available);
+    // Only an export that saves a milestone carries its number.
+    assert_eq!((ov.file_stem.as_str(), ov.milestone_file_stem), ("Thesis", format!("Thesis_v{}", v + 1)));
     assert!(ov.budget.pages > 10 && ov.budget.words > 300 && ov.budget.references > 0, "{:?}", ov.budget);
     assert_eq!((ov.budget.limit, ov.budget.chapters), (Some(80), 6));
     eprintln!("budget: {:?}", ov.budget);
@@ -507,7 +509,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
     eprintln!("PDF/A-2b: {} {} bytes {:?} pages in {:?}", rec.file_name, rec.bytes, rec.pages, started.elapsed());
-    assert_eq!(rec.file_name, format!("Thesis_v{v}.pdf"));
+    assert_eq!(rec.file_name, "Thesis.pdf");
     assert_eq!(rec.version, Some(format!("v{v}")), "built from the current version");
     assert!(rec.exists && rec.pages.unwrap() > 10);
     assert!(f.summary.unwrap().starts_with("PDF/A-2b validated · "));
@@ -525,7 +527,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let f = events.finished(&job).await;
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
-    assert_eq!((rec.file_name.as_str(), rec.pages), (format!("Thesis_v{v}-review.pdf").as_str(), Some(3)));
+    assert_eq!((rec.file_name.as_str(), rec.pages), ("Thesis-review.pdf", Some(3)));
     assert!(!String::from_utf8_lossy(&std::fs::read(&rec.path).unwrap()).contains("pdfaid:part"));
 
     // 3. Source bundle.
@@ -533,7 +535,7 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     let f = events.finished(&job).await;
     assert!(f.error.is_none(), "{:?}", f.error);
     let rec = f.record.unwrap();
-    assert_eq!(rec.file_name, format!("Thesis_v{v}-source.zip"));
+    assert_eq!(rec.file_name, "Thesis-source.zip");
     let zip = zip::ZipArchive::new(std::fs::File::open(&rec.path).unwrap()).unwrap();
     let names: Vec<_> = zip.file_names().map(|name| name.unwrap().to_string()).collect();
     assert!(names.contains(&"masters-thesis/chapters/03-retrieval.typ".to_string()));
@@ -578,8 +580,228 @@ async fn export_pdf_pdfa_and_zip_end_to_end() {
     assert_eq!(idx.records.len(), seeded + 4);
     assert_eq!(idx.records[0].file_name, "Draft for Anna.pdf");
     let ov = overview(&d.state, d.thesis).await.unwrap();
-    assert_eq!(ov.last_exports[1].file_name, format!("Thesis_v{v}.pdf"));
-    assert_eq!(ov.last_exports[2].file_name, format!("Thesis_v{v}-source.zip"));
+    assert_eq!(ov.last_exports[1].file_name, "Thesis.pdf");
+    assert_eq!(ov.last_exports[2].file_name, "Thesis-source.zip");
     assert!(ov.estimated_bytes.is_some());
     assert!(ov.compiler_sha.is_none() || ov.compiler_sha.as_deref().unwrap().contains('·'));
+}
+
+/// Issue 12 §3: empty fields ask before a PDF is written, from the unsaved
+/// buffer; Export Anyway writes it; a source bundle never asks.
+#[tokio::test(flavor = "multi_thread")]
+async fn empty_fields_ask_before_pdf_and_export_anyway_writes_it() {
+    if std::env::var_os("TW_ENGINE_BIN").is_none() || std::env::var_os(components::manager::ENV_MANIFEST).is_none() {
+        eprintln!("skipped: set TW_ENGINE_BIN and TW_COMPONENTS_MANIFEST");
+        return;
+    }
+    let d = demo();
+    let ids: Vec<String> = ["fonts-thesis", "styles-csl", "template:uni-ms-thesis"].map(String::from).to_vec();
+    for (id, r) in d.state.components.install(&ids, Arc::new(|_| {})).await {
+        assert!(r.is_ok(), "{id}: {r:?}");
+    }
+    let events = Arc::new(Events::default());
+    d.state.set_notifier(events.clone());
+    let seeded = ExportIndex::load(&d.thesis_root).records.len();
+
+    // Unsaved typing in the open buffer is what gets checked and exported.
+    let session = d.state.write.get(&d.state, d.thesis).unwrap();
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
+    let insert = "\n\nCertificate for ⟦Name⟧, again ⟦Name⟧ and ⟦Service period⟧.\n";
+    session
+        .apply_edits(
+            "chapters/02-background.typ",
+            vec![crate::services::write::ByteEdit { range: text.len()..text.len(), text: insert.into() }],
+            crate::services::write::EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let disk = std::fs::read_to_string(d.thesis_root.join("chapters/02-background.typ")).unwrap();
+    assert!(!disk.contains("⟦Name⟧"), "the field is only in the open buffer");
+
+    let mut pdf = options("submission");
+    pdf.format = Some(ExportFormat::Pdf);
+    let asked = start(&d.state, d.thesis, pdf.clone(), false).await.unwrap();
+    let ExportStart::EmptyFields { fields } = asked else {
+        panic!("a PDF with empty fields must ask: {asked:?}");
+    };
+    assert_eq!(fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Name", "Service period"]);
+    assert!(fields.iter().all(|f| f.path == "chapters/02-background.typ" && f.line > 0 && f.to > f.from));
+    assert_eq!(ExportIndex::load(&d.thesis_root).records.len(), seeded, "nothing was written");
+    assert!(
+        events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|e| !matches!(e, WriteEvent::ExportProgress(_) | WriteEvent::ExportFinished(_))),
+        "no export job started before the answer"
+    );
+
+    // A source bundle does not ask.
+    let bundle = start(&d.state, d.thesis, options("source"), false).await.unwrap();
+    let ExportStart::Started { job_id } = bundle else {
+        panic!("a source bundle must not ask: {bundle:?}");
+    };
+    let f = events.finished(&job_id).await;
+    assert!(f.error.is_none(), "{:?}", f.error);
+    assert!(f.record.unwrap().file_name.ends_with(".zip"));
+
+    // Export Anyway starts the PDF; it is written and the marker printed cleanly.
+    let anyway = start(&d.state, d.thesis, pdf, true).await.unwrap();
+    let ExportStart::Started { job_id } = anyway else {
+        panic!("Export Anyway must start: {anyway:?}");
+    };
+    let f = events.finished(&job_id).await;
+    assert!(f.error.is_none(), "{:?}", f.error);
+    let rec = f.record.unwrap();
+    assert!(rec.file_name.ends_with(".pdf"), "{}", rec.file_name);
+    assert!(rec.exists && rec.bytes > 0);
+    assert!(std::fs::read(&rec.path).unwrap().starts_with(b"%PDF-"));
+    let event = session.last_compile_event().expect("compile event");
+    assert!(
+        event.diagnostics.iter().all(|d| !d.message.starts_with("Missing letters")),
+        "⟦ ⟧ must print with the bundled fonts: {:?}",
+        event.diagnostics
+    );
+}
+
+/// Issue 12 §3 Typst: ⟦ ⟧ prints with the bundled fonts without a missing-letters
+/// warning, and every empty field is a project warning (not a compiler diagnostic).
+#[tokio::test(flavor = "multi_thread")]
+async fn typst_field_markers_print_with_bundled_fonts_and_warn_per_marker() {
+    if std::env::var_os("TW_ENGINE_BIN").is_none() || std::env::var_os(components::manager::ENV_MANIFEST).is_none() {
+        eprintln!("skipped: set TW_ENGINE_BIN and TW_COMPONENTS_MANIFEST");
+        return;
+    }
+    let d = demo();
+    let ids: Vec<String> = ["fonts-thesis", "styles-csl", "template:uni-ms-thesis"].map(String::from).to_vec();
+    for (id, r) in d.state.components.install(&ids, Arc::new(|_| {})).await {
+        assert!(r.is_ok(), "{id}: {r:?}");
+    }
+    crate::services::unfilled::register();
+    let session = d.state.write.get(&d.state, d.thesis).unwrap();
+    let (text, _) = session.text("chapters/02-background.typ").await.unwrap();
+    session
+        .apply_edits(
+            "chapters/02-background.typ",
+            vec![crate::services::write::ByteEdit {
+                range: text.len()..text.len(),
+                text: "\n\nCertificate for ⟦Name⟧ and ⟦Service period⟧, again ⟦Name⟧.\n".into(),
+            }],
+            crate::services::write::EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    crate::services::write::compile_now(&d.state, d.thesis).await.unwrap();
+    let event = session.last_compile_event().expect("compile event");
+    assert!(event.ok, "{:?}", event.diagnostics);
+    assert!(
+        event.diagnostics.iter().all(|d| !d.message.starts_with("Missing letters")),
+        "⟦ ⟧ must print with the bundled fonts: {:?}",
+        event.diagnostics
+    );
+    assert!(
+        event.diagnostics.iter().all(|d| !d.title.starts_with("Fill in: ")),
+        "compile events carry compiler diagnostics only: {:?}",
+        event.diagnostics
+    );
+    let warnings = session.refresh_project_warnings(false).await;
+    let fields: Vec<_> = warnings.iter().filter(|d| d.title.starts_with("Fill in: ")).collect();
+    assert_eq!(
+        fields.iter().map(|d| d.title.as_str()).collect::<Vec<_>>(),
+        ["Fill in: Name", "Fill in: Service period", "Fill in: Name"]
+    );
+    for d in fields {
+        assert_eq!(d.severity, crate::commands::engine::DiagSeverity::Warning);
+    }
+}
+
+/// Issue 12 §3: the project warning scan stays quick on a 100-page document in
+/// 30 document files, and only files that actually contain `⟦` carry text into
+/// the provider (so `placeholders()` parses only what can hold a field).
+#[tokio::test]
+async fn project_warning_scan_is_cheap_on_100_pages_in_30_files() {
+    let d = demo();
+    let session = d.state.write.get(&d.state, d.thesis).unwrap();
+    let body = "The quick brown fox jumps over the lazy dog. ".repeat(150);
+    let dir = d.thesis_root.join("chapters/perf");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut includes = String::from("#set page(width: 10cm, height: auto)\n");
+    for i in 0..30 {
+        std::fs::write(dir.join(format!("page-{i:02}.typ")), format!("= Page {i}\n\n{body}\n")).unwrap();
+        includes.push_str(&format!("#include \"chapters/perf/page-{i:02}.typ\"\n"));
+    }
+    std::fs::write(d.thesis_root.join("main.typ"), includes).unwrap();
+    let run = |session: std::sync::Arc<crate::services::write::WriteSession>| async move {
+        let t = std::time::Instant::now();
+        let mut count = 0;
+        for _ in 0..10 {
+            let ctx = session.project_warning_context().await;
+            count = ctx.texts.len();
+        }
+        (t.elapsed() / 10, count)
+    };
+    let (plain, kept) = run(session.clone()).await;
+    assert_eq!(kept, 0, "no markers → no text kept for providers");
+    std::fs::write(dir.join("page-00.typ"), format!("= Page 0\n\nFrom ⟦Service period⟧.\n{body}\n")).unwrap();
+    let (with_marker, kept) = run(session).await;
+    assert_eq!(kept, 1, "only the file with a marker is kept");
+    eprintln!(
+        "project warning scan: {:.2} ms without markers, {:.2} ms with one marker (30 files, ~100 pages)",
+        plain.as_secs_f64() * 1000.0,
+        with_marker.as_secs_f64() * 1000.0
+    );
+    assert!(plain < Duration::from_millis(100), "scan too slow: {plain:?}");
+    assert!(with_marker < Duration::from_millis(100), "scan too slow: {with_marker:?}");
+}
+
+/// Issue 12 §3 LaTeX: pdfLaTeX export of an unsaved field prints `[Service period]`
+/// without a missing-letters warning and without touching the user's main file.
+#[tokio::test(flavor = "multi_thread")]
+async fn latex_export_prints_field_markers_as_brackets() {
+    if std::env::var_os("TW_TEX_ROOT").is_none() {
+        eprintln!("skipped: set TW_TEX_ROOT (TeX Live with pdflatex/biber)");
+        return;
+    }
+    let d = demo();
+    let seminar: ProjectId = tw_demo::SEMINAR_PAPER_ID.parse().unwrap();
+    let events = Arc::new(Events::default());
+    d.state.set_notifier(events.clone());
+    let session = d.state.write.get(&d.state, seminar).unwrap();
+    let path = "chapters/05-conclusion.tex";
+    let (text, _) = session.text(path).await.unwrap();
+    session
+        .apply_edits(
+            path,
+            vec![crate::services::write::ByteEdit {
+                range: text.len()..text.len(),
+                text: "\n\nPeriod: ⟦Service period⟧.\n".into(),
+            }],
+            crate::services::write::EditOrigin::FrontMatter,
+        )
+        .await
+        .unwrap();
+    let mut o = options("submission");
+    o.format = Some(ExportFormat::Pdf);
+    let asked = start(&d.state, seminar, o.clone(), false).await.unwrap();
+    let ExportStart::EmptyFields { fields } = asked else {
+        panic!("a LaTeX PDF with an empty field must ask: {asked:?}");
+    };
+    assert_eq!(fields.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Service period"]);
+
+    let anyway = start(&d.state, seminar, o, true).await.unwrap();
+    let ExportStart::Started { job_id } = anyway else {
+        panic!("Export Anyway must start: {anyway:?}");
+    };
+    let f = events.finished(&job_id).await;
+    assert!(f.error.is_none(), "{:?}", f.error);
+    let rec = f.record.unwrap();
+    assert!(rec.file_name.ends_with(".pdf") && rec.exists, "{}", rec.file_name);
+
+    let root = d.state.store.get_project(seminar).unwrap().unwrap().path;
+    let main = std::fs::read_to_string(root.join("main.tex")).unwrap();
+    assert!(!main.contains("DeclareUnicodeCharacter"), "the user's main.tex stays untouched");
+    let log = std::fs::read_to_string(root.join(".thesis/build/last.log")).unwrap();
+    assert!(!log.contains("Missing character"), "no missing glyph boxes: {log}");
+    assert!(!log.contains("Unicode character"), "no Unicode error: {log}");
 }

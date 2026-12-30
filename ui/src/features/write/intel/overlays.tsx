@@ -12,6 +12,7 @@ import { t } from "~/i18n";
 import { editorNav, setDiagnosticsUi } from "../seams";
 import { writeSession } from "../session";
 import { replacePathLiteral, setChooseFileHandler, type FixHost } from "./diagnostics/fixes";
+import { ProblemList } from "./diagnostics/ProblemList";
 import { acceptWord, replaceWord, setSpellMenuOpener, type SpellMenuRequest } from "./spell/extension";
 import s from "./overlays.module.css";
 
@@ -178,18 +179,13 @@ function Host(): JSX.Element {
       </Show>
       <Show when={list()}>
         {(l) => (
-          <MenuPopover
+          <ProblemList
             open
-            onClose={() => setList(null)}
             anchor={l().anchor}
-            placement="top-start"
-            width={380}
-            label={t("write.intel.problems")}
-            items={diagnosticItems(listDiags())}
-            onSelect={(id) => {
-              const d = listDiags().find((x) => x.id === id);
-              if (d) jumpToDiagnostic(d);
-            }}
+            diagnostics={listDiags()}
+            projectId={l().projectId}
+            onClose={() => setList(null)}
+            onJump={jumpToDiagnostic}
           />
         )}
       </Show>

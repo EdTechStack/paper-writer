@@ -55,15 +55,27 @@ The footer shows **Linked from**: other notes that link to this note, and manusc
 
 Press **⌥⌘N** from anywhere to create a note. **Pin** keeps important notes at the top. Note actions include **Copy link**, **Export .md** and **Delete**.
 
+## Copy a sentence and paste it with its citation
+
+Select a sentence in the reader and press **⌘C**. Paper Writer copies clean plain text (line breaks and hyphenated word breaks are joined) and remembers where it came from until the app restarts.
+
+Click into the manuscript and press **⌘V**. If the clipboard still holds that sentence, it arrives as a quote with its citation and printed page, made for the document's engine and style. A passage of 40 words or more becomes a block quote; double quotes inside a shorter quote become single ones. The insertion is one undo step, the highlight is saved in the paper, and the toast says **Quoted from … · Paste as plain text**. The action replaces exactly what was inserted with the plain sentence; if you changed that text in the meantime, it does nothing and says so.
+
+Paste as plain text everywhere else, or always with **⇧⌘V** (**Ctrl+Shift+V**): code, math, comments, cite commands, the LaTeX preamble, title fields, search fields and other apps. A copied area highlight pastes only its citation with its page. If the paper belongs to another project, Paper Writer asks first: **Add to this project's library** adds the paper so the citation resolves, **Paste text only** inserts the sentence without a citation, and **Esc** cancels.
+
+Pasting into a note (main window or Notes window) uses the note's own quote format with the paper and page. The quote block ends with the paper's cite key and page, for example `> — @khan2018, p. 4`; **Insert quote** in the note uses that key and page again and leaves the source line out of the quoted text. The Notes window receives the copied source from the main window, so the same paste works there. The copied source lives in memory only; after a restart the clipboard is plain text.
+
 ## Quote a highlight in the manuscript
 
 With a highlight selected, choose **Quote in Chapter** or press **Q**. Paper Writer inserts a quote into the open chapter at your last cursor:
 
 - short passages become an inline quote with the citation and page,
-- longer passages become a block quote with attribution,
+- passages of 40 words or more become a block quote with attribution,
 - the highlight records where it was used, and the underline shows up in the reader and the Notes pane.
 
-Every insertion shows an undo toast. If the editor is visible, it scrolls to and flashes the inserted text. LaTeX projects receive the matching LaTeX command.
+The text fits the document: Typst gets `@key[…]`, LaTeX gets the right citation command (`\autocite` with biblatex, `\citep` with natbib, `\cite` with plain BibTeX). LaTeX quotes use `\enquote{…}` when csquotes is loaded, otherwise TeX quotes; block quotes use the `quote` environment. Pages follow the document language and style. Dragging a highlight, or pressing **⌘C** in **Highlights**, copies the same text.
+
+Every insertion shows an undo toast. If the editor is visible, it scrolls to and flashes the inserted text.
 
 ## Where notes live
 

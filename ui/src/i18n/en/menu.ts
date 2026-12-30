@@ -36,6 +36,8 @@ export const menu = {
   "menu.edit.select-all": "Select All",
   "menu.search.palette": "Search Everything…",
   "menu.search.contextual": "Find",
+  "menu.block.insert": "Insert Block…",
+  "menu.block.save": "Save as Block…",
 
   "menu.view.toggle-sidebar": "Toggle Sidebar",
   "menu.view.toggle-inspector": "Toggle Inspector",

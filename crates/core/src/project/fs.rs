@@ -10,7 +10,8 @@ use chrono::{DateTime, Utc};
 
 use super::{
     COLLECTIONS_FILE, CollectionsFile, CreateProjectParams, EngineKind, EngineSpec, GITATTRIBUTES, GITIGNORE,
-    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig, WritingConfig,
+    LatexSpec, MANIFEST_FILE, Manifest, Outline, ProjectKind, ProjectStatus, ProjectSummary, TemplateRef, VcsConfig,
+    WritingConfig,
 };
 use crate::{AppError, AppResult, ProjectId, fsutil, product};
 
@@ -67,6 +68,9 @@ impl Project {
         if title.is_empty() {
             return Err(AppError::invalid("Please enter a working title"));
         }
+        if params.page_limit == Some(0) {
+            return Err(AppError::invalid("Page limit must be at least 1"));
+        }
         match (params.engine, files.latex) {
             (EngineKind::Latex, Some(_)) if files.main.ends_with(".tex") => {}
             (EngineKind::Typst, None) if files.main.ends_with(".typ") => {}
@@ -76,9 +80,8 @@ impl Project {
             (EngineKind::Typst, _) => return Err(AppError::invalid("A Typst project needs a .typ main file")),
         }
         std::fs::create_dir_all(parent)?;
-        let base = folder_slug(title, params.kind.slug());
-        let root = unique_dir(parent, &base);
-        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(&base).to_string();
+        let root = new_project_dir(parent, title, params.kind);
+        let folder = root.file_name().and_then(|n| n.to_str()).unwrap_or(params.kind.slug()).to_string();
         let staging = parent.join(format!(".{folder}.creating-{}", std::process::id()));
         if staging.exists() {
             std::fs::remove_dir_all(&staging)?;
@@ -94,7 +97,7 @@ impl Project {
             language: params.language,
             field: params.field.clone().filter(|f| !f.trim().is_empty()),
             due: params.due,
-            page_limit: None,
+            page_limit: params.page_limit,
             created: now,
             engine: EngineSpec {
                 kind: params.engine,
@@ -287,6 +290,11 @@ pub fn folder_slug(title: &str, fallback: &str) -> String {
     if s.is_empty() { fallback.to_string() } else { crate::names::portable_slug(s) }
 }
 
+/// The folder a new project gets inside `parent` (New Project shows it before Create).
+pub fn new_project_dir(parent: &Path, title: &str, kind: ProjectKind) -> PathBuf {
+    unique_dir(parent, &folder_slug(title.trim(), kind.slug()))
+}
+
 /// `parent/base`, or `parent/base-2`, `-3`, … if taken.
 pub fn unique_dir(parent: &Path, base: &str) -> PathBuf {
     let first = parent.join(base);
@@ -321,6 +329,12 @@ mod tests {
             language: Language::En,
             location: None,
             github: None,
+            citation_style: None,
+            body_font: None,
+            body_size: None,
+            parts: None,
+            page_limit: None,
+            abstract_languages: None,
         }
     }
 

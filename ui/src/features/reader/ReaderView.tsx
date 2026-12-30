@@ -145,7 +145,8 @@ function Reader(props: { projectId: string; citekey: string; mode: () => "paper"
     setMode("paper");
   };
 
-  const doQuote = (h: HighlightDto) => void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, text: h.text });
+  const doQuote = (h: HighlightDto, lastPage?: number) =>
+    void quote(props.projectId, { id: h.id, citekey: h.citekey, page: h.page, lastPage, text: h.text });
 
   const zoomCommand = (id: "view.zoom-in" | "view.zoom-out" | "view.zoom-reset") => {
     state.springNextZoom();
@@ -356,7 +357,7 @@ function PaperColumn(props: {
   state: ReaderState;
   target: ReaderTarget | undefined;
   quoteLabel: string;
-  onQuote: (h: HighlightDto) => void;
+  onQuote: (h: HighlightDto, lastPage?: number) => void;
   onReady: () => void;
   versionChanged: boolean;
   initialFit: boolean;

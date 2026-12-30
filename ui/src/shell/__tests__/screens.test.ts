@@ -30,6 +30,7 @@ import "~/features/citations";
 import "~/features/templates";
 import "~/features/sync/screens";
 import "~/features/export/screens";
+import "~/features/blocks/BlockSheetScreens";
 import "~/features/palette";
 import "~/dev/typingProbe";
 

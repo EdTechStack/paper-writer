@@ -13,6 +13,7 @@ import { cx } from "~/components/lib/overlay";
 import { fadeTo, move, reducedMotion, setInstant } from "~/design/motion";
 import { wheelZoomScale } from "~/design/zoom";
 import { t } from "~/i18n";
+import { attachDragSelect } from "~/lib/dragSelect";
 import { matchCommand, SHORTCUTS } from "~/shell/shortcuts";
 import { startInstall } from "~/features/onboarding/install";
 import { call, commands, type Jump, type PageTextDto } from "~/ipc/client";
@@ -75,6 +76,8 @@ const METRICS: Record<Variant, { columns: 1 | 2; gap: number; padTop: number; pa
   window: { columns: 1, gap: 24, padTop: 28.5, padBottom: 28.5, padX: 24, centerY: true },
   // Two 340 px pages, 24 apart, centered above the 04A hint.
   spread: { columns: 2, gap: 24, padTop: 24, padBottom: 40, padX: 47, centerY: true },
+  // New Project: one whole page above the pill.
+  sample: { columns: 1, gap: 24, padTop: 24, padBottom: 60, padX: 40, centerY: true },
 };
 
 /** Viewport insets that count as "off-screen" for the sync bar (header shadow, page pill). */
@@ -98,13 +101,14 @@ let navOwner: object | null = null;
 
 export function PreviewPane(props: PreviewPaneProps) {
   const metrics = () => METRICS[props.variant];
-  const session = createMemo(() => writeSession(props.projectId));
-  const compile = () => session().compile();
-  const allPages = () => compile()?.pages ?? [];
+  /** `null` for a sample document: it has no project. */
+  const session = createMemo(() => (props.source ? null : writeSession(props.projectId)));
+  const compile = () => session()?.compile() ?? null;
+  const allPages = () => props.source?.pages() ?? compile()?.pages ?? [];
   const placeholder = () => allPages().length === 0;
   const stale = () => compile()?.stale ?? false;
-  const latex = () => isLatexFile(session().info()?.main);
-  const engineMissing = () => session().info()?.engine_installed === false;
+  const latex = () => isLatexFile(session()?.info()?.main);
+  const engineMissing = () => session()?.info()?.engine_installed === false;
   const engineStarting = () => !compile() && (engineState() === "starting" || engineState() === "restarting");
   const [installing, setInstalling] = createSignal(false);
   const installEngine = async () => {
@@ -112,7 +116,7 @@ export function PreviewPane(props: PreviewPaneProps) {
     setInstalling(true);
     try {
       await startInstall([latex() ? "tex" : "typst-engine"]);
-      await session().reload();
+      await session()?.reload();
     } finally {
       setInstalling(false);
     }
@@ -146,6 +150,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   const url = (page: number): string | null => {
     const info = allPages()[page];
     if (!info) return null;
+    if (props.source) return props.source.url(page, info.hash, scale());
     // The pane decodes PNGs off the main thread, so typing stays smooth at fit
     // width; once the user zooms (pill, pinch, ⌘+) it switches to SVG so text stays sharp.
     // LaTeX pages are raster-only (`RenderFormat::Png`): always ask for PNG there.
@@ -163,15 +168,13 @@ export function PreviewPane(props: PreviewPaneProps) {
   const [zoom, setZoom] = createSignal<number | null>(props.variant === "window" ? (props.initialZoom === undefined ? 1 : props.initialZoom) : null);
   const zoomable = () => props.variant !== "spread";
 
-  const fit = createMemo(() =>
-    fitWidthScale(
-      entries().map((e) => e.dims),
-      size().width,
-      metrics().columns,
-      metrics().padX,
-      metrics().gap,
-    ),
-  );
+  const fit = createMemo(() => {
+    const dims = entries().map((e) => e.dims);
+    const width = fitWidthScale(dims, size().width, metrics().columns, metrics().padX, metrics().gap);
+    if (!props.source) return width;
+    const free = size().height - metrics().padTop - metrics().padBottom;
+    return Math.max(0.05, Math.min(width, free / Math.max(...dims.map((d) => d.height_pt))));
+  });
   const scale = createMemo(() => {
     const z = zoom();
     return !zoomable() || z === null ? fit() : z * BASE_SCALE;
@@ -466,6 +469,7 @@ export function PreviewPane(props: PreviewPaneProps) {
     scroller.addEventListener("gestureend", onGestureEnd);
     const stopOnGrab = () => stopScroll();
     scroller.addEventListener("pointerdown", stopOnGrab);
+    onCleanup(attachDragSelect(scroller, () => !props.onPageClick && !props.source));
     onCleanup(() => {
       scroller.removeEventListener("wheel", onWheel);
       scroller.removeEventListener("gesturestart", onGestureStart);
@@ -480,7 +484,8 @@ export function PreviewPane(props: PreviewPaneProps) {
       content.style.transformOrigin = "";
     });
 
-    if (props.variant !== "spread") {
+    props.source?.nav?.({ revealPage });
+    if (props.variant !== "spread" && !props.source) {
       const owner = {};
       navOwner = owner;
       const nav: PreviewNav = { revealPage: (p) => revealPage(p) };
@@ -507,7 +512,7 @@ export function PreviewPane(props: PreviewPaneProps) {
       () => (placeholder() || !size().height ? "" : visiblePages(layout(), scrollTop(), size().height).join(",")),
       (key) => {
         clearTimeout(viewportTimer);
-        if (!key || key === lastViewport) return;
+        if (!key || key === lastViewport || props.source) return;
         viewportTimer = setTimeout(() => {
           lastViewport = key;
           // One page of look-ahead in both directions.
@@ -544,7 +549,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   createEffect(
     on(mine, (c) => {
       clearTimeout(syncTimer);
-      if (!c || props.variant === "spread") return;
+      if (!c || props.variant === "spread" || props.source) return;
       syncTimer = setTimeout(async () => {
         const seq = ++syncSeq;
         const r = demo?.cursorBoxes
@@ -594,7 +599,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   // ── Click to source / drag to select (§B1) ────────────────────────────────
   async function onPageClick(page: number, at: { x_pt: number; y_pt: number }, e: { primary: boolean }) {
     root.focus({ preventScroll: true });
-    if (!allPages()[page]) return;
+    if (!allPages()[page] || props.source) return;
     // Document Settings (§B8): report the point, never jump to the source.
     if (props.onPageClick) {
       props.onPageClick({ page, x_pt: at.x_pt, y_pt: at.y_pt });
@@ -646,7 +651,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   // 03G: the first drag-select in a project shows the hint pill once.
   const [hint, setHint] = createSignal(false);
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
-  const hintable = () => props.variant !== "spread" && !props.onPageClick;
+  const hintable = () => props.variant !== "spread" && !props.onPageClick && !props.source;
   function showHint(sticky = false) {
     clearTimeout(hintTimer);
     setHint(true);
@@ -659,7 +664,7 @@ export function PreviewPane(props: PreviewPaneProps) {
   onCleanup(() => clearTimeout(hintTimer));
 
   onMount(() => {
-    if (props.variant === "spread") return;
+    if (props.variant === "spread" || props.source) return;
     const id = props.projectId;
     devPanes.set(id, { select: selectMatch, showHint: () => showHint(true) });
     onCleanup(() => devPanes.delete(id));
@@ -707,11 +712,11 @@ export function PreviewPane(props: PreviewPaneProps) {
     });
   useScreenReady(() => {
     const sess = session();
-    const info = sess.info();
-    const loaded = !!sess.error() || (!!info && (!info.engine_installed || !!compile()));
+    const info = sess?.info();
+    const loaded = !sess || !!sess.error() || (!!info && (!info.engine_installed || !!compile()));
     // A compiled document has at least one mounted page image; LaTeX PNGs arrive
     // a frame later than the compile event.
-    const imageReady = !compile()?.pages.length || !!root?.querySelector("[data-page] img");
+    const imageReady = !allPages().length || !!root?.querySelector("[data-page] img");
     return loaded && size().width > 0 && pending().size === 0 && imageReady;
   });
 
@@ -723,7 +728,7 @@ export function PreviewPane(props: PreviewPaneProps) {
     tick();
     return relativeTime(compile()?.built_at ?? null, now());
   };
-  const engineState = () => session().status();
+  const engineState = () => session()?.status();
 
   const chip = (): JSX.Element => (
     <Show
@@ -834,7 +839,7 @@ export function PreviewPane(props: PreviewPaneProps) {
                   onDrag={onDrag}
                   clickOnly={!!props.onPageClick}
                   hash={() => hash(page)}
-                  textOn={() => !props.onPageClick && textPages().has(page)}
+                  textOn={() => !props.onPageClick && !props.source && textPages().has(page)}
                   loadText={loadText}
                 />
                 </Show>
@@ -848,7 +853,7 @@ export function PreviewPane(props: PreviewPaneProps) {
             <div class={s.engineBody}>
               {latex()
                 ? t("preview.engineBodyLatex")
-                : t("preview.engineBody", { version: session().info()?.typst_version ?? "" })}
+                : t("preview.engineBody", { version: session()?.info()?.typst_version ?? "" })}
             </div>
             <div class={s.engineError}>
               <span class={s.engineErrorText}>{t("preview.downloadFailed")}</span>

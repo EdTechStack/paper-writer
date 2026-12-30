@@ -44,6 +44,8 @@ pub struct Engine {
     cache: PageCache,
     /// Page text by page hash (Issue 2b §B1), next to the rendered pages.
     text_cache: TextCache,
+    /// Missing letters by page hash (Issue 12 §4).
+    missing_cache: compat::missing::MissingCache,
     viewport: Vec<u32>,
     fallback_scale: f32,
     /// Pages to pre-render when idle (front first).
@@ -61,6 +63,7 @@ impl Engine {
             markers: None,
             cache: PageCache::default(),
             text_cache: TextCache::default(),
+            missing_cache: compat::missing::MissingCache::default(),
             viewport: Vec::new(),
             fallback_scale: DEFAULT_FALLBACK_SCALE,
             eager: VecDeque::new(),
@@ -183,6 +186,7 @@ impl Engine {
                 self.metas.clear();
                 self.cache = PageCache::default();
                 self.text_cache = TextCache::default();
+                self.missing_cache.clear();
                 self.eager.clear();
                 self.viewport.clear();
                 Response::Ok
@@ -222,11 +226,12 @@ impl Engine {
     }
 
     fn compile(&mut self, rev: u64) -> Response {
+        let system_fonts = self.fonts.as_ref().is_some_and(|(key, _)| key.system);
         let Some(world) = self.world.as_mut() else { return no_project() };
         let started = Instant::now();
         let compiled = compat::compile(world);
-        let duration_ms = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
         let ok = compiled.document.is_some();
+        let mut diagnostics = compiled.diagnostics;
         let mut changed = Vec::new();
         if let Some(doc) = compiled.document {
             let metas = compat::page_metas(&doc);
@@ -236,20 +241,29 @@ impl Engine {
                 .filter(|(i, m)| self.metas.get(*i).is_none_or(|old| old.hash != m.hash))
                 .map(|(i, _)| i)
                 .collect();
+            if let Some(warning) = self.missing_cache.warning(world, &doc, &metas, system_fonts) {
+                diagnostics.push(warning);
+            }
             self.metas = metas;
             self.document = Some(doc);
             self.markers = None;
         }
-        debug_assert!(ok || compiled.diagnostics.iter().any(|d| d.severity == Severity::Error));
+        let duration_ms = started.elapsed().as_millis().min(u32::MAX as u128) as u32;
+        debug_assert!(ok || diagnostics.iter().any(|d| d.severity == Severity::Error));
         self.schedule_eager(&changed);
         Response::Compiled(CompileResult {
             rev,
             ok,
             duration_ms,
-            diagnostics: compiled.diagnostics,
+            diagnostics,
             page_count: self.metas.len() as u32,
             pages: self.metas.clone(),
         })
+    }
+
+    /// Missing-letter page cache counters `(hits, misses)` (tests).
+    pub fn missing_cache_stats(&self) -> (u64, u64) {
+        self.missing_cache.stats()
     }
 
     /// Queue viewport pages (± [`EAGER_RADIUS`]) that aren't cached yet:

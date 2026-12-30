@@ -1,11 +1,13 @@
 //! Project folder layout (overview §5.2), the `thesis.toml` manifest and the
 //! IPC-facing project summary types.
 
+pub mod codes;
 pub mod edit;
 pub mod fs;
 pub mod manifest;
 pub mod summary;
 
+pub use codes::code;
 pub use edit::*;
 pub use fs::{Project, ProjectFiles, ensure_gitignore_lines, read_manifest};
 pub use manifest::*;
