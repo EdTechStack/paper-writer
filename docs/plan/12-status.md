@@ -58,7 +58,8 @@ ran inside the engine loop and held up the next compile; it runs on the session 
 
 Pictures of 19A–19E (all states), 03A and 00D compared with the boards; 19A, 19B, 19C, 19E, 03A also with the release UI.
 
-Open: a components release with the new engine; in `ROADMAP.md` blocks move from In the works to Shipped with that app release.
+The new engine goes out as `ENGINE_REVISION` 1 (`make-manifest.py`): Typst's version stays 0.15.1, so without it installed apps would not see an update.
+Open: that components release; in `ROADMAP.md` blocks move from In the works to Shipped with that app release.
 
 ## Owner's review (2026-12-29)
 "Works nearly perfectly." One wish, done: a click on a skipped field selects it and Tab goes on from there, as right after the insert

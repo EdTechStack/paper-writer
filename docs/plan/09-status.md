@@ -43,6 +43,7 @@ state in `GithubAccount.keyring`. The services are "Paper Writer GitHub" and "Pa
 - Package sizes on CI in KiB (x64/arm64): AppImage 102290/100242 (limit 102400, so x64 has 0.1 MB left),
   `.deb` 24219/23233 and `.rpm` 24774/23782. The first limit of 20 MB never counted the Typst engine inside (about 10 MB packed);
   it is **25 MB** since 2026-12-26 (set without the owner while they slept; easy to undo in `collect-packages.sh`).
+  Since 2026-12-30 (owner): AppImage 110 MB, `.deb` and `.rpm` 30 MB.
 - Review of the merged change (11 findings, all fixed): token store rewritten around `Shared::flush`, first keyring on
   "Try again", Overleaf says when the keyring is locked, own graphics variables survive no restart, failed installs offer
   the download, nothing leads into the AppImage, `.deb` version `0.9.0~rc.5`, every hidden window shows after 8 s.

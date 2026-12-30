@@ -18,7 +18,8 @@ All notable changes to Paper Writer are documented here. The format follows
   fields. Blocks are kept on this computer and can be imported on another one.
 - **Blank Typst** template: start a one-page Typst document without a title page or table of contents.
 - Letters that no installed font can print are reported in Typst and LaTeX, with **Use System Fonts**
-  (or **Switch to LuaLaTeX** for pdfLaTeX) and a quiet note in the export sheet.
+  (or **Switch to LuaLaTeX** for pdfLaTeX) and a quiet note in the export sheet. If Typst is already installed on
+  your Mac or Windows PC, click **Update** next to it once under Settings › Account.
 - Empty block fields show as **Fill in: …** warnings in the problem list, and exporting a PDF asks
   before it writes one (**Go to First Field**, **Export Anyway**).
 - New Project asks one question at a time: what you write, title and field, Typst or LaTeX, template, font and parts,

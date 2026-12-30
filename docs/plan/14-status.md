@@ -30,9 +30,10 @@ The owner's own Search connected on 2026-12-29 with these fixes.
 "Citations & library". Checked after the merge: clippy, 1516 Rust, 1622 UI, 212 extension, 192 site tests, `full.mjs` (Chrome) and `search_owner.py` (Search).
 **Pull request:** #43, opened 2026-12-30. Windows, Linux and all other checks were green there; two LaTeX log tests of Issue 12 got a path that is full on Windows too,
 and the Mac job was stopped at its 45 minutes with every test passed (no cache was left, and `main`'s own nightly was stopped the same way), so its limit is now 90.
-**Open:** Linux packages over their limits (after the merge: AppImage 101.5 of 100 MB, deb 25.2 and rpm 25.9 of 25 MB), the owner decides; Windows: does "Show in Paper Writer" bring the window to the front; Edge by hand; B2 and B3 (another chat).
+**Merged** on 2026-12-30 (`bd9c46a5`), ships in v0.11.0. Linux limits since then (owner): AppImage 110 MB, deb and rpm 30 MB; the packages had 101.5, 25.2 and 25.9 MB.
+**Open:** Windows: does "Show in Paper Writer" bring the window to the front; Edge by hand; B2 and B3 (another chat).
 **At the release:** move "Import from the browser" in `ROADMAP.md` to the shipped list (and the two counts in the site's roadmap tests); it stays under "Up next" until then.
-AppImage: 86 KiB over its 100 MB limit on 2026-12-29 (run 52551731874, everything else green); zstd level 22 instead of 19 saved only 4 KiB. The owner decides: a higher limit, or save space.
+AppImage: 86 KiB over its 100 MB limit on 2026-12-29 (run 52551731874, everything else green); zstd level 22 instead of 19 saved only 4 KiB.
 Known failures without our code (lead branch before `intake`, 2026-12-27): `diff::reexports_a_missing_milestone_pdf_from_its_version` (label
 `ballard2020twotower`), `export::export_pdf_pdfa_and_zip_end_to_end` (`Thesis.pdf` instead of `Thesis_v24.pdf`), `diff::rendered_latex_diff_of_the_seminar_paper` (only
 the time limit of the cache, on a busy Mac). Not part of this issue: tell the owner at the end.

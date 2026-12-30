@@ -32,6 +32,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 # Raise it when `TEXLIVE_PACKAGES` changes within one TeX Live year, so that people who have
 # the older pack get an update. The version stays the year: apps find the pack by it.
 TEX_REVISION = 1
+# The same for the Typst engine: raise it when our engine changes while Typst's version stays.
+# 1: reports letters that no font can print (Issue 12). Set it back to 0 with a new Typst version.
+ENGINE_REVISION = 1
 TEX_TARGETS = {
     "universal-apple-darwin": ["aarch64-apple-darwin", "x86_64-apple-darwin"],
     "x86_64-pc-windows-msvc": ["aarch64-pc-windows-msvc", "x86_64-pc-windows-msvc"],
@@ -98,8 +101,8 @@ def main():
     for p in sorted(glob.glob(os.path.join(a.dist, "tw-typst-engine-*.tar.zst"))):
         m = re.match(r"tw-typst-engine-(\d+\.\d+\.\d+)-(.+)\.tar\.zst$", os.path.basename(p))
         if m:
-            comps.append(entry(p, base, id="typst-engine", version=m.group(1), label="Typst compiler",
-                               protocol=4, target=m.group(2)))
+            comps.append(entry(p, base, id="typst-engine", version=m.group(1), revision=ENGINE_REVISION,
+                               label="Typst compiler", protocol=4, target=m.group(2)))
 
     for p in sorted(glob.glob(os.path.join(a.dist, "tex-*.tar.zst"))):
         m = re.match(r"tex-(\d+)-(.+)\.tar\.zst$", os.path.basename(p))
