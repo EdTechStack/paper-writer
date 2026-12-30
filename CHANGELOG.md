@@ -6,6 +6,8 @@ All notable changes to Paper Writer are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
 ### Added
 
 - Save papers from your browser: a browser extension for Chrome, Edge and Search (macOS) saves the

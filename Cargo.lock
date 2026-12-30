@@ -84,7 +84,7 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "app"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "base64 0.22.1",
  "biblatex",
@@ -615,7 +615,7 @@ dependencies = [
 
 [[package]]
 name = "browser"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "components"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "engine-host",
@@ -1614,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "doc-tools"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "latex-tools",
  "typst-syntax",
@@ -1739,7 +1739,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engine-host"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "engine-protocol",
  "tempfile",
@@ -1752,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "engine-protocol"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "postcard",
  "serde",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "github"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "keyring-core",
  "reqwest 0.12.28",
@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "latex-host"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "dunce",
  "engine-host",
@@ -3698,7 +3698,7 @@ dependencies = [
 
 [[package]]
 name = "latex-tools"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "insta",
  "proptest",
@@ -3787,7 +3787,7 @@ dependencies = [
 
 [[package]]
 name = "library"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "biblatex",
  "chrono",
@@ -4150,7 +4150,7 @@ dependencies = [
 
 [[package]]
 name = "notes"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "library",
@@ -4843,7 +4843,7 @@ dependencies = [
 
 [[package]]
 name = "pdf"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "criterion",
  "dunce",
@@ -6017,7 +6017,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "screen-diff"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "image",
  "image-compare",
@@ -6039,7 +6039,7 @@ dependencies = [
 
 [[package]]
 name = "search"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "criterion",
  "nucleo-matcher",
@@ -6521,7 +6521,7 @@ dependencies = [
 
 [[package]]
 name = "spell"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "doc-tools",
  "spellbook",
@@ -6586,7 +6586,7 @@ checksum = "ff7589a1859b09232522bb9edf076ca7fcf14ded96685d3fa629db73023ffbb7"
 
 [[package]]
 name = "store"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "criterion",
@@ -7288,7 +7288,7 @@ dependencies = [
 
 [[package]]
 name = "templates"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "doc-tools",
@@ -7802,7 +7802,7 @@ dependencies = [
 
 [[package]]
 name = "tw-core"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "apple-native-keyring-store",
  "chrono",
@@ -7826,7 +7826,7 @@ dependencies = [
 
 [[package]]
 name = "tw-demo"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "browser",
  "chrono",
@@ -7916,7 +7916,7 @@ dependencies = [
 
 [[package]]
 name = "typst-engine"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "comemo",
@@ -8267,7 +8267,7 @@ dependencies = [
 
 [[package]]
 name = "typst-syntax-wasm"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "typst-syntax",
  "typst-tools",
@@ -8287,7 +8287,7 @@ dependencies = [
 
 [[package]]
 name = "typst-tools"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "criterion",
  "insta",
@@ -8607,7 +8607,7 @@ checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
 name = "vcs"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "chrono",
  "criterion",
@@ -9705,7 +9705,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "chrono",
